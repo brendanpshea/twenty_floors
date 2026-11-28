@@ -41,7 +41,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       },
     ],
     visual: { model: 'imp', scale: 0.55 },
-    themes: ['hell'],
+    themes: ['hell', 'library', 'foundry'],
     role: 'standard',
     description: 'A sneering scrap of a devil that stings its prey for the pleasure of watching it squirm.',
   },
