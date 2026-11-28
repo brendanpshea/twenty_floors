@@ -626,6 +626,25 @@ No Expertise or Observant exists in the rules, so neither feeds the numbers.
 - **Recall hook:** `canRecall(pc)` in `src/rules/companion.ts` returns false. Casters (spell slot, Find Familiar), paladins (Find Steed) and rangers will use it later.
 - **Balance harness** follows the same rules (`src/balance/floor.ts`, `rooms.ts`; `run.ts` hub rests). A dispersed companion also makes the scripted hero take a rest site. Companion durability has not been retuned for this.
 
+## Early floors: variety, pacing and the floor 1-3 retune
+
+- **Monster pools:** existing monsters were added to themes they fit (depths, library, ruin, hold, foundry, ice, peaks). Six new SRD monsters: Bandit, Guard, Cultist, Swarm of Bats, Animated Flying Sword (uses a bat stand-in model) and Grimlock. Non-boss CR 2 or lower: depths 3 to 13, ruin 2 to 10, library 2 to 8, hold 5 to 11.
+- **Mixed groups** (`pickGroup`, `GROUP_TUNING`, `src/rules/encounterTemplates.ts`):
+  - A leader plus followers of other kinds, with a ranged unit behind a melee screen when possible.
+  - Per-theme templates.
+  - Kinds already used on a floor are weighted down.
+  - Weights are tilted so XP per room stays as before.
+- **Pacing:**
+  - Floors 1-3 have 4-5 fight rooms (`EARLY_MAIN_COMBAT` in `src/gen/graph.ts`), with smaller combat budgets (`combatFactorByDepth`).
+  - Rest sites follow at least 2 fights each (`src/gen/rest.ts`).
+  - Total floor XP is about the same.
+  - Passage patrols were not built: passages are not rooms, and fights trigger per room.
+- **Heavies:** on floors 1-3 a monster at the floor's CR also counts against `maxOverLevel` (`heavyAtLevelUpTo`). This allows one heavy per group: two CR 2s on floor 2 had killed the hero about half the time.
+- **Retune:** floors 2-3 were retuned with everything in, including companion dispersal and the level 1 AC fix. Crypt 2 and depths 3 were hand-set against the run harness.
+- **Measured:**
+  - Floors 1-3 (kit a with a Blink Dog), first-try clear rates over two seed sets: 0.82-0.86, 0.87-0.90 and 0.81-0.85. The boss is deadlier than ordinary rooms on each floor.
+  - Floors 4-20, real-floor check: 66.2% average.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see

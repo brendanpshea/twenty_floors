@@ -23,6 +23,8 @@ export interface EncounterTuning {
   firstOvershoot: number;
   maxMonstersPerRoom: number[];
   maxOverLevel: number;
+  /** Up to this floor a monster AT the floor's number (CR 1+) also counts against maxOverLevel. */
+  heavyAtLevelUpTo: number;
   /** Boss room: at most this many extra monsters, by depth (index depth-1, last value repeats). */
   maxBossMinions: number[];
   /** Ordinary combat rooms get at least this many monsters when there are enough slots (by depth, last value repeats); a fraction is the chance of one more, e.g. 1.6 = 60% of rooms get two. */
@@ -120,6 +122,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   maxMonstersPerRoom: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6],
   /** At most this many monsters with CR above the hero's level per room. */
   maxOverLevel: 1,
+  heavyAtLevelUpTo: 3,
   maxBossMinions: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4],
   // Floors 1-3: more, smaller fights (was 1.8, 2.1, 2.3 with fewer combat rooms).
   minMonstersPerRoom: [1.2, 1.6, 1.8, 3, 3, 3, 3.5],
@@ -339,9 +342,12 @@ export function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, 
     const strength = chosen.length === 0 ? g.xpNeutral : g.neutralFollowers;
     return rng.weighted(cands, strength > 0 ? xpNeutralWeights(cands, ref, w, strength) : w);
   };
+  // "Over the level": above the floor number; on the early floors (heavyAtLevelUpTo) also at it, so a floor 2 group has
+  // one CR 2 heavy at most (two of them, e.g. a Minotaur Skeleton with an Ogre Zombie, killed a level 2 hero half the time).
+  const over = (m: MonsterDef): boolean => (depth <= t.heavyAtLevelUpTo ? m.cr >= depth && m.cr >= 1 : m.cr > depth);
   while (chosen.length < maxCount) {
     const cap = chosen.length === 0 ? budget * t.firstOvershoot : remaining * t.overshoot;
-    const cands = pool.filter((m) => m.xp <= cap && (m.cr <= depth || overUsed < t.maxOverLevel));
+    const cands = pool.filter((m) => m.xp <= cap && (!over(m) || overUsed < t.maxOverLevel));
     if (cands.length === 0) break;
     const m = choose(cands, cands.map(roleWeight));
     if (chosen.length === 0) {
@@ -350,7 +356,7 @@ export function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, 
     }
     chosen.push(m);
     remaining -= m.xp;
-    if (m.cr > depth) overUsed++;
+    if (over(m)) overUsed++;
     if (remaining < minXp * 0.9) break;
   }
   if (chosen.length === 0) {
@@ -360,8 +366,8 @@ export function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, 
   }
   // Populate: top up to the minimum group size with the cheapest legal monsters (of the best-suited kind among them).
   while (chosen.length < wantMin && chosen.reduce((n, m) => n + m.xp, 0) < budget * t.topUpLimit) {
-    const overUsedNow = chosen.filter((m) => m.cr > depth).length;
-    const cheap = pool.filter((m) => m.cr <= depth || overUsedNow < t.maxOverLevel).sort((x, y) => x.xp - y.xp);
+    const overUsedNow = chosen.filter(over).length;
+    const cheap = pool.filter((m) => !over(m) || overUsedNow < t.maxOverLevel).sort((x, y) => x.xp - y.xp);
     // Nothing legal to add (every monster of the cast is above the floor and the over-level allowance is spent): stop.
     if (cheap.length === 0) break;
     const lowest = (cheap[0] as MonsterDef).xp;
