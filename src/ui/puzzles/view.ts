@@ -15,6 +15,7 @@ import {
   solve as solveFor,
   start,
   timeThresholds,
+  withLockBonus,
 } from '../../puzzles';
 import type { Grade, PuzzleInstance, PuzzleKind, PuzzleMove, PuzzleResult, PuzzleSpec, PuzzleState } from '../../puzzles';
 import { createBoard } from './boards';
@@ -47,6 +48,8 @@ export interface PlayOptions {
   boss?: boolean;
   /** Show the explainer even if the kind was seen (dev). */
   forceExplainer?: boolean;
+  /** The hero's Intelligence bonus (rules perks.lockBonus): stretches the gold and silver windows and allows more tries. */
+  lock?: { intMod: number; timeMult: number; extraAttempts: number };
   /** Called when the view showed a first-time explainer for this kind. */
   onExplainerShown?: (kind: PuzzleKind) => void;
 }
@@ -83,7 +86,8 @@ export function createPuzzleView(root: HTMLElement): PuzzleView {
     active?.finish('skipped');
     active?.dispose();
     active = null;
-    const inst = isInstance(spec) ? spec : generatePuzzle(spec);
+    const made = isInstance(spec) ? spec : generatePuzzle(spec);
+    const inst = opts.lock ? withLockBonus(made, opts.lock) : made;
     return new Promise<PuzzleResult>((resolve) => {
       active = mount(root, inst, opts, (r) => {
         active?.dispose();
@@ -147,6 +151,12 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   headText.appendChild(titleEl);
   if (opts.flavor) headText.appendChild(h('p', 'tf-pz-flavor', opts.flavor));
   headText.appendChild(h('p', 'tf-pz-instruction', inst.instruction));
+  if (opts.lock && opts.lock.intMod > 0 && (opts.lock.timeMult > 1 || opts.lock.extraAttempts > 0)) {
+    const more = opts.lock.extraAttempts > 0 ? 'more time and tries' : 'more time';
+    const chip = h('span', 'tf-pz-perk', `Int +${opts.lock.intMod}: ${more}`);
+    chip.title = `+${Math.round((opts.lock.timeMult - 1) * 100)}% on the gold and silver times${opts.lock.extraAttempts > 0 ? `, +${opts.lock.extraAttempts} allowed on locks that limit tries or mistakes` : ''}`;
+    headText.appendChild(chip);
+  }
   const helpBtn = btn('tf-pz-icon', '?', () => openExplainer(false), 'How this lock works');
   head.append(headText, helpBtn);
 

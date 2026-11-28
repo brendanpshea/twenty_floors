@@ -33,6 +33,7 @@ import {
   type PlacedMonster,
   type PolicyFn,
   averageDice,
+  perksOf,
 } from '../rules';
 import { SHORT_RESTS_PER_LONG_REST, type CompanionStance, type CompanionState } from '../core/types';
 import { getItem } from '../rules/items';
@@ -173,7 +174,7 @@ function fight(
   const companion = party && !isDispersed(party.state)
     ? createCompanion(requireCompanion(party.id), pc.level, party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth });
+  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []))];
   let rounds = 0;

@@ -209,6 +209,7 @@ export function createUi(root: HTMLElement): GameUi {
           flavor: req.flavor,
           rewards: req.rewards,
           boss: req.boss,
+          ...(req.lock ? { lock: req.lock } : {}),
           seenKinds: [...seenKinds],
           onExplainerShown: (k) => {
             seenKinds.add(k);

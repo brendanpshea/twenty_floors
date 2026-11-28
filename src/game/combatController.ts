@@ -17,6 +17,7 @@ import {
   isDispersed,
   syncCompanion,
   syncFromCreature,
+  perksOf,
 } from '../rules';
 import type { PartyDriver } from '../rules';
 import { cellDistance } from './fog';
@@ -102,7 +103,7 @@ export class CombatController {
       comp ? [comp.creature.id] : [],
     );
     for (const m of monsters) this.alerted.add(m.creature.id);
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();

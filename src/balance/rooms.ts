@@ -16,6 +16,7 @@ import {
   syncFromCreature,
   toCreature,
   type PolicyFn,
+  perksOf,
 } from '../rules';
 import { arriveAt } from './floorFit.shared';
 import { routeToBoss } from './floor';
@@ -141,7 +142,7 @@ function fightRoom(
       }
     }
   const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), pc.level, companionState, cpos) : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth });
+  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, room.role === 'boss', companion ? [companion.id] : []))];
   let guard = 0;

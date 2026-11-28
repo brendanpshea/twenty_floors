@@ -105,6 +105,13 @@ export interface CombatOptions {
    * monsters never step onto one (their steps cost Infinity) unless forced there by a push.
    */
   traps?: TrapInstance[];
+  /**
+   * The hero's Intimidation DC (perks.intimidationDc). When set, the first time the fight's leader (the highest-XP
+   * monster that is not a boss) dies, each of its remaining kin of no higher CR that has a mind (Int 4+), is no boss and
+   * can be frightened makes a Wisdom save or is Frightened until the end of its next turn. Once per fight; never in a
+   * boss fight. Omitted: no Intimidation.
+   */
+  intimidationDc?: number;
 }
 
 /**
@@ -329,8 +336,48 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const speedOf = (c: Creature): number => Math.max(0, effectiveSpeed(c) - (slowed.get(c.id)?.cells ?? 0));
   let events: GameEvent[] = [];
 
+  /** Intimidation (CombatOptions.intimidationDc): the leader is the highest-XP non-boss monster that starts the fight. */
+  const isBoss = (c: Creature): boolean => c.resources['_boss'] !== undefined || MONSTERS.find((d) => d.id === c.defId)?.role === 'boss';
+  const scare: { leaderId?: string; done: boolean } = { done: false };
+  if (options.intimidationDc !== undefined && !all.some((c) => c.faction === 'enemy' && isBoss(c))) {
+    let best = -1;
+    for (const c of all) {
+      if (c.faction !== 'enemy') continue;
+      const xp = MONSTERS.find((d) => d.id === c.defId)?.xp ?? 0;
+      if (xp > best) {
+        best = xp;
+        scare.leaderId = c.id;
+      }
+    }
+  }
+  function intimidate(): void {
+    const leader = scare.leaderId === undefined ? undefined : byId.get(scare.leaderId);
+    const dc = options.intimidationDc;
+    if (scare.done || !leader || dc === undefined) return;
+    scare.done = true;
+    const hero = byId.get('player');
+    if (!hero || !isAlive(hero)) return;
+    const followers = all.filter(
+      (c) => c.faction === 'enemy' && c.id !== leader.id && isAlive(c) && c.level <= leader.level && !isBoss(c) && c.abilities.int >= 4 && !c.conditionImmunities.includes('frightened'),
+    );
+    if (followers.length === 0) return;
+    let shaken = 0;
+    for (const c of followers) {
+      if (rollSave(c, 'wis', dc, 'frightened')) continue;
+      // Until the end of its own next turn; the creature whose turn it is now first finishes that one.
+      const rounds = c.id === turn.creatureId ? 2 : 1;
+      c.conditions = c.conditions.filter((x) => x.condition !== 'frightened');
+      c.conditions.push(makeCondition('frightened', rounds, c.id));
+      emit({ type: 'conditionAdded', creatureId: c.id, condition: 'frightened' });
+      shaken++;
+    }
+    const plural = /s$/i.test(leader.name) ? leader.name : `${leader.name}s`;
+    log(`${hero.name}'s presence shakes the ${plural.toLowerCase()}: ${shaken} frightened.`);
+  }
+
   const emit = (e: GameEvent): void => {
     events.push(e);
+    if (e.type === 'death' && e.creatureId === scare.leaderId) intimidate();
   };
   const log = (text: string): void => emit({ type: 'log', text });
   /** A named feature or reaction took effect (structured companion of a log line; see GameEvent 'feature'). */

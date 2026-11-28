@@ -4,6 +4,7 @@ import type { CharacterBuild, PlayerCharacter } from '../core/types';
 import {
   applyLevelUp,
   buyItem,
+  shopPrice,
   computeAc,
   createCharacter,
   enterFloor,
@@ -21,7 +22,7 @@ import {
   toCreature,
   validateBuild,
 } from './character';
-import { resetItemCatalog, setItemCatalog } from './items';
+import { requireItem, resetItemCatalog, setItemCatalog } from './items';
 import { FIXTURE_ITEMS, makeBuild } from './testing/fixtures';
 
 beforeAll(() => setItemCatalog(FIXTURE_ITEMS));
@@ -354,7 +355,7 @@ describe('hub helpers', () => {
   it('buys items without mutating and refuses when poor', () => {
     const pc = { ...hero(), gold: 60 };
     const bought = buyItem(pc, 'potion_healing');
-    expect(bought.gold).toBe(10);
+    expect(bought.gold).toBe(60 - shopPrice(pc, requireItem('potion_healing'))); // the hero's Haggling discount applies
     expect(bought.inventory.find((s) => s.itemId === 'potion_healing')?.quantity).toBe(3);
     expect(pc.gold).toBe(60);
     expect(() => buyItem(pc, 'potion_greater_healing')).toThrow(/gold/);

@@ -165,6 +165,11 @@ const SECTIONS: Section[] = [
     title: 'Levelling and the shop',
     text: 'Clear a floor to level up. Between floors, spend gold: the shop tells you whether an item is an upgrade for your build.',
   },
+  {
+    icons: ['eye'],
+    title: 'Int and Cha',
+    text: 'Int: more time on chest locks. Cha: shop discount; scare followers when their leader falls.',
+  },
 ];
 
 function diagramIcon(key: string): HTMLElement {

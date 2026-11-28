@@ -2221,3 +2221,19 @@
   color: var(--tf-faint);
   font-size: 0.85em;
 }
+
+/* Int / Cha perks: small, quiet chips (shop header, lock screen). */
+.tf-haggle {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.75em;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  opacity: 0.85;
+  border: 1px solid currentColor;
+  cursor: help;
+  vertical-align: middle;
+}

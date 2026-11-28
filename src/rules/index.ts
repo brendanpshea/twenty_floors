@@ -17,6 +17,8 @@ export {
   enterFloor,
   shopStock,
   buyItem,
+  shopPrice,
+  perksOf,
   equipItem,
   canEquip,
   attuneItem,
@@ -147,3 +149,5 @@ export {
   type DisarmResult,
 } from './traps';
 export { computeAreaCells } from './combat';
+
+export * from './perks';
