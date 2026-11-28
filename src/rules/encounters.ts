@@ -3,6 +3,7 @@ import type { Creature, FloorPlan, MonsterDef, MonsterTactic, SpawnPost, SpawnSl
 import { flexibleAlternative, isFlexible, tacticOf } from './tactics';
 import { flagPool } from './util';
 import { THEME_TUNING, type ThemeTuning } from './encounterTable';
+import { templatesFor, type EncounterTemplate } from './encounterTemplates';
 import { instantiateMonster } from './monster';
 
 export interface PlacedMonster {
@@ -222,22 +223,122 @@ export function assignSlots(defs: MonsterDef[], slots: SpawnSlot[]): SpawnSlot[]
   return out;
 }
 
-function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, depth: number, rng: Rng): MonsterDef[] {
+/**
+ * How a room's group is composed. The budget rules stay those of ENCOUNTER_TUNING; these only weight the choice
+ * among the monsters those rules allow. A group is a leader (the first pick), followers that prefer other kinds than
+ * the leader and band together, and, behind an all-melee screen, a ranged or casting support. Across a floor, kinds
+ * already placed lose weight so a floor shows more of its cast. Every pick is then tilted back to the XP the old
+ * role-only weights would have spent on average (see xpNeutral), so composition changes who comes, not how much.
+ */
+export const GROUP_TUNING = {
+  /** Weight multiplier for a follower of the leader's own kind. */
+  sameAsLeader: 0.15,
+  /** Weight multiplier for a follower dearer than the leader (the leader is the group's strongest, as a rule). */
+  dearerFollower: 0.6,
+  /** Weight multiplier for a follower of a kind another follower already has (a pack of followers). */
+  packBonus: 1.5,
+  /** Weight multiplier for a ranged or casting monster while the group has none but has a melee monster. */
+  supportBonus: 5,
+  /** Leader weight multiplier for a monster that leads one of the theme's templates (src/rules/encounterTemplates.ts). */
+  templateLeaderBonus: 2,
+  /** Chance that such a leader brings its template's followers. */
+  templateChance: 0.7,
+  /** Weight multiplier for a member of the leader's template. */
+  templateBonus: 8,
+  /** Per-floor variety: weight x varietyDecay per ordinary room of this floor that already has the kind... */
+  varietyDecay: 0.5,
+  /** ...down to this floor. */
+  varietyFloor: 0.15,
+  /** Strength (0..1) of the XP tilt on the leader pick: 1 keeps its mean XP that of the role-only weights. */
+  xpNeutral: 1,
+  /** The same for follower picks (a little below 1 so a bugbear may lead skeletons; measured within 5% room XP on floors 1-4). */
+  neutralFollowers: 0.85,
+};
+
+const isRanged = (m: MonsterDef): boolean => {
+  const tac = tacticOf(m);
+  return tac === 'archer' || tac === 'caster' || isFlexible(m);
+};
+
+/** Floor context for the group picker: the theme (for templates) and how many ordinary rooms already hold each kind. */
+export interface GroupContext {
+  theme?: ThemeId;
+  used?: Map<string, number>;
+}
+
+/** The per-floor variety factor of a monster kind. */
+export function varietyWeight(id: string, used: Map<string, number> | undefined): number {
+  const n = used?.get(id) ?? 0;
+  return Math.max(GROUP_TUNING.varietyFloor, Math.pow(GROUP_TUNING.varietyDecay, n));
+}
+
+/**
+ * Weights `w` tilted by exp(lambda x xp) so that their mean XP over `cands` moves `strength` of the way to the mean XP under `ref`.
+ * Pure arithmetic (no dice). Returns `w` unchanged when all candidates cost the same.
+ */
+export function xpNeutralWeights(cands: MonsterDef[], ref: number[], w: number[], strength = 1): number[] {
+  const xs = cands.map((c) => c.xp);
+  const top = Math.max(...xs);
+  const lo = Math.min(...xs);
+  const sumRef = ref.reduce((a, b) => a + b, 0);
+  if (strength <= 0 || top === lo || sumRef <= 0 || w.reduce((a, b) => a + b, 0) <= 0) return w;
+  const refMean = ref.reduce((a, r, i) => a + r * (xs[i] as number), 0) / sumRef;
+  const tilt = (l: number): number[] => w.map((wi, i) => wi * Math.exp(l * ((xs[i] as number) - lo) / (top - lo)));
+  const mean = (ws: number[]): number => ws.reduce((a, wi, i) => a + wi * (xs[i] as number), 0) / ws.reduce((a, b) => a + b, 0);
+  const target = mean(w) + strength * (refMean - mean(w));
+  let a = -30;
+  let b = 30;
+  for (let k = 0; k < 40; k++) {
+    const mid = (a + b) / 2;
+    if (mean(tilt(mid)) < target) a = mid;
+    else b = mid;
+  }
+  return tilt((a + b) / 2);
+}
+
+/**
+ * Choose the monsters of one ordinary room. The budget rules: the first monster may cost up to budget x firstOvershoot,
+ * each later one up to the remaining budget x overshoot, at most maxOverLevel above the hero's level, and the group is
+ * topped up to the minimum size with the cheapest legal monsters. Exported for tests.
+ */
+export function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, depth: number, rng: Rng, ctx: GroupContext = {}): MonsterDef[] {
   const minRaw = minMonstersAt(depth);
   const wantMin = Math.min(Math.floor(minRaw) + (rng.chance(minRaw - Math.floor(minRaw)) ? 1 : 0), maxCount);
   const t = ENCOUNTER_TUNING;
+  const g = GROUP_TUNING;
   const chosen: MonsterDef[] = [];
   let remaining = budget;
   let overUsed = 0;
   const minXp = Math.min(...pool.map((m) => m.xp));
+  const templates = ctx.theme ? templatesFor(ctx.theme).filter((tp) => tp.members.some((id) => pool.some((x) => x.id === id))) : [];
+  let template: EncounterTemplate | undefined;
+  const roleWeight = (x: MonsterDef): number => (x.role === 'boss' ? t.roleWeight.elite : t.roleWeight[x.role]) * (t.monsterWeight[x.id] ?? 1);
+  // How much a candidate suits the group so far: the leader, then followers and a support.
+  const fit = (x: MonsterDef): number => {
+    if (chosen.length === 0) return templates.some((tp) => tp.leader === x.id) ? g.templateLeaderBonus : 1;
+    const leader = chosen[0] as MonsterDef;
+    let w = 1;
+    if (x.xp > leader.xp) w *= g.dearerFollower;
+    if (x.id === leader.id) w *= g.sameAsLeader;
+    else if (chosen.some((f) => f.id === x.id)) w *= g.packBonus;
+    if (isRanged(x) && !chosen.some(isRanged) && chosen.some((c) => !isRanged(c))) w *= g.supportBonus;
+    if (template?.members.includes(x.id)) w *= g.templateBonus;
+    return w;
+  };
+  const choose = (cands: MonsterDef[], ref: number[]): MonsterDef => {
+    const w = cands.map((x, i) => (ref[i] as number) * varietyWeight(x.id, ctx.used) * fit(x));
+    const strength = chosen.length === 0 ? g.xpNeutral : g.neutralFollowers;
+    return rng.weighted(cands, strength > 0 ? xpNeutralWeights(cands, ref, w, strength) : w);
+  };
   while (chosen.length < maxCount) {
     const cap = chosen.length === 0 ? budget * t.firstOvershoot : remaining * t.overshoot;
     const cands = pool.filter((m) => m.xp <= cap && (m.cr <= depth || overUsed < t.maxOverLevel));
     if (cands.length === 0) break;
-    const m = rng.weighted(
-      cands,
-      cands.map((x) => (x.role === 'boss' ? t.roleWeight.elite : t.roleWeight[x.role]) * (t.monsterWeight[x.id] ?? 1)),
-    );
+    const m = choose(cands, cands.map(roleWeight));
+    if (chosen.length === 0) {
+      const own = templates.filter((tp) => tp.leader === m.id);
+      template = own.length > 0 && rng.chance(g.templateChance) ? rng.pick(own) : undefined;
+    }
     chosen.push(m);
     remaining -= m.xp;
     if (m.cr > depth) overUsed++;
@@ -248,14 +349,15 @@ function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, depth: 
     const from = legal.length > 0 ? legal : pool;
     chosen.push(from.reduce((a, b) => (b.xp < a.xp ? b : a)));
   }
-  // Populate: top up to the minimum group size with the cheapest legal monsters.
+  // Populate: top up to the minimum group size with the cheapest legal monsters (of the best-suited kind among them).
   while (chosen.length < wantMin && chosen.reduce((n, m) => n + m.xp, 0) < budget * t.topUpLimit) {
     const overUsedNow = chosen.filter((m) => m.cr > depth).length;
     const cheap = pool.filter((m) => m.cr <= depth || overUsedNow < t.maxOverLevel).sort((x, y) => x.xp - y.xp);
     // Nothing legal to add (every monster of the cast is above the floor and the over-level allowance is spent): stop.
     if (cheap.length === 0) break;
     const lowest = (cheap[0] as MonsterDef).xp;
-    chosen.push(rng.pick(cheap.filter((m) => m.xp === lowest)));
+    const ties = cheap.filter((m) => m.xp === lowest);
+    chosen.push(ties.length === 1 ? (ties[0] as MonsterDef) : choose(ties, ties.map(() => 1)));
   }
   return chosen;
 }
@@ -302,6 +404,8 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     bosses = bosses.filter((m) => miss(m) === best);
   }
   const out: PlacedMonster[] = [];
+  // Per-floor variety: how many ordinary rooms of this floor already hold each kind.
+  const used = new Map<string, number>();
 
   const roomIds = [...new Set(plan.spawns.map((s) => s.roomId))].sort((a, b) => a - b);
   for (const roomId of roomIds) {
@@ -344,7 +448,8 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     } else if (monsterSlots.length > 0 && regular.length > 0) {
       const budget = roomBudget(plan.depth, room.role, room.distanceFromEntrance, plan.theme);
       if (budget > 0) {
-        const group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget, plan.depth, rng);
+        const group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget, plan.depth, rng, { theme: plan.theme, used });
+        for (const id of new Set(group.map((m) => m.id))) used.set(id, (used.get(id) ?? 0) + 1);
         const groupSlots = assignSlots(group, monsterSlots);
         group.forEach((def, i) => placements.push({ def, slot: groupSlots[i] as SpawnSlot }));
       }
