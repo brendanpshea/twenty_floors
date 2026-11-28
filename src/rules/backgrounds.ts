@@ -19,12 +19,12 @@ function magicInitiate(list: 'cleric' | 'wizard'): FeatInfo {
   return {
     id: `magic_initiate_${list}`,
     name: `Magic Initiate (${listName})`,
-    description: `You learned a little ${listName.toLowerCase()} magic: two cantrips and one level 1 spell from the ${listName} list.`,
+    description: `Two cantrips and one level 1 spell from the ${listName} list.`,
     summaries: [
-      'Two cantrips you can cast at will, and one level 1 spell you can cast once per long rest (a long rest happens only at rest sites and in the hub).',
-      'Spell attack bonus = proficiency + your spellcasting ability modifier; spell save DC = 8 + proficiency + that modifier.',
+      'Two cantrips cast at will, and one level 1 spell cast once per long rest.',
+      'Spell attack bonus: proficiency + ability modifier. Save DC: 8 + proficiency + ability modifier.',
       'Cantrip damage grows at character levels 5, 11 and 17.',
-      'You choose Intelligence, Wisdom or Charisma as your spellcasting ability.',
+      'Spellcasting ability: Intelligence, Wisdom or Charisma.',
     ],
     choices: [
       { key: MI_KEYS.cantrip1, name: 'Cantrip 1', options: cantrips, group: 'mi_cantrip' },
@@ -33,7 +33,7 @@ function magicInitiate(list: 'cleric' | 'wizard'): FeatInfo {
       {
         key: MI_KEYS.ability,
         name: 'Spellcasting ability',
-        options: MI_ABILITIES.map((a) => ({ id: a, name: ABILITY_NAMES[a], description: `Your spell attacks and save DCs use ${ABILITY_NAMES[a]}.` })),
+        options: MI_ABILITIES.map((a) => ({ id: a, name: ABILITY_NAMES[a], description: `Spell attacks and save DCs use ${ABILITY_NAMES[a]}.` })),
       },
     ],
   };
@@ -44,35 +44,35 @@ export const BACKGROUNDS: BackgroundInfo[] = [
   {
     id: 'soldier',
     name: 'Soldier',
-    description: 'You trained as a fighter in a war band or militia.',
+    description: 'Trained in a war band or militia.',
     abilityOptions: ['str', 'dex', 'con'],
     skills: ['athletics', 'intimidation'],
     feat: {
       id: 'savage_attacker',
       name: 'Savage Attacker',
-      description: 'You have trained to deal particularly damaging strikes.',
-      summaries: ["Once per turn, when you hit with a weapon attack, roll the weapon's damage dice twice and use the higher roll."],
+      description: 'Trained for damaging strikes.',
+      summaries: ["Once per turn, roll a weapon's damage dice twice on a hit and use the higher roll."],
       choices: [],
     },
   },
   {
     id: 'criminal',
     name: 'Criminal',
-    description: 'You earned a living in the shadows, by theft or worse.',
+    description: 'Lived by theft in the shadows.',
     abilityOptions: ['dex', 'con', 'int'],
     skills: ['sleightOfHand', 'stealth'],
     feat: {
       id: 'alert',
       name: 'Alert',
-      description: 'You are always on the lookout for danger.',
-      summaries: ['You add your proficiency bonus to your initiative rolls.'],
+      description: 'Always watching for danger.',
+      summaries: ['Add your proficiency bonus to initiative.'],
       choices: [],
     },
   },
   {
     id: 'sage',
     name: 'Sage',
-    description: 'You spent years studying lore in libraries and cloisters.',
+    description: 'Years of study in libraries.',
     abilityOptions: ['con', 'int', 'wis'],
     skills: ['arcana', 'history'],
     feat: magicInitiate('wizard'),
@@ -80,7 +80,7 @@ export const BACKGROUNDS: BackgroundInfo[] = [
   {
     id: 'acolyte',
     name: 'Acolyte',
-    description: 'You served in a temple, tending rites and the faithful.',
+    description: 'Served in a temple.',
     abilityOptions: ['int', 'wis', 'cha'],
     skills: ['insight', 'religion'],
     feat: magicInitiate('cleric'),

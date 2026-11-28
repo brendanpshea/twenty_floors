@@ -34,7 +34,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'life_drain',
         name: 'Life Drain',
-        description: 'A pale hand passes into the chest and leaves a deep, numbing cold behind.',
+        description: 'A pale hand passes into the chest, leaving deep cold.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -45,7 +45,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xc0d4ff, scale: 0.9 },
     themes: ['crypt', 'library'],
     role: 'standard',
-    description: 'The restless, half-seen remnant of a crypt\'s occupant, which drifts through the dark hungry for living warmth.',
+    description: 'A restless, half-seen remnant hungry for warmth.',
   },
   // Simplified: Gore's charge rider (extra Piercing damage and Prone after moving 20+ ft. straight at the target) is
   // dropped because the engine cannot test a straight-line approach; Gore is its plain piercing hit. Poisoned
@@ -75,7 +75,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'gore',
         name: 'Gore',
-        description: 'Bleached horns driven forward with the weight of a bull behind them.',
+        description: 'Bleached horns driven forward like a bull.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -96,7 +96,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'skeleton_warrior', tint: 0xffd890, scale: 1.55 },
     themes: ['crypt'],
     role: 'elite',
-    description: 'The rattling bones of a labyrinth beast, still charging at anything that moves between the burial niches.',
+    description: 'The rattling bones of a labyrinth beast.',
   },
   // Simplified: none beyond Exhaustion immunity (not expressible). Undead Fortitude uses the trait.
   {
@@ -123,7 +123,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A slow but crushing swing from a fist the size of a barrel.',
+        description: 'A slow, crushing swing of a barrel-sized fist.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -134,7 +134,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x90d890, scale: 1 },
     themes: ['crypt'],
     role: 'elite',
-    description: 'A giant\'s corpse that kept walking, rotting but still strong enough to flatten a doorway or a hero.',
+    description: "A giant's corpse, rotting but strong.",
   },
   // Simplified: a Medium swarm is treated as an ordinary one-cell creature, so Swarm (shared space, squeezing through
   // gaps, no healing) and the 30 ft. Climb speed are dropped. Grasping Hands deals the full-health damage only (the
@@ -176,7 +176,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'swarm_of_grasping_hands',
         name: 'Swarm of Grasping Hands',
-        description: 'A tide of cold, scrabbling fingers that claw at ankles and drag victims to the floor.',
+        description: 'A tide of cold fingers that drag victims down.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -188,7 +188,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'zombie', tint: 0xe8c8a0, scale: 0.7 },
     themes: ['crypt'],
     role: 'elite',
-    description: 'A skittering mass of severed hands that pours over the flagstones and pulls at anything living.',
+    description: 'A skittering mass of severed hands.',
   },
   // Simplified: Vampiric Connection is dropped; its Climb speed is not modelled. Umbral Dagger is one melee and one
   // ranged action (20/60 ft. = 4/12 cells), with Multiattack split into a melee pair and a ranged pair. The rider that
@@ -237,7 +237,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'umbral_dagger',
         name: 'Umbral Dagger',
-        description: 'A blade that drips with darkness, thrust at close quarters.',
+        description: 'A shadow-dripping blade thrust at close range.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -264,7 +264,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'hooded_black', scale: 0.9 },
     themes: ['crypt', 'library'],
     role: 'elite',
-    description: 'A mortal servant bound to a vampire\'s will, quick with a pair of daggers that leak shadow.',
+    description: "A vampire's servant with shadow-leaking daggers.",
   },
   // Simplified: walks at 60 ft. (its fly speed; it only walks 5 ft. and flying is not modelled). Drops Incorporeal
   // Movement and Create Specter. Life Drain is plain necrotic damage with no Hit Point maximum reduction. The SRD lists
@@ -294,7 +294,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'life_drain',
         name: 'Life Drain',
-        description: 'A skeletal touch that wrings the strength out of a living body.',
+        description: 'A skeletal touch that wrings out strength.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -305,7 +305,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0x8a6ae0, scale: 1.35 },
     themes: ['crypt', 'library', 'ice'],
     role: 'elite',
-    description: 'A cruel, shrouded spirit that hates the living and drains them at a touch.',
+    description: 'A cruel, shrouded spirit that drains at a touch.',
   },
   // Simplified: Claw applies Grappled on a hit with no size check (escape is a Strength save-ends at the escape DC 13).
   // Bite is a melee save-attack with no restriction on who it can target, and its Hit Point maximum reduction and
@@ -338,7 +338,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The spawn rakes twice and then sinks its fangs in.',
+        description: 'Rakes twice, then bites.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -347,7 +347,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A raking hand with a grip like a vise.',
+        description: 'A raking hand with a vise grip.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -371,7 +371,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'dash',
         name: 'Deathless Agility: Dash',
-        description: 'A bonus-action burst of speed: gain extra movement equal to its speed.',
+        description: 'Bonus action: gain extra movement equal to its speed.',
         icon: 'dash',
         cost: 'bonus',
         targeting: { kind: 'self' },
@@ -380,7 +380,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'disengage',
         name: 'Deathless Agility: Disengage',
-        description: 'A bonus-action slip away: its movement provokes no opportunity attacks this turn.',
+        description: 'Bonus action: its movement provokes no opportunity attacks this turn.',
         icon: 'disengage',
         cost: 'bonus',
         targeting: { kind: 'self' },
@@ -390,7 +390,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0xff9ab0, scale: 1.0 },
     themes: ['crypt'],
     role: 'boss',
-    description: 'A bloodless thrall of a greater vampire, all hunger and claws, that drags prey close to feed.',
+    description: "A vampire's thrall, all hunger and claws.",
   },
   // Simplified: drops Misty Escape, Vampire Weakness and Shape-Shift. Legendary Resistance is 3/Day (not the 4 in lair).
   // Both Legendary Actions are kept: Beguile is the Command spell as its own legendary-only action (DC 17, Grovel only:
@@ -434,7 +434,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
         {
           id: 'beguile',
           name: 'Beguile',
-          description: 'A single honeyed word of command that forces the listener to the ground.',
+          description: 'A honeyed word of command that forces the listener down.',
           icon: 'spell',
           cost: 'action',
           targeting: { kind: 'creature', melee: false, range: 12 },
@@ -448,7 +448,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The vampire strikes twice with its fists and then bites.',
+        description: 'Strikes twice with its fists, then bites.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -457,7 +457,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'grave_strike',
         name: 'Grave Strike',
-        description: 'A blow with a tomb-cold fist that rots as it bruises and then clamps on.',
+        description: 'A tomb-cold fist that rots as it bruises, then clamps on.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -471,7 +471,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Long fangs sink into the neck and drink the life out of a captive.',
+        description: 'Fangs sink into the neck and drink life from a captive.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -484,7 +484,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'charm',
         name: 'Charm',
-        description: 'A honeyed voice and an unblinking gaze that persuade a victim to see the vampire as a friend.',
+        description: 'A honeyed voice and unblinking gaze make a victim see the vampire as a friend.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -496,7 +496,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'knight_dark', tint: 0xff4060, scale: 1.2 },
     themes: ['crypt'],
     role: 'boss',
-    description: 'An elegant, ancient predator in dark finery, who rules the crypt with charm, cruelty and an endless thirst.',
+    description: 'An elegant, ancient predator in dark finery.',
   },
   // Simplified: Invisibility (the Invisible condition) is dropped, so it is always visible. Its 50 ft. walking speed is
   // used as is (it also flies 50 ft. and hovers; flying is not modelled). Air Form is dropped. Multiattack is three Wind
@@ -529,7 +529,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The stalker lashes out three times with whips of howling wind.',
+        description: 'Lashes three times with whips of wind.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -548,7 +548,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'vortex',
         name: 'Vortex',
-        description: 'The stalker wraps its victim in a cyclone that batters and pins them in place.',
+        description: 'Wraps a victim in a cyclone that batters and pins them.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -560,7 +560,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xe0f8ff, scale: 1.5 },
     themes: ['library', 'ice'],
     role: 'elite',
-    description: 'A servant of the winds, summoned to guard the stacks, which strikes from the air and gives its prey no warning.',
+    description: 'A wind servant that strikes from the air.',
   },
   // Simplified: drops Immutable Form and Magic Resistance. Multiattack is two Slams or two Force Bolts (any mix is not
   // expressible, so two separate multiattacks). Force Bolt has a single range of 120 ft., modelled as range 24 and
@@ -602,7 +602,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The golem fires two bolts of force from its chest.',
+        description: 'Fires two bolts of force from its chest.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -611,7 +611,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A crushing blow from a fist of enchanted rock.',
+        description: 'A fist of enchanted rock.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -624,7 +624,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'force_bolt',
         name: 'Force Bolt',
-        description: 'A thrumming lance of pure force loosed from its stone hand.',
+        description: 'A lance of pure force from its stone hand.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -634,7 +634,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'slow',
         name: 'Slow',
-        description: 'A grinding chant bends time around the intruders, dragging every step and swing into slow motion.',
+        description: 'A grinding chant bends time, slowing every step and swing.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 4 } },
@@ -646,7 +646,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xb0c8a0, scale: 1.2 },
     themes: ['library', 'foundry'],
     role: 'boss',
-    description: 'A carved guardian built to protect the library\'s deepest vault, patient, pitiless and nearly impossible to stop.',
+    description: 'A carved guardian, pitiless and hard to stop.',
   },
   // Simplified: drops Magic Resistance, Protective Magic and Misty Step, and the Mind Blank-only Charmed immunity.
   // Multiattack is four Arcane Bursts, split into a melee set and a ranged set (it can mix them). Arcane Burst's range
@@ -687,7 +687,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'multiattack_melee',
         name: 'Multiattack (Melee)',
-        description: 'The archmage lashes four times with its wand, each strike a burst of force.',
+        description: 'Lashes four times with its wand, each a burst of force.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -696,7 +696,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'arcane_burst',
         name: 'Arcane Burst',
-        description: 'A hard bolt of force flung from the tip of a wand across the room.',
+        description: 'A bolt of force flung across the room.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 31 },
@@ -706,7 +706,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'arcane_burst_melee',
         name: 'Arcane Burst (Melee)',
-        description: 'The same force, released point-blank through a touch of the wand.',
+        description: 'Force released point-blank through a touch.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -716,7 +716,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'lightning_bolt',
         name: 'Lightning Bolt',
-        description: 'A crackling stroke of lightning that tears down the length of the hall.',
+        description: 'A lightning bolt down the hall.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 20 } },
@@ -727,7 +727,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       {
         id: 'cone_of_cold',
         name: 'Cone of Cold',
-        description: 'A blast of killing frost that sweeps out from the archmage\'s palm.',
+        description: "A blast of killing frost from the archmage's palm.",
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -739,6 +739,6 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'hero_mage', tint: 0x9a6aff, scale: 1.2 },
     themes: ['library'],
     role: 'boss',
-    description: 'A legendary wizard who has bent the drowned archive to her will and answers every intrusion with ruinous spellcraft.',
+    description: 'A legendary wizard who rules the drowned archive.',
   },
 ];

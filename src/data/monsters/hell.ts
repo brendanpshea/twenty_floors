@@ -29,7 +29,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'sting',
         name: 'Sting',
-        description: 'A needle-tipped tail that jabs in and leaves a burning venom behind.',
+        description: 'A needle-tipped tail that injects burning venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -43,7 +43,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'imp', scale: 0.55 },
     themes: ['hell', 'library', 'foundry'],
     role: 'standard',
-    description: 'A sneering scrap of a devil that stings its prey for the pleasure of watching it squirm.',
+    description: 'A sneering little devil with a sting.',
   },
   // Simplified: drops Magic Resistance, Devil's Sight and telepathy; the Beard's "can't regain Hit Points" rider is
   // dropped. The Beard's Poisoned lasts until the start of the devil's next turn (rounds: 1), no save. The Glaive's
@@ -77,7 +77,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The devil lashes out with its beard and then its glaive.',
+        description: 'Lashes with its beard, then its glaive.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -86,7 +86,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'beard',
         name: 'Beard',
-        description: 'A mass of wiry, venom-slick whiskers that stab like a bundle of nails.',
+        description: 'Wiry, venom-slick whiskers that stab like nails.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -97,7 +97,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'infernal_glaive',
         name: 'Infernal Glaive',
-        description: 'A long, hooked polearm of black iron that reaches over an ally\'s shoulder.',
+        description: 'A hooked black-iron polearm with long reach.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -110,7 +110,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'imp', scale: 1.3 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A lean, bristling jailer-devil that prods prisoners along the chain gangs with a cruel hooked glaive.',
+    description: 'A bristling jailer-devil with a hooked glaive.',
   },
   // Simplified: drops Climb, Barbed Hide (the damage to grapplers is an aura-like start-of-turn effect),
   // Diabolical Restoration, Magic Resistance, telepathy, Devil's Sight and skills. Multiattack (Claws and Tail, or
@@ -141,7 +141,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The devil rakes with its claws and then whips its spiked tail.',
+        description: 'Rakes with its claws, then whips its spiked tail.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -159,7 +159,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'claws',
         name: 'Claws',
-        description: 'Hooked claws that dig in and hold their victim for the tail.',
+        description: 'Hooked claws that dig in and hold their victim.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -170,7 +170,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'tail',
         name: 'Tail',
-        description: 'A long tail studded with spines that lashes out past the devil\'s own reach.',
+        description: "A spined tail that lashes past the devil's own reach.",
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -180,7 +180,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'hurl_flame',
         name: 'Hurl Flame',
-        description: 'A ball of hellfire flung from a spined palm.',
+        description: 'A ball of hellfire from a spined palm.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 31 },
@@ -191,7 +191,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'imp', scale: 1.4 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A thorn-covered devil that seizes escaping prisoners in its claws and lets the spines do the rest.',
+    description: 'A thorny devil that seizes escaping prisoners.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Demonic Restoration, Magic Resistance and telepathy. Spores is a
   // 20-ft. Emanation from the vrock: a self-centred sphere of radius 4 cells, Recharge 6, Poisoned that the
@@ -232,7 +232,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'shred',
         name: 'Shred',
-        description: 'Venom-greased talons and a hooked beak that tear flesh and foul the wound.',
+        description: 'Venomous talons and a hooked beak.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -245,7 +245,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'spores',
         name: 'Spores',
-        description: 'A shaken cloud of black spores from its feathers that sickens everything near it.',
+        description: 'A shaken cloud of black spores that sickens everything near.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 4 } },
@@ -256,7 +256,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'stunning_screech',
         name: 'Stunning Screech',
-        description: 'A shattering shriek that rings through stone and skull alike.',
+        description: 'A shattering shriek.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 4 } },
@@ -269,7 +269,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'birb_crimson', scale: 1.5 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A ragged, vulture-shaped demon that shrieks and sheds poison spores over the prisoners below.',
+    description: 'A vulture-shaped demon shedding poison spores.',
   },
   // Simplified: drops Diabolical Restoration, Magic Resistance and telepathy. Multiattack (two Chains and Conjure
   // Infernal Chain) is kept. The Chain's grapple (escape DC 14) and its Restrained are merged into one
@@ -302,7 +302,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The devil swings two chains and flings a third, burning one around a victim.',
+        description: 'Swings two chains and flings a third around a victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -311,7 +311,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'chain',
         name: 'Chain',
-        description: 'A barbed chain that whips out and winds around whatever it strikes.',
+        description: 'A barbed chain that winds around what it strikes.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -322,7 +322,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'conjure_infernal_chain',
         name: 'Conjure Infernal Chain',
-        description: 'A glowing chain snaps out of the air and clamps shut around a victim.',
+        description: 'A glowing chain snaps out and clamps around a victim.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -334,7 +334,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'skeleton_warrior', tint: 0xff8040, scale: 1.1 },
     themes: ['hell', 'library'],
     role: 'elite',
-    description: 'A devil wrapped in a clanking tangle of hooked chains, the vault\'s keeper of the shackled.',
+    description: 'A devil wrapped in hooked chains.',
   },
   // Simplified: drops Demonic Restoration, Magic Resistance, telepathy and the Leap bonus action. Stench is an aura
   // (10 ft. = 2 cells, Constitution DC 16, Poisoned for 1 round; the SRD gives no immunity on a success). Three Rend attacks are kept.
@@ -362,7 +362,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'stench',
         name: 'Stench',
-        description: 'A choking miasma rolls off the demon and fouls the air around it.',
+        description: 'A choking miasma that fouls the air around the demon.',
         radius: 2,
         save: { ability: 'con', dc: 16 },
         applies: { condition: 'poisoned', rounds: 1 },
@@ -372,7 +372,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The hezrou rends three times with its clawed hands.',
+        description: 'Rends three times with clawed hands.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -381,7 +381,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Slime-dripping claws that rake and leave a burning, noxious film.',
+        description: 'Slime-dripping claws that leave a burning film.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -395,7 +395,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'frog_green', tint: 0x90d060, scale: 3 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A warty, toad-faced brute of a demon that shoulders through the vault wrapped in a sickening reek.',
+    description: 'A warty, toad-faced demon with a sickening reek.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Diabolical Restoration, Magic Resistance, telepathy and skills. The
   // Infernal Sting's "can't regain Hit Points" rider is dropped; its Poisoned lasts until the start of the
@@ -424,7 +424,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The devil rakes twice with its claws and then drives in its stinger.',
+        description: 'Rakes twice, then drives in its stinger.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -433,7 +433,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A long, bony claw that reaches farther than it should.',
+        description: 'A long, bony claw with extra reach.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -443,7 +443,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'infernal_sting',
         name: 'Infernal Sting',
-        description: 'A barbed, whip-like tail that stabs and injects a numbing venom.',
+        description: 'A barbed tail that stabs and injects numbing venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -458,7 +458,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'skeleton_warrior', tint: 0xfff0d0, scale: 1.5 },
     themes: ['hell', 'foundry'],
     role: 'elite',
-    description: 'A gaunt, skeletal devil whose tail drips venom, set to guard the deepest cells.',
+    description: 'A skeletal devil with a venom-dripping tail.',
   },
   // Simplified: drops Demonic Restoration, Magic Resistance, truesight, telepathy and skills. The Spellcasting
   // (Darkness, Detect Magic, Dispel Magic, Confusion, Fly, Power Word Stun) has no damaging spell and is
@@ -489,7 +489,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The glabrezu clamps with two pincers and then pounds whatever it holds.',
+        description: 'Clamps with two pincers, then pounds what it holds.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -498,7 +498,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'pincer',
         name: 'Pincer',
-        description: 'A huge crab-like claw that snaps shut and does not let go.',
+        description: 'A huge crab-like claw that snaps shut and holds.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -520,7 +520,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_spider', tint: 0xff5a3a, scale: 2.0 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A towering four-armed demon with crushing pincers, as fond of tormenting as of killing.',
+    description: 'A four-armed demon with crushing pincers.',
   },
   // Simplified: drops Fly (walks at 30 ft.), Diabolical Restoration, Magic Resistance and telepathy. The Infernal Tail's
   // infernal wound (3d6 lost at the start of each of the target's turns) is modelled with the Poisoned condition
@@ -562,7 +562,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_tail',
         name: 'Multiattack (Tail)',
-        description: 'The devil stabs twice with its fork and swings its tail in place of a third thrust.',
+        description: 'Stabs twice with its fork and swings its tail for the third.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -593,7 +593,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'hurl_flame',
         name: 'Hurl Flame',
-        description: 'A fist-sized lump of hellfire thrown with terrible force.',
+        description: 'A fist-sized lump of hellfire.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 31 },
@@ -603,7 +603,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'infernal_tail',
         name: 'Infernal Tail',
-        description: 'A barbed tail that sweeps at anyone close enough to be cut by it.',
+        description: 'A barbed tail that sweeps at anyone close.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -615,7 +615,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'imp', tint: 0xff3030, scale: 2.3 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A huge, horned devil armed with a glowing fork and a hellish arsenal of thrown flame.',
+    description: 'A horned devil with a glowing fork.',
   },
   // Simplified: drops Fly (walks at 20 ft.), Demonic Restoration, Magic Resistance, truesight, telepathy and
   // Teleport. Horror Nimbus (bonus action, Recharge 5-6) is a 15-ft. Emanation from the nalfeshnee: a self-
@@ -654,7 +654,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Great claws that tear flesh and crackle with a bruising, unnatural force.',
+        description: 'Great claws crackling with bruising force.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -667,7 +667,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'horror_nimbus',
         name: 'Horror Nimbus',
-        description: 'A shimmering halo of dread blooms around the demon and sends minds reeling.',
+        description: 'A halo of dread blooms around the demon and sends minds reeling.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 3 } },
@@ -680,7 +680,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xb8e070, scale: 1.2 },
     themes: ['hell'],
     role: 'elite',
-    description: 'A bloated, boar-snouted demon that stuns the mind with a halo of horror before tearing in.',
+    description: 'A boar-snouted demon that stuns with horror.',
   },
   // Simplified: drops Fly (walks at 30 ft.), Diabolical Restoration, Magic Resistance, truesight, telepathy, skills
   // and the Parry reaction. The Magic Rope is represented only by the Entangling Rope action (120 ft. = 24
@@ -711,7 +711,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The erinyes cuts three times with her sword and lashes out with her rope.',
+        description: 'Cuts three times with her sword and lashes with her rope.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -720,7 +720,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'withering_sword',
         name: 'Withering Sword',
-        description: 'A cold blade that leaves wounds grey and drained of life.',
+        description: 'A cold blade that drains life from wounds.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -733,7 +733,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'entangling_rope',
         name: 'Entangling Rope',
-        description: 'A magic rope that snaps out across the room and winds tight around a victim.',
+        description: 'A magic rope that snaps across the room and winds around a victim.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24 },
@@ -745,7 +745,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'knight_dark', tint: 0xff4060, scale: 1.05 },
     themes: ['hell'],
     role: 'boss',
-    description: 'A winged, armoured devil-warrior who hunts escapees with sword and snaring rope.',
+    description: 'A winged devil-warrior with sword and rope.',
   },
   // Simplified: drops Climb, Demonic Restoration, Magic Resistance, Reactive, truesight, telepathy, skills,
   // Teleport (a bonus-action teleport; the AI never uses a utility bonus action) and the Parry reaction. Multiattack: six Pact Blade
@@ -776,7 +776,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The marilith cuts with six blades at once and coils around a victim.',
+        description: 'Cuts with six blades at once and coils around a victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -785,7 +785,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'pact_blade',
         name: 'Pact Blade',
-        description: 'One of six cruel blades, each bound to the demon by a dark bargain.',
+        description: 'One of six cruel blades.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -798,7 +798,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'constrict',
         name: 'Constrict',
-        description: 'A serpentine coil that wraps around a victim and squeezes the breath from them.',
+        description: 'A serpentine coil that squeezes the breath out.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -811,7 +811,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_rogue', tint: 0xff6a50, scale: 1.3 },
     themes: ['hell'],
     role: 'boss',
-    description: 'A six-armed serpent-bodied demon-general that duels a whole party with a blade in every hand.',
+    description: 'A six-armed serpent demon with a blade in every hand.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Death Throes (the death explosion),
   // Demonic Restoration, Magic Resistance, truesight, telepathy, skills and Teleport. Fire Aura is an end-of-turn aura (5 ft. = 1 cell,
@@ -843,7 +843,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_aura',
         name: 'Fire Aura',
-        description: 'Flames pour off the demon and sear everything next to it each time it finishes a turn.',
+        description: 'Flames pour off the demon and sear everything next to it at the end of each turn.',
         radius: 1,
         trigger: 'ownerTurnEnd',
         damage: [{ dice: '3d8', type: 'fire' }],
@@ -853,7 +853,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The balor cracks its whip and then slashes with its lightning blade.',
+        description: 'Cracks its whip, then slashes with its lightning blade.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -862,7 +862,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'flame_whip',
         name: 'Flame Whip',
-        description: 'A long lash of flame that cracks across the room and drags its victim off their feet.',
+        description: 'A flame lash that cracks across the room and drags its victim in.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 6 },
@@ -876,7 +876,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
       {
         id: 'lightning_blade',
         name: 'Lightning Blade',
-        description: 'A jagged sword of crackling lightning that cleaves through armour and stone alike.',
+        description: 'A jagged lightning sword that cleaves armour and stone.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -890,6 +890,6 @@ export const HELL_MONSTERS: MonsterDef[] = [
     visual: { model: 'imp', tint: 0xff5020, scale: 3.3 },
     themes: ['hell'],
     role: 'boss',
-    description: 'A towering, flame-wreathed demon lord whose whip and lightning blade have broken armies.',
+    description: 'A flame-wreathed demon lord with whip and lightning blade.',
   },
 ];

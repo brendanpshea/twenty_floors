@@ -30,7 +30,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A raking swipe from a hand of jagged frost that leaves skin numb and white.',
+        description: 'A swipe of jagged frost that numbs skin.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -43,7 +43,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'frost_breath',
         name: 'Frost Breath',
-        description: 'A hissing gust of freezing air blown from a tiny, spiteful mouth.',
+        description: 'A hissing gust of freezing air.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -55,7 +55,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'mephit_ice', scale: 0.8 },
     themes: ['ice'],
     role: 'standard',
-    description: 'A glittering imp of splintered ice that cackles as it darts between the stalactites.',
+    description: 'A glittering ice imp darting between stalactites.',
   },
   // Simplified: drops Fly, Burrow and Swim (walks at 30 ft.), Ice Walk, Blindsight and skills. Cold Breath is a
   // cone from the wyrmling (15 ft. = 3 cells) with Recharge 5-6.
@@ -93,7 +93,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws and teeth that rip flesh and leave a rime of frost in the wound.',
+        description: 'Claws and teeth that leave frost in the wound.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -106,7 +106,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A small but bitter blast of freezing mist exhaled in a wide cone.',
+        description: 'A small, bitter cone of freezing mist.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -118,7 +118,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_white', scale: 0.8 },
     themes: ['ice'],
     role: 'elite',
-    description: 'A snow-scaled young dragon that hunts along the frozen passages and sleeps coiled in drifts.',
+    description: 'A snow-scaled young dragon.',
   },
   // Simplified: drops Swim (walks at 40 ft.) and skills.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): Quaternius bear (none available); wolf body, big and white, as stand-in.
@@ -156,7 +156,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'A heavy paw swipe with claws like iron hooks.',
+        description: 'A heavy paw with iron-hook claws.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -167,7 +167,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xffffff, scale: 1.7 },
     themes: ['ice'],
     role: 'elite',
-    description: 'A shaggy white bear the size of a cart, patient and savage in equal measure.',
+    description: 'A shaggy white bear the size of a cart.',
   },
   // Simplified: drops Running Leap. Nimble Escape (Disengage or Hide as a bonus action) is the engine's
   // 'nimbleEscape' trait, which models the Disengage half only.
@@ -205,7 +205,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'A slash from broad paws and two blade-like fangs.',
+        description: 'A slash of broad paws and blade-like fangs.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -216,7 +216,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'cat', tint: 0xffd890, scale: 2.4 },
     themes: ['ice'],
     role: 'elite',
-    description: 'A stocky, long-fanged cat from some colder age, stalking the drifts for anything slow.',
+    description: 'A stocky, long-fanged cat from a colder age.',
   },
   // Simplified: Bite's Prone applies for 1 round (the SRD gives a flat Prone to Large or smaller creatures; the
   // size check is not modelled). Cold Breath is a cone from the wolf (15 ft. = 3 cells) with Recharge 5-6.
@@ -245,7 +245,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Frost-rimed jaws that clamp down and haul a target to the ground.',
+        description: 'Frost-rimed jaws that haul a target down.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -256,7 +256,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'The wolf exhales a freezing fog that bites at everyone in front of it.',
+        description: 'Exhales a freezing fog that bites everyone ahead.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -268,7 +268,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xb4e2ff, scale: 1.4 },
     themes: ['ice', 'peaks'],
     role: 'elite',
-    description: 'A pale wolf the size of a pony whose breath turns the air to needles of frost.',
+    description: 'A pale wolf whose breath turns to frost.',
   },
   // Simplified: Gore drops the "moved 20+ feet straight" Prone rider and the Trample bonus action (which needs a
   // Prone target; neither the charge nor that precondition can be expressed), as with the Gorgon. Reach is 10 ft.
@@ -306,7 +306,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'gore',
         name: 'Gore',
-        description: 'A thrust of long curved tusks with the weight of a boulder behind it.',
+        description: 'A thrust of long curved tusks.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -317,7 +317,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xd8b48c, scale: 1.5 },
     themes: ['ice'],
     role: 'elite',
-    description: 'A shaggy tusked giant of the glacier that shoulders through ice walls without slowing.',
+    description: 'A tusked glacier giant that shoulders through ice.',
   },
   // Simplified: drops Fly, Burrow and Swim (walks at 40 ft.), Ice Walk, Blindsight and skills. Rend reach is
   // 10 ft. (2 cells). Cold Breath is a cone from the dragon (30 ft. = 6 cells) with Recharge 5-6.
@@ -346,7 +346,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The dragon claws and bites three times in a blur.',
+        description: 'Claws and bites three times in a blur.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -355,7 +355,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Long claws and teeth, edged with creeping frost, tearing from some way off.',
+        description: 'Frost-edged claws and teeth that reach a distance.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -368,7 +368,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A roaring blast of freezing wind that scours a wide cone of the cavern.',
+        description: 'A roaring blast of freezing wind in a wide cone.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -380,7 +380,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_white', scale: 1.4 },
     themes: ['ice'],
     role: 'elite',
-    description: 'A glacier-blue dragon in its prime, hoarding frozen treasure and the things preserved in ice.',
+    description: 'A glacier-blue dragon in its prime.',
   },
   // Simplified: "Frost Axe or Great Bow in any combination" is two Multiattacks (melee and ranged). Frost Axe
   // reach is 10 ft. (2 cells); Great Bow is 150/600 ft. (range 30, long 120). The bow's Speed reduction and the
@@ -419,7 +419,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Bow)',
-        description: 'The giant looses two arrows the size of spears.',
+        description: 'Looses two spear-sized arrows.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -428,7 +428,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'frost_axe',
         name: 'Frost Axe',
-        description: 'A wide axe-head rimed with ice that chills as it cuts.',
+        description: 'A wide, ice-rimed axe that chills as it cuts.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -441,7 +441,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'great_bow',
         name: 'Great Bow',
-        description: 'A bow of whalebone and sinew whose arrows trail frozen vapour.',
+        description: 'A whalebone bow with arrows that trail frozen vapour.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -455,7 +455,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x9fd4ff, scale: 1.45 },
     themes: ['ice', 'peaks'],
     role: 'elite',
-    description: 'A blue-skinned raider-giant who walks the glacier in a coat of bone and fur and treats the caves as his hall.',
+    description: 'A blue-skinned giant in bone and fur.',
   },
   // Simplified: drops Burrow (walks at 40 ft.). Swallow is a bonus action (Strength DC 19): Restrained (no save; the hero uses Break
   // Free) and Blinded until the restraint ends, with 3d6 acid and 3d6 fire at the start of each of the remorhaz's turns (ongoing); it
@@ -488,7 +488,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'heat_aura',
         name: 'Heat Aura',
-        description: 'Its glowing back radiates a heat that scorches anything standing beside it.',
+        description: 'Its glowing back scorches anything beside it.',
         radius: 1,
         trigger: 'ownerTurnEnd',
         damage: [{ dice: '3d10', type: 'fire' }],
@@ -498,7 +498,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Jaws glowing white-hot clamp down and drag the victim against a burning, steaming hide.',
+        description: 'White-hot jaws clamp down and drag the victim against a burning hide.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -513,7 +513,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'swallow',
         name: 'Swallow',
-        description: 'It gulps a victim whole into a burning, acid-slick gullet where nothing can reach it.',
+        description: 'Gulps a victim whole into a burning, acid-slick gullet.',
         icon: 'bite',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -534,7 +534,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x8fd0f0, scale: 9 },
     themes: ['ice'],
     role: 'boss',
-    description: 'A huge burrowing worm whose back glows so hot that glaciers melt around it and the tunnels run with steam.',
+    description: 'A burrowing worm so hot the glaciers melt.',
   },
   // Simplified: drops Fly, Burrow and Swim (walks at 40 ft.), Ice Walk, Blindsight, skills, the lair's 4/Day Legendary Resistance. Legendary Resistance 3/Day and the Legendary Actions are kept, one a round (house rule): Freezing Burst: Constitution DC 14, 2d6 cold, 30-ft. radius = 6 cells centred up to 120 ft. = 24 cells away, its Speed 0 effect dropped. Frightful Presence is the Fear spell (30-ft. cone = 6 cells, Wisdom DC 14, Frightened for up to a minute = 10 rounds with a Wisdom save-ends repeated each turn in place of the spell's line-of-sight save; dropping held items and the forced Dash away are not modelled). Pounce keeps only its Rend (the move is dropped). Rend
   // reach is 10 ft. (2 cells). Cold Breath is a cone from the dragon (60 ft. = 12 cells) with Recharge 5-6.
@@ -563,7 +563,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The dragon tears with claws and fangs three times.',
+        description: 'Tears with claws and fangs three times.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -572,7 +572,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws like ice picks and teeth like icicles, driven with a mountain\'s weight.',
+        description: 'Ice-pick claws and icicle teeth.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -585,7 +585,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A howling blizzard roars from the dragon\'s throat and flash-freezes the whole cavern in front of it.',
+        description: 'A howling blizzard flash-freezes the cavern ahead.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -604,7 +604,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'freezing_burst',
         name: 'Freezing Burst',
-        description: 'A burst of killing frost erupts at a point the dragon can see within 120 feet.',
+        description: 'Killing frost erupts at a point within 120 feet.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 6 } },
@@ -614,7 +614,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
       {
         id: 'frightful_presence',
         name: 'Frightful Presence',
-        description: 'The dragon casts Fear: a wave of dread washes over everything in front of it.',
+        description: 'Casts Fear. A wave of dread washes over everything ahead.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -627,6 +627,6 @@ export const ICE_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_white', scale: 2 },
     themes: ['ice'],
     role: 'boss',
-    description: 'An ancient-minded dragon of ice and winter wind whose lair is a cathedral of its own frozen victims.',
+    description: 'An ancient ice dragon in a cathedral of its victims.',
   },
 ];

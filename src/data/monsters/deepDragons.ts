@@ -37,7 +37,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws like brass shears that rake from a dragon length away.',
+        description: "Brass-shear claws that reach a dragon's length.",
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -49,7 +49,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A narrow lance of flame that blisters a long straight strip of floor.',
+        description: 'A narrow lance of flame down a straight line.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 8 } },
@@ -60,7 +60,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'sleep_breath',
         name: 'Sleep Breath',
-        description: 'A drifting golden vapour that sags the eyelids and slackens the limbs of those inside.',
+        description: 'A golden vapour that sags eyelids and slackens limbs.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -71,7 +71,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_gold', tint: 0xf0d040, scale: 1.35 },
     themes: ['foundry', 'peaks'],
     role: 'elite',
-    description: 'A talkative, sun-bright dragon that would rather bore its prey to sleep than fight, but will roast it if pressed.',
+    description: 'A chatty gold-bright dragon.',
   },
   // Simplified: Drops Fly, Climb, Blindsight, Darkvision and skills (walks at 40 ft.). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed. Acid Breath is a 40-ft.-long, 5-ft.-wide line (8 cells), Recharge 5-6. Slowing Breath is a 30-ft. cone (6 cells), Constitution DC 14, applying 'slowed' (see conditions.ts) until the end of the target's next turn (rounds 1); it replaces one Rend in its own Multiattack, as printed. Elite rather than boss, as no legendary actions are modelled.
   {
@@ -108,7 +108,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'multiattack_slowing',
         name: 'Multiattack (Slowing Breath)',
-        description: 'The dragon rends twice and breathes a sluggish haze in place of the third strike.',
+        description: 'Rends twice and breathes a sluggish haze for the third strike.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -117,7 +117,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws that scrape like a prankster blade, always aimed a little too close.',
+        description: 'Claws aimed a little too close.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -129,7 +129,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'acid_breath',
         name: 'Acid Breath',
-        description: 'A long hissing stream of acid that pits stone and leather alike.',
+        description: 'A hissing stream of acid.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 8 } },
@@ -140,7 +140,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'slowing_breath',
         name: 'Slowing Breath',
-        description: 'A thick, honey-sweet vapour that makes every limb feel as if it were wading through syrup.',
+        description: 'A honey-sweet vapour that makes limbs feel stuck in syrup.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -151,7 +151,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_gold', tint: 0xe87030, scale: 1.35 },
     themes: ['depths', 'peaks'],
     role: 'elite',
-    description: "A sly, wisecracking dragon of rust-orange scales that delights in riddles, traps and a good joke at an intruder's expense.",
+    description: 'A sly, joking dragon of rust-orange scales.',
   },
   // Simplified: Drops Fly, Swim, Amphibious, Blindsight, Darkvision and skills (walks at 40 ft.). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed. Lightning Breath is a 60-ft.-long, 5-ft.-wide line (12 cells), Recharge 5-6. Repulsion Breath (30-ft. cone, 6 cells) is its own action rather than replacing an attack in the Multiattack; its 40-ft. push is dropped, leaving the Prone condition (rounds: 1). Elite rather than boss, as no legendary actions are modelled.
   {
@@ -188,7 +188,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Heavy, sea-green-tinged claws that hit like a breaker on a rock.',
+        description: 'Heavy claws that hit like a breaker on rock.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -200,7 +200,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'lightning_breath',
         name: 'Lightning Breath',
-        description: 'A crackling bolt hurled the length of a hall, arcing from wall to wall.',
+        description: 'A crackling bolt down the length of a hall.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 12 } },
@@ -211,7 +211,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'repulsion_breath',
         name: 'Repulsion Breath',
-        description: 'A thunderous wall of force that bowls over whatever stands in front of the dragon.',
+        description: 'A thunderous wall of force that bowls over what stands ahead.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -222,7 +222,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_gold', tint: 0xd8a860, scale: 1.45 },
     themes: ['ice', 'marsh', 'sewers'],
     role: 'elite',
-    description: 'A noble, sea-loving dragon of weathered bronze that guards coasts and waterways with storm and sharp claws.',
+    description: 'A proud bronze dragon of coast and storm.',
   },
   // Simplified: Drops Fly, Blindsight, Darkvision and skills (walks at 40 ft.). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed. Cold Breath is a 30-ft. cone (6 cells), Recharge 5-6. Paralyzing Breath is its own action rather than replacing an attack in the Multiattack; its first failure (Incapacitated until the end of the next turn) is skipped and the target is Paralyzed at once ('paralyzed' with a Constitution save-ends DC 17), the nearest expressible effect; the 1-minute auto-success is not modelled. Elite rather than boss, as no legendary actions are modelled.
   {
@@ -259,7 +259,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Bright claws that flash like polished mirrors as they fall.',
+        description: 'Bright claws that flash like mirrors.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -271,7 +271,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A bitter cone of frost that coats everything ahead in rime.',
+        description: 'A bitter cone of frost.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -282,7 +282,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'paralyzing_breath',
         name: 'Paralyzing Breath',
-        description: 'A glittering cloud of frost that locks muscles in place.',
+        description: 'A glittering frost cloud that locks muscles.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -293,7 +293,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_white', tint: 0xc0ccd8, scale: 1.4 },
     themes: ['ice', 'peaks'],
     role: 'elite',
-    description: 'A gleaming, honourable dragon of mirror-bright scales that favours the high cold and the company of mortals, until crossed.',
+    description: 'A mirror-bright dragon of the high cold.',
   },
   // Simplified: Drops Fly, Swim, Amphibious, Blindsight, Darkvision and skills (walks at 40 ft.). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed. Fire Breath is a 30-ft. cone (6 cells), Recharge 5-6. Weakening Breath (Strength save; disadvantage on Strength tests and -1d6 damage) is dropped: no condition or field expresses it. Elite rather than boss, as no legendary actions are modelled.
   {
@@ -330,7 +330,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws gilded and heavy as a vault door swinging into a wall.',
+        description: 'Heavy gilded claws.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -342,7 +342,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A bright, broad flare of golden fire that fills the passage ahead.',
+        description: 'A broad flare of golden fire.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -354,7 +354,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_gold', scale: 1.5 },
     themes: ['foundry', 'lair'],
     role: 'elite',
-    description: 'A regal, burnished dragon that sits on a heap of its own treasure and judges all who come to look.',
+    description: 'A burnished dragon sitting on its treasure.',
   },
   // Simplified: drops Fly, the lair's 4/Day Legendary Resistance, Blindsight, Darkvision, skills, and the Spellcasting at-will Detect Magic and Shapechange and 1/Day Zone of Truth; At Will Hold Monster is kept (Wisdom DC 19, 90 ft., Paralyzed with a Wisdom save-ends; concentration is not modelled). Rend reach is 10 ft. (2 cells); Rend has Cold damage as printed. Cold Breath is a 60-ft. cone (12 cells), Recharge 5-6. Paralyzing Breath is its own action (60-ft. cone) with 'paralyzed' and a Constitution save-ends DC 20 (first-failure Incapacitated skipped). Ice Knife is a ranged spell attack (+11, 60 ft.): the 1d10 piercing and the 2d6 cold burst are both applied to the target on a hit (the burst's save and splash are dropped). Legendary Resistance 3/Day and the Legendary Actions are kept, one a round (house rule): Chill uses Hold Monster; Cold Gale is Dexterity DC 19, 4d6 cold, half on a success, a 60-ft.-long line = 12 cells, its 30-ft. push dropped; Pounce keeps only its Rend (the move is dropped). Ice Storm (1/Day, level 5 version) is once per floor: 20-ft.-radius sphere (4 cells) centred up to 300 ft. (60 cells) away, Dexterity DC 19, 3d10 bludgeoning plus 4d6 cold, half on success; its difficult terrain is dropped.
   {
@@ -391,7 +391,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Mirror-bright claws edged with killing frost, slashing from a long way off.',
+        description: 'Frost-edged claws that reach a long way.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -404,7 +404,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A vast, howling cone of frost that freezes the air white.',
+        description: 'A vast, howling cone of frost.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -415,7 +415,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'paralyzing_breath',
         name: 'Paralyzing Breath',
-        description: 'A shimmering cloud of cold that seizes limbs and breath alike.',
+        description: 'A cold cloud that seizes limbs and breath.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -425,7 +425,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'ice_knife',
         name: 'Ice Knife',
-        description: 'A hurled shard of ice that bursts into frost on impact.',
+        description: 'A shard of ice that bursts into frost.',
         icon: 'spell',
         cost: 'action',
         // Single range of 60 ft. (12 cells): longRange = range + 1.
@@ -436,7 +436,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'ice_storm',
         name: 'Ice Storm',
-        description: 'Hail the size of fists hammers a wide patch of floor and leaves it slick.',
+        description: 'Fist-sized hail hammers the floor and leaves it slick.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 60, area: { shape: 'sphere', size: 4 } },
@@ -447,7 +447,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'hold_monster',
         name: 'Hold Monster',
-        description: 'A hissed word of binding locks a creature within 90 feet rigid.',
+        description: 'A hissed word of binding holds a creature within 90 feet rigid.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 18 },
@@ -465,7 +465,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'cold_gale',
         name: 'Cold Gale',
-        description: 'A howling gale of frost tears down a long line in front of the dragon.',
+        description: 'A howling gale of frost down a long line.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 12 } },
@@ -478,7 +478,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_white', tint: 0xc0ccd8, scale: 2.1 },
     themes: ['ice', 'peaks'],
     role: 'boss',
-    description: 'A towering mirror-scaled dragon of the high snows, fair to the honest and terrible to those who threaten the peaks.',
+    description: 'A mirror-scaled dragon of the high snows.',
   },
   // Simplified: Gargantuan is expressed as 'huge' (the largest Size). Drops Fly, Burrow, Swim, Ice Walk, Blindsight, Darkvision, skills and the lair's 5/Day Legendary Resistance. Legendary Resistance 4/Day and the Legendary Actions are kept, one a round (house rule): Freezing Burst: Constitution DC 20, 4d6 cold, 30-ft. radius = 6 cells centred up to 120 ft. = 24 cells away, its Speed 0 effect dropped. Frightful Presence is the Fear spell (30-ft. cone = 6 cells, Wisdom DC 18, Frightened for up to a minute = 10 rounds with a Wisdom save-ends repeated each turn in place of the spell's line-of-sight save; dropping held items and the forced Dash away are not modelled). Pounce keeps only its Rend (the move is dropped). Rend reach is 15 ft. (3 cells), 2d8+8 slashing plus 2d6 cold; three Rend attacks as printed. Cold Breath is a 90-ft. cone (18 cells), Recharge 5-6.
   {
@@ -515,7 +515,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Enormous glacier-hued claws that tear and chill in the same stroke.',
+        description: 'Glacier-hued claws that tear and chill.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 3 },
@@ -528,7 +528,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'cold_breath',
         name: 'Cold Breath',
-        description: 'A catastrophic blizzard breathed in a great cone that scours the hall of heat and life.',
+        description: 'A blizzard breathed in a great cone.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 18 } },
@@ -547,7 +547,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'freezing_burst',
         name: 'Freezing Burst',
-        description: 'A burst of killing frost erupts at a point the dragon can see within 120 feet.',
+        description: 'Killing frost erupts at a point within 120 feet.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 6 } },
@@ -557,7 +557,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       {
         id: 'frightful_presence',
         name: 'Frightful Presence',
-        description: 'The dragon casts Fear: a wave of dread washes over everything in front of it.',
+        description: 'Casts Fear. A wave of dread washes over everything ahead.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -570,6 +570,6 @@ export const DEEP_DRAGONS: MonsterDef[] = [
     visual: { model: 'dragon_white', scale: 2.5 },
     themes: ['ice'],
     role: 'boss',
-    description: 'A primeval wyrm of white ice and old hunger, coiled on a hoard buried in the glacier for a thousand winters.',
+    description: 'A primeval white wyrm on a glacier hoard.',
   },
 ];

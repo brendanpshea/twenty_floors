@@ -490,7 +490,7 @@ export function buildCreation(
         },
       }),
     );
-    return [heading('Choose your species', 'Where your hero comes from shapes their body and their gifts.'), cardGrid('Species', cards)];
+    return [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
   }
 
   function stepClass(): HTMLElement[] {
@@ -508,7 +508,7 @@ export function buildCreation(
         },
       }),
     );
-    const out = [heading('Choose your class', 'Your training decides how you fight.'), cardGrid('Class', cards)];
+    const out = [heading('Choose your class', 'How you fight.'), cardGrid('Class', cards)];
     const k = klass();
     if (k?.presets && k.presets.length) out.push(presetPanel(k, k.presets));
     return out;
@@ -528,7 +528,7 @@ export function buildCreation(
   function presetPanel(k: ClassInfo, presets: BuildPreset[]): HTMLElement {
     const panel = h('section', 'tf-panel');
     panel.append(h('h3', 'tf-panel-title', 'Play style'));
-    panel.append(h('p', 'tf-hint', 'A ready-made set of abilities and choices. You can still change everything in later steps.'));
+    panel.append(h('p', 'tf-hint', 'Preset abilities and choices. Change anything later.'));
     const cards = presets.map((p) =>
       card({
         key: `preset-${p.id}`,
@@ -565,7 +565,7 @@ export function buildCreation(
       }),
     );
     const out = [
-      heading('Choose your background', 'What you did before the descent. It grants skills and ability increases.'),
+      heading('Choose your background', 'Grants skills and ability increases.'),
       cardGrid('Background', cards),
     ];
     const bg = background();
@@ -633,7 +633,7 @@ export function buildCreation(
       );
     } else {
       panel.append(
-        h('p', 'tf-hint', `Each of ${bg.abilityOptions.map((a) => ABILITY_NAMES[a]).join(', ')} gets +1.`),
+        h('p', 'tf-hint', `${bg.abilityOptions.map((a) => ABILITY_NAMES[a]).join(', ')} each get +1.`),
       );
     }
     return panel;
@@ -641,7 +641,7 @@ export function buildCreation(
 
   function stepAbilities(): HTMLElement[] {
     const c = klass();
-    const head = heading('Assign your abilities', 'Base scores plus your background increases give the final score.');
+    const head = heading('Assign your abilities', 'Base plus background bonus.');
     const bar = h('div', 'tf-ab-bar');
     bar.append(
       segmented<'standard' | 'pointbuy'>(
@@ -675,7 +675,7 @@ export function buildCreation(
       pts.classList.toggle('is-over', left < 0);
       panel.append(pts);
     } else {
-      panel.append(h('p', 'tf-hint', `Values ${stdValues.join(', ')}: use + and − to trade scores between abilities.`));
+      panel.append(h('p', 'tf-hint', `Values ${stdValues.join(', ')}. Use + and − to swap scores.`));
     }
     const inc = increases();
     const final = finalScores();
@@ -742,7 +742,7 @@ export function buildCreation(
 
   function stepSkills(): HTMLElement[] {
     const c = klass();
-    const out: HTMLElement[] = [heading('Skills and training', 'Pick the skills you are trained in and make your class choices.')];
+    const out: HTMLElement[] = [heading('Skills and training', 'Pick skills and class options.')];
     if (!c) return out;
     const granted = grantedSkills();
     const need = skillNeed();
@@ -830,7 +830,7 @@ export function buildCreation(
     const c = klass();
     const sp = species();
     const bg = background();
-    const out: HTMLElement[] = [heading('Name your hero', 'Last step. Check your choices, then begin the descent.')];
+    const out: HTMLElement[] = [heading('Name your hero', 'Check your choices, then begin.')];
 
     const nameRow = h('div', 'tf-name-row');
     const input = h('input', 'tf-input');
@@ -954,7 +954,7 @@ export function buildCreation(
   const foot = h('footer', 'tf-create-foot');
   const back = button('tf-btn tf-back', 'Back', () => goBack());
   const quick = button('tf-btn tf-qs', 'Quick start', () => quickStart());
-  quick.title = 'Pick sensible defaults and jump to the summary';
+  quick.title = 'Pick defaults and skip to the summary';
   const next = h('button', 'tf-btn tf-btn--primary tf-next');
   next.type = 'button';
   next.addEventListener('click', () => goNext());

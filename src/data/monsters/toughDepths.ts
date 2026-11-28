@@ -39,7 +39,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Fangs that drip a numbing venom sink into the target.',
+        description: 'Fangs dripping numbing venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -53,7 +53,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'giant_spider', tint: 0xa0f0d0, scale: 1.2 },
     themes: ['depths', 'fungal', 'forest'],
     role: 'elite',
-    description: 'A pale, flickering spider that seems to slip in and out of the walls of the chasm before it strikes.',
+    description: 'A pale spider that flickers in and out of walls.',
   },
   // Simplified: Petrifying Gaze is a bonus-action 30-ft cone (6 cells), two-stage as printed: the first failure applies
   // Restrained, the target repeats the Constitution save (DC 12) at the end of its next turn, and a second failure turns
@@ -82,7 +82,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A crushing bite from a stone-hard jaw that leaks venom.',
+        description: 'A crushing bite that leaks venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -95,7 +95,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'petrifying_gaze',
         name: 'Petrifying Gaze',
-        description: 'Its cold stare turns limbs to stiffening stone for anyone caught in the sweep of its eyes.',
+        description: 'A cold stare turns limbs to stone.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -107,7 +107,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'dino', tint: 0x80d0b0, scale: 1.2 },
     themes: ['depths', 'ruin', 'fungal'],
     role: 'elite',
-    description: 'A squat, eight-legged lizard with a stony hide whose unblinking eyes lock the limbs of anyone who meets them.',
+    description: 'A stone-hided lizard whose gaze locks limbs.',
   },
   // Simplified: drops Fly (walks at 30 ft). The SRD lets it use Rend or Tail Spike in any combination, so there
   // are separate melee and ranged multiattacks of three attacks each. Tail Spike has a single range of 100 ft
@@ -137,7 +137,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The manticore rakes with its claws three times in a row.',
+        description: 'Rakes with its claws three times.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -165,7 +165,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'tail_spike',
         name: 'Tail Spike',
-        description: 'A barbed spike flicked from its tail that flies a very long way.',
+        description: 'A barbed tail spike that flies far.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 20, longRange: 40 },
@@ -176,7 +176,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xd8b060, scale: 1.55 },
     themes: ['depths', 'ruin', 'peaks', 'hold'],
     role: 'elite',
-    description: 'A lion-bodied brute with a scorpion tail that peppers its prey with spikes from across the chasm before it pounces.',
+    description: 'A lion-bodied brute that fires tail spikes.',
   },
   // Simplified: speed is the listed 10 ft (the Roper barely moves; its climb speed is dropped). Tentacle (reach
   // 60 ft, 12 cells) applies Grappled with a Strength save-ends at the escape DC 14, and Poisoned until the grapple
@@ -207,7 +207,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'Tendrils lash out to snare, and the maw bites down on whatever is hauled in.',
+        description: 'Tendrils snare, and the maw bites what is hauled in.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -216,7 +216,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'tentacle',
         name: 'Tentacle',
-        description: 'A long sticky strand shoots out and wraps around a victim, holding it fast.',
+        description: 'A sticky strand shoots out and holds a victim fast.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 12 },
@@ -227,7 +227,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A heavy, tooth-lined mouth that opens in the middle of its stony body.',
+        description: 'A tooth-lined mouth in the middle of its body.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -238,7 +238,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xa8c0a0, scale: 1 },
     themes: ['depths', 'fungal', 'sewers'],
     role: 'elite',
-    description: 'A lumpy stone pillar in the cave until its many tendrils shoot out to drag prey across the floor.',
+    description: 'A stone pillar with dragging tendrils.',
   },
   // Simplified: drops Earth Glide, Treasure Sense, Tremorsense-based abilities and the burrow speed; Petrified
   // condition immunity is not expressible. The Charge bonus action is dropped. Multiattack is one Bite then
@@ -269,7 +269,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The xorn bites once and rakes with three claws.',
+        description: 'Bites once and rakes with three claws.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -278,7 +278,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A crunching bite that can grind through gems and iron alike.',
+        description: 'A bite that grinds through gems and iron.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -299,7 +299,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xc8a0e0, scale: 0.9 },
     themes: ['depths', 'foundry'],
     role: 'elite',
-    description: 'A three-legged, three-armed lump of living rock with a mouth in its crown that hunts for glittering metal.',
+    description: 'A living rock with a mouth that hunts metal.',
   },
   // Simplified: drops the burrow speed, Leap (bonus action) and Tremorsense. Deadly Leap is a point-targeted
   // single-cell landing within 15 ft (3 cells) with half damage on a save; it applies Prone on a failure, and
@@ -338,7 +338,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A jaw built to shear through rock and bone.',
+        description: 'A jaw built to shear rock and bone.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -348,7 +348,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'deadly_leap',
         name: 'Deadly Leap',
-        description: 'It springs up and slams down on whoever stands where it lands.',
+        description: 'Springs up and slams down on whoever stands below.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'point', range: 3, area: { shape: 'sphere', size: 0 } },
@@ -360,7 +360,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'giant_rat', tint: 0xa0b8d8, scale: 2.4 },
     themes: ['depths', 'fungal'],
     role: 'elite',
-    description: 'A plated, shark-finned burrower that erupts from the rubble to bite and to leap down on its prey.',
+    description: 'A plated, shark-finned burrower.',
   },
   // Simplified: Magic of the Spider Queen is reduced to its Web option (a bonus-action sphere of radius 2 cells
   // within 12 cells, Dexterity save at DC 14, Restrained with a Strength save-ends at DC 14; recharge 5 to 6);
@@ -393,7 +393,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The drider stabs three times with its long forelegs.',
+        description: 'Stabs three times with its long forelegs.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -411,7 +411,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'foreleg',
         name: 'Foreleg',
-        description: 'A sharp spider leg that reaches well past a sword.',
+        description: 'A sharp spider leg with extra reach.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -421,7 +421,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'poison_burst',
         name: 'Poison Burst',
-        description: 'A glob of burning venom spat from its human mouth.',
+        description: 'A glob of burning venom.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -431,7 +431,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'web',
         name: 'Web',
-        description: 'A sheet of sticky silk is flung over an area, binding anyone caught inside.',
+        description: 'Sticky silk flung over an area, binding anyone caught inside.',
         icon: 'spell',
         cost: 'bonus',
         targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
@@ -443,7 +443,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'giant_spider', tint: 0xd070c0, scale: 1.7 },
     themes: ['depths', 'fungal', 'ruin'],
     role: 'elite',
-    description: 'A twisted dark-elf torso grafted onto a spider body, spitting poison from afar and webbing anything that runs.',
+    description: 'A dark-elf torso on a spider body.',
   },
   // Simplified: drops Fly (walks at 30 ft). Bite does its normal 2d6+4 (the Advantage bonus dice are dropped).
   // Ram applies Prone for 1 round (no size check). Fire Breath is a separate recharge 5 to 6 action (15-ft cone, 3 cells)
@@ -472,7 +472,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'Goat, lion and dragon heads all strike at once.',
+        description: 'Goat, lion and dragon heads strike at once.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -481,7 +481,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'ram',
         name: 'Ram',
-        description: 'The goat head butts hard enough to knock a smaller foe off its feet.',
+        description: 'The goat head butts hard enough to knock smaller foes down.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -512,7 +512,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'The dragon head belches a short, roaring blast of flame.',
+        description: 'The dragon head belches a short blast of flame.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -524,7 +524,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'dragon', tint: 0xe05a50, scale: 1.65 },
     themes: ['depths', 'ruin', 'peaks', 'foundry', 'ice'],
     role: 'elite',
-    description: 'A three-headed patchwork beast of lion, goat and dragon that fights with all three heads at once.',
+    description: 'A three-headed beast of lion, goat and dragon.',
   },
   // Simplified: drops Fly (walks at 10 ft listed, so the 40 ft fly speed is used as its speed), Light Sensitivity,
   // Phantasms (Mirror Image) and the damage-sharing and detach rules. Attach applies Blinded with a Strength
@@ -558,7 +558,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The cloaker clamps on with its body and whips with its tail twice.',
+        description: 'Clamps on with its body and whips with its tail twice.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -567,7 +567,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'attach',
         name: 'Attach',
-        description: 'It folds around a victim like a living cloak, biting and smothering the face.',
+        description: 'Folds around a victim like a cloak, biting and smothering.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -578,7 +578,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'tail',
         name: 'Tail',
-        description: 'A whiplike tail that lashes from a safe distance.',
+        description: 'A whiplike tail from a safe distance.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -599,7 +599,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xc0a0ff, scale: 1.7 },
     themes: ['depths'],
     role: 'boss',
-    description: 'A dark, leathery sheet that hangs from the chasm wall like a cloak until it drops onto someone and wails.',
+    description: 'A leathery sheet that drops and wails.',
   },
   // Simplified: drops the climb speed. Swallow is a bonus action (Dexterity DC 18): Restrained (no save; the hero uses Break Free)
   // and Blinded until the restraint ends, with 6d6 acid at the start of each of the behir's turns (ongoing); it has no "must be
@@ -632,7 +632,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The behir bites and then coils around its victim.',
+        description: 'Bites, then coils around its victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -654,7 +654,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'constrict',
         name: 'Constrict',
-        description: 'Its long body whips around a nearby victim and squeezes the breath out of it.',
+        description: 'Whips around a nearby victim and squeezes.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -666,7 +666,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'lightning_breath',
         name: 'Lightning Breath',
-        description: 'A blinding bolt of lightning blasts along the passage in a straight line.',
+        description: 'A lightning bolt along the passage.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 18 } },
@@ -677,7 +677,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'swallow',
         name: 'Swallow',
-        description: 'It gulps a victim whole into an acid-slick throat where nothing can reach it.',
+        description: 'Gulps a victim whole into an acid-slick throat.',
         icon: 'bite',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -689,7 +689,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x60b0f0, scale: 7 },
     themes: ['depths'],
     role: 'boss',
-    description: 'A serpentine, many-legged horror that coils around its prey and answers resistance with a bolt of lightning.',
+    description: 'A many-legged horror that coils and shocks.',
   },
   // Simplified: an ordinary one-cell creature; drops Blindsight, the Swarm trait and the reduced Bites damage while
   // Bloodied (1d4 instead of 2d4). Moves at its Fly speed of 30 ft. (its walking speed is 5 ft.). The plain physical
@@ -730,7 +730,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     themes: ['crypt', 'depths', 'ruin'],
     role: 'standard',
     tactic: 'skirmisher',
-    description: 'A roiling cloud of bats flushed from the rafters, filling the air with squeals and snapping teeth.',
+    description: 'A roiling cloud of bats.',
   },
   // Simplified: drops Blindsight and the Deafened, Exhaustion and Petrified condition immunities (not expressible).
   // Flies at 50 ft. (its walking speed is 5 ft.; hover is not modelled). The Dexterity save proficiency (+4) is kept.
@@ -759,7 +759,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'slash',
         name: 'Slash',
-        description: 'The blade darts in with nobody holding it and cuts.',
+        description: 'The blade darts in on its own and cuts.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -771,7 +771,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     themes: ['library', 'foundry', 'depths'],
     role: 'standard',
     tactic: 'skirmisher',
-    description: 'A lone blade hanging in the air at the height of a hand, turning slowly until it picks a throat.',
+    description: 'A lone blade turning in the air.',
   },
   // Simplified: drops Blindsight (30 ft.) and the Athletics and Perception skills. Stealth +5 is kept. The Bone Cudgel's
   // extra 1d4 psychic damage is a second damage entry.
@@ -800,7 +800,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
       {
         id: 'bone_cudgel',
         name: 'Bone Cudgel',
-        description: 'A thighbone club that hits with a crack and a jolt of mind-numbing dread.',
+        description: 'A thighbone club with a jolt of mind-numbing dread.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -815,6 +815,6 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     themes: ['depths', 'warrens', 'fungal'],
     role: 'standard',
     tactic: 'lurker',
-    description: 'A pale, eyeless cave-dweller that hunts by sound and smell and clubs what it finds with a bone.',
+    description: 'A pale, eyeless hunter that clubs with a bone.',
   },
 ];

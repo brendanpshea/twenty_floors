@@ -43,46 +43,46 @@ export interface FighterLevel {
 
 const ASI: FighterFeature = {
   name: 'Ability Score Improvement',
-  summary: 'Raise one ability score by 2 or two scores by 1 (to a maximum of 20), or take a feat instead.',
+  summary: 'Raise one ability score by 2 or two by 1 (max 20), or take a feat.',
 };
 
 const FEATURES: Record<number, FighterFeature[]> = {
   1: [
-    { name: 'Fighting Style', summary: 'You chose a fighting style that sharpens your combat.' },
-    { name: 'Second Wind', summary: 'Bonus action: regain 1d10 + your fighter level hit points. A short rest restores one use, a long rest all.' },
-    { name: 'Weapon Mastery', summary: 'You can use the mastery property of the weapon kinds you have trained with.' },
+    { name: 'Fighting Style', summary: 'Choose a fighting style.' },
+    { name: 'Second Wind', summary: 'Bonus action: regain 1d10 + fighter level hit points. A short rest restores one use, a long rest all.' },
+    { name: 'Weapon Mastery', summary: 'Use the mastery property of weapons you have trained with.' },
   ],
   2: [
     { name: 'Action Surge', summary: 'Once per rest, take one additional action on your turn.' },
-    { name: 'Tactical Mind', summary: 'When you fail an ability check, spend a use of Second Wind to add 1d10 to it; the use is kept if you still fail.' },
+    { name: 'Tactical Mind', summary: 'On a failed ability check, spend a Second Wind use to add 1d10. The use is kept if you still fail.' },
   ],
   3: [
-    { name: 'Champion: Improved Critical', summary: 'Your attacks score a critical hit on a roll of 19 or 20.', subclass: 'champion' },
-    { name: 'Champion: Remarkable Athlete', summary: 'You have advantage on initiative rolls, and after a critical hit you can move half your speed without provoking attacks.', subclass: 'champion' },
+    { name: 'Champion: Improved Critical', summary: 'Critical hit on a roll of 19 or 20.', subclass: 'champion' },
+    { name: 'Champion: Remarkable Athlete', summary: 'Advantage on initiative. After a critical hit, move half your speed without provoking attacks.', subclass: 'champion' },
   ],
   4: [ASI],
   5: [
-    { name: 'Extra Attack', summary: 'You attack twice whenever you take the Attack action.' },
-    { name: 'Tactical Shift', summary: 'When you use Second Wind, you can move up to half your speed without provoking opportunity attacks.' },
+    { name: 'Extra Attack', summary: 'Attack twice with the Attack action.' },
+    { name: 'Tactical Shift', summary: 'After Second Wind, move up to half your speed without provoking opportunity attacks.' },
   ],
   6: [ASI],
-  7: [{ name: 'Champion: Additional Fighting Style', summary: 'You learn a second fighting style.', subclass: 'champion' }],
+  7: [{ name: 'Champion: Additional Fighting Style', summary: 'Learn a second fighting style.', subclass: 'champion' }],
   8: [ASI],
   9: [
-    { name: 'Indomitable', summary: 'When you fail a saving throw, reroll it with a bonus equal to your fighter level. Uses return on a long rest.' },
-    { name: 'Tactical Master', summary: 'When you attack with a weapon you have mastered, you can use Push, Sap or Slow in place of its own mastery property.' },
+    { name: 'Indomitable', summary: 'Reroll a failed save with a bonus equal to your fighter level. Returns on a long rest.' },
+    { name: 'Tactical Master', summary: 'Mastered weapons can use Push, Sap or Slow instead of their own property.' },
   ],
-  10: [{ name: 'Champion: Heroic Warrior', summary: 'In combat, you gain Heroic Inspiration at the start of any turn you begin without it.', subclass: 'champion' }],
-  11: [{ name: 'Two Extra Attacks', summary: 'You attack three times whenever you take the Attack action.' }],
+  10: [{ name: 'Champion: Heroic Warrior', summary: 'Gain Heroic Inspiration at the start of any combat turn you lack it.', subclass: 'champion' }],
+  11: [{ name: 'Two Extra Attacks', summary: 'Attack three times with the Attack action.' }],
   12: [ASI],
-  13: [{ name: 'Studied Attacks', summary: 'When you miss a creature, you have advantage on your next attack against it before the end of your next turn.' }],
+  13: [{ name: 'Studied Attacks', summary: 'After a miss, advantage on your next attack against that creature before your next turn ends.' }],
   14: [ASI],
-  15: [{ name: 'Champion: Superior Critical', summary: 'Your attacks score a critical hit on a roll of 18 to 20.', subclass: 'champion' }],
+  15: [{ name: 'Champion: Superior Critical', summary: 'Critical hit on a roll of 18 to 20.', subclass: 'champion' }],
   16: [ASI],
-  17: [{ name: 'Action Surge (two uses)', summary: 'You can use Action Surge twice between rests, but only once on a turn.' }],
-  18: [{ name: 'Champion: Survivor', summary: 'While bloodied but still standing, you regain 5 + your Constitution modifier hit points at the start of each of your turns.', subclass: 'champion' }],
-  19: [{ name: 'Epic Boon', summary: 'You gain an Epic Boon feat, or another feat of your choice.' }],
-  20: [{ name: 'Three Extra Attacks', summary: 'You attack four times whenever you take the Attack action.' }],
+  17: [{ name: 'Action Surge (two uses)', summary: 'Action Surge twice between rests, once per turn.' }],
+  18: [{ name: 'Champion: Survivor', summary: 'While bloodied and standing, regain 5 + Constitution modifier hit points at the start of each turn.', subclass: 'champion' }],
+  19: [{ name: 'Epic Boon', summary: 'Gain an Epic Boon feat, or another feat.' }],
+  20: [{ name: 'Three Extra Attacks', summary: 'Attack four times with the Attack action.' }],
 };
 
 const FLAGS: Record<number, string[]> = {
