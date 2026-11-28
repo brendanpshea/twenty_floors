@@ -217,10 +217,11 @@ describe('quickBuild', () => {
     if (!preset) return;
     expect(build.baseAbilities).toEqual(preset.abilities);
     for (const [k, v] of Object.entries(preset.choices)) expect(build.choices[k]).toBe(v);
-    // The background's +2 goes to the favoured option.
+    // Default 16/16: the background's +2 goes to the second favoured option, +1 to the first.
     const bg = getCreationOptions().backgrounds[0];
-    const top = [...(bg?.abilityOptions ?? [])].sort((a, b) => rank(preset, a) - rank(preset, b))[0];
-    expect(build.abilityIncreases[top as keyof typeof build.abilityIncreases]).toBe(2);
+    const [top, second] = [...(bg?.abilityOptions ?? [])].sort((a, b) => rank(preset, a) - rank(preset, b));
+    expect(build.abilityIncreases[second as keyof typeof build.abilityIncreases]).toBe(2);
+    expect(build.abilityIncreases[top as keyof typeof build.abilityIncreases]).toBe(1);
   });
 });
 

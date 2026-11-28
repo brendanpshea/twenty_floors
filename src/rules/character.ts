@@ -41,7 +41,7 @@ import { describePassive } from './describe';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { scheduledGear } from './gearSchedule';
 import { PASSIVE_FLAGS, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
-import { SPECIES, getSpecies, speciesFlagPools, type SpeciesDef } from './species';
+import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, type SpeciesDef } from './species';
 import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
 
 
@@ -66,8 +66,10 @@ export function getCreationOptions(): CreationOptions {
 }
 
 /**
- * Background increases following a preset's priority: +2 to the first of the background's three abilities in
- * priority order and +1 to the second (abilities missing from the priority list rank last, in the background's order).
+ * Default background increases for a preset: the preset's two best abilities (15 and 14 in the standard array) end up
+ * at 16 and 16, so +2 goes to the second priority and +1 to the first. When the background does not offer both of
+ * the preset's top two abilities, it falls back to +2 on the first offered priority and +1 on the next (the closest
+ * legal thing). Abilities missing from the priority list rank last, in the background's order.
  */
 export function assignIncreases(bg: BackgroundInfo, priority: Ability[]): Partial<Record<Ability, number>> {
   const rank = (a: Ability): number => {
@@ -75,6 +77,7 @@ export function assignIncreases(bg: BackgroundInfo, priority: Ability[]): Partia
     return i < 0 ? 99 : i;
   };
   const [first, second] = [...bg.abilityOptions].sort((x, y) => rank(x) - rank(y));
+  if (rank(first as Ability) === 0 && rank(second as Ability) === 1) return { [second as Ability]: 2, [first as Ability]: 1 };
   return { [first as Ability]: 2, [second as Ability]: 1 };
 }
 
@@ -97,6 +100,8 @@ export function buildFromPreset(
     skills: ['perception', 'survival'],
     choices: { ...preset.choices },
   };
+  const sp = getSpecies(build.speciesId);
+  if (sp) for (const [k, v] of Object.entries(sp.info.defaultChoices ?? {})) build.choices[k] = v;
   if (bg.feat && bg.feat.choices.length > 0) {
     const final = finalAbilities(build);
     for (const slot of bg.feat.choices) {
@@ -200,9 +205,16 @@ export function validateBuild(build: CharacterBuild): string[] {
     }
     const featSlots = bg?.feat?.choices ?? [];
     for (const key of Object.keys(choices)) {
-      if (key !== 'masteries' && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key)) {
+      if (key !== 'masteries' && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
         errors.push(`Unknown choice: ${key}.`);
       }
+    }
+  }
+  // Species choices (Draconic Ancestry, Fiendish Legacy): optional (a saved build without one uses the default), but valid when present.
+  if (species) {
+    for (const slot of speciesSlots(species)) {
+      const picked = build.choices?.[slot.key];
+      if (picked !== undefined && !slot.options.some((o) => o.id === picked)) errors.push(`Invalid ${slot.name}: ${picked}.`);
     }
   }
   // Origin feat choices (Magic Initiate: two distinct cantrips, a level 1 spell and a casting ability).
@@ -232,7 +244,7 @@ function hpPerLevel(build: CharacterBuild): number {
 function characterResources(build: CharacterBuild, level: number): Record<string, ResourcePool> {
   return {
     ...clone(classOf(build).resourcesAt(level)),
-    ...clone(speciesOf(build).resources),
+    ...speciesResources(speciesOf(build), level),
     ...spellPools(build),
     // HOUSE RULE "Last Stand": replaces death saves; refreshes on entering a floor, not on a short rest.
     lastStand: { name: 'Last Stand', current: 1, max: 1, refresh: 'floor' as const },
@@ -368,6 +380,8 @@ function weaponAction(
     pb: number;
     styles: string[];
     twoHands: boolean;
+    /** Dueling applies: one-handed melee weapon, no other weapon held. */
+    dueling?: boolean;
     mastered?: boolean;
     /** Tactical Master (Fighter 9) is active. */
     tactical?: boolean;
@@ -392,7 +406,8 @@ function weaponAction(
   const bonus = mod + opts.pb + archery + mb;
   const dice = opts.twoHands && w.versatileDice ? w.versatileDice : w.damage.dice;
   const dmgMod = opts.offhand && !opts.styles.includes('twoWeaponFighting') ? Math.min(0, mod) : mod;
-  const dmgDice = `${dice}${dmgMod + mb === 0 ? '' : fmtMod(dmgMod + mb)}`;
+  const duel = opts.dueling ? 2 : 0;
+  const dmgDice = `${dice}${dmgMod + mb + duel === 0 ? '' : fmtMod(dmgMod + mb + duel)}`;
   const masteryFx = opts.mastered ? masteryEffects(w.mastery, mod, opts.pb, opts.tactical) : [];
   // SRD Heavy property: disadvantage with a Heavy weapon if Strength (melee) or Dexterity (ranged) is below 13.
   const heavyFx = w.properties.includes('heavy') && mode === 'attack' && (ranged ? opts.abilities.dex : opts.abilities.str) < 13 ? ['heavyDisadvantage'] : [];
@@ -478,7 +493,10 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
   if (hasWeapon(main)) {
     const w = main.weapon as NonNullable<ItemDef['weapon']>;
     const twoHands = w.properties.includes('twoHanded') || (w.properties.includes('versatile') && !shieldOn && !partner);
-    out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main) }));
+    // Dueling (SRD): a melee weapon in one hand and no other weapon (a shield is fine; a second weapon, or a two-handed grip, is not).
+    const offItem = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
+    const dueling = styles.includes('dueling') && w.melee && !twoHands && !offItem?.weapon && partner === undefined;
+    out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main) }));
   }
   if (hasWeapon(rangedItem)) out.push(weaponAction(rangedItem, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(rangedItem), passives: weaponPassives(pc, rangedItem) }));
   if (hasWeapon(main) && partner) {
@@ -739,6 +757,42 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     }
   }
 
+  // Species cantrip (Tiefling Fiendish Legacy), cast with Charisma; skipped if Magic Initiate already gave it.
+  const legacyCantrip = speciesCantrip(sp, pc.build.choices);
+  const legacySpell = legacyCantrip && !known.some((k) => k.id === legacyCantrip) ? getSpell(legacyCantrip) : undefined;
+  if (legacySpell) actions.push(spellToAction(legacySpell, casterFor('cha', abilities, pc.level)));
+  // Orc Adrenaline Rush: a bonus-action Dash (the dash-by-clicking flow picks it up) that also grants temporary hit points.
+  if (resources[ADRENALINE_KEY]) {
+    actions.push({
+      id: 'adrenaline_rush',
+      name: 'Adrenaline Rush',
+      description: `Bonus action: Dash and gain ${pb} temp HP.`,
+      icon: 'dash',
+      cost: 'bonus',
+      targeting: { kind: 'self' },
+      uses: { resource: ADRENALINE_KEY, amount: 1 },
+      effects: ['dash', `adrenaline:${pb}`],
+    });
+  }
+  // Dragonborn Breath Weapon: replaces one attack of the Attack action (combat.ts treats its id as an attack of the pool).
+  if (resources[BREATH_KEY]) {
+    const type = DRACONIC_ANCESTRY[speciesChoice(sp, pc.build.choices, ANCESTRY_KEY) ?? 'red'] ?? 'fire';
+    const dc = 8 + abilityMod(abilities.con) + pb;
+    const dice = `${pc.level >= 17 ? 4 : pc.level >= 11 ? 3 : pc.level >= 5 ? 2 : 1}d10`;
+    actions.push({
+      id: 'breath_weapon',
+      name: 'Breath Weapon',
+      description: `15-ft cone. DEX save DC ${dc}: ${dice} ${type}, half on a success. Replaces one attack.`,
+      icon: 'breath',
+      cost: 'action',
+      targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
+      save: { ability: 'dex', dc, halfOnSave: true },
+      damage: [{ dice, type }],
+      uses: { resource: BREATH_KEY, amount: 1 },
+      effects: ['breathWeapon'],
+    });
+  }
+
   grantItemSpells(pc, abilities, actions, resources);
   applyPassiveFlags(pc, resources);
   const armor = pc.equipped.armor ? getItem(pc.equipped.armor)?.armor : undefined;
@@ -749,7 +803,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     name: pc.build.name,
     faction: 'player',
     pos: { x: pos.x, y: pos.y },
-    size: 'medium',
+    size: sp.size ?? 'medium',
     level: pc.level,
     abilities,
     proficiencyBonus: pb,
@@ -762,7 +816,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     tempHp: pc.resources['_tempHp']?.current ?? 0,
     // Armor without enough Strength costs 10 ft of speed (SRD 5.2).
     speed: Math.max(0, sp.speed - (tooWeak ? 2 : 0) + passiveSpeed(pc)) * creaturePassives(pc).reduce((n, p) => (p.type === 'speedMultiplier' ? n * p.factor : n), 1),
-    resistances: [...new Set([...sp.resistances, ...creaturePassives(pc).flatMap((p) => (p.type === 'resistance' ? [p.damageType] : []))])],
+    resistances: [...new Set([...speciesResistances(sp, pc.build.choices), ...creaturePassives(pc).flatMap((p) => (p.type === 'resistance' ? [p.damageType] : []))])],
     vulnerabilities: [],
     immunities: creaturePassives(pc).flatMap((p) => (p.type === 'immunity' ? [p.damageType] : [])),
     conditionImmunities: creaturePassives(pc).flatMap((p) => (p.type === 'conditionImmunity' ? [p.condition] : [])),
@@ -932,6 +986,12 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   next.hp += gain;
   next.hitDiceLeft += 1;
   for (const [key, pool] of Object.entries(cls.resourcesAt(next.level))) {
+    const old = next.resources[key];
+    next.resources[key] = old
+      ? { ...pool, current: Math.max(0, Math.min(pool.max, old.current + (pool.max - old.max))) }
+      : { ...pool };
+  }
+  for (const [key, pool] of Object.entries(speciesResources(speciesOf(next.build), next.level))) {
     const old = next.resources[key];
     next.resources[key] = old
       ? { ...pool, current: Math.max(0, Math.min(pool.max, old.current + (pool.max - old.max))) }

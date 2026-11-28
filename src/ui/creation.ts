@@ -216,9 +216,21 @@ export function buildCreation(
     if (!first) return;
     const second = pri[1] ?? opts.find((a) => a !== first);
     if (!second) return;
-    plus2 = first;
-    plus1 = second;
+    // Default: the preset's top two abilities end at 16 and 16, so +2 on the second priority and +1 on the first.
+    const swap = first === p.abilityPriority[0] && second === p.abilityPriority[1];
+    plus2 = swap ? second : first;
+    plus1 = swap ? first : second;
     incMode = 'twoOne';
+  }
+
+  /** Pick a species: drop the previous species' choices and preselect the new one's defaults. */
+  function pickSpecies(id: string): void {
+    if (speciesId !== id) for (const slot of species()?.choices ?? []) delete choices[slot.key];
+    speciesId = id;
+    for (const slot of species()?.choices ?? []) {
+      const def = species()?.defaultChoices?.[slot.key] ?? slot.options[0]?.id;
+      if (def && !slot.options.some((o) => o.id === choices[slot.key])) choices[slot.key] = def;
+    }
   }
 
   function applyPreset(p: BuildPreset): void {
@@ -339,7 +351,7 @@ export function buildCreation(
     const c = options.classes[0];
     const b = options.backgrounds[0];
     if (!s || !c || !b) return;
-    speciesId = s.id;
+    pickSpecies(s.id);
     classId = '';
     pickClass(c.id);
     const firstPreset = c.presets?.[0];
@@ -487,12 +499,31 @@ export function buildCreation(
         bullets: s.traitSummaries,
         selected: s.id === speciesId,
         onPick: () => {
-          speciesId = s.id;
+          pickSpecies(s.id);
           refresh();
         },
       }),
     );
-    return [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
+    const out = [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
+    for (const slot of species()?.choices ?? []) out.push(speciesChoicePanel(slot));
+    return out;
+  }
+
+  /** A species sub-choice (ancestry, legacy) as a row of compact chips, the default preselected. */
+  function speciesChoicePanel(slot: ChoiceSlot): HTMLElement {
+    const panel = h('section', 'tf-panel');
+    panel.append(h('h3', 'tf-panel-title', slot.name));
+    const row = h('div', 'tf-skills');
+    for (const o of slot.options) {
+      row.append(chipToggle(`species-choice-${slot.key}-${o.id}`, o.name, choices[slot.key] === o.id ? 'on' : 'off', () => {
+        choices[slot.key] = o.id;
+        refresh();
+      }));
+    }
+    panel.append(row);
+    const picked = slot.options.find((o) => o.id === choices[slot.key]);
+    if (picked) panel.append(h('p', 'tf-hint', picked.description));
+    return panel;
   }
 
   function stepClass(): HTMLElement[] {
@@ -876,7 +907,7 @@ export function buildCreation(
     };
     const left = h('div', 'tf-sheet-col');
     left.append(
-      kv('Species', sp?.name ?? '–'),
+      kv('Species', [sp?.name ?? '–', ...(sp?.choices ?? []).map((slot) => slot.options.find((o) => o.id === choices[slot.key])?.name ?? '')].filter(Boolean).join(', ')),
       kv('Class', c?.name ?? '–'),
       kv('Background', bg?.name ?? '–'),
     );

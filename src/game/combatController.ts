@@ -785,6 +785,9 @@ export class CombatController {
       prefix.push(p);
       cur = p;
     }
+    // A halfling may walk through larger creatures but not stop in their space.
+    const stop = (p: GridPos): boolean => this.combat?.creatures().some((o) => o.id !== 'player' && !o.dead && o.hp > 0 && samePos(o.pos, p)) === true;
+    while (prefix.length > 0 && stop(prefix[prefix.length - 1] as GridPos)) prefix.pop();
     return { path: prefix, attackId: null, reaches: false };
   }
 

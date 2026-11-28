@@ -34,7 +34,7 @@ describe('creation options and validation', () => {
   it('exposes the milestone content', () => {
     const o = getCreationOptions();
     expect(o.classes.map((c) => c.id)).toEqual(['fighter']);
-    expect(o.species.map((s) => s.id)).toEqual(['human', 'dwarf', 'elf']);
+    expect(o.species.map((s) => s.id)).toEqual(['human', 'dwarf', 'elf', 'halfling', 'orc', 'dragonborn', 'tiefling']);
     expect(o.backgrounds.map((b) => b.id).sort()).toEqual(['acolyte', 'criminal', 'sage', 'soldier']);
     expect(o.standardArray).toEqual([15, 14, 13, 12, 10, 8]);
     expect(o.pointBuy.budget).toBe(27);
@@ -65,7 +65,7 @@ describe('creation options and validation', () => {
     expect(validateBuild(makeBuild({ skills: ['athletics', 'perception'] })).length).toBeGreaterThan(0); // background skill
     expect(validateBuild(makeBuild({ skills: ['arcana', 'perception'] })).length).toBeGreaterThan(0); // not a fighter skill
     expect(validateBuild(makeBuild({ choices: { startingKit: 'a' } })).length).toBeGreaterThan(0);
-    expect(validateBuild(makeBuild({ choices: { fightingStyle: 'dueling', startingKit: 'a' } })).length).toBeGreaterThan(0);
+    expect(validateBuild(makeBuild({ choices: { fightingStyle: 'bogus', startingKit: 'a' } })).length).toBeGreaterThan(0);
     expect(validateBuild(makeBuild({ name: '  ' })).length).toBeGreaterThan(0);
     expect(validateBuild(makeBuild({ speciesId: 'gnome' })).length).toBeGreaterThan(0);
     expect(() => createCharacter(makeBuild({ name: '' }))).toThrow();

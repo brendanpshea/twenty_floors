@@ -180,12 +180,16 @@ export function livingMonsters(state: FloorState): MonsterState[] {
  * Cells that block walking: living monsters and chests (and rest sites). Spotted traps block too, so the hero's paths go around
  * them; `crossTraps` lets a path run over them (after the player agreed to, or for the bot).
  */
+const SIZE_RANK: Record<string, number> = { tiny: 0, small: 1, medium: 2, large: 3, huge: 4 };
+
 export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}): (p: GridPos) => boolean {
   // Walking never stops at the companion (the hero swaps places with it); in a fight it is a body like any other.
   const comp = state.mode === 'combat' && state.companion && !state.companion.dispersed ? state.companion.creature : null;
+  // Halfling Nimbleness: in a fight the hero may path through the space of a larger creature (the rules reject ending the move there).
+  const stepOver = state.mode === 'combat' && state.player.resources['_nimbleness'] !== undefined;
   return (p) =>
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
-    state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y) ||
+    state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
     (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y));

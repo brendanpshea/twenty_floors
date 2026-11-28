@@ -830,6 +830,10 @@ export interface SpeciesInfo {
   /** Short bullet lines describing traits, for the creation screen. */
   traitSummaries: string[];
   visual: VisualSpec;
+  /** Choices the species asks for at creation (Draconic Ancestry, Fiendish Legacy), stored in CharacterBuild.choices. */
+  choices?: ChoiceSlot[];
+  /** ChoiceSlot.key -> the option preselected at creation (and used when a saved build lacks the choice). */
+  defaultChoices?: Record<string, string>;
 }
 
 export interface ClassInfo {

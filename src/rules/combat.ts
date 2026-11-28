@@ -391,6 +391,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const active = (): Creature => byId.get(turn.creatureId) as Creature;
   const occupiedBy = (p: GridPos, exceptId?: string): Creature | undefined =>
     all.find((c) => isAlive(c) && c.id !== exceptId && c.pos.x === p.x && c.pos.y === p.y);
+  /** Halfling Nimbleness: a halfling may move through (not stop in) the space of a creature larger than itself. */
+  const SIZE_RANK: Record<string, number> = { tiny: 0, small: 1, medium: 2, large: 3, huge: 4 };
+  const stepsThrough = (mover: Creature, o: Creature | undefined): boolean =>
+    o !== undefined && hasFlag(mover, 'nimbleness') && (SIZE_RANK[o.size] ?? 2) > (SIZE_RANK[mover.size] ?? 2);
 
   // ------------------------------------------------------------------ rolls
 
@@ -429,11 +433,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (out.endsMove && c.id === turn.creatureId) turn.movementLeft = 0;
   }
 
-  function rollD20(mode: RollMode): { d20: number; dice: number[] } {
+  function rollD20(mode: RollMode, roller?: Creature): { d20: number; dice: number[] } {
     const a = rng.die(20);
-    if (mode === 'normal') return { d20: a, dice: [a] };
-    const b = rng.die(20);
-    return { d20: mode === 'advantage' ? Math.max(a, b) : Math.min(a, b), dice: [a, b] };
+    let r: { d20: number; dice: number[] };
+    if (mode === 'normal') r = { d20: a, dice: [a] };
+    else {
+      const b = rng.die(20);
+      r = { d20: mode === 'advantage' ? Math.max(a, b) : Math.min(a, b), dice: [a, b] };
+    }
+    // Halfling Luck: a 1 on the d20 of a D20 Test is rerolled and the new roll is used.
+    if (r.d20 === 1 && roller && hasFlag(roller, 'luck')) {
+      const again = rng.die(20);
+      feature(roller, 'luck', 'Luck');
+      log(`${roller.name}'s Luck rerolls a 1 (now ${again}).`);
+      return { d20: again, dice: [...r.dice, again] };
+    }
+    return r;
   }
 
   function hostileAdjacent(c: Creature): boolean {
@@ -554,7 +569,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const bonus = s.bonus + rollMod(att);
     // Arrow-Catching Shield: extra Armor Class against ranged attack rolls.
     const ac = tgt.ac + s.cover + (isRangedAttack(a) ? (tgt.resources['_rangedAc']?.current ?? 0) : 0);
-    let r = rollD20(s.mode);
+    let r = rollD20(s.mode, att);
     let outcome = classify(r.d20, bonus, ac, s.critMin);
     if (vexed.get(att.id)?.targetId === tgt.id) vexed.delete(att.id);
     if (studied.get(att.id)?.targetId === tgt.id) studied.delete(att.id);
@@ -568,7 +583,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if ((outcome === 'miss' || outcome === 'fumble') && canInspire(att)) {
       (att.resources['inspiration'] as { current: number }).current -= 1;
       log(`${att.name} spends Heroic Inspiration to reroll (was ${r.d20}).`);
-      r = rollD20(s.mode);
+      r = rollD20(s.mode, att);
       outcome = classify(r.d20, bonus, ac, s.critMin);
     }
     // Boon of Combat Prowess, Peerless Aim: once per turn, a miss becomes a hit.
@@ -659,7 +674,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Haste (Dexterity) and Enlarge (Strength): advantage on that ability's saves.
     if (hasFlag(c, `saveAdv_${ability}`) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     if (opts.forceDis) mode = mode === 'advantage' ? 'normal' : 'disadvantage';
-    const r = rollD20(mode);
+    const r = rollD20(mode, c);
     let total = r.d20 + bonus;
     if (total < dc) {
       const burst = burstHelper(c);
@@ -687,7 +702,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const dangerous = (applies !== undefined && TURN_LOSING.includes(applies)) || (opts.heavy ?? 0) >= Math.max(12, c.maxHp * 0.2);
     if (ind && ind.current > 0 && dangerous) {
       ind.current -= 1;
-      const again = rollD20(mode);
+      const again = rollD20(mode, c);
       const bonus2 = bonus + c.level;
       const total2 = again.d20 + bonus2;
       const ok = total2 >= dc;
@@ -763,6 +778,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       target.hp = 1;
       survived = true;
       log(`Death Ward! ${target.name} survives at 1 HP.`);
+    }
+    // Orc Relentless Endurance (SRD, once per long rest) triggers before the house rule below, so Last Stand is kept for later.
+    const relentless = target.resources['relentlessEndurance'];
+    if (target.hp === 0 && !survived && target.faction === 'player' && relentless && relentless.current > 0) {
+      relentless.current -= 1;
+      target.hp = 1;
+      survived = true;
+      feature(target, 'relentlessEndurance', 'Relentless Endurance');
+      log(`Relentless Endurance! ${target.name} survives at 1 HP.`);
     }
     // HOUSE RULE "Last Stand": once per floor the hero drops to 1 HP instead of 0 (replaces death saves).
     let lastStand = false;
@@ -1711,7 +1735,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function isPoolAttack(c: Creature, a: ActionDef): boolean {
-    return (c.resources['_attacks'] !== undefined || hasFlag(c, 'hasteAttack')) && a.cost === 'action' && !isSpellAction(a) && (a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id === 'unarmed' || isShove(a));
+    return (c.resources['_attacks'] !== undefined || hasFlag(c, 'hasteAttack')) && a.cost === 'action' && !isSpellAction(a) && (a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id === 'unarmed' || a.id === 'breath_weapon' || isShove(a));
   }
 
   function useCheck(c: Creature, id: string): { ok: boolean; reason?: string } {
@@ -2161,7 +2185,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (chebyshev(cur, p) !== 1) throw new Error('Move path is not contiguous');
       const sc = stepFor(c, cur, p);
       if (!Number.isFinite(sc)) throw new Error(`Cannot step from (${cur.x},${cur.y}) to (${p.x},${p.y})`);
-      if (occupiedBy(p, c.id)) throw new Error(`Cell (${p.x},${p.y}) is occupied`);
+      const there = occupiedBy(p, c.id);
+      if (there && (p !== path[path.length - 1] ? !stepsThrough(c, there) : true)) throw new Error(`Cell (${p.x},${p.y}) is occupied`);
       cost += sc;
       cur = p;
     }
@@ -2278,6 +2303,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('lightAttack')) lightMain.add(c.id);
     if (fx.includes('offhand')) offhandDone.add(c.id);
     if (fx.includes('dash')) turn.movementLeft += speedOf(c);
+    // Orc Adrenaline Rush: the Dash also grants temporary hit points (they do not stack with existing ones).
+    const adrenaline = fxVal(a, 'adrenaline');
+    if (adrenaline !== undefined) {
+      c.tempHp = Math.max(c.tempHp, parseInt(adrenaline, 10));
+      feature(c, 'adrenalineRush', 'Adrenaline Rush', { amount: c.tempHp });
+    }
     if (fx.includes('aggressive')) {
       turn.movementLeft += speedOf(c);
       log(`${c.name} charges!`);
@@ -2431,7 +2462,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const rolled = all.map((c, i) => {
         const adv = hasFlag(c, 'initAdv');
         const dis = surprised.includes(c.id);
-        const r = rollD20(adv === dis ? 'normal' : adv ? 'advantage' : 'disadvantage');
+        const r = rollD20(adv === dis ? 'normal' : adv ? 'advantage' : 'disadvantage', c);
         // Alert: add the proficiency bonus to initiative.
         return { c, i, total: r.d20 + abilityMod(c.abilities.dex) + (hasFlag(c, 'alert') ? c.proficiencyBonus : 0) };
       });
@@ -2501,7 +2532,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (isIncapacitated(c)) return [];
       return nav
         .reachable(c.pos, turn.movementLeft, {
-          blocked: (p) => occupiedBy(p, c.id) !== undefined || trapBlocks(c, p),
+          blocked: (p) => (occupiedBy(p, c.id) !== undefined && !stepsThrough(c, occupiedBy(p, c.id))) || trapBlocks(c, p),
         })
         .filter((r) => !(r.pos.x === c.pos.x && r.pos.y === c.pos.y) && !occupiedBy(r.pos, c.id));
     },

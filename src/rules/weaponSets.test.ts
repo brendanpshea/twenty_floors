@@ -72,8 +72,8 @@ describe('the Archer kit and the three weapon slots', () => {
   it('applies scale mail\'s Dexterity cap of 2 to the Archer preset', () => {
     const archerPreset = FIGHTER.presets.find((p) => p.id === 'archer') as (typeof FIGHTER.presets)[number];
     const pc = createCharacter(buildFromPreset(archerPreset, 'soldier'));
-    expect(pc.build.abilityIncreases).toEqual({ dex: 2, con: 1 });
-    // DEX 17 would be +3, the cap allows +2: 14 + 2 = 16, no Defense.
+    expect(pc.build.abilityIncreases).toEqual({ con: 2, dex: 1 });
+    // DEX 16 is +3, the cap allows +2: 14 + 2 = 16, no Defense.
     expect(computeAc(pc)).toBe(16);
   });
 

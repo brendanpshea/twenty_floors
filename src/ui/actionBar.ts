@@ -13,6 +13,7 @@ export const MORE_ACTION_IDS: ReadonlySet<string> = new Set([
   'hide',
   'search',
   'cunning_dash',
+  'adrenaline_rush',
   'cunning_disengage',
 ]);
 
