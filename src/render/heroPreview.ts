@@ -1,0 +1,107 @@
+import { AmbientLight, Color, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import type { VisualSpec } from '../core/types';
+import { ModelCache } from './modelCache';
+import type { Figure } from './standins';
+
+/**
+ * A tiny standalone 3D view of one or more heroes (creation screen, dev contact sheet): its own renderer,
+ * a neutral light rig, a slow turntable. Cheap: one draw per figure, and the loop stops when `dispose` is called.
+ */
+export class HeroPreview {
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private camera = new PerspectiveCamera(28, 1, 0.1, 50);
+  private models = new ModelCache('assets/manifest.json');
+  private rig = new Group();
+  private figures: Figure[] = [];
+  private token = 0;
+  private raf = 0;
+  private last = 0;
+  private spin = 0;
+  private count = 1;
+  private sized = '';
+
+  constructor(
+    readonly canvas: HTMLCanvasElement,
+    private opts: { turntable?: boolean; spacing?: number; minDist?: number; yaw?: number } = {},
+  ) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setClearColor(new Color(0x000000), 0);
+    this.scene.add(new HemisphereLight(0xdfe6ff, 0x4a3f36, 1.5), new AmbientLight(0xffffff, 0.5));
+    const key = new DirectionalLight(0xfff0d8, 2.4);
+    key.position.set(3, 6, 5);
+    this.scene.add(key, this.rig);
+    this.frame();
+  }
+
+  /** Show these looks side by side (a creation screen passes one). Replaces what was shown. */
+  async show(visuals: VisualSpec[]): Promise<void> {
+    const token = ++this.token;
+    const made = await Promise.all(visuals.map((v) => this.models.create(v.model, v.tint, v)));
+    if (token !== this.token) {
+      for (const f of made) f?.dispose();
+      return;
+    }
+    this.clear();
+    const spacing = this.opts.spacing ?? 1.8;
+    made.forEach((fig, i) => {
+      if (!fig) return;
+      const v = visuals[i]!;
+      const s = v.scale ?? 1;
+      const w = s * (v.widthScale ?? 1);
+      const holder = new Group();
+      fig.root.scale.set(w, s, w);
+      holder.add(fig.root);
+      holder.position.x = (i - (visuals.length - 1) / 2) * spacing;
+      this.rig.add(holder);
+      this.figures.push(fig);
+      fig.actions?.idle?.play();
+    });
+    this.count = visuals.length;
+    this.rig.rotation.y = 0;
+    this.spin = 0;
+  }
+
+  private clear(): void {
+    for (const f of this.figures) {
+      this.rig.remove(f.root.parent ?? f.root);
+      f.dispose();
+    }
+    this.figures = [];
+  }
+
+  private frame = (): void => {
+    this.raf = requestAnimationFrame(this.frame);
+    const now = performance.now() / 1000;
+    const dt = Math.min(0.1, now - (this.last || now));
+    this.last = now;
+    const w = this.canvas.clientWidth || 1;
+    const h = this.canvas.clientHeight || 1;
+    if (this.sized !== `${w}x${h}`) {
+      this.sized = `${w}x${h}`;
+      this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+      this.renderer.setSize(w, h, false);
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+    }
+    // Fit the lineup: distance from the width of the row and the height of a hero.
+    const rowW = (this.count - 1) * (this.opts.spacing ?? 1.8) + 1.8;
+    const dist = Math.max(this.opts.minDist ?? 5.2, (rowW / 2 / Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.aspect) * 1.0);
+    this.camera.position.set(0, 1.15 + dist * 0.18, dist);
+    this.camera.lookAt(0, 0.95, 0);
+    if (this.opts.turntable) {
+      this.spin += dt * 0.6;
+      for (const holder of this.rig.children) holder.rotation.y = Math.sin(this.spin) * 0.6;
+    } else for (const holder of this.rig.children) holder.rotation.y = this.opts.yaw ?? 0.35;
+    for (const f of this.figures) f.mixer?.update(dt);
+    this.renderer.render(this.scene, this.camera);
+  };
+
+  dispose(): void {
+    cancelAnimationFrame(this.raf);
+    this.token++;
+    this.clear();
+    this.models.dispose();
+    this.renderer.dispose();
+  }
+}

@@ -9,6 +9,7 @@ import type {
   CreationOptions,
   Skill,
   SpeciesInfo,
+  VisualSpec,
 } from '../core/types';
 import {
   ABILITIES,
@@ -996,6 +997,46 @@ export function buildCreation(
   frame.append(head, body, foot);
   root.append(frame);
 
+  // Optional hero preview (wide screens only, via CSS): one model in its own small canvas, updated on species / preset picks.
+  const lookCanvas = h('canvas', 'tf-create-look') as HTMLCanvasElement;
+  lookCanvas.setAttribute('aria-hidden', 'true');
+  frame.append(lookCanvas);
+  let lookView: { show(v: VisualSpec[]): Promise<void>; dispose(): void } | null = null;
+  let lookFailed = false;
+  let lookKey = '';
+  function updateLook(): void {
+    const key = `${speciesId}|${classId}|${presetId}`;
+    if (lookFailed || key === lookKey || !speciesId || !root.isConnected || getComputedStyle(lookCanvas).display === 'none') return;
+    lookKey = key;
+    void (async () => {
+      try {
+        if (!lookView) {
+          const [{ HeroPreview }, { previewVisual }] = await Promise.all([import('../render/heroPreview'), import('../game/heroLook')]);
+          const view = new HeroPreview(lookCanvas, { turntable: true, spacing: 1.8, minDist: 3.8 });
+          lookView = {
+            show: (v) => view.show(v),
+            dispose: () => view.dispose(),
+          };
+          lookPreviewVisual = previewVisual;
+        }
+        if (lookPreviewVisual) await lookView.show([lookPreviewVisual(speciesId, classId, presetId)]);
+      } catch (err) {
+        console.warn('Hero preview unavailable', err);
+        lookFailed = true;
+      }
+    })();
+  }
+  let lookPreviewVisual: ((s: string, c: string, p: string) => VisualSpec) | null = null;
+  // Free the GL context when the screen leaves the document.
+  const lookWatch = new MutationObserver(() => {
+    if (root.isConnected) return;
+    lookWatch.disconnect();
+    lookView?.dispose();
+    lookView = null;
+    lookFailed = true;
+  });
+  lookWatch.observe(document.body, { childList: true, subtree: true });
+
   function goBack(): void {
     if (step > 0) {
       step--;
@@ -1043,6 +1084,7 @@ export function buildCreation(
       body.replaceChildren(...(STEP_BUILDERS[step]?.() ?? []));
     });
     updateChrome();
+    updateLook();
   }
 
   root.addEventListener('keydown', (e) => {

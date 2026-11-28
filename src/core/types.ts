@@ -442,6 +442,27 @@ export interface VisualSpec {
   scale?: number;
   /** 0xRRGGBB tint multiplied into the model's colors. */
   tint?: number;
+  /** Extra horizontal scale (1 = as tall as wide); a stocky dwarf is wider than tall. Applied on top of `scale`. */
+  widthScale?: number;
+  /** 0xRRGGBB skin colour multiplied into the head mesh only (models whose head is a separate mesh). */
+  headTint?: number;
+  /** Small primitives kit-bashed onto the figure (horns, tusks, a tail). */
+  parts?: VisualPart[];
+}
+
+/** A low-poly primitive attached to a bone of a model. Positions and sizes are in the model's own (unscaled) units. */
+export interface VisualPart {
+  shape: 'cone' | 'box' | 'sphere';
+  /** Which bone it rides on. */
+  bone: 'head' | 'hips';
+  pos: [number, number, number];
+  /** Box: width/height/depth; cone and sphere: x = radius, y = height (cone) or y-stretch (sphere), z = z-stretch. */
+  size: [number, number, number];
+  /** Euler rotation in radians. */
+  rot?: [number, number, number];
+  color: number;
+  /** Also add a copy mirrored across x (pairs: horns, tusks, ears). */
+  mirror?: boolean;
 }
 
 /**

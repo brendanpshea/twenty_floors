@@ -20,13 +20,13 @@ import { Playback } from './playback';
 import { floorTheme } from './runPlan';
 import { newSkill } from '../puzzles';
 import { HintDirector } from './hints';
+import { heroLook, heroVisual } from './heroLook';
 import { LowHpWatch } from './lowHp';
 import { Prefs } from './prefs';
 import { loadQuality, saveQuality, writeSave } from './save';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 
 /** The player's model, whatever the species. */
-const HERO_MODEL = 'hero_knight';
 
 /**
  * One visit to one floor: generates it, populates it, routes input to
@@ -158,7 +158,7 @@ export class FloorSession {
     // Warm the model cache (bounded) so entities show real models on the first frame, before the veil drops.
     const warm = (renderer as { preloadModels?: (keys: string[], timeoutMs?: number) => Promise<void> }).preloadModels;
     if (typeof warm === 'function') {
-      const keys = new Set<string>([HERO_MODEL, 'chest', 'rest_site']);
+      const keys = new Set<string>([heroLook(state.pc).model, 'chest', 'rest_site']);
       for (const m of state.monsters) keys.add(m.creature.visual.model);
       if (state.companion) keys.add(state.companion.creature.visual.model);
       try {
@@ -213,7 +213,7 @@ export class FloorSession {
 
   private makePlayer(pc: PlayerCharacter, pos: GridPos) {
     const p = toCreature(pc, pos);
-    p.visual = { ...p.visual, model: HERO_MODEL };
+    p.visual = heroVisual(pc);
     return p;
   }
 

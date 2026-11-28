@@ -1,0 +1,54 @@
+import { describe, expect, it } from 'vitest';
+import type { PlayerCharacter } from '../core/types';
+import { heroBody, heroLook, heroVisual, presetEquipment, previewVisual } from './heroLook';
+
+const pc = (speciesId: string, equipped: PlayerCharacter['equipped']) => ({ build: { speciesId } as PlayerCharacter['build'], equipped });
+const DEFENDER = { armor: 'chain_mail', mainHand: 'longsword', offHand: 'shield' };
+const GREAT = { armor: 'chain_mail', mainHand: 'greatsword' };
+const ARCHER = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' };
+
+describe('hero body by build', () => {
+  it('maps the three fighter presets to their bodies', () => {
+    expect(heroBody(pc('human', DEFENDER))).toBe('hero_knight');
+    expect(heroBody(pc('human', GREAT))).toBe('hero_barbarian');
+    expect(heroBody(pc('human', ARCHER))).toBe('hero_rogue');
+    expect(presetEquipment('fighter', 'great_weapon')).toMatchObject(GREAT);
+    expect(previewVisual('human', 'fighter', 'archer').model).toBe('hero_rogue');
+  });
+  it('follows gear changes', () => {
+    expect(heroBody(pc('human', { mainHand: 'longsword' }))).toBe('hero_knight');
+    expect(heroBody(pc('human', { mainHand: 'greatsword', offHand: 'shield' }))).toBe('hero_knight');
+    expect(heroBody(pc('human', { mainHand: 'longsword', ranged: 'longbow' }))).toBe('hero_rogue');
+    expect(heroBody(pc('human', {}))).toBe('hero_knight');
+  });
+});
+
+describe('hero look by species', () => {
+  const abs = (id: string) => {
+    const l = heroLook(pc(id, DEFENDER));
+    return { h: l.scale, w: l.scale * l.widthScale };
+  };
+  it('sizes species', () => {
+    expect(abs('human')).toEqual({ h: 1, w: 1 });
+    expect(abs('dwarf').h).toBeCloseTo(0.85);
+    expect(abs('dwarf').w).toBeCloseTo(1.1);
+    expect(abs('halfling').h).toBeCloseTo(0.75);
+    expect(abs('elf').w).toBeCloseTo(0.95);
+    expect(abs('orc').h).toBeCloseTo(1.08);
+    expect(abs('dragonborn').h).toBeCloseTo(1.08);
+    expect(abs('tiefling').h).toBe(1);
+  });
+  it('gives each species its parts and halfling none', () => {
+    const parts = (id: string) => heroLook(pc(id, DEFENDER)).attachments.length;
+    for (const id of ['dwarf', 'elf', 'orc', 'dragonborn', 'tiefling']) expect(parts(id)).toBeGreaterThan(0);
+    expect(parts('human')).toBe(0);
+    expect(parts('halfling')).toBe(0);
+    expect(heroLook(pc('tiefling', DEFENDER)).attachments.some((p) => p.bone === 'hips')).toBe(true);
+  });
+  it('treats unknown species as human and returns fresh arrays', () => {
+    expect(heroLook(pc('gnome', GREAT))).toMatchObject({ model: 'hero_barbarian', scale: 1, widthScale: 1, attachments: [] });
+    const a = heroVisual(pc('orc', GREAT));
+    a.parts![0]!.pos[0] = 99;
+    expect(heroVisual(pc('orc', GREAT)).parts![0]!.pos[0]).not.toBe(99);
+  });
+});
