@@ -199,6 +199,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
             hpFraction: c.maxHp > 0 ? Math.max(0, Math.min(1, shownHp(c) / c.maxHp)) : 0,
             active: id === activeId && !dead,
             dead,
+            // Surprise only costs Initiative: the marker stays through the first round, so the order reads.
+            ...(combat.round <= 1 && combat.surprised.includes(id) && !dead ? { surprised: true } : {}),
           },
         ];
       }),

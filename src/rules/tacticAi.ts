@@ -21,8 +21,8 @@ import { areHostile, chebyshev, isAlive } from './util';
  *  - caster: as the archer, and places areas to catch the most enemies without catching its own side.
  *  - skirmisher: picks the least protected target, prefers one its allies already fight, strikes and withdraws.
  *  - leader: stays behind its allies and uses ranged options; fights fully when alone, cornered, or after round 12.
- *  - lurker: while unseen it approaches only through cells out of the heroes' sight (its first attack gets advantage
- *    from the combat engine); once seen it fights as a brute.
+ *  - lurker: while unseen it approaches only through cells out of the heroes' sight (as the fight starts it tries
+ *    to ambush the hero: see src/rules/stealth.ts); once seen it fights as a brute.
  *  - guard: holds its post until an enemy is within reach or 4 cells or it is hurt, shooting if it has a bow;
  *    then it is a brute.
  *

@@ -175,6 +175,25 @@
   inset: 4px;
   background: linear-gradient(to top right, transparent 47%, rgba(255, 255, 255, 0.6) 49% 51%, transparent 53%);
 }
+/* Surprised as the fight began: a small "!" badge on the tile through the first round. */
+.tf-tile.is-surprised::before {
+  content: '!';
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tf-gold-hi);
+  color: #1a1012;
+  font-family: var(--tf-serif);
+  font-size: 0.75em;
+  font-weight: 700;
+  line-height: 1;
+  z-index: 2;
+}
 
 /* Target panel */
 .tf-target {

@@ -70,6 +70,22 @@ describe('autoplay bot', () => {
     });
   }
 
+  it('rolls the Stealth contest once as each fight starts, before Initiative', async () => {
+    const h = makeHarness();
+    const session = new FloorSession(h.deps, run(3, 2, 2), 1);
+    await session.enter();
+    await runBot(session, { maxSteps: 6000 });
+    const log = session.state.log;
+    const contest = (t: string): boolean => t.startsWith('Stealth ') || / is alert: /.test(t) || t.startsWith('Ambush!') || t.startsWith('You spot the ');
+    const fights = log.filter((t) => t.startsWith('Initiative:')).length;
+    expect(fights).toBeGreaterThan(0);
+    expect(log.filter((t) => t.startsWith('Stealth ') || / is alert: /.test(t)).length).toBe(fights);
+    // Every contest line comes before its fight's Initiative line.
+    const first = log.findIndex(contest);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(first).toBeLessThan(log.findIndex((t) => t.startsWith('Initiative:')));
+  });
+
   it('keeps the HUD consistent through every fight', async () => {
     const h = makeHarness();
     let checked = 0;
@@ -99,12 +115,12 @@ describe('autoplay bot', () => {
 
 describe('death and retry', () => {
   it('restores the saved character and regenerates the identical floor', async () => {
-    // A 1 HP level 1 hero on floor 3 does not survive its first fight.
+    // A 1 HP level 1 hero on floor 3 does not survive its first fight (with this seed: a lucky Stealth opener can carry it).
     const h = makeHarness({ autoplay: true, headless: true }, { death: ['retry', 'quit'] });
     const game = new Game(h.deps);
     const pc = quickCharacter(1);
     pc.hp = 1;
-    const end = await game.playRun({ runSeed: 7, depth: 3, pc, shortRestsLeft: 2 });
+    const end = await game.playRun({ runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
     expect(end).toBe('quit');
     expect(h.ui.deaths.length).toBe(2);
     expect(h.ui.deaths[0]?.depth).toBe(3);
@@ -129,7 +145,7 @@ describe('death and retry', () => {
       if (k === SAVE_KEY) saves.push(v);
       origSet(k, v);
     };
-    await game.playRun({ runSeed: 7, depth: 3, pc, shortRestsLeft: 2 });
+    await game.playRun({ runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
     expect(saves.length).toBe(2);
     expect(saves[0]).toBe(saves[1]);
     expect(readSave(saves[1] ?? null).character.hp).toBe(1);

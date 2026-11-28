@@ -1194,6 +1194,18 @@ export type GameEvent =
  * A running fight. Created by the rules engine from the creatures involved and
  * a NavGrid. Mutates the Creature objects it was given.
  */
+/** How the fight opens, from the Stealth contest (src/rules/stealth.ts). Omitted: nobody is surprised. */
+export interface CombatBeginOptions {
+  /** Creature ids that roll Initiative with Disadvantage. */
+  surprised?: readonly string[];
+  /** The hero ('player') starts unseen: Advantage on its first attack, which ends it. */
+  heroUnseen?: boolean;
+  /** The monster whose ambush surprised the hero (it gets the "Ambush!" callout). */
+  ambushBy?: string;
+  /** Log lines that explain the contest, written before the Initiative line. */
+  notes?: readonly string[];
+}
+
 export interface CombatApi {
   readonly round: number;
   /** Creature ids in initiative order (dead creatures stay in the list). */
@@ -1204,7 +1216,9 @@ export interface CombatApi {
   readonly isOver: boolean;
   readonly winner: Faction | null;
   /** Events from rolling initiative and starting the first turn. Call once. */
-  begin(): GameEvent[];
+  begin(options?: CombatBeginOptions): GameEvent[];
+  /** Creatures that were Surprised as the fight began (they rolled Initiative with Disadvantage). */
+  readonly surprised: readonly string[];
   creature(id: string): Creature | undefined;
   creatures(): Creature[];
   /** Cells the active creature can still walk to this turn (includes its own cell at cost 0). */
@@ -1415,6 +1429,8 @@ export interface HudInitiativeEntry {
   hpFraction: number;
   active: boolean;
   dead: boolean;
+  /** Surprised as the fight began (shown through the first round). */
+  surprised?: boolean;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */
