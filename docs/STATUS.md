@@ -605,6 +605,17 @@ No Expertise or Observant exists in the rules, so neither feeds the numbers.
 - **Measured per ordinary chest:** floors 1–3 about 0.65 healing potions and 0.6 other potions, no empty chests (before, 55–64% held only coins).
 - **Tuning harness:** it still treats every chest item as a healing potion, so it doesn't see the extra items in multi-chest rooms or floor 4+ finds. The real game is a little more generous than the tuning model there.
 
+## Companion from floor 2, with a name
+
+- **Join level:** `COMPANION_JOIN_LEVEL` is 2. The companion is chosen in the hub after floor 1 (with a short intro line), at companion level 1; levels run half the hero's as before. Floor 1 is the solo floor.
+- **Names:** `CompanionState.name`, sanitised to 20 characters. It is set in the hub picker, used as the creature's name in combat, logs and the HUD, shown as "Name (Species)" in the inspect panel, and kept through saves, rests and level-ups.
+- **Floors 2-3 retune:** retuned for hero plus companion with the fight-based tuner (`ROOM_TUNE_MAX_DEPTH=3`, polished, about 30 s per pass). Changes:
+  - Boss candidates on floors 2-3 are capped at CR (depth - 1); the CR 3 Green Hag swung between trivial and fatal.
+  - The boss escort chance on floors 2-3 is now 0.8 (was 0.5 and 0.2), so the boss room stays the floor's peak.
+  - Kit a with a Blink Dog clears floors 1-3 on the first try about 84%, 87% and 77% of the time (target 85%).
+- **Tests:** the solo floors 2-3 balance tests now bring a companion.
+- **Unchanged:** floors 4-20 tuning.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see
