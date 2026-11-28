@@ -36,6 +36,11 @@ export interface StartingKit {
 
 /** Data-driven class. Adding a class means adding an entry to CLASSES. */
 export interface ClassDef {
+  /**
+   * Subclasses offered on the class card at creation (features still start at their SRD level, usually 3). The pick is
+   * stored in `build.choices['subclass']`; when absent, the first entry is used (old saves: Champion).
+   */
+  subclasses?: { id: string; name: string; summary: string }[];
   id: string;
   name: string;
   description: string;
@@ -256,6 +261,7 @@ export const FIGHTER: ClassDef = {
   id: 'fighter',
   name: 'Fighter',
   description: 'A master of weapons and armor.',
+  subclasses: [{ id: 'champion', name: 'Champion', summary: 'Critical hits and toughness.' }],
   hitDie: 10,
   primaryAbilities: ['str', 'dex'],
   saves: ['str', 'con'],
