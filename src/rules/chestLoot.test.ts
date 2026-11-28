@@ -2,25 +2,31 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import { ITEMS } from '../data/items';
 import { BOSS_CHEST_FACTOR, CHEST_GRADES, CHEST_RULE, ITEM_GATING, chestLoot, type ChestGrade } from './character';
-import { resetItemCatalog, setItemCatalog } from './items';
+import { getItem, resetItemCatalog, setItemCatalog } from './items';
 
 beforeAll(() => setItemCatalog(ITEMS));
 afterAll(() => resetItemCatalog());
 
 const N = 3000;
-const mean = (depth: number, opts: Parameters<typeof chestLoot>[2]): { gold: number; potions: number; magic: number } => {
+/** Mean gold, healing potions, other consumables and magic gear (anything not a consumable) per chest. */
+const mean = (depth: number, opts: Parameters<typeof chestLoot>[2]): { gold: number; potions: number; elixirs: number; items: number; magic: number } => {
   let gold = 0;
   let potions = 0;
+  let elixirs = 0;
+  let items = 0;
   let magic = 0;
   for (let i = 0; i < N; i++) {
     const r = chestLoot(depth, new Rng(i + 1), opts);
     gold += r.gold;
+    if (r.items.length > 0) items++;
     for (const s of r.items) {
-      if (s.itemId === 'potion_healing') potions += s.quantity;
+      const kind = getItem(s.itemId)?.kind;
+      if (s.itemId.includes('healing')) potions += s.quantity;
+      else if (kind === 'consumable') elixirs += s.quantity;
       else magic += s.quantity;
     }
   }
-  return { gold: gold / N, potions: potions / N, magic: magic / N };
+  return { gold: gold / N, potions: potions / N, elixirs: elixirs / N, items: items / N, magic: magic / N };
 };
 const baseGold = (depth: number): number => (CHEST_RULE.goldMin + CHEST_RULE.goldMax) / 2 + ((CHEST_RULE.goldPerDepthMin + CHEST_RULE.goldPerDepthMax) / 2) * depth;
 
@@ -41,15 +47,28 @@ describe('chestLoot with grades, boss chests and several chests per floor', () =
     expect(gold).toBeGreaterThan(g('silver'));
     for (let i = 0; i < 300; i++) expect(chestLoot(depth, new Rng(i), { grade: 'none' }).items).toEqual([]);
     expect(CHEST_GRADES.silver.gold).toBe(1);
-    // Silver and gold always hold a potion; bronze sometimes.
-    for (let i = 0; i < 300; i++) expect(chestLoot(depth, new Rng(i), { grade: 'gold' }).items.some((s) => s.itemId === 'potion_healing')).toBe(true);
-    const bronzePotions = mean(depth, { grade: 'bronze' }).potions;
-    expect(bronzePotions).toBeGreaterThan(0.3);
-    expect(bronzePotions).toBeLessThan(0.9);
+    // Silver and gold always hold an item; bronze 60% of the time.
+    for (let i = 0; i < 300; i++) expect(chestLoot(depth, new Rng(i), { grade: 'gold' }).items.length).toBeGreaterThan(0);
+    for (let i = 0; i < 300; i++) expect(chestLoot(depth, new Rng(i), { grade: 'silver', chestsOnFloor: 4 }).items.length).toBeGreaterThan(0);
+    const bronze = mean(depth, { grade: 'bronze' }).items;
+    expect(bronze).toBeGreaterThan(0.5);
+    expect(bronze).toBeLessThan(0.7);
     // Magic gear: never on floors 1-3, none for a skipped lock, more for a gold grade.
     expect(mean(2, { grade: 'gold' }).magic).toBe(0);
     expect(mean(8, { grade: 'none' }).magic).toBe(0);
     expect(mean(8, { grade: 'gold' }).magic).toBeGreaterThan(mean(8, { grade: 'bronze' }).magic);
+  });
+
+  it('items are not divided: every ordinary chest holds its own item, mostly consumables early', () => {
+    for (const depth of [1, 2, 3]) {
+      const m = mean(depth, { chestsOnFloor: 4 });
+      expect(m.items).toBe(1);
+      expect(m.magic).toBe(0);
+      // (This file's catalog has no elixirs, so every consumable here is a healing potion; see wonderLoot.test.ts.)
+      expect(m.potions + m.elixirs).toBeGreaterThan(0.95);
+    }
+    // From floor 4 each chest rolls its own magic find (about 12% at silver), whatever the count.
+    expect(mean(6, { chestsOnFloor: 4 }).magic).toBeCloseTo(mean(6, {}).magic, 1);
   });
 
   it('chestsOnFloor divides the gold: a floor at silver pays what one chest used to, whatever the count', () => {
@@ -79,7 +98,9 @@ describe('chestLoot with grades, boss chests and several chests per floor', () =
     expect(boss.magic).toBeGreaterThan(0.65);
     expect(boss.magic).toBeLessThan(0.85);
     expect(mean(depth, { chestsOnFloor: 4, boss: true, grade: 'gold' }).magic).toBe(1);
-    expect(mean(3, { boss: true }).magic).toBe(0);
+    // The boss chest's gate is a floor earlier: the run's first magic item comes from the third boss.
+    expect(mean(2, { boss: true }).magic).toBe(0);
+    expect(mean(3, { boss: true }).magic).toBeGreaterThan(0.65);
     // Deeper boss chests pay out of the deeper tier (+2 from the shop's second tier, +3 from the third).
     const tier = (depth: number): number[] => {
       const seen = new Set<number>();

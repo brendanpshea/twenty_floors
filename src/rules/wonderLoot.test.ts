@@ -70,6 +70,7 @@ describe('magic items in the real catalog, shops and chests', () => {
       for (let i = 0; i < 4000; i++) for (const s of chestLoot(depth, new Rng(i + 1), boss ? { boss: true, grade: 'gold' } : {}).items) if (isWonder(getItem(s.itemId) as never)) out.push(s.itemId);
       return out;
     };
+    // Floor 3's boss chest may hold +1 gear but no wonder (uncommon opens at 4).
     expect(found(3, true)).toEqual([]);
     expect(found(5, false).length).toBeGreaterThan(0);
     const boss = found(16, true);
@@ -77,8 +78,16 @@ describe('magic items in the real catalog, shops and chests', () => {
     for (const id of boss) expect(getItem(id)?.rarity).toBe('veryRare');
     // The magic find rate itself is unchanged: wonders replace some of the +N finds, they do not add to them.
     let magic = 0;
-    for (let i = 0; i < 4000; i++) if (chestLoot(5, new Rng(i + 1)).items.some((s) => s.itemId !== 'potion_healing')) magic++;
+    for (let i = 0; i < 4000; i++) if (chestLoot(5, new Rng(i + 1)).items.some((s) => getItem(s.itemId)?.kind !== 'consumable')) magic++;
     expect(magic / 4000).toBeGreaterThan(0.08);
     expect(magic / 4000).toBeLessThan(0.16);
+  });
+
+  it('ordinary chests on floors 1-3 hold bottled spells and healing potions from the real catalog', () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 2000; i++) for (const s of chestLoot(1, new Rng(i + 1), { chestsOnFloor: 3 }).items) seen.add(s.itemId);
+    expect(seen.has('potion_healing')).toBe(true);
+    expect(seen.has('potion_of_bless')).toBe(true);
+    expect([...seen].every((id) => getItem(id)?.kind === 'consumable')).toBe(true);
   });
 });

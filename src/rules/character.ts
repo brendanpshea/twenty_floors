@@ -1042,6 +1042,8 @@ export const ITEM_GATING = {
   /** First depth at which a chest may hold a +1 weapon or shield, and the chance per chest. */
   chestMagicMinDepth: 4,
   chestMagicChance: 0.12,
+  /** First depth at which the boss chest may hold a magic find (floor 3: the run's first magic item comes from its third boss). */
+  bossChestMagicMinDepth: 3,
   /** Mundane gear on sale: price cap = base + perDepth * depth, and slots. */
   shopCostCapBase: 40,
   shopCostCapPerDepth: 40,
@@ -1095,6 +1097,39 @@ export function wondersAt(depth: number): ItemDef[] {
   return [...itemCatalog()].filter((i) => isWonder(i) && unlocked(i.rarity)).sort((x, y) => x.id.localeCompare(y.id));
 }
 
+/** The healing potions sold at `depth`, weakest first (a potion that heals 7 is no help to a hero of 100 hit points). */
+export function healingPotionsAt(depth: number): ItemDef[] {
+  const g = ITEM_GATING;
+  const all = [...itemCatalog()];
+  const ids = ['potion_healing', ...(depth >= g.greaterPotionMinDepth ? ['potion_greater_healing'] : []), ...Object.entries(g.potionMinDepth).filter(([, min]) => depth >= min).map(([id]) => id)];
+  return ids.map((id) => all.find((i) => i.id === id && i.cost > 0)).filter((i): i is ItemDef => !!i).sort((x, y) => x.cost - y.cost);
+}
+
+/** A potion or oil's family: one entry per kind of Resistance and Giant Strength would crowd out the rest. */
+function elixirFamily(i: ItemDef): string {
+  return i.id.startsWith('potion_of_resistance') ? 'resistance' : i.id.startsWith('potion_of_giant_strength') ? 'giant' : i.id;
+}
+
+/**
+ * Potions and oils other than healing open at `depth`: the rarities unlocked by then (legendary never), plus the cheap bottled
+ * spells from `cheapFrom` (the shop sells those from ITEM_GATING.cheapElixirMinDepth; chests hold them from floor 1).
+ */
+export function elixirsAt(depth: number, cheapFrom: number = ITEM_GATING.cheapElixirMinDepth): ItemDef[] {
+  const g = ITEM_GATING;
+  return [...itemCatalog()]
+    .filter((i) => {
+      const min = i.rarity ? g.wonderMinDepth[i.rarity] : undefined;
+      const open = min !== undefined && (depth >= min || (i.cost <= g.cheapElixirCost && depth >= cheapFrom && i.rarity === 'uncommon'));
+      return i.kind === 'consumable' && i.consumable?.effect === 'timed' && i.cost > 0 && open;
+    })
+    .sort((x, y) => x.id.localeCompare(y.id));
+}
+
+/** One elixir of a family: Giant Strength the strongest unlocked, any other the one drawn. */
+function pickElixir(members: ItemDef[], f: string, rng: Rng): ItemDef {
+  return f === 'giant' ? (members.slice().sort((x, y) => y.cost - x.cost)[0] as ItemDef) : (members[rng.int(0, members.length - 1)] as ItemDef);
+}
+
 function pickSome<T>(items: T[], n: number, rng: Rng): T[] {
   return rng.shuffle([...items]).slice(0, n);
 }
@@ -1112,23 +1147,12 @@ export function shopStock(depth: number, pc?: PlayerCharacter): ItemDef[] {
   const mundane = all.filter((i) => i.cost > 0 && isMundane(i) && i.cost <= cap);
   // Each group in order of importance: when the shelf is full, the last groups give way first.
   const out: ItemDef[] = [];
-  // Consumables: the strongest healing potions sold at this depth (a potion that heals 7 is no help to a hero of 100 hit points).
-  const potionIds = ['potion_healing', ...(depth >= g.greaterPotionMinDepth ? ['potion_greater_healing'] : []), ...Object.entries(g.potionMinDepth).filter(([, min]) => depth >= min).map(([id]) => id)];
-  const potions = potionIds.map((id) => all.find((i) => i.id === id && i.cost > 0)).filter((i): i is ItemDef => !!i).sort((x, y) => x.cost - y.cost);
-  out.push(...potions.slice(-g.shopPotionKinds));
+  // Consumables: the strongest healing potions sold at this depth.
+  out.push(...healingPotionsAt(depth).slice(-g.shopPotionKinds));
   // Other potions and oils: one each of a few families, from the rarities unlocked here (legendary ones are never sold).
-  const elixirs = all.filter((i) => {
-    const min = i.rarity ? g.wonderMinDepth[i.rarity] : undefined;
-    const open = min !== undefined && (depth >= min || (i.cost <= g.cheapElixirCost && depth >= g.cheapElixirMinDepth && i.rarity === 'uncommon'));
-    return i.kind === 'consumable' && i.consumable?.effect === 'timed' && i.cost > 0 && open;
-  });
-  const family = (i: ItemDef): string => (i.id.startsWith('potion_of_resistance') ? 'resistance' : i.id.startsWith('potion_of_giant_strength') ? 'giant' : i.id);
-  const families = [...new Set(elixirs.map(family))];
-  for (const f of pickSome(families, g.shopElixirSlots, rng)) {
-    const members = elixirs.filter((i) => family(i) === f);
-    // Giant Strength: the strongest unlocked. Resistance: any one type.
-    out.push(f === 'giant' ? (members.sort((x, y) => y.cost - x.cost)[0] as ItemDef) : (members[rng.int(0, members.length - 1)] as ItemDef));
-  }
+  const elixirs = elixirsAt(depth);
+  const families = [...new Set(elixirs.map(elixirFamily))];
+  for (const f of pickSome(families, g.shopElixirSlots, rng)) out.push(pickElixir(elixirs.filter((i) => elixirFamily(i) === f), f, rng));
   // The scheduled gear for this level is always on offer (see gearSchedule.ts): with a hero, the upgrade of what it carries
   // (and the plain armor of a new tier, as the cheaper step); without one, that of every starting kit.
   const wanted = new Set<string>();
@@ -1374,7 +1398,7 @@ export function useConsumable(pc: PlayerCharacter, itemId: string, rng: Rng): { 
 }
 
 /** Tunable chest loot (mutable for the balance harness). */
-export const CHEST_RULE = { goldMin: 50, goldMax: 100, goldPerDepthMin: 34, goldPerDepthMax: 68, extraPotionChance: 0.25 };
+export const CHEST_RULE = { goldMin: 50, goldMax: 100, goldPerDepthMin: 34, goldPerDepthMax: 68, extraPotionChance: 0.25, /** Of an ordinary chest's consumable, the share that is a healing potion. */ healingShare: 0.4 };
 
 /** How well a chest's lock was opened: the result of its puzzle ('none': skipped or failed, a forced lock still pays a little). */
 export type ChestGrade = 'gold' | 'silver' | 'bronze' | 'none';
@@ -1398,7 +1422,7 @@ export interface ChestLootOptions {
   /**
    * How many ordinary chests the floor has. Each chest's gold is divided so a floor's treasure at silver stays what the economy
    * expects whatever the count: ordinary chests pay R / (n + 2.5) each and the boss chest 2.5 times that (R = the rolled gold of
-   * one chest, as before). The potion in an ordinary chest becomes a chance of min(1, 1 / n) and its magic find a chance of 1 / n of before (a floor's total stays about what one chest gave). Omitted: one chest, as before.
+   * one chest). Items are not divided: every chest rolls its own magic find and consumable. Omitted: one chest's gold.
    */
   chestsOnFloor?: number;
   /**
@@ -1410,7 +1434,9 @@ export interface ChestLootOptions {
 }
 
 /**
- * What a treasure chest holds on `depth`: gold, Potions of Healing and, from the gated depths, now and then +N gear. The shared
+ * What a treasure chest holds on `depth`: gold, and an item: from the gated depths now and then +N gear or a magic item,
+ * otherwise a consumable (a healing potion, a bottled spell or another potion). The boss chest: more gold, healing
+ * potions, and from floor 3 a real chance of magic gear. The shared
  * rule for the game and the balance simulation. With no options it is the instant-open chest of before (silver, one chest).
  */
 export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}): { gold: number; items: ItemStack[] } {
@@ -1422,17 +1448,12 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
   const share = n === undefined ? 1 : 1 / (Math.max(1, n) + BOSS_CHEST_FACTOR);
   const gold = Math.round(roll * g.gold * share * (boss ? BOSS_CHEST_FACTOR : 1));
   const items: ItemStack[] = [];
-  // Potions: as before one guaranteed (silver/gold) plus a chance of a second; with several chests the guarantee becomes a chance.
-  const potionChance = (n === undefined ? 1 : Math.min(1, 1 / Math.max(1, n))) * g.item;
-  const extra = rng.chance(c.extraPotionChance * (g.potionExtra / 0.25));
-  const given = boss ? 1 : n === undefined ? (g.item === 1 ? 1 : rng.chance(potionChance) ? 1 : 0) : rng.chance(potionChance) ? 1 : 0;
-  // A boss chest holds a potion and a second one half the time (a gold grade always); ordinary chests as before.
-  const bossExtra = boss && (opts.grade === 'gold' || rng.chance(0.5));
-  const potions = given + (!boss && given > 0 && extra ? 1 : 0) + (bossExtra ? 1 : 0);
-  if (potions > 0) items.push({ itemId: 'potion_healing', quantity: potions });
-  // Magic find from the gated depth on (never on floors 1-3). A boss chest has a real chance and pays out of the depth's tier.
-  const minDepth = ITEM_GATING.chestMagicMinDepth;
-  const chance = boss ? ITEM_GATING.bossChestMagicChance : ITEM_GATING.chestMagicChance / (n === undefined ? 1 : Math.max(1, n));
+  // The boss chest: a Potion of Healing and a second one half the time (a gold grade always).
+  if (boss) items.push({ itemId: 'potion_healing', quantity: opts.grade === 'gold' || rng.chance(0.5) ? 2 : 1 });
+  // Magic find from the gated depth on: floor 4 for ordinary chests, floor 3 for the boss chest (the first magic item of a
+  // run). Each chest rolls its own (more chests, more finds). A boss chest has a real chance and pays out of the depth's tier.
+  const minDepth = boss ? ITEM_GATING.bossChestMagicMinDepth : ITEM_GATING.chestMagicMinDepth;
+  const chance = boss ? ITEM_GATING.bossChestMagicChance : ITEM_GATING.chestMagicChance;
   if (depth >= minDepth && g.magic > 0 && rng.chance(chance * g.magic)) {
     const tier = boss ? (depth >= ITEM_GATING.shopMagicMinDepth[3]! ? 3 : depth >= ITEM_GATING.shopMagicMinDepth[2]! ? 2 : 1) : 1;
     const wantArmor = boss;
@@ -1465,7 +1486,29 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
       items.push({ itemId: draw(wonderPool).id, quantity: 1 });
       return { gold, items };
     }
-    if (pool.length > 0) items.push({ itemId: draw(pool).id, quantity: 1 });
+    if (pool.length > 0) {
+      items.push({ itemId: draw(pool).id, quantity: 1 });
+      return { gold, items };
+    }
+  }
+  if (boss) return { gold, items };
+  // An ordinary chest without a magic find holds a consumable (always at silver or gold, 60% at bronze, none when forced):
+  // a healing potion of the depth's strongest kind (CHEST_RULE.healingShare) or another potion or oil, one family drawn
+  // evenly. The cheap bottled spells are in chests from floor 1. A gold grade sometimes adds a second healing potion.
+  if (g.item > 0 && rng.chance(g.item)) {
+    const heal = healingPotionsAt(depth).at(-1);
+    const elixirs = elixirsAt(depth, 1);
+    const families = [...new Set(elixirs.map(elixirFamily))];
+    if (heal && (families.length === 0 || rng.chance(c.healingShare))) items.push({ itemId: heal.id, quantity: 1 });
+    else if (families.length > 0) {
+      const f = families[rng.int(0, families.length - 1)] as string;
+      items.push({ itemId: pickElixir(elixirs.filter((i) => elixirFamily(i) === f), f, rng).id, quantity: 1 });
+    }
+    if (heal && rng.chance(c.extraPotionChance * (g.potionExtra / 0.25))) {
+      const have = items.find((x) => x.itemId === heal.id);
+      if (have) have.quantity += 1;
+      else items.push({ itemId: heal.id, quantity: 1 });
+    }
   }
   return { gold, items };
 }

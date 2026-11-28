@@ -395,35 +395,46 @@ describe('useConsumable', () => {
 });
 
 describe('chestLoot', () => {
-  it('always holds a potion, scales gold with depth and is deterministic', async () => {
+  it('always holds an item, scales gold with depth and is deterministic', async () => {
     const { chestLoot, CHEST_RULE } = await import('./character');
     const { Rng } = await import('../core/rng');
-    let seconds = 0;
+    let healing = 0;
+    let other = 0;
     for (let i = 0; i < 300; i++) {
       for (const depth of [1, 2, 3]) {
         const a = chestLoot(depth, new Rng(i));
         expect(a).toEqual(chestLoot(depth, new Rng(i)));
         expect(a.gold).toBeGreaterThanOrEqual(CHEST_RULE.goldMin + CHEST_RULE.goldPerDepthMin * depth);
         expect(a.gold).toBeLessThanOrEqual(CHEST_RULE.goldMax + CHEST_RULE.goldPerDepthMax * depth);
-        const potions = a.items.find((s) => s.itemId === 'potion_healing')?.quantity ?? 0;
-        expect(potions).toBeGreaterThanOrEqual(1);
-        if (potions === 2) seconds++;
+        expect(a.items.length).toBeGreaterThanOrEqual(1);
+        if (a.items.some((s) => s.itemId.includes('healing'))) healing++;
+        if (a.items.some((s) => !s.itemId.includes('healing'))) other++;
       }
     }
-    expect(seconds).toBeGreaterThan(100);
+    // About 40% healing (plus the extra potions), the rest bottled spells and other potions (when the catalog has them).
+    expect(healing).toBeGreaterThan(250);
+    expect(healing + other).toBeGreaterThanOrEqual(900);
   });
 });
 
 describe('chest magic finds', () => {
-  it('never on floors 1-3, rare from depth 4', async () => {
+  it('never on floors 1-3 (the boss chest from floor 3), rare from depth 4', async () => {
     const { chestLoot } = await import('./character');
+    const { getItem } = await import('./items');
     const { Rng } = await import('../core/rng');
     let finds = 0;
+    let bossFinds = 0;
     for (let i = 0; i < 600; i++) {
-      for (const depth of [1, 2, 3]) expect(chestLoot(depth, new Rng(i)).items.every((s) => s.itemId === 'potion_healing')).toBe(true);
-      if (chestLoot(5, new Rng(i)).items.some((s) => s.itemId !== 'potion_healing')) finds++;
+      const magic = (d: number, boss = false): boolean => chestLoot(d, new Rng(i), boss ? { boss: true } : {}).items.some((s) => getItem(s.itemId)?.kind !== 'consumable');
+      for (const depth of [1, 2, 3]) expect(magic(depth)).toBe(false);
+      for (const depth of [1, 2]) expect(magic(depth, true)).toBe(false);
+      if (magic(3, true)) bossFinds++;
+      if (magic(5)) finds++;
     }
     expect(finds).toBeGreaterThan(30);
     expect(finds).toBeLessThan(150);
+    // The floor 3 boss chest: the run's first magic item, about 75% of the time.
+    expect(bossFinds).toBeGreaterThan(380);
+    expect(bossFinds).toBeLessThan(520);
   });
 });

@@ -595,6 +595,16 @@ out of sight). The initiative strip marks Surprised creatures through round 1.
 The balance harness calls `begin()` without options: no contest there yet.
 No Expertise or Observant exists in the rules, so neither feeds the numbers.
 
+## Chest items: every chest holds one
+
+`chestLoot` (`src/rules/character.ts`):
+- **One item per ordinary chest:** always at silver or gold, 60% at bronze, none when forced. Gold is still split across the floor's chests; items are not.
+- **Magic finds:** from floor 4, each chest rolls its own (12% at silver).
+- **Consumables otherwise:** 40% (`CHEST_RULE.healingShare`) a healing potion of the depth's strongest kind; otherwise another potion or oil, one family drawn evenly (`elixirsAt`). The cheap bottled spells appear from floor 1 in chests (floor 2 in shops).
+- **Boss chest:** may hold magic from floor 3 (`ITEM_GATING.bossChestMagicMinDepth`), so the run's first +1 weapon or shield comes from the third boss.
+- **Measured per ordinary chest:** floors 1–3 about 0.65 healing potions and 0.6 other potions, no empty chests (before, 55–64% held only coins).
+- **Tuning harness:** it still treats every chest item as a healing potion, so it doesn't see the extra items in multi-chest rooms or floor 4+ finds. The real game is a little more generous than the tuning model there.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see
