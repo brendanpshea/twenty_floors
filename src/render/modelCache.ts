@@ -1,9 +1,10 @@
-import { AnimationClip, AnimationMixer, Box3, Color, Group, LoopOnce, LoopRepeat, Mesh } from 'three';
+import { AnimationClip, AnimationMixer, Box3, BoxGeometry, Color, ConeGeometry, Group, LoopOnce, LoopRepeat, Mesh, MeshLambertMaterial, SphereGeometry } from 'three';
+import type { BufferGeometry } from 'three';
 import type { Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimName, AssetManifest, ModelEntry } from '../core/types';
+import type { AnimName, AssetManifest, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
 
 interface Loaded {
@@ -12,6 +13,29 @@ interface Loaded {
 }
 
 const ANIMS: AnimName[] = ['idle', 'walk', 'attack', 'hit', 'death', 'cast'];
+
+const PART_GEO = new Map<string, BufferGeometry>();
+function partGeometry(shape: VisualPart['shape']): BufferGeometry {
+  let g = PART_GEO.get(shape);
+  if (!g) {
+    // Unit shapes, a handful of triangles each; sized by mesh scale.
+    g = shape === 'box' ? new BoxGeometry(1, 1, 1) : shape === 'cone' ? new ConeGeometry(1, 1, 5) : new SphereGeometry(1, 6, 4);
+    PART_GEO.set(shape, g);
+  }
+  return g;
+}
+
+function buildPart(part: VisualPart, mat: MeshLambertMaterial, side: number): Mesh {
+  const m = new Mesh(partGeometry(part.shape), mat);
+  const [sx, sy, sz] = part.size;
+  m.scale.set(part.shape === 'box' ? sx : sx, sy, part.shape === 'cone' ? sx : sz);
+  m.position.set(part.pos[0] * side, part.pos[1], part.pos[2]);
+  const r = part.rot ?? [0, 0, 0];
+  // Mirrored copy: reflect the roll (z) and yaw (y) across the x axis.
+  m.rotation.set(r[0], r[1] * side, r[2] * side);
+  m.castShadow = true;
+  return m;
+}
 
 /** Loads the asset manifest and glTF models, caching per URL. Any failure yields null (use a stand-in). */
 export class ModelCache {
@@ -32,7 +56,7 @@ export class ModelCache {
   }
 
   /** Resolves with a model figure for the key, or null if unavailable. */
-  async create(key: string, tint: number | undefined): Promise<Figure | null> {
+  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts'>): Promise<Figure | null> {
     await this.manifestReady;
     if (this.disposed) return null;
     const entry: ModelEntry | undefined = this.manifest.models[key];
@@ -40,7 +64,7 @@ export class ModelCache {
     const p = this.fetchEntry(key, entry);
     const loaded = await p;
     if (!loaded || this.disposed) return null;
-    return this.instantiate(loaded, entry, tint);
+    return this.instantiate(loaded, entry, tint, extra);
   }
 
   private fetchEntry(key: string, entry: ModelEntry): Promise<Loaded | null> {
@@ -72,7 +96,7 @@ export class ModelCache {
     await Promise.race([Promise.all(jobs), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
   }
 
-  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined): Figure {
+  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts'>): Figure {
     const root = new Group();
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
@@ -102,6 +126,25 @@ export class ModelCache {
       };
       mesh.material = Array.isArray(mesh.material) ? mesh.material.map(clone) : clone(mesh.material);
     });
+    // Skin tint: only a separate head mesh (e.g. Knight_Head) takes it; its material is already a private clone.
+    if (extra?.headTint !== undefined) {
+      const skin = new Color(extra.headTint);
+      inner.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || !/head$/i.test(mesh.name) || /helmet/i.test(mesh.name)) return;
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (m as Material & { color?: Color }).color?.multiply(skin);
+      });
+    }
+    // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
+    if (extra?.parts?.length) {
+      for (const part of extra.parts) {
+        const bone = inner.getObjectByName(part.bone);
+        if (!bone) continue;
+        const mat = new MeshLambertMaterial({ color: part.color });
+        mats.push(mat);
+        for (const sx of part.mirror ? [1, -1] : [1]) bone.add(buildPart(part, mat, sx));
+      }
+    }
     root.updateMatrixWorld(true);
     const height = Math.max(0.3, new Box3().setFromObject(root).max.y);
     const mixer = new AnimationMixer(inner);

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: hero looks</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a2a38; }
+      canvas { width: 100vw; height: 100vh; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      import { HeroPreview } from '/src/render/heroPreview.ts';
+      import { previewVisual } from '/src/game/heroLook.ts';
+      const q = new URLSearchParams(location.search);
+      const looks = (q.get('looks') ?? 'human:defender,dwarf:defender,halfling:archer,orc:great_weapon,dragonborn:defender,tiefling:archer,elf:archer').split(',');
+      const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35) });
+      window.__p = p;
+      p.show(looks.map((l) => { const [s, pr] = l.split(':'); return previewVisual(s, 'fighter', pr); })).then(() => { document.title = 'ready'; });
+    </script>
+  </body>
+</html>

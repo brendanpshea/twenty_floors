@@ -303,7 +303,7 @@ class RendererImpl implements RendererWithDebug {
 
   async loadFloor(plan: FloorPlan): Promise<void> {
     // The default hero is needed on every floor; start fetching it (bounded) while the floor builds.
-    const warm = this.models.preload(['hero_knight', 'chest'], 2000);
+    const warm = this.models.preload(['hero_knight', 'hero_barbarian', 'hero_rogue', 'chest'], 2000);
     this.disposeFloor();
     this.trapMarkers.clear();
     const look = LOOKS[plan.theme] ?? LOOKS.crypt;

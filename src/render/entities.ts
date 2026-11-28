@@ -151,7 +151,8 @@ export class Entity {
     const h = Math.max(1.5, this.height + 0.3);
     this.proxy.scale.set(r, h, r);
     this.proxy.position.y = h / 2;
-    this.body.scale.setScalar(this.scale);
+    const w = this.spec.widthScale ?? 1;
+    this.body.scale.set(this.scale * w, this.scale, this.scale * w);
     if (this.bar) this.bar.position.y = this.height + 0.5;
   }
 }
@@ -233,7 +234,7 @@ export class EntityManager {
     this.pickDirty = true;
 
     const token = ++e.swapToken;
-    void this.host.models.create(visual.model, visual.tint).then((model) => {
+    void this.host.models.create(visual.model, visual.tint, visual).then((model) => {
       if (!model) return;
       const cur = this.entities.get(id);
       if (cur !== e || e.swapToken !== token) {
@@ -623,7 +624,9 @@ export class EntityManager {
   }
 
   private ringScale(e: Entity): number {
-    return RING_SCALE[e.size];
+    // A hero scaled by species (halfling, orc) keeps its ring around the feet.
+    const k = e.faction === 'player' ? Math.max(e.spec.scale ?? 1, (e.spec.scale ?? 1) * (e.spec.widthScale ?? 1)) : 1;
+    return RING_SCALE[e.size] * clamp(k, 0.8, 1.2);
   }
 
   private setHp(e: Entity, frac: number): void {
@@ -1141,7 +1144,8 @@ export class EntityManager {
     b.position.set(0, bobY, 0);
     b.rotation.x = rotX;
     b.rotation.z = rotZ;
-    b.scale.set(base * sxz, base * sy, base * sxz);
+    const wk = e.spec.widthScale ?? 1;
+    b.scale.set(base * sxz * wk, base * sy, base * sxz * wk);
     if (offZ !== 0) {
       // lunge along the facing direction (body yaw already rotates local z)
       b.position.x = Math.sin(e.yaw) * offZ;

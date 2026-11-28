@@ -1,0 +1,126 @@
+import type { PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
+import { CLASSES } from '../rules/classes';
+import { getItem } from '../rules/items';
+
+/** What the hero is drawn as: a body model chosen by build, proportions by species, small kit-bashed species parts. */
+export interface HeroLook {
+  model: string;
+  /** Height multiplier on the model's own scale. */
+  scale: number;
+  /** Width relative to height (the body is drawn scale * widthScale wide): above 1 stocky, below 1 slim. */
+  widthScale: number;
+  /** Skin colour for the head mesh, when the species has one. */
+  headTint?: number;
+  attachments: VisualPart[];
+}
+
+export type HeroBody = 'hero_knight' | 'hero_barbarian' | 'hero_rogue';
+
+/** Body by fighting kit, read from the gear so it follows equipment changes: two-handed melee -> barbarian; shield -> knight; bow or two light weapons -> rogue. */
+export function heroBody(pc: Pick<PlayerCharacter, 'equipped'>): HeroBody {
+  const eq = pc.equipped;
+  const main = eq.mainHand ? getItem(eq.mainHand) : undefined;
+  const off = eq.offHand ? getItem(eq.offHand) : undefined;
+  if (main?.weapon?.properties.includes('twoHanded') && !off) return 'hero_barbarian';
+  if (off?.kind === 'shield') return 'hero_knight';
+  if (eq.ranged && getItem(eq.ranged)?.weapon) return 'hero_rogue';
+  if (off?.kind === 'weapon') return 'hero_rogue';
+  return 'hero_knight';
+}
+
+// Palette matched to the models' skin and trim.
+const HORN = 0x2a1a22;
+const BONE = 0xe8dcc0;
+const SCALE_RED = 0xb4562e;
+const SCALE_DARK = 0x7c3a22;
+
+interface SpeciesLook {
+  /** Height multiplier. */
+  height: number;
+  /** Absolute width multiplier (human = 1). */
+  width: number;
+  headTint?: number;
+  parts?: VisualPart[];
+}
+
+// Part coordinates are in the model's bone space: head bone origin at the neck, +y up, +z forward (head about 0.5 wide).
+const SPECIES_LOOK: Record<string, SpeciesLook> = {
+  human: { height: 1, width: 1 },
+  dwarf: {
+    height: 0.85,
+    width: 1.1,
+    parts: [
+      { shape: 'box', bone: 'head', pos: [0, 0.1, 0.52], size: [0.42, 0.26, 0.14], color: 0x8a4a22 },
+      { shape: 'cone', bone: 'head', pos: [0, -0.12, 0.5], size: [0.2, 0.34, 0.2], rot: [Math.PI, 0, 0], color: 0x8a4a22 },
+    ],
+  },
+  elf: {
+    height: 1.03,
+    width: 0.95,
+    parts: [{ shape: 'cone', bone: 'head', pos: [0.55, 0.62, 0], size: [0.1, 0.5, 0.1], rot: [0, 0, -1.2], color: 0xf0c0a0, mirror: true }],
+  },
+  halfling: { height: 0.75, width: 0.75 },
+  orc: {
+    height: 1.08,
+    width: 1.1,
+    headTint: 0x9fbf8a,
+    parts: [{ shape: 'cone', bone: 'head', pos: [0.2, 0.2, 0.55], size: [0.08, 0.3, 0.08], rot: [0.2, 0, 0], color: BONE, mirror: true }],
+  },
+  dragonborn: {
+    height: 1.08,
+    width: 1.04,
+    headTint: 0xd7955d,
+    parts: [
+      { shape: 'box', bone: 'head', pos: [0, 0.2, 0.7], size: [0.26, 0.16, 0.2], color: SCALE_RED },
+      { shape: 'cone', bone: 'head', pos: [0.5, 0.35, -0.05], size: [0.1, 0.45, 0.1], rot: [0, 0, -1.9], color: SCALE_DARK, mirror: true },
+      { shape: 'cone', bone: 'head', pos: [0, 1.1, -0.25], size: [0.12, 0.4, 0.12], rot: [-0.5, 0, 0], color: SCALE_DARK },
+    ],
+  },
+  tiefling: {
+    height: 1,
+    width: 1,
+    headTint: 0xc4a0c8,
+    parts: [
+      { shape: 'cone', bone: 'head', pos: [0.3, 1.12, 0.05], size: [0.09, 0.55, 0.09], rot: [0.15, 0, -0.3], color: HORN, mirror: true },
+      { shape: 'cone', bone: 'hips', pos: [0, 0.05, -0.55], size: [0.07, 1.1, 0.07], rot: [-1.95, 0, 0.35], color: HORN },
+    ],
+  },
+};
+
+const FALLBACK: SpeciesLook = { height: 1, width: 1 };
+
+/** The hero's look: a pure function of the character (species id + gear). Unknown species get human proportions. */
+export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroLook {
+  const sp = SPECIES_LOOK[pc.build.speciesId] ?? FALLBACK;
+  return {
+    model: heroBody(pc),
+    scale: sp.height,
+    widthScale: sp.width / sp.height,
+    ...(sp.headTint !== undefined ? { headTint: sp.headTint } : {}),
+    attachments: (sp.parts ?? []).map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
+  };
+}
+
+/** The VisualSpec the renderer draws the hero with. */
+export function heroVisual(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): VisualSpec {
+  const l = heroLook(pc);
+  return {
+    model: l.model,
+    scale: l.scale,
+    widthScale: l.widthScale,
+    ...(l.headTint !== undefined ? { headTint: l.headTint } : {}),
+    ...(l.attachments.length ? { parts: l.attachments } : {}),
+  };
+}
+
+/** The gear a class preset starts with (by its starting-kit choice), for previews before a character exists. */
+export function presetEquipment(classId: string, presetId: string): PlayerCharacter['equipped'] {
+  const cls = CLASSES.find((c) => c.id === classId) ?? CLASSES[0];
+  const kitId = cls?.presets.find((p) => p.id === presetId)?.choices['startingKit'];
+  return { ...(cls?.kits.find((k) => k.id === kitId) ?? cls?.kits[0])?.equipped };
+}
+
+/** The look of a hero that does not exist yet: a species and a class preset. */
+export function previewVisual(speciesId: string, classId: string, presetId: string): VisualSpec {
+  return heroVisual({ build: { speciesId } as PlayerCharacter['build'], equipped: presetEquipment(classId, presetId) });
+}
