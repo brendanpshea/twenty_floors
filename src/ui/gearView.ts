@@ -1,0 +1,299 @@
+import type { GearIntent, GearModel, ItemDef } from '../core/types';
+import { button, h, prettifyId } from './dom';
+import { termify } from './glossary';
+import { createIcon } from './icons';
+
+/**
+ * The hero's gear and pack, and the companion's collar: one rendering for the hub (between floors) and the
+ * in-dungeon inventory. The owner re-renders when `rerender` is called and answers each `intent`.
+ */
+
+/** Magic items get a subtle rarity colour; mundane items stay plain. */
+export function rarityClass(item: ItemDef | undefined): string {
+  if (!item || item.magicBonus === undefined) return '';
+  return ` tf-rar tf-rar--${item.rarity ?? 'common'}`;
+}
+
+export function iconForItem(item: ItemDef): string {
+  if (item.icon) return item.icon;
+  switch (item.kind) {
+    case 'armor':
+      return 'armor';
+    case 'shield':
+      return 'shield';
+    case 'consumable':
+      return 'potion';
+    default:
+      return 'melee';
+  }
+}
+
+export function itemStat(item: ItemDef): string {
+  if (item.weapon) {
+    const w = item.weapon;
+    const props = w.properties.length ? ` · ${w.properties.map(prettifyId).join(', ')}` : '';
+    return `${w.damage.dice} ${w.damage.type}${props}`;
+  }
+  if (item.armor) {
+    const a = item.armor;
+    const dex = a.dexCap === undefined ? ' + Dex' : a.dexCap === 0 ? '' : ` + Dex (max ${a.dexCap})`;
+    return `${prettifyId(a.category)} armor · AC ${a.baseAc}${dex}`;
+  }
+  if (item.shieldBonus !== undefined) return `Shield · +${item.shieldBonus} AC`;
+  if (item.consumable?.effect === 'heal') return `Restores ${item.consumable.dice} hit points`;
+  if (item.consumable?.effect === 'timed') return `Lasts ${item.consumable.fights} fight${item.consumable.fights === 1 ? '' : 's'}`;
+  return '';
+}
+
+export interface GearViewOptions {
+  model: () => GearModel;
+  intent: (i: GearIntent) => void;
+  rerender: () => void;
+  /** Where a companion-only item is put on, for the pack's hint ("in the Companion section", "below"). */
+  collarWhere: string;
+}
+
+export class GearView {
+  /** The quick slot waiting for a consumable to be picked. */
+  private armedSlot: number | null = null;
+
+  constructor(private readonly o: GearViewOptions) {}
+
+  /** Stats, equipment, worn items, quick slots and the pack, appended to `into`. */
+  character(into: HTMLElement): void {
+    const model = this.o.model();
+    const intent = this.o.intent;
+    const ch = model.character;
+    const sum = model.characterSummary;
+    // Definitions come from the model; prettifying the id is only a last resort for a missing def.
+    const nameOf = (id: string): string => model.items[id]?.name ?? prettifyId(id);
+
+    const top = h('div', 'tf-char-top');
+    const who = h('div', 'tf-char-who');
+    who.append(
+      h('div', 'tf-char-name', sum.name),
+      h('div', 'tf-char-sub', `${sum.speciesName} ${sum.className} · Level ${ch.level}`),
+    );
+    const stats = h('div', 'tf-char-stats');
+    const stat = (k: string, v: string): HTMLElement => {
+      const e = h('div', 'tf-stat');
+      e.append(h('span', 'tf-stat-v', v), h('span', 'tf-stat-k', k));
+      return e;
+    };
+    stats.append(stat('HP', `${ch.hp}/${ch.maxHp}`), stat('AC', String(sum.ac)));
+    top.append(who, stats);
+    into.append(top);
+
+    const worn = ch.worn;
+    const notes = model.itemNotes;
+    const eq = h('div', 'tf-equip');
+    const slot = (label: string, id: string | undefined): HTMLElement => {
+      const r = h('div', 'tf-equip-slot');
+      r.append(h('span', 'tf-equip-k', label), h('span', `tf-equip-v${id ? '' : ' is-empty'}`, id ? nameOf(id) : 'Empty'));
+      return r;
+    };
+    eq.append(
+      slot('Main hand', ch.equipped.mainHand),
+      slot('Off hand', ch.equipped.offHand),
+      slot('Ranged', ch.equipped.ranged),
+      slot('Armor', ch.equipped.armor),
+    );
+    into.append(eq);
+
+    // Worn magic items: shown once the game supplies item notes or worn data.
+    if (notes || worn) {
+      into.append(h('h3', 'tf-sub-title', 'Worn'));
+      const weq = h('div', 'tf-equip tf-equip--worn');
+      const SLOTS: [string, keyof NonNullable<typeof worn>][] = [
+        ['Head', 'head'],
+        ['Neck', 'neck'],
+        ['Cloak', 'cloak'],
+        ['Hands', 'hands'],
+        ['Wrists', 'wrists'],
+        ['Belt', 'belt'],
+        ['Feet', 'feet'],
+        ['Ring 1', 'ring'],
+        ['Ring 2', 'ring2'],
+      ];
+      for (const [label, key] of SLOTS) weq.append(slot(label, worn?.[key]));
+      into.append(weq);
+    }
+
+    // Quick slots: tap an empty slot, then a consumable in the pack; tap a filled slot to clear it.
+    if (model.quickSlots) {
+      const qs = model.quickSlots;
+      into.append(h('h3', 'tf-sub-title', 'Quick slots'));
+      const row = h('div', 'tf-quick');
+      qs.forEach((q, i) => {
+        const armed = this.armedSlot === i;
+        const b = h('button', `tf-qslot${q ? ' is-filled' : ''}${armed ? ' is-armed' : ''}`);
+        b.type = 'button';
+        b.dataset['key'] = `qslot-${i}`;
+        const def = q ? model.items[q.itemId] : undefined;
+        const ic = h('span', 'tf-qslot-icon');
+        ic.append(createIcon(q ? (def ? iconForItem(def) : 'potion') : undefined));
+        b.append(h('span', 'tf-qslot-num', String(i + 1)), ic);
+        if (q) {
+          b.append(h('span', 'tf-qslot-name', nameOf(q.itemId)), h('span', 'tf-qslot-count', `×${q.count}`));
+          b.setAttribute('aria-label', `Quick slot ${i + 1}: ${nameOf(q.itemId)}, ${q.count}. Tap to clear.`);
+        } else {
+          b.append(h('span', 'tf-qslot-name is-empty', armed ? 'Pick below' : 'Empty'));
+          b.setAttribute('aria-label', `Quick slot ${i + 1}, empty. Tap, then choose an item below.`);
+        }
+        b.addEventListener('click', () => {
+          if (q) {
+            this.armedSlot = null;
+            intent({ type: 'setQuickSlot', slot: i, itemId: null });
+          } else {
+            this.armedSlot = armed ? null : i;
+            this.o.rerender();
+          }
+        });
+        row.append(b);
+      });
+      into.append(row);
+      if (this.armedSlot !== null) into.append(h('p', 'tf-hint', `Choose a consumable below to put in slot ${this.armedSlot + 1}.`));
+    }
+
+    const invHead = h('div', 'tf-inv-head');
+    invHead.append(h('h3', 'tf-sub-title', 'Inventory'));
+    if (model.attunement) {
+      const full = model.attunement.used >= model.attunement.limit;
+      const chip = h('span', `tf-attune-count${full ? ' is-full' : ''}`, `Attunement ${model.attunement.used} / ${model.attunement.limit}`);
+      chip.title = 'Some magic items only work while you are attuned to them. You can attune to a few at once.';
+      invHead.append(chip);
+    }
+    into.append(invHead);
+    const wornCount = (id: string): number =>
+      [ch.equipped.mainHand, ch.equipped.offHand, ch.equipped.ranged, ch.equipped.armor, ...Object.values(worn ?? {})].filter((x) => x === id).length;
+    if (ch.inventory.length === 0) {
+      into.append(h('p', 'tf-hint', 'Your pack is empty.'));
+    }
+    const list = h('ul', 'tf-inv');
+    for (const st of ch.inventory) {
+      const def = model.items[st.itemId];
+      const note = notes?.[st.itemId];
+      const li = h('li', `tf-inv-row${rarityClass(def)}${note?.inert ? ' is-inert' : ''}`);
+      li.dataset['item'] = st.itemId;
+      const ic = h('span', 'tf-inv-icon');
+      ic.append(createIcon(def ? iconForItem(def) : undefined));
+      const info = h('span', 'tf-inv-info');
+      info.append(h('span', 'tf-inv-name', `${nameOf(st.itemId)}${st.quantity > 1 ? ` ×${st.quantity}` : ''}`));
+      if (def) info.append(h('span', 'tf-inv-desc', itemStat(def)));
+      if (note && note.effects.length) {
+        const ul = h('ul', 'tf-effects');
+        for (const e of note.effects) {
+          const li2 = h('li');
+          li2.append(termify(e));
+          ul.append(li2);
+        }
+        info.append(ul);
+      }
+      if (note?.inert) info.append(h('span', 'tf-inert', 'Not attuned: does nothing'));
+      li.append(ic, info);
+      const actions = h('span', 'tf-inv-actions');
+      if (def?.companionOnly) {
+        info.append(h('span', 'tf-inv-reason', `Worn by your companion — equip it ${this.o.collarWhere}`));
+      } else if (def && def.kind !== 'consumable') {
+        const n = wornCount(st.itemId);
+        if (n > 0) actions.append(h('span', 'tf-tag', n > 1 ? `Equipped ×${n}` : 'Equipped'));
+        if (n > 0 && notes) {
+          const off = button('tf-btn tf-btn--small', 'Take off', () => intent({ type: 'unequip', itemId: st.itemId }), `Take off ${nameOf(st.itemId)}`);
+          off.dataset['key'] = `unequip-${st.itemId}`;
+          actions.append(off);
+        }
+        if (st.quantity > n) {
+          const b = button('tf-btn tf-btn--small', 'Equip', () => intent({ type: 'equip', itemId: st.itemId }), `Equip ${nameOf(st.itemId)}`);
+          b.dataset['key'] = `equip-${st.itemId}`;
+          if (note && !note.canEquip) {
+            b.disabled = true;
+            if (note.reason) info.append(h('span', 'tf-inv-reason', note.reason));
+          }
+          actions.append(b);
+        }
+        if (note?.needsAttunement) {
+          const at = note.attuned
+            ? button('tf-btn tf-btn--small', 'End attunement', () => intent({ type: 'unattune', itemId: st.itemId }), `End attunement with ${nameOf(st.itemId)}`)
+            : button('tf-btn tf-btn--small tf-btn--accent', 'Attune', () => intent({ type: 'attune', itemId: st.itemId }), `Attune to ${nameOf(st.itemId)}`);
+          at.dataset['key'] = `attune-${st.itemId}`;
+          if (!note.attuned && !note.canAttune) {
+            at.disabled = true;
+            info.append(h('span', 'tf-inv-reason', 'Attunement is full: end another first.'));
+          }
+          actions.append(at);
+        }
+      } else if (def && note?.quickable && this.armedSlot !== null) {
+        const slotNo = this.armedSlot;
+        const put = button('tf-btn tf-btn--small tf-btn--primary', `Put in slot ${slotNo + 1}`, () => {
+          this.armedSlot = null;
+          intent({ type: 'setQuickSlot', slot: slotNo, itemId: st.itemId });
+        });
+        put.dataset['key'] = `put-${st.itemId}`;
+        actions.append(put);
+      }
+      if (def?.consumable && model.canDrink) {
+        const heal = def.consumable.effect === 'heal';
+        const drink = button('tf-btn tf-btn--small tf-btn--accent', 'Drink', () => intent({ type: 'drink', itemId: st.itemId }), `Drink ${nameOf(st.itemId)}`);
+        drink.dataset['key'] = `drink-${st.itemId}`;
+        if (heal && ch.hp >= ch.maxHp) {
+          drink.disabled = true;
+          drink.title = 'Already at full health';
+        }
+        actions.append(drink);
+      }
+      if (actions.childElementCount) li.append(actions);
+      list.append(li);
+    }
+    into.append(list);
+  }
+
+  /** The collar the companion wears (with a button to take it off) and the collars in the pack it could wear instead; null without a companion. */
+  collar(): HTMLElement | null {
+    const model = this.o.model();
+    const co = model.companion;
+    if (!co) return null;
+    const box = h('div', 'tf-collar');
+    box.dataset['key'] = 'companion-collar';
+    box.append(h('h3', 'tf-sub-title', 'Collar'));
+    const worn = co.collar ? model.items[co.collar] : undefined;
+    const row = h('div', 'tf-collar-row');
+    if (worn) {
+      const ic = h('span', 'tf-inv-icon');
+      ic.append(createIcon(iconForItem(worn)));
+      const info = h('span', 'tf-inv-info');
+      info.append(h('span', 'tf-inv-name', worn.name), h('span', 'tf-inv-desc', itemStat(worn)));
+      const ul = h('ul', 'tf-effects');
+      for (const e of model.itemNotes?.[worn.id]?.effects ?? [worn.description]) ul.append(h('li', undefined, e));
+      info.append(ul);
+      const off = button('tf-btn tf-btn--small', 'Take off', () => this.o.intent({ type: 'removeCollar' }), `Take the ${worn.name} off ${co.name}`);
+      off.dataset['key'] = 'collar-remove';
+      row.append(ic, info, off);
+    } else {
+      row.append(h('span', 'tf-hint', 'No collar. A Collar of Protection found in a chest can be worn here.'));
+    }
+    box.append(row);
+    if (co.dispersed) box.append(h('p', 'tf-hint', `${co.name} is away until your next long rest; a collar put on now is worn on its return.`));
+    const spare = model.character.inventory.filter((st) => st.quantity > 0 && model.items[st.itemId]?.companionOnly);
+    if (spare.length > 0) {
+      box.append(h('p', 'tf-hint', worn ? 'In your pack (equipping one swaps it with the collar worn now):' : 'In your pack:'));
+      const list = h('ul', 'tf-inv');
+      for (const st of spare) {
+        const def = model.items[st.itemId] as ItemDef;
+        const li = h('li', `tf-inv-row${rarityClass(def)}`);
+        li.dataset['item'] = st.itemId;
+        const ic = h('span', 'tf-inv-icon');
+        ic.append(createIcon(iconForItem(def)));
+        const info = h('span', 'tf-inv-info');
+        info.append(h('span', 'tf-inv-name', `${def.name}${st.quantity > 1 ? ` ×${st.quantity}` : ''}`), h('span', 'tf-inv-desc', itemStat(def)));
+        const actions = h('span', 'tf-inv-actions');
+        const b = button('tf-btn tf-btn--small tf-btn--accent', 'Equip on companion', () => this.o.intent({ type: 'equipCollar', itemId: st.itemId }), `Put ${def.name} on ${co.name}`);
+        b.dataset['key'] = `collar-equip-${st.itemId}`;
+        actions.append(b);
+        li.append(ic, info, actions);
+        list.append(li);
+      }
+      box.append(list);
+    }
+    return box;
+  }
+}

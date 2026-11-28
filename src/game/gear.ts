@@ -1,0 +1,96 @@
+import type { CompanionState, GearIntent, GearModel, ItemDef, PlayerCharacter } from '../core/types';
+import {
+  attuneItem,
+  canEquip,
+  computeAc,
+  equipCollar,
+  equipItem,
+  getCreationOptions,
+  getItem,
+  hubAttunement,
+  hubItemNotes,
+  hubQuickSlots,
+  removeCollar,
+  removeWorn,
+  setQuickSlot,
+  unattuneItem,
+} from '../rules';
+
+/** The gear intents the hero's pack can take outside a fight (drinking is the dungeon's own). */
+export type PackIntent = Exclude<GearIntent, { type: 'drink' }>;
+
+export interface GearResult {
+  pc: PlayerCharacter;
+  companion: CompanionState | undefined;
+  /** What to tell the player: what an equip put away, or why it was refused. */
+  notice?: string;
+  /** True when the change was refused (nothing changed). */
+  refused?: boolean;
+}
+
+const classNames = new Map(getCreationOptions().classes.map((c) => [c.id, c.name]));
+const speciesNames = new Map(getCreationOptions().species.map((s) => [s.id, s.name]));
+
+/** Definitions for everything the hero owns, wears or the companion wears. */
+export function itemDefs(pc: PlayerCharacter, companion?: CompanionState): Record<string, ItemDef> {
+  const ids = new Set<string>(pc.inventory.map((s) => s.itemId));
+  for (const id of Object.values(pc.equipped)) if (id) ids.add(id);
+  if (companion?.collar) ids.add(companion.collar);
+  const items: Record<string, ItemDef> = {};
+  for (const id of ids) {
+    const item = getItem(id);
+    if (item) items[id] = item;
+  }
+  return items;
+}
+
+/** The pack screen's model, for the hub and for the dungeon. */
+export function gearModel(pc: PlayerCharacter, companion?: CompanionState): GearModel {
+  return {
+    character: pc,
+    items: itemDefs(pc, companion),
+    characterSummary: {
+      name: pc.build.name,
+      className: classNames.get(pc.build.classId) ?? pc.build.classId,
+      speciesName: speciesNames.get(pc.build.speciesId) ?? pc.build.speciesId,
+      ac: computeAc(pc),
+    },
+    itemNotes: hubItemNotes(pc),
+    attunement: hubAttunement(pc),
+    quickSlots: hubQuickSlots(pc),
+  };
+}
+
+/**
+ * One change to the hero's gear (or the companion's collar), the same in the hub and in the dungeon. Throws when the
+ * rules refuse (not owned, attunement full, no companion...); an equip the rules allow with a remark returns it as the notice.
+ */
+export function applyGearIntent(pc: PlayerCharacter, companion: CompanionState | undefined, intent: PackIntent): GearResult {
+  switch (intent.type) {
+    case 'equip': {
+      const check = canEquip(pc, intent.itemId);
+      if (!check.ok) return { pc, companion, refused: true, notice: check.reason ?? 'You cannot equip that' };
+      const next = equipItem(pc, intent.itemId);
+      const notice = check.reason ?? (check.unequips ? `${getItem(check.unequips)?.name ?? check.unequips} is put away.` : undefined);
+      return notice ? { pc: next, companion, notice } : { pc: next, companion };
+    }
+    case 'unequip':
+      return { pc: removeWorn(pc, intent.itemId), companion };
+    case 'attune':
+      return { pc: attuneItem(pc, intent.itemId), companion };
+    case 'unattune':
+      return { pc: unattuneItem(pc, intent.itemId), companion };
+    case 'setQuickSlot':
+      return { pc: setQuickSlot(pc, intent.slot, intent.itemId), companion };
+    case 'equipCollar': {
+      if (!companion) throw new Error('You have no companion to wear a collar');
+      const done = equipCollar(pc, companion, intent.itemId);
+      return { pc: done.pc, companion: done.companion };
+    }
+    case 'removeCollar': {
+      if (!companion?.collar) return { pc, companion };
+      const done = removeCollar(pc, companion);
+      return { pc: done.pc, companion: done.companion };
+    }
+  }
+}

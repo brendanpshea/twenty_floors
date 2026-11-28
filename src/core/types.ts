@@ -1567,6 +1567,8 @@ export type UiIntent =
   /** Change how the companion behaves. Allowed at any time, including mid-fight. */
   | { type: 'setStance'; stance: CompanionStance }
   | { type: 'openMenu' }
+  /** Open the in-dungeon inventory (explore mode only; ignored in a fight). */
+  | { type: 'openInventory' }
   | { type: 'selectCreature'; creatureId: string };
 
 /** One line of a before-and-after comparison, e.g. "Damage  1d8+3 (7.5) → 1d12+3 (9.5)". */
@@ -1614,7 +1616,7 @@ export interface HintRequest {
   title?: string;
   text: string;
   /** What it points at. An action id points at that button on the action bar. */
-  anchor?: 'actionBar' | 'endTurn' | 'player' | 'companion' | 'target' | 'rest' | 'log' | 'initiative' | 'center' | { actionId: string };
+  anchor?: 'actionBar' | 'bag' | 'endTurn' | 'player' | 'companion' | 'target' | 'rest' | 'log' | 'initiative' | 'center' | { actionId: string };
   /** Dismiss automatically after this many seconds (default: stays until dismissed or replaced). */
   seconds?: number;
 }
@@ -1656,6 +1658,25 @@ export interface HubModel {
   companionCollar?: string;
 }
 
+/**
+ * What the pack screen shows, in the hub (between floors) and in the dungeon (the bag): the hero's gear and pack with
+ * the notes the screen needs, and the companion's collar. The hub's HubModel carries the same fields.
+ */
+export interface GearModel {
+  character: PlayerCharacter;
+  items: Record<string, ItemDef>;
+  characterSummary: { name: string; className: string; speciesName: string; ac: number };
+  itemNotes?: Record<string, HubItemNote>;
+  attunement?: { used: number; limit: number };
+  quickSlots?: ({ itemId: string; count: number } | null)[];
+  /** The travelling companion, when there is one: for the collar block. */
+  companion?: { name: string; species: string; collar?: string; dispersed: boolean };
+  /** True in the dungeon: the pack offers "Drink" for potions. */
+  canDrink?: boolean;
+  /** What the last change said (why something was refused, what an equip put away). */
+  notice?: string;
+}
+
 export interface HubItemNote {
   /** Plain lines for the item's effects ("+1 to AC", "Resistance to fire", "Cast Fireball, 3 charges"). */
   effects: string[];
@@ -1693,6 +1714,9 @@ export type HubIntent =
   /** Take the companion's collar off, back into the hero's pack. */
   | { type: 'removeCollar' }
   | { type: 'descend' };
+
+/** The intents of the pack screen, shared by the hub and the in-dungeon inventory (the dungeon adds drinking a potion). */
+export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attune' | 'unattune' | 'setQuickSlot' | 'equipCollar' | 'removeCollar' }> | { type: 'drink'; itemId: string };
 
 /**
  * The DOM overlay. Implemented in src/ui. Pure presentation: it renders the
@@ -1748,6 +1772,8 @@ export interface GameUi {
   clearHint(id: string): void;
   /** Open the "How to play" page (also reachable from the pause menu). */
   showHowToPlay(): Promise<void>;
+  /** The in-dungeon inventory (out of combat): `onIntent` applies each change and returns the updated model. Resolves when it is closed. */
+  showInventory(model: GearModel, onIntent: (intent: GearIntent) => GearModel): Promise<void>;
   /**
    * Play a chest's lock puzzle as a modal over the (paused) game. Always
    * resolves: forcing the lock or closing the puzzle gives outcome 'skipped'

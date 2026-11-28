@@ -284,6 +284,7 @@ export class Hud {
   private readonly endHint = h('span', 'tf-endturn-hint');
   private readonly restBtn = h('button', 'tf-rest'); // long rest, Rest here
   private readonly shortBtn = h('button', 'tf-shortrest');
+  private readonly bagBtn = h('button', 'tf-iconbtn tf-bag');
   private readonly shortBadge = h('span', 'tf-rest-badge');
   private readonly hdEl = h('div', 'tf-hd');
   private readonly hdText = h('span', 'tf-hd-text');
@@ -309,6 +310,17 @@ export class Hud {
     menu.setAttribute('aria-label', 'Menu');
     menu.append(createIcon('menu'));
     menu.addEventListener('click', () => this.emit({ type: 'openMenu' }));
+    this.bagBtn.type = 'button';
+    this.bagBtn.setAttribute('aria-label', 'Inventory');
+    this.bagBtn.dataset['key'] = 'bag';
+    this.bagBtn.append(createIcon('bag'));
+    this.bagBtn.addEventListener('click', () => this.openBag());
+    this.tip.attach(this.bagBtn, () => ({
+      title: 'Inventory (I)',
+      body: 'Equip gear, drink a potion, set quick slots and dress your companion.',
+      warn: this.bagBlocked() ? 'Not during a fight' : undefined,
+    }));
+    tl.prepend(this.bagBtn);
     tl.prepend(menu);
 
     this.initWrap.append(this.initRound, this.initList);
@@ -598,6 +610,8 @@ export class Hud {
     switch (a) {
       case 'actionBar':
         return visible(this.actionsEl);
+      case 'bag':
+        return visible(this.bagBtn);
       case 'endTurn':
         return visible(this.endTurn) ?? visible(this.restBtn) ?? visible(this.shortBtn);
       case 'player':
@@ -649,8 +663,24 @@ export class Hud {
   // Model sync
   // -------------------------------------------------------------------------
 
+  /** The bag is for exploring: not while a fight is on. */
+  private bagBlocked(): boolean {
+    return this.model?.mode === 'combat';
+  }
+
+  private openBag(): void {
+    if (this.bagBlocked()) {
+      this.tip.flash(this.bagBtn);
+      return;
+    }
+    this.emit({ type: 'openInventory' });
+  }
+
   setHud(m: HudModel): void {
     this.model = m;
+    setAttr(this.bagBtn, 'aria-disabled', m.mode === 'combat' ? 'true' : null);
+    setAttr(this.bagBtn, 'aria-label', m.mode === 'combat' ? 'Inventory: not during a fight' : 'Inventory');
+    this.bagBtn.classList.toggle('is-disabled', m.mode === 'combat');
     if (!this.visible) this.show();
     const combat = m.mode === 'combat' && !!m.combat;
     this.el.classList.toggle('is-combat', combat);
@@ -1049,6 +1079,11 @@ export class Hud {
       const order = STANCES.map((s) => s.id);
       const next = order[(order.indexOf(this.model.companion.stance) + 1) % order.length];
       if (next) this.emit({ type: 'setStance', stance: next });
+      e.preventDefault();
+      return;
+    }
+    if (e.key === 'i' || e.key === 'I') {
+      this.openBag();
       e.preventDefault();
       return;
     }

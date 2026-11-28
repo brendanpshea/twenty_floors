@@ -151,6 +151,11 @@ const SECTIONS: Section[] = [
     text: 'From floor 2 an ally of your choice, with a name of your choosing, fights beside you. Choose its stance: Close, Back or Focus.',
   },
   {
+    icons: ['bag'],
+    title: 'Inventory',
+    text: 'Out of combat, press I or tap the bag button to equip gear, drink a potion, set quick slots and put a collar on your companion. Gear you find in a chest can be put on straight away.',
+  },
+  {
     icons: ['up', 'coin'],
     title: 'Levelling and the shop',
     text: 'Clear a floor to level up. Between floors, spend gold: the shop tells you whether an item is an upgrade for your build.',

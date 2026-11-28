@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, CompanionState, Creature, FloorPlan, GridPos, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import type { GameDeps } from './deps';
+import type { GearResult, PackIntent } from './gear';
 import type { FloorOutcome } from './deps';
 
 export interface MonsterState {
@@ -113,6 +114,11 @@ export interface SessionCtx {
   finish(outcome: FloorOutcome): void;
   /** Rebuild the player Creature from the PlayerCharacter (after rests, loot). */
   rebuildPlayer(): void;
+  /**
+   * Change the hero's gear (or the companion's collar) on the live hero, out of combat: the creature is rebuilt keeping
+   * hit points and resources, and the change is saved. Returns what happened (a refusal comes back as `refused`).
+   */
+  applyGear(intent: PackIntent): GearResult;
 }
 
 /** How much bigger an enlarged creature is drawn (the Enlarge spell: one size category up). */

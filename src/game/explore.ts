@@ -2,6 +2,7 @@ import type { CellHighlight, GridPos, ItemDef, PickResult } from '../core/types'
 import { CellKind, SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import {
   castOutOfCombat,
+  equipOffer,
   chestLoot,
   lootFitFor,
   companionPrayer,
@@ -373,6 +374,42 @@ export class Explore {
     if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, 'Potion found', 'heal');
     this.ctx.say(`${state.pc.build.name} opens the chest and finds ${names.join(' and ')}.`);
     this.ctx.hud();
+    await this.offerEquipNow(loot.items.map((i) => i.itemId));
+    if (loot.items.length > 0) {
+      // The first item in the pack of a run: where the inventory is (once per device, like the other hints).
+      this.ctx.hint({ id: 'inventory', kind: 'control', text: 'New item in your pack \u2014 press I (or the bag button) to open your inventory', anchor: 'bag' });
+    }
+  }
+
+  /**
+   * After a chest: for each find that is an upgrade (the shop's comparison) or a better collar for the companion, ask
+   * "Equip now?" with a Later answer. The bot never asks.
+   */
+  private async offerEquipNow(itemIds: string[]): Promise<void> {
+    const { state, deps } = this.ctx;
+    if (deps.options.autoplay) return;
+    for (const id of itemIds) {
+      if (state.finished) return;
+      const item = getItem(id);
+      const offer = item ? equipOffer(syncFromCreature(state.pc, state.player), id, state.companion?.state) : null;
+      if (!item || !offer) continue;
+      const pal = state.companion?.creature.name ?? 'your companion';
+      const answer = await deps.ui.confirm(
+        offer.kind === 'collar'
+          ? { title: `Put it on ${pal}?`, lines: [item.name, offer.summary], confirmLabel: `Put on ${pal}`, cancelLabel: 'Later' }
+          : { title: 'Equip now?', lines: [item.name, offer.summary], confirmLabel: 'Equip', cancelLabel: 'Later' },
+      );
+      if (!answer.ok || state.finished) continue;
+      try {
+        const done = this.ctx.applyGear(offer.kind === 'collar' ? { type: 'equipCollar', itemId: id } : { type: 'equip', itemId: id });
+        if (done.refused) continue;
+        deps.audio.play('uiConfirm');
+        this.ctx.say(offer.kind === 'collar' ? `${pal} wears the ${item.name}.` : `${state.pc.build.name} equips the ${item.name}.${done.notice ? ` ${done.notice}` : ''}`);
+      } catch (err) {
+        deps.audio.play('uiError');
+        this.ctx.prompt(err instanceof Error ? err.message : 'You cannot equip that now.', 2500);
+      }
+    }
   }
 
   /**

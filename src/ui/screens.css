@@ -2181,3 +2181,43 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+
+/* ---------- In-dungeon inventory (bag) ---------- */
+.tf-invpanel {
+  width: min(720px, 100%);
+  max-height: 100%;
+  text-align: left;
+  gap: 10px;
+}
+.tf-invpanel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tf-invpanel-notice {
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 6px;
+  color: var(--tf-gold-hi);
+  background: rgba(201, 164, 92, 0.08);
+}
+.tf-invpanel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.tf-invpanel-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tf-invpanel-keys {
+  color: var(--tf-faint);
+  font-size: 0.85em;
+}
