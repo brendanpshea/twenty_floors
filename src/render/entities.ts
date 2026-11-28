@@ -18,6 +18,7 @@ import {
 } from 'three';
 import type { AnimationAction, Material, MeshLambertMaterial, Object3D, Quaternion } from 'three';
 import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../core/types';
+import { hpBandOf } from '../core/hpBand';
 import type { ModelCache } from './modelCache';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
@@ -646,7 +647,9 @@ export class EntityManager {
     if (e.bar && e.barFill) {
       e.bar.visible = show;
       e.barFill.scale.set(Math.max(0.001, e.hp), 0.11, 1);
-      e.barFill.material = this.barMats[e.hp > 0.5 ? 2 : e.hp > 0.25 ? 1 : 0]!;
+      // Red, amber, green: the HUD's bands (src/core/hpBand.ts).
+      const band = hpBandOf(e.hp);
+      e.barFill.material = this.barMats[band === 'ok' ? 2 : band === 'hurt' ? 1 : 0]!;
     }
   }
 

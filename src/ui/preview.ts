@@ -254,6 +254,31 @@ const SCREENS: Record<string, Runner> = {
     }
     pushHud();
   },
+  // Low HP cues: ?screen=hud-lowhp-combat (&hp=2 for the critical beat), hud-lowhp-explore.
+  'hud-lowhp-combat': () => {
+    hud = withCompanion(combatHud(), params.get('c') ?? 'pseudodragon');
+    const hp = Number(params.get('hp') ?? 5);
+    hud.player = { ...hud.player, hp, tempHp: 0, hpBand: 'low' };
+    const potion = { id: 'drink_potion_healing', name: 'Potion of Healing \u00d72', description: 'Drink to regain 2d4+2 hit points.', icon: 'potion', cost: 'bonus' as const, enabled: true, selected: false, usesLeft: 2, urgent: true };
+    hud.actions = [...hud.actions.slice(0, 4), potion, ...hud.actions.slice(4)];
+    if (hud.companion) hud.companion = { ...hud.companion, hp: 3, hpBand: 'low' };
+    if (hud.combat) {
+      hud.combat.initiative = hud.combat.initiative.map((e) =>
+        e.id === 'player' ? { ...e, hpFraction: hp / hud.player.maxHp } : e.id === 'wolf' ? { ...e, name: hud.companion?.name ?? e.name, hpFraction: 0.2 } : e,
+      );
+    }
+    hud.prompt = 'Low HP \u2014 consider a potion or retreat';
+    pushHud();
+  },
+  'hud-lowhp-explore': () => {
+    hud = withCompanion(exploreHud(), params.get('c') ?? 'sphinx_of_wonder');
+    hud.player = { ...hud.player, hp: 5, hpBand: 'low' };
+    const potion = { id: 'drink_potion_healing', name: 'Potion of Healing \u00d72', description: 'Drink to regain 2d4+2 hit points.', icon: 'potion', cost: 'action' as const, enabled: true, selected: false, usesLeft: 2, urgent: true };
+    hud.actions = [potion];
+    if (hud.companion) hud.companion = { ...hud.companion, hp: Math.round(hud.companion.maxHp * 0.4), hpBand: 'hurt' };
+    hud.prompt = "You're badly hurt: drink a potion or rest at a campsite";
+    pushHud();
+  },
   'hud-blocked': () => {
     hud = exploreHud();
     hud.canShortRest = false;

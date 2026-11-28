@@ -1,4 +1,5 @@
 import { Rng } from '../core/rng';
+import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
 import { timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
@@ -124,6 +125,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
   const player = state.player;
   const inCombat = state.mode === 'combat' && combat !== null;
   const shownHp = (c: Creature): number => state.shownHp.get(c.id) ?? c.hp;
+  const heroHp = inCombat ? shownHp(player) : player.hp;
 
   const model: HudModel = {
     mode: inCombat ? 'combat' : 'explore',
@@ -132,8 +134,9 @@ export function buildHudModel(inp: HudInputs): HudModel {
       name: state.pc.build.name,
       level: state.pc.level,
       className: classNameOf(state.pc.build.classId),
-      hp: inCombat ? shownHp(player) : player.hp,
+      hp: heroHp,
       maxHp: player.maxHp,
+      hpBand: hpBand(heroHp, player.maxHp),
       tempHp: player.tempHp,
       ac: player.ac,
       conditions: conditionsOf(player),
@@ -154,14 +157,16 @@ export function buildHudModel(inp: HudInputs): HudModel {
   if (comp) {
     const c = comp.creature;
     const down = comp.downed || state.shownDead.has('companion');
+    const compHp = inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp;
     model.companion = {
       id: comp.def.id,
       name: c.name,
       ...(c.name !== comp.def.name ? { species: comp.def.name } : {}),
       role: comp.def.role,
       level: c.level,
-      hp: inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp,
+      hp: compHp,
       maxHp: c.maxHp,
+      hpBand: hpBand(compHp, c.maxHp),
       conditions: down ? [] : conditionsOf(c),
       downed: inCombat ? down : false,
       stance: comp.state.stance,
@@ -264,6 +269,13 @@ export function buildHudModel(inp: HudInputs): HudModel {
       if (!a.enabled) a.disabledReason = busy ? 'Wait' : (sp.reason ?? 'Not now');
       if (pool) a.usesLeft = pool.current;
       model.actions.push(a);
+    }
+  }
+
+  // Badly hurt with a healing potion to hand: the potion button glows (whatever the help level).
+  if (model.player.hpBand === 'low') {
+    for (const a of model.actions) {
+      if (a.enabled && a.id.startsWith('drink_') && player.actions.find((x) => x.id === a.id)?.heal) a.urgent = true;
     }
   }
 

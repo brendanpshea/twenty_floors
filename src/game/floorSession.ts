@@ -18,6 +18,7 @@ import { Playback } from './playback';
 import { floorTheme } from './runPlan';
 import { newSkill } from '../puzzles';
 import { HintDirector } from './hints';
+import { LowHpWatch } from './lowHp';
 import { Prefs } from './prefs';
 import { loadQuality, saveQuality, writeSave } from './save';
 
@@ -46,6 +47,8 @@ export class FloorSession {
   private lastMask = new Uint8Array(0);
   readonly prefs: Prefs;
   readonly hints: HintDirector;
+  /** One-time low-HP prompts for the hero and the companion. */
+  private readonly lowHp: LowHpWatch;
 
   constructor(
     private readonly deps: GameDeps,
@@ -57,6 +60,15 @@ export class FloorSession {
     });
     this.prefs = new Prefs(deps.storage);
     this.hints = new HintDirector(deps.ui, this.prefs, () => this.state?.help ?? 'standard', () => (deps.now ? deps.now() : Date.now()));
+    this.lowHp = new LowHpWatch({
+      prompt: (text, ttl) => this.setPrompt(text, ttl),
+      float: (at, text) => {
+        if (this.state.entityVisible.get(at) !== false) this.deps.renderer.floatText(at, text, 'info');
+      },
+      // A soft falling tone, after the blow's own sound.
+      warnSound: () => this.deps.audio.play('debuff', { volume: 0.55, pitch: 0.8, delay: 0.35 }),
+      say: (text) => this.ctx.say(text),
+    });
   }
 
   /** The help level for this run: the run's own, else the dev option, else the device default. A bot plays without help. */
@@ -252,6 +264,7 @@ export class FloorSession {
     this.addBossChestPrompt(model);
     this.deps.ui.setHud(model);
     this.updateHints(model, busy);
+    if (this.entered) this.lowHp.update(model, this.state);
   }
 
   /** Tell the renderer (when it can) and the playback pacing how fast animations play. */

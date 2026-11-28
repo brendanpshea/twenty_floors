@@ -1425,6 +1425,8 @@ export interface HudAction {
   usesLeft?: number;
   /** Guided mode only: this is the adviser's suggested move right now; the HUD gives it a soft glow. */
   suggested?: boolean;
+  /** A healing potion while the hero is badly hurt: the HUD gives it a subtle red glow. */
+  urgent?: boolean;
 }
 
 export interface HudInitiativeEntry {
@@ -1454,6 +1456,8 @@ export interface HudModel {
     resources: { name: string; current: number; max: number }[];
     /** Passing effects from potions and the like: "Flying, 1 fight left". */
     timed?: { name: string; fightsLeft: number; detail?: string }[];
+    /** How hurt the hero is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
+    hpBand?: import('./hpBand').HpBand;
   };
   /** The hero's companion, when one is travelling with them. */
   companion?: {
@@ -1469,6 +1473,8 @@ export interface HudModel {
     conditions: Condition[];
     /** True while it is out of the fight at 0 HP (it returns at 1 HP afterwards). */
     downed: boolean;
+    /** How hurt it is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
+    hpBand?: import('./hpBand').HpBand;
     stance: CompanionStance;
     resources: { name: string; current: number; max: number }[];
   };

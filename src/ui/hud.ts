@@ -1,5 +1,7 @@
 import type { CompanionStance, Condition, MonsterTactic, HudAction, HudInitiativeEntry, HudModel, UiIntent } from '../core/types';
 import { CELL_FEET } from '../core/types';
+import type { HpBand } from '../core/hpBand';
+import { hpBand, hpBandOf, hpCritical } from '../core/hpBand';
 import {
   COST_LABEL,
   KeyedList,
@@ -32,14 +34,33 @@ function makeBar(cls: string): Bar {
   return { el, fill, ghost };
 }
 
-function setBar(bar: Bar, fraction: number): void {
+/**
+ * Fill a bar to `fraction`. An HP bar passes its band (green, amber, red; src/core/hpBand.ts) and whether it is
+ * one of the hero's side, whose red bar pulses gently; any other bar (movement) only marks itself low below 30%.
+ */
+function setBar(bar: Bar, fraction: number, band?: HpBand, ally = false): void {
   const f = `${(clamp(fraction, 0, 1) * 100).toFixed(1)}%`;
   if (bar.fill.style.width !== f) {
     bar.fill.style.width = f;
     bar.ghost.style.width = f;
   }
-  bar.el.classList.toggle('is-low', fraction <= 0.3);
+  if (band === undefined) {
+    bar.el.classList.toggle('is-low', fraction <= 0.3);
+    return;
+  }
+  bar.el.classList.toggle('is-hurt', band === 'hurt');
+  bar.el.classList.toggle('is-low', band === 'low' && fraction > 0);
+  bar.el.classList.toggle('is-ally', ally);
 }
+
+/** "Low" next to an HP number, so the band is not told by colour alone. */
+function setHpTag(tag: HTMLElement, band: HpBand, shown: boolean): void {
+  const on = shown && band === 'low';
+  tag.hidden = !on;
+  setText(tag, on ? 'Low' : '');
+}
+
+const BAND_WORD: Record<HpBand, string> = { ok: 'recovered', hurt: 'hurt', low: 'low' };
 
 interface ChipItem {
   el: HTMLElement;
@@ -161,6 +182,13 @@ export class Hud {
   private readonly playerSub = h('div', 'tf-player-sub');
   private readonly playerBar = makeBar('tf-bar--hp');
   private readonly playerHpText = h('div', 'tf-bar-text');
+  private readonly playerHpNum = h('span', 'tf-hp-num');
+  private readonly playerHpTag = h('span', 'tf-hp-tag');
+  /** The soft red edge of the screen while the hero is badly hurt. */
+  private readonly vignette = h('div', 'tf-vignette');
+  /** Polite screen-reader announcements of the hero's HP band ("HP low: 9 of 40"). */
+  private readonly hpLive = h('div', 'tf-sr-only');
+  private lastBand: HpBand | null = null;
   private readonly playerTemp = h('div', 'tf-temp');
   private readonly playerTempFill = h('div', 'tf-temp-fill');
   private readonly playerAcNum = h('span', 'tf-ac-num');
@@ -177,6 +205,8 @@ export class Hud {
   private readonly compLv = h('span', 'tf-comp-lv');
   private readonly compBar = makeBar('tf-bar--hp tf-bar--slim');
   private readonly compHpText = h('div', 'tf-bar-text');
+  private readonly compHpNum = h('span', 'tf-hp-num');
+  private readonly compHpTag = h('span', 'tf-hp-tag');
   private readonly compStanceGlyph = h('span', 'tf-comp-stanceglyph');
   private readonly compConds = h('div', 'tf-chips');
   private readonly compCondList: KeyedList<Condition, ChipItem>;
@@ -344,6 +374,8 @@ export class Hud {
     const pMain = h('div', 'tf-player-main');
     const pHead = h('div', 'tf-player-head');
     pHead.append(this.playerName, this.playerSub);
+    this.playerHpTag.hidden = true;
+    this.playerHpText.append(this.playerHpNum, this.playerHpTag);
     this.playerBar.el.append(this.playerHpText);
     this.playerTemp.append(this.playerTempFill);
     this.hdEl.setAttribute('role', 'img');
@@ -469,7 +501,10 @@ export class Hud {
     br.append(this.endTurn, this.restBtn, this.shortBtn);
 
     bottom.append(bl, bc, br);
-    this.el.append(top, bottom);
+    this.vignette.setAttribute('aria-hidden', 'true');
+    this.hpLive.setAttribute('aria-live', 'polite');
+    this.hpLive.setAttribute('role', 'status');
+    this.el.append(this.vignette, top, bottom, this.hpLive);
 
     document.addEventListener('keydown', (e) => this.onKey(e));
   }
@@ -486,6 +521,8 @@ export class Hud {
     const main = h('span', 'tf-comp-main');
     const head = h('span', 'tf-comp-head');
     head.append(this.compName, this.compLv);
+    this.compHpTag.hidden = true;
+    this.compHpText.append(this.compHpNum, this.compHpTag);
     this.compBar.el.append(this.compHpText);
     main.append(head, this.compBar.el);
     const chev = createIcon('chevron', 'tf-icon tf-comp-chev');
@@ -527,8 +564,11 @@ export class Hud {
     swapIcon(this.compPortrait, `role-${c.role}`);
     setText(this.compName, c.name);
     setText(this.compLv, `Lv ${c.level}`);
-    setBar(this.compBar, c.downed || c.maxHp <= 0 ? 0 : c.hp / c.maxHp);
-    setText(this.compHpText, c.downed ? 'Downed' : `${c.hp} / ${c.maxHp}`);
+    const cBand = c.hpBand ?? hpBand(c.hp, c.maxHp);
+    setBar(this.compBar, c.downed || c.maxHp <= 0 ? 0 : c.hp / c.maxHp, c.downed ? 'ok' : cBand, true);
+    setText(this.compHpNum, c.downed ? 'Downed' : `${c.hp} / ${c.maxHp}`);
+    setHpTag(this.compHpTag, cBand, !c.downed && c.hp > 0);
+    this.compEl.classList.toggle('is-low', !c.downed && c.hp > 0 && cBand === 'low');
     swapIcon(this.compStanceGlyph, `stance-${c.stance}`);
     this.compCondList.sync(c.conditions);
     this.compConds.hidden = c.conditions.length === 0;
@@ -657,8 +697,21 @@ export class Hud {
     setText(this.playerName, p.name);
     setText(this.playerSub, `Level ${p.level} ${p.className}`);
     setText(this.playerAcNum, String(p.ac));
-    setBar(this.playerBar, p.maxHp > 0 ? p.hp / p.maxHp : 0);
-    setText(this.playerHpText, `${p.hp} / ${p.maxHp}`);
+    const band = p.hpBand ?? hpBand(p.hp, p.maxHp);
+    setBar(this.playerBar, p.maxHp > 0 ? p.hp / p.maxHp : 0, band, true);
+    setText(this.playerHpNum, `${p.hp} / ${p.maxHp}`);
+    setHpTag(this.playerHpTag, band, p.hp > 0);
+    this.playerEl.classList.toggle('is-low', band === 'low' && p.hp > 0);
+    setAttr(this.playerBar.el, 'aria-label', `Hit points ${p.hp} of ${p.maxHp}${band === 'low' ? ', low' : ''}`);
+    // The red edge of the screen: soft while low, beating harder at a tenth or less.
+    const low = band === 'low' && p.hp > 0;
+    this.vignette.classList.toggle('is-on', low);
+    this.vignette.classList.toggle('is-critical', low && hpCritical(p.hp, p.maxHp));
+    // Tell a screen reader when the band changes (not on the first model, not at 0 HP: the defeat says that).
+    if (this.lastBand !== null && band !== this.lastBand && p.hp > 0) {
+      setText(this.hpLive, `HP ${BAND_WORD[band]}: ${p.hp} of ${p.maxHp}`);
+    }
+    this.lastBand = band;
     const hasTemp = p.tempHp > 0;
     this.playerTemp.classList.toggle('is-on', hasTemp);
     this.playerTemp.dataset['label'] = hasTemp ? `+${p.tempHp} temp` : '';
@@ -738,7 +791,8 @@ export class Hud {
     this.targetEl.classList.toggle('is-friendly', friendly);
     setText(this.targetName, t.name);
     setText(this.targetAcNum, String(t.ac));
-    setBar(this.targetBar, t.maxHp > 0 ? t.hp / t.maxHp : 0);
+    const tFrac = t.maxHp > 0 ? t.hp / t.maxHp : 0;
+    setBar(this.targetBar, tFrac, hpBandOf(tFrac));
     setText(this.targetHpText, `${t.hp} / ${t.maxHp}`);
     this.targetCondList.sync(t.conditions);
     this.targetConds.hidden = t.conditions.length === 0;
@@ -867,7 +921,7 @@ export class Hud {
     item.letter.hidden = !!comp;
     item.glyph.hidden = !comp;
     if (comp) swapIcon(item.glyph, `role-${comp.role}`);
-    setBar(item.bar, e.dead ? 0 : e.hpFraction);
+    setBar(item.bar, e.dead ? 0 : e.hpFraction, e.dead ? 'ok' : hpBandOf(e.hpFraction), e.faction !== 'enemy');
     setAttr(item.el, 'aria-label', `${e.name}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}`);
     setAttr(item.el, 'data-name', e.name);
     setAttr(item.el, 'aria-current', e.active ? 'true' : null);
@@ -938,12 +992,14 @@ export class Hud {
     item.el.classList.toggle('is-disabled', !a.enabled);
     item.el.classList.toggle('is-selected', a.selected);
     item.el.classList.toggle('is-suggested', !!a.suggested && a.enabled && !a.selected);
+    item.el.classList.toggle('is-urgent', !!a.urgent && a.enabled && !a.selected);
     item.el.classList.toggle('is-empty', hasUses && a.usesLeft === 0);
     setAttr(item.el, 'aria-disabled', a.enabled ? null : 'true');
     setAttr(item.el, 'aria-pressed', String(a.selected));
     const usesText = hasUses ? `, ${a.usesLeft} left` : '';
     const reason = !a.enabled && a.disabledReason ? `, unavailable: ${a.disabledReason}` : '';
-    setAttr(item.el, 'aria-label', `${a.name}, ${COST_LABEL[a.cost]}${usesText}${reason}`);
+    const urgent = a.urgent && a.enabled ? ', recommended: your HP is low' : '';
+    setAttr(item.el, 'aria-label', `${a.name}, ${COST_LABEL[a.cost]}${usesText}${reason}${urgent}`);
   }
 
   private actionTip(a: HudAction): TipContent {
