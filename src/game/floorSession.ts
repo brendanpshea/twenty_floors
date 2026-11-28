@@ -23,6 +23,7 @@ import { HintDirector } from './hints';
 import { LowHpWatch } from './lowHp';
 import { Prefs } from './prefs';
 import { loadQuality, saveQuality, writeSave } from './save';
+import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 
 /** The player's model, whatever the species. */
 const HERO_MODEL = 'hero_knight';
@@ -123,6 +124,8 @@ export class FloorSession {
         .filter((s) => s.role === 'chest')
         .map((s, i) => ({ id: `chest_${i}`, pos: { ...s.pos }, opened: false })),
       restSites: [],
+      traps: makeTraps(plan, floorRng, this.attempt, theme),
+      trapRng: trapRngFor(floorRng, this.attempt),
       restSpotted: false,
       restHintShown: false,
       seen: new Uint8Array(plan.width * plan.height),
@@ -147,7 +150,7 @@ export class FloorSession {
 
     this.ctx = this.makeCtx();
     const playback = (this.playback = new Playback(this.ctx));
-    this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m) });
+    this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events) });
     this.combat = new CombatController(this.ctx, playback, this.attempt, () => undefined);
 
     await renderer.loadFloor(plan);
@@ -351,6 +354,7 @@ export class FloorSession {
     }
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
+    detectTraps(this.ctx);
     if (!state.restSpotted && state.restSites.some((r) => isSeen(state, r.pos))) {
       state.restSpotted = true;
       this.ctx.say('You spot a safe place to rest.');
@@ -380,6 +384,7 @@ export class FloorSession {
     for (const m of this.state.monsters) r.removeEntity(m.creature.id);
     for (const c of this.state.chests) r.removeEntity(c.id);
     for (const rs of this.state.restSites) r.removeEntity(rs.id);
+    for (const t of this.state.traps) showTrap(this.ctx, t, true);
   }
 
   // ---------------------------------------------------------------- input

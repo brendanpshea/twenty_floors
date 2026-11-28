@@ -130,7 +130,7 @@ function roomTarget(session: FloorSession, from: GridPos, roomId: number): GridP
     if (m.roomId !== roomId) continue;
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) cands.push({ x: m.creature.pos.x + dx, y: m.creature.pos.y + dy });
   }
-  const blocked = blockedAt(s);
+  const blocked = blockedAt(s, { crossTraps: true });
   for (const c of cands) {
     if (!s.nav.inBounds(c) || !s.nav.isWalkable(c) || blocked(c)) continue;
     if (samePos(c, from) || s.nav.findPath(from, c, { blocked })) return c;
@@ -140,7 +140,7 @@ function roomTarget(session: FloorSession, from: GridPos, roomId: number): GridP
 
 function pathLen(session: FloorSession, from: GridPos, to: GridPos): number {
   const s = session.state;
-  const path = s.nav.findPath(from, to, { blocked: blockedAt(s) });
+  const path = s.nav.findPath(from, to, { blocked: blockedAt(s, { crossTraps: true }) });
   return path ? path.length : Number.POSITIVE_INFINITY;
 }
 

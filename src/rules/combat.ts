@@ -43,6 +43,7 @@ import { abilityMod, areHostile, chebyshev, hasFlag, isAlive, isFriendlySide } f
 import { chromaticOrbType, fxVal, isSpellAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
+import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -99,6 +100,11 @@ export interface CombatOptions {
    * (bludgeoning from a fall, fire from lava). Default 1.
    */
   depth?: number;
+  /**
+   * The floor's traps (src/rules/traps.ts). A hero or companion that steps onto a live one sets it off and its move ends;
+   * monsters never step onto one (their steps cost Infinity) unless forced there by a push.
+   */
+  traps?: TrapInstance[];
 }
 
 /**
@@ -340,6 +346,41 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     all.find((c) => isAlive(c) && c.id !== exceptId && c.pos.x === p.x && c.pos.y === p.y);
 
   // ------------------------------------------------------------------ rolls
+
+  // ------------------------------------------------------------------ traps
+
+  /** The rules' trap resolver wired to this fight's saves, damage and conditions. */
+  const trapIO: TrapIO = {
+    nav,
+    roll: (dice) => rollTrapDice(rng, dice),
+    creaturesIn: (cells) => all.filter((o) => isAlive(o) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y)),
+    areaCells: (shape, origin, toward, size) => computeAreaCells(nav, origin, toward, 0, { shape, size }),
+    save: (c, ability, dc, origin) => rollSave(c, ability, dc, undefined, { origin }),
+    areaDamage: (c, amount, saved, half) => {
+      if (half && hasFlag(c, 'evasion') && !isIncapacitated(c)) {
+        feature(c, 'evasion', 'Evasion', { amount: saved ? amount : amount - Math.floor(amount / 2) });
+        return saved ? 0 : Math.floor(amount / 2);
+      }
+      return saved ? (half ? Math.floor(amount / 2) : 0) : amount;
+    },
+    damage: (c, amount, type) => dealDamage(c, amount, type, undefined, false),
+    condition: (c, condition, escapeDc) => {
+      if (hasCondition(c, condition)) return;
+      const cond = makeCondition(condition, null);
+      if (escapeDc !== undefined) cond.escapeDc = escapeDc;
+      c.conditions.push(cond);
+      emit({ type: 'conditionAdded', creatureId: c.id, condition });
+    },
+    isAlive,
+    note: log,
+    emit,
+  };
+
+  /** A creature stepped (or was forced) onto a live trap: it goes off. A pit also ends the creature's whole move for the turn. */
+  function triggerTrap(c: Creature, t: TrapInstance, heading: GridPos): void {
+    const out = springTrap(t, c, trapIO, heading);
+    if (out.endsMove && c.id === turn.creatureId) turn.movementLeft = 0;
+  }
 
   function rollD20(mode: RollMode): { d20: number; dice: number[] } {
     const a = rng.die(20);
@@ -1190,6 +1231,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const ignore = new Set(Object.keys(tgt.resources).filter((k) => k.startsWith('_ignore_')).map((k) => k.slice('_ignore_'.length)));
     const plan = planPush(nav, (p) => occupiedBy(p, tgt.id) !== undefined, origin, dx, dy, cells, { ignore });
     if (plan.path.length === 0 && !plan.obstacle) return false;
+    // A creature forced across a trap's cell stops on it and sets it off (monsters avoid traps on their own, but not when shoved).
+    const trapAt = plan.path.findIndex((p) => liveTrapAt(options.traps, p) !== undefined);
+    if (trapAt >= 0) {
+      const path = plan.path.slice(0, trapAt + 1);
+      const last = path[path.length - 1] as GridPos;
+      tgt.pos = { x: last.x, y: last.y };
+      emit({ type: 'move', creatureId: tgt.id, path: path.map((p) => ({ x: p.x, y: p.y })) });
+      const prev = path.length > 1 ? (path[path.length - 2] as GridPos) : origin;
+      triggerTrap(tgt, liveTrapAt(options.traps, last) as TrapInstance, { x: last.x - prev.x, y: last.y - prev.y });
+      return true;
+    }
     if (plan.path.length > 0) {
       const last = plan.path[plan.path.length - 1] as GridPos;
       tgt.pos = { x: last.x, y: last.y };
@@ -2037,9 +2089,20 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    */
   function stepFor(c: Creature, from: GridPos, to: GridPos): number {
     const sc = nav.stepCost(from, to);
+    // Monsters never step on a trap; companions never on one they can see.
+    if (options.traps) {
+      const tr = liveTrapAt(options.traps, to);
+      if (tr && avoidsTrap(c, tr)) return Number.POSITIVE_INFINITY;
+    }
     // Narrow flight (a timed effect): a step over a chasm or lava costs one cell; the move may not end there (see validateMove).
     if (!Number.isFinite(sc) && hasFlag(c, 'hover') && chebyshev(from, to) === 1 && nav.inBounds(to) && (isDeadly(nav.hazardAt(to)) || (isDeadly(nav.hazardAt(from)) && nav.isWalkable(to)))) return 1;
     return sc === 2 && (hasFlag(c, 'flying') || hasFlag(c, 'hover')) ? 1 : sc;
+  }
+
+  /** Whether a live trap on this cell keeps this creature out of it (hero: never, the player chooses; hero in combat: a spotted one is not offered). */
+  function trapBlocks(c: Creature, p: GridPos): boolean {
+    const t = liveTrapAt(options.traps, p);
+    return t !== undefined && (avoidsTrap(c, t) || (c.id === 'player' && t.spotted));
   }
 
   function validateMove(c: Creature, path: GridPos[]): void {
@@ -2103,9 +2166,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       if (!isAlive(c)) break;
       const sc = stepFor(c, c.pos, next);
+      const from = c.pos;
       c.pos = { x: next.x, y: next.y };
       turn.movementLeft -= sc;
       segment.push({ x: next.x, y: next.y });
+      const trap = liveTrapAt(options.traps, next);
+      if (trap) {
+        flush();
+        // The trap stops the move, however it turned out.
+        triggerTrap(c, trap, { x: next.x - from.x, y: next.y - from.y });
+        break;
+      }
     }
     flush();
   }
@@ -2187,8 +2258,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('breakFree')) {
       const d20 = rng.die(20);
       const bonus = abilityMod(c.abilities.str);
-      const success = d20 + bonus >= BREAK_FREE_DC;
-      emit({ type: 'saveRoll', creatureId: c.id, ability: 'str', d20, bonus, total: d20 + bonus, dc: BREAK_FREE_DC, success });
+      // A Falling Net sets its own DC (the SRD's Athletics check).
+      const dc = c.conditions.find((x) => x.condition === 'restrained' && x.rounds === null && x.escapeDc !== undefined)?.escapeDc ?? BREAK_FREE_DC;
+      const success = d20 + bonus >= dc;
+      emit({ type: 'saveRoll', creatureId: c.id, ability: 'str', d20, bonus, total: d20 + bonus, dc, success });
       if (success) {
         for (const cond of c.conditions.filter((x) => x.condition === 'restrained' && x.rounds === null)) removeCondition(c, cond);
       }
@@ -2380,7 +2453,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const c = active();
       if (isIncapacitated(c)) return [];
       return nav
-        .reachable(c.pos, turn.movementLeft, { blocked: (p) => occupiedBy(p, c.id) !== undefined })
+        .reachable(c.pos, turn.movementLeft, {
+          blocked: (p) => occupiedBy(p, c.id) !== undefined || trapBlocks(c, p),
+        })
         .filter((r) => !(r.pos.x === c.pos.x && r.pos.y === c.pos.y) && !occupiedBy(r.pos, c.id));
     },
 

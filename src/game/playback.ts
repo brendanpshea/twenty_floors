@@ -6,6 +6,7 @@ import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
 import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
 import { cellDistance } from './fog';
+import { showTrap } from './traps';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
 /** Damage types that have a spell-hit sound of their own; the rest land as a blunt hit. */
@@ -388,6 +389,16 @@ export class Playback {
       case 'hazard':
         await this.hazard(e);
         break;
+      case 'trap': {
+        // A trap went off: its marker shows it sprung, and the hit is felt.
+        const trap = state.traps.find((t) => t.id === e.trapId);
+        if (trap) showTrap(this.ctx, trap);
+        if (e.creatureId === 'player') state.lastHitBy = e.name;
+        audio.play('debuff');
+        r.floatText(e.at, e.name, 'info');
+        await this.pause(250);
+        break;
+      }
       case 'turnStart': {
         this.spellActive = false;
         this.pendingBlink = null;

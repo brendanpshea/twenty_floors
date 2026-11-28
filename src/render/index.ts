@@ -11,6 +11,7 @@ import type {
   QualityLevel,
   Renderer3D,
   Size,
+  TrapView,
   VisualEffect,
   VisualSpec,
 } from '../core/types';
@@ -26,6 +27,7 @@ import { Fow, timeUniform } from './fow';
 import { Highlights } from './highlights';
 import { Lighting } from './lighting';
 import { Markers } from './markers';
+import { TrapMarkers } from './traps';
 import { ModelCache } from './modelCache';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
 import { Picker } from './picking';
@@ -80,6 +82,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly floats: FloatText;
   private readonly highlights: Highlights;
   private readonly markers = new Markers();
+  private readonly trapMarkers = new TrapMarkers();
   private readonly entityGroup = new Group();
   private readonly fxGroup = new Group();
   private readonly propsGroup = new Group();
@@ -136,7 +139,7 @@ class RendererImpl implements RendererWithDebug {
 
     this.lighting = new Lighting(this.scene);
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
-    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group);
+    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
       groundAt: (x, y) => this.groundAt(x, y),
@@ -302,6 +305,7 @@ class RendererImpl implements RendererWithDebug {
     // The default hero is needed on every floor; start fetching it (bounded) while the floor builds.
     const warm = this.models.preload(['hero_knight', 'chest'], 2000);
     this.disposeFloor();
+    this.trapMarkers.clear();
     const look = LOOKS[plan.theme] ?? LOOKS.crypt;
     this.plan = plan;
     this.look = look;
@@ -434,6 +438,15 @@ class RendererImpl implements RendererWithDebug {
     return this.effects.play(effect);
   }
 
+  /** Show or update a trap marker (spotted or sprung traps only; the game never shows a hidden one). */
+  setTrap(id: string, cell: GridPos, view: TrapView): void {
+    this.trapMarkers.set(id, cell, view, this.groundAt(cell.x, cell.y));
+  }
+
+  removeTrap(id: string): void {
+    this.trapMarkers.remove(id);
+  }
+
   setAnimationSpeed(speed: AnimationSpeed): void {
     this.animSpeed = speed;
     const k = speed === 'skip' ? 5 : speed === 'fast' ? 2 : 1;
@@ -475,6 +488,7 @@ class RendererImpl implements RendererWithDebug {
     this.highlights.dispose();
     this.effects.dispose();
     this.markers.dispose();
+    this.trapMarkers.dispose();
     this.lighting.dispose();
     this.models.dispose();
     this.gl.dispose();
@@ -584,6 +598,7 @@ class RendererImpl implements RendererWithDebug {
     this.effects.update(dt);
     this.highlights.update(this.time);
     this.markers.update(this.time);
+    this.trapMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
     this.gl.render(this.scene, this.rig.camera);
   };

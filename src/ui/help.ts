@@ -146,6 +146,11 @@ const SECTIONS: Section[] = [
     text: 'Shove pushes an enemy; shove one off an edge and it falls. Standing behind cover makes you harder to hit.',
   },
   {
+    icons: ['eye', 'shove'],
+    title: 'Traps',
+    text: 'Good Perception spots them; disarm with Sleight of Hand; monsters avoid them, but you can push them in.',
+  },
+  {
     icons: ['role-healer', 'stance-focus'],
     title: 'Your companion',
     text: 'From floor 2 an ally of your choice, with a name of your choosing, fights beside you. Choose its stance: Close, Back or Focus.',

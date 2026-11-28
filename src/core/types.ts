@@ -418,6 +418,8 @@ export interface ActiveCondition {
   thenOnFail?: { condition: Condition };
   /** Continuing damage while this condition lasts (see `OngoingDamage`). */
   ongoing?: OngoingDamage;
+  /** An indefinite restraint (a Falling Net): the Strength check DC to break free, instead of the usual one. */
+  escapeDc?: number;
 }
 
 export interface ResourcePool {
@@ -1197,6 +1199,8 @@ export type GameEvent =
    * back out onto.
    */
   | { type: 'hazard'; creatureId: string; hazard: Hazard; at: GridPos; sourceId?: string }
+  /** A trap went off under a creature (see src/rules/traps.ts). `cells` are the cells its effect covered; `spent` when it will not go off again. */
+  | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
   | { type: 'death'; creatureId: string }
@@ -1360,6 +1364,13 @@ export interface PickResult {
 export type QualityLevel = 'low' | 'medium' | 'high';
 
 /** The 3D view. Implemented in src/render. Knows nothing about rules. */
+/** How a trap is drawn: its kind and damage type pick the shape and tint; `sprung` shows it after it went off. */
+export interface TrapView {
+  kind: string;
+  damageType: DamageType;
+  sprung: boolean;
+}
+
 export interface Renderer3D {
   /** Build the scene for a floor, replacing any previous floor. */
   loadFloor(plan: FloorPlan): Promise<void>;
@@ -1410,6 +1421,10 @@ export interface Renderer3D {
   playEffect(effect: VisualEffect): Promise<void>;
   /** Scale the duration of entity animations, movement and effects ('fast' about 0.5x, 'skip' about 0.2x). */
   setAnimationSpeed(speed: AnimationSpeed): void;
+  /** Show (or update) a trap marker on a cell: spotted traps and sprung ones. Optional: fakes and older renderers may lack it. */
+  setTrap?(id: string, cell: GridPos, view: TrapView): void;
+  /** Remove a trap marker (disarmed). */
+  removeTrap?(id: string): void;
   start(): void;
   stop(): void;
   dispose(): void;

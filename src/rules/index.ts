@@ -122,3 +122,28 @@ export { LOOT_FIT, lootFit, lootFitFor } from './lootFit';
 export { equipOffer, type EquipOffer } from './equipOffer';
 export { scheduledCollar, withScheduledCollar } from './gearSchedule';
 export { COLLAR_DAMAGE_TYPES, COLLAR_RARITY, collarId, parseCollarId } from '../data/magicItems';
+export {
+  createTrap,
+  detectTrap,
+  rollDisarm,
+  disarmBonus,
+  springTrap,
+  liveTrapAt,
+  avoidingNav,
+  avoidsTrap,
+  trapSummary,
+  trapEffectText,
+  trapAverageDamage,
+  trapFailChance,
+  trapTier,
+  plainSave,
+  plainSaveBonus,
+  rollTrapDice,
+  DETECT_RANGE,
+  type TrapInstance,
+  type TrapIO,
+  type TrapOutcome,
+  type DetectResult,
+  type DisarmResult,
+} from './traps';
+export { computeAreaCells } from './combat';

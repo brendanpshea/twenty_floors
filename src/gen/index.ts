@@ -1,6 +1,8 @@
 export { generateFloor } from './generate';
 export type { GenerateOptions } from './generate';
 export { createNavGrid } from './nav';
+export { placeTraps, trapCandidates, trapCountRange } from './traps';
+export type { TrapSpot } from './traps';
 export { validateFloor } from './validate';
 export { floorToAscii } from './ascii';
 export { roomFeatures, hasFeature } from './features';

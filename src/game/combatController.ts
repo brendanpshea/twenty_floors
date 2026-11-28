@@ -23,6 +23,7 @@ import { cellDistance } from './fog';
 import type { MonsterState, SessionCtx } from './floorState';
 import { blockedAt, isEntityVisible, samePos } from './floorState';
 import { companionSpot, rebuildCompanion } from './party';
+import { navFor, trapInfoAt } from './traps';
 import { Prefs } from './prefs';
 import type { Playback } from './playback';
 
@@ -101,7 +102,7 @@ export class CombatController {
       comp ? [comp.creature.id] : [],
     );
     for (const m of monsters) this.alerted.add(m.creature.id);
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();
@@ -225,7 +226,7 @@ export class CombatController {
       for (let guard = 0; guard < 400 && !combat.isOver && combat.activeId !== 'player'; guard++) {
         const actor = combat.activeId;
         const wasSeen = isEntityVisible(state, actor);
-        await this.playback.play(driver.playTurn(combat, state.nav));
+        await this.playback.play(driver.playTurn(combat, navFor(state, combat.creature(actor))));
         // No pause for a monster the hero never saw act.
         if (wasSeen || isEntityVisible(state, actor)) await this.ctx.deps.delay(this.playback.turnGap(PAUSE.betweenTurns));
       }
@@ -428,6 +429,11 @@ export class CombatController {
     }
     const cell = pick.cell;
     if (!cell) return;
+    const trapInfo = trapInfoAt(this.ctx.state, cell);
+    if (trapInfo) {
+      this.ctx.prompt(trapInfo, 3500);
+      return;
+    }
     if (!this.reach.has(key(cell))) {
       this.ctx.deps.audio.play('uiError');
       this.ctx.prompt("You can't move there this turn.", 1800);
