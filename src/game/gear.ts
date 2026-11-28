@@ -69,7 +69,7 @@ export function applyGearIntent(pc: PlayerCharacter, companion: CompanionState |
   switch (intent.type) {
     case 'equip': {
       const check = canEquip(pc, intent.itemId);
-      if (!check.ok) return { pc, companion, refused: true, notice: check.reason ?? 'You cannot equip that' };
+      if (!check.ok) return { pc, companion, refused: true, notice: check.reason ?? 'Cannot equip that' };
       const next = equipItem(pc, intent.itemId);
       const notice = check.reason ?? (check.unequips ? `${getItem(check.unequips)?.name ?? check.unequips} is put away.` : undefined);
       return notice ? { pc: next, companion, notice } : { pc: next, companion };

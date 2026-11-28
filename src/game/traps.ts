@@ -79,7 +79,7 @@ export function detectTraps(ctx: SessionCtx): void {
     showTrap(ctx, t);
     deps.renderer.floatText(t.pos, 'Trap!', 'info');
     deps.audio.play('uiConfirm');
-    ctx.hint({ id: 'traps', kind: 'concept', text: 'You spotted a trap. Walk around it, or click it to disarm (Sleight of Hand).' });
+    ctx.hint({ id: 'traps', kind: 'concept', text: 'Trap spotted. Walk around it or click to disarm.' });
   }
 }
 
@@ -127,13 +127,13 @@ function plainDamage(c: Creature, raw: number, type: DamageType, events: GameEve
   if (c.hp === 0 && spare) {
     // HOUSE RULE (fairness): outside a fight a trap cannot take a creature that was at full hit points to 0.
     c.hp = 1;
-    note = `${c.name} clings on with 1 HP.`;
+    note = `${c.name} survives at 1 HP.`;
   }
   const ls = c.resources['lastStand'];
   if (c.hp === 0 && c.faction === 'player' && ls && ls.current > 0) {
     ls.current -= 1;
     c.hp = 1;
-    note = `Last Stand! ${c.name} clings on at 1 HP.`;
+    note = `Last Stand! ${c.name} survives at 1 HP.`;
   }
   events.push({ type: 'damage', targetId: c.id, amount, damageType: type, modifier, crit: false, hpAfter: c.hp });
   if (note) events.push({ type: 'log', text: note });

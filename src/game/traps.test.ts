@@ -84,7 +84,7 @@ describe('a trap while exploring', () => {
     expect(f.st.player.hp).toBe(1);
     expect(f.st.player.dead).toBeFalsy();
     expect(f.outcome()).toBeNull();
-    expect(f.st.log.some((l) => /clings on with 1 HP/.test(l))).toBe(true);
+    expect(f.st.log.some((l) => /survives at 1 HP/.test(l))).toBe(true);
   });
 
   it('but a hero who was already hurt can be killed by one: the floor ends in a death', async () => {
@@ -199,7 +199,7 @@ describe('walking around and over spotted traps', () => {
     const { at } = crossing(f, true);
     put(f, 'hiddenPit', at, { spotted: true, checked: true });
     f.s.explore.hover({ cell: at, entityId: null });
-    expect(f.st.prompt).toBe('Hidden Pit: 1d6 fall damage. Disarm: Sleight of Hand DC 15.');
+    expect(f.st.prompt).toBe('Hidden Pit: 1d6 fall damage. Disarm DC 15.');
   });
 });
 

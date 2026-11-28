@@ -33,7 +33,7 @@ export function buildTitle(hasSave: boolean, done: (choice: 'new' | 'continue') 
   const pitch = h(
     'p',
     'tf-title-pitch',
-    'One hero. Twenty floors of darkness. Descend, fight, and grow strong enough to survive the bottom.',
+    'One hero. Twenty floors. Descend and survive.',
   );
   const menu = h('div', 'tf-title-menu');
   const newBtn = button('tf-btn tf-btn--primary tf-btn--xl', 'New Game', () => done('new'));
@@ -72,7 +72,7 @@ export function buildDeath(
     h('strong', undefined, info.killedBy),
     document.createTextNode('.'),
   );
-  const note = h('p', 'tf-end-note', 'The stairs remember you. The floor begins anew from its entrance.');
+  const note = h('p', 'tf-end-note', 'The floor restarts from its entrance.');
   const menu = h('div', 'tf-title-menu');
   const retry = button('tf-btn tf-btn--primary tf-btn--xl', 'Try the floor again', () => done('retry'));
   const quit = button('tf-btn tf-btn--xl', 'Abandon run', () => done('quit'));
@@ -92,9 +92,9 @@ export function buildVictory(info: { floorsCleared: number }, done: () => void):
   const line = h(
     'p',
     'tf-end-line',
-    `You cleared ${info.floorsCleared} floor${info.floorsCleared === 1 ? '' : 's'} and walked back into the light.`,
+    `You cleared ${info.floorsCleared} floor${info.floorsCleared === 1 ? '' : 's'} and escaped.`,
   );
-  const note = h('p', 'tf-end-note', 'The dungeon is quiet at last. Songs will be sung of this descent.');
+  const note = h('p', 'tf-end-note', 'The dungeon is quiet at last.');
   const cont = button('tf-btn tf-btn--primary tf-btn--xl', 'Continue', done);
   const menu = h('div', 'tf-title-menu');
   menu.append(cont);
@@ -250,7 +250,7 @@ export function buildMenu(
     box.append(
       h('h1', 'tf-modal-title', 'Abandon run?'),
       h('div', 'tf-rule'),
-      h('p', 'tf-modal-text', 'Your run ends here and this hero is lost. This cannot be undone.'),
+      h('p', 'tf-modal-text', 'This ends the run and loses this hero.'),
     );
     const keep = button('tf-btn tf-btn--primary tf-btn--xl', 'Keep playing', main);
     keep.dataset['key'] = 'keep';

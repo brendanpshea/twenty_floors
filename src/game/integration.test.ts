@@ -427,7 +427,7 @@ describe('the boss chest', () => {
     expect(h.renderer.models.get('chest_boss')).toBe('chest_boss');
     const d = Math.max(Math.abs((chest?.pos.x ?? 0) - boss.creature.pos.x), Math.abs((chest?.pos.y ?? 0) - boss.creature.pos.y));
     expect(d).toBeLessThanOrEqual(3);
-    expect(s.state.log.some((l) => l.includes('leaves its hoard behind'))).toBe(true);
+    expect(s.state.log.some((l) => l.includes('drops its hoard'))).toBe(true);
     expect(h.ui.banners.length).toBeGreaterThan(0);
     s.pushHud();
     expect(h.ui.hud?.prompt).toBe("The boss's chest is waiting");

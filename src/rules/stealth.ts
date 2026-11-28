@@ -128,7 +128,7 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
   const boss = foes.find((f) => f.boss);
   if (boss) {
     out.bossAlert = true;
-    out.lines.push(`The ${boss.name} is alert: there is no sneaking up on it.`);
+    out.lines.push(`The ${boss.name} is alert.`);
   } else if (fresh.length > 0) {
     const roll = d20(rng, hero.stealthMode) + hero.stealthBonus;
     out.heroRoll = roll;
@@ -137,11 +137,11 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
     const all = beaten.length === foes.length;
     const list = fresh.map((f) => `${f.name} ${f.passivePerception}${all || beaten.length === 0 ? '' : roll >= f.passivePerception ? ' (surprised)' : ' (alert)'}`).join(', ');
     const armor = hero.stealthMode === 'disadvantage' ? ' (Disadvantage: armor)' : '';
-    const verdict = all ? ' — surprised.' : beaten.length === 0 ? ' — they notice you.' : '.';
+    const verdict = all ? ': surprised.' : beaten.length === 0 ? ': they notice you.' : '.';
     out.lines.push(`Stealth ${roll}${armor} vs passive Perception: ${list}${verdict}`);
     if (all) {
       out.heroUnseen = true;
-      out.lines.push('You slip in unseen.');
+      out.lines.push('You are unseen.');
     }
   }
   // An ambush needs every fresh monster to be lying in wait, and it surprises only if the hero notices none of them:
@@ -163,9 +163,9 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
         out.heroUnseen = false;
         out.lines.pop();
       }
-      out.lines.push(`Ambush! ${best.f.name} Stealth ${best.roll} vs your passive Perception ${hero.passivePerception} — you're surprised.`);
+      out.lines.push(`Ambush! ${best.f.name} Stealth ${best.roll} vs passive Perception ${hero.passivePerception}: you're surprised.`);
     } else {
-      out.lines.push(`You spot the ${best.f.name} lying in wait (Stealth ${best.roll} vs your passive Perception ${hero.passivePerception}).`);
+      out.lines.push(`You spot the ${best.f.name} in ambush (Stealth ${best.roll} vs passive Perception ${hero.passivePerception}).`);
     }
   }
   return out;

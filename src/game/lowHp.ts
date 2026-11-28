@@ -6,12 +6,12 @@ import { enemyInView } from './hudModel';
 
 /** The words of the low-HP cues (tests and the UI preview read them). */
 export const LOW_HP_TEXT = {
-  heroCombat: 'Low HP — consider a potion or retreat',
+  heroCombat: 'Low HP. Drink a potion or retreat.',
   heroFloat: 'Low HP',
   companionFloat: 'Badly hurt',
   companionCombat: (name: string) => `${name} is badly hurt`,
-  companionNearFight: (name: string) => `${name} is badly hurt: rest before the next fight`,
-  companionNearSite: (name: string) => `${name} is badly hurt: a rest here would help`,
+  companionNearFight: (name: string) => `${name} is badly hurt. Rest first.`,
+  companionNearSite: (name: string) => `${name} is badly hurt. Rest here.`,
 } as const;
 
 /** "You're badly hurt: drink a potion or rest at a campsite", fitted to what the hero has to hand. */
@@ -19,9 +19,9 @@ export function heroExploreText(state: FloorState): string {
   const ways: string[] = [];
   if ((state.pc.inventory.find((x) => x.itemId === 'potion_healing')?.quantity ?? 0) > 0) ways.push('drink a potion');
   const site = state.restSites.some((r) => !r.used && isEntityVisible(state, r.id));
-  if (site) ways.push('rest at a campsite');
+  if (site) ways.push('rest at a campfire');
   else if (state.shortRestsLeft > 0) ways.push('take a short rest');
-  return ways.length > 0 ? `You're badly hurt: ${ways.join(' or ')}` : "You're badly hurt: tread carefully";
+  return ways.length > 0 ? `Badly hurt: ${ways.join(' or ')}` : 'Badly hurt. Tread carefully.';
 }
 
 /** What the watcher may do: show a prompt, float a word over a figure, play a sound, log a line. */

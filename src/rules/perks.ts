@@ -73,8 +73,8 @@ export function heroPerks(pc: PlayerCharacter, abilities: AbilityScores): HeroPe
 
 /** Tooltip text for the shop header. */
 export function haggleTooltip(h: HeroPerks['haggle']): string {
-  const prof = h.trained ? ` + ${h.proficiency} (trained in Persuasion, Deception or Intimidation)` : '';
-  return `2.5% per point of Charisma modifier (${h.chaMod >= 0 ? '+' : ''}${h.chaMod})${prof}, at most 25%. Training counts once.`;
+  const prof = h.trained ? ` + ${h.proficiency} (trained)` : '';
+  return `2.5% per Charisma modifier point (${h.chaMod >= 0 ? '+' : ''}${h.chaMod})${prof}. Max 25%.`;
 }
 
 /** Intimidation does not work on the mindless: Int below 4. */

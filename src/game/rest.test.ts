@@ -81,13 +81,13 @@ describe('rest sites (long rest)', () => {
     expect(h.renderer.entities.get(site.id)?.dead).toBe(true);
     expect(h.ui.hud?.restSitesLeft).toBe(1);
     expect(h.ui.hud?.canLongRest).toBe(false);
-    expect(st.log.some((l) => l.includes('makes camp and is fully restored'))).toBe(true);
+    expect(st.log.some((l) => l.includes('rests and is fully restored'))).toBe(true);
     expect(h.audio.plays).toContain('rest');
 
     st.player.hp = 2;
     await s.explore.tap({ cell: site.pos, entityId: site.id });
     expect(st.player.hp).toBe(2);
-    expect(h.ui.huds.some((m) => (m.prompt ?? '').includes('has been used'))).toBe(true);
+    expect(h.ui.huds.some((m) => (m.prompt ?? '').includes('Already used'))).toBe(true);
   });
 
   it('walks to a tapped site; a rested hero does not consume it', async () => {
@@ -98,7 +98,7 @@ describe('rest sites (long rest)', () => {
     st.stairsOpen = true;
     await s.explore.tap({ cell: site.pos, entityId: site.id });
     expect(site.used).toBe(false);
-    expect(h.ui.huds.map((m) => m.prompt).filter(Boolean)).toContain('You are already rested.');
+    expect(h.ui.huds.map((m) => m.prompt).filter(Boolean)).toContain('Already rested.');
     st.player.hp = 4;
     await s.explore.tap({ cell: site.pos, entityId: site.id });
     expect(site.used).toBe(true);

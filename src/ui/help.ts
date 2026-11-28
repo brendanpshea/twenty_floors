@@ -24,10 +24,10 @@ export function buildHelpChoice(done: (mode: HelpMode) => void): HTMLElement {
     b.addEventListener('click', () => done(mode));
     return b;
   };
-  const guided = mk('guided', 'Guide me', 'Explains things as they come up and suggests moves.', true);
-  const standard = mk('standard', 'I know what I’m doing', 'Only first-time hints about the controls.', false);
+  const guided = mk('guided', 'Guide me', 'Explains things as they come up.', true);
+  const standard = mk('standard', 'I know what I’m doing', 'Hints about controls only.', false);
   row.append(guided, standard);
-  box.append(row, h('p', 'tf-helpchoice-note', 'You can change this any time in the menu.'));
+  box.append(row, h('p', 'tf-helpchoice-note', 'Change this any time in the menu.'));
   root.append(box);
   queueMicrotask(() => guided.focus({ preventScroll: true }));
   return root;
@@ -112,63 +112,58 @@ interface Section {
 const SECTIONS: Section[] = [
   {
     icons: ['dash'],
-    title: 'Moving and the camera',
-    text: 'Click or tap the floor to walk there. Drag to turn the view; scroll or pinch to zoom.',
+    title: 'Moving',
+    text: 'Tap the floor to walk. Drag to turn, scroll or pinch to zoom.',
   },
   {
     icons: ['cost-action', 'cost-bonus'],
     title: 'Your turn',
-    text: 'Each turn you get one action, one bonus action and some movement. The markers above the action bar show what is left. End Turn (Space) passes the turn.',
+    text: 'One action, one bonus action and some movement. End Turn (Space) when done.',
   },
   {
     icons: ['melee', 'ranged'],
-    title: 'Attacking and hit chance',
-    text: 'Pick an attack, then pick an enemy. The target panel shows your hit chance: higher is better. Armor Class is how hard something is to hit.',
+    title: 'Attacking',
+    text: 'Pick an attack, then an enemy. Higher hit chance is better. Armor Class is how hard it is to hit.',
   },
   {
     icons: ['heal', 'potion'],
     title: 'Staying alive',
-    text: 'Second Wind and potions heal you. At 0 HP you get a Last Stand, a final moment to fight on.',
+    text: 'Second Wind and potions heal. At 0 HP you get a Last Stand.',
   },
   {
     icons: ['rest', 'fire'],
     title: 'Resting',
-    text: 'A short rest spends Hit Dice to heal, but not with an enemy in view. A long rest at a campfire restores everything, once per campfire.',
+    text: 'Short rest spends Hit Dice, never with enemies in view. Long rest at a campfire heals fully, once each.',
   },
   {
     icons: ['eye'],
-    title: 'Stealth and surprise',
-    text: 'There is no sneak button: as a fight starts, your Stealth (Dexterity, training, and light armor; heavy armor gives Disadvantage) is checked against each monster\'s passive Perception. Monsters you beat are Surprised and roll Initiative with Disadvantage; beat them all and you open unseen, with Advantage on your first attack. Your Perception (Wisdom, training) guards against ambushes by lurkers and stealthy monsters. Bosses are always alert.',
+    title: 'Stealth',
+    text: 'No sneak button. When a fight starts, your Stealth is checked against each monster. Win and it is Surprised. Win all and you strike first. Bosses are always alert.',
   },
   {
     icons: ['shove', 'cover'],
-    title: 'Terrain',
-    text: 'Shove pushes an enemy; shove one off an edge and it falls. Standing behind cover makes you harder to hit.',
-  },
-  {
-    icons: ['eye', 'shove'],
-    title: 'Traps',
-    text: 'Good Perception spots them; disarm with Sleight of Hand; monsters avoid them, but you can push them in.',
+    title: 'Terrain and traps',
+    text: 'Shove enemies off edges. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand.',
   },
   {
     icons: ['role-healer', 'stance-focus'],
-    title: 'Your companion',
-    text: 'From floor 2 an ally of your choice, with a name of your choosing, fights beside you. Choose its stance: Close, Back or Focus.',
+    title: 'Companion',
+    text: 'From floor 2 an ally fights beside you. Set its stance: Close, Back or Focus.',
   },
   {
     icons: ['bag'],
     title: 'Inventory',
-    text: 'Out of combat, press I or tap the bag button to equip gear, drink a potion, set quick slots and put a collar on your companion. Gear you find in a chest can be put on straight away.',
+    text: 'Press I or tap the bag to equip gear, drink potions and set quick slots.',
   },
   {
     icons: ['up', 'coin'],
-    title: 'Levelling and the shop',
-    text: 'Clear a floor to level up. Between floors, spend gold: the shop tells you whether an item is an upgrade for your build.',
+    title: 'Levels and shop',
+    text: 'Clear a floor to level up. Spend gold in the shop between floors.',
   },
   {
     icons: ['eye'],
     title: 'Int and Cha',
-    text: 'Int: more time on chest locks. Cha: shop discount; scare followers when their leader falls.',
+    text: 'Int: more time on locks. Cha: shop discount, and scares followers when their leader falls.',
   },
 ];
 
@@ -209,7 +204,7 @@ export function buildHowTo(onBack: () => void, backLabel = 'Back'): HTMLElement 
   const locks = h('section', 'tf-panel tf-howto-sec tf-howto-locks');
   const ltxt = h('div', 'tf-howto-text');
   const lp = h('p');
-  lp.append(termify('Chests are locked by small puzzles. Solve one quickly for better loot, or force it open for a little. Practise any lock here, with no timer:'));
+  lp.append(termify('Chests are locked. Solve the puzzle fast for better loot, or force it open. Practise here, untimed:'));
   const lrow = h('div', 'tf-howto-lockbtns');
   for (const kind of PUZZLE_KINDS) {
     const b = button('tf-btn', `${PRACTICE_NAME[kind]}`, () => void openTutorial(kind));

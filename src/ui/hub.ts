@@ -151,7 +151,7 @@ export function buildHub(
     wrap.append(list);
     const chosen = slot.options.find((o) => o.id === picks[slot.key]);
     const pdesc = h('div', `tf-picker-desc${chosen ? '' : ' is-empty'}`);
-    pdesc.append(chosen ? termify(chosen.description) : document.createTextNode('Select an option to read what it does.'));
+    pdesc.append(chosen ? termify(chosen.description) : document.createTextNode('Select an option to read it.'));
     wrap.append(pdesc);
     // Bring the chosen row into view after a re-render.
     queueMicrotask(() => {
@@ -228,8 +228,8 @@ export function buildHub(
         'p',
         'tf-hint',
         co.chosenId === null
-          ? 'A companion joins you from here. It fights beside you, levels at half your pace, and you can swap it at any hub visit.'
-          : 'Tap another card to swap companions. The new one joins on the next floor.',
+          ? 'Pick a companion. It fights beside you and can be swapped at any hub.'
+          : 'Tap another card to swap. It joins next floor.',
       ),
     );
     const chosen = co.options.find((c) => c.id === co.chosenId);
@@ -405,7 +405,7 @@ export function buildHub(
       chip.setAttribute('aria-label', `Haggling: ${model.haggle.percent}% off. ${model.haggle.tooltip}`);
       s.el.querySelector('.tf-panel-title')?.append(' ', chip);
     }
-    if (model.shop.length === 0) s.body.append(h('p', 'tf-hint', 'The merchant has nothing for sale.'));
+    if (model.shop.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing for sale.'));
     const sorted = model.shop.map((e, i) => ({ e, i, r: shopRank(e) })).sort((a, b) => a.r - b.r || a.i - b.i);
     const hiddenCount = sorted.filter((x) => x.r >= 5).length;
     const shown = showAll ? sorted : sorted.filter((x) => x.r < 5);
@@ -459,10 +459,10 @@ export function buildHub(
       'p',
       'tf-hub-hint',
       levelPending
-        ? 'Confirm your level up before descending.'
+        ? 'Finish your level up first.'
         : compPending
-          ? 'Choose a companion before descending.'
-          : 'You are fully rested. The stairs wait.',
+          ? 'Pick a companion first.'
+          : 'Fully rested.',
     );
     const label = `Descend to Floor ${model.nextDepth}: ${model.nextThemeName}`;
     const go = button('tf-btn tf-btn--primary tf-btn--xl tf-descend', label, () => {

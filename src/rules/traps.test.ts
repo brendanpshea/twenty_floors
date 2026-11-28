@@ -111,7 +111,7 @@ describe('trap tiers by depth (SRD 5.2.1)', () => {
   it('the text for a trap is short and carries the numbers', () => {
     const pit = trap('hiddenPit', 1, 1, 6);
     expect(trapEffectText(pit)).toBe('3d6 fall damage');
-    expect(trapSummary(pit)).toBe('Hidden Pit: 3d6 fall damage. Disarm: Sleight of Hand DC 15.');
+    expect(trapSummary(pit)).toBe('Hidden Pit: 3d6 fall damage. Disarm DC 15.');
   });
 
   it('balance helpers: pits always hurt, a save-based trap fails more often against a low bonus', () => {

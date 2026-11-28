@@ -75,12 +75,12 @@ describe('advise', () => {
     const { combat, nav } = setup(hurt, [['goblin_warrior', 3, 6]]);
     const a = advise(combat, nav)!;
     expect(a.actionId).toBe('second_wind');
-    expect(a.text).toMatch(/^Use Second Wind \(bonus action\) to recover about \d+ HP\.$/);
+    expect(a.text).toMatch(/^Second Wind \(bonus action\): heal about \d+ HP\.$/);
     const spent: PlayerCharacter = { ...hurt, resources: { ...hurt.resources, secondWind: { ...(hurt.resources['secondWind'] as object), current: 0 } as never } };
     const b = setup(spent, [['goblin_warrior', 3, 6]]);
     const p = advise(b.combat, b.nav)!;
     expect(p.actionId).toBe('drink_potion_healing');
-    expect(p.text).toBe(`Drink a Potion of Healing — you are at 9 of ${hurt.maxHp} HP.`);
+    expect(p.text).toBe(`Drink a Potion of Healing (HP 9/${hurt.maxHp}).`);
   });
 
   it('describes a shove into a pit with the odds and the fall damage, and names the engine shove action', () => {
@@ -89,7 +89,7 @@ describe('advise', () => {
     const a = advise(combat, nav)!;
     expect(a.actionId).toBe('shove_push');
     expect(a.command).toMatchObject({ type: 'action', actionId: 'shove_push' });
-    expect(a.text).toMatch(/^Shove the Skeleton toward the pit \(\d+%\) — it would fall for \d+d6\.$/);
+    expect(a.text).toMatch(/^Shove the Skeleton toward the pit \(\d+%\): it would fall for \d+d6\.$/);
   });
 
   it('says to end the turn when nothing is left', () => {
@@ -97,7 +97,7 @@ describe('advise', () => {
     combat.execute({ type: 'action', actionId: 'atk_longsword', targetId: 'm_0' });
     const a = advise(combat, nav)!;
     expect(a.command).toEqual({ type: 'endTurn' });
-    expect(a.text).toBe('End your turn — nothing useful is left.');
+    expect(a.text).toBe('End your turn. Nothing useful left.');
   });
 
   it('is null off the hero turn and after the fight', () => {
@@ -194,8 +194,8 @@ describe('adviseExplore', () => {
   it('moderately hurt with a short rest left: take it, with the numbers', () => {
     const r = adviseExplore(hurt(0.5), { ...base, hpFraction: 0.5 })!;
     expect(r.id).toBe('short_rest');
-    expect(r.text).toMatch(new RegExp(`you are at ${hurt(0.5).hp} of ${pc.maxHp} HP`));
-    expect(r.text).toMatch(/Recover about \d+ HP/);
+    expect(r.text).toMatch(new RegExp(`HP ${hurt(0.5).hp}/${pc.maxHp}`));
+    expect(r.text).toMatch(/Heal about \d+ HP/);
   });
 
   it('no short rest left and not badly hurt: nothing', () => {

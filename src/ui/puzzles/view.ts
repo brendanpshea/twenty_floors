@@ -154,7 +154,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   if (opts.lock && opts.lock.intMod > 0 && (opts.lock.timeMult > 1 || opts.lock.extraAttempts > 0)) {
     const more = opts.lock.extraAttempts > 0 ? 'more time and tries' : 'more time';
     const chip = h('span', 'tf-pz-perk', `Int +${opts.lock.intMod}: ${more}`);
-    chip.title = `+${Math.round((opts.lock.timeMult - 1) * 100)}% on the gold and silver times${opts.lock.extraAttempts > 0 ? `, +${opts.lock.extraAttempts} allowed on locks that limit tries or mistakes` : ''}`;
+    chip.title = `+${Math.round((opts.lock.timeMult - 1) * 100)}% on gold and silver times${opts.lock.extraAttempts > 0 ? `, +${opts.lock.extraAttempts} tries or mistakes` : ''}`;
     headText.appendChild(chip);
   }
   const helpBtn = btn('tf-pz-icon', '?', () => openExplainer(false), 'How this lock works');
@@ -428,7 +428,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     card.setAttribute('aria-label', 'Force the lock?');
     card.appendChild(h('h3', 'tf-pz-card-title', 'Force the lock?'));
     card.appendChild(
-      h('p', 'tf-pz-card-text', rewards?.skip ? `You will only get: ${rewards.skip}.` : 'You will only get a reduced reward.'),
+      h('p', 'tf-pz-card-text', rewards?.skip ? `You get: ${rewards.skip}.` : 'Reduced reward.'),
     );
     const row = h('div', 'tf-pz-card-actions');
     const keep = btn('tf-pz-btn tf-pz-btn--primary', 'Keep trying', () => hideOverlay());

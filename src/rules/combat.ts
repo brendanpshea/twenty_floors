@@ -762,7 +762,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       feature(target, 'deathWard', 'Death Ward', {});
       target.hp = 1;
       survived = true;
-      log(`Death Ward! ${target.name} drops to 1 HP instead and the ward ends.`);
+      log(`Death Ward! ${target.name} survives at 1 HP.`);
     }
     // HOUSE RULE "Last Stand": once per floor the hero drops to 1 HP instead of 0 (replaces death saves).
     let lastStand = false;
@@ -777,7 +777,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit(e);
     if (lastStand) {
       feature(target, 'lastStand', 'Last Stand');
-      log(`Last Stand! ${target.name} clings on at 1 HP.`);
+      log(`Last Stand! ${target.name} survives at 1 HP.`);
     }
     if (amount > 0) {
       lastDamageType.set(target.id, type);
@@ -1216,7 +1216,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('falseLife')) {
       const t = rollDice(rng, fxVal(a, 'tempHp') ?? '2d4+4').total;
       tgt.tempHp = Math.max(tgt.tempHp, t);
-      log(`${tgt.name} gains ${tgt.tempHp} temporary hit points.`);
+      log(`${tgt.name} gains ${tgt.tempHp} temp HP.`);
       return true;
     }
     if (fx.includes('mageArmor')) {
@@ -1393,7 +1393,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const { ability, dc, help } = shoveSave(att, tgt);
     const ok = rollSave(tgt, ability, dc, undefined, help ? { forceDis: true } : {});
     if (ok) {
-      log(`${tgt.name} stands firm against the shove.`);
+      log(`${tgt.name} resists the shove.`);
       return;
     }
     if (a.effects?.includes('shove:trip')) {
@@ -1401,7 +1401,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${att.name} knocks ${tgt.name} prone.`);
       return;
     }
-    if (!forcedMove(tgt, att, Math.sign(tgt.pos.x - att.pos.x), Math.sign(tgt.pos.y - att.pos.y), 1)) log(`${tgt.name} is braced and does not budge.`);
+    if (!forcedMove(tgt, att, Math.sign(tgt.pos.x - att.pos.x), Math.sign(tgt.pos.y - att.pos.y), 1)) log(`${tgt.name} does not budge.`);
   }
 
   /** Scorching Ray: three spell attacks, each 2d6 fire, on one target or split among others when it falls. */
@@ -1822,12 +1822,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     takenSinceTurn.delete(c.id);
     if (regen > 0 && isAlive(c) && c.hp < c.maxHp) {
       if (stopper) {
-        log(`${c.name} cannot regenerate this turn: it took ${stopper} damage.`);
+        log(`${c.name} cannot regenerate: took ${stopper} damage.`);
       } else {
         const before = c.hp;
         c.hp = Math.min(c.maxHp, c.hp + regen);
         if (c.faction === 'enemy') feature(c, 'regeneration', 'Regenerates', { amount: c.hp - before });
-        log(`${c.name} regenerates ${c.hp - before} hit points.`);
+        log(`${c.name} regenerates ${c.hp - before} HP.`);
       }
     }
     if (pitted.has(c.id)) {
@@ -1883,7 +1883,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       heal(c, String(Math.max(1, 5 + abilityMod(c.abilities.con))));
       if (c.hp > before) {
         feature(c, 'heroicRally', 'Heroic Rally', { amount: c.hp - before });
-        log(`${c.name}'s Heroic Rally restores ${c.hp - before} hit points.`);
+        log(`${c.name}'s Heroic Rally restores ${c.hp - before} HP.`);
       }
     }
     for (const [id, by] of [...noHealing]) if (by === c.id) noHealing.delete(id);

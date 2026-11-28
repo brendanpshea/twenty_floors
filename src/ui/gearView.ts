@@ -160,7 +160,7 @@ export class GearView {
     if (model.attunement) {
       const full = model.attunement.used >= model.attunement.limit;
       const chip = h('span', `tf-attune-count${full ? ' is-full' : ''}`, `Attunement ${model.attunement.used} / ${model.attunement.limit}`);
-      chip.title = 'Some magic items only work while you are attuned to them. You can attune to a few at once.';
+      chip.title = 'Some magic items need attunement. You can attune to a few at once.';
       invHead.append(chip);
     }
     into.append(invHead);
@@ -269,13 +269,13 @@ export class GearView {
       off.dataset['key'] = 'collar-remove';
       row.append(ic, info, off);
     } else {
-      row.append(h('span', 'tf-hint', 'No collar. A Collar of Protection found in a chest can be worn here.'));
+      row.append(h('span', 'tf-hint', 'No collar. Find a Collar of Protection in a chest.'));
     }
     box.append(row);
     if (co.dispersed) box.append(h('p', 'tf-hint', `${co.name} is away until your next long rest; a collar put on now is worn on its return.`));
     const spare = model.character.inventory.filter((st) => st.quantity > 0 && model.items[st.itemId]?.companionOnly);
     if (spare.length > 0) {
-      box.append(h('p', 'tf-hint', worn ? 'In your pack (equipping one swaps it with the collar worn now):' : 'In your pack:'));
+      box.append(h('p', 'tf-hint', worn ? 'In your pack (equipping swaps the current collar):' : 'In your pack:'));
       const list = h('ul', 'tf-inv');
       for (const st of spare) {
         const def = model.items[st.itemId] as ItemDef;

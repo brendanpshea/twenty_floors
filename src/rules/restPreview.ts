@@ -102,33 +102,33 @@ export function previewRest(
   if (kind === 'short') {
     const { healed, spent } = shortHeal(pc.hp, pc.maxHp, pc.hitDiceLeft, sides, con);
     const rounded = Math.round(healed);
-    if (rounded > 0) gains.push(`Recover about ${rounded} HP (${plural(spent, 'Hit Die', 'Hit Dice')})`);
+    if (rounded > 0) gains.push(`Heal about ${rounded} HP (${plural(spent, 'Hit Die', 'Hit Dice')})`);
     gains.push(...restored);
-    if (def && companion && companionHeal > 0) gains.push(`${who} recovers ${Math.round(companionHeal)} HP (back to full)`);
-    if (ctx.shortRestsLeft <= 0) costs.push('No short rests left before your next long rest');
+    if (def && companion && companionHeal > 0) gains.push(`${who} heals ${Math.round(companionHeal)} HP`);
+    if (ctx.shortRestsLeft <= 0) costs.push('No short rests left');
     else {
       const after = ctx.shortRestsLeft - 1;
-      costs.push(after === 0 ? 'No more short rests before your next long rest' : `${plural(after, 'short rest', 'short rests')} left before your next long rest`);
+      costs.push(after === 0 ? 'No short rests left after this' : `${plural(after, 'short rest', 'short rests')} left after this`);
     }
     const heals = healed / Math.max(1, pc.maxHp) >= LOW_HP || (def && companionHeal / Math.max(1, companionHp(def, pc.level)) >= LOW_HP);
     return { kind, gains, costs, wasteful: !heals && restored.length === 0 };
   }
 
   // Long rest.
-  if (missing > 0) gains.push(`Restore all ${missing} missing HP`);
+  if (missing > 0) gains.push(`Heal all ${missing} missing HP`);
   const diceBack = pc.level - pc.hitDiceLeft;
   if (diceBack > 0) gains.push(`Regain ${plural(diceBack, 'Hit Die', 'Hit Dice')}`);
   gains.push(...restored);
   if (def && companion) {
     if (away) gains.push(`${who} returns`);
-    if (Math.round(companionHeal) > 0) gains.push(`${who} recovers ${Math.round(companionHeal)} HP`);
-    if (companionExtras) gains.push(`${who}'s abilities are restored`);
+    if (Math.round(companionHeal) > 0) gains.push(`${who} heals ${Math.round(companionHeal)} HP`);
+    if (companionExtras) gains.push(`${who}'s abilities restored`);
   }
   if (ctx.shortRestsLeft < SHORT_RESTS_PER_LONG_REST) gains.push(`Short rests back to ${SHORT_RESTS_PER_LONG_REST}`);
-  costs.push('This site cannot be used again');
+  costs.push('This campfire is used up');
   if (ctx.restSitesLeft !== undefined) {
     const after = Math.max(0, ctx.restSitesLeft - 1);
-    costs.push(after === 0 ? 'No rest sites left on this floor afterwards' : `${plural(after, 'rest site', 'rest sites')} left on this floor afterwards`);
+    costs.push(after === 0 ? 'No campfires left on this floor' : `${plural(after, 'campfire', 'campfires')} left on this floor`);
   }
   const dieFrac = pc.level > 0 ? diceBack / pc.level : 0;
   const wasteful = hpFrac < LOW_HP && companionFrac < LOW_HP && dieFrac < LOW_OTHER && usesFrac < LOW_OTHER && !companionExtras && !away;

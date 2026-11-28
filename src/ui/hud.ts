@@ -110,9 +110,9 @@ interface PipItem extends ChipItem {
 }
 
 const STANCES: { id: CompanionStance; label: string; tip: string }[] = [
-  { id: 'close', label: 'Close', tip: 'Stay close: fights beside you and guards you' },
-  { id: 'back', label: 'Back', tip: 'Hang back: keeps its distance and avoids melee' },
-  { id: 'focus', label: 'Focus', tip: 'Focus: attacks whatever you attacked last' },
+  { id: 'close', label: 'Close', tip: 'Fights beside you and guards you' },
+  { id: 'back', label: 'Back', tip: 'Keeps its distance, avoids melee' },
+  { id: 'focus', label: 'Focus', tip: 'Attacks what you attacked last' },
 ];
 
 /** "Young White Dragon A" -> "YW\u00b7A", "Goblin Boss" -> "GB", "Wyvern A" -> "W\u00b7A". */
@@ -130,8 +130,8 @@ export function tileLabel(name: string, faction: string): string {
 }
 
 const TACTICS: Record<MonsterTactic, { label: string; icon: string; tip: string }> = {
-  brute: { label: 'Brute', icon: 'slam', tip: 'Closes in and hits hard; will shove you toward edges' },
-  skirmisher: { label: 'Skirmisher', icon: 'dash', tip: 'Strikes and withdraws; looks for the unguarded' },
+  brute: { label: 'Brute', icon: 'slam', tip: 'Closes in, hits hard, shoves you toward edges' },
+  skirmisher: { label: 'Skirmisher', icon: 'dash', tip: 'Strikes and withdraws' },
   archer: { label: 'Archer', icon: 'ranged', tip: 'Keeps its distance and uses cover' },
   caster: { label: 'Caster', icon: 'spell', tip: 'Spells and area attacks from the back' },
   leader: { label: 'Leader', icon: 'star', tip: 'Stays behind its guards' },
@@ -323,7 +323,7 @@ export class Hud {
     this.bagBtn.addEventListener('click', () => this.openBag());
     this.tip.attach(this.bagBtn, () => ({
       title: 'Inventory (I)',
-      body: 'Equip gear, drink a potion, set quick slots and dress your companion.',
+      body: 'Gear, potions, quick slots, companion collar.',
       warn: this.bagBlocked() ? 'Not during a fight' : undefined,
     }));
     tl.prepend(this.bagBtn);
@@ -347,7 +347,7 @@ export class Hud {
     this.coverChip.append(createIcon('cover'), this.coverText, this.coverShort);
     this.tip.attach(this.coverChip, () => ({
       title: this.coverText.textContent ?? 'Cover',
-      body: 'Cover adds to Armor Class and Dexterity saves against you from here',
+      body: 'Adds to Armor Class and Dexterity saves against you.',
     }));
     this.tacticChip.append(this.tacticIcon, this.tacticText);
     this.tip.attach(this.tacticChip, () => {
@@ -403,14 +403,14 @@ export class Hud {
     this.tip.attach(this.hdEl, () => ({
       title: `Hit Dice (${this.hdDie.textContent ?? 'd?'})`,
       sub: this.hdText.textContent ?? undefined,
-      body: 'Spent on short rests, restored by a long rest.',
+      body: 'Short rests spend them, long rests restore them.',
     }));
     const statRow = h('div', 'tf-statrow');
     statRow.append(this.hdEl, this.resEl);
     this.concEl.append(createIcon('stance-focus', 'tf-icon tf-conc-icon'), this.concName, this.concRounds);
     this.tip.attach(this.concEl, () => ({
       title: `Concentrating: ${this.concName.textContent ?? ''}`,
-      body: 'Concentrating: ends if you cast another concentration spell, fail a Constitution save after taking damage, or are incapacitated.',
+      body: 'Ends if you cast another concentration spell, fail a Constitution save after a hit, or are incapacitated.',
     }));
     this.timedEl.hidden = true;
     pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.timedEl, statRow);
@@ -440,7 +440,7 @@ export class Hud {
     this.tip.attach(this.atkEl, () => ({
       title: 'Attacks left this turn',
       sub: this.model?.combat?.attacksLeft ? `${this.model.combat.attacksLeft.current} of ${this.model.combat.attacksLeft.max}` : undefined,
-      body: 'Each attack you make with the Attack action uses one.',
+      body: 'Each Attack action attack uses one.',
     }));
     const bonusPip = h('div', 'tf-tres');
     bonusPip.append(this.pipBonus, h('span', 'tf-tres-label', 'Bonus'));
@@ -491,7 +491,7 @@ export class Hud {
     this.restBtn.addEventListener('click', () => this.emit({ type: 'longRest' }));
     this.tip.attach(this.restBtn, () => ({
       title: 'Rest here',
-      body: 'A rest site fully restores you: health, Hit Dice and all abilities. It can be used once.',
+      body: 'Restores health, Hit Dice and abilities. Once per site.',
     }));
 
     this.shortBtn.type = 'button';
@@ -509,8 +509,8 @@ export class Hud {
       const blocked = this.shortBtn.getAttribute('aria-disabled') === 'true';
       return {
         title: 'Short Rest',
-        sub: `${m.shortRestsLeft} left before your next long rest`,
-        body: 'Spend Hit Dice to recover health and regain short-rest abilities. Not possible with an enemy in view.',
+        sub: `${m.shortRestsLeft} left until a long rest`,
+        body: 'Spend Hit Dice to heal. Not with an enemy in view.',
         warn: blocked ? (m.shortRestBlockedReason ?? 'Not available right now.') : undefined,
       };
     });
@@ -520,7 +520,7 @@ export class Hud {
     this.tip.attach(this.sites, () => ({
       title: 'Rest sites',
       sub: `${this.model?.restSitesLeft ?? 0} left on this floor`,
-      body: 'Rest sites left on this floor. A rest site fully restores you, once.',
+      body: 'A rest site fully restores you, once.',
     }));
     tl.append(this.sites);
     br.append(this.endTurn, this.restBtn, this.shortBtn);
@@ -781,7 +781,7 @@ export class Hud {
         this.tip.attach(chip, () => ({
           title: t.name,
           sub: `${t.fightsLeft} fight${t.fightsLeft === 1 ? '' : 's'} left`,
-          body: t.detail ?? 'A passing effect that wears off after a few fights.',
+          body: t.detail ?? 'Wears off after a few fights.',
         }));
         this.timedEl.append(chip);
       }
@@ -958,7 +958,7 @@ export class Hud {
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
       title: item.entry.name,
-      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised (rolled Initiative with Disadvantage)' : ''}`,
+      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}`,
     }));
     return item;
   }
@@ -1089,7 +1089,7 @@ export class Hud {
     });
     this.tip.attach(b, () => ({
       title: 'More actions',
-      body: `Dodge and other rarely used actions. Press ${MORE_KEY} to open, ${DODGE_KEY} to Dodge. To Dash, click a far square; to Disengage, walk away from an enemy.`,
+      body: `Press ${MORE_KEY} to open, ${DODGE_KEY} to Dodge. Dash: click a far square. Disengage: walk away.`,
     }));
     this.actionsEl.append(b);
 

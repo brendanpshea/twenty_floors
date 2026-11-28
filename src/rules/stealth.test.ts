@@ -51,7 +51,7 @@ describe('resolveStealth', () => {
     const all = resolveStealth(rng, hero(), [foe('a', { passivePerception: 9 }), foe('b', { passivePerception: 9 })]);
     expect(all.surprised).toEqual(['a', 'b']);
     expect(all.heroUnseen).toBe(true);
-    expect(all.lines).toEqual(['Stealth 17 vs passive Perception: a 9, b 9 — surprised.', 'You slip in unseen.']);
+    expect(all.lines).toEqual(['Stealth 17 vs passive Perception: a 9, b 9: surprised.', 'You are unseen.']);
   });
 
   it('a boss encounter has no hero contest: no surprise, no unseen, no roll', () => {
@@ -83,7 +83,7 @@ describe('resolveStealth', () => {
     );
     expect(r.ambush).toEqual({ id: 'snake', name: 'snake', roll: 12, success: true });
     expect(r.surprised).toEqual(['player', 'companion']);
-    expect(r.lines.at(-1)).toBe('Ambush! snake Stealth 12 vs your passive Perception 12 — you\'re surprised.');
+    expect(r.lines.at(-1)).toBe('Ambush! snake Stealth 12 vs passive Perception 12: you\'re surprised.');
   });
 
   it('one clumsy ambusher gives the group away', () => {
@@ -171,9 +171,9 @@ describe('surprise and the unseen opener in combat', () => {
     const rng = new ScriptedRng(1);
     // Initiative in creature order: the hero, then the goblin's two dice (it keeps the lower).
     rng.queue = [10, 19, 3];
-    const ev = createCombat([pcHero(2), a], nav, rng).begin({ surprised: ['a'], notes: ['Stealth 15 vs passive Perception: a 10 — surprised.'] });
+    const ev = createCombat([pcHero(2), a], nav, rng).begin({ surprised: ['a'], notes: ['Stealth 15 vs passive Perception: a 10: surprised.'] });
     const text = logs(ev);
-    expect(text[0]).toBe('Stealth 15 vs passive Perception: a 10 — surprised.');
+    expect(text[0]).toBe('Stealth 15 vs passive Perception: a 10: surprised.');
     expect(text.find((t) => t.startsWith('Initiative'))).toContain('a 3');
     expect(feats(ev, 'surprised').map((e) => e.creatureId)).toEqual(['a']);
     // Without the contest: one die.

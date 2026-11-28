@@ -17,8 +17,8 @@ describe('previewRest: short rest', () => {
     const pc = level5();
     const r = previewRest(hurt(pc, Math.floor(pc.maxHp / 2)), null, 'short', { shortRestsLeft: 2 });
     expect(r.kind).toBe('short');
-    expect(r.gains[0]).toMatch(/^Recover about \d+ HP \(\d Hit Dice?\)$/);
-    expect(r.costs).toEqual(['1 short rest left before your next long rest']);
+    expect(r.gains[0]).toMatch(/^Heal about \d+ HP \(\d Hit Dice?\)$/);
+    expect(r.costs).toEqual(['1 short rest left after this']);
     expect(r.wasteful).toBe(false);
   });
 
@@ -36,7 +36,7 @@ describe('previewRest: short rest', () => {
     const r = previewRest(spent, null, 'short', { shortRestsLeft: 1 });
     expect(r.gains).toContain('Second Wind restored');
     expect(r.gains.join()).not.toMatch(/Secret/);
-    expect(r.costs).toEqual(['No more short rests before your next long rest']);
+    expect(r.costs).toEqual(['No short rests left after this']);
     expect(r.wasteful).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe('previewRest: short rest', () => {
     const r = previewRest(hurt(pc, Math.floor(pc.maxHp / 2)), dog(5), 'short', { shortRestsLeft: 2 });
     // A short rest heals a present companion to full.
     const max = newCompanionState('blink_dog', 5).hp;
-    expect(r.gains).toContain(`Your Blink Dog recovers ${max - 5} HP (back to full)`);
+    expect(r.gains).toContain(`Your Blink Dog heals ${max - 5} HP`);
     // A hurt companion alone makes it worthwhile.
     const alone = previewRest(pc, dog(5), 'short', { shortRestsLeft: 2 });
     expect(alone.wasteful).toBe(false);
@@ -68,7 +68,7 @@ describe('previewRest: short rest', () => {
 
   it('warns when no short rest is left', () => {
     const pc = level5();
-    expect(previewRest(hurt(pc, 5), null, 'short', { shortRestsLeft: 0 }).costs).toEqual(['No short rests left before your next long rest']);
+    expect(previewRest(hurt(pc, 5), null, 'short', { shortRestsLeft: 0 }).costs).toEqual(['No short rests left']);
   });
 });
 
@@ -77,17 +77,17 @@ describe('previewRest: long rest', () => {
     const pc = level5();
     const spent: PlayerCharacter = { ...pc, hp: pc.maxHp - 14, hitDiceLeft: pc.level - 2 };
     const r = previewRest(spent, null, 'long', { shortRestsLeft: 0, restSitesLeft: 3 });
-    expect(r.gains).toContain('Restore all 14 missing HP');
+    expect(r.gains).toContain('Heal all 14 missing HP');
     expect(r.gains).toContain('Regain 2 Hit Dice');
     expect(r.gains).toContain('Short rests back to 2');
-    expect(r.costs).toEqual(['This site cannot be used again', '2 rest sites left on this floor afterwards']);
+    expect(r.costs).toEqual(['This campfire is used up', '2 campfires left on this floor']);
     expect(r.wasteful).toBe(false);
   });
 
   it('handles the last rest site and an unknown count', () => {
     const pc = hurt(level5(), 1);
-    expect(previewRest(pc, null, 'long', { shortRestsLeft: 2, restSitesLeft: 1 }).costs).toContain('No rest sites left on this floor afterwards');
-    expect(previewRest(pc, null, 'long', { shortRestsLeft: 2 }).costs).toEqual(['This site cannot be used again']);
+    expect(previewRest(pc, null, 'long', { shortRestsLeft: 2, restSitesLeft: 1 }).costs).toContain('No campfires left on this floor');
+    expect(previewRest(pc, null, 'long', { shortRestsLeft: 2 }).costs).toEqual(['This campfire is used up']);
   });
 
   it('names the resources that would be restored', () => {
@@ -107,7 +107,7 @@ describe('previewRest: long rest', () => {
   it('includes the companion, whose recovery makes the rest worthwhile', () => {
     const pc = level5();
     const r = previewRest(pc, dog(3), 'long', { shortRestsLeft: 2, restSitesLeft: 2 });
-    expect(r.gains.some((g) => /^Your Blink Dog recovers \d+ HP$/.test(g))).toBe(true);
+    expect(r.gains.some((g) => /^Your Blink Dog heals \d+ HP$/.test(g))).toBe(true);
     expect(r.wasteful).toBe(false);
     expect(previewRest(pc, dog(), 'long', { shortRestsLeft: 2, restSitesLeft: 2 }).gains.join()).not.toMatch(/Blink Dog/);
   });

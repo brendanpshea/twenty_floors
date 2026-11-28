@@ -22,7 +22,7 @@ function example(kind: PuzzleKind): HTMLElement {
   switch (kind) {
     case 'runes':
       row.append(xcell(glyph(0)), xcell(glyph(1)), xcell(glyph(2)), xcell('?', 'is-empty'), arrow(), xcell(glyph(3), 'is-answer'));
-      caption = 'This row holds three runes already, so the empty tile can only be the fourth.';
+      caption = 'Three runes are set, so the empty tile is the fourth.';
       break;
     case 'tumblers': {
       row.append(xcell(glyph(0)), xcell(glyph(3)), xcell(glyph(1)));
@@ -42,7 +42,7 @@ function example(kind: PuzzleKind): HTMLElement {
       break;
     case 'wards':
       row.append(xcell('1', 'is-open'), xcell('?', 'is-hidden'), arrow(), xcell('1', 'is-open'), xcell(wardFlag(), 'is-flag'));
-      caption = 'A 1 with only one unopened neighbour: that neighbour is the trap.';
+      caption = 'A 1 with one unopened neighbour: that one is the trap.';
       break;
   }
   box.append(row, h('p', 'tf-pz-xcap', caption));

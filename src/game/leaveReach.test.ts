@@ -83,6 +83,6 @@ describe('clicking an enemy with nothing left to attack with', () => {
     await f.s.combat.selectAction('dodge');
     await f.s.combat.tap({ cell: f.foe.pos, entityId: f.foe.id });
     const said = f.h.ui.huds.map((m) => m.prompt).filter(Boolean).pop();
-    expect(said).toMatch(/No attacks left this turn/);
+    expect(said).toMatch(/No attacks left/);
   });
 });

@@ -89,7 +89,7 @@ export function trapEffectText(t: TrapInstance): string {
 export function trapSummary(t: TrapInstance): string {
   const def = trapDef(t.kind);
   if (t.spent) return `${t.name} (sprung).`;
-  return `${t.name}: ${trapEffectText(t)}. Disarm: Sleight of Hand DC ${def.disarmDc}.`;
+  return `${t.name}: ${trapEffectText(t)}. Disarm DC ${def.disarmDc}.`;
 }
 
 /** The average damage one activation does to a creature that fails (or has no) save; for the balance model. */
@@ -236,7 +236,7 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
     case 'hiddenPit':
     case 'spikedPit': {
       endsMove = true;
-      io.note(`${victim.name} falls into a pit (${tier.feet} ft)!`);
+      io.note(`${victim.name} falls ${tier.feet} ft!`);
       io.damage(victim, io.roll(tier.dice), 'bludgeoning');
       if (tier.spikes && io.isAlive(victim)) {
         io.note('Spikes!');
@@ -247,12 +247,12 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
     case 'fallingNet': {
       io.note('A net drops!');
       const big = victim.size === 'huge';
-      if (big || io.save(victim, 'dex', tier.dc, t.pos)) io.note(`${victim.name} slips clear of the net.`);
+      if (big || io.save(victim, 'dex', tier.dc, t.pos)) io.note(`${victim.name} dodges the net.`);
       else io.condition(victim, 'restrained', tier.dc);
       break;
     }
     case 'poisonedDarts': {
-      io.note('Darts fly from the walls!');
+      io.note('Darts fly!');
       if (io.save(victim, 'dex', tier.dc, t.pos)) break;
       const n = io.roll('1d3');
       let total = 0;

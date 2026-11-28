@@ -249,7 +249,7 @@ function createTumblersBoard(inst: TumblersInstance, host: BoardHost): Board {
   legend.append(
     key('is-exact', 'right symbol, right tumbler'),
     key('is-near', 'right symbol, wrong tumbler'),
-    h('span', 'tf-pz-legend-note', 'Pips count symbols; they are not in tumbler order.'),
+    h('span', 'tf-pz-legend-note', 'Pips show counts, not positions.'),
   );
   el.append(legend, history, current);
 
@@ -322,7 +322,7 @@ function createTumblersBoard(inst: TumblersInstance, host: BoardHost): Board {
     if (sym !== null && !inst.data.repeats) {
       for (let k = 0; k < length; k++) if (k !== sel && cur[k] === sym) {
         if (revealed[k] !== null) {
-          host.say('That symbol is already fixed in another tumbler.');
+          host.say('Already fixed in another tumbler.');
           return;
         }
         cur[k] = null;
@@ -667,13 +667,13 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
           grid.classList.remove('is-hit');
           void grid.offsetWidth;
           grid.classList.add('is-hit');
-          host.say('Trap sprung! It counts as a mistake; the trap is now shown.');
+          host.say('Trap! Counts as a mistake.');
         } else {
           const ghost = h('span', 'tf-pz-wrongmark');
           ghost.appendChild(wardFlag());
           b.appendChild(ghost);
           window.setTimeout(() => ghost.remove(), 900);
-          host.say('That tile is safe: no trap to mark. It counts as a mistake.');
+          host.say('Safe tile. Counts as a mistake.');
         }
         if (!reducedMotion()) {
           b.classList.remove('is-nope');

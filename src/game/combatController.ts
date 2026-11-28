@@ -88,7 +88,7 @@ export class CombatController {
     this.ctx.prompt(undefined);
     deps.renderer.setHighlights([]);
     deps.ui.banner('Combat!');
-    this.ctx.say('Combat begins!');
+    this.ctx.say('Combat begins.');
     // A dispersed companion is away until a long rest: not placed, not in the initiative.
     const comp = state.companion && !state.companion.dispersed ? state.companion : null;
     if (comp) this.placeCompanion();
@@ -191,7 +191,7 @@ export class CombatController {
     deps.renderer.setEntityState(id, { visible: true });
     state.entityVisible.set(id, true);
     void deps.renderer.playAnim(id, 'cast', { facing: at });
-    this.ctx.say(`The ${boss.creature.name} leaves its hoard behind.`);
+    this.ctx.say(`The ${boss.creature.name} drops its hoard.`);
     deps.renderer.focusCamera(at);
     void deps.delay(1600).then(() => {
       if (!state.finished && state.mode === 'explore') deps.renderer.followEntity('player');
@@ -275,17 +275,17 @@ export class CombatController {
     if (sealedBefore && state.stairsOpen) {
       deps.audio.play('stairsUnlock', { delay: 0.6 });
       const hoard = state.monsters.find((m) => m.boss && m.creature.dead);
-      deps.ui.banner('Victory', hoard ? `The ${hoard.creature.name} leaves its hoard behind` : 'The way down is open');
-      this.ctx.say('The floor boss is dead. The stairs down are open.');
+      deps.ui.banner('Victory', hoard ? `The ${hoard.creature.name} drops its hoard` : 'Stairs open');
+      this.ctx.say('Boss defeated. Stairs open.');
     } else {
       deps.ui.banner('Victory');
       this.ctx.say('Victory!');
     }
     deps.renderer.followEntity('player');
-    if (state.stairsOpen && samePos(state.player.pos, state.plan.exit)) this.ctx.prompt('You are standing on the stairs. Tap yourself to descend.', 6000);
+    if (state.stairsOpen && samePos(state.player.pos, state.plan.exit)) this.ctx.prompt('On the stairs. Tap yourself to descend.', 6000);
     if (state.depth === 1 && !state.restHintShown && state.player.hp < state.player.maxHp) {
       state.restHintShown = true;
-      this.ctx.prompt('Short rests work anywhere safe (2 between long rests). Campsites give a full long rest, once each.', 9000);
+      this.ctx.prompt('Short rest anywhere safe, twice. Campfires fully heal, once each.', 9000);
     }
     this.onEnded();
   }
@@ -310,7 +310,7 @@ export class CombatController {
 
   private fail(err: unknown): void {
     console.error('Combat error', err);
-    this.ctx.prompt(`Something went wrong: ${err instanceof Error ? err.message : String(err)}`, 4000);
+    this.ctx.prompt(`Error: ${err instanceof Error ? err.message : String(err)}`, 4000);
   }
 
   /** After the gate opens again: refresh highlights, HUD, auto end-of-turn. */
@@ -361,7 +361,7 @@ export class CombatController {
       } else if (ent) {
         this.ctx.state.targetId = ent;
         this.ctx.deps.audio.play('uiError');
-        this.ctx.prompt('Not a valid target for that action.', 2000);
+        this.ctx.prompt('Invalid target.', 2000);
         this.ctx.hud();
       } else {
         this.cancel();
@@ -378,7 +378,7 @@ export class CombatController {
         // A cone or line from the hero: the tapped cell gives the direction. Touch has no hover, so the first
         // tap aims (and shows the area) and a second tap on the same cell confirms.
         if (samePos(cell, this.ctx.state.player.pos)) {
-          this.ctx.prompt('Aim away from yourself.', 1800);
+          this.ctx.prompt('Not on yourself.', 1800);
           return;
         }
         if (!sameCell(cell, this.hoverCell)) {
@@ -477,7 +477,7 @@ export class CombatController {
       const valid = combat.validTargets(actionId);
       if (valid.length === 0) {
         this.ctx.deps.audio.play('uiError');
-        this.ctx.prompt('No one to shove within reach.', 2000);
+        this.ctx.prompt('Nothing to shove in reach.', 2000);
         return;
       }
       this.ctx.deps.audio.play('uiClick');
@@ -486,8 +486,8 @@ export class CombatController {
       this.setTargetable(valid);
       this.ctx.prompt(
         actionId === SHOVE_PUSH_ID
-          ? 'Shove: push the target one cell away. Press Shove again for Trip, Esc to cancel.'
-          : 'Shove: knock the target prone. Press Shove again to cancel.',
+          ? 'Push one cell. Shove again for Trip, Esc to cancel.'
+          : 'Knock prone. Shove again to cancel.',
       );
       this.autoEndToken++;
       this.renderHighlights();
@@ -616,12 +616,12 @@ export class CombatController {
     if (usable.length === 0) {
       const bonus = combat.availableActions().some((a) => a.cost === 'bonus' && combat.canUse(a.id).ok && a.attack !== undefined);
       return bonus
-        ? 'Your action is spent: only a bonus-action attack is left. Pick it below, or End Turn (Space).'
-        : 'No attacks left this turn. End Turn (Space) to let the enemies act.';
+        ? 'Action spent. Only a bonus attack is left, or End Turn (Space).'
+        : 'No attacks left. End Turn (Space).';
     }
     const name = combat.creature(targetId)?.name ?? 'That enemy';
     return combat.turn.movementLeft <= 0
-      ? `${name} is out of reach and you have no movement left. Use a ranged attack, or End Turn (Space).`
+      ? `${name} is out of reach and you have no movement left.`
       : `${name} is out of reach this turn. Use a ranged attack or move closer.`;
   }
 
@@ -641,8 +641,8 @@ export class CombatController {
     const who = names.length === 1 ? `${names[0]} gets` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} each get`;
     const dis = this.disengageOption(reserved);
     const cost = dis?.bonus ? 'your bonus action' : 'your action';
-    const lines = [`${who} a free attack (an opportunity attack) as you move out of reach.`];
-    lines.push(dis ? `Disengage first to leave safely: it uses ${cost}.` : `You cannot Disengage now: ${reserved === 'action' ? 'the Dash takes your action' : 'your action is spent'}.`);
+    const lines = [`${who} an opportunity attack as you leave reach.`];
+    lines.push(dis ? `Disengage first to avoid it (uses ${cost}).` : `Can't Disengage: ${reserved === 'action' ? 'the Dash takes your action' : 'action spent'}.`);
     const answer = await deps.ui.confirm({
       title: 'Leave and take a free hit?',
       lines,
@@ -708,7 +708,7 @@ export class CombatController {
     const cost = plan.bonus ? 'your bonus action' : 'your action';
     const answer = await deps.ui.confirm({
       title: `Dash here? (uses ${cost})`,
-      lines: [`Dash gives you extra movement equal to your speed this turn, and takes ${cost}.`],
+      lines: [`Extra movement equal to your speed. Uses ${cost}.`],
       confirmLabel: plan.bonus ? 'Dash (bonus action)' : 'Dash',
       cancelLabel: 'Stay',
     });
@@ -907,7 +907,7 @@ export class CombatController {
     const foes = combat.creatures().filter((c) => c.faction === 'enemy' && !c.dead && c.hp > 0);
     if (!exposedToPush(state.nav, cell, foes)) return;
     this.edgeWarnedTurn = combat.round;
-    this.ctx.prompt('Edge: you could be shoved off.', 3500);
+    this.ctx.prompt('Edge: you can be shoved off.', 3500);
   }
 
   /** Show (or clear) the "you are in the area" prompt while aiming. */

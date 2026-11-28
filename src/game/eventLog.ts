@@ -31,10 +31,10 @@ export function logLine(e: GameEvent, nameOf: (id: string) => string): string | 
             : e.outcome === 'fumble'
               ? 'natural 1, miss.'
               : 'miss.';
-      return `${prefix}${nameOf(e.attackerId)} attacks ${nameOf(e.targetId)} with ${e.actionName}: ${rolled}${e.d20} ${signed(e.bonus)} = ${e.total} vs AC ${e.targetAc} — ${verdict}`;
+      return `${prefix}${nameOf(e.attackerId)} attacks ${nameOf(e.targetId)} with ${e.actionName}: ${rolled}${e.d20} ${signed(e.bonus)} = ${e.total} vs AC ${e.targetAc}, ${verdict}`;
     }
     case 'saveRoll':
-      return `${nameOf(e.creatureId)} rolls a ${ABILITY_NAMES[e.ability]} save: ${e.d20} ${signed(e.bonus)} = ${e.total} vs DC ${e.dc} — ${e.success ? 'success' : 'fail'}.`;
+      return `${nameOf(e.creatureId)} ${ABILITY_NAMES[e.ability]} save: ${e.d20} ${signed(e.bonus)} = ${e.total} vs DC ${e.dc}, ${e.success ? 'success' : 'fail'}.`;
     case 'damage': {
       const mod =
         e.modifier === 'resisted' ? ' (resisted)' : e.modifier === 'vulnerable' ? ' (vulnerable)' : e.modifier === 'immune' ? ' (immune)' : '';
@@ -43,7 +43,7 @@ export function logLine(e: GameEvent, nameOf: (id: string) => string): string | 
       return `${nameOf(e.targetId)} takes ${e.amount} ${e.damageType} damage${mod}${crit}.${down}`;
     }
     case 'heal':
-      return `${nameOf(e.targetId)} regains ${e.amount} hit points.`;
+      return `${nameOf(e.targetId)} regains ${e.amount} HP.`;
     case 'conditionAdded':
       return `${nameOf(e.creatureId)} is ${e.condition}.`;
     case 'conditionRemoved':

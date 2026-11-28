@@ -706,7 +706,7 @@ describe('Last Stand (house rule) and Vex', () => {
     expect(ev[i]).toMatchObject({ hpAfter: 1 });
     // The structured feature event comes right before its log line.
     expect(ev[i + 1]).toMatchObject({ type: 'feature', id: 'lastStand', creatureId: 'player' });
-    expect(ev[i + 2]).toMatchObject({ type: 'log', text: 'Last Stand! Sim clings on at 1 HP.'.replace('Sim', h.name) });
+    expect(ev[i + 2]).toMatchObject({ type: 'log', text: 'Last Stand! Sim survives at 1 HP.'.replace('Sim', h.name) });
     expect(h.hp).toBe(1);
     expect(h.dead).toBe(false);
     expect(h.resources['lastStand']?.current).toBe(0);

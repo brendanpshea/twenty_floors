@@ -156,7 +156,7 @@ export class HubFlow {
           const done = applyGearIntent(this.pc, this.companion, intent);
           if (done.refused) {
             this.audio.play('uiError');
-            this.notify(done.notice ?? 'You cannot do that');
+            this.notify(done.notice ?? 'Cannot do that');
             break;
           }
           this.pc = done.pc;

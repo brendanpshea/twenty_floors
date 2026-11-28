@@ -357,7 +357,7 @@ export class FloorSession {
     detectTraps(this.ctx);
     if (!state.restSpotted && state.restSites.some((r) => isSeen(state, r.pos))) {
       state.restSpotted = true;
-      this.ctx.say('You spot a safe place to rest.');
+      this.ctx.say('A safe place to rest.');
     }
   }
 
@@ -402,7 +402,7 @@ export class FloorSession {
   private safe(p: Promise<void>): void {
     p.catch((err) => {
       console.error('Input handler failed', err);
-      this.setPrompt(`Something went wrong: ${err instanceof Error ? err.message : String(err)}`, 4000);
+      this.setPrompt(`Error: ${err instanceof Error ? err.message : String(err)}`, 4000);
     });
   }
 
@@ -519,7 +519,7 @@ export class FloorSession {
       if (canAttack && !this.prefs.remembered('endTurnUnused')) {
         const answer = await this.deps.ui.confirm({
           title: 'End your turn?',
-          lines: ['You still have your action. End turn anyway?'],
+          lines: ['You still have your action.'],
           confirmLabel: 'End turn',
           cancelLabel: 'Keep going',
           rememberKey: 'endTurnUnused',
@@ -617,7 +617,7 @@ export class FloorSession {
       this.explore.useItem(`drink_${intent.itemId}`);
       const after = this.currentCharacter();
       const drunk = (after.inventory.find((s) => s.itemId === intent.itemId)?.quantity ?? 0) < held;
-      return this.liveGearModel(drunk ? undefined : 'You cannot use that now.');
+      return this.liveGearModel(drunk ? undefined : 'Cannot use that now.');
     }
     let result: GearResult;
     try {

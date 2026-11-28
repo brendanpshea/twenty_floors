@@ -212,7 +212,7 @@ export class Explore {
       return;
     }
     if (!state.nav.isWalkable(cell) || !state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) })) {
-      this.ctx.prompt("You can't get there.", 1800);
+      this.ctx.prompt("Can't get there.", 1800);
       return;
     }
     this.ctx.prompt(undefined);
@@ -230,7 +230,7 @@ export class Explore {
     }
     const best = this.approachCell(chest.pos);
     if (!best) {
-      this.ctx.prompt("You can't reach the chest.", 1800);
+      this.ctx.prompt("Can't reach the chest.", 1800);
       return;
     }
     await this.walk({ cell: best.cell, chestId });
@@ -258,12 +258,12 @@ export class Explore {
     if (!site || state.mode !== 'explore') return;
     if (site.used) {
       this.ctx.deps.audio.play('uiError');
-      this.ctx.prompt('This site has been used.', 2500);
+      this.ctx.prompt('Already used.', 2500);
       return;
     }
     if (!longRestGain(syncFromCreature(state.pc, state.player)) && !companionWantsLongRest(state)) {
       this.ctx.deps.audio.play('uiError');
-      this.ctx.prompt('You are already rested.', 2500);
+      this.ctx.prompt('Already rested.', 2500);
       return;
     }
     if (cellDistance(state.player.pos, site.pos) <= 1) {
@@ -272,7 +272,7 @@ export class Explore {
     }
     const best = this.approachCell(site.pos);
     if (!best) {
-      this.ctx.prompt("You can't reach the rest site.", 1800);
+      this.ctx.prompt("Can't reach the rest site.", 1800);
       return;
     }
     await this.walk({ cell: best.cell, restId: siteId });
@@ -325,7 +325,7 @@ export class Explore {
         }
         const step = path?.[0];
         if (!step) {
-          this.ctx.prompt("You can't get there.", 1800);
+          this.ctx.prompt("Can't get there.", 1800);
           this.goal = null;
           break;
         }
@@ -388,7 +388,7 @@ export class Explore {
     if (deps.options.autoplay) return true;
     const answer = await deps.ui.confirm({
       title: `Walk over the ${trap.name.toLowerCase()}?`,
-      lines: [trapEffectText(trap), 'It will go off. You can disarm it instead.'],
+      lines: [trapEffectText(trap), 'It will go off.'],
       confirmLabel: 'Walk over',
       cancelLabel: 'Stay',
     });
@@ -408,7 +408,7 @@ export class Explore {
     }
     const best = this.approachCell(trap.pos);
     if (!best) {
-      this.ctx.prompt("You can't reach the trap.", 1800);
+      this.ctx.prompt("Can't reach the trap.", 1800);
       return;
     }
     await this.walk({ cell: best.cell, trapId });
@@ -441,10 +441,10 @@ export class Explore {
       this.ctx.say(`You disarm the ${trap.name.toLowerCase()} (${roll}).`);
     } else if (r.outcome === 'fail') {
       deps.audio.play('uiError');
-      this.ctx.say(`You fail to disarm the ${trap.name.toLowerCase()} (${roll}). You can try again.`);
-      this.ctx.prompt('Not quite. Click the trap to try again.', 2500);
+      this.ctx.say(`You fail to disarm the ${trap.name.toLowerCase()} (${roll}).`);
+      this.ctx.prompt('Failed. Click the trap to retry.', 2500);
     } else {
-      this.ctx.say(`You slip, and the ${trap.name.toLowerCase()} goes off (${roll}).`);
+      this.ctx.say(`The ${trap.name.toLowerCase()} goes off (${roll}).`);
       await springOnWalker(this.ctx, (e) => this.hooks.play(e), trap, state.player, { x: trap.pos.x - state.player.pos.x, y: trap.pos.y - state.player.pos.y });
     }
     this.ctx.hud();
@@ -455,15 +455,15 @@ export class Explore {
     const { state, deps } = this.ctx;
     if (state.finished || state.mode !== 'explore') return false;
     if (!state.stairsOpen) {
-      this.ctx.prompt('The stairs are sealed. Defeat the floor boss first.', 3500);
+      this.ctx.prompt('Stairs sealed. Defeat the boss.', 3500);
       return false;
     }
     // Chests the hero has seen and not opened: leaving them is allowed, but asked about. The bot never asks.
     const left = state.chests.filter((c) => !c.opened && isSeen(state, c.pos));
     if (left.length > 0 && !deps.options.autoplay) {
       const boss = left.some((c) => c.boss);
-      const lines = [`You have not opened ${left.length} chest${left.length === 1 ? '' : 's'} on this floor. Leave ${left.length === 1 ? 'it' : 'them'}?`];
-      if (boss) lines.unshift("The boss's chest is still closed.");
+      const lines = [`${left.length} unopened chest${left.length === 1 ? '' : 's'} left.`];
+      if (boss) lines.unshift("The boss's chest is unopened.");
       const answer = await deps.ui.confirm({ title: 'Leave treasure behind?', lines, confirmLabel: 'Leave', cancelLabel: 'Go back' });
       if (!answer.ok) return false;
     }
@@ -507,12 +507,12 @@ export class Explore {
     this.ctx.rebuildPlayer();
     deps.renderer.floatText(chest.id, `+${loot.gold} gold`, 'info');
     if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, 'Potion found', 'heal');
-    this.ctx.say(`${state.pc.build.name} opens the chest and finds ${names.join(' and ')}.`);
+    this.ctx.say(`${state.pc.build.name} finds ${names.join(' and ')}.`);
     this.ctx.hud();
     await this.offerEquipNow(loot.items.map((i) => i.itemId));
     if (loot.items.length > 0) {
       // The first item in the pack of a run: where the inventory is (once per device, like the other hints).
-      this.ctx.hint({ id: 'inventory', kind: 'control', text: 'New item in your pack \u2014 press I (or the bag button) to open your inventory', anchor: 'bag' });
+      this.ctx.hint({ id: 'inventory', kind: 'control', text: 'New item. Press I to open your pack.', anchor: 'bag' });
     }
   }
 
@@ -542,7 +542,7 @@ export class Explore {
         this.ctx.say(offer.kind === 'collar' ? `${pal} wears the ${item.name}.` : `${state.pc.build.name} equips the ${item.name}.${done.notice ? ` ${done.notice}` : ''}`);
       } catch (err) {
         deps.audio.play('uiError');
-        this.ctx.prompt(err instanceof Error ? err.message : 'You cannot equip that now.', 2500);
+        this.ctx.prompt(err instanceof Error ? err.message : 'Cannot equip that now.', 2500);
       }
     }
   }
@@ -571,7 +571,7 @@ export class Explore {
     const { lock } = perksOf(state.pc);
     if (lock.timeMult > 1 || lock.extraAttempts > 0) req.lock = lock;
     // The first lock: a word about what it is (guided help only).
-    this.ctx.hint({ id: 'chestLock', kind: 'concept', text: 'Chests are locked. Solve the lock quickly for the best loot, or force it for a little.', anchor: 'center' });
+    this.ctx.hint({ id: 'chestLock', kind: 'concept', text: 'Locked. Solve it fast for better loot, or force it.', anchor: 'center' });
     this.puzzleOpen = true;
     let result: PuzzleResult;
     try {
@@ -643,7 +643,7 @@ export class Explore {
       confirmLabel: 'Rest',
       cancelLabel: 'Not now',
     };
-    if (preview.wasteful) q.warning = 'You would recover very little. Save it for later?';
+    if (preview.wasteful) q.warning = 'Very little to recover. Save it?';
     if (kind === 'short') q.rememberKey = 'shortRest';
     const answer = await deps.ui.confirm(q);
     if (answer.ok && answer.remember && kind === 'short') prefs.remember('shortRest');
@@ -664,12 +664,12 @@ export class Explore {
     if (cellDistance(state.player.pos, site.pos) > 1) return;
     if (site.used) {
       deps.audio.play('uiError');
-      this.ctx.prompt('This site has been used.', 2500);
+      this.ctx.prompt('Already used.', 2500);
       return;
     }
     if (!longRestGain(syncFromCreature(state.pc, state.player)) && !companionWantsLongRest(state)) {
       deps.audio.play('uiError');
-      this.ctx.prompt('You are already rested.', 2500);
+      this.ctx.prompt('Already rested.', 2500);
       return;
     }
     if (!(await this.confirmRest('long'))) return;
@@ -688,7 +688,7 @@ export class Explore {
       deps.renderer.setEntityState(site.id, { dead: true });
       deps.renderer.setEntityState('player', { hpFraction: state.player.hp / state.player.maxHp });
       if (gained > 0) deps.renderer.floatText('player', `+${gained}`, 'heal');
-      this.ctx.say(`${state.pc.build.name} makes camp and is fully restored.`);
+      this.ctx.say(`${state.pc.build.name} rests and is fully restored.`);
     } finally {
       this.resting = false;
     }
@@ -709,7 +709,7 @@ export class Explore {
       result = useConsumable(next, itemId, state.floorRng.fork(`item:${itemId}:${this.itemUses++}`));
     } catch (err) {
       deps.audio.play('uiError');
-      this.ctx.prompt(err instanceof Error ? err.message : 'You cannot use that now.', 1800);
+      this.ctx.prompt(err instanceof Error ? err.message : 'Cannot use that now.', 1800);
       return;
     }
     state.pc = result.pc;
@@ -719,12 +719,12 @@ export class Explore {
     if (item.consumable.effect === 'timed') {
       const fights = item.consumable.fights;
       deps.renderer.floatText('player', item.name, 'info');
-      this.ctx.say(`${result.pc.build.name} drinks ${item.name}. It lasts ${fights === 1 ? 'this fight' : `${fights} fights`}.`);
+      this.ctx.say(`${result.pc.build.name} drinks ${item.name}. Lasts ${fights === 1 ? 'this fight' : `${fights} fights`}.`);
     } else {
       const gained = result.pc.hp - before;
       deps.audio.play('heal', { delay: 0.25 });
       deps.renderer.floatText('player', `+${gained}`, 'heal');
-      this.ctx.say(`${result.pc.build.name} drinks ${item.name} and regains ${gained} hit points.`);
+      this.ctx.say(`${result.pc.build.name} drinks ${item.name} and regains ${gained} HP.`);
     }
     this.ctx.hud();
   }

@@ -171,7 +171,7 @@ describe('chest lock puzzles', () => {
     await open(g.s, g.h);
     expect(g.h.ui.hints.map((x) => x.id)).toContain('chestLock');
     const t = g.h.ui.hints.find((x) => x.id === 'chestLock');
-    expect(t?.text).toContain('Solve the lock');
+    expect(t?.text).toContain('Solve it fast');
     const st = await floor({}, {}, 'standard');
     await open(st.s, st.h);
     expect(st.h.ui.hints.map((x) => x.id)).not.toContain('chestLock');

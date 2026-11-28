@@ -102,7 +102,7 @@ export function mergeShove(actions: HudAction[], selectedActionId: string | null
     id: SHOVE_ID,
     name: pushing ? 'Shove: Push' : tripping ? 'Shove: Trip' : 'Shove',
     description:
-      'Replace one attack: the target (no more than one size larger) makes a Strength or Dexterity save or is pushed one cell away (a drop or lava behind it hurts). Press again to knock it Prone instead.',
+      'Replaces one attack. Target (up to one size larger) makes a Strength or Dexterity save or is pushed one cell. Press again for Prone.',
     cost: 'action',
     enabled: (push?.enabled ?? false) || (trip?.enabled ?? false),
     selected: pushing || tripping,
@@ -257,7 +257,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       model.actions.push({
         id: PRAYER_ID,
         name: 'Prayer of Healing',
-        description: 'Your companion prays: restores 2d8 plus its casting modifier to you and to itself. Once per long rest.',
+        description: 'Restores 2d8 + casting modifier to you and your companion. Once per long rest.',
         icon: 'spell',
         cost: 'action',
         enabled: prayer.ok && !busy && !state.finished,

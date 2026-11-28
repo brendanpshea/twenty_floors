@@ -118,30 +118,30 @@ function actionText(combat: CombatApi, nav: NavGrid, hero: Creature, a: ActionDe
   const target = cmd.targetId ? combat.creature(cmd.targetId) : undefined;
   const who = target ? the(nameOf(combat, hero, target)) : '';
   const chance = target ? combat.hitChance(a.id, target.id) : null;
-  const hpLine = `you are at ${hero.hp} of ${hero.maxHp} HP`;
+  const hpLine = `HP ${hero.hp}/${hero.maxHp}`;
   const heal = a.heal ? Math.round(averageDice(a.heal)) : 0;
   const bonus = a.cost === 'bonus' ? ' (bonus action)' : '';
 
-  if (a.id === 'second_wind') return `Use Second Wind${bonus} to recover about ${heal} HP.`;
-  if (a.id === 'action_surge') return 'Use Action Surge to take another full set of attacks this turn.';
-  if (a.id.startsWith('drink_')) return `Drink a ${a.name} — ${hpLine}.`;
-  if (a.id === 'break_free') return 'Try to break free — you cannot move while you are held.';
-  if (a.id === 'dodge') return 'Take the Dodge action: attacks against you have disadvantage until your next turn.';
-  if (a.id === 'dash') return 'Dash to cover more ground this turn.';
-  if (a.id === 'disengage') return 'Disengage so you can walk away without being struck as you leave.';
+  if (a.id === 'second_wind') return `Second Wind${bonus}: heal about ${heal} HP.`;
+  if (a.id === 'action_surge') return 'Action Surge: another action this turn.';
+  if (a.id.startsWith('drink_')) return `Drink a ${a.name} (${hpLine}).`;
+  if (a.id === 'break_free') return 'Break free. You are held.';
+  if (a.id === 'dodge') return 'Dodge: attacks against you have disadvantage.';
+  if (a.id === 'dash') return 'Dash for extra movement.';
+  if (a.id === 'disengage') return 'Disengage, then walk away safely.';
   if (a.id === SHOVE_TRIP_ID && target) return `Trip ${who}${chance !== null ? ` (${pct(chance)})` : ''} to knock it prone.`;
   if (a.id === SHOVE_PUSH_ID && target) {
     const pv = pushPreview(combat, a.id, target.id);
     const odds = chance !== null ? ` (${pct(chance)})` : '';
-    if (!pv) return `Shove ${who}${odds} to push it back.`;
+    if (!pv) return `Shove ${who}${odds}.`;
     const w = hazardWords(pv.hazard);
-    return `Shove ${who} toward ${w.into}${odds} — ${w.result(pv.damage)}.`;
+    return `Shove ${who} toward ${w.into}${odds}: ${w.result(pv.damage)}.`;
   }
   const isSpell = a.effects?.includes('spell') === true;
   if (isSpell) {
     if (a.heal) {
       const self = !target || target.id === hero.id;
-      return `Cast ${a.name} ${self ? 'on yourself' : `on ${who}`} — ${hpLine}${heal ? ` (heals about ${heal})` : ''}.`;
+      return `Cast ${a.name} ${self ? 'on yourself' : `on ${who}`} (${hpLine}${heal ? `, heals about ${heal}` : ''}).`;
     }
     if (a.targeting.kind === 'point' && cmd.point) {
       const cells = combat.areaCells(a.id, cmd.point);
@@ -177,7 +177,7 @@ function actionText(combat: CombatApi, nav: NavGrid, hero: Creature, a: ActionDe
 function moveText(combat: CombatApi, nav: NavGrid, hero: Creature, path: GridPos[]): string {
   const dest = path[path.length - 1];
   const enemies = combat.creatures().filter((c) => isAlive(c) && areHostile(hero, c));
-  if (!dest || enemies.length === 0) return 'Move to a better position.';
+  if (!dest || enemies.length === 0) return 'Reposition.';
   const dist = (p: GridPos, e: Creature): number => chebyshev(p, e.pos);
   const nearestTo = (p: GridPos): Creature => enemies.reduce((b, e) => (dist(p, e) < dist(p, b) || (dist(p, e) === dist(p, b) && e.hp < b.hp) ? e : b), enemies[0] as Creature);
   const near = nearestTo(dest);
@@ -201,14 +201,14 @@ function moveText(combat: CombatApi, nav: NavGrid, hero: Creature, path: GridPos
     if (shootable && !couldBefore) return `Move to a spot where you can shoot ${the(nameOf(combat, hero, shootable))}.`;
   }
   const away = Math.min(...enemies.map((e) => dist(dest, e)));
-  if (away > now) return `Back away from ${the(nameOf(combat, hero, nearestTo(hero.pos)))} to keep your distance.`;
+  if (away > now) return `Back away from ${the(nameOf(combat, hero, nearestTo(hero.pos)))}.`;
   if (nav.coverBetween(near.pos, dest) > 0 && dist(dest, near) >= 2) return `Move behind cover from ${the(nameOf(combat, hero, near))}.`;
   if (away < now) return `Move closer to ${the(nameOf(combat, hero, near))}.`;
-  return 'Move to a safer spot.';
+  return 'Move to safety.';
 }
 
 function describe(combat: CombatApi, nav: NavGrid, hero: Creature, cmd: Command): Advice | null {
-  if (cmd.type === 'endTurn') return { command: cmd, text: 'End your turn — nothing useful is left.' };
+  if (cmd.type === 'endTurn') return { command: cmd, text: 'End your turn. Nothing useful left.' };
   if (cmd.type === 'move') return { command: cmd, text: moveText(combat, nav, hero, cmd.path) };
   const a = combat.availableActions().find((x) => x.id === cmd.actionId) ?? hero.actions.find((x) => x.id === cmd.actionId);
   if (!a) return { command: cmd, actionId: cmd.actionId, text: `Use ${cmd.actionId}.` };
@@ -240,24 +240,24 @@ const WORTH_REST = 0.7;
  */
 export function adviseExplore(pc: PlayerCharacter, ctx: ExploreContext): { id: string; text: string } | null {
   if (ctx.enemyInView) return null;
-  const hp = `you are at ${pc.hp} of ${pc.maxHp} HP`;
+  const hp = `HP ${pc.hp}/${pc.maxHp}`;
   const hurt = ctx.hpFraction < WORTH_REST;
   // The rest site beside the hero restores everything: use it when there is anything to restore.
   if (ctx.atRestSite && (longRestGain(pc) || ctx.companionHurt || ctx.companionDispersed)) {
     const back = ctx.companionDispersed ? ' and bring your companion back' : '';
-    return { id: 'rest_site', text: `A rest site is right here — rest now to restore all your HP and abilities${back} before you move on (${hp}).` };
+    return { id: 'rest_site', text: `Campfire here. Rest to restore everything${back} (${hp}).` };
   }
   const shortRest = ctx.shortRestsLeft > 0 ? previewRest(pc, null, 'short', { shortRestsLeft: ctx.shortRestsLeft }) : null;
   const shortHelps = !!shortRest && !shortRest.wasteful && shortRestGain(pc).hp;
   if (ctx.hpFraction < BADLY_HURT) {
-    if (ctx.canCastHeal) return { id: 'cast_heal', text: `Cast a healing spell on yourself — ${hp}.` };
-    if (shortHelps && shortRest) return { id: 'short_rest', text: `Take a short rest — ${hp}. ${shortRest.gains[0] ?? 'Recover some HP'}.` };
-    if (ctx.potions > 0) return { id: 'drink_potion', text: `Drink a Potion of Healing — ${hp}.` };
+    if (ctx.canCastHeal) return { id: 'cast_heal', text: `Cast a healing spell on yourself (${hp}).` };
+    if (shortHelps && shortRest) return { id: 'short_rest', text: `Take a short rest (${hp}). ${shortRest.gains[0] ?? 'Heal some HP'}.` };
+    if (ctx.potions > 0) return { id: 'drink_potion', text: `Drink a Potion of Healing (${hp}).` };
     return null;
   }
   if (ctx.shortRestsLeft > 0 && (hurt || ctx.companionHurt) && (shortHelps || ctx.companionHurt)) {
-    const what = shortRest?.gains[0] ?? 'Recover some HP';
-    return { id: 'short_rest', text: `Take a short rest${hurt ? ` — ${hp}` : ''}. ${what}${ctx.companionHurt ? ' and your companion heals too' : ''}.` };
+    const what = shortRest?.gains[0] ?? 'Heal some HP';
+    return { id: 'short_rest', text: `Take a short rest${hurt ? ` (${hp})` : ''}. ${what}${ctx.companionHurt ? '; your companion heals too' : ''}.` };
   }
   return null;
 }

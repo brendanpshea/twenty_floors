@@ -123,7 +123,7 @@ describe('low HP prompts', () => {
     st.player.hp = 2;
     s.pushHud();
     s.pushHud();
-    const shown = h.ui.huds.map((m) => m.prompt).filter((p) => p?.startsWith("You're badly hurt"));
+    const shown = h.ui.huds.map((m) => m.prompt).filter((p) => p?.startsWith('Badly hurt'));
     expect(new Set(shown).size).toBe(1);
     expect(shown[0]).toContain('drink a potion');
     expect(promptsShown(h, shown[0]!)).toBe(1);
@@ -167,7 +167,7 @@ describe('LowHpWatch', () => {
     // Back to exploring while low: one explore prompt.
     w.update(model('explore', 5), st);
     w.update(model('explore', 5), st);
-    expect(out.prompts.filter((p) => p.startsWith("You're badly hurt"))).toHaveLength(1);
+    expect(out.prompts.filter((p) => p.startsWith('Badly hurt'))).toHaveLength(1);
     // Next fight, already low: waits for the hero's turn, then warns once (no sound: no new drop).
     w.update(model('combat', 5), st);
     expect(out.prompts.filter((p) => p === LOW_HP_TEXT.heroCombat)).toHaveLength(1);

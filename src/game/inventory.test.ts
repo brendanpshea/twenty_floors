@@ -311,7 +311,7 @@ describe('first-time inventory hint', () => {
       const hints = h.ui.hints.filter((x) => x.id === 'inventory');
       if (hints.length === 0) continue;
       seen = hints.length;
-      expect(hints[0]?.text).toBe('New item in your pack — press I (or the bag button) to open your inventory');
+      expect(hints[0]?.text).toBe('New item. Press I to open your pack.');
       expect(hints[0]?.anchor).toBe('bag');
       // Another floor on the same device does not show it again.
       const again = new FloorSession(h.deps, { runSeed: seed + 100, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 2);
