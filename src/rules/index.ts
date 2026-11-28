@@ -86,6 +86,8 @@ export {
   companionResources,
   companionShortRest,
   companionLongRest,
+  canRecall,
+  isDispersed,
   companionDisplayName,
   sanitizeCompanionName,
   createCompanion,

@@ -39,6 +39,8 @@ function validCompanion(c: unknown): CompanionState | undefined {
   const name = sanitizeCompanionName(c['name']);
   if (name) c['name'] = name;
   else delete c['name'];
+  // Dispersed is optional too (older saves have none: present); anything but `true` counts as present.
+  if (c['dispersed'] !== true) delete c['dispersed'];
   return c as unknown as CompanionState;
 }
 

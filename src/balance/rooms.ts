@@ -10,6 +10,7 @@ import {
   createPartyDriver,
   expertPolicy,
   expertStance,
+  isDispersed,
   playerPolicy,
   requireCompanion,
   syncFromCreature,
@@ -139,7 +140,7 @@ function fightRoom(
         break outer;
       }
     }
-  const companion = companionState ? createCompanion(requireCompanion(companionId), pc.level, companionState, cpos) : undefined;
+  const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), pc.level, companionState, cpos) : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, room.role === 'boss', companion ? [companion.id] : []))];

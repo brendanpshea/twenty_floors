@@ -22,6 +22,7 @@ import {
   requireCompanion,
   shortRestGain,
   takeShortRest,
+  isDispersed,
   syncCompanion,
   syncFromCreature,
   useConsumable,
@@ -162,7 +163,8 @@ function fight(
   depth = 1,
 ): FightOutcome {
   const hero = toCreature(pc, at);
-  const companion = party
+  // A dispersed companion (0 HP in an earlier fight) stays away until a long rest, as in the game.
+  const companion = party && !isDispersed(party.state)
     ? createCompanion(requireCompanion(party.id), pc.level, party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
     : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth });
@@ -320,12 +322,12 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     if (shortRestsLeft <= 0) return;
     const frac = cur.hp / cur.maxHp;
     const gain = shortRestGain(cur);
-    // The companion rests with the hero: hurt, or knocked out in the last fight (it came back at 1 HP).
-    const compHurt = party !== undefined && compDef !== undefined && (party.state.hp < 0.6 * companionHpMax(compDef, cur.level));
+    // The companion rests with the hero (a short rest heals it to full); a dispersed one does not come back for it.
+    const compHurt = party !== undefined && compDef !== undefined && !isDispersed(party.state) && party.state.hp < 0.6 * companionHpMax(compDef, cur.level);
     const want = careless ? frac < 0.4 && (gain.hp || gain.resources) : frac < 0.6 || gain.resources || compHurt;
     if (!want || !(gain.hp || gain.resources || compHurt)) return;
     cur = takeShortRest(cur, rng).pc;
-    if (party && compDef) party.state = companionShortRest(party.state, compDef, cur.level, rng).state;
+    if (party && compDef) party.state = companionShortRest(party.state, compDef, cur.level).state;
     shortRestsLeft--;
     result.shortRestsUsed++;
   };
@@ -346,7 +348,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const isLast = i === sites.length - 1;
     const want = careless
       ? frac < 0.5
-      : frac < 0.75 || shortRestsLeft < SHORT_RESTS_PER_LONG_REST || cur.hitDiceLeft < cur.level || (isLast && longRestGain(cur));
+      : frac < 0.75 || shortRestsLeft < SHORT_RESTS_PER_LONG_REST || cur.hitDiceLeft < cur.level || (isLast && longRestGain(cur)) || (party !== undefined && isDispersed(party.state));
     if (want) {
       longRestHere(site);
       maybePotion();

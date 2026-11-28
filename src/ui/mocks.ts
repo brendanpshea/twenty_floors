@@ -641,6 +641,7 @@ export function withCompanion(m: HudModel, id: string, opts: { downed?: boolean;
       maxHp: info.maxHp,
       conditions: [],
       downed,
+      dispersed: downed,
       stance: opts.stance ?? 'close',
       resources,
     },

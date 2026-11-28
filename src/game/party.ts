@@ -1,5 +1,5 @@
 import type { CompanionState, GridPos } from '../core/types';
-import { companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, nextToHazard } from '../rules';
+import { companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, isDispersed, nextToHazard } from '../rules';
 import { cellDistance } from './fog';
 import type { CompanionRuntime, FloorState } from './floorState';
 import { samePos } from './floorState';
@@ -44,7 +44,7 @@ export function makeCompanionRuntime(state: FloorState, saved: CompanionState | 
   if (!def) return null;
   const pos = companionSpot(state, state.player.pos) ?? { ...state.player.pos };
   const copy = JSON.parse(JSON.stringify(saved)) as CompanionState;
-  return { def, state: copy, creature: createCompanion(def, state.pc.level, copy, pos), downed: false };
+  return { def, state: copy, creature: createCompanion(def, state.pc.level, copy, pos), dispersed: isDispersed(copy) };
 }
 
 /** Rebuild the companion creature from its saved state (after a fight or a rest), keeping its cell. */
@@ -52,20 +52,21 @@ export function rebuildCompanion(state: FloorState): void {
   const rt = state.companion;
   if (!rt) return;
   rt.creature = createCompanion(rt.def, state.pc.level, rt.state, rt.creature.pos);
-  rt.downed = false;
+  rt.dispersed = isDispersed(rt.state);
 }
 
-/** A short rest would heal the companion: it is hurt and has Hit Dice left. */
+/** A short rest would heal the companion: it is here (not dispersed) and hurt. A short rest heals it to full. */
 export function companionWantsShortRest(state: FloorState): boolean {
   const rt = state.companion;
-  if (!rt) return false;
-  return rt.creature.hp < rt.creature.maxHp && (rt.state.resources['_hitDice']?.current ?? 0) > 0;
+  if (!rt || rt.dispersed) return false;
+  return rt.creature.hp < rt.creature.maxHp;
 }
 
 /** A long rest would restore something for the companion. */
 export function companionWantsLongRest(state: FloorState): boolean {
   const rt = state.companion;
   if (!rt) return false;
+  if (rt.dispersed) return true;
   const synced = { ...rt.state, hp: Math.min(rt.state.hp, rt.creature.hp > 0 ? rt.creature.hp : rt.state.hp) };
   return companionNeedsRest(synced, rt.def, state.pc.level);
 }

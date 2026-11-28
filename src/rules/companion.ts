@@ -325,7 +325,8 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
   const dexNow = abilityMod(abilities.dex);
   const saves = rule.saves.slice(0, level >= 15 ? 3 : level >= 9 ? 2 : level >= 3 ? 1 : 0);
   const visual = [...def.visualTiers].reverse().find((t) => t.fromLevel <= level)?.visual ?? def.visualTiers[0]?.visual ?? def.base.visual;
-  const hp = state ? Math.max(1, Math.min(maxHp, state.hp)) : maxHp;
+  // A dispersed companion is not placed on the board; built anyway (the HUD shows it), it stands at 0 HP.
+  const hp = state ? (isDispersed(state) ? 0 : Math.max(1, Math.min(maxHp, state.hp))) : maxHp;
   if (state) {
     for (const [key, pool] of Object.entries(resources)) {
       const saved = state.resources[key];
@@ -358,7 +359,7 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     actions,
     resources,
     visual: { ...visual },
-    dead: false,
+    dead: isDispersed(state),
   };
 }
 
@@ -394,12 +395,18 @@ export function companionOptions(heroLevelNextFloor: number): CompanionInfo[] {
   return COMPANIONS.map((def) => companionInfo(def, heroLevelNextFloor));
 }
 
-/** The state to store after a fight: hit points (a downed companion returns at 1) and spent uses. */
+/**
+ * The state to store after a fight: hit points carry over as they are (there is no healing after a fight) and spent
+ * uses stay spent. A companion that dropped to 0 HP is DISPERSED: it keeps 0 HP and stays away until a long rest.
+ */
 export function syncCompanion(state: CompanionState, creature: Creature): CompanionState {
   const next = clone(state);
   const aided = creature.resources['_aid']?.current ?? 0;
   const cap = creature.maxHp - aided;
-  next.hp = creature.dead || creature.hp <= 0 ? 1 : Math.max(1, Math.min(cap, creature.hp));
+  const gone = creature.dead || creature.hp <= 0;
+  next.hp = gone ? 0 : Math.max(1, Math.min(cap, creature.hp));
+  if (gone) next.dispersed = true;
+  else delete next.dispersed;
   for (const [key, pool] of Object.entries(next.resources)) {
     const c = creature.resources[key];
     if (c) pool.current = Math.max(0, Math.min(pool.max, c.current));
@@ -407,37 +414,48 @@ export function syncCompanion(state: CompanionState, creature: Creature): Compan
   return next;
 }
 
+/** Whether the companion is away (dispersed at 0 HP) until the next long rest. */
+export function isDispersed(state: CompanionState | undefined | null): boolean {
+  return state?.dispersed === true;
+}
+
 /**
- * A short rest for the companion: it spends its Hit Dice (role die plus Constitution, at least 1 each) while at
- * least an average die of hit points is missing or it is below half health, as the hero's rest does.
+ * A short rest for the companion: a present companion is healed to full hit points (its uses come back only on a long
+ * rest). A dispersed one is not brought back by a short rest.
  */
-export function companionShortRest(state: CompanionState, def: CompanionDef, heroLevel: number, rng: Rng): { state: CompanionState; healed: number } {
-  const level = companionLevel(heroLevel);
-  const rule = ROLE_RULES[def.role];
-  const con = abilityMod(companionAbilities(def, level).con);
-  const max = companionMaxHp(def, level);
+export function companionShortRest(state: CompanionState, def: CompanionDef, heroLevel: number): { state: CompanionState; healed: number } {
   const next = clone(state);
-  const dice = next.resources['_hitDice'] ?? { name: 'Hit Dice', current: level, max: level, refresh: 'longRest' as const };
-  next.resources['_hitDice'] = dice;
-  const avg = (rule.hitDie + 1) / 2 + con;
-  let healed = 0;
-  while (dice.current > 0 && next.hp < max && (max - next.hp >= avg || next.hp < max * 0.5)) {
-    const gain = Math.min(Math.max(1, rng.die(rule.hitDie) + con), max - next.hp);
-    next.hp += gain;
-    healed += gain;
-    dice.current -= 1;
-  }
+  if (isDispersed(next)) return { state: next, healed: 0 };
+  const max = companionMaxHp(def, companionLevel(heroLevel));
+  const healed = Math.max(0, max - next.hp);
+  next.hp = Math.max(next.hp, max);
   return { state: next, healed };
 }
 
-/** A long rest: full hit points, every use and Hit Die, sized for the hero's level (the hub rests after leveling). */
+/**
+ * A long rest (a rest site's, and every hub visit): full hit points, every use and Hit Die, sized for the hero's level
+ * (the hub rests after leveling). It brings a dispersed companion back.
+ */
 export function companionLongRest(state: CompanionState, def: CompanionDef, heroLevel: number): CompanionState {
   const level = companionLevel(heroLevel);
-  return { ...clone(state), hp: companionMaxHp(def, level), resources: companionResources(def, level) };
+  const next: CompanionState = { ...clone(state), hp: companionMaxHp(def, level), resources: companionResources(def, level) };
+  delete next.dispersed;
+  return next;
+}
+
+/**
+ * EXTENSION POINT (no UI yet): calling a dispersed companion back before a long rest. Always false for now. Later
+ * classes hook in here: casters by spending a level 1+ spell slot (SRD Find Familiar), paladins from level 2 (Find
+ * Steed), rangers through a class feature. A recall would then clear `dispersed` and restore it as a long rest does.
+ */
+export function canRecall(pc: PlayerCharacter): boolean {
+  void pc;
+  return false;
 }
 
 /** Would a rest do anything for the companion? */
 export function companionNeedsRest(state: CompanionState, def: CompanionDef, heroLevel: number): boolean {
+  if (isDispersed(state)) return true;
   const level = companionLevel(heroLevel);
   const full = companionResources(def, level);
   return state.hp < companionMaxHp(def, level) || Object.entries(full).some(([k, p]) => (state.resources[k]?.current ?? 0) < p.max);
@@ -455,6 +473,7 @@ export function companionPrayer(
   rng: Rng,
 ): { pc: PlayerCharacter; state: CompanionState; healed: number } | { error: string } {
   const level = companionLevel(heroLevel);
+  if (isDispersed(state)) return { error: `${companionDisplayName(def, state)} is dispersed: it returns on a long rest` };
   if (!kitAt(def, level).some((f) => f.spellId === 'prayer_of_healing')) return { error: `${def.name} does not know Prayer of Healing yet` };
   const key = spellPoolKey('prayer_of_healing');
   const pool = state.resources[key];

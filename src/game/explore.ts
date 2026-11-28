@@ -115,7 +115,7 @@ export class Explore {
     let targetId: string | null = null;
     if (pick.entityId && state.monsters.some((m) => m.creature.id === pick.entityId) && isEntityVisible(state, pick.entityId)) {
       targetId = pick.entityId;
-    } else if (pick.entityId === 'companion' && state.companion) {
+    } else if (pick.entityId === 'companion' && state.companion && !state.companion.dispersed) {
       targetId = 'companion';
     }
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
@@ -162,7 +162,7 @@ export class Explore {
       this.ctx.hud();
       return;
     }
-    if (pick.entityId === 'companion') {
+    if (pick.entityId === 'companion' && !state.companion?.dispersed) {
       state.targetId = 'companion';
       this.ctx.hud();
       return;
@@ -425,7 +425,7 @@ export class Explore {
       const r = takeShortRest(before, rng);
       state.pc = r.pc;
       state.shortRestsLeft -= 1;
-      const companionGain = this.restCompanion(false, rng);
+      const companionGain = this.restCompanion(false);
       deps.audio.play('rest');
       deps.ui.banner('Short rest');
       await deps.delay(500);
@@ -596,7 +596,7 @@ export class Explore {
   private companionFollows(heroFrom: GridPos): Promise<void> {
     const { state, deps } = this.ctx;
     const rt = state.companion;
-    if (!rt || rt.downed) return Promise.resolve();
+    if (!rt || rt.dispersed) return Promise.resolve();
     const c = rt.creature;
     if (samePos(c.pos, heroFrom)) return Promise.resolve();
     const d = cellDistance(c.pos, heroFrom);
@@ -617,7 +617,7 @@ export class Explore {
   stepAside(): void {
     const { state, deps } = this.ctx;
     const rt = state.companion;
-    if (!rt || rt.downed || state.mode !== 'explore' || state.finished) return;
+    if (!rt || rt.dispersed || state.mode !== 'explore' || state.finished) return;
     const c = rt.creature;
     const awkward = isChokepoint(state.nav, c.pos) || isChasmEdge(state.nav, c.pos) || nextToHazard(state.nav, c.pos) || samePos(c.pos, state.player.pos);
     if (!awkward) return;
@@ -630,22 +630,38 @@ export class Explore {
     else deps.renderer.placeEntity('companion', spot);
   }
 
-  /** A rest also rests the companion. Returns the hit points a short rest gave it (a long rest: the gain). */
-  private restCompanion(long: boolean, rng?: Rng): number {
+  /**
+   * A rest also rests the companion. A short rest heals a present companion to full (a dispersed one stays away); a
+   * long rest restores everything and brings a dispersed companion back beside the hero. Returns the hit points a short
+   * rest gave it (a long rest: the gain).
+   */
+  private restCompanion(long: boolean): number {
     const { state, deps } = this.ctx;
     const rt = state.companion;
     if (!rt) return 0;
+    const wasAway = rt.dispersed;
+    if (!long && wasAway) return 0;
     let healed = 0;
-    const before = rt.creature.hp;
+    const before = wasAway ? 0 : rt.creature.hp;
     if (long) {
       const next = longRested(state);
       if (next) rt.state = next;
-    } else if (rng) {
-      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, state.pc.level, rng.fork('companion'));
+    } else {
+      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, state.pc.level);
       rt.state = r.state;
       healed = r.healed;
     }
+    if (wasAway) rt.creature.pos = companionSpot(state, state.player.pos) ?? { ...state.player.pos };
     rebuildCompanion(state);
+    if (wasAway) {
+      deps.renderer.placeEntity('companion', rt.creature.pos);
+      deps.renderer.setEntityState('companion', { dead: false, visible: true, veil: 1, hpFraction: 1 });
+      state.entityVisible.set('companion', true);
+      deps.audio.play('companionUp');
+      deps.renderer.floatText('companion', 'Returns', 'heal');
+      this.ctx.say(`${rt.creature.name} returns.`);
+      return rt.creature.hp;
+    }
     deps.renderer.setEntityState('companion', { hpFraction: rt.creature.hp / rt.creature.maxHp });
     const gain = rt.creature.hp - before;
     if (gain > 0) deps.renderer.floatText('companion', `+${gain}`, 'heal');

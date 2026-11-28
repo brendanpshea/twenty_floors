@@ -700,7 +700,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (target.hp === 0 && !survived) {
       target.dead = true;
       emit({ type: 'death', creatureId: target.id });
-      if (target.faction === 'ally') log(`${target.name} is down — it will be back after the fight.`);
+      if (target.faction === 'ally') log(`${target.name} is dispersed.`);
       endConcentration(target, 'dead');
       return;
     }

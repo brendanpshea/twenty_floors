@@ -537,7 +537,22 @@ export class Playback {
         this.ctx.hud();
         break;
       case 'death': {
-        if (e.creatureId === 'companion' && state.companion) state.companion.downed = true;
+        if (e.creatureId === 'companion' && state.companion) {
+          // At 0 HP the companion disperses: it fades from the board and stays away until the next long rest.
+          const rt = state.companion;
+          rt.dispersed = true;
+          state.shownDead.add('companion');
+          state.shownHp.set('companion', 0);
+          audio.play('companionDown');
+          r.floatText('companion', 'Dispersed', 'info');
+          void this.fx({ kind: 'aura', on: 'companion', style: 'teleport' });
+          r.setEntityState('companion', { selected: false, targetable: false, veil: 0.1 });
+          await this.ctx.deps.delay(this.wait(700, 0.3));
+          r.setEntityState('companion', { dead: true, visible: false });
+          state.entityVisible.set('companion', false);
+          this.ctx.hud();
+          break;
+        }
         state.shownDead.add(e.creatureId);
         state.shownHp.set(e.creatureId, 0);
         if (state.fallen.has(e.creatureId)) {

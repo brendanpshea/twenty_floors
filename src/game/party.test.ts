@@ -235,24 +235,107 @@ describe('the companion on a floor', () => {
     expect(h.renderer.errors).toEqual([]);
   });
 
-  it('a downed companion stands up at 1 HP after the fight', async () => {
-    const { h, s } = await enter(6, 'sphinx_of_wonder');
+  it('at 0 HP the companion disperses: it fades out, stays away after the fight (no heal), and a short rest does not bring it back', async () => {
+    const { h, s } = await enter(6, 'sphinx_of_wonder', {}, 5);
     await startFight(s, h);
     const rt = s.state.companion as NonNullable<typeof s.state.companion>;
     rt.creature.hp = 0;
     rt.creature.dead = true;
-    rt.downed = true;
+    await s.playback.play([{ type: 'death', creatureId: 'companion' }]);
+    expect(rt.dispersed).toBe(true);
+    expect(h.renderer.entities.get('companion')?.visible).toBe(false);
+    expect(h.audio.plays).toContain('companionDown');
+    expect(h.renderer.floats.some((f) => f.at === 'companion' && f.text === 'Dispersed')).toBe(true);
+    s.pushHud();
+    expect(h.ui.hud?.companion?.dispersed).toBe(true);
     for (let i = 0; i < 400 && s.state.mode === 'combat' && !s.finished; i++) {
       if (s.combat.playerTurn) await s.combat.autoAct();
       else await until(() => s.combat.playerTurn || s.state.mode !== 'combat' || s.finished, 20000);
     }
-    if (s.finished) return; // the hero fell first: nothing to revive
+    if (s.finished) return; // the hero fell first
     expect(s.state.mode).toBe('explore');
-    expect(rt.creature.hp).toBeGreaterThanOrEqual(1);
+    // No stand-up after the fight: it stays dispersed at 0 HP, hidden, until a long rest.
+    expect(rt.state.dispersed).toBe(true);
+    expect(rt.state.hp).toBe(0);
+    expect(rt.dispersed).toBe(true);
+    expect(h.audio.plays).not.toContain('companionUp');
+    expect(h.renderer.entities.get('companion')?.visible).toBe(false);
+    s.pushHud();
+    expect(h.ui.hud?.companion?.dispersed).toBe(true);
+    expect(h.ui.hud?.companion?.hp).toBe(0);
+    // A short rest heals the hero but does not bring it back.
+    s.state.player.hp = Math.max(1, s.state.player.hp - 5);
+    if (s.state.shortRestsLeft > 0) {
+      await s.explore.shortRest();
+      expect(rt.dispersed).toBe(true);
+      expect(rt.state.hp).toBe(0);
+    }
+    // A long rest at a site brings it back at full HP, beside the hero.
+    const site = s.state.restSites.find((r) => !r.used);
+    if (!site) return;
+    const at = neighbour(s, site.pos, 1);
+    s.state.player.pos = at;
+    h.renderer.placeEntity('player', at);
+    await s.explore.restAt(site.id);
+    expect(rt.dispersed).toBe(false);
+    expect(rt.state.dispersed).toBeUndefined();
+    expect(rt.creature.hp).toBe(rt.creature.maxHp);
     expect(rt.creature.dead).toBe(false);
-    expect(rt.state.hp).toBeGreaterThanOrEqual(1);
+    expect(h.renderer.entities.get('companion')?.visible).toBe(true);
+    expect(s.state.log.some((l) => l.endsWith('returns.'))).toBe(true);
     expect(h.audio.plays).toContain('companionUp');
-    expect(h.renderer.floats.some((f) => f.at === 'companion' && f.text.includes('feet'))).toBe(true);
+    expect(h.renderer.errors).toEqual([]);
+  });
+
+  it('a companion that took damage keeps it after a won fight (no healing between fights)', async () => {
+    const { h, s } = await enter(6, 'sphinx_of_wonder');
+    await startFight(s, h);
+    const rt = s.state.companion as NonNullable<typeof s.state.companion>;
+    rt.creature.hp = Math.min(rt.creature.hp, 9);
+    for (const m of s.state.monsters) m.creature.hp = Math.min(m.creature.hp, 1);
+    for (let i = 0; i < 400 && s.state.mode === 'combat' && !s.finished; i++) {
+      if (s.combat.playerTurn) await s.combat.autoAct();
+      else await until(() => s.combat.playerTurn || s.state.mode !== 'combat' || s.finished, 20000);
+    }
+    if (s.finished) return;
+    if (rt.dispersed) {
+      expect(rt.state.hp).toBe(0);
+    } else {
+      expect(rt.state.hp).toBeLessThanOrEqual(9);
+      expect(rt.creature.hp).toBe(rt.state.hp);
+    }
+  });
+
+  it('a dispersed companion from the save is not on the board and not in the fight; the hub brings it back', async () => {
+    const h = makeHarness({ reveal: true });
+    const run = partyRun(6, 'blink_dog');
+    run.companion = { ...(run.companion as NonNullable<RunState['companion']>), hp: 0, dispersed: true };
+    const s = new FloorSession(h.deps, run, 1);
+    await s.enter();
+    expect(s.state.companion?.dispersed).toBe(true);
+    expect(h.renderer.entities.get('companion')?.visible).toBe(false);
+    await startFight(s, h);
+    expect(s.combat.combat?.creatures().some((c) => c.id === 'companion')).toBe(false);
+    // The hub visit is a long rest: it returns at full HP.
+    const hub = new HubFlow(quickCharacter(6), 4, h.audio, 1, undefined, run.companion);
+    expect(hub.companion?.dispersed).toBeUndefined();
+    expect(hub.companion?.hp).toBeGreaterThan(0);
+  });
+
+  it('dispersed survives a save round trip; an old save without it loads as present', () => {
+    const run = partyRun(6, 'pseudodragon');
+    run.companion = { ...(run.companion as NonNullable<RunState['companion']>), hp: 0, dispersed: true };
+    const h = makeHarness();
+    writeSave(h.storage, run);
+    const back = runFromSave(parseSave(h.storage.get(SAVE_KEY)) as SaveGame);
+    expect(back.companion?.dispersed).toBe(true);
+    expect(back.companion?.hp).toBe(0);
+    const old = JSON.parse(h.storage.get(SAVE_KEY) as string) as { companion: Record<string, unknown> };
+    delete old.companion['dispersed'];
+    old.companion['hp'] = 5;
+    expect(parseSave(JSON.stringify(old))?.companion?.dispersed).toBeUndefined();
+    old.companion['dispersed'] = 'yes';
+    expect(parseSave(JSON.stringify(old))?.companion?.dispersed).toBeUndefined();
   });
 
   it('short and long rests heal the companion', async () => {
@@ -265,7 +348,8 @@ describe('the companion on a floor', () => {
     // Only the companion is hurt: a short rest is still on offer.
     expect(h.ui.hud?.canShortRest).toBe(true);
     await s.explore.shortRest();
-    expect(rt.creature.hp).toBeGreaterThan(3);
+    // A short rest heals a present companion to full.
+    expect(rt.creature.hp).toBe(rt.creature.maxHp);
     expect(s.state.shortRestsLeft).toBeLessThan(SHORT_RESTS_PER_LONG_REST + 1);
     // A long rest at a site makes it whole.
     rt.state.hp = 2;

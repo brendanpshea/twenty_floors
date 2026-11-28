@@ -2,7 +2,7 @@ import type { CompanionState, PlayerCharacter, RestPreview } from '../core/types
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import { finalAbilities } from './character';
 import { getClass } from './classes';
-import { companionAbilities, companionLevel, companionMaxHp, companionResources, companionRole, getCompanion, sanitizeCompanionName } from './companion';
+import { companionLevel, companionMaxHp, companionResources, getCompanion, isDispersed, sanitizeCompanionName } from './companion';
 import { abilityMod, isHiddenResource } from './util';
 
 /**
@@ -12,9 +12,12 @@ import { abilityMod, isHiddenResource } from './util';
  * The short-rest spending rule is the one takeShortRest uses: spend a Hit Die while one is left and either at least an
  * average die of HP is missing or the hero is below half HP with anything missing.
  *
+ * The companion: a short rest heals a present one to full; a long rest restores it fully and brings a dispersed one back
+ * (a short rest does not).
+ *
  * `wasteful` is true when the rest would give back little:
  *  - short rest: it would heal under 15% of maximum HP (the hero's and the companion's), and bring back no resource;
- *  - long rest: under 15% of HP missing (hero and companion), under a quarter of the Hit Dice missing and no resource pool a quarter or more spent, and nothing else (a companion's abilities) to restore.
+ *  - long rest: under 15% of HP missing (hero and companion), under a quarter of the Hit Dice missing and no resource pool a quarter or more spent, and nothing else (a companion's abilities, or a dispersed companion) to restore.
  */
 
 const LOW_HP = 0.15;
@@ -65,19 +68,17 @@ export function previewRest(
   let companionHeal = 0;
   let companionFrac = 0;
   let companionExtras = false;
-  if (companion && def) {
+  const away = !!companion && isDispersed(companion.state);
+  if (companion && def && !away) {
     const level = companionLevel(pc.level);
     const max = companionMaxHp(def, level);
     const cMissing = Math.max(0, max - companion.state.hp);
     companionFrac = max > 0 ? cMissing / max : 0;
+    // Either rest heals a present companion to full; only a long rest brings its uses back.
+    companionHeal = cMissing;
     if (kind === 'long') {
-      companionHeal = cMissing;
       const full = companionResources(def, level);
       companionExtras = Object.entries(full).some(([k, p]) => !isHiddenResource(k) && (companion.state.resources[k]?.current ?? 0) < p.max);
-    } else {
-      const dice = companion.state.resources['_hitDice']?.current ?? level;
-      const rule = shortHeal(companion.state.hp, max, dice, companionRole(def).hitDie, abilityMod(companionAbilities(def, level).con));
-      companionHeal = rule.healed;
     }
   }
 
@@ -103,7 +104,7 @@ export function previewRest(
     const rounded = Math.round(healed);
     if (rounded > 0) gains.push(`Recover about ${rounded} HP (${plural(spent, 'Hit Die', 'Hit Dice')})`);
     gains.push(...restored);
-    if (def && companion && Math.round(companionHeal) > 0) gains.push(`${who} recovers about ${Math.round(companionHeal)} HP`);
+    if (def && companion && companionHeal > 0) gains.push(`${who} recovers ${Math.round(companionHeal)} HP (back to full)`);
     if (ctx.shortRestsLeft <= 0) costs.push('No short rests left before your next long rest');
     else {
       const after = ctx.shortRestsLeft - 1;
@@ -119,6 +120,7 @@ export function previewRest(
   if (diceBack > 0) gains.push(`Regain ${plural(diceBack, 'Hit Die', 'Hit Dice')}`);
   gains.push(...restored);
   if (def && companion) {
+    if (away) gains.push(`${who} returns`);
     if (Math.round(companionHeal) > 0) gains.push(`${who} recovers ${Math.round(companionHeal)} HP`);
     if (companionExtras) gains.push(`${who}'s abilities are restored`);
   }
@@ -129,7 +131,7 @@ export function previewRest(
     costs.push(after === 0 ? 'No rest sites left on this floor afterwards' : `${plural(after, 'rest site', 'rest sites')} left on this floor afterwards`);
   }
   const dieFrac = pc.level > 0 ? diceBack / pc.level : 0;
-  const wasteful = hpFrac < LOW_HP && companionFrac < LOW_HP && dieFrac < LOW_OTHER && usesFrac < LOW_OTHER && !companionExtras;
+  const wasteful = hpFrac < LOW_HP && companionFrac < LOW_HP && dieFrac < LOW_OTHER && usesFrac < LOW_OTHER && !companionExtras && !away;
   return { kind, gains, costs, wasteful };
 }
 

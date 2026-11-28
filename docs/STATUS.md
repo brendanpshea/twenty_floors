@@ -616,6 +616,16 @@ No Expertise or Observant exists in the rules, so neither feeds the numbers.
 - **Tests:** the solo floors 2-3 balance tests now bring a companion.
 - **Unchanged:** floors 4-20 tuning.
 
+## Companions disperse at 0 HP
+
+- **At 0 HP** the companion disperses: log line "<Name> is dispersed.", a "Dispersed" float, the `companionDown` sound and a fade, and it leaves the board (no death saves, not targetable, out of the initiative). The old stand-up-at-1-HP rule is gone.
+- **No heal after a fight:** `syncCompanion` stores its HP as it is; a dispersed one keeps 0 HP and `CompanionState.dispersed: true` (saved; old saves load as present).
+- **Away until a long rest:** not placed on the floor, not in fights, not following the hero. A rest site's long rest and every hub visit bring it back at full HP with its uses ("<Name> returns"). A short rest heals a present companion to full (and no longer spends its hidden Hit Dice) but never brings one back.
+- **Rest preview / adviser:** a long rest shows "<Name> returns" and is never "wasteful" while it is away; a short rest shows the heal to full. The HUD shows "Dispersed — returns on a long rest".
+- **Floor retry:** unchanged; the floor-entry save holds the companion as it entered.
+- **Recall hook:** `canRecall(pc)` in `src/rules/companion.ts` returns false. Casters (spell slot, Find Familiar), paladins (Find Steed) and rangers will use it later.
+- **Balance harness** follows the same rules (`src/balance/floor.ts`, `rooms.ts`; `run.ts` hub rests). A dispersed companion also makes the scripted hero take a rest site. Companion durability has not been retuned for this.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see
