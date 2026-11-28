@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GearIntent, GridPos, PlayerCharacter } from '../core/types';
 import { hubQuickSlots, newCompanionState } from '../rules';
 import { withItems } from '../rules/testing/heroes';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import type { RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { quickCharacter } from './quickBuild';
@@ -16,7 +16,7 @@ const COLLAR2 = 'collar_of_protection_2_fire';
 async function floor(opts: { pc?: PlayerCharacter; companion?: boolean; script?: FakeUiScript; seed?: number } = {}) {
   const h = makeHarness({ reveal: true, peace: true }, opts.script ?? {});
   const pc = opts.pc ?? quickCharacter(4);
-  const run: RunState = { runSeed: opts.seed ?? 5, depth: 3, pc, shortRestsLeft: 2, help: 'standard' };
+  const run: RunState = { slot: 1, runSeed: opts.seed ?? 5, depth: 3, pc, shortRestsLeft: 2, help: 'standard' };
   if (opts.companion) run.companion = newCompanionState('blink_dog', pc.level);
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
@@ -29,7 +29,7 @@ async function bag(s: FloorSession): Promise<void> {
   await until(() => s.canOpenInventory);
 }
 
-const saved = (h: { storage: { get(k: string): string | null } }) => parseSave(h.storage.get(SAVE_KEY));
+const saved = (h: { storage: { get(k: string): string | null } }) => parseSave(h.storage.get(slotKey(1)));
 const count = (pc: PlayerCharacter, id: string): number => pc.inventory.find((x) => x.itemId === id)?.quantity ?? 0;
 const give = (s: FloorSession, id: string): void => {
   const pc = s.currentCharacter();
@@ -285,7 +285,7 @@ describe('Equip now on chest finds', () => {
 
   it('the bot is never asked', async () => {
     const h = makeHarness({ reveal: true, peace: true, autoplay: true });
-    const s = new FloorSession(h.deps, { runSeed: 5, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 1);
     await s.enter();
     give(s, 'plate');
     await (s.explore as unknown as { offerEquipNow(ids: string[]): Promise<void> }).offerEquipNow(['plate']);
@@ -314,7 +314,7 @@ describe('first-time inventory hint', () => {
       expect(hints[0]?.text).toBe('New item in your pack — press I (or the bag button) to open your inventory');
       expect(hints[0]?.anchor).toBe('bag');
       // Another floor on the same device does not show it again.
-      const again = new FloorSession(h.deps, { runSeed: seed + 100, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 2);
+      const again = new FloorSession(h.deps, { slot: 1, runSeed: seed + 100, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 2);
       await again.enter();
       h.ui.hints.length = 0;
       await openAll(again, h);

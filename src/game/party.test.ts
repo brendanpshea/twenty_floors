@@ -3,7 +3,7 @@ import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { GridPos, HubModel, SaveGame } from '../core/types';
 import { applyLevelUp, newCompanionState, suggestedLevelChoices } from '../rules';
 import { runBot } from './autoplay';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { Game } from './game';
@@ -15,7 +15,7 @@ import { makeHarness, until } from './testing/fakes';
 import type { Harness } from './testing/fakes';
 
 function partyRun(level: number, companionId: string, seed = 5, depth = 4): RunState {
-  return { runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2, companion: newCompanionState(companionId, level) };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2, companion: newCompanionState(companionId, level) };
 }
 
 async function enter(level: number, companionId: string, options: GameOptions = {}, seed = 5, depth = 4) {
@@ -126,13 +126,13 @@ describe('the hub and the companion', () => {
     const c = newCompanionState('blink_dog', 6);
     c.stance = 'focus';
     c.hp = 7;
-    writeSave(h.storage, { runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
-    const save = parseSave(h.storage.get(SAVE_KEY)) as SaveGame;
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    const save = parseSave(h.storage.get(slotKey(1))) as SaveGame;
     expect(save.companion?.id).toBe('blink_dog');
-    const run = runFromSave(save);
+    const run = runFromSave(save, 1);
     expect(run.companion?.stance).toBe('focus');
     expect(run.companion?.hp).toBe(7);
-    const raw = JSON.parse(h.storage.get(SAVE_KEY) as string) as Record<string, unknown>;
+    const raw = JSON.parse(h.storage.get(slotKey(1)) as string) as Record<string, unknown>;
     raw['companion'] = { id: 'nobody', hp: 3, resources: {}, stance: 'close' };
     const dropped = parseSave(JSON.stringify(raw));
     expect(dropped).not.toBeNull();
@@ -143,7 +143,7 @@ describe('the hub and the companion', () => {
     const h = makeHarness({}, { title: ['continue'] });
     const c = newCompanionState('sphinx_of_wonder', 5);
     c.stance = 'back';
-    writeSave(h.storage, { runSeed: 9, depth: 5, pc: quickCharacter(5), shortRestsLeft: 2, companion: c });
+    writeSave(h.storage, { slot: 1, runSeed: 9, depth: 5, pc: quickCharacter(5), shortRestsLeft: 2, companion: c });
     const game = new Game(h.deps);
     void game.boot();
     expect(await until(() => game.session?.entered === true)).toBe(true);
@@ -215,7 +215,7 @@ describe('the companion on a floor', () => {
     expect(s.state.companion?.state.stance).toBe('back');
     expect(h.ui.hud?.companion?.stance).toBe('back');
     expect(h.audio.plays).toContain('stanceChange');
-    expect(parseSave(h.storage.get(SAVE_KEY))?.companion?.stance).toBe('back');
+    expect(parseSave(h.storage.get(slotKey(1)))?.companion?.stance).toBe('back');
     await startFight(s, h);
     expect(s.combat.driverStance).toBe('back');
     s.handleIntent({ type: 'setStance', stance: 'focus' });
@@ -327,10 +327,10 @@ describe('the companion on a floor', () => {
     run.companion = { ...(run.companion as NonNullable<RunState['companion']>), hp: 0, dispersed: true };
     const h = makeHarness();
     writeSave(h.storage, run);
-    const back = runFromSave(parseSave(h.storage.get(SAVE_KEY)) as SaveGame);
+    const back = runFromSave(parseSave(h.storage.get(slotKey(1))) as SaveGame, 1);
     expect(back.companion?.dispersed).toBe(true);
     expect(back.companion?.hp).toBe(0);
-    const old = JSON.parse(h.storage.get(SAVE_KEY) as string) as { companion: Record<string, unknown> };
+    const old = JSON.parse(h.storage.get(slotKey(1)) as string) as { companion: Record<string, unknown> };
     delete old.companion['dispersed'];
     old.companion['hp'] = 5;
     expect(parseSave(JSON.stringify(old))?.companion?.dispersed).toBeUndefined();
@@ -446,13 +446,13 @@ describe('a normal run past the milestone (?floors=)', () => {
       const game = new Game(h.deps);
       const pc = quickCharacter(3);
       pc.maxHp = pc.hp = 400;
-      const done = game.playRun({ runSeed: seed, depth: 3, pc, shortRestsLeft: 2 });
+      const done = game.playRun({ slot: 1, runSeed: seed, depth: 3, pc, shortRestsLeft: 2 });
       const finished = await Promise.race([done.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]);
       game.stop();
       const floors = h.renderer.plans.map((p) => p.depth);
       if (finished && floors.includes(4)) {
         reached = true;
-        const save = parseSave(h.storage.get(SAVE_KEY));
+        const save = parseSave(h.storage.get(slotKey(1)));
         expect(save === null || save.companion !== undefined || floors.includes(4)).toBe(true);
       }
     }
@@ -464,13 +464,13 @@ describe('a normal run past the milestone (?floors=)', () => {
     const saves: SaveGame[] = [];
     const orig = h.storage.set.bind(h.storage);
     h.storage.set = (k, v) => {
-      if (k === SAVE_KEY) saves.push(JSON.parse(v) as SaveGame);
+      if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
       orig(k, v);
     };
     const game = new Game(h.deps);
     const pc = quickCharacter(3);
     pc.maxHp = pc.hp = 400;
-    const done = game.playRun({ runSeed: 3, depth: 3, pc, shortRestsLeft: 2 });
+    const done = game.playRun({ slot: 1, runSeed: 3, depth: 3, pc, shortRestsLeft: 2 });
     await Promise.race([done, new Promise((r) => setTimeout(r, 15000))]);
     game.stop();
     const four = saves.find((x) => x.depth === 4);

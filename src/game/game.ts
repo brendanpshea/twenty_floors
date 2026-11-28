@@ -1,6 +1,6 @@
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState } from '../core/types';
+import type { CompanionState, SaveSlotView, TitleChoice } from '../core/types';
 import { createCharacter, getCompanion, getCreationOptions, migrateEquipment, newCompanionState } from '../rules';
 import { defaultCompanionId } from './party';
 import { Prefs } from './prefs';
@@ -13,7 +13,7 @@ import { runHub } from './hubFlow';
 import { quickCharacter } from './quickBuild';
 import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
-import { deleteSave, loadQuality, loadSave, runFromSave, writeSave } from './save';
+import { deleteSave, describeSlots, loadQuality, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 
 /** The dev companion: the ?companion= one (or by seed, from level 4), in the ?stance= stance. */
 function devCompanion(o: GameDeps['options'], level: number, seed: number): CompanionState | undefined {
@@ -38,6 +38,11 @@ export function lastFloor(o: GameDeps['options']): number {
   if (o.floors === undefined) return MILESTONE_FLOORS;
   // The dev ?floors= can shorten a run (for testing) as well as keep the default: 1 to 20.
   return Math.max(1, Math.min(20, Math.floor(o.floors) || MILESTONE_FLOORS));
+}
+
+/** "Name, level 7, floor 8" */
+function slotSummary(v: SaveSlotView): string {
+  return `${v.hero ?? 'Hero'}, level ${v.level ?? 1}, floor ${v.depth ?? 1}`;
 }
 
 export type RunEnd = 'victory' | 'quit';
@@ -75,6 +80,7 @@ export class Game {
   /** Title screen loop. Dev shortcuts (?depth=, ?autoplay=) skip straight into a run. */
   async boot(): Promise<void> {
     const { options, ui, storage } = this.deps;
+    migrateLegacySave(storage);
     if (isDevStart(options)) {
       // Dev shortcuts reach any floor, 1 to 20, whatever the milestone; normal play stops at MILESTONE_FLOORS.
       const depth = devStartDepth(options);
@@ -84,6 +90,7 @@ export class Game {
       const pc = quickCharacter(level, devHero(options));
       const companion = devCompanion(options, pc.level, seed);
       await this.playRun({
+        slot: options.slot ?? 1,
         runSeed: seed,
         depth,
         pc,
@@ -93,17 +100,29 @@ export class Game {
     }
     while (!this.stopped) {
       this.deps.audio.setAmbience(null);
-      const save = loadSave(storage);
-      const choice = await ui.showTitle({ hasSave: save !== null });
+      const choice = await ui.showTitle({
+        slots: describeSlots(storage),
+        confirmAction: (c) => this.confirmSlotAction(c),
+      });
       if (this.stopped) return;
+      const slot = choice.slot;
+      if (choice.action === 'delete') {
+        // Already confirmed on the title.
+        deleteSave(storage, slot);
+        continue;
+      }
       let run: RunState;
-      if (choice === 'continue' && save) {
-        run = runFromSave(save);
+      if (choice.action === 'continue') {
+        const save = loadSave(storage, slot);
+        if (!save) continue;
+        run = runFromSave(save, slot);
         // An older save has no help level: use the device's.
         const saved = new Prefs(storage).help();
         if (!run.help && saved) run.help = saved;
       } else {
+        // The old save in this slot stays until the new hero is really in the dungeon (the first save write).
         const build = await ui.showCreation(getCreationOptions());
+        if (!build) continue; // backed out
         let pc;
         try {
           pc = migrateEquipment(createCharacter(build));
@@ -118,6 +137,7 @@ export class Game {
         const help = options.help ?? (options.autoplay ? 'standard' : await ui.showHelpChoice());
         if (!options.autoplay) prefs.setHelp(help);
         run = {
+          slot,
           runSeed: options.seed ?? this.deps.newSeed(),
           depth: 1,
           pc,
@@ -127,6 +147,31 @@ export class Game {
       }
       await this.playRun(run);
     }
+  }
+
+  /** Ask before a slot is overwritten or deleted. Empty slots need no question. */
+  private async confirmSlotAction(c: TitleChoice): Promise<boolean> {
+    if (c.action === 'continue') return true;
+    const v = describeSlots(this.deps.storage)[c.slot - 1];
+    if (!v || v.state === 'empty') return c.action === 'new';
+    const damaged = v.state === 'damaged';
+    const r =
+      c.action === 'new'
+        ? await this.deps.ui.confirm({
+            title: `Start a new game in slot ${c.slot}?`,
+            lines: [damaged ? 'The damaged save will be lost.' : `${slotSummary(v)} will be lost.`],
+            confirmLabel: 'Overwrite',
+            danger: true,
+            defaultCancel: true,
+          })
+        : await this.deps.ui.confirm({
+            title: damaged ? `Delete the damaged save in slot ${c.slot}?` : `Delete ${v.hero ?? 'Hero'} (level ${v.level ?? 1}, floor ${v.depth ?? 1})?`,
+            lines: ["This can't be undone."],
+            confirmLabel: 'Delete',
+            danger: true,
+            defaultCancel: true,
+          });
+    return r.ok;
   }
 
   /** Play floors from `start` until the run ends. */
@@ -160,21 +205,21 @@ export class Game {
       this.deps.audio.setCombat(false);
       if (outcome.type === 'abandon') {
         session.dispose();
-        deleteSave(storage);
+        deleteSave(storage, run.slot);
         return 'quit';
       }
       if (outcome.type === 'dead') {
         const choice = await ui.showDeath({ depth: run.depth, killedBy: outcome.killedBy });
         session.dispose();
         if (choice === 'quit') {
-          deleteSave(storage);
+          deleteSave(storage, run.slot);
           return 'quit';
         }
-        const save = loadSave(storage);
+        const save = loadSave(storage, run.slot);
         if (!save) return 'quit';
         // The rating is the player's, not the floor's: what they learned on the failed try stays.
         const skill = run.puzzleSkill;
-        run = runFromSave(save);
+        run = runFromSave(save, run.slot);
         if (skill) run.puzzleSkill = skill;
         continue;
       }
@@ -182,11 +227,11 @@ export class Game {
       session.dispose();
       if (run.depth >= lastFloor(options)) {
         await ui.showVictory({ floorsCleared: run.depth });
-        deleteSave(storage);
+        deleteSave(storage, run.slot);
         return 'victory';
       }
       const left = await runHub(ui, this.deps.audio, outcome.pc, run.depth, options.autoplay === true && options.headless === true, run.runSeed, outcome.companion ?? run.companion);
-      run = { runSeed: run.runSeed, depth: run.depth + 1, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR, ...(run.help ? { help: run.help } : {}), ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}) };
+      run = { slot: run.slot, runSeed: run.runSeed, depth: run.depth + 1, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR, ...(run.help ? { help: run.help } : {}), ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}) };
       if (left.companion) run.companion = left.companion;
     }
   }

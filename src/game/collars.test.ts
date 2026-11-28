@@ -5,7 +5,7 @@ import { COLLAR_DAMAGE_TYPES, ITEM_GATING, activePassives, canEquip, chestLoot, 
 import { itemCatalog } from '../rules/items';
 import { presetHero, withItems } from '../rules/testing/heroes';
 import { arriveAt } from '../balance/floorFit.shared';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import { HubFlow } from './hubFlow';
 import { quickCharacter } from './quickBuild';
 import { parseSave, runFromSave, writeSave } from './save';
@@ -105,11 +105,11 @@ describe('Collar of Protection: saves', () => {
   it('round-trips; an old save without one loads; an unknown or non-collar id is dropped, the companion kept', () => {
     const h = makeHarness();
     const c: CompanionState = { ...newCompanionState('blink_dog', 6), collar: 'collar_of_protection_3_radiant' };
-    writeSave(h.storage, { runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
-    const save = parseSave(h.storage.get(SAVE_KEY)) as SaveGame;
-    expect(runFromSave(save).companion?.collar).toBe('collar_of_protection_3_radiant');
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    const save = parseSave(h.storage.get(slotKey(1))) as SaveGame;
+    expect(runFromSave(save, 1).companion?.collar).toBe('collar_of_protection_3_radiant');
 
-    const raw = JSON.parse(h.storage.get(SAVE_KEY) as string) as { companion: Record<string, unknown> };
+    const raw = JSON.parse(h.storage.get(slotKey(1)) as string) as { companion: Record<string, unknown> };
     for (const bad of ['ring_of_protection', 'collar_of_protection_9_fire', 'nope', 7, null]) {
       raw.companion['collar'] = bad;
       const out = parseSave(JSON.stringify(raw));

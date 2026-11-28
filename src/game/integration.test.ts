@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridPos, HelpMode, HudModel, SaveGame } from '../core/types';
 import { chestLoot, getItem, previewRest } from '../rules';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { Game } from './game';
@@ -14,7 +14,7 @@ import { makeHarness, until } from './testing/fakes';
 import type { FakeUiScript, Harness } from './testing/fakes';
 
 function run(seed: number, depth: number, hero: QuickOptions = {}, help?: HelpMode): RunState {
-  const r: RunState = { runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3), hero), shortRestsLeft: 2 };
+  const r: RunState = { slot: 1, runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3), hero), shortRestsLeft: 2 };
   if (help) r.help = help;
   return r;
 }
@@ -58,7 +58,7 @@ describe('help mode', () => {
     expect(await until(() => game.session?.entered === true)).toBe(true);
     expect(game.session?.state.help).toBe('guided');
     expect(new Prefs(h.storage).help()).toBe('guided');
-    expect(parseSave(h.storage.get(SAVE_KEY)) as unknown as { help?: string }).toMatchObject({ help: 'guided' });
+    expect(parseSave(h.storage.get(slotKey(1))) as unknown as { help?: string }).toMatchObject({ help: 'guided' });
     game.stop();
     // A bot is never asked and plays without help.
     const b = makeHarness({ autoplay: true, headless: true, seed: 1 });
@@ -79,14 +79,14 @@ describe('help mode', () => {
     expect(await until(() => s.state.help === 'guided')).toBe(true);
     expect(new Prefs(h.storage).help()).toBe('guided');
     expect(new Prefs(h.storage).tipsOff()).toBe(false);
-    expect((parseSave(h.storage.get(SAVE_KEY)) as unknown as { help?: string }).help).toBe('guided');
+    expect((parseSave(h.storage.get(slotKey(1))) as unknown as { help?: string }).help).toBe('guided');
     game.stop();
   });
 
   it('Continue brings the saved help level back', async () => {
     const h = makeHarness({}, { title: ['continue'] });
     const r = run(9, 2, {}, 'guided');
-    h.storage.set(SAVE_KEY, JSON.stringify({ version: 1, runSeed: 9, depth: 2, character: r.pc, shortRestsLeft: 2, help: 'guided' }));
+    h.storage.set(slotKey(1), JSON.stringify({ version: 1, runSeed: 9, depth: 2, character: r.pc, shortRestsLeft: 2, help: 'guided' }));
     const game = new Game(h.deps);
     void game.boot();
     expect(await until(() => game.session?.entered === true)).toBe(true);
@@ -401,7 +401,7 @@ describe('the boss chest', () => {
     const h = makeHarness({ reveal: true, depth, seed: 3 });
     const pc = quickCharacter(depth);
     pc.maxHp = pc.hp = 3000;
-    const s = new FloorSession(h.deps, { runSeed: 3, depth, pc, shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth, pc, shortRestsLeft: 2 }, 1);
     await s.enter();
     const st = s.state;
     const boss = st.monsters.find((m) => m.boss) as NonNullable<(typeof st.monsters)[number]>;

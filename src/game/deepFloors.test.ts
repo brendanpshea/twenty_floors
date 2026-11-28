@@ -5,7 +5,7 @@ import type { BuildPreset, GridPos } from '../core/types';
 import { generateFloor } from '../gen';
 import { getCreationOptions } from '../rules';
 import type { RunState } from './deps';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import { FloorSession } from './floorSession';
 import { blockedAt } from './floorState';
 import { Game } from './game';
@@ -15,7 +15,7 @@ import { writeSave } from './save';
 import { makeHarness, until } from './testing/fakes';
 
 function run(seed: number, depth: number): RunState {
-  return { runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3)), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3)), shortRestsLeft: 2 };
 }
 
 describe('randomized runs', () => {
@@ -69,7 +69,7 @@ describe('randomized runs', () => {
     const game = new Game(h.deps);
     const pc = quickCharacter(1);
     pc.hp = 1;
-    await game.playRun({ runSeed: 31, depth: 8, pc, shortRestsLeft: 2 });
+    await game.playRun({ slot: 1, runSeed: 31, depth: 8, pc, shortRestsLeft: 2 });
     const [a, b] = h.renderer.plans;
     expect(a && b).toBeTruthy();
     expect(a?.theme).toBe(runThemes(31)[7]);
@@ -93,7 +93,7 @@ describe('randomized runs', () => {
     expect(Array.from(plan?.kinds ?? [])).toEqual(Array.from(expected.kinds));
     expect(plan?.entrance).toEqual(expected.entrance);
     // The save does not carry the plan.
-    expect(h.storage.get(SAVE_KEY)).not.toContain('"themes"');
+    expect(h.storage.get(slotKey(1))).not.toContain('"themes"');
     game.stop();
   });
 

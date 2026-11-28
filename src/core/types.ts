@@ -1011,8 +1011,34 @@ export interface LevelUpPreview {
   choices: ChoiceSlot[];
 }
 
+/** One of the three save slots. */
+export type SaveSlot = 1 | 2 | 3;
+
+/** What the title shows for one save slot. */
+export interface SaveSlotView {
+  slot: SaveSlot;
+  /** `damaged`: something is stored there but it cannot be read. */
+  state: 'empty' | 'filled' | 'damaged';
+  hero?: string;
+  className?: string;
+  level?: number;
+  depth?: number;
+  theme?: string;
+  companion?: string;
+  /** ISO time of the last save (older saves have none). */
+  savedAt?: string;
+}
+
+/** What the player picked on the title. */
+export interface TitleChoice {
+  action: 'continue' | 'new' | 'delete';
+  slot: SaveSlot;
+}
+
 export interface SaveGame {
   version: 1;
+  /** ISO time of the save (older saves have none). */
+  savedAt?: string;
   runSeed: number;
   /** The floor the player is on (the save is taken at its entrance). */
   depth: number;
@@ -1745,8 +1771,13 @@ export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attun
  * models it is given and reports intents. It never imports rules or render.
  */
 export interface GameUi {
-  showTitle(opts: { hasSave: boolean }): Promise<'new' | 'continue'>;
-  showCreation(options: CreationOptions): Promise<CharacterBuild>;
+  /**
+   * The slot picker. For `new` and `delete` the screen first awaits `confirmAction`
+   * and only resolves when it says yes (otherwise the title stays up).
+   */
+  showTitle(opts: { slots: SaveSlotView[]; confirmAction?: (choice: TitleChoice) => Promise<boolean> }): Promise<TitleChoice>;
+  /** Resolves null when the player backs out to the title. */
+  showCreation(options: CreationOptions): Promise<CharacterBuild | null>;
   /** Show the HUD (idempotent) and update it. */
   setHud(model: HudModel): void;
   hideHud(): void;
@@ -1787,6 +1818,10 @@ export interface GameUi {
     rememberKey?: string;
     /** A third choice between cancel and confirm; choosing it resolves `{ ok: false, alt: true }`. */
     altLabel?: string;
+    /** The confirm button is styled as dangerous. */
+    danger?: boolean;
+    /** Cancel has the focus and Enter on the dialog cancels: only an explicit pick confirms. */
+    defaultCancel?: boolean;
   }): Promise<{ ok: boolean; remember: boolean; alt?: boolean }>;
   /** Show a hint (replacing any hint on screen); the callback fires when the player dismisses it or turns tips off. */
   showHint(hint: HintRequest, onClose?: (result: 'dismissed' | 'tipsOff') => void): void;

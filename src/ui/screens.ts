@@ -1,4 +1,4 @@
-import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel } from '../core/types';
+import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice } from '../core/types';
 import { buildHowTo } from './help';
 import { button, h } from './dom';
 import { createIcon } from './icons';
@@ -23,7 +23,60 @@ function screen(kind: string): HTMLElement {
   return root;
 }
 
-export function buildTitle(hasSave: boolean, done: (choice: 'new' | 'continue') => void): HTMLElement {
+function savedLabel(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  } catch {
+    return d.toISOString().slice(0, 16).replace('T', ' ');
+  }
+}
+
+function slotCard(v: SaveSlotView, pick: (action: TitleChoice['action']) => void): { el: HTMLElement; first: HTMLButtonElement } {
+  const el = h('section', `tf-slot tf-slot--${v.state}`);
+  el.dataset['slot'] = String(v.slot);
+  el.setAttribute('aria-label', `Slot ${v.slot}`);
+  el.append(h('h2', 'tf-slot-num', `Slot ${v.slot}`));
+  const body = h('div', 'tf-slot-body');
+  const actions = h('div', 'tf-slot-actions');
+  let first: HTMLButtonElement;
+  if (v.state === 'filled') {
+    body.append(h('div', 'tf-slot-hero', v.hero ?? ''));
+    body.append(h('div', 'tf-slot-line', `${v.className ?? ''} level ${v.level ?? 1}`.trim()));
+    body.append(h('div', 'tf-slot-line', `Floor ${v.depth ?? 1}${v.theme ? `, ${v.theme}` : ''}`));
+    if (v.companion) body.append(h('div', 'tf-slot-line', `With ${v.companion}`));
+    const when = savedLabel(v.savedAt);
+    if (when) body.append(h('div', 'tf-slot-when', `Saved ${when}`));
+    first = button('tf-btn tf-btn--primary', 'Continue', () => pick('continue'));
+    first.dataset['key'] = `continue-${v.slot}`;
+    const fresh = button('tf-btn', 'New game', () => pick('new'));
+    fresh.dataset['key'] = `new-${v.slot}`;
+    const del = button('tf-btn tf-btn--danger', 'Delete', () => pick('delete'));
+    del.dataset['key'] = `delete-${v.slot}`;
+    actions.append(first, fresh, del);
+  } else if (v.state === 'damaged') {
+    body.append(h('div', 'tf-slot-hero', 'Damaged save'));
+    body.append(h('div', 'tf-slot-line', 'It cannot be read.'));
+    first = button('tf-btn tf-btn--danger', 'Delete', () => pick('delete'));
+    first.dataset['key'] = `delete-${v.slot}`;
+    actions.append(first);
+  } else {
+    body.append(h('div', 'tf-slot-hero tf-slot-hero--empty', 'Empty'));
+    first = button('tf-btn tf-btn--primary', 'New game', () => pick('new'));
+    first.dataset['key'] = `new-${v.slot}`;
+    actions.append(first);
+  }
+  el.append(body, actions);
+  return { el, first };
+}
+
+export function buildTitle(
+  slots: SaveSlotView[],
+  done: (choice: TitleChoice) => void,
+  confirmAction?: (choice: TitleChoice) => Promise<boolean>,
+): HTMLElement {
   const root = screen('title');
   const box = h('main', 'tf-title');
   const crest = h('div', 'tf-title-crest');
@@ -35,25 +88,42 @@ export function buildTitle(hasSave: boolean, done: (choice: 'new' | 'continue') 
     'tf-title-pitch',
     'One hero. Twenty floors of darkness. Descend, fight, and grow strong enough to survive the bottom.',
   );
-  const menu = h('div', 'tf-title-menu');
-  const newBtn = button('tf-btn tf-btn--primary tf-btn--xl', 'New Game', () => done('new'));
-  menu.append(newBtn);
-  if (hasSave) {
-    const cont = button('tf-btn tf-btn--xl', 'Continue', () => done('continue'));
-    menu.prepend(cont);
-    cont.classList.add('tf-btn--primary');
-    newBtn.classList.remove('tf-btn--primary');
-    queueMicrotask(() => cont.focus({ preventScroll: true }));
-  } else {
-    queueMicrotask(() => newBtn.focus({ preventScroll: true }));
+  const row = h('div', 'tf-slots');
+  let busy = false;
+  let focusTarget: HTMLButtonElement | null = null;
+  for (const v of slots) {
+    const card = slotCard(v, (action) => {
+      if (busy) return;
+      const choice: TitleChoice = { action, slot: v.slot };
+      if (action === 'continue' || !confirmAction) {
+        done(choice);
+        return;
+      }
+      busy = true;
+      void confirmAction(choice).then(
+        (ok) => {
+          busy = false;
+          if (ok) done(choice);
+        },
+        () => {
+          busy = false;
+        },
+      );
+    });
+    row.append(card.el);
+    // Focus the first Continue, else the first New game; never a Delete.
+    if (v.state === 'filled' && (!focusTarget || !focusTarget.dataset['key']?.startsWith('continue'))) focusTarget = card.first;
+    else if (v.state === 'empty' && !focusTarget) focusTarget = card.first;
   }
-  box.append(crest, name, h('div', 'tf-rule'), pitch, menu);
+  box.append(crest, name, h('div', 'tf-rule'), pitch, row);
   const foot = h('footer', 'tf-foot');
   foot.append(
     h('span', undefined, 'Uses material from the SRD 5.2, CC-BY-4.0.'),
     h('span', undefined, 'Free and open source (MIT).'),
   );
   root.append(box, foot);
+  const f = focusTarget as HTMLButtonElement | null;
+  if (f) queueMicrotask(() => f.focus({ preventScroll: true }));
   return root;
 }
 

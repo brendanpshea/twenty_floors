@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridPos, HelpMode, PuzzleResult } from '../core/types';
 import { newSkill } from '../puzzles';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { quickCharacter } from './quickBuild';
@@ -27,7 +27,7 @@ function neighbour(s: FloorSession, p: GridPos): GridPos {
 
 async function floor(options: GameOptions = {}, script: FakeUiScript = {}, help: HelpMode = 'standard', seed = 5, depth = 3) {
   const h = makeHarness({ reveal: true, peace: true, ...options }, script);
-  const run: RunState = { runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 2, help };
+  const run: RunState = { slot: 1, runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 2, help };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
   return { h, s, run };
@@ -90,7 +90,7 @@ describe('chest lock puzzles', () => {
     expect(run.puzzleSkill?.played).toBe(1);
     expect(run.puzzleSkill?.overall).toBeGreaterThan(newSkill().overall);
     writeSave(h.storage, { ...run, pc: s.entryCharacter });
-    const loaded = runFromSave(parseSave(h.storage.get(SAVE_KEY)) as NonNullable<ReturnType<typeof parseSave>>);
+    const loaded = runFromSave(parseSave(h.storage.get(slotKey(1))) as NonNullable<ReturnType<typeof parseSave>>, 1);
     expect(loaded.puzzleSkill).toEqual(run.puzzleSkill);
   });
 
@@ -98,11 +98,11 @@ describe('chest lock puzzles', () => {
     const h = makeHarness();
     const base = { version: 1, runSeed: 1, depth: 2, character: quickCharacter(2), shortRestsLeft: 2 };
     expect(parseSave(JSON.stringify(base))?.depth).toBe(2);
-    expect(runFromSave(parseSave(JSON.stringify(base)) as NonNullable<ReturnType<typeof parseSave>>).puzzleSkill).toBeUndefined();
+    expect(runFromSave(parseSave(JSON.stringify(base)) as NonNullable<ReturnType<typeof parseSave>>, 1).puzzleSkill).toBeUndefined();
     const broken = parseSave(JSON.stringify({ ...base, puzzleSkill: { overall: 'x' } }));
     expect(broken).not.toBeNull();
-    expect(runFromSave(broken as NonNullable<typeof broken>).puzzleSkill).toBeUndefined();
-    expect(h.storage.get(SAVE_KEY)).toBeNull();
+    expect(runFromSave(broken as NonNullable<typeof broken>, 1).puzzleSkill).toBeUndefined();
+    expect(h.storage.get(slotKey(1))).toBeNull();
   });
 
   it('the bot never sees a puzzle and is paid silver, the old instant-open chest', async () => {
@@ -143,7 +143,7 @@ describe('chest lock puzzles', () => {
     const h = makeHarness({ reveal: true, depth, seed: 3 });
     const pc = quickCharacter(depth);
     pc.maxHp = pc.hp = 3000;
-    const s = new FloorSession(h.deps, { runSeed: 3, depth, pc, shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth, pc, shortRestsLeft: 2 }, 1);
     await s.enter();
     const st = s.state;
     const boss = st.monsters.find((m) => m.boss) as NonNullable<(typeof st.monsters)[number]>;

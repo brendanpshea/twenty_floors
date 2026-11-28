@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getItem } from '../rules';
 import { itemCatalog } from '../rules/items';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import { FloorSession } from './floorSession';
 import { HubFlow } from './hubFlow';
 import { quickCharacter } from './quickBuild';
@@ -97,8 +97,8 @@ describe('timed effects and quick slots persist', () => {
     const pc = quickCharacter(5);
     pc.timed = [{ id: 'potion_of_flying', name: 'Potion of Flying', passives: [{ type: 'flight' }], fightsLeft: 2, hover: true }];
     pc.quick = ['potion_healing'];
-    writeSave(h.storage, { runSeed: 1, depth: 6, pc, shortRestsLeft: 2 });
-    const run = runFromSave(parseSave(h.storage.get(SAVE_KEY)) as NonNullable<ReturnType<typeof parseSave>>);
+    writeSave(h.storage, { slot: 1, runSeed: 1, depth: 6, pc, shortRestsLeft: 2 });
+    const run = runFromSave(parseSave(h.storage.get(slotKey(1))) as NonNullable<ReturnType<typeof parseSave>>, 1);
     expect(run.pc.timed).toEqual(pc.timed);
     expect(run.pc.quick).toEqual(['potion_healing']);
   });
@@ -108,7 +108,7 @@ describe('timed effects and quick slots persist', () => {
     const pc = quickCharacter(5);
     pc.inventory.push({ itemId: 'potion_of_flying', quantity: 1 });
     pc.quick = ['potion_healing', 'potion_of_flying'];
-    const s = new FloorSession(h.deps, { runSeed: 3, depth: 5, pc, shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 5, pc, shortRestsLeft: 2 }, 1);
     await s.enter();
     // Listed with its stack count, and drinkable at full health (it needs no wound).
     const action = h.ui.hud?.actions.find((a) => a.id === 'use_potion_of_flying');
@@ -123,7 +123,7 @@ describe('timed effects and quick slots persist', () => {
 
   it('a healing potion in the explore list is named with its count and still needs a wound', async () => {
     const h = makeHarness({ reveal: true, peace: true });
-    const s = new FloorSession(h.deps, { runSeed: 3, depth: 2, pc: quickCharacter(2), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 2, pc: quickCharacter(2), shortRestsLeft: 2 }, 1);
     await s.enter();
     const potion = h.ui.hud?.actions.find((a) => a.id === 'drink_potion_healing');
     expect(potion?.name).toMatch(/^Potion of Healing ×\d+$/);

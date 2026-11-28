@@ -8,7 +8,7 @@ import { quickCharacter } from './quickBuild';
 import { makeHarness, until } from './testing/fakes';
 
 function run(seed: number, depth = 1, level = depth): RunState {
-  return { runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2 };
 }
 
 async function enter(seed: number, depth = 1) {

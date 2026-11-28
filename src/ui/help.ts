@@ -46,6 +46,10 @@ export interface ConfirmQ {
   rememberKey?: string;
   /** A third choice (between cancel and confirm); it resolves with `alt: true`. */
   altLabel?: string;
+  /** The confirm button is styled as dangerous. */
+  danger?: boolean;
+  /** Cancel has the focus, and Enter on the dialog cancels. */
+  defaultCancel?: boolean;
 }
 
 export function buildConfirm(q: ConfirmQ, done: (r: { ok: boolean; remember: boolean; alt?: boolean }) => void): HTMLElement {
@@ -76,7 +80,7 @@ export function buildConfirm(q: ConfirmQ, done: (r: { ok: boolean; remember: boo
   const row = h('div', 'tf-confirm-row');
   const cancel = button('tf-btn', q.cancelLabel ?? 'Cancel', () => finish(false));
   cancel.dataset['key'] = 'cancel';
-  const ok = button('tf-btn tf-btn--primary', q.confirmLabel, () => finish(true));
+  const ok = button(q.danger ? 'tf-btn tf-btn--danger' : 'tf-btn tf-btn--primary', q.confirmLabel, () => finish(true));
   ok.dataset['key'] = 'confirm';
   if (q.altLabel) {
     const alt = button('tf-btn', q.altLabel, () => done({ ok: false, remember: false, alt: true }));
@@ -92,10 +96,10 @@ export function buildConfirm(q: ConfirmQ, done: (r: { ok: boolean; remember: boo
       finish(false);
     } else if (e.key === 'Enter' && !(e.target instanceof HTMLButtonElement) && !(e.target instanceof HTMLInputElement)) {
       e.preventDefault();
-      finish(true);
+      finish(!q.defaultCancel);
     }
   });
-  queueMicrotask(() => ok.focus({ preventScroll: true }));
+  queueMicrotask(() => (q.defaultCancel ? cancel : ok).focus({ preventScroll: true }));
   return root;
 }
 

@@ -1,5 +1,5 @@
 /** Dev harness for the UI. Open dev/ui-preview.html; see the `?screen=` values in SCREENS. */
-import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, UiIntent } from '../core/types';
+import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, UiIntent } from '../core/types';
 import { createUi } from './index';
 import { combatHud, creationOptions, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
 
@@ -206,14 +206,33 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
 
 type Runner = () => void;
 
+const filledSlots: SaveSlotView[] = [
+  { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, savedAt: '2026-11-27T19:42:00Z' },
+  { slot: 2, state: 'empty' },
+  { slot: 3, state: 'empty' },
+];
+
 const SCREENS: Record<string, Runner> = {
   title: () => {
     ui.hideHud();
-    void ui.showTitle({ hasSave: true }).then((r) => say(`title -> ${r}`));
+    void ui.showTitle({ slots: filledSlots }).then((r) => say(`title -> ${JSON.stringify(r)}`));
   },
   'title-nosave': () => {
     ui.hideHud();
-    void ui.showTitle({ hasSave: false }).then((r) => say(`title -> ${r}`));
+    void ui.showTitle({ slots: [1, 2, 3].map((slot) => ({ slot: slot as 1 | 2 | 3, state: 'empty' as const })) }).then((r) => say(`title -> ${JSON.stringify(r)}`));
+  },
+  'title-slots': () => {
+    ui.hideHud();
+    void ui
+      .showTitle({
+        slots: [
+          { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, theme: 'The Sunken Crypt', companion: 'Pip', savedAt: '2026-11-27T19:42:00Z' },
+          { slot: 2, state: 'empty' },
+          { slot: 3, state: 'damaged' },
+        ],
+        confirmAction: async () => true,
+      })
+      .then((r) => say(`title -> ${JSON.stringify(r)}`));
   },
   creation: () => {
     ui.hideHud();

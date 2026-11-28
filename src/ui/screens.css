@@ -2237,3 +2237,74 @@
   cursor: help;
   vertical-align: middle;
 }
+
+/* ---------- Save slots ---------- */
+
+.tf-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: min(860px, 94vw);
+  margin-top: clamp(4px, 2vmin, 18px);
+}
+.tf-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--tf-line, rgba(255, 255, 255, 0.14));
+  border-radius: 8px;
+  background: rgba(10, 8, 14, 0.62);
+  text-align: left;
+}
+.tf-slot--damaged {
+  border-color: rgba(226, 74, 80, 0.55);
+}
+.tf-slot-num {
+  margin: 0;
+  font-size: 0.78em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tf-faint);
+}
+.tf-slot-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 5.5em;
+}
+.tf-slot-hero {
+  font-family: var(--tf-serif);
+  font-size: 1.2em;
+  color: var(--tf-gold);
+  overflow-wrap: anywhere;
+}
+.tf-slot-hero--empty {
+  color: var(--tf-faint);
+  font-style: italic;
+}
+.tf-slot--damaged .tf-slot-hero {
+  color: #f3a2a5;
+}
+.tf-slot-line {
+  color: var(--tf-dim);
+}
+.tf-slot-when {
+  margin-top: 4px;
+  font-size: 0.8em;
+  color: var(--tf-faint);
+}
+.tf-slot-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+@media (max-width: 720px) {
+  .tf-slots {
+    grid-template-columns: 1fr;
+  }
+  .tf-slot-body {
+    min-height: 0;
+  }
+}

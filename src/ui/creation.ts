@@ -80,6 +80,8 @@ export function buildCreation(
   options: CreationOptions,
   done: (build: CharacterBuild) => void,
   tip?: Tooltip,
+  /** When given, Back on the first step (and Esc) leaves creation. */
+  cancel?: () => void,
 ): HTMLElement {
   // ---------------------------------------------------------------------
   // State
@@ -967,7 +969,7 @@ export function buildCreation(
     if (step > 0) {
       step--;
       refresh();
-    }
+    } else cancel?.();
   }
 
   function finish(): void {
@@ -993,7 +995,7 @@ export function buildCreation(
       if (i === step) b.setAttribute('aria-current', 'step');
       else b.removeAttribute('aria-current');
     });
-    back.hidden = step === 0;
+    back.hidden = step === 0 && !cancel;
     quick.hidden = step !== 0;
     next.textContent = step === LAST ? 'Begin' : 'Next';
     next.disabled = !validStep(step);
@@ -1013,7 +1015,7 @@ export function buildCreation(
   }
 
   root.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && step > 0) {
+    if (e.key === 'Escape' && (step > 0 || cancel)) {
       e.preventDefault();
       goBack();
     }

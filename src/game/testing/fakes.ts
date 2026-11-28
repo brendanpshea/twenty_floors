@@ -23,6 +23,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
+import type { SaveSlotView, TitleChoice } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -143,7 +144,10 @@ export class FakeRenderer implements Renderer3D {
 }
 
 export interface FakeUiScript {
-  title?: ('new' | 'continue')[];
+  /** Title picks, in order. A bare 'new' or 'continue' means slot 1. */
+  title?: (TitleChoice | 'new' | 'continue')[];
+  /** Per showCreation call: 'back' leaves to the title. Default: build the hero. */
+  creation?: ('back' | 'ok')[];
   death?: ('retry' | 'quit')[];
   /** Called for every hub model; return the intents to send, in order. */
   hub?: (model: HubModel) => HubIntent[];
@@ -181,16 +185,28 @@ export class FakeUi implements GameUi {
     return this.huds[this.huds.length - 1];
   }
 
-  async showTitle(): Promise<'new' | 'continue'> {
+  /** The slots the title showed, each time. */
+  titleSlots: SaveSlotView[][] = [];
+  async showTitle(opts: { slots: SaveSlotView[]; confirmAction?: (c: TitleChoice) => Promise<boolean> }): Promise<TitleChoice> {
     this.titles++;
-    const next = this.script.title?.shift();
-    if (next) return next;
+    this.titleSlots.push(opts.slots);
+    for (;;) {
+      const next = this.script.title?.shift();
+      if (!next) break;
+      const choice: TitleChoice = typeof next === 'string' ? { action: next, slot: 1 } : next;
+      // Like the real title: new and delete resolve only once confirmed; otherwise the next pick is taken.
+      if (choice.action !== 'continue' && opts.confirmAction && !(await opts.confirmAction(choice))) continue;
+      return choice;
+    }
     this.onIdle();
     return new Promise<never>(() => undefined);
   }
-  async showCreation(_options: CreationOptions): Promise<CharacterBuild> {
+  async showCreation(_options: CreationOptions): Promise<CharacterBuild | null> {
+    this.creations++;
+    if (this.script.creation?.shift() === 'back') return null;
     return this.build();
   }
+  creations = 0;
   setHud(model: HudModel): void {
     this.hudHidden = false;
     this.huds.push(model);
