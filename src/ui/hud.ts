@@ -518,7 +518,7 @@ export class Hud {
     this.sites.setAttribute('role', 'img');
     this.sites.append(createIcon('fire'), this.sitesNum);
     this.tip.attach(this.sites, () => ({
-      title: 'Rest sites',
+      title: 'Campfires',
       sub: `${this.model?.restSitesLeft ?? 0} left on this floor`,
       body: 'A rest site fully restores you, once.',
     }));

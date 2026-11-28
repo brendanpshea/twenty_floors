@@ -31,5 +31,5 @@ export function splitBarActions(actions: readonly HudAction[]): { bar: HudAction
 /** The End Turn tooltip when the action is unused with an enemy adjacent; null otherwise. */
 export function dodgeHintText(dodgeHint: boolean | undefined, more: readonly HudAction[]): string | null {
   if (!dodgeHint || !more.some((a) => a.id === 'dodge' && a.enabled)) return null;
-  return `Action unused — Dodge from ⋯ More (or press ${DODGE_KEY})`;
+  return `Action unused. Dodge: ⋯ More or ${DODGE_KEY}`;
 }
