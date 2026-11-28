@@ -148,9 +148,9 @@ Decided with the owner; the engine work is not built yet.
 
 ## Companions
 
-From level 4 the hero travels with one companion, chosen in the hub before
-floor 4 and swappable at every hub visit. Floors 4 to 20 are tuned for a hero
-plus a companion.
+From level 2 the hero travels with one companion, chosen (and named) in the hub
+before floor 2 and swappable at every hub visit. Floor 1 is the solo floor;
+floors 2 to 20 are tuned for a hero plus a companion.
 
 | Companion | Role | Base (SRD 5.2.1 stat block) | Look |
 |---|---|---|---|

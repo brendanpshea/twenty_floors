@@ -148,7 +148,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['role-healer', 'stance-focus'],
     title: 'Your companion',
-    text: 'From level 4 an ally fights beside you. Choose its stance: Close, Back or Focus.',
+    text: 'From floor 2 an ally of your choice, with a name of your choosing, fights beside you. Choose its stance: Close, Back or Focus.',
   },
   {
     icons: ['up', 'coin'],

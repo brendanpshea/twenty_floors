@@ -4,14 +4,15 @@ import { ROOM_TUNE, polishPairing, tunePairing } from './roomTune';
 
 /**
  * One shard of the fight-based tuner: tunes its share of the pairings and appends one JSON row per pairing to
- * $TEMP/$ROOM_TUNE_OUT (default roomTune.jsonl). ROOM_TUNE_MIN_DEPTH (default 4: the floors with a companion) narrows or widens
- * the run and ROOM_TUNE_SEED0 picks other floors: tuning twice on different floors and averaging the two budgets
+ * $TEMP/$ROOM_TUNE_OUT (default roomTune.jsonl). ROOM_TUNE_MIN_DEPTH (default 2: the floors with a companion) and ROOM_TUNE_MAX_DEPTH
+ * (default 20) narrow the run and ROOM_TUNE_SEED0 picks other floors: tuning twice on different floors and averaging the two budgets
  * steadies the result. Merge the rows into src/rules/encounterTable.ts (budget, bossScale, modelClear).
  */
 export function runTuneShard(shard: number, shards: number, env: Record<string, string | undefined>): void {
-  const minDepth = Number(env['ROOM_TUNE_MIN_DEPTH'] ?? 4);
+  const minDepth = Number(env['ROOM_TUNE_MIN_DEPTH'] ?? 2);
+  const maxDepth = Number(env['ROOM_TUNE_MAX_DEPTH'] ?? 20);
   const mine = allPairings()
-    .filter((p) => p.depth >= minDepth)
+    .filter((p) => p.depth >= minDepth && p.depth <= maxDepth)
     .filter((_, i) => i % shards === shard);
   const file = (env['TEMP'] ?? '.') + '/' + (env['ROOM_TUNE_OUT'] ?? 'roomTune.jsonl');
   for (const p of mine) {

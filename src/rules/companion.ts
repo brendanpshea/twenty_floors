@@ -122,7 +122,7 @@ export function requireCompanion(id: string): CompanionDef {
 }
 
 /**
- * A companion gains a level for every this many levels of the hero. It joins at hero level 4 as level 2 and reaches
+ * A companion gains a level for every this many levels of the hero. It joins at hero level 2 as level 1 and reaches
  * level 10 beside a level 20 hero, so the hero stays the party's strength and the companion its help.
  */
 export const COMPANION_LEVEL_PACE = 2;

@@ -68,7 +68,8 @@ describe('hub visit', () => {
 
 describe('balance bounds (loose: a change that wrecks the game should fail here)', () => {
   it('kit a clears each floor on the first try at a sane rate, and the boss is the dangerous part', () => {
-    const s = simulateRun(heroBuild('a'), seeds(100));
+    // From floor 2 the hero travels with a companion (COMPANION_JOIN_LEVEL), and floors 2-3 are tuned for the pair.
+    const s = simulateRun(heroBuild('a'), seeds(100), { companion: { id: 'blink_dog' } });
     for (const floor of [1, 2, 3]) {
       const rate = firstTry(s, floor);
       expect(rate, `floor ${floor} first-attempt clear rate`).toBeGreaterThan(0.45);
@@ -104,7 +105,7 @@ describe('balance bounds (loose: a change that wrecks the game should fail here)
     for (const kit of ['b', 'c']) {
       // 150 runs: kit c sits near 0.3 on floor 3, and at 60 runs the sampling noise alone
       // (about +/-0.06) can carry it under the bound whenever the floors are reshuffled.
-      const s = simulateRun(heroBuild(kit), seeds(100));
+      const s = simulateRun(heroBuild(kit), seeds(100), { companion: { id: 'blink_dog' } });
       for (const floor of [1, 2, 3]) {
         expect(firstTry(s, floor), `kit ${kit} floor ${floor}`).toBeGreaterThan(0.2);
         expect(firstTry(s, floor), `kit ${kit} floor ${floor}`).toBeLessThan(0.98);

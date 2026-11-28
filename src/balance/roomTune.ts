@@ -90,7 +90,9 @@ function search(f: (x: number) => number, start: number, min: number, max: numbe
 /** The bosses of a theme that suit a floor (see ROOM_TUNE.bossCr); the entry's own boss is always among them. */
 export function bossCandidates(theme: ThemeId, depth: number, current?: string): MonsterDef[] {
   const [lo, hi] = ROOM_TUNE.bossCr;
-  return MONSTERS.filter((m) => m.role === 'boss' && m.themes.includes(theme) && (m.id === current || (m.cr >= depth * lo && m.cr <= depth * hi + 1)));
+  // Floors 2-3: at most CR (depth - 1); a CR 3 boss on floor 3 (the Green Hag) swings between trivial and fatal.
+  const top = depth <= 3 ? depth - 1 : depth * hi + 1;
+  return MONSTERS.filter((m) => m.role === 'boss' && m.themes.includes(theme) && (m.id === current || (m.cr >= depth * lo && m.cr <= top)));
 }
 
 /** Tune one pairing in place (ENCOUNTER_TUNING.themeTuning holds the result) and report it. */

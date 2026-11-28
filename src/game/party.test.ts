@@ -52,16 +52,14 @@ async function startFight(s: FloorSession, h: Harness, dist = 1): Promise<string
 }
 
 describe('the hub and the companion', () => {
-  it('offers the companion pick when the hero is about to be level 4, required until chosen', () => {
+  it('offers the companion pick when the hero is about to be level 2, required until chosen', () => {
     const h = makeHarness();
-    const hub = new HubFlow(quickCharacter(3), 3, h.audio, 1);
+    const hub = new HubFlow(quickCharacter(1), 1, h.audio, 1);
     const m = hub.model();
-    expect(m.levelUp?.toLevel).toBe(4);
+    expect(m.levelUp?.toLevel).toBe(2);
     expect(m.companions?.options.map((o) => o.id).sort()).toEqual([...COMPANION_IDS].sort());
     expect(m.companions?.required).toBe(true);
     expect(m.companions?.chosenId).toBeNull();
-    // Earlier visits do not offer one.
-    expect(new HubFlow(quickCharacter(1), 1, h.audio, 1).model().companions).toBeUndefined();
     const after = hub.handle({ type: 'chooseCompanion', id: 'blink_dog' });
     expect(after.companions?.chosenId).toBe('blink_dog');
     expect(after.companions?.required).toBe(false);

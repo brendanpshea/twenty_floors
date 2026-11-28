@@ -116,7 +116,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   maxBossMinions: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4],
   minMonstersPerRoom: [1.8, 2.1, 2.3, 3, 3, 3, 3.5],
   topUpLimit: 1.8,
-  bossMinionChance: [0.25, 0.5, 0.2, 0.4, 0.6, 1],
+  bossMinionChance: [0.25, 0.8, 0.8, 0.4, 0.6, 1],
   /** Selection weight by role. */
   roleWeight: { minion: 1, standard: 1, elite: 0.5, boss: 0 },
   minCrPerDepth: 0.25,

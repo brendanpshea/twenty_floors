@@ -151,7 +151,7 @@ function emptyStats(depth: number): FloorStats {
 }
 
 export interface RunOptions extends Partial<Omit<FloorOptions, 'runSeed' | 'depth' | 'attempt' | 'companion'>> {
-  /** The travelling companion: who and how it behaves. It joins when the hero reaches COMPANION_JOIN_LEVEL (floor 4). */
+  /** The travelling companion: who and how it behaves. It joins when the hero reaches COMPANION_JOIN_LEVEL (floor 2). */
   companion?: { id: string; stance?: CompanionStance };
   /** 'schedule': the design gear schedule (scheduleGear); 'shop' (default): only what the economy buys. */
   gear?: 'shop' | 'schedule';

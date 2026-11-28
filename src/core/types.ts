@@ -1092,7 +1092,7 @@ export interface CompanionState {
 }
 
 /** Hero level at which a companion first joins (chosen in the hub before that floor). */
-export const COMPANION_JOIN_LEVEL = 4;
+export const COMPANION_JOIN_LEVEL = 2;
 
 /** Short rests allowed between long rests. */
 export const SHORT_RESTS_PER_LONG_REST = 2;

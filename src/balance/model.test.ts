@@ -30,12 +30,13 @@ describe('the quick party model', () => {
   });
 
   it('agrees roughly with the real simulation where both exist, and an ally helps', () => {
-    // The real engine's scripted solo hero clears floors 1 to 3 about 90%, 75% and 70% of the time.
-    // The model is cruder (too hard on floor 1, too easy on floor 3), so the bounds are loose.
+    // Floor 1 is the solo floor; from floor 2 the hero has a companion and the floors are tuned for the pair.
+    // The model is cruder than the real engine, so the bounds are loose.
     for (const depth of [1, 2, 3]) {
       const solo = modelDepth(depth, seeds(150));
-      expect(solo.clearRate, `floor ${depth} solo`).toBeGreaterThan(0.45);
+      if (depth === 1) expect(solo.clearRate, `floor ${depth} solo`).toBeGreaterThan(0.45);
       const duo = modelDepth(depth, seeds(150), { allyLevelGap: 2 });
+      if (depth > 1) expect(duo.clearRate, `floor ${depth} with an ally`).toBeGreaterThan(0.45);
       expect(duo.clearRate, `floor ${depth} with an ally`).toBeGreaterThanOrEqual(solo.clearRate);
     }
   }, 60_000);

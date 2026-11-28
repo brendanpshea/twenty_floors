@@ -35,14 +35,14 @@ describe('companions in the balance harness', () => {
     expect(computeAc(at(20))).toBeGreaterThan(computeAc(at(1)));
   });
 
-  it('each companion in each stance travels floors 4 to 5 for a couple of seeded runs', () => {
+  it('each companion in each stance travels floors 1 to 5 for a couple of seeded runs', () => {
     for (const id of IDS) {
       for (const stance of ['close', 'back', 'focus'] as CompanionStance[]) {
         const s = simulateRun(heroBuild('a', 'human', 'defense'), [1001, 1002], { floors: 5, companion: { id, stance }, gear: 'schedule', keepGoing: true });
         expect(s.floors).toHaveLength(5);
         for (const f of s.floors) expect(f.runs).toBe(2);
-        // Floors 1 to 3 have no companion.
-        expect(s.floors.slice(0, 3).every((f) => f.companionDowns === 0)).toBe(true);
+        // Floor 1 has no companion.
+        expect(s.floors[0]?.companionDowns).toBe(0);
       }
     }
   }, 300_000);

@@ -22,7 +22,7 @@ describe('theme tuning table', () => {
   it('a tuned pairing replaces the per-depth budget and boss', () => {
     const e = ENCOUNTER_TUNING.themeTuning.hold?.[9];
     expect(levelBudgetAt(9, 'hold')).toBe(e?.budget);
-    expect(levelBudgetAt(2, 'crypt')).toBe(ENCOUNTER_TUNING.budgetByLevel[1]);
+    expect(levelBudgetAt(1, 'warrens')).toBe(ENCOUNTER_TUNING.budgetByLevel[0]);
   });
 
   it('randomized runs never repeat a theme, keep it at most two floors, and end in the lair', () => {
