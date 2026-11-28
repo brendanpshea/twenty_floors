@@ -2,7 +2,7 @@ import type { CompanionState, PlayerCharacter, RestPreview } from '../core/types
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import { finalAbilities } from './character';
 import { getClass } from './classes';
-import { companionAbilities, companionLevel, companionMaxHp, companionResources, companionRole, getCompanion } from './companion';
+import { companionAbilities, companionLevel, companionMaxHp, companionResources, companionRole, getCompanion, sanitizeCompanionName } from './companion';
 import { abilityMod, isHiddenResource } from './util';
 
 /**
@@ -60,6 +60,8 @@ export function previewRest(
 
   // Companion.
   const def = companion ? getCompanion(companion.state.id) : undefined;
+  const given = sanitizeCompanionName(companion?.state.name);
+  const who = given ?? `Your ${def?.name ?? 'companion'}`;
   let companionHeal = 0;
   let companionFrac = 0;
   let companionExtras = false;
@@ -101,7 +103,7 @@ export function previewRest(
     const rounded = Math.round(healed);
     if (rounded > 0) gains.push(`Recover about ${rounded} HP (${plural(spent, 'Hit Die', 'Hit Dice')})`);
     gains.push(...restored);
-    if (def && companion && Math.round(companionHeal) > 0) gains.push(`Your ${def.name} recovers about ${Math.round(companionHeal)} HP`);
+    if (def && companion && Math.round(companionHeal) > 0) gains.push(`${who} recovers about ${Math.round(companionHeal)} HP`);
     if (ctx.shortRestsLeft <= 0) costs.push('No short rests left before your next long rest');
     else {
       const after = ctx.shortRestsLeft - 1;
@@ -117,8 +119,8 @@ export function previewRest(
   if (diceBack > 0) gains.push(`Regain ${plural(diceBack, 'Hit Die', 'Hit Dice')}`);
   gains.push(...restored);
   if (def && companion) {
-    if (Math.round(companionHeal) > 0) gains.push(`Your ${def.name} recovers ${Math.round(companionHeal)} HP`);
-    if (companionExtras) gains.push(`Your ${def.name}'s abilities are restored`);
+    if (Math.round(companionHeal) > 0) gains.push(`${who} recovers ${Math.round(companionHeal)} HP`);
+    if (companionExtras) gains.push(`${who}'s abilities are restored`);
   }
   if (ctx.shortRestsLeft < SHORT_RESTS_PER_LONG_REST) gains.push(`Short rests back to ${SHORT_RESTS_PER_LONG_REST}`);
   costs.push('This site cannot be used again');

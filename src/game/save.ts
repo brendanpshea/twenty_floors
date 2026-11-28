@@ -1,5 +1,5 @@
 import type { CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, SaveGame } from '../core/types';
-import { getCompanion, migrateEquipment } from '../rules';
+import { getCompanion, migrateEquipment, sanitizeCompanionName } from '../rules';
 import { QUALITY_KEY, SAVE_KEY } from './deps';
 import type { RunState, StorageLike } from './deps';
 
@@ -35,6 +35,10 @@ function validCompanion(c: unknown): CompanionState | undefined {
   const stance = c['stance'];
   if (!finite(c['hp']) || !isRecord(c['resources'])) return undefined;
   if (stance !== 'close' && stance !== 'back' && stance !== 'focus') return undefined;
+  // A given name is optional (older saves have none); a damaged one is dropped, the companion kept.
+  const name = sanitizeCompanionName(c['name']);
+  if (name) c['name'] = name;
+  else delete c['name'];
   return c as unknown as CompanionState;
 }
 

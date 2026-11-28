@@ -535,7 +535,8 @@ export class Hud {
     this.compResList.sync(c.resources);
     this.compResEl.hidden = c.resources.length === 0;
     this.compDowned.hidden = !c.downed;
-    setAttr(this.compRow, 'aria-label', `${c.name}, ${ROLE_LABEL[c.role]}, level ${c.level}`);
+    setAttr(this.compRow, 'aria-label', `${c.species ? `${c.name} (${c.species})` : c.name}, ${ROLE_LABEL[c.role]}, level ${c.level}`);
+    setAttr(this.compName, 'title', c.species ? `${c.name} (${c.species})` : null);
     for (const [id, b] of this.stanceBtns) {
       const on = id === c.stance;
       b.classList.toggle('is-active', on);

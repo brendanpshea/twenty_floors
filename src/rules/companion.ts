@@ -13,7 +13,7 @@ import type {
   PlayerCharacter,
   ResourcePool,
 } from '../core/types';
-import { CELL_FEET } from '../core/types';
+import { CELL_FEET, COMPANION_NAME_MAX } from '../core/types';
 import { COMPANIONS } from '../data/companions';
 import { aggressiveAction, standardActions } from './actions';
 import { casterFor, getSpell, spellPoolKey, spellToAction, type Caster } from './spells';
@@ -212,6 +212,23 @@ export function companionResources(def: CompanionDef, level: number): Record<str
   return out;
 }
 
+/**
+ * A player-typed companion name made safe: control characters and angle brackets removed, whitespace collapsed,
+ * trimmed, at most COMPANION_NAME_MAX characters. Undefined when nothing is left (it goes by its species name).
+ */
+export function sanitizeCompanionName(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  // eslint-disable-next-line no-control-regex
+  const cleaned = raw.replace(/[\u0000-\u001f\u007f-\u009f<>]/g, ' ').replace(/\s+/g, ' ').trim();
+  const cut = [...cleaned].slice(0, COMPANION_NAME_MAX).join('').trim();
+  return cut.length > 0 ? cut : undefined;
+}
+
+/** What the companion is called: its given name, else its species name. */
+export function companionDisplayName(def: CompanionDef, state?: CompanionState): string {
+  return sanitizeCompanionName(state?.name) ?? def.name;
+}
+
 /** HP and pools of a freshly met (or fully rested) companion at a hero level. */
 export function newCompanionState(id: string, heroLevel: number = 4): CompanionState {
   const def = requireCompanion(id);
@@ -319,7 +336,7 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
   return {
     id: 'companion',
     defId: def.id,
-    name: def.name,
+    name: companionDisplayName(def, state),
     faction: 'ally',
     pos: { x: pos.x, y: pos.y },
     size: def.base.size,
