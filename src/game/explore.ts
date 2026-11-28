@@ -19,6 +19,7 @@ import {
   useConsumable,
   syncFromCreature,
   takeShortRest,
+  perksOf,
 } from '../rules';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
@@ -433,6 +434,8 @@ export class Explore {
       rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit),
     };
     if (boss) req.boss = true;
+    const { lock } = perksOf(state.pc);
+    if (lock.timeMult > 1 || lock.extraAttempts > 0) req.lock = lock;
     // The first lock: a word about what it is (guided help only).
     this.ctx.hint({ id: 'chestLock', kind: 'concept', text: 'Chests are locked. Solve the lock quickly for the best loot, or force it for a little.', anchor: 'center' });
     this.puzzleOpen = true;

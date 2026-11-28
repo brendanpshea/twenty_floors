@@ -14,6 +14,9 @@ import {
   unattuneItem,
   bestPotion,
   buyItem,
+  shopPrice,
+  perksOf,
+  haggleTooltip,
   canAttune,
   canEquip,
   compareItem,
@@ -97,7 +100,9 @@ export class HubFlow {
         ac: computeAc(pc),
       },
       shop: shopStock(this.nextDepth, pc).map((item) => {
-        const entry: HubShopEntry = { item, price: item.cost, affordable: pc.gold >= item.cost };
+        const price = shopPrice(pc, item);
+        const entry: HubShopEntry = { item, price, affordable: pc.gold >= price };
+        if (price !== item.cost) entry.listPrice = item.cost;
         // Weapons, armor and shields come with a comparison against what the hero has on, for this hero's real build.
         if (item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'shield') {
           try {
@@ -111,6 +116,8 @@ export class HubFlow {
         return entry;
       }),
     };
+    const haggle = perksOf(pc).haggle;
+    model.haggle = { percent: haggle.percent, tooltip: haggleTooltip(haggle) };
     model.itemNotes = hubItemNotes(pc);
     model.attunement = hubAttunement(pc);
     model.quickSlots = hubQuickSlots(pc);

@@ -16,24 +16,41 @@ import type { Grade, PuzzleInstance, PuzzleResult, RawResult } from './types';
 export const GRADE_TIME = { gold: 2, silver: 4 };
 
 export function gradeResult(inst: PuzzleInstance, raw: RawResult): PuzzleResult {
-  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, PACE) };
+  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, true) };
 }
 
 /** The pace the player-skill model measures against: par for gold, twice par for silver (unchanged by GRADE_TIME). */
 const PACE = { gold: 1, silver: 2 };
 
-function gradeFor(inst: PuzzleInstance, raw: RawResult, time: { gold: number; silver: number } = GRADE_TIME): Grade {
+/**
+ * Give a lock the hero's Intelligence bonus (src/rules/perks.ts lockBonus): the gold and silver windows stretch by
+ * `timeMult`, gold and silver tolerate `extraAttempts` more mistakes, and a lock with a hard limit on tries (tumblers)
+ * allows that many more. Same instance otherwise (same solution, same par), so the skill model is unaffected.
+ */
+export function withLockBonus(inst: PuzzleInstance, bonus: { timeMult: number; extraAttempts: number }): PuzzleInstance {
+  if (bonus.timeMult <= 1 && bonus.extraAttempts <= 0) return inst;
+  const next = { ...inst, lockBonus: { timeMult: Math.max(1, bonus.timeMult), extraAttempts: Math.max(0, bonus.extraAttempts) } } as PuzzleInstance;
+  if (next.kind === 'tumblers') next.data = { ...next.data, maxGuesses: next.data.maxGuesses + next.lockBonus!.extraAttempts };
+  return next;
+}
+
+function gradeFor(inst: PuzzleInstance, raw: RawResult, pace = false): Grade {
   if (raw.outcome !== 'solved') return 'none';
+  const base = pace ? PACE : GRADE_TIME;
+  const mult = pace ? 1 : (inst.lockBonus?.timeMult ?? 1);
+  const time = { gold: base.gold * mult, silver: base.silver * mult };
+  const extra = pace ? 0 : (inst.lockBonus?.extraAttempts ?? 0);
+
   const parMoves = inst.parMoves;
   const goldMoves = parMoves === undefined || raw.moves <= parMoves;
   const silverMoves = parMoves === undefined || raw.moves <= Math.ceil(parMoves * 1.5);
-  if (raw.seconds <= inst.parSeconds * time.gold && raw.mistakes <= inst.mistakeAllowance && raw.hintsUsed === 0 && goldMoves) {
+  if (raw.seconds <= inst.parSeconds * time.gold && raw.mistakes <= inst.mistakeAllowance + extra && raw.hintsUsed === 0 && goldMoves) {
     return 'gold';
   }
   if (
     raw.seconds <= inst.parSeconds * time.silver &&
     raw.hintsUsed <= 1 &&
-    raw.mistakes <= inst.mistakeAllowance + 2 &&
+    raw.mistakes <= inst.mistakeAllowance + extra + 2 &&
     silverMoves
   ) {
     return 'silver';
@@ -51,5 +68,6 @@ export function prospectiveGrade(
 
 /** Seconds at which the prospective grade drops (see GRADE_TIME). */
 export function timeThresholds(inst: PuzzleInstance): { gold: number; silver: number } {
-  return { gold: inst.parSeconds * GRADE_TIME.gold, silver: inst.parSeconds * GRADE_TIME.silver };
+  const mult = inst.lockBonus?.timeMult ?? 1;
+  return { gold: inst.parSeconds * GRADE_TIME.gold * mult, silver: inst.parSeconds * GRADE_TIME.silver * mult };
 }

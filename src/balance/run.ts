@@ -3,6 +3,7 @@ import {
   applyLevelUp,
   bestPotion,
   buyItem,
+  shopPrice,
   canEquip,
   compareItem,
   companionLongRest,
@@ -80,19 +81,19 @@ export function shop(pc: PlayerCharacter, nextDepth: number, potionsOnly = false
   const potions = (): number => cur.inventory.filter((x) => getItem(x.itemId)?.consumable).reduce((n, x) => n + x.quantity, 0);
   const rank: Record<string, number> = { armor: 0, weapon: 1, shield: 2 };
   for (let guard = 0; guard < 40 && !potionsOnly; guard++) {
-    if (potion && potions() < 2 && cur.gold >= potion.cost) {
+    if (potion && potions() < 2 && cur.gold >= shopPrice(cur, potion)) {
       cur = buyItem(cur, potion.id);
       continue;
     }
-    const reserve = potion ? Math.max(0, 2 - potions()) * potion.cost : 0;
+    const reserve = potion ? Math.max(0, 2 - potions()) * shopPrice(cur, potion) : 0;
     const options = shopStock(nextDepth, cur)
-      .filter((i) => i.kind !== 'consumable' && i.cost <= cur.gold - reserve && compareItem(cur, i.id)?.verdict === 'upgrade')
-      .sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9) || b.cost - a.cost);
+      .filter((i) => i.kind !== 'consumable' && shopPrice(cur, i) <= cur.gold - reserve && compareItem(cur, i.id)?.verdict === 'upgrade')
+      .sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9) || shopPrice(cur, b) - shopPrice(cur, a));
     const pick = options[0];
     if (!pick || !canEquip(buyItem(cur, pick.id), pick.id).ok) break;
     cur = equipItem(buyItem(cur, pick.id), pick.id);
   }
-  while (potion && cur.gold >= potion.cost && potions() < (potionsOnly ? MAX_POTIONS : 4)) cur = buyItem(cur, potion.id);
+  while (potion && cur.gold >= shopPrice(cur, potion) && potions() < (potionsOnly ? MAX_POTIONS : 4)) cur = buyItem(cur, potion.id);
   return cur;
 }
 

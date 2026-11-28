@@ -1594,7 +1594,10 @@ export interface ItemComparison {
 
 export interface HubShopEntry {
   item: ItemDef;
+  /** What this hero pays (the list price less Haggling). */
   price: number;
+  /** The undiscounted price, when Haggling lowered it. */
+  listPrice?: number;
   affordable: boolean;
   /** Present for weapons, armor and shields. */
   compare?: ItemComparison;
@@ -1639,6 +1642,8 @@ export interface HubModel {
   /** Present when the character has a level to take. */
   levelUp?: LevelUpPreview;
   shop: HubShopEntry[];
+  /** The hero's Haggling discount in percent (0 to 25) and the formula for its tooltip. */
+  haggle?: { percent: number; tooltip: string };
   /**
    * Present once the hero is about to reach COMPANION_JOIN_LEVEL or beyond.
    * The player picks one companion, and may swap at every hub visit.
@@ -1833,6 +1838,8 @@ export interface PuzzleRequest {
   rewards: { gold: string; silver: string; bronze: string; skip: string };
   /** A boss chest: the view may dress it up. */
   boss?: boolean;
+  /** The hero's Intelligence bonus on the lock (more time, more tries). Omitted when there is none. */
+  lock?: { intMod: number; timeMult: number; extraAttempts: number };
 }
 
 export type MenuResult =

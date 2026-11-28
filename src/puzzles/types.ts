@@ -41,6 +41,11 @@ interface InstanceBase {
   parMoves?: number;
   /** Mistakes tolerated for gold. */
   mistakeAllowance: number;
+  /**
+   * The hero's Intelligence bonus (withLockBonus in grading.ts): more time in the gold and silver windows and more
+   * tolerated mistakes. Grading only; the player-skill model's pace grade ignores it.
+   */
+  lockBonus?: { timeMult: number; extraAttempts: number };
 }
 
 export interface RunesData {

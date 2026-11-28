@@ -17,6 +17,8 @@ export {
   enterFloor,
   shopStock,
   buyItem,
+  shopPrice,
+  perksOf,
   equipItem,
   canEquip,
   attuneItem,
@@ -122,3 +124,5 @@ export { LOOT_FIT, lootFit, lootFitFor } from './lootFit';
 export { equipOffer, type EquipOffer } from './equipOffer';
 export { scheduledCollar, withScheduledCollar } from './gearSchedule';
 export { COLLAR_DAMAGE_TYPES, COLLAR_RARITY, collarId, parseCollarId } from '../data/magicItems';
+
+export * from './perks';

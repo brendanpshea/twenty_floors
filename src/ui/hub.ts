@@ -398,6 +398,13 @@ export function buildHub(
 
   function shopSection(): HTMLElement {
     const s = section('Shop');
+    if (model.haggle && model.haggle.percent > 0) {
+      const chip = h('span', 'tf-chip tf-haggle', `Haggling: ${model.haggle.percent}% off`);
+      chip.title = model.haggle.tooltip;
+      chip.tabIndex = 0;
+      chip.setAttribute('aria-label', `Haggling: ${model.haggle.percent}% off. ${model.haggle.tooltip}`);
+      s.el.querySelector('.tf-panel-title')?.append(' ', chip);
+    }
     if (model.shop.length === 0) s.body.append(h('p', 'tf-hint', 'The merchant has nothing for sale.'));
     const sorted = model.shop.map((e, i) => ({ e, i, r: shopRank(e) })).sort((a, b) => a.r - b.r || a.i - b.i);
     const hiddenCount = sorted.filter((x) => x.r >= 5).length;
@@ -419,6 +426,7 @@ export function buildHub(
       buy.dataset['key'] = `buy-${e.item.id}`;
       buy.setAttribute('aria-label', `Buy ${e.item.name} for ${e.price} gold`);
       buy.append(createIcon('coin', 'tf-icon tf-buy-icon'), h('span', undefined, String(e.price)));
+      if (e.listPrice !== undefined) buy.title = `List price ${e.listPrice} gold, less Haggling`;
       buy.disabled = !e.affordable;
       if (!e.affordable) buy.title = 'Not enough gold';
       buy.addEventListener('click', () => intent({ type: 'buy', itemId: e.item.id }));

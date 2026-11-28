@@ -38,6 +38,7 @@ import { CLASSES, classInfo, getClass, masteryKey, type ClassDef } from './class
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
 import { describePassive } from './describe';
+import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { scheduledGear } from './gearSchedule';
 import { PASSIVE_FLAGS, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
 import { SPECIES, getSpecies, speciesFlagPools, type SpeciesDef } from './species';
@@ -1200,12 +1201,23 @@ export function shopStock(depth: number, pc?: PlayerCharacter): ItemDef[] {
   return kept.sort((x, y) => x.cost - y.cost || x.name.localeCompare(y.name));
 }
 
+/** The hero's Int and Cha rewards (lock time, haggling, Intimidation DC), from the effective abilities. */
+export function perksOf(pc: PlayerCharacter): HeroPerks {
+  return heroPerks(pc, effectiveAbilities(pc));
+}
+
+/** What this hero pays for an item in the shop: the list price less the Haggling discount (src/rules/perks.ts). */
+export function shopPrice(pc: PlayerCharacter, item: ItemDef): number {
+  return discountedPrice(item.cost, perksOf(pc).haggle.discount);
+}
+
 export function buyItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
   const item = requireItem(itemId);
   if (item.cost <= 0) throw new Error(`${item.name} is not for sale`);
-  if (pc.gold < item.cost) throw new Error(`Not enough gold for ${item.name}`);
+  const price = shopPrice(pc, item);
+  if (pc.gold < price) throw new Error(`Not enough gold for ${item.name}`);
   const next = clone(pc);
-  next.gold = Math.round((next.gold - item.cost) * 100) / 100;
+  next.gold = Math.round((next.gold - price) * 100) / 100;
   addToStack(next.inventory, itemId, 1);
   return next;
 }

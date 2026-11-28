@@ -4,7 +4,7 @@ import { MONSTERS } from '../data/monsters';
 import { chooseCommand, damageAgainst, runAiTurn, runTurnWith } from './ai';
 import { spellCommand } from './spellPolicy';
 import { averageDice, maxDice } from './dice';
-import { toCreature } from './character';
+import { toCreature, perksOf } from './character';
 import { attacksLeft, createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { flagPool, hasFlag, isAlive } from './util';
@@ -184,7 +184,7 @@ export function simulateOne(pc: PlayerCharacter, monsterDefs: MonsterDef[], seed
     const row = midY + (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2);
     return instantiateMonster(d, `m_${i}`, { x: Math.min(nav.width - 2, 2 + dist), y: row });
   });
-  const combat = createCombat([hero, ...foes], nav, rng);
+  const combat = createCombat([hero, ...foes], nav, rng, { intimidationDc: perksOf(pc).intimidationDc });
   const events: GameEvent[] = [...combat.begin()];
   let timedOut = false;
   while (!combat.isOver) {
