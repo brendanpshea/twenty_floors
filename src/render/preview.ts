@@ -312,6 +312,14 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'beam-cold': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'cold' }),
     'beam-lightning': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'lightning' }),
     'beam-radiant': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'radiant' }),
+    smite: () => renderer.playEffect({ kind: 'smite', from: 'hero', on: T }),
+    'smite-crit': () => renderer.playEffect({ kind: 'smite', from: 'hero', on: T, big: true }),
+    tether: () => renderer.playEffect({ kind: 'tether', from: 'hero', to: T }),
+    // Hunter's Mark: the rune goes up over the target (and stays) with the tether from the hunter.
+    'mark-on': () => {
+      renderer.setEntityState(T, { marked: true });
+      return renderer.playEffect({ kind: 'tether', from: 'hero', to: T });
+    },
     'cone-fire': area('fire', 'cone', 'hero'),
     'cone-cold': area('cold', 'cone', 'hero'),
     'line-lightning': area('lightning', 'line', 'hero'),

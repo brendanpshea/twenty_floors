@@ -1,10 +1,10 @@
 import { Rng, floorSeed } from '../core/rng';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
-import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, UiIntent } from '../core/types';
+import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, RiderPolicy, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
-import { buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature } from '../rules';
+import { buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
 import { Explore } from './explore';
@@ -486,6 +486,12 @@ export class FloorSession {
       case 'setStance':
         this.setStance(intent.stance);
         break;
+      case 'setRiderPolicy':
+        this.setRiderPolicy(intent.riderId, intent.policy);
+        break;
+      case 'recallCompanion':
+        if (state.mode === 'explore') this.safe(this.explore.recall());
+        break;
       case 'selectCreature': {
         const c = creatureById(state, intent.creatureId);
         if (!c) break;
@@ -508,6 +514,20 @@ export class FloorSession {
       this.run.companion = { ...this.run.companion, stance };
       writeSave(this.deps.storage, { ...this.run, pc: this.entryCharacter });
     }
+    this.pushHud();
+  }
+
+  /** Change a rider's policy (Smite: Smart...), now, in the fight in progress and in the save. */
+  setRiderPolicy(riderId: string, policy: RiderPolicy): void {
+    const { state } = this;
+    const rider = state.player.riders?.find((r) => r.def.id === riderId);
+    if (!rider || rider.policy === policy) return;
+    rider.policy = policy;
+    state.pc = withRiderPolicy(state.pc, riderId, policy);
+    this.entryCharacter = withRiderPolicy(this.entryCharacter, riderId, policy);
+    this.run.pc = withRiderPolicy(this.run.pc, riderId, policy);
+    this.deps.audio.play('uiClick');
+    writeSave(this.deps.storage, { ...this.run, pc: this.entryCharacter });
     this.pushHud();
   }
 

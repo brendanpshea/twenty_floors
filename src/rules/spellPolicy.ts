@@ -180,7 +180,7 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
   for (const a of spells) {
     if (!usable(a) || a.cost !== 'action') continue;
     const id = a.id.slice('spell_'.length);
-    const lvl1 = a.uses !== undefined;
+    const lvl1 = a.uses !== undefined || a.slot !== undefined;
     const fx = a.effects ?? [];
     if (a.targeting.kind === 'creature' && !a.targeting.friendly && (a.attack || a.save || fx.includes('magicMissile'))) {
       const targets = combat.validTargets(a.id).map((x) => combat.creature(x) as Creature);

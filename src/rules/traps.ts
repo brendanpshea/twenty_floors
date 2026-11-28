@@ -5,8 +5,8 @@ import { effectiveAbilities } from './character';
 import { autoFailsSave, saveMode } from './conditions';
 import type { RollMode } from './conditions';
 import { averageDice, rollDice } from './dice';
-import { heroSkills } from './stealth';
-import { abilityMod, proficiencyForLevel } from './util';
+import { skillProficiency } from './expertise';
+import { abilityMod } from './util';
 
 /**
  * Trap rules (data in src/data/traps.ts). A trap is a plain object that lives on the floor: hidden until the hero's passive
@@ -151,9 +151,9 @@ export interface DisarmResult {
   outcome: 'success' | 'fail' | 'trigger';
 }
 
-/** The hero's Dexterity (Sleight of Hand) bonus: Dex modifier, plus proficiency when trained. */
+/** The hero's Dexterity (Sleight of Hand) bonus: Dex modifier, plus proficiency when trained (double with expertise). */
 export function disarmBonus(pc: PlayerCharacter): number {
-  return abilityMod(effectiveAbilities(pc).dex) + (heroSkills(pc).has('sleightOfHand') ? proficiencyForLevel(pc.level) : 0);
+  return abilityMod(effectiveAbilities(pc).dex) + skillProficiency(pc, 'sleightOfHand');
 }
 
 /** One disarm attempt (house rule, see src/data/traps.ts): Sleight of Hand against the trap's DC. Mutates nothing. */

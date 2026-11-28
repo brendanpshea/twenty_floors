@@ -44,7 +44,7 @@ export interface EffectsHost {
   shake(amount: number): void;
 }
 
-const ELEMENTS: EffectElement[] = ['physical', 'fire', 'cold', 'lightning', 'force', 'acid', 'radiant', 'necrotic', 'poison', 'thunder', 'psychic', 'heal', 'holy', 'arcane'];
+const ELEMENTS: EffectElement[] = ['physical', 'fire', 'cold', 'lightning', 'force', 'acid', 'radiant', 'necrotic', 'poison', 'thunder', 'psychic', 'heal', 'holy', 'arcane', 'hunt'];
 // r, g, b per element (additive, so bright and saturated).
 const PAL = new Float32Array([
   1.0, 0.92, 0.75, // physical
@@ -61,6 +61,7 @@ const PAL = new Float32Array([
   0.5, 1.0, 0.6, // heal
   1.0, 0.95, 0.6, // holy
   0.6, 0.4, 1.0, // arcane
+  0.62, 1.0, 0.25, // hunt (Hunter's Mark: green-gold)
 ]);
 // Saturated, darker body colours for the normal-blended pass (additive light cannot show colour on a pale floor).
 const SOLID = new Float32Array([
@@ -78,6 +79,7 @@ const SOLID = new Float32Array([
   0.2, 0.7, 0.35, // heal
   0.9, 0.68, 0.18, // holy
   0.4, 0.25, 0.8, // arcane
+  0.5, 0.72, 0.1, // hunt
 ]);
 const EL_INDEX: Record<string, number> = {};
 ELEMENTS.forEach((e, i) => (EL_INDEX[e] = i));
@@ -88,6 +90,8 @@ const K_BEAM = 2;
 const K_AREA = 3;
 const K_AURA = 4;
 const K_IMPACT = 5;
+const K_SMITE = 6;
+const K_TETHER = 7;
 
 const SHAPES = ['arrow', 'bolt', 'javelin', 'rock', 'dart', 'orb'];
 const AURAS = ['heal', 'shield', 'bless', 'buff', 'debuff', 'teleport'];
@@ -294,6 +298,7 @@ const _z = new Vector3(0, 0, 1);
 const _d = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
+const _c = new Vector3();
 
 /** Cheap deterministic noise in [0,1), no allocation. */
 function hash(a: number, b: number): number {
@@ -481,6 +486,12 @@ export class Effects {
           break;
         case K_AURA:
           this.updateAura(s, sdt);
+          break;
+        case K_SMITE:
+          this.updateSmite(s, sdt);
+          break;
+        case K_TETHER:
+          this.updateTether(s);
           break;
         default:
           break;
@@ -691,6 +702,33 @@ export class Effects {
         this.glows.emit(cx, _a.y, cz, 0, 0, 0, 0.14, c[0]! * 0.45, c[1]! * 0.45, c[2]! * 0.45);
         if (strength >= 0.4 && !this.reduced && this.caps.secondary) this.host.shake(0.05 + 0.3 * strength * strength);
         void this.host.impact(fx.on, fromX, fromZ, strength).then(resolve);
+        return true;
+      }
+      case 'smite': {
+        // Divine Smite: arm point (the weapon hand, a little forward) and the target's body.
+        if (this.host.hidden(fx.from) && this.host.hidden(fx.on)) return false;
+        if (!this.host.point(fx.on, 0.6, _b)) return false;
+        if (!this.host.point(fx.from, 0.62, _a)) _a.copy(_b);
+        const s = this.alloc(K_SMITE, fx.big ? 0.95 : 0.75, resolve);
+        if (!s) return false;
+        s.sx = _a.x; s.sy = _a.y; s.sz = _a.z;
+        s.ex = _b.x; s.ey = _b.y; s.ez = _b.z;
+        this.host.point(fx.on, 0, _c);
+        s.maxd = _c.y; // ground under the target
+        s.hit = fx.big === true;
+        s.el = EL_INDEX.radiant!;
+        if (this.caps.secondary) for (let i = 0; i < POOL_RING; i++) if (!this.ringUsed[i]) { s.ring = i; this.ringUsed[i] = 1; break; }
+        return true;
+      }
+      case 'tether': {
+        if (this.host.hidden(fx.from) || this.host.hidden(fx.to)) return false;
+        if (!this.host.point(fx.from, 0.6, _a) || !this.host.point(fx.to, 0.62, _b)) return false;
+        const s = this.alloc(K_TETHER, 0.5, resolve);
+        if (!s) return false;
+        s.sx = _a.x; s.sy = _a.y; s.sz = _a.z;
+        s.ex = _b.x; s.ey = _b.y; s.ez = _b.z;
+        s.el = EL_INDEX.hunt!;
+        s.hit = true;
         return true;
       }
       default:
@@ -1078,6 +1116,137 @@ export class Effects {
       mat.opacity = 0.35 * (1 - u) * gain;
     }
     if (t >= s.waveDur && s.resolve) this.fire(s);
+  }
+
+  // ---- smite -------------------------------------------------------------
+
+  /**
+   * Divine Smite: a golden streak along the arm, then at the target a radiant burst, a light pulse, tall rays, a ring of motes
+   * and a ground ring. The burst lands at 0.16 s (the effect resolves then); the rest is the afterglow.
+   */
+  private updateSmite(s: Slot, dt: number): void {
+    void dt;
+    const t = s.t;
+    const big = s.hit;
+    const gain = this.reduced ? 0.6 : 1;
+    const c = PAL.subarray(s.el * 3, s.el * 3 + 3);
+    const dens = this.caps.density;
+    const dx = s.ex - s.sx;
+    const dz = s.ez - s.sz;
+    const len = Math.hypot(dx, dz) || 1;
+    const ux = dx / len;
+    const uz = dz / len;
+    // 1) the weapon arm: a bright streak that lifts, then cuts down toward the target.
+    if (t < 0.2) {
+      const k = (t < 0.07 ? t / 0.07 : Math.max(0, 1 - (t - 0.07) / 0.13)) * gain;
+      const reach = Math.min(1.3, len * 0.8);
+      const ax = s.sx;
+      const ay = s.sy;
+      const az = s.sz;
+      const mx = ax + ux * reach * 0.5;
+      const my = ay + 0.55 * (1 - t / 0.2);
+      const mz = az + uz * reach * 0.5;
+      const bx = ax + ux * reach;
+      const by = ay + 0.1;
+      const bz = az + uz * reach;
+      this.addSeg(ax, ay, az, mx, my, mz, 0.12 * (0.5 + k), c[0]! * k * 0.8, c[1]! * k * 0.7, c[2]! * k * 0.35);
+      this.addSeg(mx, my, mz, bx, by, bz, 0.12 * (0.5 + k), c[0]! * k * 0.8, c[1]! * k * 0.7, c[2]! * k * 0.35);
+      this.addSeg(ax, ay, az, mx, my, mz, 0.04, k, k * 0.95, k * 0.7);
+      this.addSeg(mx, my, mz, bx, by, bz, 0.04, k, k * 0.95, k * 0.7);
+      this.addSolid(ax, ay, az, bx, by, bz, 0.05 * k, SOLID[3 * s.el]!, SOLID[3 * s.el + 1]!, SOLID[3 * s.el + 2]!);
+      this.glows.emit(bx, by, bz, 0, 0, 0, 0.1, c[0]! * 0.7, c[1]! * 0.7, c[2]! * 0.4);
+    }
+    // 2) the burst on the target, once.
+    if (s.emitT === 0 && t >= 0.16) {
+      s.emitT = 1;
+      const n = Math.round((big ? 22 : 14) * dens) + 2;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 1.6 + Math.random() * (big ? 3.6 : 2.6);
+        this.sparks.emit(s.ex, s.ey, s.ez, Math.cos(a) * sp, 0.8 + Math.random() * 2.2, Math.sin(a) * sp, 0.35 + Math.random() * 0.25, c[0]!, c[1]!, 0.45 + Math.random() * 0.3, 5, 1.5);
+      }
+      // A ring of motes lifting off the floor around the target.
+      const motes = Math.round((big ? 14 : 10) * dens) + 4;
+      for (let i = 0; i < motes; i++) {
+        const a = (i / motes) * Math.PI * 2;
+        const r = 0.75 + (big ? 0.25 : 0);
+        this.sparks.emit(s.ex + Math.cos(a) * r, s.maxd + 0.1, s.ez + Math.sin(a) * r, Math.cos(a) * 0.4, 1.4 + Math.random() * 0.8, Math.sin(a) * 0.4, 0.7, c[0]!, c[1]!, 0.5, 0, 0.4);
+      }
+      this.glows.emit(s.ex, s.ey, s.ez, 0, 0, 0, 0.3, c[0]! * 0.9, c[1]! * 0.85, c[2]! * 0.5);
+      if (big) this.glows.emit(s.ex, s.ey + 0.2, s.ez, 0, 0.4, 0, 0.5, c[0]!, c[1]!, c[2]! * 0.6);
+      if (this.caps.secondary && !this.reduced) this.host.shake(big ? 0.22 : 0.1);
+    }
+    if (t >= 0.16) {
+      const u = Math.min(1, (t - 0.16) / (s.dur - 0.16));
+      const env = Math.sin(Math.PI * Math.min(1, u * 1.15)) * gain;
+      // Light pulse: a wide warm flash on the ground that swells and fades.
+      const size = CELL * (1.6 + u * 1.4) * (big ? 1.35 : 1);
+      this.addFlash(s.ex, s.maxd + 0.08, s.ez, size, c[0]! * 0.4 * (1 - u) * gain, c[1]! * 0.36 * (1 - u) * gain, c[2]! * 0.16 * (1 - u) * gain);
+      // Rays of light standing up around the target.
+      const rays = big ? 7 : 5;
+      for (let i = 0; i < rays; i++) {
+        const a = (i / rays) * Math.PI * 2 + t * 2.2;
+        const r = 0.35 + 0.35 * ((i * 7) % 3) / 2;
+        const px = s.ex + Math.cos(a) * r;
+        const pz = s.ez + Math.sin(a) * r;
+        const h = (1.1 + 0.9 * (((i * 5) % 4) / 3)) * env;
+        this.addSeg(px, s.maxd + 0.05, pz, px, s.maxd + 0.05 + h, pz, 0.03, c[0]! * 0.9 * env, c[1]! * 0.85 * env, c[2]! * 0.5 * env);
+        this.addSolid(px, s.maxd + 0.05, pz, px, s.maxd + 0.05 + h, pz, 0.045 * Math.min(1, env * 1.4), SOLID[3 * s.el]!, SOLID[3 * s.el + 1]!, SOLID[3 * s.el + 2]!);
+      }
+      if (s.ring >= 0) {
+        const rg = this.rings[s.ring]!;
+        rg.visible = u < 1;
+        rg.position.set(s.ex, s.maxd + 0.12, s.ez);
+        rg.scale.setScalar(0.4 + u * (big ? 2.1 : 1.6));
+        const mat = rg.material as MeshBasicMaterial;
+        mat.color.setRGB(c[0]!, c[1]! * 0.9, c[2]! * 0.4);
+        mat.opacity = 0.7 * (1 - u) * gain;
+      }
+    }
+    if (t >= 0.16 && s.resolve) this.fire(s);
+  }
+
+  // ---- tether ------------------------------------------------------------
+
+  /** Hunter's Mark: a quick green-gold line from hunter to quarry, with sparks along it and where it lands. */
+  private updateTether(s: Slot): void {
+    const t = s.t;
+    const gain = this.reduced ? 0.6 : 1;
+    const c = PAL.subarray(s.el * 3, s.el * 3 + 3);
+    const k = (t < 0.06 ? t / 0.06 : Math.max(0, 1 - (t - 0.06) / 0.44)) * gain;
+    const N = 8;
+    const dx = s.ex - s.sx;
+    const dy = s.ey - s.sy;
+    const dz = s.ez - s.sz;
+    const len = Math.hypot(dx, dz) || 1;
+    // The line draws out from the hunter to the quarry in the first 0.12 s, with a slight sideways wave.
+    const reach = Math.min(1, t / 0.12);
+    let px = s.sx;
+    let py = s.sy;
+    let pz = s.sz;
+    for (let i = 1; i <= N; i++) {
+      const u = (i / N) * reach;
+      const wave = Math.sin(u * Math.PI * 3 + t * 30) * 0.12 * (1 - u) * (1 - t);
+      const nx = s.sx + dx * u + (-dz / len) * wave;
+      const ny = s.sy + dy * u + Math.sin(u * Math.PI) * 0.25;
+      const nz = s.sz + dz * u + (dx / len) * wave;
+      this.addSeg(px, py, pz, nx, ny, nz, 0.15 * (0.4 + k), c[0]! * k * 0.5, c[1]! * k * 0.55, c[2]! * k * 0.2);
+      this.addSeg(px, py, pz, nx, ny, nz, 0.04, k * 0.95, k, k * 0.65);
+      px = nx;
+      py = ny;
+      pz = nz;
+    }
+    if (s.emitT === 0 && t >= 0.1) {
+      s.emitT = 1;
+      const n = Math.round(9 * this.caps.density) + 2;
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const sp = 0.8 + Math.random() * 1.6;
+        this.sparks.emit(s.ex, s.ey, s.ez, Math.cos(a) * sp, 0.6 + Math.random() * 1.6, Math.sin(a) * sp, 0.35 + Math.random() * 0.2, c[0]! * (0.7 + Math.random() * 0.3), c[1]!, 0.2 + Math.random() * 0.4, 4, 1.2);
+      }
+      this.glows.emit(s.ex, s.ey, s.ez, 0, 0, 0, 0.22, c[0]! * 0.6, c[1]! * 0.7, c[2]! * 0.3);
+    }
+    if (t >= 0.1 && s.resolve) this.fire(s);
   }
 
   // ---- aura --------------------------------------------------------------

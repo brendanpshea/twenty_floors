@@ -6,6 +6,7 @@ import {
   chestLoot,
   lootFitFor,
   companionPrayer,
+  recallCompanion,
   companionShortRest,
   previewRest,
   getItem,
@@ -883,6 +884,33 @@ export class Explore {
     } finally {
       this.resting = false;
     }
+    this.ctx.hud();
+  }
+
+  /** Call a dispersed companion back (a class feature with `recall`): it returns beside the hero at full health; the hero pays. */
+  async recall(): Promise<void> {
+    const { state, deps } = this.ctx;
+    const rt = state.companion;
+    if (!rt || this.walking || this.resting || state.mode !== 'explore' || state.finished) return;
+    const result = recallCompanion(syncFromCreature(state.pc, state.player), rt.state, rt.def, state.pc.level);
+    if ('error' in result) {
+      deps.audio.play('uiError');
+      this.ctx.prompt(result.error, 2500);
+      return;
+    }
+    state.pc = result.pc;
+    rt.state = result.state;
+    this.ctx.rebuildPlayer();
+    rt.creature.pos = companionSpot(state, state.player.pos) ?? { ...state.player.pos };
+    rebuildCompanion(state);
+    deps.renderer.placeEntity('companion', rt.creature.pos);
+    deps.renderer.setEntityState('companion', { dead: false, visible: true, veil: 1, hpFraction: 1 });
+    state.entityVisible.set('companion', true);
+    state.shownDead.delete('companion');
+    state.shownHp.delete('companion');
+    deps.audio.play('companionUp');
+    deps.renderer.floatText('companion', 'Returns', 'heal');
+    this.ctx.say(result.log);
     this.ctx.hud();
   }
 

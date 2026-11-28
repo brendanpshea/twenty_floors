@@ -1,4 +1,5 @@
 import type { CompanionStance, Condition, MonsterTactic, HudAction, HudInitiativeEntry, HudModel, UiIntent } from '../core/types';
+import { POLICY_LABEL, nextRiderPolicy } from '../core/riderPolicy';
 import { CELL_FEET } from '../core/types';
 import type { HpBand } from '../core/hpBand';
 import { hpBand, hpBandOf, hpCritical } from '../core/hpBand';
@@ -196,6 +197,12 @@ export class Hud {
   private readonly playerConds = h('div', 'tf-chips');
   private readonly playerCondList: KeyedList<Condition, ChipItem>;
   private readonly resEl = h('div', 'tf-resources');
+  /** Spell slots as pips per level: "I ●●○ II ●". */
+  private readonly slotsEl = h('span', 'tf-slots');
+  /** The policy chips of the automatic riders (Smite: Smart), by the action bar. */
+  private readonly riderEl = h('div', 'tf-riders');
+  private riderKey = '';
+  private readonly riderBtns = new Map<string, HTMLButtonElement>();
   private readonly resList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
 
   // companion
@@ -214,6 +221,8 @@ export class Hud {
   private readonly compResEl = h('div', 'tf-resources');
   private readonly compResList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
   private readonly compDowned = h('div', 'tf-comp-downed', 'Dispersed — returns on a long rest');
+  private readonly compRecall = h('button', 'tf-comp-recall');
+  private compRecallHint = '';
   private readonly compCollar = h('div', 'tf-comp-collar');
   private compCollarTip: { name: string; effects: string[] } | null = null;
   private readonly stanceEl = h('div', 'tf-stance');
@@ -406,7 +415,10 @@ export class Hud {
       body: 'Short rests spend them, long rests restore them.',
     }));
     const statRow = h('div', 'tf-statrow');
-    statRow.append(this.hdEl, this.resEl);
+    this.slotsEl.hidden = true;
+    this.slotsEl.setAttribute('role', 'img');
+    this.tip.attach(this.slotsEl, () => ({ title: 'Spell slots', body: 'Casting a spell spends one. A long rest restores them all.' }));
+    statRow.append(this.hdEl, this.slotsEl, this.resEl);
     this.concEl.append(createIcon('stance-focus', 'tf-icon tf-conc-icon'), this.concName, this.concRounds);
     this.tip.attach(this.concEl, () => ({
       title: `Concentrating: ${this.concName.textContent ?? ''}`,
@@ -460,7 +472,8 @@ export class Hud {
     );
     this.suggestEl.hidden = true;
     this.suggestEl.append(createIcon('bulb', 'tf-icon tf-suggest-icon'), this.suggestText);
-    bc.append(this.suggestEl, this.promptEl, this.turnRes, this.actionsEl);
+    this.riderEl.hidden = true;
+    bc.append(this.suggestEl, this.promptEl, this.turnRes, this.riderEl, this.actionsEl);
     const updateHint = (): void => {
       const a = this.actionsEl;
       a.classList.toggle('can-left', a.scrollLeft > 4);
@@ -561,7 +574,14 @@ export class Hud {
     const more = h('div', 'tf-comp-more');
     this.compCollar.hidden = true;
     this.tip.attach(this.compCollar, () => (this.compCollarTip ? { title: this.compCollarTip.name, body: this.compCollarTip.effects.join('. ') } : null));
-    more.append(this.compConds, this.compResEl, this.compCollar, this.compDowned);
+    this.compRecall.type = 'button';
+    this.compRecall.hidden = true;
+    this.compRecall.dataset['key'] = 'recall';
+    this.compRecall.addEventListener('click', () => {
+      if (!this.compRecall.disabled) this.emit({ type: 'recallCompanion' });
+    });
+    this.tip.attach(this.compRecall, () => ({ title: this.compRecall.textContent ?? 'Recall', body: this.compRecallHint }));
+    more.append(this.compConds, this.compResEl, this.compCollar, this.compDowned, this.compRecall);
     this.stanceEl.setAttribute('role', 'radiogroup');
     this.stanceEl.setAttribute('aria-label', 'Companion stance');
     for (const s of STANCES) {
@@ -602,6 +622,13 @@ export class Hud {
     this.compResList.sync(c.resources);
     this.compResEl.hidden = c.resources.length === 0;
     this.compDowned.hidden = !c.downed;
+    this.compRecall.hidden = !c.recall;
+    if (c.recall) {
+      setText(this.compRecall, c.recall.label);
+      this.compRecall.disabled = !c.recall.enabled;
+      this.compRecallHint = c.recall.hint;
+      setAttr(this.compRecall, 'aria-label', `${c.recall.label}. ${c.recall.hint}`);
+    }
     this.compCollarTip = c.collar ?? null;
     this.compCollar.hidden = !c.collar;
     setText(this.compCollar, c.collar ? `Collar: ${c.collar.name}` : '');
@@ -789,6 +816,51 @@ export class Hud {
     }
     this.resList.sync(p.resources);
     this.resEl.hidden = p.resources.length === 0;
+    this.syncSlots(p.slots ?? []);
+    this.syncRiders(p.riders ?? []);
+  }
+
+  /** "I ●●○ II ●": a filled dot for each unspent slot, one group per spell level. */
+  private syncSlots(slots: NonNullable<HudModel['player']['slots']>): void {
+    this.slotsEl.hidden = slots.length === 0;
+    if (slots.length === 0) return;
+    const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+    const text = slots.map((s) => `${roman[s.level] ?? s.level} ${'\u25cf'.repeat(Math.max(0, s.current))}${'\u25cb'.repeat(Math.max(0, s.max - s.current))}`).join('  ');
+    setText(this.slotsEl, text);
+    setAttr(this.slotsEl, 'aria-label', `Spell slots: ${slots.map((s) => `level ${s.level}, ${s.current} of ${s.max}`).join('; ')}`);
+  }
+
+  /** One chip per automatic rider: "Smite: Smart". Click (or Enter/Space) cycles Smart, Always, Off. */
+  private syncRiders(riders: NonNullable<HudModel['player']['riders']>): void {
+    const key = riders.map((r) => r.id).join('|');
+    if (key !== this.riderKey) {
+      this.riderKey = key;
+      this.riderEl.replaceChildren();
+      this.riderBtns.clear();
+      for (const r of riders) {
+        const b = h('button', 'tf-rider');
+        b.type = 'button';
+        b.dataset['key'] = `rider-${r.id}`;
+        b.addEventListener('click', () => {
+          const cur = this.model?.player.riders?.find((x) => x.id === r.id);
+          if (cur) this.emit({ type: 'setRiderPolicy', riderId: r.id, policy: nextRiderPolicy(cur.policy) });
+        });
+        this.tip.attach(b, () => {
+          const cur = this.model?.player.riders?.find((x) => x.id === r.id);
+          return cur ? { title: `${cur.name}: ${POLICY_LABEL[cur.policy]}`, body: cur.hint } : null;
+        });
+        this.riderBtns.set(r.id, b);
+        this.riderEl.append(b);
+      }
+    }
+    this.riderEl.hidden = riders.length === 0;
+    for (const r of riders) {
+      const b = this.riderBtns.get(r.id);
+      if (!b) continue;
+      setText(b, `${r.name}: ${POLICY_LABEL[r.policy]}`);
+      b.dataset['policy'] = r.policy;
+      setAttr(b, 'aria-label', `${r.name}: ${POLICY_LABEL[r.policy]}. ${r.hint}`);
+    }
   }
 
   private syncCombat(m: HudModel): void {

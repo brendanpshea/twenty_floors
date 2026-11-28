@@ -25,16 +25,19 @@ import { MONSTERS } from '../data/monsters';
 import { standardActions } from './actions';
 import { BACKGROUNDS, featFlags } from './backgrounds';
 import {
+  IMPLEMENTED_SPELL_IDS,
   MI_ABILITIES,
   casterFor,
   getSpell,
   knownSpells,
+  spellActionId,
   spellPools,
   spellToAction,
   trueStrikeBonusDice,
   type Caster,
 } from './spells';
-import { CLASSES, classInfo, getClass, masteryKey, type ClassDef } from './classes';
+import { CLASSES, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef } from './classes';
+import { heroRiders } from './riders';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
 import { describePassive } from './describe';
@@ -243,7 +246,7 @@ function hpPerLevel(build: CharacterBuild): number {
 
 function characterResources(build: CharacterBuild, level: number): Record<string, ResourcePool> {
   return {
-    ...clone(classOf(build).resourcesAt(level)),
+    ...clone(classResources(classOf(build), level)),
     ...speciesResources(speciesOf(build), level),
     ...spellPools(build),
     // HOUSE RULE "Last Stand": replaces death saves; refreshes on entering a floor, not on a short rest.
@@ -757,6 +760,21 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     }
   }
 
+  // Fixed prepared spells of the class (no picking): cast with the class's casting ability, level 1+ ones with spell slots.
+  // On the action bar when the class says `bar`, otherwise under "More".
+  if (cls.castingAbility) {
+    const caster = casterFor(cls.castingAbility, abilities, pc.level);
+    for (const prep of preparedAt(cls, pc.level)) {
+      const spell = getSpell(prep.spellId);
+      if (!spell || !IMPLEMENTED_SPELL_IDS.has(spell.id) || actions.some((x) => x.id === spellActionId(spell.id))) continue;
+      if (spell.id === 'mage_armor' && pc.equipped.armor !== undefined) continue;
+      const action = spell.id === 'true_strike' ? trueStrikeAction(pc, abilities, pb, caster) : spellToAction(spell, caster, true);
+      if (!action) continue;
+      if (!prep.bar) action.menu = 'more';
+      actions.push(action);
+    }
+  }
+
   // Species cantrip (Tiefling Fiendish Legacy), cast with Charisma; skipped if Magic Initiate already gave it.
   const legacyCantrip = speciesCantrip(sp, pc.build.choices);
   const legacySpell = legacyCantrip && !known.some((k) => k.id === legacyCantrip) ? getSpell(legacyCantrip) : undefined;
@@ -795,6 +813,8 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
 
   grantItemSpells(pc, abilities, actions, resources);
   applyPassiveFlags(pc, resources);
+  // Automatic riders (Divine Smite, Hunter's Mark) with the hero's policy for each; the combat engine plays them.
+  const riders = heroRiders(pc);
   const armor = pc.equipped.armor ? getItem(pc.equipped.armor)?.armor : undefined;
   const tooWeak = armor?.strRequirement !== undefined && abilities.str < armor.strRequirement;
   return {
@@ -824,6 +844,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     traits: [],
     actions,
     resources,
+    ...(riders.length > 0 ? { riders } : {}),
     visual: { ...sp.info.visual },
     dead: false,
   };
@@ -913,11 +934,13 @@ export function previewLevelUp(pc: PlayerCharacter): LevelUpPreview | null {
   if (pc.level >= cls.maxLevel) return null;
   const to = pc.level + 1;
   const feats = cls.features.filter((f) => f.level === to).map((f) => `${f.name}: ${f.summary}`);
-  const row = cls.resourcesAt(to);
-  const before = cls.resourcesAt(pc.level);
+  const row = classResources(cls, to);
+  const before = classResources(cls, pc.level);
+  for (const prep of preparedAt(cls, to)) if (prep.level === to) feats.push(`Prepared spell: ${getSpell(prep.spellId)?.name ?? prep.spellId}.`);
   for (const [key, pool] of Object.entries(row)) {
     const old = before[key];
-    if (old && pool.max > old.max) feats.push(`${pool.name}: ${old.max} to ${pool.max} uses.`);
+    if (old && pool.max > old.max) feats.push(key.startsWith('slot') ? `${pool.name}: ${old.max} to ${pool.max}.` : `${pool.name}: ${old.max} to ${pool.max} uses.`);
+    else if (!old && key.startsWith('slot')) feats.push(`${pool.name}: ${pool.max}.`);
   }
   const attacks = cls.attacksAt?.(to) ?? 1;
   const slots = levelSlots(pc, to);
@@ -985,7 +1008,7 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   next.maxHp += gain;
   next.hp += gain;
   next.hitDiceLeft += 1;
-  for (const [key, pool] of Object.entries(cls.resourcesAt(next.level))) {
+  for (const [key, pool] of Object.entries(classResources(cls, next.level))) {
     const old = next.resources[key];
     next.resources[key] = old
       ? { ...pool, current: Math.max(0, Math.min(pool.max, old.current + (pool.max - old.max))) }

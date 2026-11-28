@@ -17,6 +17,7 @@ const STYLES: Record<FloatTextStyle, StyleDef> = {
   crit: { fill: '#ffd820', stroke: '#8a3a00', font: 'bold 84px system-ui, sans-serif', scale: 1.5, life: 1.4, rise: 2.0, pop: true },
   heal: { fill: '#6af08a', stroke: '#0f4a22', font: 'bold 60px system-ui, sans-serif', scale: 1.0, life: 1.2, rise: 1.7, pop: false },
   miss: { fill: '#c4c4c4', stroke: '#2a2a2a', font: 'italic 52px system-ui, sans-serif', scale: 0.9, life: 1.0, rise: 1.2, pop: false },
+  smite: { fill: '#fff0a8', stroke: '#8a5a00', font: 'bold 66px system-ui, sans-serif', scale: 1.25, life: 1.3, rise: 1.9, pop: true },
   info: { fill: '#bfe0ff', stroke: '#1a3a5a', font: 'bold 46px system-ui, sans-serif', scale: 0.9, life: 1.5, rise: 1.2, pop: false },
 };
 

@@ -1779,3 +1779,79 @@
     box-shadow: 0 0 0 2px rgba(255, 217, 138, 0.55);
   }
 }
+
+
+/* ---------- Half-casters: spell slot pips, rider policy chips, recall button ---------- */
+
+.tf-slots {
+  font-size: 0.8em;
+  letter-spacing: 0.08em;
+  font-weight: 600;
+  color: var(--tf-gold-hi);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+.tf-slots[hidden] {
+  display: none;
+}
+.tf-riders {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+.tf-riders[hidden] {
+  display: none;
+}
+.tf-rider {
+  appearance: none;
+  min-height: 28px;
+  padding: 2px 12px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 999px;
+  background: var(--tf-panel);
+  color: var(--tf-text);
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tf-rider[data-policy='smart'] {
+  border-color: rgba(214, 178, 94, 0.7);
+  color: var(--tf-gold-hi);
+}
+.tf-rider[data-policy='always'] {
+  border-color: rgba(214, 120, 70, 0.8);
+  color: #f0b08a;
+}
+.tf-rider[data-policy='off'] {
+  color: var(--tf-dim);
+  text-decoration: line-through;
+}
+.tf-rider:hover,
+.tf-rider:focus-visible {
+  border-color: var(--tf-gold-hi);
+  outline: none;
+}
+.tf-comp-recall {
+  appearance: none;
+  align-self: flex-start;
+  min-height: 28px;
+  padding: 2px 12px;
+  border: 1px solid rgba(61, 166, 153, 0.7);
+  border-radius: 999px;
+  background: rgba(36, 95, 88, 0.35);
+  color: #a6e6dd;
+  font: inherit;
+  font-size: 0.8em;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tf-comp-recall:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.tf-comp-recall:focus-visible {
+  outline: 2px solid var(--tf-gold-hi);
+}

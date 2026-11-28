@@ -19,6 +19,8 @@ import { COMPANIONS } from '../data/companions';
 import { parseCollarId } from '../data/magicItems';
 import { aggressiveAction, standardActions } from './actions';
 import { casterFor, getSpell, spellPoolKey, spellToAction, type Caster } from './spells';
+import { getClass, recallAt } from './classes';
+import { lowestSlot, spendSlot } from './slots';
 import { rollDice, withModifier } from './dice';
 import { abilityMod, clone, flagPool } from './util';
 
@@ -491,13 +493,66 @@ export function companionLongRest(state: CompanionState, def: CompanionDef, hero
 }
 
 /**
- * EXTENSION POINT (no UI yet): calling a dispersed companion back before a long rest. Always false for now. Later
- * classes hook in here: casters by spending a level 1+ spell slot (SRD Find Familiar), paladins from level 2 (Find
- * Steed), rangers through a class feature. A recall would then clear `dispersed` and restore it as a long rest does.
+ * Calling a dispersed companion back before a long rest. A class feature declares it
+ * (`ClassFeature.recall: { slotLevel?, usesPool? }`, src/rules/classes.ts): the recall costs one use of `usesPool` while
+ * it has one, else (or when there is no pool) the lowest spell slot of at least `slotLevel`. No class grants it yet.
  */
+export function recallFeature(pc: PlayerCharacter): { slotLevel?: number; usesPool?: string } | undefined {
+  const cls = getClass(pc.build.classId);
+  return cls ? recallAt(cls, pc.level) : undefined;
+}
+
+/** Why the hero cannot recall now (no feature, nothing left to pay with), or null when it could. */
+export function recallBlock(pc: PlayerCharacter): string | null {
+  const f = recallFeature(pc);
+  if (!f) return 'You cannot call your companion back';
+  const pool = f.usesPool ? pc.resources[f.usesPool] : undefined;
+  if (pool && pool.current > 0) return null;
+  if (f.slotLevel !== undefined && lowestSlot(pc.resources, f.slotLevel) !== null) return null;
+  return f.slotLevel !== undefined ? 'No spell slot left' : 'No uses left: they return on a rest';
+}
+
+/** True when the hero has a recall feature and something to pay for it. */
 export function canRecall(pc: PlayerCharacter): boolean {
-  void pc;
-  return false;
+  return recallBlock(pc) === null;
+}
+
+/** What the recall costs right now, in words ("a level 1 spell slot"), for the button's hint. */
+export function recallCostText(pc: PlayerCharacter): string {
+  const f = recallFeature(pc);
+  if (!f) return '';
+  const pool = f.usesPool ? pc.resources[f.usesPool] : undefined;
+  if (pool && pool.current > 0) return `one use of ${pool.name}`;
+  const level = f.slotLevel !== undefined ? (lowestSlot(pc.resources, f.slotLevel) ?? f.slotLevel) : 1;
+  return `a level ${level} spell slot`;
+}
+
+/**
+ * Recall a dispersed companion between fights: it returns at full hit points (its spent uses stay spent) and the hero pays
+ * the cost. Mutates nothing; the caller places the companion beside the hero.
+ */
+export function recallCompanion(
+  pc: PlayerCharacter,
+  state: CompanionState,
+  def: CompanionDef,
+  heroLevel: number,
+): { pc: PlayerCharacter; state: CompanionState; log: string } | { error: string } {
+  const name = companionDisplayName(def, state);
+  if (!isDispersed(state)) return { error: `${name} is already with you` };
+  const block = recallBlock(pc);
+  if (block) return { error: block };
+  const f = recallFeature(pc) as { slotLevel?: number; usesPool?: string };
+  const cost = recallCostText(pc);
+  const next = clone(pc);
+  const pool = f.usesPool ? next.resources[f.usesPool] : undefined;
+  if (pool && pool.current > 0) pool.current -= 1;
+  else {
+    const level = lowestSlot(next.resources, f.slotLevel ?? 1) as number;
+    spendSlot(next.resources, level);
+  }
+  const back: CompanionState = { ...clone(state), hp: companionMaxHp(def, companionLevel(heroLevel)) };
+  delete back.dispersed;
+  return { pc: next, state: back, log: `${pc.build.name} calls ${name} back, spending ${cost}.` };
 }
 
 /** Would a rest do anything for the companion? */

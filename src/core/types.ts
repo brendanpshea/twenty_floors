@@ -394,6 +394,64 @@ export interface ActionDef {
    * 'dodge', 'secondWind', 'actionSurge').
    */
   effects?: string[];
+  /**
+   * Costs a spell slot (see src/rules/slots.ts): the lowest unspent slot of at least `level` is spent when the action is
+   * used. Replaces `uses` for slot spells. A caster with no such slot left cannot use it.
+   */
+  slot?: { level: number };
+  /** 'more': the HUD lists it under the "More" menu instead of on the action bar. */
+  menu?: 'more';
+}
+
+/** How the hero's automatic riders (Divine Smite, Hunter's Mark) decide when to fire. Stored per hero (PlayerCharacter.riderPolicy). */
+export type RiderPolicy = 'smart' | 'always' | 'off';
+
+/**
+ * An automatic rider: a spell-like extra that fires by itself on a trigger instead of being picked from the action bar.
+ * Declared on a class feature (ClassFeature.rider, active from that feature's level) and played by the combat engine,
+ * so it works headless too. A later feature may declare the same `id` again to replace the rider (a bigger die).
+ */
+export interface RiderDef {
+  /** Stable key: the policy is stored under it and it names the chip. */
+  id: string;
+  /** Short chip label, e.g. "Smite" gives "Smite: Smart". */
+  name: string;
+  /** The spell's own name for the log and the concentration line ("Hunter's Mark"); defaults to `name`. */
+  spell?: string;
+  /** 'onHit': after a hit (not on the hero's reactions). 'onAttackTarget': before the attack roll against a creature. */
+  trigger: 'onHit' | 'onAttackTarget';
+  /** It takes the bonus action. */
+  cost: 'bonus';
+  /** Slot choice: 'lowest' slot that fits; 'highestOnCritBoss' also takes the highest slot on a critical hit against a boss. Omitted: no slot. */
+  slot?: 'lowest' | 'highestOnCritBoss';
+  /** Lowest slot level it can use (default 1). */
+  slotLevel?: number;
+  /** Resource pool (class resourcesAt) whose uses are spent before any slot. */
+  freeUses?: string;
+  effect:
+    | {
+        /** Extra damage dice now: `dice` plus `perSlotLevel` for each slot level above `slotLevel`, plus `versusDice` against `versus` creature types. Melee weapon hits only. */
+        kind: 'smiteDice';
+        dice: string;
+        perSlotLevel: string;
+        damageType: DamageType;
+        versus?: string[];
+        versusDice?: string;
+      }
+    | {
+        /** Mark a creature (concentration): `dice` extra damage on every weapon hit against it; the mark moves when it dies. */
+        kind: 'mark';
+        dice: string;
+        damageType: DamageType;
+        /** Damage never breaks the concentration (a later feature; the combat flag `markUnbreakable` does the same). */
+        unbreakable?: boolean;
+      };
+}
+
+/** A rider on a creature in a fight: its definition and the hero's policy for it. */
+export interface RiderState {
+  def: RiderDef;
+  policy: RiderPolicy;
 }
 
 /**
@@ -514,6 +572,8 @@ export interface Creature {
   regenStoppedBy?: DamageType[];
   actions: ActionDef[];
   resources: Record<string, ResourcePool>;
+  /** Automatic riders the hero fights with (Divine Smite, Hunter's Mark), with the player's policy for each. */
+  riders?: RiderState[];
   visual: VisualSpec;
   dead: boolean;
 }
@@ -1022,6 +1082,8 @@ export interface PlayerCharacter {
   timed?: TimedEffect[];
   /** Quick-slot item ids, at most QUICK_SLOTS; missing means the first consumable stacks. */
   quick?: string[];
+  /** Policy per automatic rider id (see RiderDef). Missing means 'smart'. Saved with the hero. */
+  riderPolicy?: Record<string, RiderPolicy>;
   gold: number;
 }
 
@@ -1254,6 +1316,13 @@ export type GameEvent =
   | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
+  /** A Divine Smite landed: its radiant damage event follows. `slotLevel` is the spell level it was cast at. */
+  | { type: 'smite'; creatureId: string; targetId: string; amount: number; slotLevel: number; crit: boolean }
+  /**
+   * Hunter's Mark: 'set' (first mark), 'move' (jumps from `fromId` to the new target), 'hit' (a marked hit with `amount`
+   * extra damage) and 'end' (the target died or the concentration ended: the reticle goes).
+   */
+  | { type: 'mark'; creatureId: string; targetId: string; state: 'set' | 'move' | 'hit' | 'end'; fromId?: string; amount?: number }
   | { type: 'death'; creatureId: string }
   | { type: 'combatEnd'; winner: Faction }
   /** Anything else worth telling the player (trait triggers, recharge, etc.). */
@@ -1344,7 +1413,9 @@ export type EffectElement =
   | 'psychic'
   | 'heal'
   | 'holy'
-  | 'arcane';
+  | 'arcane'
+  /** Green-gold: Hunter's Mark. */
+  | 'hunt';
 
 /** Where an effect starts or ends: an entity (by id) or a cell. */
 export type EffectAnchor = string | GridPos;
@@ -1372,7 +1443,11 @@ export type VisualEffect =
   /** Something on or around one entity: healing motes, a shield dome, a blessing ring, a buff or debuff shimmer. */
   | { kind: 'aura'; on: EffectAnchor; style: 'heal' | 'shield' | 'bless' | 'buff' | 'debuff' | 'teleport'; element?: EffectElement }
   /** The moment a blow lands: knock-back away from `from`, a brief freeze, and camera shake scaled by `strength` (0..1; crits and boss hits near 1). */
-  | { kind: 'impact'; on: string; from?: EffectAnchor; strength: number; element?: EffectElement };
+  | { kind: 'impact'; on: string; from?: EffectAnchor; strength: number; element?: EffectElement }
+  /** Divine Smite: a golden flash along the attacker's arm, a radiant burst and light pulse on the target, a ring of motes. `big` for a critical hit. */
+  | { kind: 'smite'; from: EffectAnchor; on: EffectAnchor; big?: boolean }
+  /** Hunter's Mark: a short green-gold tether from the hunter to the quarry, with sparks on it. */
+  | { kind: 'tether'; from: EffectAnchor; to: EffectAnchor };
 
 /** How fast combat animations play. 'skip' shows the hero's own animations fast and enemies' almost instantly. */
 export type AnimationSpeed = 'normal' | 'fast' | 'skip';
@@ -1403,7 +1478,7 @@ export interface CellHighlight {
   style: HighlightStyle;
 }
 
-export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info';
+export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info' | 'smite';
 
 export interface PickResult {
   /** The grid cell under the pointer, or null if it missed the floor. */
@@ -1451,6 +1526,8 @@ export interface Renderer3D {
       veil?: number;
       /** Illusory duplicates drawn circling the entity (Mirror Image), 0 to 3. */
       images?: number;
+      /** A rotating rune hovers above the entity while it is the quarry of Hunter's Mark. */
+      marked?: boolean;
     },
   ): void;
   /** Rising text above an entity or cell. */
@@ -1496,8 +1573,10 @@ export interface HudAction {
   disabledReason?: string;
   /** True while the player is choosing a target for it. */
   selected: boolean;
-  /** Remaining uses, when the action draws on a resource. */
+  /** Remaining uses, when the action draws on a resource (for a slot spell: slots it could still use). */
   usesLeft?: number;
+  /** 'more': listed under the "More" menu, not on the bar. */
+  menu?: 'more';
   /** Guided mode only: this is the adviser's suggested move right now; the HUD gives it a soft glow. */
   suggested?: boolean;
   /** A healing potion while the hero is badly hurt: the HUD gives it a subtle red glow. */
@@ -1529,6 +1608,10 @@ export interface HudModel {
     ac: number;
     conditions: Condition[];
     resources: { name: string; current: number; max: number }[];
+    /** Spell slots by spell level, for the pips in the hero panel ("I ●●○ II ●"). Absent for a hero without slots. */
+    slots?: { level: number; current: number; max: number }[];
+    /** Automatic riders (Divine Smite, Hunter's Mark) with the player's policy, for the chips by the action bar. */
+    riders?: { id: string; name: string; policy: RiderPolicy; hint: string }[];
     /** Passing effects from potions and the like: "Flying, 1 fight left". */
     timed?: { name: string; fightsLeft: number; detail?: string }[];
     /** How hurt the hero is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
@@ -1556,6 +1639,8 @@ export interface HudModel {
     dispersed: boolean;
     stance: CompanionStance;
     resources: { name: string; current: number; max: number }[];
+    /** Out of combat, a dispersed companion the hero can call back (a class feature with `recall`): the party panel shows "Recall <name>". */
+    recall?: { label: string; enabled: boolean; hint: string };
   };
   /** Present in combat only. */
   combat?: {
@@ -1634,6 +1719,10 @@ export type UiIntent =
   | { type: 'longRest' }
   /** Change how the companion behaves. Allowed at any time, including mid-fight. */
   | { type: 'setStance'; stance: CompanionStance }
+  /** Change how an automatic rider decides (the chip by the action bar). Allowed at any time. */
+  | { type: 'setRiderPolicy'; riderId: string; policy: RiderPolicy }
+  /** Call a dispersed companion back (explore mode; costs what the class feature says). */
+  | { type: 'recallCompanion' }
   | { type: 'openMenu' }
   /** Open the in-dungeon inventory (explore mode only; ignored in a fight). */
   | { type: 'openInventory' }

@@ -1,6 +1,7 @@
 import type { AbilityScores, Creature, PlayerCharacter, Skill } from '../core/types';
 import { getBackground } from './backgrounds';
 import { abilityMod, proficiencyForLevel } from './util';
+import { skillProficiency } from './expertise';
 
 /**
  * Small Intelligence and Charisma rewards (house rules). Pure arithmetic over a hero's numbers; nothing here rolls dice.
@@ -9,7 +10,7 @@ import { abilityMod, proficiencyForLevel } from './util';
  *   with a limit on tries or mistakes, one more per 2 points. A negative modifier costs nothing.
  * - Cha: Haggling takes 2.5% off shop prices per point of (Cha modifier + proficiency if trained in Persuasion, Deception
  *   or Intimidation; the best one, never stacked), at most 25%. Intimidation scares a fallen leader's followers.
- *   (Expertise does not exist yet; when it does, it should double the proficiency term here.)
+ *   Expertise in the skill doubles the proficiency term (the best of the three, never stacked).
  */
 
 export const LOCK_TIME_PER_INT = 0.1;
@@ -62,12 +63,13 @@ export function heroPerks(pc: PlayerCharacter, abilities: AbilityScores): HeroPe
   const chaMod = abilityMod(abilities.cha);
   const intMod = abilityMod(abilities.int);
   const trained = HAGGLE_SKILLS.some((s) => skills.has(s));
-  const discount = haggleDiscount(chaMod, pb, trained);
+  const haggleProf = Math.max(0, ...HAGGLE_SKILLS.map((s) => skillProficiency(pc, s)));
+  const discount = haggleDiscount(chaMod, haggleProf, trained);
   return {
     intMod,
     lock: lockBonus(intMod),
-    haggle: { percent: Math.round(discount * 1000) / 10, chaMod, proficiency: pb, trained, discount },
-    intimidationDc: intimidationDc(chaMod, pb, skills.has('intimidation')),
+    haggle: { percent: Math.round(discount * 1000) / 10, chaMod, proficiency: haggleProf || pb, trained, discount },
+    intimidationDc: intimidationDc(chaMod, skillProficiency(pc, 'intimidation'), skills.has('intimidation')),
   };
 }
 

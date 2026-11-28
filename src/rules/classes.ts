@@ -1,10 +1,27 @@
-import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, Skill } from '../core/types';
+import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill } from '../core/types';
 import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel } from '../data/fighter';
+import { slotPools } from './slots';
+import { getSpell } from './spells';
 
 export interface ClassFeature {
   level: number;
   name: string;
   summary: string;
+  /** From this level the hero has an automatic rider (Divine Smite, Hunter's Mark). A later feature with the same rider `id` replaces it. */
+  rider?: RiderDef;
+  /** From this level the hero has expertise (double proficiency) in these skills, if trained in them. Counts in Stealth, Perception, trap checks and Haggling. */
+  expertise?: Skill[];
+  /** From this level the hero can call a dispersed companion back between fights, paying `slotLevel` (lowest slot of at least that level) and/or one use of `usesPool` (a resourcesAt pool). */
+  recall?: { slotLevel?: number; usesPool?: string };
+}
+
+/** A spell the class always has prepared from `level` on (no picking). It is implemented in IMPLEMENTED_SPELL_IDS (src/rules/spells.ts). */
+export interface PreparedSpell {
+  /** Class level at which it becomes prepared. */
+  level: number;
+  spellId: string;
+  /** Show it on the action bar. Otherwise it is listed under the "More" menu. */
+  bar?: boolean;
 }
 
 export interface StartingKit {
@@ -46,6 +63,49 @@ export interface ClassDef {
   attacksAt?(level: number): number;
   /** Weapon kinds whose mastery property can be used at a level. */
   weaponMasteriesAt?(level: number): number;
+  /**
+   * Spell slots: row `level - 1` is [level 1 slots, level 2 slots, ...] (e.g. HALF_CASTER_SLOTS in src/data/spellSlots.ts).
+   * Slots become the resource pools `slot1`, `slot2`... (long rest) and are shown as pips in the hero panel.
+   */
+  spellSlots?: readonly (readonly number[])[];
+  /** Spellcasting ability: the DC and attack of the prepared spells (casterFor). */
+  castingAbility?: Ability;
+  /** Fixed prepared spells, cast with slots. No picking. */
+  preparedSpells?: PreparedSpell[];
+}
+
+/** Slot counts of a class at a level ([] without slots). */
+export function slotRowAt(def: ClassDef, level: number): readonly number[] {
+  const t = def.spellSlots;
+  if (!t || t.length === 0) return [];
+  return t[Math.max(0, Math.min(t.length, Math.floor(level)) - 1)] ?? [];
+}
+
+/** Everything a class gives as resource pools at a level: its own plus the spell slots. */
+export function classResources(def: ClassDef, level: number): Record<string, ResourcePool> {
+  return { ...def.resourcesAt(level), ...slotPools(slotRowAt(def, level)) };
+}
+
+/** Riders active at a level, one per id (the highest-level declaration wins). */
+export function ridersAt(def: ClassDef, level: number): RiderDef[] {
+  const out = new Map<string, RiderDef>();
+  for (const f of [...def.features].sort((a, b) => a.level - b.level)) if (f.rider && f.level <= level) out.set(f.rider.id, f.rider);
+  return [...out.values()];
+}
+
+/** Skills the class gives expertise in at a level (it only counts for trained skills). */
+export function expertiseAt(def: ClassDef, level: number): Skill[] {
+  return [...new Set(def.features.filter((f) => f.level <= level).flatMap((f) => f.expertise ?? []))];
+}
+
+/** The recall a class feature gives at a level (the highest-level declaration wins), or undefined. */
+export function recallAt(def: ClassDef, level: number): { slotLevel?: number; usesPool?: string } | undefined {
+  return def.features.filter((f) => f.level <= level && f.recall).map((f) => f.recall as { slotLevel?: number; usesPool?: string }).pop();
+}
+
+/** Prepared spells at a level, in declaration order. */
+export function preparedAt(def: ClassDef, level: number): PreparedSpell[] {
+  return (def.preparedSpells ?? []).filter((p) => p.level <= level);
 }
 
 const FIGHTING_STYLES: ChoiceOption[] = [
@@ -64,6 +124,7 @@ const FIGHTING_STYLES: ChoiceOption[] = [
   },
 ];
 
+const SPELL_NAMES = (id: string): string => getSpell(id)?.name ?? id;
 const ABILITY_NAMES: Record<Ability, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 const ABILITY_ORDER: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
@@ -271,13 +332,15 @@ export function getClass(id: string): ClassDef | undefined {
 }
 
 export function classInfo(def: ClassDef): ClassInfo {
+  const spells = preparedAt(def, 1);
+  const spellLine = spells.length > 0 ? [`Spells${def.castingAbility ? ` (${ABILITY_NAMES[def.castingAbility]})` : ''}: ${spells.map((p) => SPELL_NAMES(p.spellId)).join(', ')}.`] : [];
   return {
     id: def.id,
     name: def.name,
     description: def.description,
     hitDie: def.hitDie,
     primaryAbilities: def.primaryAbilities,
-    featureSummaries: [...def.features.filter((f) => f.level === 1).map((f) => `${f.name}: ${f.summary}`), LAST_STAND_SUMMARY],
+    featureSummaries: [...def.features.filter((f) => f.level === 1).map((f) => `${f.name}: ${f.summary}`), ...spellLine, LAST_STAND_SUMMARY],
     skillChoices: def.skillChoices,
     choices: def.choices,
     recommendedAbilities: def.recommendedAbilities,

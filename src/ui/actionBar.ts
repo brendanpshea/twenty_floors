@@ -25,7 +25,7 @@ export const MORE_KEY = 'M';
 export function splitBarActions(actions: readonly HudAction[]): { bar: HudAction[]; more: HudAction[] } {
   const bar: HudAction[] = [];
   const more: HudAction[] = [];
-  for (const a of actions) (MORE_ACTION_IDS.has(a.id) ? more : bar).push(a);
+  for (const a of actions) (MORE_ACTION_IDS.has(a.id) || a.menu === 'more' ? more : bar).push(a);
   return { bar, more };
 }
 

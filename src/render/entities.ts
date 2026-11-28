@@ -22,6 +22,7 @@ import { hpBandOf } from '../core/hpBand';
 import type { ModelCache } from './modelCache';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
+import { GeoBuilder } from './gb';
 import type { Figure } from './standins';
 import { CELL, angleDiff, clamp } from './util';
 
@@ -73,6 +74,9 @@ export class Entity {
   veilTarget = 1;
   /** Mirror Image: the ghostly duplicates circling the creature. */
   images: Mesh[] = [];
+  /** Hunter's Mark: the rotating rune hovering above the creature, and how long it has been up (it pops in). */
+  mark: Group | null = null;
+  markT = 0;
   yaw = 0;
   targetYaw = 0;
   moveQueue: MoveJob[] = [];
@@ -182,6 +186,17 @@ export class EntityManager {
   private blobs = new InstancedMesh(this.blobGeo, this.blobMat, 128);
   private imageGeo = new CapsuleGeometry(0.5, 0.5, 3, 8);
   private imageMat = new MeshBasicMaterial({ color: 0x66ddff, transparent: true, opacity: 0.62, depthWrite: false });
+  /** Hunter's Mark reticle: a thin ring, four ticks and a pointer, in green-gold, drawn over the scene. */
+  private markRingGeo = new RingGeometry(0.5, 0.58, 28).rotateX(-Math.PI / 2);
+  private markRingMat = new MeshBasicMaterial({ color: 0xc8e65a, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false });
+  private markGlyphGeo = new GeoBuilder()
+    .box(0.16, 0.04, 0.05, 0xf4d44a, { x: 0.7 })
+    .box(0.16, 0.04, 0.05, 0xf4d44a, { x: -0.7 })
+    .box(0.05, 0.04, 0.16, 0xf4d44a, { z: 0.7 })
+    .box(0.05, 0.04, 0.16, 0xf4d44a, { z: -0.7 })
+    .cone(0.13, 0.3, 4, 0xc8e65a, { rx: Math.PI, y: -0.02 })
+    .build();
+  private markGlyphMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false });
   private selMat = new MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.95, depthWrite: false });
   private tgtMat = new MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.9, depthWrite: false });
   private barBgMat = new SpriteMaterial({ color: 0x120c0c, transparent: true, opacity: 0.85, depthTest: false, fog: false });
@@ -546,10 +561,11 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
+    if (st.marked !== undefined) this.setMarked(e, st.marked);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.images !== undefined) this.setImages(e, Math.max(0, Math.min(3, Math.round(st.images))));
     if (st.scale !== undefined) e.growTarget = Math.max(0.25, Math.min(3, st.scale));
@@ -747,6 +763,15 @@ export class EntityManager {
         const r = 0.62 + 0.12 * e.scale;
         m.position.set(Math.cos(a) * r, e.height * 0.5 + 0.06 * Math.sin(time * 3 + i), Math.sin(a) * r);
         m.scale.set(0.3 * e.height, e.height / 1.6, 0.3 * e.height);
+      }
+      if (e.mark) {
+        // Hunter's Mark: the rune turns and bobs over the head, popping in with a little overshoot.
+        e.markT += sdt;
+        const u = Math.min(1, e.markT / 0.3);
+        const pop = u < 1 ? 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2) : 1;
+        e.mark.scale.setScalar(Math.max(0.01, pop) * 1.3 * Math.max(0.8, e.height / 1.8) * e.grow);
+        e.mark.rotation.y = time * 1.8;
+        e.mark.position.y = e.height * e.grow + 0.75 + 0.07 * Math.sin(time * 3.2);
       }
       if (e.grow !== e.growTarget) {
         // Swell or shrink over about a third of a second, with the rings and the health bar following.
@@ -1173,6 +1198,31 @@ export class EntityManager {
     }
 
     this.setFlashOpacity(e, false, flash, glow, opacity * e.occFade * e.veil, shade);
+  }
+
+  /** Hunter's Mark: show or remove the rune above the creature (it pops in, then turns and bobs). */
+  private setMarked(e: Entity, on: boolean): void {
+    if (!on) {
+      if (e.mark) {
+        e.root.remove(e.mark);
+        e.mark = null;
+      }
+      return;
+    }
+    if (e.mark) return;
+    const g = new Group();
+    const ring = new Mesh(this.markRingGeo, this.markRingMat);
+    ring.renderOrder = 30;
+    g.add(ring);
+    if (this.markGlyphGeo) {
+      const glyph = new Mesh(this.markGlyphGeo, this.markGlyphMat);
+      glyph.renderOrder = 31;
+      g.add(glyph);
+    }
+    g.scale.setScalar(0.01);
+    e.markT = 0;
+    e.mark = g;
+    e.root.add(g);
   }
 
   /** Mirror Image: show `n` ghostly duplicates around the entity (pale, see-through figures of its height). */

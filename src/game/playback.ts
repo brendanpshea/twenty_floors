@@ -364,6 +364,8 @@ export class Playback {
       case 'combatEnd':
         audio.setCombat(false);
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
+        // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
+        for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false });
         break;
       case 'actionUsed': {
         if (e.actionId === 'dash') audio.play('dash');
@@ -380,6 +382,34 @@ export class Playback {
           await this.spellEffect(e, act);
         }
         if (e.actionId === 'blink' && isEntityVisible(state, e.creatureId)) void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+        break;
+      }
+      case 'smite': {
+        // Divine Smite: golden flash along the arm, a radiant burst and a ring of motes on the target; the damage event follows.
+        if (isEntityVisible(state, e.targetId) || isEntityVisible(state, e.creatureId)) {
+          audio.play('radiantHit');
+          if (e.crit) audio.play('crit', { delay: 0.1 });
+          r.floatText(e.targetId, 'Smite!', e.crit ? 'crit' : 'smite');
+          await this.fx({ kind: 'smite', from: e.creatureId, on: e.targetId, big: e.crit });
+        }
+        break;
+      }
+      case 'mark': {
+        // Hunter's Mark: a rune hovers over the quarry while it is marked; each marked hit flashes a tether from the hunter.
+        const seen = isEntityVisible(state, e.targetId) || isEntityVisible(state, e.creatureId);
+        if (e.state === 'end') {
+          r.setEntityState(e.targetId, { marked: false });
+        } else if (e.state === 'hit') {
+          if (seen) void this.fx({ kind: 'tether', from: e.creatureId, to: e.targetId });
+        } else {
+          if (e.state === 'move' && e.fromId) r.setEntityState(e.fromId, { marked: false });
+          r.setEntityState(e.targetId, { marked: true });
+          if (seen) {
+            audio.play('buff');
+            r.floatText(e.targetId, e.state === 'move' ? 'Mark moves' : 'Marked', 'info');
+            await this.fx({ kind: 'tether', from: e.state === 'move' && e.fromId ? e.fromId : e.creatureId, to: e.targetId });
+          }
+        }
         break;
       }
       case 'feature':

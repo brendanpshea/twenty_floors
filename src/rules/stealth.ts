@@ -4,8 +4,9 @@ import { getBackground } from './backgrounds';
 import { effectiveAbilities } from './character';
 import type { RollMode } from './conditions';
 import { getItem } from './items';
+import { skillProficiency } from './expertise';
 import { creatureTactic } from './tactics';
-import { abilityMod, proficiencyForLevel } from './util';
+import { abilityMod } from './util';
 
 /**
  * Stealth and surprise (SRD 5.2.1, "Surprise" and the Stealth skill), rolled once when an encounter starts.
@@ -68,18 +69,16 @@ export function heroSkills(pc: PlayerCharacter): Set<Skill> {
   return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? [])]);
 }
 
-/** The hero's Stealth bonus, armor penalty and passive Perception. (The rules have no Expertise or Observant yet.) */
+/** The hero's Stealth bonus, armor penalty and passive Perception (expertise doubles the proficiency, see expertise.ts). */
 export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.name, id = 'player'): StealthHero {
   const ab = effectiveAbilities(pc);
-  const pb = proficiencyForLevel(pc.level);
-  const skills = heroSkills(pc);
   const armor = pc.equipped.armor ? getItem(pc.equipped.armor)?.armor : undefined;
   return {
     id,
     name,
-    stealthBonus: abilityMod(ab.dex) + (skills.has('stealth') ? pb : 0),
+    stealthBonus: abilityMod(ab.dex) + skillProficiency(pc, 'stealth'),
     stealthMode: armor?.stealthDisadvantage ? 'disadvantage' : 'normal',
-    passivePerception: 10 + abilityMod(ab.wis) + (skills.has('perception') ? pb : 0),
+    passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception'),
   };
 }
 
@@ -89,10 +88,8 @@ export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.
  */
 export function heroTrapSense(pc: PlayerCharacter): { passive: number; skill: 'Perception' | 'Investigation' } {
   const ab = effectiveAbilities(pc);
-  const pb = proficiencyForLevel(pc.level);
-  const skills = heroSkills(pc);
-  const perception = 10 + abilityMod(ab.wis) + (skills.has('perception') ? pb : 0);
-  const investigation = 10 + abilityMod(ab.int) + (skills.has('investigation') ? pb : 0);
+  const perception = 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception');
+  const investigation = 10 + abilityMod(ab.int) + skillProficiency(pc, 'investigation');
   return investigation > perception ? { passive: investigation, skill: 'Investigation' } : { passive: perception, skill: 'Perception' };
 }
 

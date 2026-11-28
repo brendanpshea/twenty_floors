@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -57,6 +57,7 @@ function conditionsOf(c: Creature): Condition[] {
 }
 
 function usesLeft(c: Creature, a: ActionDef): number | undefined {
+  if (a.slot) return slotsLeft(c.resources, a.slot.level);
   if (!a.uses) return undefined;
   const pool = c.resources[a.uses.resource];
   return pool ? Math.floor(pool.current / Math.max(1, a.uses.amount)) : 0;
@@ -78,6 +79,7 @@ function hudAction(
     selected,
   };
   if (a.icon !== undefined) out.icon = a.icon;
+  if (a.menu !== undefined) out.menu = a.menu;
   if (reason !== undefined && !enabled) out.disabledReason = reason;
   const left = usesLeft(c, a);
   if (left !== undefined) out.usesLeft = left;
@@ -142,8 +144,12 @@ export function buildHudModel(inp: HudInputs): HudModel {
       ac: player.ac,
       conditions: conditionsOf(player),
       resources: Object.entries(player.resources)
-        .filter(([key]) => !isHiddenResource(key))
+        .filter(([key]) => !isHiddenResource(key) && !isSlotKey(key))
         .map(([, p]) => ({ name: p.name, current: p.current, max: p.max })),
+      ...(slotCounts(player.resources).length > 0 ? { slots: slotCounts(player.resources) } : {}),
+      ...(player.riders && player.riders.length > 0
+        ? { riders: player.riders.map((r) => ({ id: r.def.id, name: r.def.name, policy: r.policy, hint: riderHint(r.def, r.policy) })) }
+        : {}),
       ...(timedView(state.pc).length > 0 ? { timed: timedView(state.pc) } : {}),
     },
     actions: [],
@@ -178,6 +184,16 @@ export function buildHudModel(inp: HudInputs): HudModel {
       resources: Object.entries(c.resources)
         .filter(([key]) => !isHiddenResource(key))
         .map(([, p]) => ({ name: p.name, current: p.current, max: p.max })),
+    };
+  }
+  // A dispersed companion can be called back between fights when a class feature allows it.
+  if (model.companion?.dispersed && state.mode === 'explore' && recallFeature(state.pc)) {
+    const synced = syncFromCreature(state.pc, player);
+    const block = recallBlock(synced);
+    model.companion.recall = {
+      label: `Recall ${model.companion.name}`,
+      enabled: block === null && !busy && !state.finished,
+      hint: block === null ? `Costs ${recallCostText(synced)}. ${model.companion.name} returns at full health.` : block,
     };
   }
   const blocked = shortRestBlock(state);

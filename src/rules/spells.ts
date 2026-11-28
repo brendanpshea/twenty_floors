@@ -178,8 +178,11 @@ export function fxVal(a: ActionDef, key: string): string | undefined {
 
 const fmt = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 
-/** Turn a known spell into an ActionDef for this caster. */
-export function spellToAction(spell: SpellDef, caster: Caster): ActionDef {
+/**
+ * Turn a known spell into an ActionDef for this caster. `viaSlot`: a level 1+ spell costs a spell slot (a prepared spell of a
+ * class with slots) instead of its own once-per-long-rest use (Magic Initiate).
+ */
+export function spellToAction(spell: SpellDef, caster: Caster, viaSlot = false): ActionDef {
   const effects: string[] = ['spell', ...(spell.effects ?? [])];
   if (spell.concentration) effects.push(`concentration:${spell.durationRounds ?? 10}`);
   const damage = scaledDamage(spell, caster.level);
@@ -217,8 +220,11 @@ export function spellToAction(spell: SpellDef, caster: Caster): ActionDef {
   if (spell.id === 'ice_knife') effects.push(`burstDc:${caster.dc}`, 'burstDice:2d6');
   if (spell.id === 'false_life') effects.push('tempHp:2d4+4');
   if (spell.id === 'mage_armor') effects.push(`armorAc:${13 + caster.dexMod}`);
-  if (spell.level >= 1) a.uses = { resource: spellPoolKey(spell.id), amount: 1 };
+  if (spell.level >= 1) {
+    if (viaSlot) a.slot = { level: spell.level };
+    else a.uses = { resource: spellPoolKey(spell.id), amount: 1 };
+  }
   a.effects = effects;
-  a.description = `${stat.length > 0 ? `${stat.join(', ')}. ` : ''}${spell.description}${spell.level >= 1 ? ' Once per long rest.' : ''}`;
+  a.description = `${stat.length > 0 ? `${stat.join(', ')}. ` : ''}${spell.description}${spell.level >= 1 ? (viaSlot ? ' Uses a spell slot.' : ' Once per long rest.') : ''}`;
   return a;
 }

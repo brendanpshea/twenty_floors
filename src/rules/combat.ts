@@ -15,8 +15,10 @@ import type {
   GameEvent,
   GridPos,
   NavGrid,
+  MonsterRole,
   PassiveEffect,
   ReachableCell,
+  RiderState,
   TurnState,
 } from '../core/types';
 import { getBuff } from '../data/buffs';
@@ -43,6 +45,8 @@ import { abilityMod, areHostile, chebyshev, hasFlag, isAlive, isFriendlySide } f
 import { chromaticOrbType, fxVal, isSpellAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
+import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
+import { lowestSlot, spendSlot } from './slots';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
@@ -293,6 +297,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   for (const c of all) if (hasFlag(c, 'blessed')) rollMods.set(c.id, { bless: true, bane: false });
   /** Concentration: caster id -> what to undo when it ends. The visible state is the hidden `_concentration` pool. */
   const conc = new Map<string, { name: string; onEnd: () => void }>();
+  /** Hunter's Mark (an automatic rider): hero id -> its quarry; `dead` once the quarry fell (the mark can move). Present only while the concentration holds. */
+  const marks = new Map<string, { targetId: string; dead: boolean }>();
   const lastDamageType = new Map<string, DamageType>();
   /** Damage types a creature took since the start of its previous turn (for regeneration's stoppedBy). */
   const takenSinceTurn = new Map<string, Set<DamageType>>();
@@ -812,6 +818,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (target.hp === 0 && !survived) {
       target.dead = true;
       emit({ type: 'death', creatureId: target.id });
+      // A marked creature fell: the reticle goes, and the mark can move to a new creature on the hero's next attack.
+      for (const [hunter, m] of marks) {
+        if (m.targetId !== target.id || m.dead) continue;
+        m.dead = true;
+        emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
+      }
       if (target.faction === 'ally') log(`${target.name} is dispersed.`);
       endConcentration(target, 'dead');
       return;
@@ -819,7 +831,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (amount > 0) {
       wakeSleeper(target);
       // Concentration: a Constitution save, DC 10 or half the damage taken, whichever is higher.
-      if (conc.has(target.id) && !rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)))) {
+      if (conc.has(target.id) && !markHolds(target) && !rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)))) {
         endConcentration(target, 'failed the save');
       }
     }
@@ -908,9 +920,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   // ------------------------------------------------------------- concentration
 
-  function beginConcentration(c: Creature, a: ActionDef, name: string, onEnd: () => void): void {
+  function beginConcentration(c: Creature, a: ActionDef | undefined, name: string, onEnd: () => void, rounds = parseInt((a ? fxVal(a, 'concentration') : undefined) ?? '10', 10)): void {
     endConcentration(c, 'replaced');
-    const rounds = parseInt(fxVal(a, 'concentration') ?? '10', 10);
     conc.set(c.id, { name, onEnd });
     c.resources['_concentration'] = { name, current: rounds, max: 0, refresh: 'longRest' };
     feature(c, 'concentrationStart', 'Concentrating', {});
@@ -925,6 +936,96 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     l.onEnd();
     feature(c, 'concentrationEnd', 'Concentration ends', {});
     log(`${c.name}'s concentration on ${l.name} ends${why ? ` (${why})` : ''}.`);
+  }
+
+  // ------------------------------------------------------------ automatic riders
+
+  const riderOf = (c: Creature, kind: 'smiteDice' | 'mark'): RiderState | undefined => c.riders?.find((r) => r.def.effect.kind === kind);
+  const roleOf = (c: Creature): MonsterRole | undefined => (isBoss(c) ? 'boss' : MONSTERS.find((m) => m.id === c.defId)?.role);
+  /** The hero can still take a bonus action now (its own turn; a Slowed creature has used it up with its action). */
+  const bonusFree = (c: Creature): boolean => c.id === turn.creatureId && !turn.bonusUsed && !(hasCondition(c, 'slowed') && turn.actionUsed);
+
+  /** Damage never breaks the concentration of a mark that is unbreakable (a later class feature: the `markUnbreakable` flag or the rider's `unbreakable`). */
+  function markHolds(c: Creature): boolean {
+    if (!marks.has(c.id)) return false;
+    const rs = riderOf(c, 'mark');
+    return hasFlag(c, 'markUnbreakable') || (rs?.def.effect.kind === 'mark' && rs.def.effect.unbreakable === true);
+  }
+
+  /** Pay for a rider cast: its free-use pool first, else the slot. */
+  function payRider(c: Creature, rs: RiderState, cast: { slotLevel: number; free: boolean }): void {
+    if (cast.free && rs.def.freeUses) (c.resources[rs.def.freeUses] as { current: number }).current -= 1;
+    else spendSlot(c.resources, cast.slotLevel);
+    turn.bonusUsed = true;
+  }
+
+  /**
+   * Hunter's Mark, before the attack roll so the first hit benefits. No mark: cast one on the target (bonus action, a free use
+   * or a slot) if the policy allows. The mark's quarry fell: move it to this creature (bonus action, no new cast).
+   */
+  function markTrigger(att: Creature, tgt: Creature, a: ActionDef): void {
+    const rs = riderOf(att, 'mark');
+    if (!rs || rs.def.effect.kind !== 'mark' || rs.policy === 'off' || !areHostile(att, tgt) || !bonusFree(att)) return;
+    const have = marks.get(att.id);
+    const spell = rs.def.spell ?? rs.def.name;
+    if (have) {
+      if (!have.dead || have.targetId === tgt.id) return;
+      const from = have.targetId;
+      have.targetId = tgt.id;
+      have.dead = false;
+      turn.bonusUsed = true;
+      emit({ type: 'mark', creatureId: att.id, targetId: tgt.id, state: 'move', fromId: from });
+      log(`${att.name} moves ${spell} to ${tgt.name}.`);
+      return;
+    }
+    const foes = all.filter((o) => isAlive(o) && areHostile(att, o)).map((o) => ({ role: roleOf(o), hp: o.hp }));
+    const perAttack = (a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0);
+    const cast = markCast(rs.def, rs.policy, {
+      resources: att.resources,
+      trivialFight: trivialFight(foes, perAttack * attackBudget(att) * 0.75),
+      concentratingOther: conc.has(att.id),
+    });
+    if (!cast) return;
+    payRider(att, rs, cast);
+    beginConcentration(
+      att,
+      undefined,
+      spell,
+      () => {
+        const m = marks.get(att.id);
+        marks.delete(att.id);
+        if (m && !m.dead) emit({ type: 'mark', creatureId: att.id, targetId: m.targetId, state: 'end' });
+      },
+      100,
+    );
+    marks.set(att.id, { targetId: tgt.id, dead: false });
+    emit({ type: 'mark', creatureId: att.id, targetId: tgt.id, state: 'set' });
+    log(`${att.name} casts ${spell} on ${tgt.name}.`);
+  }
+
+  /** The extra dice of a weapon hit against the hero's marked quarry (doubled on a critical hit), or null. */
+  function markBonus(att: Creature, tgt: Creature, crit: boolean): { type: DamageType; amount: number } | null {
+    const m = marks.get(att.id);
+    const rs = riderOf(att, 'mark');
+    if (!m || m.dead || m.targetId !== tgt.id || !rs || rs.def.effect.kind !== 'mark') return null;
+    const amount = rollDice(rng, rs.def.effect.dice, { crit }).total;
+    emit({ type: 'mark', creatureId: att.id, targetId: tgt.id, state: 'hit', amount });
+    return { type: rs.def.effect.damageType, amount };
+  }
+
+  /** Divine Smite, right after a melee weapon hit: the policy decides; the slot (or free use) and the bonus action are spent. */
+  function smiteTrigger(att: Creature, tgt: Creature, crit: boolean, halved: boolean): void {
+    const rs = riderOf(att, 'smiteDice');
+    if (!rs || rs.def.effect.kind !== 'smiteDice' || !bonusFree(att) || !isAlive(tgt) || !isAlive(att)) return;
+    const type = MONSTERS.find((m) => m.id === tgt.defId)?.type;
+    const cast = smiteCast(rs.def, rs.policy, { resources: att.resources, crit, targetRole: roleOf(tgt), targetType: type, targetHp: tgt.hp });
+    if (!cast) return;
+    payRider(att, rs, cast);
+    const dice = smiteDice(rs.def.effect, cast.slotLevel, rs.def.slotLevel ?? 1, type);
+    const amount = rollDice(rng, dice, { crit }).total;
+    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount, slotLevel: cast.slotLevel, crit });
+    log(`${att.name} smites ${tgt.name}${cast.free ? '' : ` (level ${cast.slotLevel} slot)`}.`);
+    dealDamage(tgt, halved ? Math.floor(amount / 2) : amount, rs.def.effect.damageType, att.id, crit);
   }
 
   // -------------------------------------------------------------------- spells
@@ -1517,6 +1618,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         log(`${catcher.name}'s shield draws the shot meant for ${tgt.name}.`);
         tgt = catcher;
       }
+      if (!reaction && att.riders && isWeaponAttack(a)) markTrigger(att, tgt, a);
       const outcome = rollAttack(att, tgt, a, reaction, name);
       const tm = tacticalMaster(att, a, tgt);
       const mfx = tm.fx;
@@ -1559,6 +1661,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Enlarge: extra dice on a weapon hit, of the weapon's own damage type.
       const big = att.resources['_bonusDice'];
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
+      // Hunter's Mark: extra damage on a weapon hit against the marked creature.
+      const marked = att.riders && isWeaponAttack(a) ? markBonus(att, tgt, crit) : null;
+      if (marked) parts.push(marked);
       // Shield of Missile Attraction: half damage from ranged weapon attacks.
       const deflect = hasFlag(tgt, 'rangedResist') && isRangedAttack(a) && !isMagical(a);
       for (const part of parts) {
@@ -1573,6 +1678,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         feature(tgt, 'retaliate', label ?? 'Fire Shield', { targetId: att.id });
         dealDamage(att, rollDice(rng, dice as string).total, type as DamageType, tgt.id, false);
       }
+      // Divine Smite: a melee weapon hit, the bonus action right after it (never on a reaction).
+      if (!reaction && att.riders && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) smiteTrigger(att, tgt, crit, dodge);
       // Sneak Attack (Blink Dog, rogue rule): once per turn, extra d6s when the attack has advantage, or when an ally of the
       // attacker is within 5 ft of the target and the roll does not have disadvantage.
       const sneak = att.resources['_sneakAttack'];
@@ -1754,6 +1861,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         return { ok: false, reason: a.uses.resource.startsWith('spell:') ? 'Already cast — recovers on a long rest' : `No ${pool.name} left` };
       }
     }
+    if (a.slot && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
     if (a.recharge !== undefined && spentRecharge.get(c.id)?.has(a.id)) return { ok: false, reason: 'Recharging' };
     // Dash and Disengage mean nothing for a creature that cannot move (grappled, restrained, speed 0).
     if ((a.effects?.includes('dash') || a.effects?.includes('disengage') || a.effects?.includes('aggressive')) && speedOf(c) <= 0) return { ok: false, reason: 'You cannot move' };
@@ -2294,6 +2402,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (cost === 'bonus') turn.bonusUsed = true;
     if (a.uses) (c.resources[a.uses.resource] as { current: number }).current -= a.uses.amount;
+    if (a.slot) {
+      // The lowest slot that fits (a higher one only when the lower ones are spent).
+      const level = lowestSlot(c.resources, a.slot.level);
+      if (level !== null) spendSlot(c.resources, level);
+    }
     if (a.recharge !== undefined) {
       let set = spentRecharge.get(c.id);
       if (!set) spentRecharge.set(c.id, (set = new Set()));
