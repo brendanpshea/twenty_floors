@@ -133,7 +133,9 @@ describe('generateFloor', () => {
       return n / 30;
     };
     expect(avg(1)).toBeLessThan(avg(3));
-    expect(avg(1)).toBeLessThanOrEqual(6.01);
+    // Floors 1-3 have 4-5 combat rooms on the main path (EARLY_MAIN_COMBAT): entrance, 4-5 fights, boss, a treasure room.
+    expect(avg(1)).toBeGreaterThanOrEqual(7);
+    expect(avg(1)).toBeLessThanOrEqual(8.01);
     for (const theme of THEMES) {
       const plan = generateFloor({ seed: 5, depth: 3, theme });
       const boss = plan.rooms.find((r) => r.role === 'boss')!;
@@ -157,7 +159,8 @@ describe('generateFloor', () => {
     for (const theme of THEMES) {
       let near = 0;
       let total = 0;
-      for (let seed = 1; seed <= 20; seed++) {
+      // 40 seeds: with 20 a few crowded floors swing a theme's share by several points.
+      for (let seed = 1; seed <= 40; seed++) {
         const plan = generateFloor({ seed, depth: 2, theme });
         const w = plan.width;
         // Doorway cells: room cells touching a walkable cell of another room or a passage.
@@ -327,7 +330,78 @@ describe('floorToAscii', () => {
   });
 });
 
+/**
+ * Fights (combat rooms) passed along the walking route from the entrance to the boss before each
+ * rest spot: the route cell nearest the spot splits the route.
+ */
+function fightsAroundRests(plan: FloorPlan): { before: number; between: number; onRoute: number } {
+  const w = plan.width;
+  const boss = plan.rooms.find((r) => r.role === 'boss')!;
+  const path = createNavGrid(plan).findPath(plan.entrance, boss.center)!;
+  const entered: number[] = [];
+  const seen = new Set<number>();
+  path.forEach((c, i) => {
+    const id = plan.roomIds[c.y * w + c.x] as number;
+    if (id >= 0 && plan.rooms[id]?.role === 'combat' && !seen.has(id)) {
+      seen.add(id);
+      entered.push(i);
+    }
+  });
+  const at = plan.restSpots.map((s) => {
+    let best = 0;
+    let bd = Infinity;
+    path.forEach((c, i) => {
+      const d = Math.max(Math.abs(c.x - s.x), Math.abs(c.y - s.y));
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    });
+    return best;
+  });
+  const [a, b] = at as [number, number];
+  return { before: entered.filter((i) => i < a).length, between: entered.filter((i) => i > a && i < b).length, onRoute: entered.length };
+}
+
 describe('rest spots and set pieces', () => {
+  it('floors 1-3 have at least four combat rooms on the route to the boss', () => {
+    for (const theme of THEMES) {
+      for (let seed = 1; seed <= 8; seed++) {
+        for (const depth of [1, 2, 3]) {
+          const plan = generateFloor({ seed, depth, theme });
+          expect(plan.rooms.filter((r) => r.role === 'combat').length).toBeGreaterThanOrEqual(4);
+        }
+      }
+    }
+  }, 120000);
+
+  it('rest spots follow fights: two before the first, two more before the second (where the route allows)', () => {
+    let ok = 0;
+    let total = 0;
+    const bad: string[] = [];
+    for (const theme of THEMES) {
+      for (let seed = 1; seed <= 12; seed++) {
+        for (const depth of [1, 2, 3, 6]) {
+          const plan = generateFloor({ seed, depth, theme });
+          const f = fightsAroundRests(plan);
+          for (const s of plan.restSpots) {
+            const id = plan.roomIds[s.y * plan.width + s.x] as number;
+            if (id >= 0) expect(['boss', 'combat']).not.toContain(plan.rooms[id]?.role);
+          }
+          total++;
+          if (f.onRoute < 4) continue;
+          if (f.before >= 2 && f.between >= 2) ok++;
+          else bad.push(`${theme} ${depth} seed ${seed}: ${f.before}/${f.between} of ${f.onRoute}`);
+          // Never all the fights on one side of the first rest.
+          expect(f.before).toBeGreaterThanOrEqual(1);
+          expect(f.between).toBeGreaterThanOrEqual(1);
+        }
+      }
+    }
+    // A short passage next to a monster slot sometimes leaves no legal cell where the spacing holds.
+    expect(ok / total, bad.join('\n')).toBeGreaterThan(0.85);
+  }, 120000);
+
   it('every floor has exactly two valid rest spots with warm lights that survive the cap', () => {
     let tier0 = 0;
     let total = 0;
@@ -371,7 +445,8 @@ describe('rest spots and set pieces', () => {
         expect(r.setPiece).toBeTruthy();
         seen.add(r.setPiece as string);
       }
-      expect(seen.size).toBeGreaterThanOrEqual(3);
+      // The marsh has two set pieces of its own; the crack is only the fallback (see the next test).
+      expect(seen.size).toBeGreaterThanOrEqual(theme === 'marsh' ? 2 : 3);
     }
   });
 
@@ -390,7 +465,8 @@ describe('rest spots and set pieces', () => {
       hell: ['chainPit', 'trench', 'summoning'],
       lair: ['crack', 'tiers', 'columns'],
       forest: ['lake', 'stream', 'tiers', 'columns', 'grove', 'crack'],
-      marsh: ['lake', 'stream', 'crack'],
+      // The crack is the marsh's fallback; floors 1-3 have full-size islands, where lake and stream fit (deeper below).
+      marsh: ['lake', 'stream'],
       peaks: ['amphitheatre', 'twinBridge', 'landing', 'well', 'mesa'],
     };
     for (const theme of THEMES) {
@@ -481,6 +557,10 @@ describe('rest spots and set pieces', () => {
       }
       expect([...seen].sort()).toEqual((want[theme] as string[]).slice().sort());
     }
+    // The marsh's fallback still turns up where its islands are smaller.
+    const deep = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) deep.add(generateFloorReport({ seed, depth: 4 + (seed % 3), theme: 'marsh' }).setPiece as string);
+    expect(deep.has('crack')).toBe(true);
   }, 120000);
 
   it('floors keep a sensible size at depths 4-20', () => {

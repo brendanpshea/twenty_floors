@@ -4,7 +4,7 @@ import type { RoomRole } from '../core/types';
 /**
  * The mission graph: pure structure, no geometry.
  *
- *   entrance -> c1 -> ... -> cN -> boss          (main path, N = 3..5 combat rooms)
+ *   entrance -> c1 -> ... -> cN -> boss          (main path, N = 3..5 combat rooms; 4..5 on floors 1-3)
  *        side branches hang off c1..c(N-1) and end in a treasure room
  *        (sometimes with one extra combat room on the way)
  *        an optional shortcut edge links c(i) and c(i+2); a theme generator
@@ -22,9 +22,22 @@ export interface MissionGraph {
   parent: number[];
 }
 
+/**
+ * Combat rooms on the main path of floors 1..3 (index depth-1); a fraction is the chance of one
+ * more (4.5 = half the floors get 5). Deeper floors keep the depth-based count.
+ */
+export const EARLY_MAIN_COMBAT: number[] = [4.5, 5, 5];
+
 export function buildGraph(rng: Rng, depth: number): MissionGraph {
   const base = 3 + Math.min(2, Math.floor((depth - 1) / 3));
-  const combat = depth <= 1 ? 3 : Math.min(5, base + (rng.chance(0.35) ? 1 : 0));
+  let combat = depth <= 1 ? 3 : Math.min(5, base + (rng.chance(0.35) ? 1 : 0));
+  // Early floors get more (and, see ENCOUNTER_TUNING.combatFactorByDepth, smaller) fights, so the
+  // two rest sites can each follow at least two fights (see placeRestSpots).
+  const early = EARLY_MAIN_COMBAT[depth - 1];
+  if (early !== undefined) {
+    const whole = Math.floor(early);
+    combat = Math.max(combat, Math.min(5, whole + (early > whole && rng.chance(early - whole) ? 1 : 0)));
+  }
   const roles: RoomRole[] = ['entrance'];
   const parent = [-1];
   const edges: Array<[number, number]> = [];

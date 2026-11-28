@@ -88,6 +88,27 @@ describe('buildEncounters', () => {
     expect(sawDuplicate).toBe(true);
   });
 
+  it('early floors split their combat budget over more, smaller fights (combatFactorByDepth)', () => {
+    const saved = ENCOUNTER_TUNING.combatFactorByDepth;
+    try {
+      for (const depth of [1, 2, 3]) {
+        const f = saved[depth - 1] as number;
+        expect(f).toBeLessThan(1);
+        ENCOUNTER_TUNING.combatFactorByDepth = [];
+        const full = { combat: roomBudget(depth, 'combat', 2), boss: roomBudget(depth, 'boss', 2), treasure: roomBudget(depth, 'treasure', 2) };
+        ENCOUNTER_TUNING.combatFactorByDepth = saved;
+        expect(roomBudget(depth, 'combat', 2)).toBeCloseTo(full.combat * f, 6);
+        // The boss room (its escorts) and other roles keep their budget.
+        expect(roomBudget(depth, 'boss', 2)).toBeCloseTo(full.boss, 6);
+        expect(roomBudget(depth, 'treasure', 2)).toBeCloseTo(full.treasure, 6);
+      }
+      // Deeper floors are untouched.
+      expect(saved[3]).toBeUndefined();
+    } finally {
+      ENCOUNTER_TUNING.combatFactorByDepth = saved;
+    }
+  });
+
   it('budget grows with depth, in the table and on average in the output', () => {
     // Floors 1 to 3 climb step by step. Deeper floors are tuned theme by theme (a weak cast needs
     // a bigger budget to field its best), so they only have to stay above everything before floor 4.
