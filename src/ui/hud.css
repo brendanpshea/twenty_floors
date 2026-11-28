@@ -1691,3 +1691,91 @@
   color: var(--tf-gold);
   border-color: var(--tf-line);
 }
+
+/* "More" menu: rare generic actions (Dodge, Dash, Disengage...) behind a small button at the end of the action bar */
+.tf-actions.is-bare {
+  display: none;
+}
+.tf-act.tf-act--more {
+  width: max(44px, calc(var(--tf-act) * 0.8 * var(--tf-s, 1)));
+}
+.tf-act.tf-act--more[hidden] {
+  display: none;
+}
+.tf-act-icon--text {
+  font-size: calc(var(--tf-act) * 0.42);
+  line-height: 0.6;
+  font-weight: 700;
+}
+.tf-more-pop {
+  position: fixed;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+  padding: 6px;
+  border: 1px solid var(--tf-gold);
+  border-radius: 10px;
+  background: var(--tf-panel);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+.tf-more-pop[hidden] {
+  display: none;
+}
+.tf-more-item {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--tf-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tf-more-item:hover,
+.tf-more-item:focus-visible {
+  border-color: var(--tf-gold-hi);
+  background: rgba(239, 211, 145, 0.12);
+  outline: none;
+}
+.tf-more-item .tf-act-icon .tf-icon {
+  width: 22px;
+  height: 22px;
+}
+.tf-more-name {
+  flex: 1;
+}
+.tf-more-cost {
+  font-size: 0.8em;
+}
+.tf-more-key {
+  min-width: 1.4em;
+  padding: 0 5px;
+  border: 1px solid var(--tf-line);
+  border-radius: 4px;
+  text-align: center;
+  font-size: 0.72em;
+  font-weight: 700;
+  color: var(--tf-faint);
+}
+.tf-more-item.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.tf-more-item.is-suggested {
+  border-color: rgba(255, 217, 138, 0.9);
+  animation: tf-suggest-pulse 1.8s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-more-item.is-suggested {
+    animation: none;
+    box-shadow: 0 0 0 2px rgba(255, 217, 138, 0.55);
+  }
+}

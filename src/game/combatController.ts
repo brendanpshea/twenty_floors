@@ -414,7 +414,7 @@ export class CombatController {
         if (leave === 'cancel') return;
         this.ctx.prompt(undefined);
         await this.run(async () => {
-          if (leave === 'disengage') await this.perform({ type: 'action', actionId: 'disengage' });
+          if (leave === 'disengage') await this.perform({ type: 'action', actionId: this.disengageId });
           await this.perform({ type: 'move', path: plan.path });
           const c = this.combat;
           if (plan.attackId && c && !c.isOver && c.activeId === 'player') {
@@ -429,6 +429,11 @@ export class CombatController {
     const cell = pick.cell;
     if (!cell) return;
     if (!this.reach.has(key(cell))) {
+      const dash = this.dashPlan(cell);
+      if (dash) {
+        await this.dashMove(dash, cell);
+        return;
+      }
       this.ctx.deps.audio.play('uiError');
       this.ctx.prompt("You can't move there this turn.", 1800);
       return;
@@ -440,7 +445,7 @@ export class CombatController {
     this.ctx.prompt(undefined);
     this.warnEdge(cell);
     await this.run(async () => {
-      if (leave === 'disengage') await this.perform({ type: 'action', actionId: 'disengage' });
+      if (leave === 'disengage') await this.perform({ type: 'action', actionId: this.disengageId });
       await this.perform({ type: 'move', path });
     });
   }
@@ -563,7 +568,17 @@ export class CombatController {
     const cell = pick.cell;
     const changed = !sameCell(cell, this.hoverCell) || ent !== prevTarget;
     this.hoverCell = cell ? { ...cell } : null;
-    if (changed && this.combat.activeId === 'player') this.renderHighlights();
+    if (changed && this.combat.activeId === 'player') {
+      this.renderHighlights();
+      const dash = this.mode === 'move' && cell && !ent ? this.dashPlan(cell) : null;
+      if (dash) {
+        this.dashPrompted = true;
+        this.ctx.prompt(`Dash: uses ${dash.bonus ? 'your bonus action' : 'your action'}`);
+      } else if (this.dashPrompted) {
+        this.dashPrompted = false;
+        this.ctx.prompt(undefined);
+      }
+    }
     if (ent !== prevTarget || this.mode === 'target') this.ctx.hud();
   }
 
@@ -607,7 +622,7 @@ export class CombatController {
    * Walking out of an enemy's reach gives it an opportunity attack. Before such a move, ask: Disengage first (if the hero
    * can still take it), move anyway, or stay. Remembered with "Don't ask again" (then the move simply goes ahead).
    */
-  private async confirmLeave(path: GridPos[]): Promise<'go' | 'disengage' | 'cancel'> {
+  private async confirmLeave(path: GridPos[], reserved?: 'action' | 'bonus'): Promise<'go' | 'disengage' | 'cancel'> {
     const combat = this.combat;
     const { deps } = this.ctx;
     if (!combat || deps.options.autoplay) return 'go';
@@ -617,23 +632,89 @@ export class CombatController {
     if (prefs.remembered('leaveReach')) return 'go';
     const names = threats.map((id) => combat.creature(id)?.name ?? 'An enemy');
     const who = names.length === 1 ? `${names[0]} gets` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]} each get`;
-    const dis = combat.availableActions().find((a) => a.id === 'disengage');
-    const canDisengage = !!dis && combat.canUse('disengage').ok;
-    const cost = dis?.cost === 'bonus' ? 'your bonus action' : 'your action';
+    const dis = this.disengageOption(reserved);
+    const cost = dis?.bonus ? 'your bonus action' : 'your action';
     const lines = [`${who} a free attack (an opportunity attack) as you move out of reach.`];
-    lines.push(canDisengage ? `Disengage first to leave safely: it uses ${cost}.` : 'You cannot Disengage now: your action is spent.');
+    lines.push(dis ? `Disengage first to leave safely: it uses ${cost}.` : `You cannot Disengage now: ${reserved === 'action' ? 'the Dash takes your action' : 'your action is spent'}.`);
     const answer = await deps.ui.confirm({
       title: 'Leave and take a free hit?',
       lines,
       confirmLabel: 'Move anyway',
       cancelLabel: 'Stay',
-      ...(canDisengage ? { altLabel: 'Disengage first' } : {}),
+      ...(dis ? { altLabel: dis.bonus ? 'Disengage first (bonus action)' : 'Disengage first' } : {}),
       rememberKey: 'leaveReach',
     });
-    if (answer.alt) return 'disengage';
+    if (answer.alt && dis) {
+      this.disengageId = dis.id;
+      return 'disengage';
+    }
     if (!answer.ok) return 'cancel';
     if (answer.remember) prefs.remember('leaveReach');
     return 'go';
+  }
+
+  /** The Disengage the hero can take now (a bonus-action one first: Cunning Action, Nimble Escape), skipping a cost already reserved. */
+  private disengageOption(reserved?: 'action' | 'bonus'): { id: string; bonus: boolean } | null {
+    const combat = this.combat;
+    if (!combat) return null;
+    const player = this.ctx.state.player;
+    const found = combat
+      .availableActions()
+      .filter((a) => a.effects?.includes('disengage') && combat.canUse(a.id).ok)
+      .map((a) => ({ id: a.id, bonus: a.cost === 'bonus' || (a.id === 'disengage' && player.traits.includes('nimbleEscape')) }))
+      .filter((o) => (o.bonus ? 'bonus' : 'action') !== reserved)
+      .sort((x, y) => Number(y.bonus) - Number(x.bonus));
+    return found[0] ?? null;
+  }
+
+  private disengageId = 'disengage';
+  private dashPrompted = false;
+
+  /** The Dash the hero can take now: a bonus-action one (Cunning Action) first, else the plain action. */
+  private dashOption(): { id: string; bonus: boolean } | null {
+    const combat = this.combat;
+    if (!combat) return null;
+    const found = combat
+      .availableActions()
+      .filter((a) => a.effects?.includes('dash') && !a.effects.includes('aggressive') && combat.canUse(a.id).ok)
+      .map((a) => ({ id: a.id, bonus: a.cost === 'bonus' }))
+      .sort((x, y) => Number(y.bonus) - Number(x.bonus));
+    return found[0] ?? null;
+  }
+
+  /** A cell beyond this turn's movement but within a Dash of it, when the hero can still Dash: the path and the Dash to use. */
+  private dashPlan(cell: GridPos): { path: GridPos[]; id: string; bonus: boolean } | null {
+    const combat = this.combat;
+    if (!combat || combat.isOver || combat.activeId !== 'player' || this.reach.has(key(cell))) return null;
+    const opt = this.dashOption();
+    if (!opt) return null;
+    const state = this.ctx.state;
+    if (samePos(cell, state.player.pos)) return null;
+    const blocked = blockedAt(state);
+    const path = state.nav.findPath(state.player.pos, cell, { blocked, maxCost: combat.turn.movementLeft + state.player.speed });
+    return path && path.length > 0 ? { path, ...opt } : null;
+  }
+
+  /** Ask "Dash here?", then take the Dash and walk the path in one go (the leave-reach prompt still applies). */
+  private async dashMove(plan: { path: GridPos[]; id: string; bonus: boolean }, cell: GridPos): Promise<void> {
+    const { deps } = this.ctx;
+    const cost = plan.bonus ? 'your bonus action' : 'your action';
+    const answer = await deps.ui.confirm({
+      title: `Dash here? (uses ${cost})`,
+      lines: [`Dash gives you extra movement equal to your speed this turn, and takes ${cost}.`],
+      confirmLabel: plan.bonus ? 'Dash (bonus action)' : 'Dash',
+      cancelLabel: 'Stay',
+    });
+    if (!answer.ok) return;
+    const leave = await this.confirmLeave(plan.path, plan.bonus ? 'bonus' : 'action');
+    if (leave === 'cancel') return;
+    this.ctx.prompt(undefined);
+    this.warnEdge(cell);
+    await this.run(async () => {
+      await this.perform({ type: 'action', actionId: plan.id });
+      if (leave === 'disengage') await this.perform({ type: 'action', actionId: this.disengageId });
+      await this.perform({ type: 'move', path: plan.path });
+    });
   }
 
   quickAttackFor(targetId: string): string | null {
@@ -749,6 +830,9 @@ export class CombatController {
       } else if (h && this.reach.has(key(h))) {
         const path = this.pathTo(h);
         if (path) for (const pos of path) out.push({ pos, style: 'path' });
+      } else if (h && !this.hoverEnt) {
+        const dash = this.dashPlan(h);
+        if (dash) for (const pos of dash.path) out.push({ pos, style: 'dash' });
       }
     } else if (this.mode === 'target') {
       for (const id of this.targetable) {

@@ -14,6 +14,7 @@ import {
 } from './dom';
 import { attachTerm, lookup, setTermText, termSpan } from './glossary';
 import { createIcon, swapIcon } from './icons';
+import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } from './actionBar';
 import type { Tooltip, TipContent } from './tooltip';
 
 // ---------------------------------------------------------------------------
@@ -250,6 +251,11 @@ export class Hud {
   private readonly actionsEl = h('div', 'tf-actions');
   private readonly actions: KeyedList<HudAction, ActionItem>;
   private fitKey = '';
+  // The "More" menu: rare generic actions (Dodge, Dash, Disengage...) behind one button at the end of the bar.
+  private readonly moreBtn = h('button', 'tf-act tf-act--more');
+  private readonly morePop = h('div', 'tf-more-pop');
+  private moreActions: HudAction[] = [];
+  private moreSig = '';
 
   /**
    * Shrink the buttons (down to a compact size) so all actions fit one row;
@@ -445,6 +451,7 @@ export class Hud {
     this.turnRes.append(actionPip, bonusPip, move);
     this.actionsEl.setAttribute('role', 'toolbar');
     this.actionsEl.setAttribute('aria-label', 'Actions');
+    this.buildMore();
     this.actions = new KeyedList<HudAction, ActionItem>(
       this.actionsEl,
       (a) => a.id,
@@ -473,6 +480,10 @@ export class Hud {
     this.endHint.textContent = 'Space';
     this.endTurn.append(this.endLabel, this.endHint);
     this.endTurn.addEventListener('click', () => this.emit({ type: 'endTurn' }));
+    this.tip.attach(this.endTurn, () => {
+      const text = dodgeHintText(this.model?.combat?.dodgeHint, this.moreActions);
+      return text ? { title: text } : null;
+    });
     // Long rest: appears only next to a usable rest site, above the (always present) short rest button.
     this.restBtn.type = 'button';
     this.restBtn.hidden = true;
@@ -518,7 +529,7 @@ export class Hud {
     this.vignette.setAttribute('aria-hidden', 'true');
     this.hpLive.setAttribute('aria-live', 'polite');
     this.hpLive.setAttribute('role', 'status');
-    this.el.append(this.vignette, top, bottom, this.hpLive);
+    this.el.append(this.vignette, top, bottom, this.hpLive, this.morePop);
 
     document.addEventListener('keydown', (e) => this.onKey(e));
   }
@@ -606,7 +617,9 @@ export class Hud {
   /** The element a hint should point at, or null when it is not on screen. */
   anchorEl(a: NonNullable<import('../core/types').HintRequest['anchor']>): HTMLElement | null {
     const visible = (e: HTMLElement | null): HTMLElement | null => (e && !e.hidden && !this.el.hidden && e.getClientRects().length ? e : null);
-    if (typeof a === 'object') return visible(this.actions.get(a.actionId)?.el ?? null);
+    if (typeof a === 'object') {
+      return visible(this.actions.get(a.actionId)?.el ?? (MORE_ACTION_IDS.has(a.actionId) ? this.moreBtn : null));
+    }
     switch (a) {
       case 'actionBar':
         return visible(this.actionsEl);
@@ -700,10 +713,13 @@ export class Hud {
     }
     this.concEl.classList.toggle('is-on', !!conc);
     this.syncTarget(m);
-    this.actions.sync(m.actions);
-    this.actionsEl.classList.toggle('is-many', m.actions.length > 5);
+    const { bar, more } = splitBarActions(m.actions);
+    this.actions.sync(bar);
+    this.syncMore(more);
+    this.actionsEl.classList.toggle('is-many', bar.length > 5);
+    this.actionsEl.classList.toggle('is-bare', bar.length === 0 && more.length === 0);
     this.updateOverflowHint();
-    this.fitActions(m.actions.length);
+    this.fitActions(bar.length + (more.length > 0 ? 1 : 0));
     this.syncLog(m.log);
 
     const sug = m.suggestion ?? '';
@@ -1049,6 +1065,142 @@ export class Hud {
     };
   }
 
+  // -------------------------------------------------------------------------
+  // More menu
+  // -------------------------------------------------------------------------
+
+  private buildMore(): void {
+    const b = this.moreBtn;
+    b.type = 'button';
+    b.hidden = true;
+    b.dataset['key'] = 'more';
+    b.setAttribute('aria-haspopup', 'menu');
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-label', `More actions (${MORE_KEY})`);
+    const icon = h('span', 'tf-act-icon', '\u22ef');
+    icon.classList.add('tf-act-icon--text');
+    b.append(h('span', 'tf-act-key', MORE_KEY), icon, h('span', 'tf-act-name', 'More'));
+    b.addEventListener('click', () => this.toggleMore());
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.openMore(true);
+      }
+    });
+    this.tip.attach(b, () => ({
+      title: 'More actions',
+      body: `Dodge and other rarely used actions. Press ${MORE_KEY} to open, ${DODGE_KEY} to Dodge. To Dash, click a far square; to Disengage, walk away from an enemy.`,
+    }));
+    this.actionsEl.append(b);
+
+    const pop = this.morePop;
+    pop.hidden = true;
+    pop.setAttribute('role', 'menu');
+    pop.setAttribute('aria-label', 'More actions');
+    pop.addEventListener('keydown', (e) => {
+      const items = [...pop.querySelectorAll<HTMLButtonElement>('button')];
+      const at = items.indexOf(document.activeElement as HTMLButtonElement);
+      let next = -1;
+      if (e.key === 'ArrowDown') next = (at + 1) % items.length;
+      else if (e.key === 'ArrowUp') next = (at - 1 + items.length) % items.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = items.length - 1;
+      else if (e.key === 'Tab') {
+        this.closeMore(false);
+        return;
+      }
+      if (next >= 0) {
+        e.preventDefault();
+        items[next]?.focus();
+      }
+    });
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const t = e.target;
+        if (pop.hidden || !(t instanceof Node)) return;
+        if (pop.contains(t) || this.moreBtn.contains(t)) return;
+        this.closeMore(false);
+      },
+      true,
+    );
+    window.addEventListener('resize', () => this.closeMore(false));
+  }
+
+  private syncMore(more: HudAction[]): void {
+    this.moreActions = more;
+    const b = this.moreBtn;
+    b.hidden = more.length === 0;
+    b.classList.toggle('is-suggested', more.some((a) => a.suggested && a.enabled));
+    if (more.length === 0) this.closeMore(false);
+    const sig = more.map((a) => `${a.id}|${a.name}|${a.enabled}|${a.cost}|${a.disabledReason ?? ''}|${a.suggested ? 1 : 0}`).join(';');
+    if (sig === this.moreSig) return;
+    this.moreSig = sig;
+    const pop = this.morePop;
+    const hadFocus = pop.contains(document.activeElement);
+    const focusedKey = hadFocus ? (document.activeElement as HTMLElement).dataset['key'] : undefined;
+    pop.replaceChildren(...more.map((a) => this.moreItem(a)));
+    if (focusedKey) pop.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
+  }
+
+  private moreItem(a: HudAction): HTMLButtonElement {
+    const el = h('button', 'tf-more-item');
+    el.type = 'button';
+    el.dataset['key'] = a.id;
+    el.setAttribute('role', 'menuitem');
+    const icon = h('span', 'tf-act-icon');
+    swapIcon(icon, a.icon);
+    const cost = h('span', 'tf-more-cost');
+    cost.append(costMarker(a.cost));
+    el.append(icon, h('span', 'tf-more-name', a.name), cost);
+    if (a.id === 'dodge') el.append(h('span', 'tf-more-key', DODGE_KEY));
+    el.classList.toggle('is-disabled', !a.enabled);
+    el.classList.toggle('is-suggested', !!a.suggested && a.enabled);
+    if (!a.enabled) el.setAttribute('aria-disabled', 'true');
+    el.setAttribute('aria-label', `${a.name}, ${COST_LABEL[a.cost]}${!a.enabled && a.disabledReason ? `, unavailable: ${a.disabledReason}` : ''}`);
+    el.addEventListener('click', () => this.activateMore(a.id));
+    this.tip.attach(el, () => this.actionTip(this.moreActions.find((x) => x.id === a.id) ?? a));
+    return el;
+  }
+
+  private activateMore(id: string): void {
+    const a = this.moreActions.find((x) => x.id === id);
+    if (!a) return;
+    if (!a.enabled) {
+      const el = this.morePop.querySelector<HTMLElement>(`[data-key="${CSS.escape(id)}"]`);
+      if (el) this.tip.flash(el);
+      return;
+    }
+    this.closeMore(true);
+    this.emit({ type: 'selectAction', actionId: id });
+  }
+
+  private toggleMore(): void {
+    if (this.morePop.hidden) this.openMore(false);
+    else this.closeMore(true);
+  }
+
+  private openMore(focusFirst: boolean): void {
+    if (this.moreActions.length === 0) return;
+    const pop = this.morePop;
+    pop.hidden = false;
+    const r = this.moreBtn.getBoundingClientRect();
+    pop.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    pop.style.bottom = `${Math.max(8, window.innerHeight - r.top + 8)}px`;
+    this.moreBtn.setAttribute('aria-expanded', 'true');
+    this.moreBtn.classList.add('is-selected');
+    this.tip.hide();
+    if (focusFirst) pop.querySelector<HTMLElement>('button')?.focus();
+  }
+
+  private closeMore(refocus: boolean): void {
+    if (this.morePop.hidden) return;
+    this.morePop.hidden = true;
+    this.moreBtn.setAttribute('aria-expanded', 'false');
+    this.moreBtn.classList.remove('is-selected');
+    if (refocus) this.moreBtn.focus({ preventScroll: true });
+  }
+
   private activate(item: ActionItem): void {
     const a = item.action;
     if (a.selected) this.emit({ type: 'cancel' });
@@ -1069,6 +1221,11 @@ export class Hud {
     if (typing) return;
 
     if (e.key === 'Escape') {
+      if (!this.morePop.hidden) {
+        this.closeMore(true);
+        e.preventDefault();
+        return;
+      }
       this.tip.hide();
       this.emit({ type: 'cancel' });
       e.preventDefault();
@@ -1080,6 +1237,22 @@ export class Hud {
       const next = order[(order.indexOf(this.model.companion.stance) + 1) % order.length];
       if (next) this.emit({ type: 'setStance', stance: next });
       e.preventDefault();
+      return;
+    }
+    if (e.key === 'm' || e.key === 'M') {
+      if (this.moreActions.length > 0) {
+        if (this.morePop.hidden) this.openMore(true);
+        else this.closeMore(true);
+        e.preventDefault();
+      }
+      return;
+    }
+    if (e.key === 'd' || e.key === 'D') {
+      const dodge = this.moreActions.find((a) => a.id === 'dodge');
+      if (dodge) {
+        this.activateMore('dodge');
+        e.preventDefault();
+      }
       return;
     }
     if (e.key === 'i' || e.key === 'I') {
