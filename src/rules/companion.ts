@@ -349,7 +349,8 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     abilities,
     proficiencyBonus: row.proficiencyBonus,
     saveProficiencies: saves,
-    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + (level >= 2 ? COMPANION_TUNING.acBonus : 0),
+    // The flat bonus from the joining level (companion level 1, hero level 2).
+    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + COMPANION_TUNING.acBonus,
     maxHp,
     hp,
     tempHp: 0,

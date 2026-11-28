@@ -6,6 +6,7 @@ import { applyLevelUp, createCharacter, suggestedLevelChoices, syncFromCreature,
 import { createCombat } from './combat';
 import * as real from './companion';
 import {
+  COMPANION_TUNING,
   companionAbilities,
   companionLevel,
   companionMaxHp,
@@ -110,7 +111,8 @@ describe('companion progression', () => {
       }
       const c = createCompanion(def, 3);
       expect(c.level).toBe(1);
-      expect(c.ac).toBe(def.base.ac);
+      // Armor Class: the stat block's plus the flat companion bonus (it applies from the joining level).
+      expect(c.ac).toBe(def.base.ac + COMPANION_TUNING.acBonus);
       expect(c.maxHp).toBe(def.base.hp);
       for (const a of def.base.actions) {
         const mine = c.actions.find((x) => x.id === a.id)!;
