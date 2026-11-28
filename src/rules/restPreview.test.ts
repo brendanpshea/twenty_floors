@@ -50,10 +50,20 @@ describe('previewRest: short rest', () => {
   it('includes the companion', () => {
     const pc = level5();
     const r = previewRest(hurt(pc, Math.floor(pc.maxHp / 2)), dog(5), 'short', { shortRestsLeft: 2 });
-    expect(r.gains.some((g) => /^Your Blink Dog recovers about \d+ HP$/.test(g))).toBe(true);
+    // A short rest heals a present companion to full.
+    const max = newCompanionState('blink_dog', 5).hp;
+    expect(r.gains).toContain(`Your Blink Dog recovers ${max - 5} HP (back to full)`);
     // A hurt companion alone makes it worthwhile.
     const alone = previewRest(pc, dog(5), 'short', { shortRestsLeft: 2 });
     expect(alone.wasteful).toBe(false);
+  });
+
+  it('does not bring back a dispersed companion (and it adds nothing to the short rest)', () => {
+    const pc = level5();
+    const away = { state: { ...newCompanionState('blink_dog', 5), hp: 0, dispersed: true, name: 'Flicker' } };
+    const r = previewRest(pc, away, 'short', { shortRestsLeft: 2 });
+    expect(r.gains.join()).not.toMatch(/Flicker/);
+    expect(r.wasteful).toBe(true);
   });
 
   it('warns when no short rest is left', () => {
@@ -100,6 +110,16 @@ describe('previewRest: long rest', () => {
     expect(r.gains.some((g) => /^Your Blink Dog recovers \d+ HP$/.test(g))).toBe(true);
     expect(r.wasteful).toBe(false);
     expect(previewRest(pc, dog(), 'long', { shortRestsLeft: 2, restSitesLeft: 2 }).gains.join()).not.toMatch(/Blink Dog/);
+  });
+
+  it('brings a dispersed companion back: "<Name> returns", and that alone makes the rest worthwhile', () => {
+    const pc = level5();
+    const away = { state: { ...newCompanionState('blink_dog', 5), hp: 0, dispersed: true, name: 'Flicker' } };
+    const r = previewRest(pc, away, 'long', { shortRestsLeft: 2, restSitesLeft: 2 });
+    expect(r.gains).toContain('Flicker returns');
+    expect(r.wasteful).toBe(false);
+    const unnamed = previewRest(pc, { state: { ...newCompanionState('blink_dog', 5), hp: 0, dispersed: true } }, 'long', { shortRestsLeft: 2, restSitesLeft: 2 });
+    expect(unnamed.gains).toContain('Your Blink Dog returns');
   });
 
   it('does not modify its inputs', () => {

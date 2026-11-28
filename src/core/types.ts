@@ -1094,6 +1094,11 @@ export interface CompanionState {
   stance: CompanionStance;
   /** The name the player gave it (sanitized; see sanitizeCompanionName). Absent: it goes by its species name. */
   name?: string;
+  /**
+   * Dispersed: it dropped to 0 HP and vanished (Find Familiar / Find Steed flavour). It stays away (not on the board,
+   * not in fights) until the next long rest, which brings it back at full HP. Absent (older saves): present.
+   */
+  dispersed?: boolean;
 }
 
 /** Hero level at which a companion first joins (chosen in the hub before that floor). */
@@ -1471,10 +1476,12 @@ export interface HudModel {
     hp: number;
     maxHp: number;
     conditions: Condition[];
-    /** True while it is out of the fight at 0 HP (it returns at 1 HP afterwards). */
+    /** True while it is out (dispersed at 0 HP); the HUD's greyed-out styling keys off it. */
     downed: boolean;
     /** How hurt it is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
     hpBand?: import('./hpBand').HpBand;
+    /** Dispersed at 0 HP: away, in and out of fights, until the next long rest. */
+    dispersed: boolean;
     stance: CompanionStance;
     resources: { name: string; current: number; max: number }[];
   };

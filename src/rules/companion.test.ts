@@ -36,7 +36,7 @@ const lv = (heroLevel: number): number => Math.max(2, (heroLevel - 2) * real.COM
 const createCompanion: typeof real.createCompanion = (def, h, ...rest) => real.createCompanion(def, lv(h), ...rest);
 const newCompanionState: typeof real.newCompanionState = (id, h = 4) => real.newCompanionState(id, lv(h));
 const companionInfo: typeof real.companionInfo = (def, h) => real.companionInfo(def, lv(h));
-const companionShortRest: typeof real.companionShortRest = (state, def, h, rng) => real.companionShortRest(state, def, lv(h), rng);
+const companionShortRest: typeof real.companionShortRest = (state, def, h) => real.companionShortRest(state, def, lv(h));
 const companionLongRest: typeof real.companionLongRest = (state, def, h) => real.companionLongRest(state, def, lv(h));
 const companionPrayer: typeof real.companionPrayer = (pc, state, def, h, rng) => real.companionPrayer(pc, state, def, lv(h), rng);
 const companionNeedsRest: typeof real.companionNeedsRest = (state, def, h) => real.companionNeedsRest(state, def, lv(h));
@@ -570,7 +570,7 @@ describe('companion AI', () => {
     }
   });
 
-  it('a downed companion is out of the fight with a log line, and returns at 1 HP after it', () => {
+  it('a companion at 0 HP disperses: out of the fight with a log line, and still away (0 HP) after it', () => {
     const killer: ActionDef = { id: 'k', name: 'Kill', description: '', cost: 'action', targeting: { kind: 'creature', melee: true, range: 1 }, attack: { bonus: 50 }, damage: [{ dice: '999', type: 'slashing' }] };
     const o = instantiateMonster(mon({ id: 'o', actions: [killer] }), 'o', { x: 5, y: 4 });
     const dog = comp('blink_dog', 6, 4, 4);
@@ -578,15 +578,18 @@ describe('companion AI', () => {
     const { combat } = field([o, dog, hero], 'o');
     const ev = combat.execute({ type: 'action', actionId: 'k', targetId: 'companion' });
     expect(ofType(ev, 'death').map((d) => d.creatureId)).toEqual(['companion']);
-    expect(logs(ev)).toContain('Blink Dog is down — it will be back after the fight.');
+    expect(logs(ev)).toContain('Blink Dog is dispersed.');
     expect(combat.isOver).toBe(false);
     // It never acts again this fight.
     for (let i = 0; i < 6; i++) expect(combat.activeId).not.toBe('companion');
     const state = newCompanionState('blink_dog', 6);
     const after = syncCompanion(state, dog);
-    expect(after.hp).toBe(1);
-    expect(createCompanion(requireCompanion('blink_dog'), 6, after).hp).toBe(1);
-    expect(createCompanion(requireCompanion('blink_dog'), 6, after).dead).toBe(false);
+    expect(after.hp).toBe(0);
+    expect(after.dispersed).toBe(true);
+    expect(real.isDispersed(after)).toBe(true);
+    // Rebuilt from that state it is out (it is never placed on the board while dispersed).
+    expect(createCompanion(requireCompanion('blink_dog'), 6, after).hp).toBe(0);
+    expect(createCompanion(requireCompanion('blink_dog'), 6, after).dead).toBe(true);
   });
 
   it('the fight is lost when the hero falls even though the companion stands', () => {
@@ -783,7 +786,7 @@ describe('companion AI', () => {
 });
 
 describe('companion rests and state', () => {
-  it('syncCompanion keeps spent uses and sends a downed companion back at 1 HP; long rest restores everything', () => {
+  it('syncCompanion carries hit points and spent uses over (no healing after a fight); long rest restores everything', () => {
     const def = requireCompanion('sphinx_of_wonder');
     const state = newCompanionState(def.id, 8);
     const c = createCompanion(def, 8, state);
@@ -791,6 +794,8 @@ describe('companion rests and state', () => {
     (c.resources['spell:cure_wounds'] as { current: number }).current = 1;
     const after = syncCompanion(state, c);
     expect(after.hp).toBe(7);
+    expect(after.dispersed).toBeUndefined();
+    expect(createCompanion(def, 8, after).hp).toBe(7);
     expect(after.resources['spell:cure_wounds']!.current).toBe(1);
     expect(createCompanion(def, 8, after).resources['spell:cure_wounds']!.current).toBe(1);
     expect(companionNeedsRest(after, def, 8)).toBe(true);
@@ -803,17 +808,44 @@ describe('companion rests and state', () => {
     expect(bigger.resources['spell:mass_healing_word']).toBeDefined();
   });
 
-  it('a short rest heals with its own Hit Dice, never beyond full, and runs out of dice', () => {
+  it('a short rest heals a present companion to full; it does not bring back a dispersed one', () => {
     const def = requireCompanion('blink_dog');
+    const max = companionMaxHp(def, companionLevel(lv(8)));
     const state = { ...newCompanionState(def.id, 8), hp: 5 };
-    const r = companionShortRest(state, def, 8, new Rng(3));
-    expect(r.healed).toBeGreaterThan(0);
-    expect(r.state.hp).toBeLessThanOrEqual(companionMaxHp(def, 6));
-    expect(r.state.resources['_hitDice']!.current).toBeLessThan(6);
-    const none = { ...state, resources: { ...state.resources, _hitDice: { name: 'Hit Dice', current: 0, max: 6, refresh: 'longRest' as const } } };
-    expect(companionShortRest(none, def, 8, new Rng(3)).healed).toBe(0);
+    const r = companionShortRest(state, def, 8);
+    expect(r.healed).toBe(max - 5);
+    expect(r.state.hp).toBe(max);
     const full = newCompanionState(def.id, 8);
-    expect(companionShortRest(full, def, 8, new Rng(3)).healed).toBe(0);
+    expect(companionShortRest(full, def, 8).healed).toBe(0);
+    // Uses come back only on a long rest.
+    const spent = newCompanionState('sphinx_of_wonder', 8);
+    (spent.resources['spell:cure_wounds'] as { current: number }).current = 0;
+    expect(companionShortRest(spent, requireCompanion('sphinx_of_wonder'), 8).state.resources['spell:cure_wounds']!.current).toBe(0);
+    const away = { ...newCompanionState(def.id, 8), hp: 0, dispersed: true };
+    const s = companionShortRest(away, def, 8);
+    expect(s.healed).toBe(0);
+    expect(s.state.hp).toBe(0);
+    expect(s.state.dispersed).toBe(true);
+  });
+
+  it('a long rest brings a dispersed companion back at full HP with its uses; nobody can recall it yet', () => {
+    const def = requireCompanion('sphinx_of_wonder');
+    const away = { ...newCompanionState(def.id, 8), hp: 0, dispersed: true, name: 'Riddle' };
+    (away.resources['spell:cure_wounds'] as { current: number }).current = 0;
+    expect(companionNeedsRest(away, def, 8)).toBe(true);
+    const back = companionLongRest(away, def, 8);
+    expect(back.dispersed).toBeUndefined();
+    expect(real.isDispersed(back)).toBe(false);
+    expect(back.hp).toBe(companionMaxHp(def, companionLevel(lv(8))));
+    expect(back.resources['spell:cure_wounds']!.current).toBe(back.resources['spell:cure_wounds']!.max);
+    expect(back.name).toBe('Riddle');
+    expect(createCompanion(def, 8, back).dead).toBe(false);
+    // Prayer of Healing is not cast by a dispersed companion.
+    const hurt = { ...pcAt(5), hp: 3 };
+    const prayed = companionPrayer(hurt, { ...newCompanionState(def.id, 12), hp: 0, dispersed: true }, def, 12, new Rng(1));
+    expect('error' in prayed && prayed.error).toContain('dispersed');
+    // The recall hook (Find Familiar / Find Steed / ranger feature, later) is closed for now.
+    expect(real.canRecall(pcAt(5))).toBe(false);
   });
 
   it('swapping to another companion starts it at full health; the hero sync never carries companion state', () => {

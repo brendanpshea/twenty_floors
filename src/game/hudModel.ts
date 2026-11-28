@@ -24,7 +24,7 @@ export const PRAYER_ID = 'companion_prayer';
 /** Whether Prayer of Healing is on offer (the companion knows it) and would do something right now. */
 export function prayerAvailability(state: FloorState): { ok: boolean; uses: number; reason?: string } | null {
   const rt = state.companion;
-  if (!rt || rt.downed) return null;
+  if (!rt || rt.dispersed) return null;
   const probe = companionPrayer(syncFromCreature(state.pc, state.player), rt.state, rt.def, state.pc.level, new Rng(1));
   if ('error' in probe) {
     if (probe.error.includes('does not know')) return null;
@@ -156,8 +156,9 @@ export function buildHudModel(inp: HudInputs): HudModel {
   const comp = state.companion;
   if (comp) {
     const c = comp.creature;
-    const down = comp.downed || state.shownDead.has('companion');
-    const compHp = inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp;
+    // Dispersed at 0 HP (in a fight the moment it drops): away until the next long rest.
+    const down = comp.dispersed || (inCombat && state.shownDead.has('companion'));
+    const compHp = down ? 0 : inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp;
     model.companion = {
       id: comp.def.id,
       name: c.name,
@@ -168,7 +169,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
       maxHp: c.maxHp,
       hpBand: hpBand(compHp, c.maxHp),
       conditions: down ? [] : conditionsOf(c),
-      downed: inCombat ? down : false,
+      downed: down,
+      dispersed: down,
       stance: comp.state.stance,
       resources: Object.entries(c.resources)
         .filter(([key]) => !isHiddenResource(key))
@@ -299,7 +301,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
         canCastHeal: spells.some((x) => (x.id === 'cure_wounds' || x.id === 'healing_word') && x.available),
         potions: synced.inventory.find((x) => x.itemId === 'potion_healing')?.quantity ?? 0,
         enemyInView: enemyInView(state),
-        companionHurt: !!state.companion && state.companion.creature.hp < state.companion.creature.maxHp,
+        companionHurt: !!state.companion && !state.companion.dispersed && state.companion.creature.hp < state.companion.creature.maxHp,
+        companionDispersed: !!state.companion?.dispersed,
       });
       if (nudge) model.suggestion = nudge.text;
     }

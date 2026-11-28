@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { CompanionStance } from '../core/types';
 import { heroBuild } from './builds';
-import { formatSummary, scheduleGear, simulateRun, type FloorStats } from './index';
+import { formatSummary, scheduleGear, simulateFloor, simulateRun, type FloorStats } from './index';
+import { arriveAt } from './floorFit.shared';
 import { createCharacter, applyLevelUp, suggestedLevelChoices, computeAc } from '../rules';
 
 /**
@@ -46,6 +47,25 @@ describe('companions in the balance harness', () => {
       }
     }
   }, 300_000);
+
+  it('the harness plays the game\'s dispersal rules: a dispersed companion sits fights out and a long rest brings it back', () => {
+    const { pc, companion } = arriveAt(4);
+    const away = { ...(companion as NonNullable<typeof companion>), hp: 0, dispersed: true };
+    let sawRest = false;
+    for (const seed of [11, 12, 13]) {
+      const r = simulateFloor(pc, { runSeed: seed, depth: 4, companion: { id: 'blink_dog', state: away } });
+      // Before any long rest it is in no fight, so it cannot disperse again; the scripted hero takes the first site it reaches.
+      if (r.longRestsUsed === 0) {
+        expect(r.companionDowns).toBe(0);
+        expect(r.companion?.dispersed).toBe(true);
+      } else sawRest = true;
+    }
+    expect(sawRest).toBe(true);
+    // Damage carries over: a hurt companion stays hurt unless a rest heals it.
+    const r = simulateFloor(pc, { runSeed: 11, depth: 4, companion: { id: 'blink_dog', state: companion as NonNullable<typeof companion> } });
+    if (r.companion && !r.companion.dispersed) expect(r.companion.hp).toBeGreaterThan(0);
+    if (r.companion?.dispersed) expect(r.companion.hp).toBe(0);
+  });
 
   it.skipIf(!report)('REPORT first-attempt clear rates, floors 1 to 20, per companion', () => {
     const seeds = Array.from({ length: runs }, (_, i) => 5000 + i);

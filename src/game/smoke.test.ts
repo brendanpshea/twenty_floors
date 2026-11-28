@@ -152,7 +152,8 @@ async function smokeFloor(theme: ThemeId, depth: number, seed: number, hero: Qui
     if (hud.mode !== 'combat' || !hud.combat) return;
     if (hud.combat.playerTurn && hud.actions.length === 0) badHud.push('no actions on the hero turn');
     if (pc.level >= 4 && !hud.companion) badHud.push('no companion in the HUD');
-    if (pc.level >= 4 && !hud.combat.initiative.some((e) => e.id === 'companion')) badHud.push('companion missing from the initiative strip');
+    // A dispersed companion (0 HP earlier on this floor) is away until a long rest: not in the fight.
+    if (pc.level >= 4 && !hud.companion?.dispersed && !hud.combat.initiative.some((e) => e.id === 'companion')) badHud.push('companion missing from the initiative strip');
     if (hud.player.resources.some((r) => r.name.startsWith('_') || r.name === '')) badHud.push('hidden resource shown');
     if (hud.combat.playerTurn && !hud.combat.initiative.some((e) => e.active && e.id === 'player')) badHud.push('no active initiative entry on the hero turn');
     if (hud.combat.initiative.length < 2) badHud.push('initiative shorter than two');

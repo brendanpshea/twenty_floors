@@ -225,6 +225,8 @@ export interface ExploreContext {
   potions: number;
   enemyInView: boolean;
   companionHurt: boolean;
+  /** The companion is dispersed: only a long rest brings it back. */
+  companionDispersed?: boolean;
 }
 
 /** A hero below this fraction of their HP is "badly hurt". */
@@ -241,8 +243,9 @@ export function adviseExplore(pc: PlayerCharacter, ctx: ExploreContext): { id: s
   const hp = `you are at ${pc.hp} of ${pc.maxHp} HP`;
   const hurt = ctx.hpFraction < WORTH_REST;
   // The rest site beside the hero restores everything: use it when there is anything to restore.
-  if (ctx.atRestSite && (longRestGain(pc) || ctx.companionHurt)) {
-    return { id: 'rest_site', text: `A rest site is right here — rest now to restore all your HP and abilities before you move on (${hp}).` };
+  if (ctx.atRestSite && (longRestGain(pc) || ctx.companionHurt || ctx.companionDispersed)) {
+    const back = ctx.companionDispersed ? ' and bring your companion back' : '';
+    return { id: 'rest_site', text: `A rest site is right here — rest now to restore all your HP and abilities${back} before you move on (${hp}).` };
   }
   const shortRest = ctx.shortRestsLeft > 0 ? previewRest(pc, null, 'short', { shortRestsLeft: ctx.shortRestsLeft }) : null;
   const shortHelps = !!shortRest && !shortRest.wasteful && shortRestGain(pc).hp;

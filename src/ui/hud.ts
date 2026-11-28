@@ -212,7 +212,7 @@ export class Hud {
   private readonly compCondList: KeyedList<Condition, ChipItem>;
   private readonly compResEl = h('div', 'tf-resources');
   private readonly compResList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
-  private readonly compDowned = h('div', 'tf-comp-downed', 'Downed. Back on its feet after the fight.');
+  private readonly compDowned = h('div', 'tf-comp-downed', 'Dispersed — returns on a long rest');
   private readonly stanceEl = h('div', 'tf-stance');
   private readonly stanceBtns = new Map<CompanionStance, HTMLButtonElement>();
   private compOpen = false;
@@ -566,7 +566,7 @@ export class Hud {
     setText(this.compLv, `Lv ${c.level}`);
     const cBand = c.hpBand ?? hpBand(c.hp, c.maxHp);
     setBar(this.compBar, c.downed || c.maxHp <= 0 ? 0 : c.hp / c.maxHp, c.downed ? 'ok' : cBand, true);
-    setText(this.compHpNum, c.downed ? 'Downed' : `${c.hp} / ${c.maxHp}`);
+    setText(this.compHpNum, c.dispersed ? 'Dispersed' : `${c.hp} / ${c.maxHp}`);
     setHpTag(this.compHpTag, cBand, !c.downed && c.hp > 0);
     this.compEl.classList.toggle('is-low', !c.downed && c.hp > 0 && cBand === 'low');
     swapIcon(this.compStanceGlyph, `stance-${c.stance}`);

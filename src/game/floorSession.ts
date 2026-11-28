@@ -169,7 +169,9 @@ export class FloorSession {
     if (state.companion) {
       const c = state.companion.creature;
       renderer.spawnEntity('companion', c.visual, c.pos, { faction: 'ally', size: c.size });
-      state.entityVisible.set('companion', true);
+      // A dispersed companion is spawned hidden: a long rest on this floor brings it back.
+      if (state.companion.dispersed) renderer.setEntityState('companion', { dead: true, visible: false });
+      state.entityVisible.set('companion', !state.companion.dispersed);
     }
     for (const m of state.monsters) {
       const c = m.creature;

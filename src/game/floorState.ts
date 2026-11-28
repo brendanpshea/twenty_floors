@@ -31,8 +31,11 @@ export interface CompanionRuntime {
   /** Persistent state (hit points, uses, stance), synced after every fight and rest. */
   state: CompanionState;
   creature: Creature;
-  /** Out of the current fight at 0 HP; revived at 1 HP after it. */
-  downed: boolean;
+  /**
+   * Dispersed at 0 HP: gone from the board (hidden, out of fights, not following the hero) until the next long rest.
+   * Mirrors `state.dispersed`, but is set the moment it drops (the state is synced when the fight ends).
+   */
+  dispersed: boolean;
 }
 
 export type FloorMode = 'explore' | 'combat';
@@ -148,7 +151,8 @@ export function isSeen(state: FloorState, p: GridPos): boolean {
 
 /** Whether the player can currently see an entity (the player always can). */
 export function isEntityVisible(state: FloorState, id: string): boolean {
-  if (id === 'player' || id === 'companion') return true;
+  if (id === 'player') return true;
+  if (id === 'companion') return !!state.companion && !state.companion.dispersed;
   const c = creatureById(state, id);
   if (c) return isSeen(state, c.pos);
   const chest = state.chests.find((ch) => ch.id === id);
@@ -164,7 +168,7 @@ export function livingMonsters(state: FloorState): MonsterState[] {
 /** Cells that block walking: living monsters and chests. */
 export function blockedAt(state: FloorState): (p: GridPos) => boolean {
   // Walking never stops at the companion (the hero swaps places with it); in a fight it is a body like any other.
-  const comp = state.mode === 'combat' && state.companion && !state.companion.downed ? state.companion.creature : null;
+  const comp = state.mode === 'combat' && state.companion && !state.companion.dispersed ? state.companion.creature : null;
   return (p) =>
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y) ||

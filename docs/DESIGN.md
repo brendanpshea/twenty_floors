@@ -174,9 +174,15 @@ floors 2 to 20 are tuned for a hero plus a companion.
   spells and companions are all in, not piecemeal before.
 - **Control.** The game plays the companion. The player picks a stance at any
   time: stay close, hang back, or focus the hero's target.
-- **Going down.** At 0 HP the companion is out for the rest of the fight and
-  returns at 1 HP afterwards. A long rest restores it fully; a short rest
-  heals it as it does the hero.
+- **Dispersing.** At 0 HP the companion disperses (the flavour of the SRD's
+  Find Familiar and Find Steed): it vanishes from the board for the rest of
+  the fight and stays away until the next long rest (a rest site's, or any
+  hub visit), which brings it back at full HP with its uses. There is no
+  healing after a fight: its damage carries over to the next one. A short
+  rest heals a companion that is present to full, but does not bring back a
+  dispersed one. Later classes may call it back early (`canRecall`: a spell
+  slot for casters, Find Steed for paladins, a ranger feature); nobody can
+  yet.
 - **Growth shows.** Its model changes at a few level thresholds.
 
 ## Milestone 1 (vertical slice)

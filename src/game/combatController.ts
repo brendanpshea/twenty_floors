@@ -14,6 +14,7 @@ import {
   playerPolicy,
   type PushPlan,
   resolveStealth,
+  isDispersed,
   syncCompanion,
   syncFromCreature,
 } from '../rules';
@@ -86,7 +87,8 @@ export class CombatController {
     deps.renderer.setHighlights([]);
     deps.ui.banner('Combat!');
     this.ctx.say('Combat begins!');
-    const comp = state.companion;
+    // A dispersed companion is away until a long rest: not placed, not in the initiative.
+    const comp = state.companion && !state.companion.dispersed ? state.companion : null;
     if (comp) this.placeCompanion();
     const fighters = [state.player, ...(comp ? [comp.creature] : []), ...monsters.map((m) => m.creature)];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
@@ -153,7 +155,6 @@ export class CombatController {
         deps.renderer.placeEntity('companion', spot);
       }
     }
-    rt.downed = false;
   }
 
   /** When the floor's boss has fallen: its hoard appears on the nearest free cell, with a flourish. */
@@ -195,20 +196,20 @@ export class CombatController {
     });
   }
 
-  /** After a won fight: save the companion's state, and stand a downed one back up at 1 HP. */
-  private reviveCompanion(): void {
+  /**
+   * After a won fight: store the companion's state as it is. No healing: its hit points carry over to the next fight,
+   * and one that dropped to 0 HP stays dispersed (hidden, out of fights) until the next long rest.
+   */
+  private syncCompanionAfterFight(): void {
     const { state, deps } = this.ctx;
     const rt = state.companion;
-    if (!rt) return;
-    const wasDown = rt.downed || rt.creature.dead || rt.creature.hp <= 0;
+    if (!rt || isDispersed(rt.state)) return;
     rt.state = syncCompanion(rt.state, rt.creature);
     rebuildCompanion(state);
-    deps.renderer.setEntityState('companion', { dead: false, selected: false, hpFraction: rt.creature.hp / rt.creature.maxHp });
-    if (wasDown) {
-      deps.audio.play('companionUp');
-      deps.renderer.floatText('companion', 'Back on its feet', 'heal');
-      this.ctx.say(`${rt.creature.name} is back on its feet.`);
-    }
+    if (rt.dispersed) {
+      deps.renderer.setEntityState('companion', { dead: true, visible: false, selected: false, targetable: false });
+      state.entityVisible.set('companion', false);
+    } else deps.renderer.setEntityState('companion', { selected: false, hpFraction: rt.creature.hp / rt.creature.maxHp });
   }
 
   /** Enemy turns until it is the player's turn again, or the fight ends. */
@@ -265,7 +266,7 @@ export class CombatController {
       return;
     }
     state.mode = 'explore';
-    if (comp) this.reviveCompanion();
+    if (comp) this.syncCompanionAfterFight();
     this.dropBossChest();
     const sealedBefore = !state.stairsOpen;
     if (sealedBefore && !state.monsters.some((m) => m.boss && !m.creature.dead)) state.stairsOpen = true;
@@ -758,7 +759,7 @@ export class CombatController {
       out.push(...this.pushLanding());
     } else if (this.mode === 'point' && this.selectedActionId && this.hoverCell) {
       const state = this.ctx.state;
-      const comp = state.companion && !state.companion.downed ? state.companion.creature : null;
+      const comp = state.companion && !state.companion.dispersed ? state.companion.creature : null;
       const warn: string[] = [];
       for (const pos of combat.areaCells(this.selectedActionId, this.hoverCell)) {
         // The caster's own cell and the companion's are marked: it is the player's call, but they should see it.
