@@ -60,11 +60,10 @@ export interface CaveOptions {
 const WARRENS_PIECES: readonly CavePiece[] = ['crack', 'lake', 'tiers', 'columns', 'stream'];
 
 export function genWarrens(graph: MissionGraph, rng: Rng, depth: number, opts: CaveOptions = {}): Layout {
-  void depth;
   const n = graph.roles.length;
   const W = clampInt(34 + Math.round(n * 2.8) + rng.int(-3, 3), 40, 62);
   const H = clampInt(34 + Math.round(n * 2.8) + rng.int(-3, 3), 40, 62);
-  const blobs = placeBlobs(graph, rng, W, H);
+  const blobs = placeBlobs(graph, rng, W, H, depth);
   const g = new Grid(W, H);
   const noiseSeed = rng.int(1, 1e9);
 
@@ -159,10 +158,15 @@ function clampInt(v: number, lo: number, hi: number): number {
 
 // ---------------------------------------------------------------------------
 
-function placeBlobs(graph: MissionGraph, rng: Rng, W: number, H: number): Blob[] {
+function placeBlobs(graph: MissionGraph, rng: Rng, W: number, H: number, depth: number): Blob[] {
   const nr = graph.roles.length;
-  const shrink = nr > 10 ? 0.78 : nr > 8 ? 0.86 : 1;
-  for (let attempt = 0; attempt < 50; attempt++) {
+  // Floors 1-3 carry more (and smaller) fights, so nine chambers there keep full size: shrunk chambers
+  // crowd their monster slots against the tunnel mouths. Deeper floors keep the old rule.
+  const shrink = nr > 10 ? 0.78 : nr > (depth <= 3 ? 9 : 8) ? 0.86 : 1;
+  // Floors 1-3 get more tries: their long main path (4-5 fights) is harder to lay out. A layout that fits
+  // within the first 50 tries is unchanged by the extra ones; deeper floors keep 50 (their layouts unchanged).
+  const tries = depth <= 3 ? 200 : 50;
+  for (let attempt = 0; attempt < tries; attempt++) {
     const blobs: Blob[] = [];
     let ok = true;
     for (let i = 0; i < graph.roles.length && ok; i++) {

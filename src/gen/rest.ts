@@ -105,6 +105,37 @@ function restKeepsConnectivity(plan: FloorPlan, spots: GridPos[]): boolean {
 
 interface Run {
   cells: number[];
+  /** Combat rooms the route to the boss has passed through before this passage. */
+  fightsBefore: number;
+}
+
+/** Fights wanted before the first rest site and between the two (where the route has enough). */
+export const MIN_FIGHTS_PER_REST = 2;
+
+/**
+ * The passage run for the first rest site. The second goes on the last passage (the approach to
+ * the boss), so the first follows MIN_FIGHTS_PER_REST fights (more on a long route, half of them)
+ * while still leaving MIN_FIGHTS_PER_REST fights before the second. A short route degrades to the
+ * old rule: about midway, never the last passage.
+ */
+function firstRestRun(runs: Run[], fights: number): number {
+  const lastRun = runs.length - 1;
+  if (lastRun === 0) return 0;
+  const last = (runs[lastRun] as Run).fightsBefore;
+  const want = Math.max(MIN_FIGHTS_PER_REST, Math.floor(fights / 2));
+  let best = -1;
+  let bestKey = Infinity;
+  for (let k = 0; k < lastRun; k++) {
+    const before = (runs[k] as Run).fightsBefore;
+    // Shortfall before the first rest and between the two, then distance from the wish, then earliest.
+    const short = Math.max(0, MIN_FIGHTS_PER_REST - before) + Math.max(0, MIN_FIGHTS_PER_REST - (last - before));
+    const key = short * 1000 + Math.abs(before - want) * 10 + k / runs.length;
+    if (key < bestKey) {
+      bestKey = key;
+      best = k;
+    }
+  }
+  return best;
 }
 
 export interface RestResult {
@@ -130,19 +161,27 @@ export function placeRestSpots(g: Grid, plan: FloorPlan, props: PropLayer, infos
   if (!path) throw new GenFail('no route to boss');
   const runs: Run[] = [];
   let cur: Run | null = null;
+  const fought = new Set<number>();
+  /** Fights passed before each cell of the path. */
+  const fightsAt: number[] = [];
   for (const c of path) {
     const i = c.y * w + c.x;
-    if (g.room[i] === -1) {
+    const id = g.room[i] as number;
+    fightsAt.push(fought.size);
+    if (id === -1) {
       if (!cur) {
-        cur = { cells: [] };
+        cur = { cells: [], fightsBefore: fought.size };
         runs.push(cur);
       }
       cur.cells.push(i);
-    } else cur = null;
+    } else {
+      cur = null;
+      if (infos[id]?.role === 'combat') fought.add(id);
+    }
   }
   if (runs.length === 0) throw new GenFail('route has no passages');
   const lastRun = runs.length - 1;
-  const firstRun = runs.length >= 3 ? Math.min(lastRun - 1, Math.max(1, Math.floor(runs.length / 2))) : 0;
+  const firstRun = firstRestRun(runs, fought.size);
   const result: RestResult = { tiers: [], nooks: [], path: path.map((c) => c.y * w + c.x) };
   const spots: GridPos[] = [];
   const blockedSpots = (): Set<number> => new Set(spots.map((s) => s.y * w + s.x));
@@ -310,28 +349,70 @@ export function placeRestSpots(g: Grid, plan: FloorPlan, props: PropLayer, infos
 
   const targets = [firstRun, lastRun];
   const fractions = [0.45, 0.88];
+  const M = MIN_FIGHTS_PER_REST;
+  const lastFights = (runs[lastRun] as Run).fightsBefore;
+  let firstFights = (runs[firstRun] as Run).fightsBefore;
   for (let k = 0; k < 2; k++) {
     const target = runs[targets[k] as number] as Run;
-    let ok = tryRun(target, 0, 220);
+    // How many fights the spacing would miss with this rest site after `f` fights (0 = both guarantees hold).
+    const miss = (f: number): number => (k === 0 ? Math.max(0, M - f) + Math.max(0, M - (lastFights - f)) : Math.max(0, M - (f - firstFights)));
+    const shortfall = (r: Run): number => miss(r.fightsBefore);
+    // Any other passage on the route, preferring the intended side of the midpoint: those that keep the
+    // spacing first, then those nearest in fights to the intended passage.
+    const others = runs
+      .map((r, idx) => ({ r, idx }))
+      .filter(({ r, idx }) => r !== target && (k === 0 ? idx < lastRun : idx > 0))
+      .sort(
+        (a, b) =>
+          shortfall(a.r) - shortfall(b.r) ||
+          Math.abs(a.r.fightsBefore - target.fightsBefore) - Math.abs(b.r.fightsBefore - target.fightsBefore) ||
+          (k === 0 ? a.idx - b.idx : b.idx - a.idx),
+      )
+      .map(({ r }) => r);
+    const good = others.filter((r) => shortfall(r) <= shortfall(target));
+    const bad = others.filter((r) => shortfall(r) > shortfall(target));
+    let usedFights = target.fightsBefore;
+    const attempt = (f: number, fn: () => boolean): boolean => {
+      if (!fn()) return false;
+      usedFights = f;
+      return true;
+    };
+    let ok = attempt(target.fightsBefore, () => tryRun(target, 0, 220));
+    for (const r of good) if (!ok) ok = attempt(r.fightsBefore, () => tryRun(r, 1, 120));
+    // A plain passage cell where the spacing holds beats a nook where it does not.
+    for (const r of [target, ...good]) if (!ok) ok = attempt(r.fightsBefore, () => tryExisting(rng.shuffle(r.cells.slice()), 2, 60));
+    // Then any quiet cell (a side passage, a treasure room) whose nearest route cell keeps the spacing.
+    const at = path[Math.floor(path.length * (fractions[k] as number))] as GridPos;
+    const all: number[] = [];
+    for (let i = 0; i < g.w * g.h; i++) if (g.kinds[i] === K.Floor && (g.room[i] === -1 || infos[g.room[i] as number]?.role === 'entrance' || infos[g.room[i] as number]?.role === 'treasure')) all.push(i);
+    const cheb = (i: number, p: GridPos): number => Math.max(Math.abs((i % w) - p.x), Math.abs(((i / w) | 0) - p.y));
+    all.sort((a, b) => cheb(a, at) - cheb(b, at));
     if (!ok) {
-      // Any other passage on the route, preferring the intended side of the midpoint.
-      const others = runs.filter((r, idx) => r !== target && (k === 0 ? idx < lastRun : idx > 0));
-      for (const r of others) {
-        if (tryRun(r, 1, 120)) {
-          ok = true;
-          break;
-        }
+      const fightsOf = (i: number): number => {
+        let best = 0;
+        let bd = Infinity;
+        path.forEach((c, n) => {
+          const d = cheb(i, c);
+          if (d < bd) {
+            bd = d;
+            best = n;
+          }
+        });
+        return fightsAt[best] as number;
+      };
+      const want = miss(target.fightsBefore);
+      const near = all.filter((i) => miss(fightsOf(i)) <= want);
+      const placed = spots.length;
+      if (tryExisting(near, 3, 300)) {
+        ok = true;
+        const s = spots[placed] as GridPos;
+        usedFights = fightsOf(s.y * w + s.x);
       }
     }
-    if (!ok) ok = tryExisting(rng.shuffle(target.cells.slice()), 2, 60);
-    if (!ok) {
-      const at = path[Math.floor(path.length * (fractions[k] as number))] as GridPos;
-      const all: number[] = [];
-      for (let i = 0; i < g.w * g.h; i++) if (g.kinds[i] === K.Floor && (g.room[i] === -1 || infos[g.room[i] as number]?.role === 'entrance' || infos[g.room[i] as number]?.role === 'treasure')) all.push(i);
-      all.sort((a, b) => Math.max(Math.abs((a % w) - at.x), Math.abs(((a / w) | 0) - at.y)) - Math.max(Math.abs((b % w) - at.x), Math.abs(((b / w) | 0) - at.y)));
-      ok = tryExisting(all, 3, 400);
-    }
+    for (const r of bad) if (!ok) ok = attempt(r.fightsBefore, () => tryRun(r, 1, 120));
+    if (!ok) ok = tryExisting(all, 3, 400);
     if (!ok) throw new GenFail('no rest spot site');
+    if (k === 0) firstFights = usedFights;
   }
   plan.restSpots = spots;
   return result;

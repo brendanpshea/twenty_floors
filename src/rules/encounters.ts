@@ -81,6 +81,12 @@ export interface EncounterTuning {
    * the quick party model proved a poor guide for the real engine, so the real-engine measurements of src/balance set this.
    */
   depthScale: number[];
+  /**
+   * Budget multiplier for ordinary combat rooms by depth (index depth-1; 1 when missing). Floors 1-3 have more
+   * combat rooms on the main path (src/gen/graph.ts EARLY_MAIN_COMBAT), so each fight is smaller and the floor's
+   * total encounter XP stays about where it was with fewer rooms.
+   */
+  combatFactorByDepth: number[];
   /** From this depth the boss room's escorts may be of any role and one more than `maxBossMinions` (the boss room is the peak). */
   richEscortsFromDepth: number;
 }
@@ -114,7 +120,8 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   /** At most this many monsters with CR above the hero's level per room. */
   maxOverLevel: 1,
   maxBossMinions: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4],
-  minMonstersPerRoom: [1.8, 2.1, 2.3, 3, 3, 3, 3.5],
+  // Floors 1-3: more, smaller fights (was 1.8, 2.1, 2.3 with fewer combat rooms).
+  minMonstersPerRoom: [1.2, 1.6, 1.8, 3, 3, 3, 3.5],
   topUpLimit: 1.8,
   bossMinionChance: [0.25, 0.8, 0.8, 0.4, 0.6, 1],
   /** Selection weight by role. */
@@ -136,6 +143,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   bossByDepth: { 4: 'green_hag', 5: 'otyugh', 6: 'shambling_mound', 7: 'treant', 8: 'pirate_captain', 9: 'assassin', 10: 'stone_golem', 11: 'archmage', 12: 'clay_golem', 13: 'fire_giant', 14: 'remorhaz', 15: 'adult_white_dragon', 16: 'storm_giant', 17: 'adult_green_dragon', 18: 'marilith', 19: 'balor', 20: 'adult_red_dragon' },
   themeTuning: THEME_TUNING,
   depthScale: Array<number>(20).fill(1),
+  combatFactorByDepth: [0.65, 0.52, 0.55],
   richEscortsFromDepth: 6,
   monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },
 };
@@ -178,7 +186,8 @@ export function roomBudget(
   const t = ENCOUNTER_TUNING;
   const base = levelBudgetAt(depth, theme);
   const dist = Math.min(t.distanceCap, t.distanceBase + t.perDistance * distanceFromEntrance);
-  return base * t.soloFactor * t.roomRoleFactor[roomRole] * dist;
+  const combat = roomRole === 'combat' ? (t.combatFactorByDepth[Math.max(depth, 1) - 1] ?? 1) : 1;
+  return base * t.soloFactor * t.roomRoleFactor[roomRole] * dist * combat;
 }
 
 /** The posts each tactic wants, best first (see SpawnPost). */
