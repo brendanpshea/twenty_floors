@@ -664,7 +664,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       },
     ],
     visual: { model: 'bat', tint: 0xd06060, scale: 0.9 },
-    themes: ['marsh'],
+    themes: ['marsh', 'depths'],
     role: 'standard',
     description: 'A fist-sized, blood-hungry flier that homes in on warm bodies near still water.',
   },

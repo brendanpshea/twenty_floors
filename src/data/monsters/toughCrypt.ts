@@ -43,7 +43,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
       },
     ],
     visual: { model: 'shadow', tint: 0xc0d4ff, scale: 0.9 },
-    themes: ['crypt'],
+    themes: ['crypt', 'library'],
     role: 'standard',
     description: 'The restless, half-seen remnant of a crypt\'s occupant, which drifts through the dark hungry for living warmth.',
   },
