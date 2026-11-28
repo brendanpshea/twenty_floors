@@ -3,7 +3,7 @@ import { floorSeed } from '../core/rng';
 import { MILESTONE_FLOORS, themeForDepth } from '../core/themes';
 import type { HubIntent, HubModel, HudModel, SaveGame } from '../core/types';
 import { runBot } from './autoplay';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import type { RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { Game } from './game';
@@ -12,7 +12,7 @@ import { makeHarness, until } from './testing/fakes';
 import { quickCharacter } from './quickBuild';
 
 function run(seed: number, depth = 1, level = depth): RunState {
-  return { runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2 };
 }
 
 function readSave(raw: string | null): SaveGame {
@@ -33,7 +33,7 @@ describe('new game', () => {
     expect(plan?.theme).toBe(themeForDepth(1));
     expect(s.state.player.pos).toEqual(plan?.entrance);
     expect(h.renderer.entities.get('player')?.pos).toEqual(plan?.entrance);
-    const save = readSave(h.storage.get(SAVE_KEY));
+    const save = readSave(h.storage.get(slotKey(1)));
     expect(save.depth).toBe(1);
     expect(save.runSeed).toBe(42);
     expect(save.shortRestsLeft).toBe(plan?.restSpots?.length ?? 0);
@@ -120,7 +120,7 @@ describe('death and retry', () => {
     const game = new Game(h.deps);
     const pc = quickCharacter(1);
     pc.hp = 1;
-    const end = await game.playRun({ runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
+    const end = await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
     expect(end).toBe('quit');
     expect(h.ui.deaths.length).toBe(2);
     expect(h.ui.deaths[0]?.depth).toBe(3);
@@ -130,7 +130,7 @@ describe('death and retry', () => {
     expect(a?.entrance).toEqual(b?.entrance);
     expect(a?.seed).toBe(b?.seed);
     // Quitting deletes the save.
-    expect(h.storage.get(SAVE_KEY)).toBeNull();
+    expect(h.storage.get(slotKey(1))).toBeNull();
     expect(h.renderer.errors).toEqual([]);
   });
 
@@ -142,12 +142,13 @@ describe('death and retry', () => {
     const saves: string[] = [];
     const origSet = h.storage.set.bind(h.storage);
     h.storage.set = (k, v) => {
-      if (k === SAVE_KEY) saves.push(v);
+      if (k === slotKey(1)) saves.push(v);
       origSet(k, v);
     };
-    await game.playRun({ runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
+    await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
     expect(saves.length).toBe(2);
-    expect(saves[0]).toBe(saves[1]);
+    const strip = (raw: string | undefined): unknown => ({ ...(JSON.parse(raw ?? '{}') as object), savedAt: undefined });
+    expect(strip(saves[0])).toEqual(strip(saves[1])); // savedAt differs
     expect(readSave(saves[1] ?? null).character.hp).toBe(1);
   });
 });
@@ -175,7 +176,7 @@ describe('floor cleared', () => {
       const saves: SaveGame[] = [];
       const origSet = h.storage.set.bind(h.storage);
       h.storage.set = (k, v) => {
-        if (k === SAVE_KEY) saves.push(readSave(v));
+        if (k === slotKey(1)) saves.push(readSave(v));
         origSet(k, v);
       };
       const game = new Game(h.deps);

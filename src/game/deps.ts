@@ -1,6 +1,6 @@
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { GameAudio } from '../audio';
-import type { PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
+import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
 
 /** The slice of localStorage the game uses. */
 export interface StorageLike {
@@ -49,6 +49,8 @@ export interface GameOptions {
   puzzleLevel?: number;
   /** Monsters are spawned but never start a fight (?peace=1). For walking and looking at a floor. */
   peace?: boolean;
+  /** Save slot of a dev or autoplay start (?slot=1|2|3); default 1. */
+  slot?: SaveSlot;
 }
 
 export interface GameDeps {
@@ -67,6 +69,8 @@ export interface GameDeps {
 
 /** A run in progress: what the save game holds, plus the current character. */
 export interface RunState {
+  /** The save slot this run lives in: every save write and delete goes to it and nowhere else. */
+  slot: SaveSlot;
   runSeed: number;
   depth: number;
   pc: PlayerCharacter;
@@ -84,6 +88,11 @@ export type FloorOutcome =
   | { type: 'dead'; killedBy: string }
   | { type: 'abandon' };
 
-export const SAVE_KEY = 'twenty-floors.save';
+/** The single save of older versions: only read, to move it into a slot. */
+export const LEGACY_SAVE_KEY = 'twenty-floors.save';
+export const SAVE_SLOTS: readonly SaveSlot[] = [1, 2, 3];
+export function slotKey(slot: SaveSlot): string {
+  return `twenty-floors.save.${slot}`;
+}
 export const QUALITY_KEY = 'twenty-floors.quality';
 export const SHORT_RESTS_PER_FLOOR = SHORT_RESTS_PER_LONG_REST;

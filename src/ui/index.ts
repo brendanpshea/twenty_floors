@@ -10,6 +10,7 @@ import type {
   HubModel,
   HudModel,
   MenuResult,
+  TitleChoice,
   UiIntent,
 } from '../core/types';
 import './ui.css';
@@ -140,10 +141,10 @@ export function createUi(root: HTMLElement): GameUi {
   }
 
   return {
-    showTitle: (opts) => modal<'new' | 'continue'>((done) => buildTitle(opts.hasSave, done)),
+    showTitle: (opts) => modal<TitleChoice>((done) => buildTitle(opts.slots, done, opts.confirmAction)),
 
     showCreation: (options: CreationOptions) =>
-      modal<CharacterBuild>((done) => buildCreation(options, done, tooltip)),
+      modal<CharacterBuild | null>((done) => buildCreation(options, done, tooltip, () => done(null))),
 
     setHud: (model: HudModel) => hud.setHud(model),
     hideHud: () => hud.hide(),

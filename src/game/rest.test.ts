@@ -9,7 +9,7 @@ import { makeHarness, until } from './testing/fakes';
 
 async function enterFloor(seed = 2, depth = 1) {
   const h = makeHarness();
-  const s = new FloorSession(h.deps, { runSeed: seed, depth, pc: quickCharacter(depth), shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc: quickCharacter(depth), shortRestsLeft: 2 }, 1);
   await s.enter();
   s.state.revealAll = true;
   return { h, s };
@@ -203,7 +203,7 @@ describe('short rest', () => {
     s.state.shortRestsLeft = 0;
     s.state.restSites[0]!.used = true;
     s.dispose();
-    const again = new FloorSession(h.deps, { runSeed: 5, depth: 1, pc: quickCharacter(1), shortRestsLeft: 0 }, 2);
+    const again = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(1), shortRestsLeft: 0 }, 2);
     await again.enter();
     expect(again.state.shortRestsLeft).toBe(SHORT_RESTS_PER_LONG_REST);
     expect(again.state.restSites).toHaveLength(2);

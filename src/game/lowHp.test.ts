@@ -12,7 +12,7 @@ async function enter(companion = true, seed = 5, depth = 4) {
   const level = 4;
   const s = new FloorSession(
     h.deps,
-    { runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2, ...(companion ? { companion: newCompanionState('blink_dog', level) } : {}) },
+    { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2, ...(companion ? { companion: newCompanionState('blink_dog', level) } : {}) },
     1,
   );
   await s.enter();

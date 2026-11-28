@@ -1,6 +1,9 @@
-import type { CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, SaveGame } from '../core/types';
+import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, SaveGame } from '../core/types';
 import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
-import { QUALITY_KEY, SAVE_KEY } from './deps';
+import { THEMES } from '../core/themes';
+import { getClass } from '../rules/classes';
+import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, slotKey } from './deps';
+import { runThemes } from './runPlan';
 import type { RunState, StorageLike } from './deps';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -57,6 +60,7 @@ export function parseSave(raw: string | null): SaveGame | null {
     if (!finite(data['runSeed']) || !finite(data['shortRestsLeft'])) return null;
     if (!validCharacter(data['character'])) return null;
     const save = data as unknown as SaveGame;
+    if (typeof save.savedAt !== 'string') delete save.savedAt;
     if (save.help !== 'guided' && save.help !== 'standard') delete save.help;
     // An old save has no rating: the run starts a new one. A damaged one is dropped, not fatal.
     const rating = (data as { puzzleSkill?: unknown })['puzzleSkill'];
@@ -70,17 +74,19 @@ export function parseSave(raw: string | null): SaveGame | null {
   }
 }
 
-export function loadSave(storage: StorageLike): SaveGame | null {
+export function loadSave(storage: StorageLike, slot: SaveSlot): SaveGame | null {
   try {
-    return parseSave(storage.get(SAVE_KEY));
+    return parseSave(storage.get(slotKey(slot)));
   } catch {
     return null;
   }
 }
 
+/** Write the run to its own slot, and only there. */
 export function writeSave(storage: StorageLike, run: RunState): void {
   const save: SaveGame = {
     version: 1,
+    savedAt: new Date().toISOString(),
     runSeed: run.runSeed,
     depth: run.depth,
     character: run.pc,
@@ -90,22 +96,86 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   if (run.help) save.help = run.help;
   if (run.puzzleSkill) save.puzzleSkill = run.puzzleSkill;
   try {
-    storage.set(SAVE_KEY, JSON.stringify(save));
+    storage.set(slotKey(run.slot), JSON.stringify(save));
   } catch (e) {
     console.warn('Could not write save', e);
   }
 }
 
-export function deleteSave(storage: StorageLike): void {
+export function deleteSave(storage: StorageLike, slot: SaveSlot): void {
   try {
-    storage.remove(SAVE_KEY);
+    storage.remove(slotKey(slot));
   } catch {
     /* ignore */
   }
 }
 
-export function runFromSave(save: SaveGame): RunState {
+function rawGet(storage: StorageLike, key: string): string | null {
+  try {
+    return storage.get(key);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Move the single save of older versions into a slot: slot 1 if empty, else the
+ * first empty slot. The legacy key is removed only after the copy reads back
+ * as a valid save. With no free slot, or on any doubt, it stays untouched.
+ */
+export function migrateLegacySave(storage: StorageLike): void {
+  const raw = rawGet(storage, LEGACY_SAVE_KEY);
+  if (raw === null) return;
+  if (!parseSave(raw)) {
+    console.warn('The old save is damaged: left where it is');
+    return;
+  }
+  const target = SAVE_SLOTS.find((s) => rawGet(storage, slotKey(s)) === null);
+  if (!target) {
+    console.warn('No free save slot for the old save: left where it is');
+    return;
+  }
+  try {
+    storage.set(slotKey(target), raw);
+    const back = rawGet(storage, slotKey(target));
+    if (back !== raw || !parseSave(back)) {
+      console.warn('Could not verify the copied save: the old save is kept');
+      return;
+    }
+    storage.remove(LEGACY_SAVE_KEY);
+  } catch (e) {
+    console.warn('Could not move the old save: it is kept', e);
+  }
+}
+
+/** The three slots as the title shows them. Nothing is ever deleted here. */
+export function describeSlots(storage: StorageLike): SaveSlotView[] {
+  return SAVE_SLOTS.map((slot): SaveSlotView => {
+    const raw = rawGet(storage, slotKey(slot));
+    if (raw === null) return { slot, state: 'empty' };
+    const save = parseSave(raw);
+    if (!save) return { slot, state: 'damaged' };
+    const b = save.character.build;
+    const view: SaveSlotView = {
+      slot,
+      state: 'filled',
+      hero: b.name,
+      className: getClass(b.classId)?.name ?? b.classId,
+      level: save.character.level,
+      depth: save.depth,
+    };
+    const theme = runThemes(save.runSeed)[save.depth - 1];
+    if (theme && THEMES[theme]) view.theme = THEMES[theme].name;
+    if (save.companion) view.companion = save.companion.name ?? getCompanion(save.companion.id)?.name ?? '';
+    if (!view.companion) delete view.companion;
+    if (save.savedAt) view.savedAt = save.savedAt;
+    return view;
+  });
+}
+
+export function runFromSave(save: SaveGame, slot: SaveSlot): RunState {
   const out: RunState = {
+    slot,
     runSeed: save.runSeed,
     depth: save.depth,
     // Older saves held a bow in the main hand; move it to the ranged slot.

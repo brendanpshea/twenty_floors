@@ -19,7 +19,7 @@ async function floor(opts: { wis?: number; hp?: number; depth?: number; level?: 
   const pc = quickCharacter(opts.level ?? 1);
   if (opts.wis !== undefined) pc.build.baseAbilities.wis = opts.wis;
   if (opts.hp !== undefined) pc.maxHp = pc.hp = opts.hp;
-  const run = { runSeed: seed, depth, pc, shortRestsLeft: 2, ...(opts.companion ? { companion: newCompanionState('blink_dog', pc.level) } : {}) };
+  const run = { slot: 1 as const, runSeed: seed, depth, pc, shortRestsLeft: 2, ...(opts.companion ? { companion: newCompanionState('blink_dog', pc.level) } : {}) };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
   const st = s.state;

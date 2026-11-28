@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { SaveGame } from '../core/types';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import { Game } from './game';
 import { getItem } from '../rules';
 import { quickCharacter } from './quickBuild';
@@ -69,7 +69,7 @@ async function playRun(seed: number, tough = false): Promise<Outcome> {
   const saves: SaveGame[] = [];
   const orig = h.storage.set.bind(h.storage);
   h.storage.set = (k, v) => {
-    if (k === SAVE_KEY) saves.push(JSON.parse(v) as SaveGame);
+    if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
     orig(k, v);
   };
   const game: Game = new Game(h.deps);
@@ -77,7 +77,7 @@ async function playRun(seed: number, tough = false): Promise<Outcome> {
   // A tough hero (a stand-in for a well-built one) gets the bot past the floors where the starter hero dies, so the
   // deep hubs, the last floor and the victory flow are exercised too.
   if (tough) pc.maxHp = pc.hp = 400;
-  const run = game.playRun({ runSeed: seed, depth: 1, pc, shortRestsLeft: 2 });
+  const run = game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 2 });
   let verdict: Outcome['result'] | null = null;
   let diag = '';
   // Watch the bot: any floor where it gives up (stuck, or hit its step cap) is a stuck run.
@@ -173,13 +173,13 @@ describe('how a run ends', () => {
       const saves: SaveGame[] = [];
       const orig = h.storage.set.bind(h.storage);
       h.storage.set = (k, v) => {
-        if (k === SAVE_KEY) saves.push(JSON.parse(v) as SaveGame);
+        if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
         orig(k, v);
       };
       const pc = quickCharacter(1);
       pc.maxHp = pc.hp = 400;
       const game = new Game(h.deps);
-      const end = await Promise.race([game.playRun({ runSeed: seed, depth: 1, pc, shortRestsLeft: 2 }), new Promise<string>((r) => setTimeout(() => r('timeout'), 30000))]);
+      const end = await Promise.race([game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 2 }), new Promise<string>((r) => setTimeout(() => r('timeout'), 30000))]);
       game.stop();
       if (end !== 'victory') continue;
       won = true;

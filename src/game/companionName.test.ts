@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CompanionState, SaveGame } from '../core/types';
 import { companionLongRest, createCompanion, newCompanionState, requireCompanion, sanitizeCompanionName, suggestedLevelChoices, syncCompanion } from '../rules';
-import { SAVE_KEY } from './deps';
+import { slotKey } from './deps';
 import { FloorSession } from './floorSession';
 import { HubFlow } from './hubFlow';
 import { quickCharacter } from './quickBuild';
@@ -64,11 +64,11 @@ describe('naming the companion', () => {
   it('saves and loads the name; an old save without one still loads; a bad one is cleaned or dropped', () => {
     const h = makeHarness();
     const c: CompanionState = { ...newCompanionState('blink_dog', 6), name: 'Flicker' };
-    writeSave(h.storage, { runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
-    const save = parseSave(h.storage.get(SAVE_KEY)) as SaveGame;
-    expect(runFromSave(save).companion?.name).toBe('Flicker');
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    const save = parseSave(h.storage.get(slotKey(1))) as SaveGame;
+    expect(runFromSave(save, 1).companion?.name).toBe('Flicker');
 
-    const raw = JSON.parse(h.storage.get(SAVE_KEY) as string) as { companion: Record<string, unknown> };
+    const raw = JSON.parse(h.storage.get(slotKey(1)) as string) as { companion: Record<string, unknown> };
     delete raw.companion['name'];
     const old = parseSave(JSON.stringify(raw));
     expect(old?.companion?.id).toBe('blink_dog');
@@ -89,7 +89,7 @@ describe('naming the companion', () => {
 
     const h = makeHarness({ reveal: true });
     const companion: CompanionState = { ...newCompanionState('blink_dog', 6), name: 'Flicker' };
-    const s = new FloorSession(h.deps, { runSeed: 5, depth: 4, pc: quickCharacter(6), shortRestsLeft: 2, companion }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 4, pc: quickCharacter(6), shortRestsLeft: 2, companion }, 1);
     await s.enter();
     expect(s.state.companion?.creature.name).toBe('Flicker');
     expect(h.ui.hud?.companion?.name).toBe('Flicker');
