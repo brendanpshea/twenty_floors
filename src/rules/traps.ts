@@ -130,12 +130,12 @@ export interface DetectResult {
  * The hero's one chance to notice a hidden trap: passive Perception against its detect DC (the SRD's Wisdom (Perception) DC),
  * made once, when the trap comes within DETECT_RANGE in line of sight. No roll: the passive score is the check.
  */
-export function detectTrap(t: TrapInstance, passivePerception: number): DetectResult {
+export function detectTrap(t: TrapInstance, passivePerception: number, skill: 'Perception' | 'Investigation' = 'Perception'): DetectResult {
   const dc = trapDef(t.kind).detectDc;
   t.checked = true;
   if (passivePerception >= dc) {
     t.spotted = true;
-    return { spotted: true, passive: passivePerception, dc, line: `You spot ${withArticle(t.name)} (Perception ${passivePerception} vs DC ${dc}).` };
+    return { spotted: true, passive: passivePerception, dc, line: `You spot ${withArticle(t.name)} (${skill} ${passivePerception} vs DC ${dc}).` };
   }
   return { spotted: false, passive: passivePerception, dc };
 }

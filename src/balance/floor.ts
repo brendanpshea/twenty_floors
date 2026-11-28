@@ -1,4 +1,4 @@
-import { contestBeginOptions, heroStealthProfile } from '../rules/stealth';
+import { contestBeginOptions, heroTrapSense } from '../rules/stealth';
 import { trapDef } from '../data/traps';
 import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
@@ -250,7 +250,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const t = traps.find((x) => !crossed.has(x.id) && x.pos.x === p.x && x.pos.y === p.y);
     if (!t) return;
     crossed.add(t.id);
-    if (heroStealthProfile(cur).passivePerception >= trapDef(t.kind).detectDc) return;
+    if (heroTrapSense(cur).passive >= trapDef(t.kind).detectDc) return;
     const dex = plainSaveBonus(toCreature(cur, p), 'dex');
     const loss = Math.round(trapFailChance(t, dex) * trapAverageDamage(t));
     result.trapsHit = (result.trapsHit ?? 0) + 1;

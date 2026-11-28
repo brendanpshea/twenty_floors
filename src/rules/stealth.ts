@@ -83,6 +83,19 @@ export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.
   };
 }
 
+/**
+ * The hero's best passive check for spotting traps and which skill it is: passive Perception or passive Investigation
+ * (10 + Int + proficiency if trained), whichever is higher. The SRD detects pits and the like with Investigation.
+ */
+export function heroTrapSense(pc: PlayerCharacter): { passive: number; skill: 'Perception' | 'Investigation' } {
+  const ab = effectiveAbilities(pc);
+  const pb = proficiencyForLevel(pc.level);
+  const skills = heroSkills(pc);
+  const perception = 10 + abilityMod(ab.wis) + (skills.has('perception') ? pb : 0);
+  const investigation = 10 + abilityMod(ab.int) + (skills.has('investigation') ? pb : 0);
+  return investigation > perception ? { passive: investigation, skill: 'Investigation' } : { passive: perception, skill: 'Perception' };
+}
+
 /** A monster's passive Perception and Stealth from its stat block (10 + Wis modifier, and Dex modifier, when not printed). */
 export function foeStealthProfile(c: Creature, def: MonsterDef | undefined, boss: boolean, alert = false): StealthFoe {
   return {

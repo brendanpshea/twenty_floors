@@ -8,7 +8,7 @@ import {
   computeAreaCells,
   createTrap,
   detectTrap,
-  heroStealthProfile,
+  heroTrapSense,
   liveTrapAt,
   plainSave,
   rollTrapDice,
@@ -69,10 +69,11 @@ export function showTrap(ctx: SessionCtx, t: TrapInstance, gone = false): void {
 export function detectTraps(ctx: SessionCtx): void {
   const { state, deps } = ctx;
   if (state.traps.length === 0 || state.player.dead) return;
-  const passive = heroStealthProfile(state.pc, state.player.name).passivePerception;
+  const sense = heroTrapSense(state.pc);
+  const passive = sense.passive;
   for (const t of state.traps) {
     if (t.checked || t.spent || cellDistance(state.player.pos, t.pos) > DETECT_RANGE || !state.nav.hasLineOfSight(state.player.pos, t.pos)) continue;
-    const res = detectTrap(t, passive);
+    const res = detectTrap(t, passive, sense.skill);
     if (!res.spotted) continue;
     ctx.say(res.line as string);
     showTrap(ctx, t);

@@ -373,3 +373,19 @@ import { avoidingNav } from './traps';
 function arenaAvoiding(t: TrapInstance): NavGrid {
   return avoidingNav(arena(), (p) => p.x === t.pos.x && p.y === t.pos.y);
 }
+
+describe('trap sense', () => {
+  it('uses the better of passive Perception and passive Investigation', async () => {
+    const { heroTrapSense } = await import('./stealth');
+    const { createCharacter } = await import('./character');
+    const { quickBuild } = await import('../game/quickBuild');
+    const pc = createCharacter(quickBuild('Tester', { background: 'sage' }));
+    const withScores = (int: number, wis: number): typeof pc => ({ ...pc, build: { ...pc.build, abilityIncreases: {}, baseAbilities: { ...pc.build.baseAbilities, int, wis } } });
+    const smart = withScores(18, 8);
+    const sense = heroTrapSense(smart);
+    expect(sense.skill).toBe('Investigation');
+    expect(sense.passive).toBeGreaterThanOrEqual(14);
+    const wise = withScores(8, 18);
+    expect(heroTrapSense(wise).skill).toBe('Perception');
+  });
+});
