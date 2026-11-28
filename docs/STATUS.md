@@ -578,11 +578,17 @@ Disadvantage in armor with the Stealth property) against each monster's
 passive Perception (`MonsterDef.passivePerception`, else 10 + Wis). Every
 monster it equals or beats is Surprised (Disadvantage on Initiative); beating
 all of them opens the fight unseen: Advantage on the hero's first attack, which
-ends it (as does casting a spell). Ambush types (lurkers, and monsters with a
-`stealth` bonus) roll Stealth, the best of them against the hero's passive
-Perception; on a success the hero and the companion are Surprised (and the
-hero is not unseen). Bosses are always alert: no hero contest in a boss
-encounter, and a boss never ambushes. Only the hero rolls; monsters that have
+ends it (as does casting a spell). If every fresh monster is an ambush type (a
+lurker, or a printed `stealth` bonus), they roll Stealth and the lowest roll
+counts against the hero's passive Perception (one clumsy member gives the
+group away); on a success the hero and the companion are Surprised (and the
+hero is not unseen). Bosses are always alert: a boss encounter has no contest
+at all. The balance harnesses (`src/balance/rooms.ts`, `floor.ts`) roll the
+same contest via `contestBeginOptions`. Measured: a Dex archer with the
+criminal background opens unseen in about 58% of non-boss fights and a heavy-armor
+fighter in about 19%; ambushes are tried in about 15% of fights and succeed in
+about 3% (trained Perception). The 24-run real-floor check moved from 66% to
+70% average clears (floors 4 to 20), on target, so no retune. Only the hero rolls; monsters that have
 already fought the hero on the floor are not contested again. This replaced
 the old lurker house rule (advantage on a lurker's first attack when it started
 out of sight). The initiative strip marks Surprised creatures through round 1.

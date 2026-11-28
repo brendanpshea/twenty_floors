@@ -72,9 +72,9 @@ describe('resolveStealth', () => {
     expect(foeStealthProfile(c, def, false).ambusher).toBe(true);
   });
 
-  it('an ambusher that beats the hero\'s passive Perception surprises the hero and the companions; the best ambusher rolls for the group', () => {
+  it('ambushers that beat the hero\'s passive Perception surprise the hero and the companions; the lowest roll counts', () => {
     const rng = new ScriptedRng(1);
-    rng.queue = [2, 5, 10]; // hero 5 (fails); spider 5 + 6 = 11; snake 10 + 2 = 12
+    rng.queue = [2, 10, 10]; // hero 5 (fails); spider 10 + 6 = 16; snake 10 + 2 = 12 (lowest)
     const r = resolveStealth(
       rng,
       hero(),
@@ -84,6 +84,25 @@ describe('resolveStealth', () => {
     expect(r.ambush).toEqual({ id: 'snake', name: 'snake', roll: 12, success: true });
     expect(r.surprised).toEqual(['player', 'companion']);
     expect(r.lines.at(-1)).toBe('Ambush! snake Stealth 12 vs your passive Perception 12 — you\'re surprised.');
+  });
+
+  it('one clumsy ambusher gives the group away', () => {
+    const rng = new ScriptedRng(1);
+    rng.queue = [2, 20, 3]; // spider 26; snake 3 + 2 = 5
+    const r = resolveStealth(rng, hero(), [foe('spider', { ambusher: true, stealthBonus: 6 }), foe('snake', { ambusher: true })]);
+    expect(r.ambush?.success).toBe(false);
+    expect(r.surprised).toEqual([]);
+  });
+
+  it('no ambush when any fresh monster is not lying in wait, or in a boss encounter', () => {
+    const rng = new ScriptedRng(1);
+    rng.queue = [2];
+    const r = resolveStealth(rng, hero(), [foe('spider', { ambusher: true, stealthBonus: 20 }), foe('ogre')]);
+    expect(r.ambush).toBeUndefined();
+    rng.queue = [];
+    const b = resolveStealth(rng, hero(), [foe('spider', { ambusher: true, stealthBonus: 20 }), foe('boss', { boss: true })]);
+    expect(b.ambush).toBeUndefined();
+    expect(b.surprised).toEqual([]);
   });
 
   it('a successful ambush cancels the unseen opener; a failed one only shows', () => {

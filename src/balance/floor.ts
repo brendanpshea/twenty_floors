@@ -1,3 +1,4 @@
+import { contestBeginOptions } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import { themeForDepth } from '../core/themes';
 import type { Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
@@ -166,7 +167,7 @@ function fight(
     : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
-  const events: GameEvent[] = [...combat.begin()];
+  const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []))];
   let rounds = 0;
   const finish = (won: boolean, killer?: string): FightOutcome => {
     const out: FightOutcome = { pc: syncFromCreature(pc, hero), won, heroPos: hero.pos };

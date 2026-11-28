@@ -1,3 +1,4 @@
+import { contestBeginOptions } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import type { CompanionState, Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
@@ -141,7 +142,7 @@ function fightRoom(
   const companion = companionState ? createCompanion(requireCompanion(companionId), pc.level, companionState, cpos) : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth });
   const driver = createPartyDriver(stance, policy);
-  const events: GameEvent[] = [...combat.begin()];
+  const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, room.role === 'boss', companion ? [companion.id] : []))];
   let guard = 0;
   let timedOut = false;
   while (!combat.isOver) {

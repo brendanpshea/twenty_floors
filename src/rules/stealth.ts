@@ -1,4 +1,4 @@
-import type { Creature, MonsterDef, PlayerCharacter, Skill } from '../core/types';
+import type { CombatBeginOptions, Creature, MonsterDef, PlayerCharacter, Skill } from '../core/types';
 import type { Rng } from '../core/rng';
 import { getBackground } from './backgrounds';
 import { effectiveAbilities } from './character';
@@ -53,7 +53,7 @@ export interface StealthResult {
   heroUnseen: boolean;
   /** The hero's Stealth total, when the hero rolled. */
   heroRoll?: number;
-  /** The best ambusher's roll, and whether it surprised the hero. */
+  /** The ambush roll that counted (the group's lowest), and whether it surprised the hero. */
   ambush?: { id: string; name: string; roll: number; success: boolean };
   /** A boss was in the encounter: no hero contest. */
   bossAlert: boolean;
@@ -105,7 +105,8 @@ function d20(rng: Rng, mode: RollMode): number {
 
 /**
  * The once-per-encounter contest. `party` are the hero's companions (Surprised with the hero by an ambush). Rolls, in
- * order: the hero's Stealth (unless a boss is present or every monster is already alert), then each ambusher's.
+ * order: the hero's Stealth (unless a boss is present or every monster is already alert), then, if every fresh monster
+ * is an ambusher, each one's (the lowest counts). A boss encounter has no contest at all.
  */
 export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly StealthFoe[], party: readonly string[] = []): StealthResult {
   const out: StealthResult = { surprised: [], heroUnseen: false, bossAlert: false, lines: [] };
@@ -130,11 +131,14 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
       out.lines.push('You slip in unseen.');
     }
   }
+  // An ambush needs every fresh monster to be lying in wait, and it surprises only if the hero notices none of them:
+  // the lowest roll counts (one clumsy member gives the group away). Boss encounters have no ambush either.
   let best: { f: StealthFoe; roll: number } | undefined;
-  for (const f of fresh) {
-    if (!f.ambusher || f.boss) continue;
-    const roll = d20(rng, 'normal') + f.stealthBonus;
-    if (!best || roll > best.roll) best = { f, roll };
+  if (!boss && fresh.length > 0 && fresh.every((f) => f.ambusher)) {
+    for (const f of fresh) {
+      const roll = d20(rng, 'normal') + f.stealthBonus;
+      if (!best || roll < best.roll) best = { f, roll };
+    }
   }
   if (best) {
     const success = best.roll >= hero.passivePerception;
@@ -154,3 +158,14 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
   return out;
 }
 
+
+/** The contest for a headless fight (balance harness): monsters looked up by `defId`, no notes. */
+export function contestBeginOptions(rng: Rng, pc: PlayerCharacter, hero: Creature, monsters: readonly Creature[], defs: readonly MonsterDef[], boss: boolean, party: readonly string[] = []): CombatBeginOptions {
+  const r = resolveStealth(
+    rng,
+    heroStealthProfile(pc, hero.name, hero.id),
+    monsters.filter((m) => !m.dead && m.hp > 0).map((m) => foeStealthProfile(m, defs.find((d) => d.id === m.defId), boss && m.resources['_boss'] !== undefined)),
+    party,
+  );
+  return { surprised: r.surprised, heroUnseen: r.heroUnseen, ...(r.ambush?.success ? { ambushBy: r.ambush.id } : {}) };
+}
