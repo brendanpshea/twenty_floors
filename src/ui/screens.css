@@ -2140,3 +2140,33 @@
   gap: 8px;
   margin-top: 0.6em;
 }
+
+/* Hub: the chosen companion's name field. */
+.tf-comp-naming {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  margin: 0 0 10px;
+}
+.tf-comp-naming-label {
+  font-family: var(--tf-serif);
+  color: var(--tf-dim);
+  font-size: 0.9em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.tf-comp-naming .tf-input {
+  min-height: 38px;
+  font-size: 1.05em;
+  text-align: left;
+}
+.tf-comp-naming .tf-input:focus-visible {
+  outline: 2px solid var(--tf-teal-hi);
+  outline-offset: 1px;
+}
+.tf-comp-naming-hint {
+  grid-column: 2;
+  font-size: 0.8em;
+  opacity: 0.7;
+}

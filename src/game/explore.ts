@@ -435,7 +435,7 @@ export class Explore {
       const restored = Object.entries(r.pc.resources)
         .filter(([k, p]) => !isHiddenResource(k) && p.current > (before.resources[k]?.current ?? 0))
         .map(([, p]) => p.name);
-      if (companionGain > 0) this.ctx.say(`${state.companion?.def.name ?? 'Your companion'} recovers ${companionGain} HP.`);
+      if (companionGain > 0) this.ctx.say(`${state.companion?.creature.name ?? 'Your companion'} recovers ${companionGain} HP.`);
       const dice = r.hitDiceSpent === 1 ? '1 Hit Die' : `${r.hitDiceSpent} Hit Dice`;
       this.ctx.say(
         `${r.pc.build.name} takes a short rest, spends ${dice} and recovers ${r.healed} HP.${restored.map((n) => ` ${n} restored.`).join('')}`,
@@ -688,7 +688,7 @@ export class Explore {
       if (state.player.hp > heroBefore) deps.renderer.floatText('player', `+${state.player.hp - heroBefore}`, 'heal');
       if (rt.creature.hp > compBefore) deps.renderer.floatText('companion', `+${rt.creature.hp - compBefore}`, 'heal');
       this.ctx.say(
-        `${rt.def.name} casts Prayer of Healing: ${state.pc.build.name} regains ${state.player.hp - heroBefore} and ${rt.def.name} ${rt.creature.hp - compBefore} hit points.`,
+        `${rt.creature.name} casts Prayer of Healing: ${state.pc.build.name} regains ${state.player.hp - heroBefore} and ${rt.creature.name} ${rt.creature.hp - compBefore} hit points.`,
       );
     } finally {
       this.resting = false;

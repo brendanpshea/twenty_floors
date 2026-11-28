@@ -1083,12 +1083,17 @@ export interface CompanionInfo {
   visual: VisualSpec;
 }
 
+/** Longest name the player may give a companion. */
+export const COMPANION_NAME_MAX = 20;
+
 /** The travelling companion's persistent state. Plain JSON; stored in the save game. */
 export interface CompanionState {
   id: string;
   hp: number;
   resources: Record<string, ResourcePool>;
   stance: CompanionStance;
+  /** The name the player gave it (sanitized; see sanitizeCompanionName). Absent: it goes by its species name. */
+  name?: string;
 }
 
 /** Hero level at which a companion first joins (chosen in the hub before that floor). */
@@ -1453,7 +1458,10 @@ export interface HudModel {
   /** The hero's companion, when one is travelling with them. */
   companion?: {
     id: string;
+    /** What it is called: the player's name for it, else its species name. */
     name: string;
+    /** Its species name ("Blink Dog"), shown beside a given name. */
+    species?: string;
     role: CompanionRole;
     level: number;
     hp: number;
@@ -1623,6 +1631,8 @@ export interface HubModel {
   attunement?: { used: number; limit: number };
   /** The four quick slots in order; null is an empty slot. `count` is the stack size. */
   quickSlots?: ({ itemId: string; count: number } | null)[];
+  /** The name the player gave the chosen companion, if any (shown in the picker's name field). */
+  companionName?: string;
 }
 
 export interface HubItemNote {
@@ -1655,6 +1665,8 @@ export type HubIntent =
   /** Put a consumable in quick slot 0..3, or clear the slot with null. */
   | { type: 'setQuickSlot'; slot: number; itemId: string | null }
   | { type: 'chooseCompanion'; id: string }
+  /** Name the chosen companion (sanitized by the game; empty clears it back to the species name). */
+  | { type: 'nameCompanion'; name: string }
   | { type: 'descend' };
 
 /**

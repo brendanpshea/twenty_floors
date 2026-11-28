@@ -29,6 +29,7 @@ import {
   migrateEquipment,
   newCompanionState,
   previewLevelUp,
+  sanitizeCompanionName,
   shopStock,
 } from '../rules';
 import { defaultCompanionId } from './party';
@@ -120,6 +121,7 @@ export class HubFlow {
     if (preview) model.levelUp = preview;
     if (this.nextLevel >= COMPANION_JOIN_LEVEL) {
       model.companions = { options: companionOptions(this.nextLevel), chosenId: this.companion?.id ?? null, required: !this.companion };
+      if (this.companion?.name) model.companionName = this.companion.name;
     }
     return model;
   }
@@ -179,6 +181,16 @@ export class HubFlow {
             this.companion = fresh;
             this.audio.play('uiConfirm');
           }
+          break;
+        }
+        case 'nameCompanion': {
+          if (!this.companion) break;
+          const name = sanitizeCompanionName(intent.name);
+          if (name === this.companion.name) break;
+          const next = { ...this.companion };
+          if (name) next.name = name;
+          else delete next.name;
+          this.companion = next;
           break;
         }
         case 'descend':

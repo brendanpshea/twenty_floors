@@ -156,7 +156,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
     const down = comp.downed || state.shownDead.has('companion');
     model.companion = {
       id: comp.def.id,
-      name: comp.def.name,
+      name: c.name,
+      ...(c.name !== comp.def.name ? { species: comp.def.name } : {}),
       role: comp.def.role,
       level: c.level,
       hp: inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp,
@@ -294,8 +295,9 @@ export function buildHudModel(inp: HudInputs): HudModel {
 
   const target = state.targetId ? creatureById(state, state.targetId) : undefined;
   if (target && isEntityVisible(state, target.id)) {
+    const species = target.id === 'companion' && state.companion && target.name !== state.companion.def.name ? state.companion.def.name : undefined;
     const t: NonNullable<HudModel['target']> = {
-      name: target.name,
+      name: species ? `${target.name} (${species})` : target.name,
       hp: Math.max(0, shownHp(target)),
       maxHp: target.maxHp,
       ac: target.ac,

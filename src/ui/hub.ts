@@ -1,4 +1,5 @@
 import type { ChoiceSlot, HubIntent, HubModel, ItemDef } from '../core/types';
+import { COMPANION_NAME_MAX } from '../core/types';
 import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
@@ -252,10 +253,12 @@ export function buildHub(
         'p',
         'tf-hint',
         co.chosenId === null
-          ? 'An ally joins you from here on. The game plays it; you choose how it fights. You can swap at every rest.'
+          ? 'A companion joins you from here. It fights beside you, levels at half your pace, and you can swap it at any hub visit.'
           : 'Tap another card to swap companions. The new one joins on the next floor.',
       ),
     );
+    const chosen = co.options.find((c) => c.id === co.chosenId);
+    if (chosen) s.body.append(companionNameField(chosen.name));
     const g = h('div', 'tf-cards tf-cards--compact tf-comp-cards');
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', 'Companion');
@@ -271,7 +274,8 @@ export function buildHub(
       glyph.append(createIcon(`role-${c.role}`));
       const tick = h('span', 'tf-card-tick');
       tick.append(createIcon('check'));
-      hd.append(glyph, h('span', 'tf-card-title', c.name), tick);
+      const given = on ? model.companionName : undefined;
+      hd.append(glyph, h('span', 'tf-card-title', given ? `${given} (${c.name})` : c.name), tick);
       card.append(
         hd,
         h('div', 'tf-card-meta', `${ROLE[c.role] ?? c.role} \u00b7 Lv ${c.level} \u00b7 HP ${c.maxHp} \u00b7 AC ${c.ac}`),
@@ -290,6 +294,46 @@ export function buildHub(
     }
     s.body.append(g);
     return s.el;
+  }
+
+  /**
+   * The chosen companion's name. Sent on change (blur or Enter) without a re-render, so a click on Descend that
+   * blurs the field still lands on its button; the field then shows the name as the game cleaned it.
+   */
+  function companionNameField(species: string): HTMLElement {
+    const row = h('div', 'tf-comp-naming');
+    const id = 'tf-comp-name-input';
+    const label = h('label', 'tf-comp-naming-label', 'Name');
+    label.htmlFor = id;
+    const input = h('input', 'tf-input');
+    input.id = id;
+    input.type = 'text';
+    input.maxLength = COMPANION_NAME_MAX;
+    input.placeholder = species;
+    input.value = model.companionName ?? '';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.dataset['key'] = 'companion-name';
+    input.setAttribute('aria-label', 'Companion name');
+    input.setAttribute('aria-describedby', `${id}-hint`);
+    const commit = (): void => {
+      if (finished) return;
+      model = send({ type: 'nameCompanion', name: input.value });
+      input.value = model.companionName ?? '';
+      const title = root.querySelector<HTMLElement>(`[data-key="companion-${CSS.escape(model.companions?.chosenId ?? '')}"] .tf-card-title`);
+      if (title) title.textContent = model.companionName ? `${model.companionName} (${species})` : species;
+    };
+    input.addEventListener('change', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commit();
+      }
+    });
+    const hint = h('span', 'tf-comp-naming-hint', `Blank: it goes by ${species}.`);
+    hint.id = `${id}-hint`;
+    row.append(label, input, hint);
+    return row;
   }
 
   function characterSection(): HTMLElement {

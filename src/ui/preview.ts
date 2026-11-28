@@ -167,8 +167,18 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
         break;
       }
       case 'chooseCompanion':
-        if (m.companions) m.companions = { ...m.companions, chosenId: i.id };
+        if (m.companions && m.companions.chosenId !== i.id) {
+          m.companions = { ...m.companions, chosenId: i.id };
+          delete m.companionName;
+        }
         break;
+      case 'nameCompanion': {
+        // The game sanitizes; the preview does a rough version of it.
+        const name = i.name.replace(/[<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 20);
+        if (name) m.companionName = name;
+        else delete m.companionName;
+        break;
+      }
       case 'descend':
         break;
     }

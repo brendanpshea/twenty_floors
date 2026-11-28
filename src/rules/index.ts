@@ -86,6 +86,8 @@ export {
   companionResources,
   companionShortRest,
   companionLongRest,
+  companionDisplayName,
+  sanitizeCompanionName,
   createCompanion,
   getCompanion,
   kitAt,
