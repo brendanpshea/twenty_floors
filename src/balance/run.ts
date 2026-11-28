@@ -21,6 +21,7 @@ import {
   suggestedLevelChoices,
   scheduledGear,
   scheduledWorn,
+  withScheduledCollar,
   attuneItem,
   canAttune,
 } from '../rules';
@@ -185,6 +186,8 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
       if (forcedRun) st.forced++;
       // The companion joins on the floor where the hero is COMPANION_JOIN_LEVEL.
       if (companionOpt && !comp && pc.level >= COMPANION_JOIN_LEVEL) comp = newCompanionState(companionOpt.id, pc.level);
+      // The collar the companion is assumed to have found by this floor (see GEAR_SCHEDULE.collar).
+      if (comp) comp = withScheduledCollar(comp, depth);
       const entry = pc;
       const entryComp = comp;
       let cleared = false;

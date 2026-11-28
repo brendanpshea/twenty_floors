@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
 import { SHOVE_ID } from './combatController';
@@ -159,6 +159,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
     // Dispersed at 0 HP (in a fight the moment it drops): away until the next long rest.
     const down = comp.dispersed || (inCombat && state.shownDead.has('companion'));
     const compHp = down ? 0 : inCombat ? Math.max(0, state.shownHp.get('companion') ?? c.hp) : c.hp;
+    const collarDef = comp.state.collar ? getItem(comp.state.collar) : undefined;
     model.companion = {
       id: comp.def.id,
       name: c.name,
@@ -172,6 +173,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       downed: down,
       dispersed: down,
       stance: comp.state.stance,
+      ...(collarDef ? { collar: { name: collarDef.name, effects: itemEffectLines(collarDef) } } : {}),
       resources: Object.entries(c.resources)
         .filter(([key]) => !isHiddenResource(key))
         .map(([, p]) => ({ name: p.name, current: p.current, max: p.max })),
@@ -322,6 +324,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
     const desc = target.id === 'player' ? undefined : monsterDef(target.defId)?.description;
     const isBoss = target.resources['_boss'] !== undefined;
     if (desc || isBoss) t.description = `${isBoss ? 'Floor boss. ' : ''}${desc ?? ''}`.trim();
+    const wornCollar = target.id === 'companion' && state.companion?.state.collar ? getItem(state.companion.state.collar) : undefined;
+    if (wornCollar) t.description = `${t.description ? `${t.description} ` : ''}Wears ${wornCollar.name}.`;
     const enemy = target.faction === 'enemy';
     if (inCombat && combat && enemy) {
       // Cover against the hero from where the hero stands, and how the monster fights.

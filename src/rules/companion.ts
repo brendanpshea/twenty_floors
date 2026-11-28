@@ -9,12 +9,14 @@ import type {
   CompanionRole,
   CompanionState,
   Creature,
+  DamageType,
   GridPos,
   PlayerCharacter,
   ResourcePool,
 } from '../core/types';
 import { CELL_FEET, COMPANION_NAME_MAX } from '../core/types';
 import { COMPANIONS } from '../data/companions';
+import { parseCollarId } from '../data/magicItems';
 import { aggressiveAction, standardActions } from './actions';
 import { casterFor, getSpell, spellPoolKey, spellToAction, type Caster } from './spells';
 import { rollDice, withModifier } from './dice';
@@ -337,6 +339,8 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
       if (saved) pool.current = Math.max(0, Math.min(pool.max, saved.current));
     }
   }
+  const collar = collarBonus(state?.collar);
+  if (collar.bonus > 0) resources['_saveBonus'] = { name: 'Save bonus', current: collar.bonus, max: 0, refresh: 'longRest' };
   const speedFt = Math.max(def.base.speedFt, fly ?? 0) + (effects.has('fleet') ? 10 : 0);
   return {
     id: 'companion',
@@ -350,12 +354,12 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     proficiencyBonus: row.proficiencyBonus,
     saveProficiencies: saves,
     // The flat bonus from the joining level (companion level 1, hero level 2).
-    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + COMPANION_TUNING.acBonus,
+    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + COMPANION_TUNING.acBonus + collar.bonus,
     maxHp,
     hp,
     tempHp: 0,
     speed: Math.round(speedFt / CELL_FEET),
-    resistances: [...def.base.resistances, ...(effects.has('fireResistance') ? (['fire'] as const) : [])],
+    resistances: [...new Set<DamageType>([...def.base.resistances, ...(effects.has('fireResistance') ? (['fire'] as const) : []), ...(collar.resistance ? [collar.resistance] : [])])],
     vulnerabilities: [...def.base.vulnerabilities],
     immunities: [...def.base.immunities],
     conditionImmunities: [...def.base.conditionImmunities],
@@ -366,6 +370,43 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     visual: { ...visual },
     dead: isDispersed(state),
   };
+}
+
+/** What a Collar of Protection gives its wearer; none for an unknown or non-collar id. */
+export function collarBonus(id: string | undefined): { bonus: number; resistance?: DamageType } {
+  const c = id ? parseCollarId(id) : null;
+  if (!c) return { bonus: 0 };
+  return c.resistance ? { bonus: c.tier, resistance: c.resistance } : { bonus: c.tier };
+}
+
+/** The pack with one more of an item. */
+function withItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
+  const next = clone(pc);
+  const stack = next.inventory.find((s) => s.itemId === itemId);
+  if (stack) stack.quantity += 1;
+  else next.inventory.push({ itemId, quantity: 1 });
+  return next;
+}
+
+/** The hero gives the companion a collar from the pack; a collar it already wore goes back into the pack. Throws when it is not a collar the hero owns. */
+export function equipCollar(pc: PlayerCharacter, state: CompanionState, itemId: string): { pc: PlayerCharacter; companion: CompanionState } {
+  if (!parseCollarId(itemId)) throw new Error('That is not a collar');
+  const stack = pc.inventory.find((s) => s.itemId === itemId && s.quantity > 0);
+  if (!stack) throw new Error('You do not carry that collar');
+  let next = clone(pc);
+  const s = next.inventory.find((x) => x.itemId === itemId)!;
+  s.quantity -= 1;
+  next.inventory = next.inventory.filter((x) => x.quantity > 0);
+  if (state.collar) next = withItem(next, state.collar);
+  return { pc: next, companion: { ...clone(state), collar: itemId } };
+}
+
+/** The companion's collar comes off and goes into the hero's pack. */
+export function removeCollar(pc: PlayerCharacter, state: CompanionState): { pc: PlayerCharacter; companion: CompanionState } {
+  const next = clone(state);
+  if (!state.collar) return { pc, companion: next };
+  delete next.collar;
+  return { pc: withItem(pc, state.collar), companion: next };
 }
 
 /** What the hub's picker shows for a companion at a level (`heroLevel`: the hero's level on the next floor). */

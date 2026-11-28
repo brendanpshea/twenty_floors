@@ -60,7 +60,7 @@ export function activePassives(pc: PlayerCharacter): ActivePassive[] {
   const add = (id: string | undefined, source: ActivePassive['source']): void => {
     if (!id) return;
     const item = getItem(id);
-    if (!item?.passives || !itemWorks(pc, item)) return;
+    if (!item?.passives || item.companionOnly || !itemWorks(pc, item)) return;
     for (const passive of item.passives) out.push({ itemId: id, source, passive });
   };
   for (const t of timedEffects(pc)) for (const passive of t.passives) out.push({ itemId: t.id, source: 'timed', passive });

@@ -750,6 +750,8 @@ export interface ItemDef {
   slot?: WornSlot;
   /** True if the item only works while attuned (at most ATTUNEMENT_LIMIT attuned items). */
   attunement?: boolean;
+  /** True for an item only the travelling companion can wear (Collar of Protection): the hero cannot, and shops never sell it. */
+  companionOnly?: boolean;
   /** Lasting effects while equipped (and attuned, if required). May also appear on magic weapons, armor and shields. */
   passives?: PassiveEffect[];
   weapon?: {
@@ -1099,6 +1101,8 @@ export interface CompanionState {
    * not in fights) until the next long rest, which brings it back at full HP. Absent (older saves): present.
    */
   dispersed?: boolean;
+  /** The Collar of Protection the companion wears (an item id of a companionOnly item). Absent: none. */
+  collar?: string;
 }
 
 /** Hero level at which a companion first joins (chosen in the hub before that floor). */
@@ -1478,6 +1482,8 @@ export interface HudModel {
     conditions: Condition[];
     /** True while it is out (dispersed at 0 HP); the HUD's greyed-out styling keys off it. */
     downed: boolean;
+    /** The collar it wears: its name and what it does, one line each. */
+    collar?: { name: string; effects: string[] };
     /** How hurt it is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
     hpBand?: import('./hpBand').HpBand;
     /** Dispersed at 0 HP: away, in and out of fights, until the next long rest. */
@@ -1646,6 +1652,8 @@ export interface HubModel {
   quickSlots?: ({ itemId: string; count: number } | null)[];
   /** The name the player gave the chosen companion, if any (shown in the picker's name field). */
   companionName?: string;
+  /** The id of the collar the chosen companion wears, if any (its definition is in `items`). */
+  companionCollar?: string;
 }
 
 export interface HubItemNote {
@@ -1680,6 +1688,10 @@ export type HubIntent =
   | { type: 'chooseCompanion'; id: string }
   /** Name the chosen companion (sanitized by the game; empty clears it back to the species name). */
   | { type: 'nameCompanion'; name: string }
+  /** Put a Collar of Protection from the hero's pack on the companion (a collar already worn goes back to the pack). */
+  | { type: 'equipCollar'; itemId: string }
+  /** Take the companion's collar off, back into the hero's pack. */
+  | { type: 'removeCollar' }
   | { type: 'descend' };
 
 /**

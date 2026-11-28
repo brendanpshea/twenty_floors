@@ -1,4 +1,5 @@
-import type { PlayerCharacter } from '../core/types';
+import type { CompanionState, PlayerCharacter } from '../core/types';
+import { collarId } from '../data/magicItems';
 import { getItem } from './items';
 
 /**
@@ -25,7 +26,24 @@ export const GEAR_SCHEDULE = {
     [13, ['cloak_of_protection', 'ring_of_protection', 'belt_of_giant_strength_hill']],
     [16, ['cloak_of_protection', 'ring_of_protection', 'belt_of_giant_strength_fire']],
   ] as [number, string[]][],
+  /**
+   * The Collar of Protection the companion is assumed to wear by floor (found in chests: +1 from floor 6, +2 from 11, +3 from 16).
+   * The harness uses the plain +1 id and a representative resistance (fire) for the others; the resistance matters little to a measurement.
+   */
+  collar: [[6, 1], [11, 2], [16, 3]] as [number, 1 | 2 | 3][],
 };
+
+/** The collar the schedule gives the companion on a floor, or undefined before the first one. */
+export function scheduledCollar(depth: number): string | undefined {
+  const tier = GEAR_SCHEDULE.collar.reduce<1 | 2 | 3 | undefined>((v, [from, t]) => (depth >= from ? t : v), undefined);
+  return tier === undefined ? undefined : collarId(tier, 'fire');
+}
+
+/** A companion state wearing the collar the schedule expects on this floor (unchanged before the first one). */
+export function withScheduledCollar(state: CompanionState, depth: number): CompanionState {
+  const collar = scheduledCollar(depth);
+  return collar ? { ...state, collar } : state;
+}
 
 /** The worn magic items the schedule gives a hero of this level. */
 export function scheduledWorn(level: number): string[] {

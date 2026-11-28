@@ -20,6 +20,7 @@ import type {
   PlayerCharacter,
   ResourcePool,
 } from '../core/types';
+import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
 import { standardActions } from './actions';
 import { BACKGROUNDS, featFlags } from './backgrounds';
@@ -1079,7 +1080,10 @@ export function bestPotion(items: readonly ItemDef[]): ItemDef | undefined {
   return items.filter((i) => i.consumable?.effect === 'heal' && i.cost > 0).sort((a, b) => averageDice((b.consumable as { dice: string }).dice) - averageDice((a.consumable as { dice: string }).dice))[0];
 }
 
-const isMundane = (i: ItemDef): boolean => !i.magicBonus && i.baseId === undefined;
+const isMundane = (i: ItemDef): boolean => !i.magicBonus && i.baseId === undefined && !i.companionOnly;
+
+/** Why the hero cannot put on an item that is the companion's (Collar of Protection). */
+export const COMPANION_ONLY_HINT = 'Worn by your companion \u2014 equip it in the Companion section';
 
 const RARITY_ORDER: ItemRarity[] = ['common', 'uncommon', 'rare', 'veryRare', 'legendary'];
 
@@ -1189,7 +1193,7 @@ export function shopStock(depth: number, pc?: PlayerCharacter): ItemDef[] {
   };
   if (g.shopMagicSlots > 0) out.push(...pickSome(all.filter(magicOk), g.shopMagicSlots, rng));
   const wonderCap = floorReward(depth) * g.shopWonderCostFactor;
-  if (g.shopWonderSlots > 0) out.push(...pickSome(wondersAt(depth).filter((i) => i.cost <= wonderCap), g.shopWonderSlots, rng));
+  if (g.shopWonderSlots > 0) out.push(...pickSome(wondersAt(depth).filter((i) => !i.companionOnly && i.cost <= wonderCap), g.shopWonderSlots, rng));
   const unique = [...new Map(out.map((i) => [i.id, i])).values()];
   // With no hero the schedule of every kit is listed, so the cap applies only to a hero's own shop.
   const kept = pc ? unique.slice(0, g.shopMaxItems) : unique;
@@ -1322,6 +1326,7 @@ export function canEquip(pc: PlayerCharacter, itemId: string): { ok: boolean; re
   if (!item) return { ok: false, reason: 'Unknown item' };
   if (!pc.inventory.some((s) => s.itemId === itemId && s.quantity > 0)) return { ok: false, reason: `You do not own ${item.name}` };
   if (item.kind === 'consumable') return { ok: false, reason: `${item.name} cannot be equipped` };
+  if (item.companionOnly) return { ok: false, reason: COMPANION_ONLY_HINT };
   if (item.kind === 'wondrous') {
     const key = wornKeyFor(pc, item);
     if (!key) return { ok: false, reason: `${item.name} works from your pack${item.attunement ? ': attune to it' : ''}` };
@@ -1345,6 +1350,7 @@ export function equipItem(pc: PlayerCharacter, itemId: string): PlayerCharacter 
   const item = requireItem(itemId);
   if (!pc.inventory.some((s) => s.itemId === itemId && s.quantity > 0)) throw new Error(`You do not own ${item.name}`);
   if (item.kind === 'consumable') throw new Error(`${item.name} cannot be equipped`);
+  if (item.companionOnly) throw new Error(COMPANION_ONLY_HINT);
   const next = clone(migrateEquipment(pc));
   if (item.kind === 'wondrous') {
     const key = wornKeyFor(next, item);
@@ -1468,7 +1474,9 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
     // Half of the finds are one of the magic items of their own: a boss chest pays out of the top unlocked rarity, an ordinary chest of any unlocked one.
     const fit = opts.fit;
     const draw = (from: ItemDef[]): ItemDef => (fit ? rng.weighted(from, from.map((i) => Math.max(fit(i), 0))) : rng.pick(from));
-    const wonders = wondersAt(depth);
+    // The collars count once per tier in the draw (their resistance type is drawn after, with the same rng), so ten
+    // resistances do not crowd the other magic items out of the pool.
+    const wonders = wondersAt(depth).filter((i) => !i.companionOnly || parseCollarId(i.id)?.resistance === undefined || i.id.endsWith(`_${COLLAR_DAMAGE_TYPES[0]}`));
     const topRank = wonders.reduce((m, i) => Math.max(m, RARITY_ORDER.indexOf(i.rarity as ItemRarity)), 0);
     // The top unlocked rarity is the boss chest's; an ordinary chest holds the lesser ones (all of them while only one is unlocked).
     const lesser = wonders.filter((i) => RARITY_ORDER.indexOf(i.rarity as ItemRarity) < topRank);
@@ -1483,7 +1491,11 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
       else if (!wonder && wonderPool.length > 0 && !useful(pool) && useful(wonderPool)) wonder = true;
     }
     if (wonder) {
-      items.push({ itemId: draw(wonderPool).id, quantity: 1 });
+      const found = draw(wonderPool);
+      const collar = parseCollarId(found.id);
+      // A +2 or +3 collar comes with one resistance, drawn at random.
+      const id = collar?.resistance ? collarId(collar.tier, rng.pick([...COLLAR_DAMAGE_TYPES])) : found.id;
+      items.push({ itemId: id, quantity: 1 });
       return { gold, items };
     }
     if (pool.length > 0) {

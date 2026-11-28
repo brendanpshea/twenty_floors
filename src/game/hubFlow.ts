@@ -19,6 +19,8 @@ import {
   compareItem,
   companionLongRest,
   companionOptions,
+  equipCollar,
+  removeCollar,
   computeAc,
   equipItem,
   floorReward,
@@ -83,6 +85,7 @@ export class HubFlow {
     const pc = this.pc;
     const ids = new Set<string>(pc.inventory.map((s) => s.itemId));
     for (const id of Object.values(pc.equipped)) if (id) ids.add(id);
+    if (this.companion?.collar) ids.add(this.companion.collar);
     const items: Record<string, ItemDef> = {};
     for (const id of ids) {
       const item = getItem(id);
@@ -122,6 +125,7 @@ export class HubFlow {
     if (this.nextLevel >= COMPANION_JOIN_LEVEL) {
       model.companions = { options: companionOptions(this.nextLevel), chosenId: this.companion?.id ?? null, required: !this.companion };
       if (this.companion?.name) model.companionName = this.companion.name;
+      if (this.companion?.collar) model.companionCollar = this.companion.collar;
     }
     return model;
   }
@@ -177,7 +181,11 @@ export class HubFlow {
           if (this.companion?.id !== def.id) {
             // A swap arrives at full health, in the stance the player had chosen.
             const fresh = newCompanionState(def.id, this.nextLevel);
-            if (this.companion) fresh.stance = this.companion.stance;
+            if (this.companion) {
+              fresh.stance = this.companion.stance;
+              // The old companion's collar goes back to the hero's pack, not lost.
+              if (this.companion.collar) this.pc = removeCollar(this.pc, this.companion).pc;
+            }
             this.companion = fresh;
             this.audio.play('uiConfirm');
           }
@@ -191,6 +199,22 @@ export class HubFlow {
           if (name) next.name = name;
           else delete next.name;
           this.companion = next;
+          break;
+        }
+        case 'equipCollar': {
+          if (!this.companion) throw new Error('You have no companion to wear a collar');
+          const done = equipCollar(this.pc, this.companion, intent.itemId);
+          this.pc = done.pc;
+          this.companion = done.companion;
+          this.audio.play('uiConfirm');
+          break;
+        }
+        case 'removeCollar': {
+          if (!this.companion?.collar) break;
+          const done = removeCollar(this.pc, this.companion);
+          this.pc = done.pc;
+          this.companion = done.companion;
+          this.audio.play('uiConfirm');
           break;
         }
         case 'descend':

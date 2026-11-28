@@ -348,7 +348,7 @@ export class Explore {
     const lootRng = (): Rng => state.floorRng.fork(`chest:${chestId}`);
     const boss = chest.boss === true;
     // Magic finds lean toward what this hero can use. One judgement serves the lock's promised rewards and the payout, so they agree.
-    const fit = lootFitFor(state.pc);
+    const fit = lootFitFor(state.pc, state.companion?.state);
     const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit);
     if (state.finished) return;
     chest.opened = true;

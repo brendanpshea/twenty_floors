@@ -645,6 +645,16 @@ No Expertise or Observant exists in the rules, so neither feeds the numbers.
   - Floors 1-3 (kit a with a Blink Dog), first-try clear rates over two seed sets: 0.82-0.86, 0.87-0.90 and 0.81-0.85. The boss is deadlier than ordinary rooms on each floor.
   - Floors 4-20, real-floor check: 66.2% average.
 
+## Collars of Protection (28 November 2026)
+
+Our own homebrew item (not SRD): a wondrous item only the travelling companion wears. Collar of Protection +1 (uncommon), +2 (rare) and +3 (very rare) give +N Armor Class and +N to saving throws, like a Ring of Protection; the +2 and +3 collars also give resistance to one damage type (acid, cold, fire, lightning, necrotic, poison, radiant, thunder, force or psychic), drawn at random when the collar is found. Item ids are generated: `collar_of_protection_1`, `collar_of_protection_2_<type>`, `collar_of_protection_3_<type>` (`companionOnly: true` on the item).
+
+- **Slot.** `CompanionState.collar` (an item id). `createCompanion` adds the AC, the save bonus and the resistance. The collar stays through rests, level-ups, dispersal and sync. The hero cannot wear one (`canEquip` refuses; its passives never apply from the pack), and shops never sell one.
+- **Hub.** The Companion section shows the worn collar with Take off, and the collars in the pack with Equip on companion (`equipCollar` / `removeCollar` intents; equipping over a collar returns the old one to the pack). Choosing a different companion returns the collar to the pack. In the pack a collar reads "Worn by your companion". The HUD companion panel and the inspect panel name the collar.
+- **Saves.** `collar` is optional and checked on load (it must be a real collar id; otherwise it is dropped and the companion kept).
+- **Finds.** Collars are part of the wonder pools, so they come from ordinary chest finds and boss chests by rarity (uncommon from floor 4, rare from 9, very rare from 15). The draw counts a collar once per tier and then picks the resistance with the seeded rng, so ten resistances do not crowd the pool. With a hero fit, a collar weighs high (8) when the companion's (and the pack's) best collar is lower or there is none, and about zero (0.02) when equal or better; `lootFitFor(pc, companion)` takes the companion for this.
+- **Balance harness.** `GEAR_SCHEDULE.collar`: the companion wears a +1 collar from floor 6, +2 from 11, +3 from 16 (`scheduledCollar`, `withScheduledCollar`; the +2 and +3 use a fire collar as representative). Applied in `arriveAt` (floor fit and room fit), `balance/run.ts` and the default party of `simulateFloor`. Companion hit points have not been retuned for it yet.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see

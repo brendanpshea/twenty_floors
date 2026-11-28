@@ -1676,3 +1676,7 @@
     box-shadow: 0 0 0 2px rgba(226, 74, 80, 0.45);
   }
 }
+.tf-comp-collar {
+  font-size: 0.78em;
+  color: var(--tf-dim);
+}

@@ -26,6 +26,7 @@ export {
   removeWorn,
   effectiveAbilities,
   isWonder,
+  COMPANION_ONLY_HINT,
   quickSlotIds,
   setQuickSlot,
   itemChargeKey,
@@ -89,6 +90,9 @@ export {
   canRecall,
   isDispersed,
   companionDisplayName,
+  collarBonus,
+  equipCollar,
+  removeCollar,
   sanitizeCompanionName,
   createCompanion,
   getCompanion,
@@ -115,3 +119,5 @@ export { GEAR_SCHEDULE, scheduledGear, scheduledArmorBase, scheduledWorn } from 
 export { previewRest } from './restPreview';
 export { advise, adviseExplore, type Advice, type AdviseOptions, type ExploreContext } from './advise';
 export { LOOT_FIT, lootFit, lootFitFor } from './lootFit';
+export { scheduledCollar, withScheduledCollar } from './gearSchedule';
+export { COLLAR_DAMAGE_TYPES, COLLAR_RARITY, collarId, parseCollarId } from '../data/magicItems';

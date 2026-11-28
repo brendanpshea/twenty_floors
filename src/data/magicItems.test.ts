@@ -33,6 +33,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   ioun_stone: 8,
   periapt_of_proof_against_poison: 1,
   ring_of_protection: 1,
+  collar_of_protection: 21,
   cloak_of_protection: 1,
   bracers_of_defense: 1,
   cloak_of_displacement: 1,
@@ -298,7 +299,7 @@ describe('magic item catalog', () => {
         expect(i.weapon, i.id).toBeUndefined();
         expect(i.armor, i.id).toBeUndefined();
         const hasSpell = (i.passives ?? []).some((p) => p.type === 'castSpell');
-        const packItem = hasSpell || i.id === 'stone_of_good_luck';
+        const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.companionOnly === true;
         if (i.slot === undefined) {
           expect(packItem, `${i.id} needs a slot`).toBe(true);
         } else {
@@ -437,7 +438,7 @@ describe('timed consumables', () => {
 describe('ORIGINAL items', () => {
   it('are flagged, separate from the SRD, and follow the Dragon Slayer formula', () => {
     const potions = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind === 'consumable');
-    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable');
+    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable' && !byId.get(id)?.companionOnly);
     expect(banes.length).toBe(BANE_TYPES.length * 6);
     // The other original items are the bottled spells: timed potions, none with an SRD item's name.
     expect(potions.length).toBe(14);

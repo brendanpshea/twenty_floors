@@ -231,6 +231,54 @@ function ringsOfResistance(): ItemDef[] {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Collar of Protection (ORIGINAL, not in the SRD): a wondrous item only the travelling companion wears
+// ---------------------------------------------------------------------------
+
+/** The damage types a +2 or +3 Collar of Protection may resist (one per collar, drawn when it is found). */
+export const COLLAR_DAMAGE_TYPES: readonly DamageType[] = DAMAGE_TYPES_RESISTABLE;
+
+/** The collar tiers and their rarities: +1 uncommon, +2 rare, +3 very rare. */
+export const COLLAR_RARITY: Readonly<Record<1 | 2 | 3, ItemRarity>> = { 1: 'uncommon', 2: 'rare', 3: 'veryRare' };
+
+/** The item id of a collar: `collar_of_protection_1`, or `collar_of_protection_2_fire` and `collar_of_protection_3_fire`. */
+export function collarId(tier: 1 | 2 | 3, type?: DamageType): string {
+  return tier === 1 || !type ? 'collar_of_protection_1' : `collar_of_protection_${tier}_${type}`;
+}
+
+/** What a collar id means: its bonus and (from +2) its resistance; null when the id is not a collar's. */
+export function parseCollarId(id: string): { tier: 1 | 2 | 3; resistance?: DamageType } | null {
+  if (id === 'collar_of_protection_1') return { tier: 1 };
+  const m = /^collar_of_protection_([23])_([a-z]+)$/.exec(id);
+  const type = m?.[2] as DamageType | undefined;
+  if (!m || !type || !COLLAR_DAMAGE_TYPES.includes(type)) return null;
+  return { tier: Number(m[1]) as 2 | 3, resistance: type };
+}
+
+function collarsOfProtection(): ItemDef[] {
+  const make = (tier: 1 | 2 | 3, type?: DamageType): ItemDef => {
+    const passives: PassiveEffect[] = [
+      { type: 'acBonus', amount: tier },
+      { type: 'saveBonus', amount: tier },
+    ];
+    if (type) passives.push({ type: 'resistance', damageType: type });
+    const item = wondrous({
+      id: collarId(tier, type),
+      name: `Collar of Protection +${tier}${type ? ` (${cap(type)})` : ''}`,
+      family: 'collar_of_protection',
+      rarity: COLLAR_RARITY[tier],
+      attunement: false,
+      passives,
+      description: type
+        ? `A sturdy collar for your companion, studded with warding charms. It grants +${tier} to Armor Class and to saving throws, and resistance to ${type} damage. Only your companion can wear it.`
+        : `A sturdy collar for your companion, set with a small warding charm. It grants +${tier} to Armor Class and to saving throws. Only your companion can wear it.`,
+    });
+    item.companionOnly = true;
+    return item;
+  };
+  return [make(1), ...([2, 3] as const).flatMap((t) => COLLAR_DAMAGE_TYPES.map((d) => make(t, d)))];
+}
+
 const RESISTANCE_ARMORS = ['studded_leather', 'scale_mail', 'breastplate', 'half_plate', 'chain_mail', 'splint', 'plate'];
 
 /** Armor of Resistance (Rare, attunement) for a subset of armors x the ten SRD damage types. */
@@ -820,6 +868,7 @@ function build(): MagicFamily[] {
     ]),
   );
 
+  families.push(fam('collar_of_protection', null, collarsOfProtection()));
   families.push(
     fam('ring_of_protection', 'Ring of Protection', [
       wondrous({

@@ -20,6 +20,7 @@ import {
   longRest,
   longRestGain,
   requireCompanion,
+  withScheduledCollar,
   shortRestGain,
   takeShortRest,
   isDispersed,
@@ -228,7 +229,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   let potionsFound = 0;
   const compDef = opts.companion ? requireCompanion(opts.companion.id) : undefined;
   let party: Party | undefined = opts.companion
-    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? (companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), pc.level)) }
+    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? withScheduledCollar(companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), pc.level), opts.depth) }
     : undefined;
   if (party) result.companionDowns = 0;
   const careless = opts.careless === true;

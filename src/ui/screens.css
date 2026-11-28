@@ -2170,3 +2170,14 @@
   font-size: 0.8em;
   opacity: 0.7;
 }
+
+/* Companion collar (hub) */
+.tf-collar {
+  margin: 10px 0;
+}
+.tf-collar-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

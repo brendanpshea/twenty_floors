@@ -213,6 +213,8 @@ export class Hud {
   private readonly compResEl = h('div', 'tf-resources');
   private readonly compResList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
   private readonly compDowned = h('div', 'tf-comp-downed', 'Dispersed — returns on a long rest');
+  private readonly compCollar = h('div', 'tf-comp-collar');
+  private compCollarTip: { name: string; effects: string[] } | null = null;
   private readonly stanceEl = h('div', 'tf-stance');
   private readonly stanceBtns = new Map<CompanionStance, HTMLButtonElement>();
   private compOpen = false;
@@ -534,7 +536,9 @@ export class Hud {
       row.setAttribute('aria-expanded', String(this.compOpen));
     });
     const more = h('div', 'tf-comp-more');
-    more.append(this.compConds, this.compResEl, this.compDowned);
+    this.compCollar.hidden = true;
+    this.tip.attach(this.compCollar, () => (this.compCollarTip ? { title: this.compCollarTip.name, body: this.compCollarTip.effects.join('. ') } : null));
+    more.append(this.compConds, this.compResEl, this.compCollar, this.compDowned);
     this.stanceEl.setAttribute('role', 'radiogroup');
     this.stanceEl.setAttribute('aria-label', 'Companion stance');
     for (const s of STANCES) {
@@ -575,6 +579,9 @@ export class Hud {
     this.compResList.sync(c.resources);
     this.compResEl.hidden = c.resources.length === 0;
     this.compDowned.hidden = !c.downed;
+    this.compCollarTip = c.collar ?? null;
+    this.compCollar.hidden = !c.collar;
+    setText(this.compCollar, c.collar ? `Collar: ${c.collar.name}` : '');
     setAttr(this.compRow, 'aria-label', `${c.species ? `${c.name} (${c.species})` : c.name}, ${ROLE_LABEL[c.role]}, level ${c.level}`);
     setAttr(this.compName, 'title', c.species ? `${c.name} (${c.species})` : null);
     for (const [id, b] of this.stanceBtns) {

@@ -1,5 +1,5 @@
 import type { CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, SaveGame } from '../core/types';
-import { getCompanion, migrateEquipment, sanitizeCompanionName } from '../rules';
+import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
 import { QUALITY_KEY, SAVE_KEY } from './deps';
 import type { RunState, StorageLike } from './deps';
 
@@ -41,6 +41,8 @@ function validCompanion(c: unknown): CompanionState | undefined {
   else delete c['name'];
   // Dispersed is optional too (older saves have none: present); anything but `true` counts as present.
   if (c['dispersed'] !== true) delete c['dispersed'];
+  // The collar is optional (older saves have none); an unknown id or one that is not a collar is dropped, the companion kept.
+  if (typeof c['collar'] !== 'string' || !parseCollarId(c['collar']) || !getItem(c['collar'])) delete c['collar'];
   return c as unknown as CompanionState;
 }
 

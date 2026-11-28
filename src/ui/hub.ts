@@ -259,6 +259,7 @@ export function buildHub(
     );
     const chosen = co.options.find((c) => c.id === co.chosenId);
     if (chosen) s.body.append(companionNameField(chosen.name));
+    if (chosen) s.body.append(collarBlock());
     const g = h('div', 'tf-cards tf-cards--compact tf-comp-cards');
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', 'Companion');
@@ -294,6 +295,56 @@ export function buildHub(
     }
     s.body.append(g);
     return s.el;
+  }
+
+  /** The collar the companion wears (with a button to take it off) and the collars in the pack it could wear instead. */
+  function collarBlock(): HTMLElement {
+    const box = h('div', 'tf-collar');
+    box.dataset['key'] = 'companion-collar';
+    box.append(h('h3', 'tf-sub-title', 'Collar'));
+    const worn = model.companionCollar ? model.items[model.companionCollar] : undefined;
+    const row = h('div', 'tf-collar-row');
+    if (worn) {
+      const ic = h('span', 'tf-inv-icon');
+      ic.append(createIcon(iconForItem(worn)));
+      const info = h('span', 'tf-inv-info');
+      info.append(h('span', 'tf-inv-name', worn.name), h('span', 'tf-inv-desc', itemStat(worn)));
+      const ul = h('ul', 'tf-effects');
+      for (const e of model.itemNotes?.[worn.id]?.effects ?? collarEffects(worn)) ul.append(h('li', undefined, e));
+      info.append(ul);
+      const off = button('tf-btn tf-btn--small', 'Take off', () => intent({ type: 'removeCollar' }), `Take the ${worn.name} off your companion`);
+      off.dataset['key'] = 'collar-remove';
+      row.append(ic, info, off);
+    } else {
+      row.append(h('span', 'tf-hint', 'No collar. A Collar of Protection found in a chest can be worn here.'));
+    }
+    box.append(row);
+    const spare = model.character.inventory.filter((st) => st.quantity > 0 && model.items[st.itemId]?.companionOnly);
+    if (spare.length > 0) {
+      box.append(h('p', 'tf-hint', worn ? 'In your pack (equipping one swaps it with the collar worn now):' : 'In your pack:'));
+      const list = h('ul', 'tf-inv');
+      for (const st of spare) {
+        const def = model.items[st.itemId] as ItemDef;
+        const li = h('li', `tf-inv-row${rarityClass(def)}`);
+        const ic = h('span', 'tf-inv-icon');
+        ic.append(createIcon(iconForItem(def)));
+        const info = h('span', 'tf-inv-info');
+        info.append(h('span', 'tf-inv-name', `${def.name}${st.quantity > 1 ? ` \u00d7${st.quantity}` : ''}`), h('span', 'tf-inv-desc', itemStat(def)));
+        const actions = h('span', 'tf-inv-actions');
+        const b = button('tf-btn tf-btn--small tf-btn--accent', 'Equip on companion', () => intent({ type: 'equipCollar', itemId: st.itemId }), `Put ${def.name} on your companion`);
+        b.dataset['key'] = `collar-equip-${st.itemId}`;
+        actions.append(b);
+        li.append(ic, info, actions);
+        list.append(li);
+      }
+      box.append(list);
+    }
+    return box;
+  }
+
+  /** Effect lines for a collar when the pack notes do not list it (it is worn, not in the pack). */
+  function collarEffects(def: ItemDef): string[] {
+    return [def.description];
   }
 
   /**
@@ -466,7 +517,9 @@ export function buildHub(
       if (note?.inert) info.append(h('span', 'tf-inert', 'Not attuned: does nothing'));
       li.append(ic, info);
       const actions = h('span', 'tf-inv-actions');
-      if (def && def.kind !== 'consumable') {
+      if (def?.companionOnly) {
+        info.append(h('span', 'tf-inv-reason', 'Worn by your companion \u2014 equip it in the Companion section'));
+      } else if (def && def.kind !== 'consumable') {
         const n = wornCount(st.itemId);
         if (n > 0) actions.append(h('span', 'tf-tag', n > 1 ? `Equipped \u00d7${n}` : 'Equipped'));
         if (n > 0 && notes) {

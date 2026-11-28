@@ -1,4 +1,5 @@
-import { ATTUNEMENT_LIMIT, type Ability, type ItemDef, type PassiveEffect, type PlayerCharacter } from '../core/types';
+import { ATTUNEMENT_LIMIT, type Ability, type CompanionState, type ItemDef, type PassiveEffect, type PlayerCharacter } from '../core/types';
+import { parseCollarId } from '../data/magicItems';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
 import { getItem } from './items';
@@ -26,6 +27,10 @@ export const LOOT_FIT = {
   /** A worn item whose effects do nothing for this hero; one that needs attunement when no slot is free. */
   uselessEffect: 0.05,
   noAttunementSlot: 0.3,
+  /** A collar that is a step up for the companion (none worn, or a lower one); one that is no better than what is worn or carried; any collar when there is no companion. */
+  collarUpgrade: 8,
+  collarNoBetter: 0.02,
+  collarNoCompanion: 0.3,
 };
 
 const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
@@ -67,9 +72,20 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
   }
 }
 
-/** The weight of one item for this hero (see LOOT_FIT). Always above zero, so every find stays possible. */
-export function lootFit(pc: PlayerCharacter, item: ItemDef): number {
+/** The collar tier (0: none) the companion wears, or the hero carries for it. */
+function collarTierHeld(pc: PlayerCharacter, companion: CompanionState): number {
+  const ids = [companion.collar, ...pc.inventory.filter((s) => s.quantity > 0).map((s) => s.itemId)];
+  return Math.max(0, ...ids.map((id) => (id ? (parseCollarId(id)?.tier ?? 0) : 0)));
+}
+
+/** The weight of one item for this hero (see LOOT_FIT). Always above zero, so every find stays possible. `companion`: the hero's travelling companion, for collars. */
+export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: CompanionState): number {
   const f = LOOT_FIT;
+  if (item.companionOnly) {
+    const tier = parseCollarId(item.id)?.tier ?? 0;
+    if (!companion) return f.collarNoCompanion;
+    return tier > collarTierHeld(pc, companion) ? f.collarUpgrade : f.collarNoBetter;
+  }
   const owned = pc.inventory.some((s) => s.itemId === item.id && s.quantity > 0);
   const cmp = compareItem(pc, item.id);
   let w = cmp ? (f.verdict[cmp.verdict] ?? 1) : owned ? f.verdict['owned']! : f.packItem;
@@ -102,12 +118,12 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef): number {
 }
 
 /** lootFit for one hero as the function chestLoot takes; each item is judged once. */
-export function lootFitFor(pc: PlayerCharacter): (item: ItemDef) => number {
+export function lootFitFor(pc: PlayerCharacter, companion?: CompanionState): (item: ItemDef) => number {
   const seen = new Map<string, number>();
   return (item) => {
     let w = seen.get(item.id);
     if (w === undefined) {
-      w = lootFit(pc, item);
+      w = lootFit(pc, item, companion);
       seen.set(item.id, w);
     }
     return w;
