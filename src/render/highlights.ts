@@ -5,7 +5,7 @@ import { CELL } from './util';
 
 /** 'drop' is internal: a danger marker over a chasm / lava cell (hatched, with downward chevrons), hovering at the rim. */
 type HlKey = HighlightStyle | 'drop';
-const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'drop'];
+const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'dash', 'drop'];
 const T = 64;
 
 interface StyleArt {
@@ -25,6 +25,8 @@ const BASE_ART: Record<HighlightStyle, StyleArt> = {
   target: { fill: 'rgba(255,60,50,0.16)', line: 'rgba(255,70,55,1)', lineWidth: 5 },
   area: { fill: 'rgba(255,150,40,0.16)', line: 'rgba(255,175,70,0.95)', lineWidth: 3, hatch: 'rgba(255,170,60,0.45)' },
   danger: { fill: 'rgba(90,0,12,0.34)', line: 'rgba(170,20,30,0.95)', lineWidth: 3, hatch: 'rgba(120,10,20,0.5)' },
+  // A path that needs a Dash: gold and hatched, so it never reads as ordinary movement.
+  dash: { fill: 'rgba(255,200,60,0.2)', line: 'rgba(255,214,90,1)', lineWidth: 3, hatch: 'rgba(255,214,90,0.5)' },
 };
 
 const PALETTES: Record<HighlightPalette, Partial<Record<HighlightStyle, Partial<StyleArt>>>> = {
@@ -170,9 +172,10 @@ export class Highlights {
   private textures: CanvasTexture[] = [];
   private palette: HighlightPalette = 'default';
   private geos: PlaneGeometry[] = [];
-  private counts: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, drop: 0 };
+  private counts: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0 };
   private occ: Record<HlKey, Uint8Array> = {
     drop: new Uint8Array(0),
+    dash: new Uint8Array(0),
     move: new Uint8Array(0),
     path: new Uint8Array(0),
     target: new Uint8Array(0),
@@ -260,7 +263,7 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
    */
   set(cells: CellHighlight[], groundAt: (x: number, y: number) => number, hazardAt?: (x: number, y: number) => number | null): void {
     const { w, h } = this;
-    const need: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, drop: 0 };
+    const need: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0 };
     const keyOf = (c: CellHighlight): { key: HlKey; hy: number | null } => {
       const hy = hazardAt ? hazardAt(c.pos.x, c.pos.y) : null;
       return { key: hy !== null && c.style === 'danger' ? 'drop' : c.style, hy };

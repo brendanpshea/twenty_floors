@@ -3,6 +3,7 @@ import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
 import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
+import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
 import { SHOVE_ID } from './combatController';
 import { creatureById, isEntityVisible, livingMonsters, monsterDef } from './floorState';
@@ -216,6 +217,15 @@ export function buildHudModel(inp: HudInputs): HudModel {
       }),
     };
     const perAction = player.resources['_attacks']?.current ?? 1;
+    // Action unused with an enemy next to the hero: End Turn hints at Dodge.
+    if (
+      playerTurn &&
+      !combat.turn.actionUsed &&
+      combat.canUse('dodge').ok &&
+      combat.creatures().some((x) => x.faction === 'enemy' && !x.dead && x.hp > 0 && cellDistance(x.pos, player.pos) <= 1)
+    ) {
+      model.combat.dodgeHint = true;
+    }
     if (playerTurn && perAction > 1) model.combat.attacksLeft = { current: attacksLeft(combat), max: perAction };
     if (playerTurn) {
       model.actions = mergeShove(

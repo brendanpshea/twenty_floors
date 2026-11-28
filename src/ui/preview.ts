@@ -309,6 +309,13 @@ const SCREENS: Record<string, Runner> = {
     }
     pushHud();
   },
+  // The action bar with the More menu open: ?screen=hud-more&click=.tf-act--more
+  'hud-more': () => {
+    hud = combatHud();
+    hud.actions.splice(3, 0, { id: 'disengage', name: 'Disengage', description: 'Your movement provokes no opportunity attacks this turn.', icon: 'disengage', cost: 'action', enabled: true, selected: false });
+    hud.combat = hud.combat ? { ...hud.combat, dodgeHint: true } : hud.combat;
+    pushHud();
+  },
   'hud-targeting': () => {
     hud = combatHud();
     hud.actions = hud.actions.map((a) => ({ ...a, selected: a.id === 'longsword' }));

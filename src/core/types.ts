@@ -1341,7 +1341,7 @@ export interface AssetManifest {
   models: Record<string, ModelEntry>;
 }
 
-export type HighlightStyle = 'move' | 'path' | 'target' | 'area' | 'danger';
+export type HighlightStyle = 'move' | 'path' | 'target' | 'area' | 'danger' | 'dash';
 
 export interface CellHighlight {
   pos: GridPos;
@@ -1504,6 +1504,8 @@ export interface HudModel {
      * than one per Attack action (Extra Attack). Omitted for a single-attack hero.
      */
     attacksLeft?: { current: number; max: number };
+    /** The action is unused and an enemy is adjacent: End Turn hints that Dodge is under "More". */
+    dodgeHint?: boolean;
     initiative: HudInitiativeEntry[];
   };
   actions: HudAction[];
