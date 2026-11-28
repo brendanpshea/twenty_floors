@@ -141,8 +141,12 @@ export function companionAbilities(def: CompanionDef, level: number): AbilitySco
   return out;
 }
 
-/** Companion durability knobs (re-tune: companions were downed 2 to 4 times per floor attempt). Mutable for the balance harness. */
-export const COMPANION_TUNING = { hpPerLevelBonus: 7, acBonus: 3 };
+/**
+ * Companion durability knobs (re-tune: companions were downed 2 to 4 times per floor attempt; hpPerLevelBonus 7 -> 11 when
+ * companions began to disperse at 0 HP until the next long rest: floors 4-20 had dropped from 70% to 62% average clears, back to 67.5%).
+ * Mutable for the balance harness.
+ */
+export const COMPANION_TUNING = { hpPerLevelBonus: 11, acBonus: 3 };
 
 export function companionMaxHp(def: CompanionDef, level: number): number {
   const conMod = abilityMod(companionAbilities(def, level).con);
