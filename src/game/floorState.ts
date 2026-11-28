@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, CompanionState, Creature, FloorPlan, GridPos, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import type { TrapInstance } from '../rules';
 import type { GameDeps } from './deps';
 import type { GearResult, PackIntent } from './gear';
 import type { FloorOutcome } from './deps';
@@ -56,6 +57,10 @@ export interface FloorState {
   companion: CompanionRuntime | null;
   chests: ChestState[];
   restSites: RestSiteState[];
+  /** The floor's traps, rolled per attempt (src/gen/traps.ts), hidden until spotted. */
+  traps: TrapInstance[];
+  /** The rng stream for trap rolls on this attempt (disarm checks, saves). */
+  trapRng: Rng;
   /** The "you spot a safe place to rest" hint has been shown. */
   restSpotted: boolean;
   /** The first-floor explanation of the two rests has been shown. */
@@ -171,15 +176,19 @@ export function livingMonsters(state: FloorState): MonsterState[] {
   return state.monsters.filter((m) => !m.creature.dead && m.creature.hp > 0);
 }
 
-/** Cells that block walking: living monsters and chests. */
-export function blockedAt(state: FloorState): (p: GridPos) => boolean {
+/**
+ * Cells that block walking: living monsters and chests (and rest sites). Spotted traps block too, so the hero's paths go around
+ * them; `crossTraps` lets a path run over them (after the player agreed to, or for the bot).
+ */
+export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}): (p: GridPos) => boolean {
   // Walking never stops at the companion (the hero swaps places with it); in a fight it is a body like any other.
   const comp = state.mode === 'combat' && state.companion && !state.companion.dispersed ? state.companion.creature : null;
   return (p) =>
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
-    state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y);
+    state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
+    (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y));
 }
 
 /** Push an entity's visibility to the renderer only when it changed. */

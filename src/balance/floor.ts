@@ -1,9 +1,11 @@
-import { contestBeginOptions } from '../rules/stealth';
+import { contestBeginOptions, heroStealthProfile } from '../rules/stealth';
+import { trapDef } from '../data/traps';
+import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import { themeForDepth } from '../core/themes';
 import type { Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
-import { createNavGrid, generateFloor } from '../gen';
+import { createNavGrid, generateFloor, placeTraps } from '../gen';
 import {
   buildEncounters,
   castOutOfCombat,
@@ -75,6 +77,9 @@ export interface FloorResult {
   companionDowns?: number;
   /** Fights lost, with how the hero fell: 'timeout' counts the turn cap. */
   fightsLost?: number;
+  /** Traps on the route that the hero did not spot, and the hit points they cost in all (the expected value, rounded; see `crossTrap`). */
+  trapsHit?: number;
+  trapDamage?: number;
 }
 
 
@@ -233,6 +238,25 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     : undefined;
   if (party) result.companionDowns = 0;
   const careless = opts.careless === true;
+  // The floor's traps for this attempt: the same roll as the game's (floor rng forked with the attempt number).
+  const traps: TrapInstance[] = placeTraps(plan, new Rng(floorSeed(runSeed, depth)).fork(`traps:${opts.attempt ?? 0}:place`)).map((s, i) => createTrap(`trap_${i}`, s.kind, s.pos, depth, plan.theme));
+  const crossed = new Set<string>();
+  /**
+   * Cheap trap model: a trap on the route that the hero's passive Perception does not reach costs the hero
+   * P(fail the Dexterity save) x average damage (rounded), once. A spotted trap is walked around or disarmed: no cost.
+   * Fairness (as in the game): the hero is never taken to 0 by a trap, it is left on 1 HP at worst.
+   */
+  const crossTrap = (p: GridPos): void => {
+    const t = traps.find((x) => !crossed.has(x.id) && x.pos.x === p.x && x.pos.y === p.y);
+    if (!t) return;
+    crossed.add(t.id);
+    if (heroStealthProfile(cur).passivePerception >= trapDef(t.kind).detectDc) return;
+    const dex = plainSaveBonus(toCreature(cur, p), 'dex');
+    const loss = Math.round(trapFailChance(t, dex) * trapAverageDamage(t));
+    result.trapsHit = (result.trapsHit ?? 0) + 1;
+    result.trapDamage = (result.trapDamage ?? 0) + Math.min(loss, Math.max(0, cur.hp - 1));
+    cur = { ...cur, hp: Math.max(1, cur.hp - loss) };
+  };
   const alive = (m: PlacedMonster): boolean => !m.creature.dead && m.creature.hp > 0;
   const cheb = (p: GridPos, q: GridPos): number => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
 
@@ -370,6 +394,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       let at = pos;
       if (group.length === 0) {
         for (const p of path) {
+          crossTrap(p);
           touchSites(p);
           const t = triggered(p);
           if (t.length > 0) {

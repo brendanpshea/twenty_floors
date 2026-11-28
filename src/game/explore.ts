@@ -1,4 +1,4 @@
-import type { CellHighlight, GridPos, ItemDef, PickResult } from '../core/types';
+import type { CellHighlight, GameEvent, GridPos, ItemDef, PickResult } from '../core/types';
 import { CellKind, SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import {
   castOutOfCombat,
@@ -19,6 +19,9 @@ import {
   useConsumable,
   syncFromCreature,
   takeShortRest,
+  rollDisarm,
+  trapEffectText,
+  type TrapInstance,
 } from '../rules';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
@@ -28,7 +31,9 @@ import { describeLoot, gradeWords, lootFor, rewardWords } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { adjacentRestSite, shortRestBlock } from './hudModel';
+import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
+import { liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
 import type { ChestState, MonsterState, SessionCtx } from './floorState';
 import {
   blockedAt,
@@ -47,11 +52,15 @@ interface Goal {
   chestId?: string;
   /** Rest at this site on arrival. */
   restId?: string;
+  /** Offer to disarm this trap on arrival. */
+  trapId?: string;
 }
 
 export interface ExploreHooks {
   /** Start a fight with these monsters. Resolves when exploration resumes (or the floor ends). */
   beginCombat(monsters: MonsterState[]): Promise<void>;
+  /** Play events (a trap going off) through the renderer and the log. */
+  play(events: readonly GameEvent[]): Promise<void>;
 }
 
 /** Exploration: walking, fog-driven combat triggers, chests, rests, the stairs. */
@@ -76,6 +85,10 @@ export class Explore {
   private itemUses = 0;
   resting = false;
   private shortRests = 0;
+  /** Spotted traps the player agreed to walk over, for the walk in progress. */
+  private readonly crossOk = new Set<string>();
+  private trapPrompt = false;
+  private disarms = 0;
 
   constructor(
     private readonly ctx: SessionCtx,
@@ -120,6 +133,15 @@ export class Explore {
       targetId = 'companion';
     }
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
+    // A spotted trap under the pointer: what it does and how to disarm it.
+    const info = pick.cell && !targetId ? trapInfoAt(state, pick.cell) : null;
+    if (info) {
+      this.trapPrompt = true;
+      this.ctx.prompt(info);
+    } else if (this.trapPrompt) {
+      this.trapPrompt = false;
+      this.ctx.prompt(undefined);
+    }
     if (targetId !== state.targetId) {
       state.targetId = targetId;
       this.ctx.hud();
@@ -132,7 +154,7 @@ export class Explore {
   private pathHighlights(cell: GridPos | null): CellHighlight[] {
     const { state } = this.ctx;
     if (!cell || !state.nav.isWalkable(cell) || blockedAt(state)(cell) || samePos(cell, state.player.pos)) return [];
-    const path = state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state) });
+    const path = state.nav.findPath(state.player.pos, cell, { blocked: this.blockedFn() }) ?? state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) });
     return path ? path.map((pos) => ({ pos, style: 'path' as const })) : [];
   }
 
@@ -173,6 +195,11 @@ export class Explore {
       return;
     }
     if (!pick.cell) return;
+    const trap = spottedTrapAt(state, pick.cell);
+    if (trap && !trap.spent) {
+      await this.approachTrap(trap.id);
+      return;
+    }
     await this.walkToCell(pick.cell);
   }
 
@@ -183,7 +210,7 @@ export class Explore {
       if (samePos(cell, state.plan.exit)) await this.takeStairs();
       return;
     }
-    if (!state.nav.isWalkable(cell) || !state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state) })) {
+    if (!state.nav.isWalkable(cell) || !state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) })) {
       this.ctx.prompt("You can't get there.", 1800);
       return;
     }
@@ -215,8 +242,8 @@ export class Explore {
     for (let dy = -1; dy <= 1; dy++) {
       for (let dx = -1; dx <= 1; dx++) {
         const n = { x: pos.x + dx, y: pos.y + dy };
-        if ((dx === 0 && dy === 0) || !state.nav.isWalkable(n) || blockedAt(state)(n)) continue;
-        const path = samePos(n, state.player.pos) ? [] : state.nav.findPath(state.player.pos, n, { blocked: blockedAt(state) });
+        if ((dx === 0 && dy === 0) || !state.nav.isWalkable(n) || blockedAt(state, { crossTraps: true })(n)) continue;
+        const path = samePos(n, state.player.pos) ? [] : state.nav.findPath(state.player.pos, n, { blocked: blockedAt(state, { crossTraps: true }) });
         if (path && (!best || path.length < best.path.length)) best = { cell: n, path };
       }
     }
@@ -267,6 +294,7 @@ export class Explore {
     this.goal = goal;
     if (this.walking) return;
     this.walking = true;
+    this.crossOk.clear();
     deps.renderer.setHighlights([]);
     this.hoverKey = '';
     state.targetId = null;
@@ -280,7 +308,20 @@ export class Explore {
           this.goal = null;
           break;
         }
-        const path = state.nav.findPath(pos, g.cell, { blocked: blockedAt(state) });
+        let path = state.nav.findPath(pos, g.cell, { blocked: this.blockedFn() });
+        if (!path) {
+          // Only a way over a spotted trap is left: ask once per trap.
+          const over = state.nav.findPath(pos, g.cell, { blocked: blockedAt(state, { crossTraps: true }) });
+          const trap = over?.map((c) => spottedTrapAt(state, c)).find((t) => t !== undefined && !t.spent && !this.crossOk.has(t.id));
+          if (over && trap) {
+            if (!(await this.confirmCross(trap))) {
+              this.goal = null;
+              break;
+            }
+            this.crossOk.add(trap.id);
+            path = state.nav.findPath(pos, g.cell, { blocked: this.blockedFn() });
+          }
+        }
         const step = path?.[0];
         if (!step) {
           this.ctx.prompt("You can't get there.", 1800);
@@ -293,6 +334,22 @@ export class Explore {
         state.player.pos = { x: step.x, y: step.y };
         this.ctx.reveal();
 
+        // A trap under the hero (or under the companion trailing it) goes off and stops the walk.
+        let sprung = false;
+        const heading = { x: step.x - pos.x, y: step.y - pos.y };
+        const hereTrap = liveTrap(state, step);
+        if (hereTrap) {
+          sprung = true;
+          if (await springOnWalker(this.ctx, (e) => this.hooks.play(e), hereTrap, state.player, heading)) return;
+        }
+        const rt = state.companion;
+        const behind = rt && !rt.dispersed && !state.finished ? liveTrap(state, rt.creature.pos) : undefined;
+        if (rt && behind && !samePos(rt.creature.pos, state.player.pos)) {
+          sprung = true;
+          await springOnWalker(this.ctx, (e) => this.hooks.play(e), behind, rt.creature, heading);
+        }
+        if (sprung) this.goal = null;
+
         const trigger = this.combatTrigger();
         if (trigger) {
           this.goal = null;
@@ -300,6 +357,7 @@ export class Explore {
           await this.hooks.beginCombat(trigger);
           return;
         }
+        if (sprung) break;
         if (samePos(step, state.plan.exit)) {
           this.goal = null;
           if (await this.takeStairs()) return;
@@ -312,6 +370,82 @@ export class Explore {
     this.stepAside();
     if (arrived?.chestId) await this.openChest(arrived.chestId);
     if (arrived?.restId) await this.restAt(arrived.restId);
+    if (arrived?.trapId) await this.disarm(arrived.trapId);
+    this.ctx.hud();
+  }
+
+  /** Paths for the hero: around spotted traps, except those the player has agreed to cross. */
+  private blockedFn(): (p: GridPos) => boolean {
+    const state = this.ctx.state;
+    const base = blockedAt(state, { crossTraps: true });
+    return (p) => base(p) || state.traps.some((t) => t.spotted && !t.spent && samePos(t.pos, p) && !this.crossOk.has(t.id));
+  }
+
+  /** "Walk over the trap?" when the only way is across a spotted one. The bot never asks (it walks over). */
+  private async confirmCross(trap: TrapInstance): Promise<boolean> {
+    const { deps } = this.ctx;
+    if (deps.options.autoplay) return true;
+    const answer = await deps.ui.confirm({
+      title: `Walk over the ${trap.name.toLowerCase()}?`,
+      lines: [trapEffectText(trap), 'It will go off. You can disarm it instead.'],
+      confirmLabel: 'Walk over',
+      cancelLabel: 'Stay',
+    });
+    return answer.ok;
+  }
+
+  // ---------------------------------------------------------------- traps
+
+  /** Walk next to a spotted trap, then offer to disarm it. */
+  async approachTrap(trapId: string): Promise<void> {
+    const { state } = this.ctx;
+    const trap = state.traps.find((t) => t.id === trapId);
+    if (!trap || trap.spent || !trap.spotted || state.mode !== 'explore') return;
+    if (cellDistance(state.player.pos, trap.pos) <= 1) {
+      await this.disarm(trapId);
+      return;
+    }
+    const best = this.approachCell(trap.pos);
+    if (!best) {
+      this.ctx.prompt("You can't reach the trap.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, trapId });
+  }
+
+  /**
+   * "Disarm (Sleight of Hand DC 15)?" then one Sleight of Hand check. Success removes the trap. Failing by 5 or more sets it off
+   * on the hero; failing by less changes nothing and the hero may try again. Out of a fight only; the bot never tries.
+   */
+  async disarm(trapId: string): Promise<void> {
+    const { state, deps } = this.ctx;
+    const trap = state.traps.find((t) => t.id === trapId);
+    if (!trap || trap.spent || state.mode !== 'explore' || state.finished || deps.options.autoplay) return;
+    if (cellDistance(state.player.pos, trap.pos) > 1) return;
+    const dc = trapDef(trap.kind).disarmDc;
+    const answer = await deps.ui.confirm({
+      title: `Disarm (Sleight of Hand DC ${dc})?`,
+      lines: [`${trap.name}: ${trapEffectText(trap)}.`, 'Fail by 5 or more and it goes off.'],
+      confirmLabel: 'Disarm',
+      cancelLabel: 'Leave it',
+    });
+    if (!answer.ok || state.finished) return;
+    const r = rollDisarm(trap, syncFromCreature(state.pc, state.player), state.trapRng.fork(`disarm:${trap.id}:${this.disarms++}`));
+    const roll = `Sleight of Hand ${r.total} vs DC ${r.dc}`;
+    if (r.outcome === 'success') {
+      state.traps.splice(state.traps.indexOf(trap), 1);
+      showTrap(this.ctx, trap, true);
+      deps.audio.play('uiConfirm');
+      deps.renderer.floatText(trap.pos, 'Disarmed', 'info');
+      this.ctx.say(`You disarm the ${trap.name.toLowerCase()} (${roll}).`);
+    } else if (r.outcome === 'fail') {
+      deps.audio.play('uiError');
+      this.ctx.say(`You fail to disarm the ${trap.name.toLowerCase()} (${roll}). You can try again.`);
+      this.ctx.prompt('Not quite. Click the trap to try again.', 2500);
+    } else {
+      this.ctx.say(`You slip, and the ${trap.name.toLowerCase()} goes off (${roll}).`);
+      await springOnWalker(this.ctx, (e) => this.hooks.play(e), trap, state.player, { x: trap.pos.x - state.player.pos.x, y: trap.pos.y - state.player.pos.y });
+    }
     this.ctx.hud();
   }
 
