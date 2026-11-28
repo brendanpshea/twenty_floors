@@ -8,9 +8,12 @@ import {
   createPartyDriver,
   exposedToPush,
   expertPolicy,
+  foeStealthProfile,
+  heroStealthProfile,
   planPush,
   playerPolicy,
   type PushPlan,
+  resolveStealth,
   syncCompanion,
   syncFromCreature,
 } from '../rules';
@@ -44,6 +47,8 @@ export class CombatController {
   private autoEndToken = 0;
   private fightNo = 0;
   private hoverEnt: string | null = null;
+  /** Monsters that have already been in a fight with the hero on this floor: they know where it is (no new Stealth contest). */
+  private readonly alerted = new Set<string>();
   /** Plays the companion's and the monsters' turns (the stance can change mid-fight). */
   private driver: PartyDriver | null = null;
   /** The prompt to show while aiming, so it can come back after an area warning. */
@@ -86,6 +91,14 @@ export class CombatController {
     const fighters = [state.player, ...(comp ? [comp.creature] : []), ...monsters.map((m) => m.creature)];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
     const rng = state.floorRng.fork(`combat:${this.attempt}:${this.fightNo++}`);
+    // Stealth and surprise, rolled once as the encounter starts (src/rules/stealth.ts), from its own fork of the floor's rng.
+    const contest = resolveStealth(
+      state.floorRng.fork(`stealth:${this.attempt}:${this.fightNo}`),
+      heroStealthProfile(state.pc, state.player.name),
+      monsters.filter((m) => !m.creature.dead && m.creature.hp > 0).map((m) => foeStealthProfile(m.creature, m.def, m.boss, this.alerted.has(m.creature.id))),
+      comp ? [comp.creature.id] : [],
+    );
+    for (const m of monsters) this.alerted.add(m.creature.id);
     const combat = createCombat(fighters, state.nav, rng, { depth: state.depth });
     this.combat = combat;
     state.shownHp.clear();
@@ -99,7 +112,14 @@ export class CombatController {
     try {
       await deps.delay(PAUSE.intro);
       if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
-      await this.playback.play(combat.begin());
+      await this.playback.play(
+        combat.begin({
+          surprised: contest.surprised,
+          heroUnseen: contest.heroUnseen,
+          ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
+          notes: contest.lines,
+        }),
+      );
       await this.advance();
     } catch (err) {
       this.fail(err);

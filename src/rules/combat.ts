@@ -5,6 +5,7 @@ import type {
   ActiveCondition,
   AttackOutcome,
   CombatApi,
+  CombatBeginOptions,
   Command,
   Condition,
   Creature,
@@ -43,7 +44,6 @@ import { chromaticOrbType, fxVal, isSpellAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
-import { creatureTactic } from './tactics';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
 const attackReaders = new WeakMap<CombatApi, () => number>();
@@ -240,8 +240,10 @@ interface AttackSetup {
 export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, options: CombatOptions = {}): CombatApi {
   const all = creatures;
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
-  /** HOUSE RULE (lurkers): an ambusher that began the fight out of the hero's sight has advantage on its first attack. */
-  const ambush = new Set<string>();
+  /** Stealth (src/rules/stealth.ts): the hero slipped in unseen and has advantage on its first attack, which gives it away. */
+  const opener = new Set<string>();
+  /** Creatures Surprised as the fight began (Disadvantage on Initiative). */
+  const surprised: string[] = [];
   /** Cloak of Displacement: wearers whose displacement is up (it ends when they are hit and returns at the start of their turn). */
   const displaced = new Set<string>(all.filter((c) => hasFlag(c, 'displacement')).map((c) => c.id));
   /** Experiment (fallsTakeTurn): creatures in a pit until the end of their next turn, with where they fell in. */
@@ -387,7 +389,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hasFlag(att, 'attackAdv')) adv = true;
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
     if (blinkAdv.has(att.id)) adv = true;
-    if (ambush.has(att.id)) adv = true;
+    if (opener.has(att.id)) adv = true;
     if (sapped.has(att.id)) dis = true;
     if (guided.has(tgt.id)) adv = true;
     // Elusive (Blink Dog 18): no attack roll has advantage against it while it can act.
@@ -469,9 +471,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (vexed.get(att.id)?.targetId === tgt.id) vexed.delete(att.id);
     if (studied.get(att.id)?.targetId === tgt.id) studied.delete(att.id);
     blinkAdv.delete(att.id);
-    if (ambush.delete(att.id)) {
-      feature(att, 'ambush', 'Ambush!', { targetId: tgt.id });
-      log(`${att.name} springs from hiding!`);
+    if (opener.has(att.id)) {
+      log(`${att.name} strikes from the shadows!`);
+      revealOpener(att);
     }
     guided.delete(tgt.id);
     sapped.delete(att.id);
@@ -1666,6 +1668,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   // ---------------------------------------------------------- turn handling
 
+  /** The unseen opener ends: the hero attacked or cast a spell (or the fight is over). */
+  function revealOpener(c: Creature): void {
+    if (!opener.delete(c.id)) return;
+    // Greater Invisibility keeps the hero see-through; otherwise the veil lifts.
+    if (!hasFlag(c, 'unseen')) feature(c, 'unseenEnd', 'Spotted', {});
+  }
+
   function checkOver(): boolean {
     if (over) return true;
     // The fight is lost when the HERO falls (after Last Stand), even if an ally still stands.
@@ -1677,6 +1686,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (enemy && friendly) return false;
     over = true;
     winner = enemy ? 'enemy' : 'player';
+    for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
     if (winner === 'player') {
       // After a won fight the player's side is restored; petrified enemies count as defeated (they are dead to the game).
       for (const c of all) {
@@ -2114,6 +2124,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (targetId !== undefined) ev.targetId = targetId;
     if (point !== undefined) ev.point = point;
     emit(ev);
+    // Casting a spell gives an unseen hero away (an attack roll does so in rollAttack, after taking the advantage).
+    if (opener.has(c.id) && isSpellAction(a) && !a.attack) revealOpener(c);
     const cost = actionCost(c, a);
     if (cost === 'action') {
       if (isPoolAttack(c, a)) {
@@ -2270,7 +2282,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return winner;
     },
 
-    begin(): GameEvent[] {
+    get surprised() {
+      return surprised;
+    },
+
+    begin(options: CombatBeginOptions = {}): GameEvent[] {
       if (began) throw new Error('Combat has already begun');
       began = true;
       // A Polymorph potion drunk before the fight: the hero enters it in the form (its hit points are already held as temporary hit points).
@@ -2279,8 +2295,23 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (form && c.tempHp > 0) takeForm(c, form.name, false);
       }
       events = [];
+      // Stealth and surprise, decided before the fight (src/rules/stealth.ts): a Surprised creature has Disadvantage on Initiative.
+      for (const text of options.notes ?? []) log(text);
+      const shocked = new Set(options.surprised ?? []);
+      for (const c of all) if (shocked.has(c.id) && isAlive(c)) surprised.push(c.id);
+      const ambusher = options.ambushBy ? byId.get(options.ambushBy) : undefined;
+      if (ambusher && isAlive(ambusher)) feature(ambusher, 'ambush', 'Ambush!', { targetId: 'player' });
+      for (const id of surprised) feature(byId.get(id) as Creature, 'surprised', 'Surprised!', {});
+      const hero = byId.get('player');
+      if (options.heroUnseen && hero && isAlive(hero)) {
+        opener.add(hero.id);
+        // Already invisible (Greater Invisibility): no second veil.
+        if (!hasFlag(hero, 'unseen')) feature(hero, 'unseen', 'Unseen', {});
+      }
       const rolled = all.map((c, i) => {
-        const r = rollD20(hasFlag(c, 'initAdv') ? 'advantage' : 'normal');
+        const adv = hasFlag(c, 'initAdv');
+        const dis = surprised.includes(c.id);
+        const r = rollD20(adv === dis ? 'normal' : adv ? 'advantage' : 'disadvantage');
         // Alert: add the proficiency bonus to initiative.
         return { c, i, total: r.d20 + abilityMod(c.abilities.dex) + (hasFlag(c, 'alert') ? c.proficiencyBonus : 0) };
       });
@@ -2292,11 +2323,6 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           a.i - b.i,
       );
       for (const r of rolled) order.push(r.c.id);
-      // HOUSE RULE: lurkers that start out of every hero's sight get advantage on their first attack.
-      const heroes = all.filter((x) => isAlive(x) && x.faction === 'player');
-      for (const x of all) {
-        if (isAlive(x) && x.faction === 'enemy' && creatureTactic(x) === 'lurker' && heroes.length > 0 && heroes.every((h) => !nav.hasLineOfSight(h.pos, x.pos))) ambush.add(x.id);
-      }
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
       if (checkOver()) return events;

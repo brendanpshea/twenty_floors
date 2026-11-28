@@ -67,6 +67,7 @@ export {
 } from './spells';
 export { createCombat, attacksLeft, combatDepth, pushPreview, ELEVATION_ATTACK_BONUS, BREAK_FREE_ID, BREAK_FREE_DC, type CombatOptions, type PushPreview } from './combat';
 export { SHOVE_PUSH_ID, SHOVE_TRIP_ID } from './actions';
+export { resolveStealth, heroStealthProfile, foeStealthProfile, heroSkills, NO_STEALTH, type StealthHero, type StealthFoe, type StealthResult } from './stealth';
 export { tacticOf, inferTactic, creatureTactic, isFlexible, flexibleAlternative } from './tactics';
 export { TERRAIN_TUNING, flightPath, fallDice, planPush, pushValue, slamDice, obstacleOf, climbOutCell, coverFor, canShoveSize, exposedToPush, nextToHazard, type PushPlan } from './terrain';
 export { instantiateMonster } from './monster';

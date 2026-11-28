@@ -1,0 +1,156 @@
+import type { Creature, MonsterDef, PlayerCharacter, Skill } from '../core/types';
+import type { Rng } from '../core/rng';
+import { getBackground } from './backgrounds';
+import { effectiveAbilities } from './character';
+import type { RollMode } from './conditions';
+import { getItem } from './items';
+import { creatureTactic } from './tactics';
+import { abilityMod, proficiencyForLevel } from './util';
+
+/**
+ * Stealth and surprise (SRD 5.2.1, "Surprise" and the Stealth skill), rolled once when an encounter starts.
+ *
+ * There is no sneak button: the hero is always moving carefully. As a fight starts the hero makes one Stealth check
+ * against each monster's passive Perception; every monster it equals or beats is Surprised (Disadvantage on its
+ * Initiative roll). If it beats them all the hero also opens the fight unseen: Advantage on the first attack, which
+ * gives the hero away. Ambush types (lurkers, and monsters trained in Stealth) roll the other way, the best of them
+ * against the hero's passive Perception; if it equals or beats it, the hero and the companion are Surprised.
+ *
+ * Bosses are always alert: an encounter with the floor's boss has no Stealth contest for the hero, and a boss never
+ * ambushes. Only the hero rolls; a companion neither helps nor hinders.
+ */
+
+/** The hero's side of the contest. */
+export interface StealthHero {
+  id: string;
+  name: string;
+  /** Dexterity modifier, plus the proficiency bonus when trained in Stealth. */
+  stealthBonus: number;
+  /** Disadvantage when the worn armor has the Stealth disadvantage property. */
+  stealthMode: RollMode;
+  /** 10 + Wisdom modifier, plus the proficiency bonus when trained in Perception. */
+  passivePerception: number;
+}
+
+/** One monster's side of the contest. */
+export interface StealthFoe {
+  id: string;
+  name: string;
+  passivePerception: number;
+  stealthBonus: number;
+  /** A lurker, or trained in Stealth: it tries to ambush the hero. */
+  ambusher: boolean;
+  /** The floor's boss: always alert. */
+  boss: boolean;
+  /** It already knows where the hero is (an earlier fight): never surprised, never ambushes. */
+  alert?: boolean;
+}
+
+export interface StealthResult {
+  /** Creature ids with Disadvantage on their Initiative roll. */
+  surprised: string[];
+  /** The hero starts unseen: Advantage on the first attack. */
+  heroUnseen: boolean;
+  /** The hero's Stealth total, when the hero rolled. */
+  heroRoll?: number;
+  /** The best ambusher's roll, and whether it surprised the hero. */
+  ambush?: { id: string; name: string; roll: number; success: boolean };
+  /** A boss was in the encounter: no hero contest. */
+  bossAlert: boolean;
+  /** Log lines, with the numbers. */
+  lines: string[];
+}
+
+export const NO_STEALTH: StealthResult = { surprised: [], heroUnseen: false, bossAlert: false, lines: [] };
+
+/** The skills the hero is trained in: the class picks plus the background's. */
+export function heroSkills(pc: PlayerCharacter): Set<Skill> {
+  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? [])]);
+}
+
+/** The hero's Stealth bonus, armor penalty and passive Perception. (The rules have no Expertise or Observant yet.) */
+export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.name, id = 'player'): StealthHero {
+  const ab = effectiveAbilities(pc);
+  const pb = proficiencyForLevel(pc.level);
+  const skills = heroSkills(pc);
+  const armor = pc.equipped.armor ? getItem(pc.equipped.armor)?.armor : undefined;
+  return {
+    id,
+    name,
+    stealthBonus: abilityMod(ab.dex) + (skills.has('stealth') ? pb : 0),
+    stealthMode: armor?.stealthDisadvantage ? 'disadvantage' : 'normal',
+    passivePerception: 10 + abilityMod(ab.wis) + (skills.has('perception') ? pb : 0),
+  };
+}
+
+/** A monster's passive Perception and Stealth from its stat block (10 + Wis modifier, and Dex modifier, when not printed). */
+export function foeStealthProfile(c: Creature, def: MonsterDef | undefined, boss: boolean, alert = false): StealthFoe {
+  return {
+    id: c.id,
+    name: c.name,
+    passivePerception: def?.passivePerception ?? 10 + abilityMod(c.abilities.wis),
+    stealthBonus: def?.stealth ?? abilityMod(c.abilities.dex),
+    ambusher: !boss && (creatureTactic(c) === 'lurker' || def?.stealth !== undefined),
+    boss,
+    alert,
+  };
+}
+
+function d20(rng: Rng, mode: RollMode): number {
+  const a = rng.die(20);
+  if (mode === 'normal') return a;
+  const b = rng.die(20);
+  return mode === 'advantage' ? Math.max(a, b) : Math.min(a, b);
+}
+
+/**
+ * The once-per-encounter contest. `party` are the hero's companions (Surprised with the hero by an ambush). Rolls, in
+ * order: the hero's Stealth (unless a boss is present or every monster is already alert), then each ambusher's.
+ */
+export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly StealthFoe[], party: readonly string[] = []): StealthResult {
+  const out: StealthResult = { surprised: [], heroUnseen: false, bossAlert: false, lines: [] };
+  if (foes.length === 0) return out;
+  const fresh = foes.filter((f) => !f.alert);
+  const boss = foes.find((f) => f.boss);
+  if (boss) {
+    out.bossAlert = true;
+    out.lines.push(`The ${boss.name} is alert: there is no sneaking up on it.`);
+  } else if (fresh.length > 0) {
+    const roll = d20(rng, hero.stealthMode) + hero.stealthBonus;
+    out.heroRoll = roll;
+    const beaten = fresh.filter((f) => roll >= f.passivePerception);
+    out.surprised.push(...beaten.map((f) => f.id));
+    const all = beaten.length === foes.length;
+    const list = fresh.map((f) => `${f.name} ${f.passivePerception}${all || beaten.length === 0 ? '' : roll >= f.passivePerception ? ' (surprised)' : ' (alert)'}`).join(', ');
+    const armor = hero.stealthMode === 'disadvantage' ? ' (Disadvantage: armor)' : '';
+    const verdict = all ? ' — surprised.' : beaten.length === 0 ? ' — they notice you.' : '.';
+    out.lines.push(`Stealth ${roll}${armor} vs passive Perception: ${list}${verdict}`);
+    if (all) {
+      out.heroUnseen = true;
+      out.lines.push('You slip in unseen.');
+    }
+  }
+  let best: { f: StealthFoe; roll: number } | undefined;
+  for (const f of fresh) {
+    if (!f.ambusher || f.boss) continue;
+    const roll = d20(rng, 'normal') + f.stealthBonus;
+    if (!best || roll > best.roll) best = { f, roll };
+  }
+  if (best) {
+    const success = best.roll >= hero.passivePerception;
+    out.ambush = { id: best.f.id, name: best.f.name, roll: best.roll, success };
+    if (success) {
+      out.surprised.push(hero.id, ...party);
+      // They were watching: whatever the hero's roll, the hero is not unseen.
+      if (out.heroUnseen) {
+        out.heroUnseen = false;
+        out.lines.pop();
+      }
+      out.lines.push(`Ambush! ${best.f.name} Stealth ${best.roll} vs your passive Perception ${hero.passivePerception} — you're surprised.`);
+    } else {
+      out.lines.push(`You spot the ${best.f.name} lying in wait (Stealth ${best.roll} vs your passive Perception ${hero.passivePerception}).`);
+    }
+  }
+  return out;
+}
+

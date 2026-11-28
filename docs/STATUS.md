@@ -569,6 +569,26 @@ Every theme has a `detail` block in `src/render/themeLooks.ts` (`FloorDetail`), 
 - **Clutter:** with detail on, rubble and bones are flat, dulled and offset, so they don't read as interactable.
 - **Organic cracks:** each crack is a random walk that tapers to a hairline, with forks and a jagged rim. Sizes: about 55% hairlines, 33% medium, 12% long double-forked fissures. Cracks stay inside their tile; letting fissures cross into the next floor tile is a possible next step.
 
+## Stealth and surprise
+
+Automatic, once per encounter, before Initiative (`src/rules/stealth.ts`,
+wired in `CombatController.begin`; `CombatApi.begin` takes the result so the
+engine stays headless). The hero rolls Stealth (Dex + proficiency if trained;
+Disadvantage in armor with the Stealth property) against each monster's
+passive Perception (`MonsterDef.passivePerception`, else 10 + Wis). Every
+monster it equals or beats is Surprised (Disadvantage on Initiative); beating
+all of them opens the fight unseen: Advantage on the hero's first attack, which
+ends it (as does casting a spell). Ambush types (lurkers, and monsters with a
+`stealth` bonus) roll Stealth, the best of them against the hero's passive
+Perception; on a success the hero and the companion are Surprised (and the
+hero is not unseen). Bosses are always alert: no hero contest in a boss
+encounter, and a boss never ambushes. Only the hero rolls; monsters that have
+already fought the hero on the floor are not contested again. This replaced
+the old lurker house rule (advantage on a lurker's first attack when it started
+out of sight). The initiative strip marks Surprised creatures through round 1.
+The balance harness calls `begin()` without options: no contest there yet.
+No Expertise or Observant exists in the rules, so neither feeds the numbers.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see

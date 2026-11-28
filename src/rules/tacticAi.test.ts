@@ -306,32 +306,6 @@ describe('leader', () => {
 });
 
 describe('lurker', () => {
-  it('has advantage on its first attack when it started the fight out of sight, and not otherwise', () => {
-    const wall = Array.from({ length: H }, (_, y) => at(8, y)).filter((p) => p.y !== 5);
-    // Hidden behind a wall segment with a gap: out of line of sight at the start.
-    const nav = arena({ walls: [at(8, 4), at(8, 5), at(8, 6), at(8, 3), at(8, 7)] });
-    const spider = monster('spider', 9, 5, 'lurker', { speedFt: 30 });
-    const h = hero(7, 5);
-    h.pos = at(7, 5);
-    expect(nav.hasLineOfSight(h.pos, spider.pos)).toBe(false);
-    void wall;
-    const combat = begin([h, spider], nav, 'spider');
-    // The hero stands next to the wall: the lurker walks round (hidden cells first) and strikes with advantage when it arrives.
-    let first: Extract<GameEvent, { type: 'attackRoll' }> | undefined;
-    for (let i = 0; i < 12 && !first; i++) {
-      const ev = combat.activeId === 'spider' ? runAiTurn(combat, nav) : combat.execute({ type: 'endTurn' });
-      first = ofType(ev, 'attackRoll').find((r) => r.attackerId === 'spider');
-    }
-    expect(first).toBeDefined();
-    expect(first?.mode).toBe('advantage');
-    // In plain sight from the start: no advantage.
-    const open = arena();
-    const s2 = monster('spider', 8, 5, 'lurker');
-    const c2 = begin([hero(5, 5), s2], open, 'spider');
-    const r2 = ofType(runAiTurn(c2, open), 'attackRoll').find((r) => r.attackerId === 'spider');
-    expect(r2?.mode).toBe('normal');
-  });
-
   it('while hidden it only creeps along cells out of the hero\'s sight, otherwise waits', () => {
     // A pillar line leaves no hidden approach: the lurker waits.
     const nav = arena({ walls: Array.from({ length: H }, (_, y) => at(10, y)) });

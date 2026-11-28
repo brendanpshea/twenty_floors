@@ -180,31 +180,14 @@ describe('structured feature events (each comes right before its log line)', () 
     expect(feats(ev, 'concentrationEnd')).toHaveLength(1);
   });
 
-  it('ambush (lurker) and lastStand', () => {
-    const walls = [3, 4, 5].map((y) => at(8, y));
-    const wall = createOpenRoomNav(16, 9, { walls });
-    const spider = foe('spider', 9, 4, {}, ['tactic_lurker']);
-    const { events, combat } = start([hero(7, 4), spider], 'player', wall);
-    void events;
-    combat.execute({ type: 'endTurn' });
-    spider.pos = at(8, 6);
-    combat.execute({ type: 'endTurn' });
-    // The lurker attacks the hero from (8,6)... bring them together.
-    const h2 = hero(5, 4);
-    const sp2 = foe('spider', 6, 4, {}, ['tactic_lurker']);
-    const rng = new ScriptedRng(3);
-    const c2 = createCombat([h2, sp2], wall, rng);
-    c2.begin();
-    // They see each other: no ambush. Out of sight: ambush.
-    const wallBetween = createOpenRoomNav(16, 9, { walls: [at(6, 3), at(6, 4), at(6, 5)] });
-    const h3 = hero(5, 4);
-    const sp3 = foe('spider', 7, 4, {}, ['tactic_lurker']);
-    const c3 = createCombat([h3, sp3], wallBetween, new ScriptedRng(3));
-    const ev3 = [...c3.begin()];
-    for (let i = 0; i < 10 && c3.activeId !== 'spider'; i++) ev3.push(...c3.execute({ type: 'endTurn' }));
-    sp3.pos = at(5, 5); // steps round to the hero
-    const hit = c3.execute({ type: 'action', actionId: 'club', targetId: 'player' });
-    expect(feats(hit, 'ambush')).toHaveLength(1);
+  it('ambush (from the Stealth contest) and lastStand', () => {
+    const sp = foe('spider', 7, 4, {}, ['tactic_lurker']);
+    const c3 = createCombat([hero(5, 4), sp], nav, new ScriptedRng(3));
+    const ev3 = c3.begin({ surprised: ['player'], ambushBy: 'spider' });
+    expect(feats(ev3, 'ambush')).toEqual([expect.objectContaining({ creatureId: 'spider', label: 'Ambush!', targetId: 'player' })]);
+    expect(feats(ev3, 'surprised').map((e) => e.creatureId)).toEqual(['player']);
+    // No ambush without the contest: the lurker gets nothing for starting out of sight.
+    expect(feats(createCombat([hero(5, 4), foe('spider', 7, 4, {}, ['tactic_lurker'])], nav, new ScriptedRng(3)).begin(), 'ambush')).toHaveLength(0);
     // Last Stand.
     const h4 = hero(4, 4, [], { hp: 3 });
     h4.resources['lastStand'] = { name: 'Last Stand', current: 1, max: 1, refresh: 'floor' };

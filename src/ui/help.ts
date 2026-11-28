@@ -136,6 +136,11 @@ const SECTIONS: Section[] = [
     text: 'A short rest spends Hit Dice to heal, but not with an enemy in view. A long rest at a campfire restores everything, once per campfire.',
   },
   {
+    icons: ['eye'],
+    title: 'Stealth and surprise',
+    text: 'There is no sneak button: as a fight starts, your Stealth (Dexterity, training, and light armor; heavy armor gives Disadvantage) is checked against each monster\'s passive Perception. Monsters you beat are Surprised and roll Initiative with Disadvantage; beat them all and you open unseen, with Advantage on your first attack. Your Perception (Wisdom, training) guards against ambushes by lurkers and stealthy monsters. Bosses are always alert.',
+  },
+  {
     icons: ['shove', 'cover'],
     title: 'Terrain',
     text: 'Shove pushes an enemy; shove one off an edge and it falls. Standing behind cover makes you harder to hit.',

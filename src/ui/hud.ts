@@ -850,7 +850,7 @@ export class Hud {
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
       title: item.entry.name,
-      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health`,
+      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised (rolled Initiative with Disadvantage)' : ''}`,
     }));
     return item;
   }
@@ -858,7 +858,7 @@ export class Hud {
   private updateTile(item: TileItem, e: HudInitiativeEntry): void {
     item.entry = e;
     const comp = e.faction === 'ally' && this.model?.companion?.name === e.name ? this.model.companion : undefined;
-    const cls = `tf-tile tf-tile--${e.faction}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}`;
+    const cls = `tf-tile tf-tile--${e.faction}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}${e.surprised ? ' is-surprised' : ''}`;
     if (item.el.className !== cls) item.el.className = cls;
     const label = tileLabel(e.name, e.faction);
     setText(item.letter, label);
@@ -867,7 +867,7 @@ export class Hud {
     item.glyph.hidden = !comp;
     if (comp) swapIcon(item.glyph, `role-${comp.role}`);
     setBar(item.bar, e.dead ? 0 : e.hpFraction);
-    setAttr(item.el, 'aria-label', `${e.name}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}`);
+    setAttr(item.el, 'aria-label', `${e.name}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}`);
     setAttr(item.el, 'data-name', e.name);
     setAttr(item.el, 'aria-current', e.active ? 'true' : null);
   }
