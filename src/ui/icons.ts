@@ -46,6 +46,7 @@ const ICONS: Record<string, string> = {
   warn: '<path d="M12 3 L22 20 H2 Z"/><path d="M12 9 V14"/><path d="M12 17 V17.5"/>',
   bulb: '<path d="M9 18 H15"/><path d="M10 21 H14"/><path d="M12 3 A6 6 0 0 0 8 13.5 C8.7 14.3 9 15 9 16 H15 C15 15 15.3 14.3 16 13.5 A6 6 0 0 0 12 3 Z"/>',
   menu: '<path d="M4 7 H20"/><path d="M4 12 H20"/><path d="M4 17 H20"/>',
+  bag: '<path d="M9 7 V5.5 A3 3 0 0 1 15 5.5 V7"/><path d="M6 7 H18 L19.5 20 H4.5 Z"/><path d="M9 12 V13"/><path d="M15 12 V13"/>',
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/>',
   shield: '<path d="M12 3 L20 6 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V6 Z"/>',
   armor: '<path d="M8 3 L4 7 L6 11 L8 10 V21 H16 V10 L18 11 L20 7 L16 3 L14 5 H10 Z"/>',

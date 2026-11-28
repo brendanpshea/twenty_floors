@@ -5,6 +5,8 @@ import type {
   AnimationSpeed,
   CreationOptions,
   FloorPlan,
+  GearIntent,
+  GearModel,
   GameUi,
   GridPos,
   HelpMode,
@@ -146,6 +148,8 @@ export interface FakeUiScript {
   /** Called for every hub model; return the intents to send, in order. */
   hub?: (model: HubModel) => HubIntent[];
   menu?: MenuResult[];
+  /** Called for every inventory the bag opens; return the intents to send, in order. */
+  inventory?: (model: GearModel) => GearIntent[];
   /** Answers to confirm() questions, in order; the default is to confirm. */
   confirm?: { ok: boolean; remember: boolean; alt?: boolean }[];
   /** Results of lock puzzles, in order; the default is solved for silver. */
@@ -223,6 +227,16 @@ export class FakeUi implements GameUi {
   }
   async showMenu(): Promise<MenuResult> {
     return this.script.menu?.shift() ?? { type: 'resume' };
+  }
+  /** Every model the in-dungeon inventory showed (the opening one, then one per change). */
+  inventoryModels: GearModel[] = [];
+  /** Whether the inventory is open right now. */
+  inventoryOpen = false;
+  async showInventory(model: GearModel, onIntent: (intent: GearIntent) => GearModel): Promise<void> {
+    this.inventoryOpen = true;
+    this.inventoryModels.push(model);
+    for (const intent of this.script.inventory?.(model) ?? []) this.inventoryModels.push(onIntent(intent));
+    this.inventoryOpen = false;
   }
   async showHelpChoice(): Promise<HelpMode> {
     return this.script.help ?? 'standard';

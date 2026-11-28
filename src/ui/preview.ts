@@ -1,5 +1,5 @@
 /** Dev harness for the UI. Open dev/ui-preview.html; see the `?screen=` values in SCREENS. */
-import type { HubIntent, HubModel, HudModel, UiIntent } from '../core/types';
+import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, UiIntent } from '../core/types';
 import { createUi } from './index';
 import { combatHud, creationOptions, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
 
@@ -179,6 +179,18 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
         else delete m.companionName;
         break;
       }
+      case 'equipCollar': {
+        const st = ch.inventory.find((x) => x.itemId === i.itemId);
+        if (st) st.quantity -= 1;
+        ch.inventory = ch.inventory.filter((x) => x.quantity > 0);
+        if (m.companionCollar) ch.inventory.push({ itemId: m.companionCollar, quantity: 1 });
+        m.companionCollar = i.itemId;
+        break;
+      }
+      case 'removeCollar':
+        if (m.companionCollar) ch.inventory.push({ itemId: m.companionCollar, quantity: 1 });
+        delete m.companionCollar;
+        break;
       case 'descend':
         break;
     }
@@ -357,6 +369,42 @@ const SCREENS: Record<string, Runner> = {
     m.levelUp = undefined;
     const state = { current: m };
     void ui.showHub(structuredClone(m), hubHandler(state)).then(() => say('hub -> descended'));
+  },
+  // The in-dungeon bag over the exploring HUD: ?screen=inventory (&hurt=1 to enable Drink on a healing potion).
+  inventory: () => {
+    hud = exploreHud();
+    pushHud();
+    const m = withPack(withComparisons(makeCompanionHubModel(false)));
+    m.levelUp = undefined;
+    const collar: ItemDef = {
+      id: 'collar_of_protection_2_fire',
+      name: 'Collar of Protection +2 (Fire)',
+      kind: 'wondrous',
+      description: 'A collar that turns blows aside.',
+      cost: 0,
+      companionOnly: true,
+      magicBonus: 2,
+      rarity: 'rare',
+    };
+    m.items[collar.id] = collar;
+    m.character.inventory.push({ itemId: collar.id, quantity: 1 });
+    if (params.get('hurt') !== '0') m.character.hp = Math.max(1, m.character.maxHp - 9);
+    refreshPack(m);
+    const state = { current: m };
+    const handle = hubHandler(state);
+    const toGear = (): GearModel => ({ ...state.current, canDrink: true, companion: { name: 'Ember', species: 'Pseudodragon', dispersed: false, ...(state.current.companionCollar ? { collar: state.current.companionCollar } : {}) } });
+    void ui
+      .showInventory(toGear(), (i) => {
+        if (i.type === 'drink') {
+          const st = state.current.character.inventory.find((x) => x.itemId === i.itemId);
+          if (st) st.quantity -= 1;
+          state.current.character.inventory = state.current.character.inventory.filter((x) => x.quantity > 0);
+          state.current.character.hp = state.current.character.maxHp;
+          refreshPack(state.current);
+        } else handle(i as HubIntent);
+        return toGear();
+      })
+      .then(() => say('inventory -> closed'));
   },
   'hud-timed': () => {
     hud = exploreHud();

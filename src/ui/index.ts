@@ -2,6 +2,8 @@ import type {
   CharacterBuild,
   CreationOptions,
   GameUi,
+  GearIntent,
+  GearModel,
   HubIntent,
   HelpMode,
   PuzzleKind,
@@ -20,6 +22,7 @@ import { HintManager, buildConfirm, buildHelpChoice, buildHowTo } from './help';
 import { h } from './dom';
 import { Hud } from './hud';
 import { buildHub } from './hub';
+import { buildInventory } from './inventory';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { Tooltip } from './tooltip';
 
@@ -150,6 +153,9 @@ export function createUi(root: HTMLElement): GameUi {
 
     showHub: (model: HubModel, onIntent: (intent: HubIntent) => HubModel) =>
       modal<void>((done) => buildHub(model, onIntent, () => done())),
+
+    showInventory: (model: GearModel, onIntent: (intent: GearIntent) => GearModel) =>
+      modal<void>((done) => buildInventory(model, onIntent, () => done())),
 
     showMenu: (state) => modal<MenuResult>((done) => buildMenu(state, done)),
 

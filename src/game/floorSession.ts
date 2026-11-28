@@ -1,19 +1,21 @@
 import { Rng, floorSeed } from '../core/rng';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
-import type { AnimationSpeed, CompanionStance, Creature, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, UiIntent } from '../core/types';
+import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
-import { buildEncounters, enterFloor, syncFromCreature, toCreature } from '../rules';
+import { buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
 import { Explore } from './explore';
+import { applyGearIntent, gearModel } from './gear';
+import type { GearResult, PackIntent } from './gear';
 import { cellDistance, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
 import { creatureById, lookOf, shownVisual, isSeen, livingMonsters, monsterDef, setEntityVisible } from './floorState';
 import { CAST_PREFIX, PRAYER_ID, buildHudModel } from './hudModel';
-import { makeCompanionRuntime } from './party';
+import { makeCompanionRuntime, rebuildCompanion } from './party';
 import { Playback } from './playback';
 import { floorTheme } from './runPlan';
 import { newSkill } from '../puzzles';
@@ -236,6 +238,7 @@ export class FloorSession {
       },
       areaCells: (actionId, point) => (this.combat?.combat ? this.combat.combat.areaCells(actionId, point) : []),
       finish: (o) => this.finish(o),
+      applyGear: (intent) => this.applyGear(intent),
       rebuildPlayer: () => {
         const prev = this.state.player;
         this.state.player = this.makePlayer(this.state.pc, prev.pos);
@@ -447,6 +450,12 @@ export class FloorSession {
           this.safe(this.openMenu());
         }
         break;
+      case 'openInventory':
+        if (this.canOpenInventory) {
+          this.deps.audio.play('uiClick');
+          this.safe(this.openInventory());
+        }
+        break;
       case 'shortRest':
         if (state.mode === 'explore') this.safe(this.explore.shortRest());
         break;
@@ -551,6 +560,108 @@ export class FloorSession {
     } finally {
       this.menuOpen = false;
     }
+  }
+
+  /** The bag opens only while exploring, with nothing playing out (no fight, walk, rest or lock). */
+  get canOpenInventory(): boolean {
+    return (
+      !this.disposed &&
+      this.entered &&
+      !this.state.finished &&
+      !this.menuOpen &&
+      this.state.mode === 'explore' &&
+      !this.combat.busy &&
+      !this.explore.walking &&
+      !this.explore.resting &&
+      !this.explore.puzzleOpen
+    );
+  }
+
+  /** The pack screen's model for the live hero (and companion). */
+  private liveGearModel(notice?: string): GearModel {
+    const companion = this.state.companion?.state;
+    const model = gearModel(this.currentCharacter(), companion);
+    model.canDrink = true;
+    if (this.state.companion) {
+      const rt = this.state.companion;
+      model.companion = { name: rt.creature.name, species: rt.def.name, dispersed: rt.dispersed, ...(rt.state.collar ? { collar: rt.state.collar } : {}) };
+    }
+    if (notice) model.notice = notice;
+    return model;
+  }
+
+  private async openInventory(): Promise<void> {
+    this.menuOpen = true;
+    try {
+      this.hints.clear('inventory');
+      await this.deps.ui.showInventory(this.liveGearModel(), (intent: GearIntent) => this.inventoryIntent(intent));
+    } finally {
+      this.menuOpen = false;
+      if (!this.disposed) this.pushHud();
+    }
+  }
+
+  /** One change from the bag: a potion is drunk, anything else is a gear change. The model comes back with a note on what happened. */
+  private inventoryIntent(intent: GearIntent): GearModel {
+    if (this.disposed || this.state.finished || this.state.mode !== 'explore') return this.liveGearModel();
+    if (intent.type === 'drink') {
+      const before = this.currentCharacter();
+      const held = before.inventory.find((s) => s.itemId === intent.itemId)?.quantity ?? 0;
+      const heal = getItem(intent.itemId)?.consumable?.effect === 'heal';
+      if (heal && before.hp >= before.maxHp) return this.liveGearModel('Already at full health.');
+      this.explore.useItem(`drink_${intent.itemId}`);
+      const after = this.currentCharacter();
+      const drunk = (after.inventory.find((s) => s.itemId === intent.itemId)?.quantity ?? 0) < held;
+      return this.liveGearModel(drunk ? undefined : 'You cannot use that now.');
+    }
+    let result: GearResult;
+    try {
+      result = this.applyGear(intent);
+    } catch (err) {
+      this.deps.audio.play('uiError');
+      return this.liveGearModel(err instanceof Error ? err.message : String(err));
+    }
+    if (result.refused) this.deps.audio.play('uiError');
+    else this.deps.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : 'uiConfirm');
+    return this.liveGearModel(result.notice);
+  }
+
+  /**
+   * A gear change on the live hero. The live character (hit points, resources, spent potions) goes through the same
+   * rules as the hub, the player creature is rebuilt from it, a collar rebuilds the companion creature, and the save is
+   * updated. The floor restarts from its entry state on a reload, so the save replays the same change on that state when
+   * it can (items found on this floor are not in it and are skipped).
+   */
+  applyGear(intent: PackIntent): GearResult {
+    const state = this.state;
+    const rt = state.companion;
+    const live = this.currentCharacter();
+    if (rt && !rt.dispersed) rt.state = syncCompanion(rt.state, rt.creature);
+    const result = applyGearIntent(live, rt?.state, intent);
+    if (result.refused) return result;
+    state.pc = result.pc;
+    this.ctx.rebuildPlayer();
+    if (rt && result.companion) {
+      rt.state = result.companion;
+      rebuildCompanion(state);
+    }
+    this.persistGear(intent);
+    this.pushHud();
+    return result;
+  }
+
+  /** Save a gear change: replay it on the floor's entry state (what a reload restores) and write the save. */
+  private persistGear(intent: PackIntent): void {
+    try {
+      const replay = applyGearIntent(this.entryCharacter, this.run.companion, intent);
+      if (!replay.refused) {
+        this.entryCharacter = replay.pc;
+        if (replay.companion) this.run.companion = replay.companion;
+      }
+    } catch {
+      // Not possible on the entry state (the item was found on this floor): the save keeps what it had.
+    }
+    writeSave(this.deps.storage, { ...this.run, pc: this.entryCharacter });
   }
 
   /** The hero's current character, in sync with the creature. */

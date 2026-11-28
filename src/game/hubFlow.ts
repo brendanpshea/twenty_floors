@@ -34,6 +34,7 @@ import {
   sanitizeCompanionName,
   shopStock,
 } from '../rules';
+import { applyGearIntent, itemDefs } from './gear';
 import { defaultCompanionId } from './party';
 import { defaultLevelChoices } from './quickBuild';
 import { floorTheme } from './runPlan';
@@ -83,14 +84,7 @@ export class HubFlow {
 
   model(): HubModel {
     const pc = this.pc;
-    const ids = new Set<string>(pc.inventory.map((s) => s.itemId));
-    for (const id of Object.values(pc.equipped)) if (id) ids.add(id);
-    if (this.companion?.collar) ids.add(this.companion.collar);
-    const items: Record<string, ItemDef> = {};
-    for (const id of ids) {
-      const item = getItem(id);
-      if (item) items[id] = item;
-    }
+    const items = itemDefs(pc, this.companion);
     const model: HubModel = {
       nextDepth: this.nextDepth,
       nextThemeName: THEMES[floorTheme(this.runSeed, this.nextDepth)].name,
@@ -146,35 +140,24 @@ export class HubFlow {
           this.audio.play('coins');
           break;
         case 'equip':
-          {
-            const check = canEquip(this.pc, intent.itemId);
-            if (!check.ok) {
-              this.audio.play('uiError');
-              this.notify(check.reason ?? 'You cannot equip that');
-              break;
-            }
-            this.pc = equipItem(this.pc, intent.itemId);
-            this.audio.play('uiConfirm');
-            if (check.reason) this.notify(check.reason);
-            else if (check.unequips) this.notify(`${getItem(check.unequips)?.name ?? check.unequips} is put away.`);
-          }
-          break;
         case 'unequip':
-          this.pc = removeWorn(this.pc, intent.itemId);
-          this.audio.play('uiConfirm');
-          break;
         case 'attune':
-          this.pc = attuneItem(this.pc, intent.itemId);
-          this.audio.play('uiConfirm');
-          break;
         case 'unattune':
-          this.pc = unattuneItem(this.pc, intent.itemId);
-          this.audio.play('uiConfirm');
-          break;
         case 'setQuickSlot':
-          this.pc = setQuickSlot(this.pc, intent.slot, intent.itemId);
-          this.audio.play('uiClick');
+        case 'equipCollar':
+        case 'removeCollar': {
+          const done = applyGearIntent(this.pc, this.companion, intent);
+          if (done.refused) {
+            this.audio.play('uiError');
+            this.notify(done.notice ?? 'You cannot do that');
+            break;
+          }
+          this.pc = done.pc;
+          this.companion = done.companion;
+          this.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : 'uiConfirm');
+          if (done.notice) this.notify(done.notice);
           break;
+        }
         case 'chooseCompanion': {
           const def = getCompanion(intent.id);
           if (!def) throw new Error(`Unknown companion: ${intent.id}`);
@@ -199,22 +182,6 @@ export class HubFlow {
           if (name) next.name = name;
           else delete next.name;
           this.companion = next;
-          break;
-        }
-        case 'equipCollar': {
-          if (!this.companion) throw new Error('You have no companion to wear a collar');
-          const done = equipCollar(this.pc, this.companion, intent.itemId);
-          this.pc = done.pc;
-          this.companion = done.companion;
-          this.audio.play('uiConfirm');
-          break;
-        }
-        case 'removeCollar': {
-          if (!this.companion?.collar) break;
-          const done = removeCollar(this.pc, this.companion);
-          this.pc = done.pc;
-          this.companion = done.companion;
-          this.audio.play('uiConfirm');
           break;
         }
         case 'descend':

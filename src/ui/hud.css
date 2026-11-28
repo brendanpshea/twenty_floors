@@ -31,6 +31,7 @@
 .tf-hud .tf-hd,
 .tf-hud .tf-sites,
 .tf-hud .tf-menu,
+.tf-hud .tf-bag,
 .tf-hud .tf-floor,
 .tf-hud .tf-init,
 .tf-hud .tf-target,
@@ -1679,4 +1680,14 @@
 .tf-comp-collar {
   font-size: 0.78em;
   color: var(--tf-dim);
+}
+
+.tf-bag.is-disabled,
+.tf-bag[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tf-bag.is-disabled:hover {
+  color: var(--tf-gold);
+  border-color: var(--tf-line);
 }
