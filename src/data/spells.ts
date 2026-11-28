@@ -18,7 +18,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'An acid bubble bursts in a 5-foot-radius sphere at a point within 60 ft. Each creature in it makes a Dexterity save or takes 1d6 acid damage. The dice grow to 2d6, 3d6 and 4d6 at levels 5, 11 and 17.',
+      '5-foot-radius burst at a point within 60 ft. Dexterity save or 1d6 acid damage. Grows to 2d6, 3d6 and 4d6 at levels 5, 11 and 17.',
     icon: 'spell',
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 1 } },
     resolution: 'save',
@@ -35,7 +35,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 120 ft deals 1d10 necrotic damage, and the target cannot regain hit points until the start of your next turn. The dice grow to 2d10, 3d10 and 4d10 at levels 5, 11 and 17.',
+      "Ranged spell attack, 120 ft, 1d10 necrotic. Target can't regain hit points until your next turn. Grows to 2d10, 3d10 and 4d10 at levels 5, 11 and 17.",
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 24 },
     resolution: 'attack',
@@ -52,7 +52,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 120 ft for 1d10 fire damage. A flammable object it hits catches fire. The dice grow to 2d10, 3d10 and 4d10 at levels 5, 11 and 17.',
+      'Ranged spell attack, 120 ft, 1d10 fire. Ignites flammable objects. Grows to 2d10, 3d10 and 4d10 at levels 5, 11 and 17.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 24 },
     resolution: 'attack',
@@ -68,7 +68,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 30 ft for 1d12 poison damage. The dice grow to 2d12, 3d12 and 4d12 at levels 5, 11 and 17.',
+      'Ranged spell attack, 30 ft, 1d12 poison. Grows to 2d12, 3d12 and 4d12 at levels 5, 11 and 17.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 6 },
     resolution: 'attack',
@@ -84,7 +84,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 60 ft for 1d8 cold damage. The target\'s speed drops by 10 ft until the start of your next turn. The dice grow to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
+      "Ranged spell attack, 60 ft, 1d8 cold. Target's speed drops 10 ft until your next turn. Grows to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.",
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'attack',
@@ -101,7 +101,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A melee spell attack at touch range deals 1d8 lightning damage, and the target cannot make opportunity attacks until the start of its next turn. The dice grow to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
+      "Melee spell attack, 1d8 lightning. Target can't make opportunity attacks until its next turn. Grows to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.",
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1 },
     resolution: 'attack',
@@ -118,7 +118,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Make one attack with the weapon you hold, using your spellcasting ability for the attack and damage rolls. The attack deals extra radiant damage: 1d6 at level 5, 2d6 at level 11 and 3d6 at level 17.',
+      'Attack with your held weapon using your spellcasting ability. Extra radiant damage: 1d6 at level 5, 2d6 at level 11, 3d6 at level 17.',
     icon: 'spell',
     // Range is the wielded weapon's own reach or range; melee reach is used here.
     targeting: { kind: 'creature', melee: true, range: 1 },
@@ -134,7 +134,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Radiance falls on a creature within 60 ft. It makes a Dexterity save or takes 1d8 radiant damage, and cover does not help it against this save. The dice grow to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
+      "Dexterity save, 60 ft, or 1d8 radiant. Cover doesn't help. Grows to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.",
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'save',
@@ -153,7 +153,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Touch a willing creature and choose a damage type. For up to a minute, it takes 1d4 less damage of that type, but no more than once per turn.',
+      'Touch a willing creature and choose a damage type. For a minute it takes 1d4 less of that type, once per turn.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'buff',
@@ -169,7 +169,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 100,
     description:
-      'A harmless flame lasts 10 minutes in your hand. While it lasts, you can hurl it at a creature within 60 ft as an action for a ranged spell attack, dealing 1d8 fire damage. The dice grow to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
+      'A flame lasts 10 minutes in your hand. Hurl it as an action: ranged spell attack, 60 ft, 1d8 fire. Grows to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'attack',
@@ -187,7 +187,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 10,
     description:
-      'A club or quarterstaff you hold uses your spellcasting ability for its attack and damage rolls for a minute, and its damage die becomes a d8. The die grows to d10, d12 and 2d6 at levels 5, 11 and 17.',
+      'For a minute, a club or quarterstaff uses your spellcasting ability and its damage die becomes d8. Grows to d10, d12 and 2d6 at levels 5, 11 and 17.',
     icon: 'spell',
     targeting: { kind: 'self' },
     resolution: 'buff',
@@ -202,7 +202,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 60 ft for 1d8 radiant damage. Until the end of your next turn the target sheds dim light and cannot benefit from being invisible. The dice grow to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.',
+      "Ranged spell attack, 60 ft, 1d8 radiant. Target sheds dim light and can't benefit from invisibility until your next turn ends. Grows to 2d8, 3d8 and 4d8 at levels 5, 11 and 17.",
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'attack',
@@ -223,7 +223,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Three darts of force, each dealing 1d4+1 damage, that never miss. They can strike one target or split among several creatures within 120 ft. Each slot above 1st adds one dart.',
+      'Three darts of force, 1d4+1 each, that never miss. Split them among targets within 120 ft. Each slot above 1st adds one dart.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 24 },
     resolution: 'auto',
@@ -239,7 +239,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A 15-foot cone of fire leaves from you. Each creature in it makes a Dexterity save, taking 3d6 fire damage on a failure and half that on a success.',
+      '15-foot cone. Dexterity save: 3d6 fire, or half on a success.',
     icon: 'spell',
     // 15-foot cone from the caster: origin is self, length 3 cells.
     targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -257,7 +257,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 1,
     description:
-      'Cast as a reaction when you are hit or targeted by Magic Missile. Until the start of your next turn you gain +5 AC, including against that attack, and Magic Missile does no damage to you.',
+      'Reaction when hit or targeted by Magic Missile: +5 AC until your next turn, and Magic Missile does no damage to you.',
     icon: 'spell',
     targeting: { kind: 'self' },
     resolution: 'buff',
@@ -272,7 +272,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A wave of thunder spreads 15 feet from you. Each creature in it makes a Constitution save, taking 2d8 thunder damage and being pushed 10 ft on a failure, or half damage on a success.',
+      '15-foot wave. Constitution save: 2d8 thunder and pushed 10 ft, or half damage and no push.',
     icon: 'spell',
     // 15-foot cube from the caster, approximated as a 15-foot cone (length 3 cells).
     targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -291,7 +291,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Creatures in a 5-foot-radius sphere within 60 ft become Incapacitated until the end of their next turn. A second Wisdom save then decides whether they fall Unconscious for up to a minute.',
+      'Creatures in a 5-foot-radius sphere within 60 ft are Incapacitated until the end of their next turn. A second Wisdom save decides whether they fall Unconscious for up to a minute.',
     icon: 'spell',
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 1 } },
     resolution: 'save',
@@ -308,7 +308,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Gain 2d4+4 temporary hit points that absorb damage before your normal hit points. Each slot above 1st adds 5 more.',
+      'Gain 2d4+4 temporary hit points. Each slot above 1st adds 5.',
     icon: 'spell',
     targeting: { kind: 'self' },
     resolution: 'buff',
@@ -323,7 +323,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 90 ft. You choose acid, cold, fire, lightning, poison or thunder as the orb\'s type when casting, and a hit deals 3d8 damage of that type. Each slot above 1st adds 1d8.',
+      'Ranged spell attack, 90 ft, 3d8 damage of a type you choose: acid, cold, fire, lightning, poison or thunder. Each slot above 1st adds 1d8.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 18 },
     resolution: 'attack',
@@ -340,7 +340,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 60 ft for 1d10 piercing damage. The shard then bursts, and the target and each creature within 5 ft of it make a Dexterity save or take 2d6 cold damage. Each slot above 1st adds 1d6 to the cold damage.',
+      'Ranged spell attack, 60 ft, 1d10 piercing. The shard bursts: the target and creatures within 5 ft make a Dexterity save or take 2d6 cold. Each slot above 1st adds 1d6 cold.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'attack',
@@ -356,7 +356,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A ranged spell attack out to 60 ft for 2d8 poison damage. A hit also poisons the target until the end of your next turn. Each slot above 1st adds 1d8.',
+      'Ranged spell attack, 60 ft, 2d8 poison. A hit also poisons the target until your next turn ends. Each slot above 1st adds 1d8.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'attack',
@@ -373,7 +373,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 4800,
     description:
-      'Touch a willing creature that wears no armor. For 8 hours its base AC becomes 13 plus its Dexterity modifier. The spell ends early if it puts on armor.',
+      'Touch an unarmored willing creature. For 8 hours its base AC is 13 plus Dexterity modifier. Ends if it puts on armor.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'buff',
@@ -388,7 +388,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Touch a creature to restore 2d8 plus your spellcasting ability modifier hit points. Each slot above 1st adds 2d8.',
+      'Touch: restore 2d8 plus spellcasting modifier hit points. Each slot above 1st adds 2d8.',
     icon: 'heal',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'heal',
@@ -404,7 +404,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'bonus',
     concentration: false,
     description:
-      'As a bonus action, restore 2d4 plus your spellcasting ability modifier hit points to a creature within 60 ft. Each slot above 1st adds 2d4.',
+      'Bonus action: a creature within 60 ft regains 2d4 plus spellcasting modifier hit points. Each slot above 1st adds 2d4.',
     icon: 'heal',
     targeting: { kind: 'creature', melee: false, range: 12, friendly: true },
     resolution: 'heal',
@@ -421,7 +421,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Up to three creatures within 30 ft add 1d4 to their attack rolls and saving throws for up to a minute while you concentrate.',
+      'Up to three creatures within 30 ft add 1d4 to attack rolls and saving throws. Concentration, 1 minute.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
     resolution: 'buff',
@@ -437,7 +437,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 1,
     description:
-      'A ranged spell attack out to 120 ft for 4d6 radiant damage. The next attack roll against the target before the end of your next turn has advantage. Each slot above 1st adds 1d6.',
+      'Ranged spell attack, 120 ft, 4d6 radiant. The next attack against the target before your next turn ends has advantage. Each slot above 1st adds 1d6.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 24 },
     resolution: 'attack',
@@ -454,7 +454,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 100,
     description:
-      'As a bonus action, a creature within 60 ft gains +2 AC for up to 10 minutes while you concentrate.',
+      'Bonus action: a creature within 60 ft gains +2 AC. Concentration, 10 minutes.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12, friendly: true },
     resolution: 'buff',
@@ -469,7 +469,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Touch a creature, which makes a Constitution save. It takes 2d10 necrotic damage on a failure, or half on a success. Each slot above 1st adds 1d10.',
+      'Touch: Constitution save or 2d10 necrotic, half on a success. Each slot above 1st adds 1d10.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1 },
     resolution: 'save',
@@ -486,7 +486,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Up to three creatures within 30 ft make a Charisma save. A creature that fails subtracts 1d4 from its attack rolls and saving throws for up to a minute while you concentrate.',
+      'Up to three creatures within 30 ft make a Charisma save. Failures subtract 1d4 from attack rolls and saving throws. Concentration, 1 minute.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 6 },
     resolution: 'save',
@@ -502,7 +502,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Speak a one-word command to a creature within 60 ft. On a failed Wisdom save it obeys on its next turn: approach, drop what it holds, flee, grovel (fall prone) or halt.',
+      'One-word command to a creature within 60 ft. On a failed Wisdom save it obeys next turn: approach, drop, flee, grovel (fall prone) or halt.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'save',
@@ -519,7 +519,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Grasping plants fill a 20-foot square within 90 ft, which becomes difficult terrain. Creatures there make a Strength save or are Restrained for up to a minute, and can free themselves with a Strength (Athletics) check.',
+      '20-foot square within 90 ft becomes difficult terrain. Strength save or Restrained for up to a minute; Strength (Athletics) check to break free.',
     icon: 'spell',
     // 20-foot square, approximated as a sphere of radius 2 cells.
     targeting: { kind: 'point', range: 18, area: { shape: 'sphere', size: 2 } },
@@ -538,7 +538,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Creatures in a 20-foot cube within 60 ft make a Dexterity save. Those that fail are outlined in light and lose invisibility, and attack rolls against them have advantage for up to a minute while you concentrate.',
+      '20-foot cube within 60 ft. Dexterity save or outlined in light, losing invisibility; attacks against them have advantage. Concentration, 1 minute.',
     icon: 'spell',
     // 20-foot cube, approximated as a sphere of radius 2 cells.
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
@@ -576,7 +576,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'bonus',
     concentration: false,
     description:
-      'As a bonus action, touch a creature to end one of its Blinded, Deafened, Paralyzed or Poisoned conditions.',
+      'Bonus action, touch: end one Blinded, Deafened, Paralyzed or Poisoned condition.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'auto',
@@ -593,7 +593,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Takes ten minutes to pray. Up to five creatures who stay within 30 ft for the whole prayer each regain 2d8 hit points and gain the benefit of a short rest.',
+      'Ten minutes to pray. Up to five creatures within 30 ft regain 2d8 hit points and gain a short rest.',
     icon: 'heal',
     // Centred on you with a 30-ft radius, approximating "within 30 ft".
     targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 6 } },
@@ -611,7 +611,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A floating spectral weapon appears within 60 ft and strikes at once for 1d8 force damage plus your spellcasting modifier. On later turns, a bonus action moves it 20 ft to strike again.',
+      'A spectral weapon within 60 ft strikes for 1d8 force plus spellcasting modifier. Later turns: bonus action to move it 20 ft and strike again.',
     icon: 'spell',
     // Melee spell attack from a force placed within 60 ft; range is that placement range.
     targeting: { kind: 'creature', melee: false, range: 12 },
@@ -646,7 +646,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Three fiery rays, each a ranged spell attack out to 120 ft, deal 2d6 fire damage on a hit. They can all hit one target or be split among several.',
+      'Three rays, each a ranged spell attack out to 120 ft, 2d6 fire on a hit. Split them among targets.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 24 },
     resolution: 'attack',
@@ -662,7 +662,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A thunderous burst in a 10-foot-radius sphere within 60 ft. Each creature in it makes a Constitution save, taking 3d8 thunder damage on a failure or half on a success.',
+      '10-foot-radius sphere within 60 ft. Constitution save: 3d8 thunder, or half on a success.',
     icon: 'spell',
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
     resolution: 'save',
@@ -694,7 +694,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 10,
     description:
-      'Three illusory duplicates of you appear for a minute. An attack on you may strike a duplicate instead, on a d6 roll of 3 or more for each one left, and destroy it.',
+      'Three illusory duplicates for a minute. An attack on you may hit a duplicate instead (d6 of 3+ per duplicate left) and destroy it.',
     icon: 'spell',
     targeting: { kind: 'self' },
     resolution: 'buff',
@@ -710,7 +710,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 600,
     description:
-      'Sticky webbing fills a 20-foot cube within 60 ft for up to an hour. A creature that enters or starts its turn in it makes a Dexterity save or is Restrained until it breaks free.',
+      '20-foot cube within 60 ft of webbing for up to an hour. Dexterity save or Restrained until it breaks free.',
     icon: 'spell',
     // 20-foot cube, approximated as a sphere of radius 2 cells.
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
@@ -729,7 +729,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Your body blurs for up to a minute, so attackers have Disadvantage on attack rolls against you. Creatures with Blindsight or Truesight are not fooled.',
+      'Attackers have disadvantage against you for up to a minute. Blindsight and Truesight see through it.',
     icon: 'spell',
     targeting: { kind: 'self' },
     resolution: 'buff',
@@ -748,7 +748,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'bonus',
     concentration: false,
     description:
-      'As a bonus action, up to six creatures you can see within 60 ft each regain 2d4 plus your spellcasting modifier hit points.',
+      'Bonus action: up to six creatures within 60 ft regain 2d4 plus spellcasting modifier hit points.',
     icon: 'heal',
     // Centred on you with a 60-ft radius; the six-target limit is not expressed.
     targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 12 } },
@@ -766,7 +766,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Any number of creatures within 30 ft gain Advantage on Wisdom saves and death saves for up to a minute, and take the largest possible amount from any healing.',
+      'Any number of creatures within 30 ft have advantage on Wisdom saves and death saves for up to a minute, and take the maximum from any healing.',
     icon: 'spell',
     // Single target in the fields; the beaconOfHope effect applies it to every chosen creature.
     targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
@@ -782,7 +782,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Touch a creature that died within the last minute to return it to life with 1 hit point. The spell consumes a diamond worth 300 gp or more.',
+      'Touch a creature dead less than a minute to return it with 1 hit point. Consumes a diamond worth 300 gp or more.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'auto',
@@ -798,7 +798,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 100,
     description:
-      'Protective spirits surround you in a 15-foot radius for up to 10 minutes. Enemies that enter or end their turn there make a Wisdom save, taking 3d8 radiant damage on a failure or half on a success, and their speed is halved.',
+      '15-foot radius for up to 10 minutes. Enemies that enter or end their turn there make a Wisdom save: 3d8 radiant, or half on a success, and their speed is halved.',
     icon: 'spell',
     // 15-foot emanation, approximated as a sphere of radius 3 cells.
     targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 3 } },
@@ -816,7 +816,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A bright streak bursts into fire at a point within 150 ft, filling a 20-foot-radius sphere. Each creature in it makes a Dexterity save, taking 8d6 fire damage on a failure or half on a success.',
+      '20-foot-radius sphere within 150 ft. Dexterity save: 8d6 fire, or half on a success.',
     icon: 'spell',
     targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
     resolution: 'save',
@@ -832,7 +832,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A 100-foot-long, 5-foot-wide line of lightning blasts out from you. Each creature in it makes a Dexterity save, taking 8d6 lightning damage on a failure or half on a success.',
+      '100-foot line, 5 feet wide. Dexterity save: 8d6 lightning, or half on a success.',
     icon: 'spell',
     // The line is aimed by the point; origin is self.
     targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 20 } },
@@ -850,7 +850,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A willing ally within 30 ft moves at double speed, gains +2 AC and an extra action each turn for up to a minute. When it ends, the ally is left lethargic for a turn.',
+      'A willing ally within 30 ft gets double speed, +2 AC and an extra action each turn for up to a minute, then is lethargic for a turn.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
     resolution: 'buff',
@@ -866,7 +866,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'Up to six creatures in a 40-foot cube within 120 ft make a Wisdom save or are slowed for up to a minute: half speed, -2 to AC and Dexterity saves, and no reactions. Each repeats the save at the end of its turns.',
+      'Up to six creatures in a 40-foot cube within 120 ft. Wisdom save or slowed for up to a minute: half speed, -2 to AC and Dexterity saves, no reactions.',
     icon: 'spell',
     // 40-foot cube, approximated as a sphere of radius 4 cells.
     targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 4 } },
@@ -884,7 +884,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A dazzling pattern in a 30-foot cube within 120 ft. Each creature in it that can see it makes a Wisdom save or is charmed, Incapacitated and at 0 speed for up to a minute, until it takes damage.',
+      '30-foot cube within 120 ft. Wisdom save or charmed, Incapacitated and 0 speed for up to a minute, until it takes damage.',
     icon: 'spell',
     // 30-foot cube, approximated as a sphere of radius 3 cells.
     targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 3 } },
@@ -908,7 +908,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 4800,
     description:
-      'Touch a creature for 8 hours. The first time it would drop to 0 hit points, it drops to 1 instead and the ward ends.',
+      'Touch for 8 hours. The first time it would drop to 0 hit points, it drops to 1 instead and the ward ends.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
     resolution: 'buff',
@@ -924,7 +924,7 @@ export const SPELLS: SpellDef[] = [
     concentration: false,
     durationRounds: 4800,
     description:
-      'A spectral guardian hovers within 30 ft for 8 hours. An enemy that enters or starts its turn within 10 ft of it makes a Dexterity save, taking 20 radiant damage on a failure or half on a success, until the guardian has dealt 60 damage in total.',
+      'A guardian hovers within 30 ft for 8 hours. Enemies that enter or start a turn within 10 ft make a Dexterity save: 20 radiant, or half on a success, until it has dealt 60 damage.',
     icon: 'spell',
     // The 10-ft trigger zone around the guardian, centred on the point it is placed at.
     targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 2 } },
@@ -960,7 +960,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'Hail falls in a 20-foot-radius column within 300 ft. Each creature in it makes a Dexterity save, taking 2d10 bludgeoning and 4d6 cold damage on a failure or half on a success. The ground stays difficult terrain until the end of your next turn.',
+      '20-foot-radius column within 300 ft. Dexterity save: 2d10 bludgeoning and 4d6 cold, or half on a success. Ground is difficult terrain until your next turn ends.',
     icon: 'spell',
     // 20-foot-radius, 40-foot-high cylinder, approximated as a sphere of radius 4 cells.
     targeting: { kind: 'point', range: 60, area: { shape: 'sphere', size: 4 } },
@@ -982,7 +982,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A 60-foot wall of fire springs up within 120 ft for up to a minute. Creatures in its area make a Dexterity save, taking 5d8 fire damage on a failure or half on a success, and its hot side burns anything that comes near.',
+      '60-foot wall within 120 ft for up to a minute. Dexterity save: 5d8 fire, or half on a success. Its hot side burns anything near.',
     icon: 'spell',
     // 60-foot wall, approximated as a line of 12 cells through the point.
     targeting: { kind: 'point', range: 24, area: { shape: 'line', size: 12 } },
@@ -1004,7 +1004,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A wave of healing bursts from a point within 60 ft, filling a 30-foot-radius sphere. Up to six creatures in it each regain 5d8 plus your spellcasting modifier hit points.',
+      '30-foot-radius sphere within 60 ft. Up to six creatures regain 5d8 plus spellcasting modifier hit points.',
     icon: 'heal',
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 6 } },
     resolution: 'heal',
@@ -1020,7 +1020,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A column of fire roars down within 60 ft, filling a 10-foot-radius area. Each creature in it makes a Dexterity save, taking 5d6 fire and 5d6 radiant damage on a failure or half on a success.',
+      '10-foot-radius column within 60 ft. Dexterity save: 5d6 fire and 5d6 radiant, or half on a success.',
     icon: 'spell',
     // 10-foot-radius, 40-foot-high cylinder, approximated as a sphere of radius 2 cells.
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
@@ -1040,7 +1040,7 @@ export const SPELLS: SpellDef[] = [
     castingTime: 'action',
     concentration: false,
     description:
-      'A blast of freezing air fans out in a 60-foot cone from you. Each creature in it makes a Constitution save, taking 8d8 cold damage on a failure or half on a success.',
+      '60-foot cone. Constitution save: 8d8 cold, or half on a success.',
     icon: 'spell',
     targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
     resolution: 'save',
@@ -1057,7 +1057,7 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A creature within 90 ft makes a Wisdom save or is Paralyzed for up to a minute, repeating the save at the end of each of its turns.',
+      'A creature within 90 ft makes a Wisdom save or is Paralyzed for up to a minute, repeating the save each turn.',
     icon: 'spell',
     targeting: { kind: 'creature', melee: false, range: 18 },
     resolution: 'save',

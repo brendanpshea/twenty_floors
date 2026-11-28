@@ -54,12 +54,12 @@ const FIGHTING_STYLES: ChoiceOption[] = [
   {
     id: 'greatWeaponFighting',
     name: 'Great Weapon Fighting',
-    description: 'Treat a 1 or 2 on a damage die as a 3 when wielding a melee weapon with two hands.',
+    description: 'Treat a 1 or 2 on a damage die as a 3 with a two-handed melee weapon.',
   },
   {
     id: 'twoWeaponFighting',
     name: 'Two-Weapon Fighting',
-    description: 'When you make the extra Light-weapon attack with your off hand, you add your ability modifier to its damage.',
+    description: 'Add your ability modifier to off-hand Light weapon damage.',
   },
 ];
 
@@ -68,12 +68,12 @@ const ABILITY_ORDER: Ability[] = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 
 /** Every Ability Score Improvement option: +2 to one score or +1 to two (ids "str+2" and "str+1,dex+1"). */
 export function asiOptions(): ChoiceOption[] {
-  const out: ChoiceOption[] = ABILITY_ORDER.map((a) => ({ id: `${a}+2`, name: `+2 ${ABILITY_NAMES[a]}`, description: `Raise ${ABILITY_NAMES[a]} by 2 (maximum 20).` }));
+  const out: ChoiceOption[] = ABILITY_ORDER.map((a) => ({ id: `${a}+2`, name: `+2 ${ABILITY_NAMES[a]}`, description: `${ABILITY_NAMES[a]} +2 (max 20).` }));
   for (let i = 0; i < ABILITY_ORDER.length; i++) {
     for (let j = i + 1; j < ABILITY_ORDER.length; j++) {
       const a = ABILITY_ORDER[i] as Ability;
       const b = ABILITY_ORDER[j] as Ability;
-      out.push({ id: `${a}+1,${b}+1`, name: `+1 ${ABILITY_NAMES[a]}, +1 ${ABILITY_NAMES[b]}`, description: `Raise ${ABILITY_NAMES[a]} and ${ABILITY_NAMES[b]} by 1 each (maximum 20).` });
+      out.push({ id: `${a}+1,${b}+1`, name: `+1 ${ABILITY_NAMES[a]}, +1 ${ABILITY_NAMES[b]}`, description: `${ABILITY_NAMES[a]} and ${ABILITY_NAMES[b]} +1 each (max 20).` });
     }
   }
   return out;
@@ -104,12 +104,12 @@ function fighterLevelChoices(): Record<number, ChoiceSlot[]> {
         {
           id: 'combatProwess',
           name: 'Boon of Combat Prowess',
-          description: 'Peerless Aim: once per turn, when you miss with an attack roll, you hit instead. Also +1 to your best of Strength or Dexterity (maximum 30).',
+          description: 'Peerless Aim: once per turn, a missed attack hits instead. Also +1 to Strength or Dexterity, whichever is higher (max 30).',
         },
         {
           id: 'improvement',
           name: 'Ability Score Improvement',
-          description: 'The SRD allows another feat instead: raise your best of Strength or Dexterity by 2 (maximum 20).',
+          description: 'Raise Strength or Dexterity, whichever is higher, by 2 (max 20).',
         },
       ],
     },
@@ -119,15 +119,15 @@ function fighterLevelChoices(): Record<number, ChoiceSlot[]> {
 
 /** Summaries where this game differs from the SRD wording in src/data/fighter.ts (automation, missing rules). */
 const SUMMARY_OVERRIDES: Record<string, string> = {
-  'Ability Score Improvement': 'Raise one ability score by 2 or two scores by 1 (maximum 20). Other feats are not offered in this game.',
-  'Weapon Mastery': 'You know the masteries of three weapon kinds at level 1 (more at 4, 10 and 16): Slow, Vex, Sap, Topple, Push, Graze, Nick and Cleave are all implemented.',
+  'Ability Score Improvement': 'Raise one ability score by 2 or two by 1 (max 20).',
+  'Weapon Mastery': 'Use the mastery property of three weapon kinds (more at levels 4, 10 and 16).',
   Indomitable:
-    'When you fail a saving throw you can reroll it with a bonus equal to your fighter level. HOUSE RULE: used automatically on a failed save against an effect that would take your turn away or deal heavy damage. Uses return on a long rest.',
-  'Tactical Master': 'Your mastered weapons can use Push, Sap or Slow in place of their own property. Chosen automatically: a Graze weapon uses Sap instead.',
-  'Champion: Remarkable Athlete': 'You have advantage on initiative rolls, and after a critical hit you can move half your speed without provoking attacks.',
-  'Champion: Heroic Warrior': 'In combat, you gain Heroic Inspiration at the start of any turn you begin without it.',
-  'Champion: Survivor': 'At the start of each of your turns you regain 5 + your Constitution modifier hit points while bloodied and still standing (death saves are replaced by Last Stand).',
-  'Epic Boon': 'You gain Boon of Combat Prowess (or an Ability Score Improvement instead).',
+    'Reroll a failed save with a bonus equal to your fighter level. Used automatically against effects that cost your turn or deal heavy damage. Returns on a long rest.',
+  'Tactical Master': 'Mastered weapons can use Push, Sap or Slow instead of their own property. Chosen automatically; Graze weapons use Sap.',
+  'Champion: Remarkable Athlete': 'Advantage on initiative. After a critical hit, move half your speed without provoking attacks.',
+  'Champion: Heroic Warrior': 'Gain Heroic Inspiration at the start of any combat turn you lack it.',
+  'Champion: Survivor': 'While bloodied and standing, regain 5 + Constitution modifier hit points at the start of each turn.',
+  'Epic Boon': 'Boon of Combat Prowess, or an Ability Score Improvement.',
 };
 
 /** Features by level straight from the data table, minus Tactical Mind (it needs ability checks, which this game does not have). */
@@ -143,7 +143,7 @@ function fighterFeatures(): ClassFeature[] {
 }
 
 /** General hero rule shown with every class. */
-export const LAST_STAND_SUMMARY = 'Last Stand (house rule): once per floor, damage that would drop you to 0 HP leaves you at 1 HP instead. It does not return on a short rest.';
+export const LAST_STAND_SUMMARY = 'Last Stand: once per floor, damage that would drop you to 0 HP leaves you at 1 instead.';
 
 const SECOND_WIND = 'secondWind';
 const ACTION_SURGE = 'actionSurge';
@@ -178,7 +178,7 @@ const KITS: StartingKit[] = [
   {
     id: 'c',
     name: 'Archer',
-    description: 'Scale mail, a longbow, and a shortsword and scimitar to fight with when enemies close in.',
+    description: 'Scale mail, longbow, shortsword and scimitar.',
     items: [
       { itemId: 'scale_mail', quantity: 1 },
       { itemId: 'longbow', quantity: 1 },
@@ -193,7 +193,7 @@ const KITS: StartingKit[] = [
 export const FIGHTER: ClassDef = {
   id: 'fighter',
   name: 'Fighter',
-  description: 'A master of weapons and armor, tough enough to stand alone in the dark.',
+  description: 'A master of weapons and armor.',
   hitDie: 10,
   primaryAbilities: ['str', 'dex'],
   saves: ['str', 'con'],
@@ -206,7 +206,7 @@ export const FIGHTER: ClassDef = {
     {
       id: 'defender',
       name: 'Defender',
-      description: 'Sword and shield in chain mail: the sturdiest start, with javelins for the approach.',
+      description: 'Chain mail, longsword and shield. The sturdiest start.',
       abilities: { str: 15, con: 14, dex: 13, cha: 12, wis: 10, int: 8 },
       choices: { fightingStyle: 'defense', startingKit: 'a' },
       abilityPriority: ['str', 'con', 'dex'],
@@ -214,7 +214,7 @@ export const FIGHTER: ClassDef = {
     {
       id: 'great_weapon',
       name: 'Great Weapon',
-      description: 'A greatsword in chain mail: hit hard, with Great Weapon Fighting smoothing the dice.',
+      description: 'Chain mail and greatsword. Hits hard.',
       abilities: { str: 15, con: 14, dex: 13, cha: 12, wis: 10, int: 8 },
       choices: { fightingStyle: 'greatWeaponFighting', startingKit: 'b' },
       abilityPriority: ['str', 'con', 'dex'],
@@ -222,7 +222,7 @@ export const FIGHTER: ClassDef = {
     {
       id: 'archer',
       name: 'Archer',
-      description: 'Dexterity first: shoot with a longbow while foes approach, then fight with a shortsword and scimitar.',
+      description: 'Dexterity build. Shoot first, then fight close.',
       abilities: { dex: 15, con: 14, str: 13, cha: 12, wis: 10, int: 8 },
       choices: { fightingStyle: 'archery', startingKit: 'c' },
       abilityPriority: ['dex', 'con', 'str'],

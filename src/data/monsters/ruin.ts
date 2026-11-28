@@ -34,7 +34,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'vine_lash',
         name: 'Vine Lash',
-        description: 'A whip of living vine cracks out from the dryad\'s hand and lashes a foe at a distance.',
+        description: 'A living vine whip that lashes a foe at a distance.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -44,7 +44,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'thorn_burst',
         name: 'Thorn Burst',
-        description: 'A spray of hard thorns is flicked from her palm across a long stretch of ground.',
+        description: 'A spray of hard thorns across a long stretch of ground.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -54,7 +54,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'charm_monster',
         name: 'Charm Monster',
-        description: 'A sweet, coaxing word makes the target see the dryad as a dear friend and lower its guard.',
+        description: 'A coaxing word makes the target see the dryad as a friend.',
         icon: 'spell',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -64,7 +64,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'entangle',
         name: 'Entangle',
-        description: 'Grasping plants burst from the ground in a 20-foot square within 90 feet and bind whoever stands in it.',
+        description: 'Plants burst from the ground in a 20-foot square within 90 feet and bind whoever stands there.',
         icon: 'spell',
         cost: 'action',
         // 20-foot square, approximated as a sphere of radius 2 cells (as in src/data/spells.ts).
@@ -77,7 +77,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'mage_green', scale: 0.95 },
     themes: ['ruin', 'forest'],
     role: 'standard',
-    description: 'A spirit of the old trees whose bark-green skin blends into the ivy, and who lures trespassers to her side with a smile.',
+    description: 'A bark-skinned tree spirit who smiles you closer.',
   },
   // Simplified: nothing beyond a plain Slam; its Fire vulnerability and Bludgeoning and Piercing resistances are
   // kept as printed (the SRD does not say "nonmagical" for this one).
@@ -105,7 +105,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A thick, knotted bough swings down like a club.',
+        description: 'A knotted bough swung like a club.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -116,7 +116,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'mushking_moss', scale: 1.8 },
     themes: ['ruin', 'forest'],
     role: 'elite',
-    description: 'An ancient tree woken from its long sleep, which tears its roots from the broken flagstones to drive off anything that disturbs the ruin.',
+    description: 'An ancient tree that tears up its roots.',
   },
   // Simplified: drops Fly 80 ft. (walks at its listed 30 ft.). Rend applies Grappled with a Strength save-ends at
   // the escape DC 14; the "Medium or smaller" size limit is not modelled.
@@ -146,7 +146,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The griffon slashes at its prey with both front claws.',
+        description: 'Slashes with both front claws.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -155,7 +155,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Hooked talons that dig in and hold a smaller victim fast.',
+        description: 'Hooked talons that hold a smaller victim fast.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -167,7 +167,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xf0c868, scale: 1.45 },
     themes: ['ruin', 'peaks'],
     role: 'elite',
-    description: 'A lion-bodied hunter with an eagle\'s head and talons, nesting on the highest broken wall of the ruin.',
+    description: "A lion-bodied hunter with an eagle's head.",
   },
   // Simplified: drops Climb 40 ft.; walks at 40 ft.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a bear-bodied, owl-headed Quaternius-style quadruped (none available, the roster doc drops the
@@ -216,7 +216,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xc08a5a, scale: 1.7 },
     themes: ['ruin', 'forest'],
     role: 'elite',
-    description: 'A shaggy brute of fur and feathers that bellows out of the undergrowth and mauls whatever strays too close to its den.',
+    description: 'A shaggy brute of fur and feathers.',
   },
   // Simplified: drops Fly 80 ft. (walks at its listed 30 ft.). Sting applies Poisoned until the start of its next
   // turn (rounds: 1). Multiattack is Bite then Sting; its reach is the Sting's 10 ft. (2 cells).
@@ -244,7 +244,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The wyvern snaps with its jaws and stabs with its tail in one round.',
+        description: 'Snaps with its jaws and stabs with its tail.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -263,7 +263,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'sting',
         name: 'Sting',
-        description: 'A whipping tail barb that pumps burning venom into the wound.',
+        description: 'A whipping tail barb that pumps in burning venom.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -278,7 +278,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'wyvern', scale: 1.55 },
     themes: ['ruin', 'lair', 'peaks', 'hold'],
     role: 'elite',
-    description: 'A two-legged, bat-winged cousin of true dragons that perches on crumbling arches and strikes with a venomous tail.',
+    description: 'A bat-winged cousin of dragons with a venomous tail.',
   },
   // Simplified: drops Skills and the reflection clause of Petrifying Gaze. Petrifying Gaze is a bonus-action 30-ft.
   // cone (6 cells) with Recharge 5-6; two-stage as printed: the first failure applies Restrained, the target repeats the
@@ -312,7 +312,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The medusa claws twice and lets her serpentine hair strike once.',
+        description: 'Claws twice and strikes once with serpentine hair.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -321,7 +321,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Poison Rays)',
-        description: 'Three beams of green venom shoot from her eyes in quick succession.',
+        description: 'Three beams of green venom from her eyes.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 31 },
@@ -340,7 +340,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'snake_hair',
         name: 'Snake Hair',
-        description: 'A tress of living serpents darts out and sinks in its fangs.',
+        description: 'Living serpents dart out and bite.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -353,7 +353,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'poison_ray',
         name: 'Poison Ray',
-        description: 'A bolt of sickly green venom fired from her gaze.',
+        description: 'A bolt of green venom from her gaze.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 31 },
@@ -363,7 +363,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'petrifying_gaze',
         name: 'Petrifying Gaze',
-        description: 'Her stare sweeps the ground before her, and every limb it touches stiffens into cold stone.',
+        description: 'Her stare sweeps the ground ahead and stiffens limbs to stone.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -375,7 +375,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_rogue', tint: 0x60e8a0, scale: 1.05 },
     themes: ['ruin', 'library'],
     role: 'elite',
-    description: 'A cold-eyed woman with a crown of hissing snakes, whose statue-garden of unlucky adventurers fills the ruin\'s courtyards.',
+    description: 'A cold-eyed woman crowned with hissing snakes.',
   },
   // Simplified: drops Climb 40 ft. and Leap. Boulder Toss is a point-targeted 5-ft. radius sphere (1 cell) up to
   // 90 ft. (18 cells) away with Recharge 6; the "Large or smaller" limit on Prone is not modelled (Prone lasts one
@@ -413,7 +413,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'fist',
         name: 'Fist',
-        description: 'A heavy, hairy fist that hits like a falling beam.',
+        description: 'A heavy, hairy fist like a falling beam.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -423,7 +423,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'boulder_toss',
         name: 'Boulder Toss',
-        description: 'The ape tears up a chunk of fallen masonry and hurls it, bowling over everything it lands on.',
+        description: 'Hurls fallen masonry, bowling over everything it lands on.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'point', range: 18, area: { shape: 'sphere', size: 1 } },
@@ -436,7 +436,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'yeti', tint: 0xc89860, scale: 1.7 },
     themes: ['ruin', 'forest'],
     role: 'elite',
-    description: 'A mountain of tawny fur that clambers over the fallen walls and hurls chunks of masonry at anyone it cannot reach.',
+    description: 'A tawny giant hurling chunks of masonry.',
   },
   // Simplified: the SRD Hydra has five heads and loses and regrows them; the data cannot express heads, so it
   // always has all five: Multiattack is five Bites (its starting heads). Multiple Heads (a head dies at 25 damage
@@ -467,7 +467,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'Every one of the hydra\'s five heads snaps in turn.',
+        description: 'Each of its five heads snaps in turn.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -487,7 +487,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x40d8b0, scale: 1.45 },
     themes: ['ruin', 'marsh', 'fungal'],
     role: 'elite',
-    description: 'A many-headed swamp serpent that has slithered up into the ruin\'s flooded cellars and lashes out from every direction at once.',
+    description: 'A many-headed swamp serpent lashing from every side.',
   },
   // Simplified: drops Fly 80 ft. and Swim 40 ft. (walks at 40 ft.), Amphibious and Blindsight. Poison Breath is a
   // cone from the dragon (30 ft. = 6 cells) with Recharge 5-6.
@@ -516,7 +516,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The dragon claws and bites three times in a flurry.',
+        description: 'Claws and bites three times in a flurry.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -525,7 +525,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws and fangs that drip a green, acrid venom.',
+        description: 'Claws and fangs dripping green venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -538,7 +538,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'poison_breath',
         name: 'Poison Breath',
-        description: 'A billowing cone of choking green gas pours from its jaws.',
+        description: 'A billowing cone of choking green gas.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -550,7 +550,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_green', scale: 1.4 },
     themes: ['ruin', 'forest'],
     role: 'elite',
-    description: 'A cunning, half-grown forest dragon with moss-green scales, lairing in the thickest tangle of the ruin.',
+    description: 'A cunning young dragon with moss-green scales.',
   },
   // Simplified: drops Climb 40 ft., Swim 40 ft., Celestial Restoration and the rest of its spell list (Thaumaturgy,
   // Clairvoyance, Geas, True Seeing). Keeps Bite plus three spell-like actions (Cure Wounds at level 6, 12d8+4 healing on a
@@ -601,7 +601,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A powerful lunge of its serpent head, fangs full of poison.',
+        description: 'A powerful lunge with poisonous fangs.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -614,7 +614,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'poisonous_spittle',
         name: 'Poisonous Spittle',
-        description: 'A gout of burning venom spat into a victim\'s face, stinging and blinding it for a moment.',
+        description: "Burning venom spat into a victim's face, briefly blinding it.",
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -625,7 +625,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'flame_strike',
         name: 'Flame Strike',
-        description: 'A pillar of holy fire crashes down from the sky onto the spot the naga names.',
+        description: 'A pillar of holy fire crashes down on a spot the naga names.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
@@ -639,7 +639,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'cure_wounds',
         name: 'Cure Wounds',
-        description: 'The naga lays a hand on an ally and a wave of golden light closes its wounds (level 6 version).',
+        description: 'Lays a hand on an ally and golden light closes its wounds (level 6).',
         icon: 'heal',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
@@ -651,7 +651,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0xb0e860, scale: 5 },
     themes: ['ruin', 'library'],
     role: 'elite',
-    description: 'A coiled, jewel-scaled guardian with a wise human face that keeps watch over the ruin\'s innermost halls.',
+    description: 'A jewel-scaled guardian with a wise human face.',
   },
   // Simplified: Gargantuan is modelled as huge (the Size type stops there). Walks at its listed 20 ft.; Fly 120 ft.
   // is dropped. Talons applies Restrained with a Strength save-ends at the escape DC 19 (the SRD gives Grappled
@@ -681,7 +681,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The roc stabs down twice with its great beak.',
+        description: 'Stabs down twice with its great beak.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -690,7 +690,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_talons',
         name: 'Multiattack (Talons)',
-        description: 'The roc strikes once with its beak and seizes prey in its talons.',
+        description: 'Strikes once with its beak and seizes prey in its talons.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -709,7 +709,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'talons',
         name: 'Talons',
-        description: 'Huge curved claws that clamp around a victim and will not let go.',
+        description: 'Huge curved claws that clamp around a victim.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -721,7 +721,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'birb_gold', scale: 2.8 },
     themes: ['ruin', 'peaks', 'ice'],
     role: 'elite',
-    description: 'A bird so vast that its shadow sweeps across the whole ruin, nesting atop the tallest surviving tower.',
+    description: 'A bird so vast its shadow covers the ruin.',
   },
   // Simplified: drops Fly 20 ft. (hover) (walks at 40 ft.), Spellcasting (Fog Cloud, Detect Magic, Light, Control
   // Weather, Gaseous Form, Telekinesis: none expressible as damage) and Misty Step (teleport). Multiattack is
@@ -761,7 +761,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_cloud',
         name: 'Multiattack (Thundercloud)',
-        description: 'The giant flings two crackling storm clouds from afar.',
+        description: 'Flings two crackling storm clouds from afar.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 48, longRange: 49 },
@@ -770,7 +770,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'thunderous_mace',
         name: 'Thunderous Mace',
-        description: 'A mace the size of a cart-axle that cracks like a thunderclap on impact.',
+        description: 'A cart-axle mace that cracks like thunder.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -783,7 +783,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'thundercloud',
         name: 'Thundercloud',
-        description: 'A small roiling cloud is hurled to burst against the target, leaving it dazed by the blast.',
+        description: 'A small roiling cloud bursts on the target and leaves it dazed.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 48, longRange: 49 },
@@ -795,7 +795,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xa8d4ff, scale: 1.55 },
     themes: ['ruin', 'peaks'],
     role: 'boss',
-    description: 'A sky-dwelling giant whose cloud-pale skin and booming voice are at home among the highest broken towers of the ruin.',
+    description: 'A cloud-pale giant with a booming voice.',
   },
   // Simplified: drops Fly 25 ft. (hover) and Swim 50 ft. (walks at 50 ft.), Amphibious, and Spellcasting (Detect
   // Magic, Light, Control Weather). Thunderbolt applies Blinded until the start of its next turn (rounds: 1); the
@@ -836,7 +836,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_bolts',
         name: 'Multiattack (Thunderbolts)',
-        description: 'The giant hurls two bolts of lightning in succession.',
+        description: 'Hurls two bolts of lightning.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 100, longRange: 101 },
@@ -845,7 +845,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'storm_sword',
         name: 'Storm Sword',
-        description: 'A blade as long as a man crackles with lightning as it chops down.',
+        description: 'A man-long blade crackling with lightning.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -858,7 +858,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'thunderbolt',
         name: 'Thunderbolt',
-        description: 'A hurled bolt of lightning that strikes with a blinding flash and a deafening crack.',
+        description: 'A lightning bolt with a blinding flash.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 100, longRange: 101 },
@@ -869,7 +869,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'lightning_storm',
         name: 'Lightning Storm',
-        description: 'The giant calls a column of lightning to hammer down on a chosen spot far across the field.',
+        description: 'Calls a lightning column down on a chosen spot far away.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 100, area: { shape: 'sphere', size: 2 } },
@@ -881,7 +881,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x8c9cff, scale: 1.65 },
     themes: ['ruin', 'peaks'],
     role: 'boss',
-    description: 'A towering lord of storms with skin like thunderheads, who calls lightning down on the ruin\'s courtyards at will.',
+    description: 'A storm giant who calls down lightning.',
   },
   // Simplified: drops Fly 80 ft. and Swim 40 ft. (walks at 40 ft.), Amphibious, the lair's 4/Day Legendary Resistance, Detect Magic and Geas. Legendary Resistance 3/Day and the three
   // Legendary Actions are kept, one a round (house rule): Mind Invasion uses Mind Spike; Noxious Miasma is Constitution DC 17, 2d6 poison, 20-ft. radius = 4 cells centred up to 90 ft. = 18 cells away, its -2 AC penalty dropped; Pounce keeps only its Rend (the move is dropped). Poison Breath is a cone from
@@ -914,7 +914,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The dragon rends three times with claw and fang.',
+        description: 'Rends three times with claw and fang.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -923,7 +923,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Great claws and fangs that leave a green, burning venom in the wound.',
+        description: 'Claws and fangs leaving burning green venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -936,7 +936,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'poison_breath',
         name: 'Poison Breath',
-        description: 'A vast, roiling cloud of choking green vapour pours from its jaws.',
+        description: 'A vast cloud of choking green vapour.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -947,7 +947,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'mind_spike',
         name: 'Mind Spike',
-        description: 'A lance of psychic force driven straight into the target\'s mind from across the field.',
+        description: "A lance of psychic force driven into the target's mind.",
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -965,7 +965,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       {
         id: 'noxious_miasma',
         name: 'Noxious Miasma',
-        description: 'A choking green cloud bursts at a point the dragon can see within 90 feet.',
+        description: 'A choking green cloud bursts at a point within 90 feet.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 18, area: { shape: 'sphere', size: 4 } },
@@ -978,6 +978,6 @@ export const RUIN_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_green', scale: 2.2 },
     themes: ['ruin'],
     role: 'boss',
-    description: 'A vast, sly forest wyrm that has made the roofless great hall its throne room and sees every visitor as a pawn or a meal.',
+    description: 'A vast, sly forest dragon on its throne.',
   },
 ];

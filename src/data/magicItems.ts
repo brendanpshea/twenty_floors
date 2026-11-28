@@ -226,7 +226,7 @@ function ringsOfResistance(): ItemDef[] {
       rarity: 'rare',
       attunement: false,
       passives: [{ type: 'resistance', damageType: t }],
-      description: `A ring whose gem hums against ${t} harm: the wearer takes half damage from ${t}.`,
+      description: `Half damage from ${t}.`,
     }),
   );
 }
@@ -270,8 +270,8 @@ function collarsOfProtection(): ItemDef[] {
       attunement: false,
       passives,
       description: type
-        ? `A sturdy collar for your companion, studded with warding charms. It grants +${tier} to Armor Class and to saving throws, and resistance to ${type} damage. Only your companion can wear it.`
-        : `A sturdy collar for your companion, set with a small warding charm. It grants +${tier} to Armor Class and to saving throws. Only your companion can wear it.`,
+        ? `Companion only. +${tier} Armor Class and saves, and ${type} resistance.`
+        : `Companion only. +${tier} Armor Class and saves.`,
     });
     item.companionOnly = true;
     return item;
@@ -295,7 +295,7 @@ function armorsOfResistance(): ItemDef[] {
           rarity: 'rare',
           attunement: true,
           passives: [{ type: 'resistance', damageType: t }],
-          description: `A suit that turns aside ${t} harm: the wearer takes half damage from ${t} while attuned.`,
+          description: `Half damage from ${t} while attuned.`,
         }),
       );
     }
@@ -326,7 +326,7 @@ function beltsOfGiantStrength(): ItemDef[] {
       rarity: b.rarity,
       attunement: true,
       passives: [{ type: 'setAbility', ability: 'str', score: b.score }],
-      description: `A ${b.label} giant's girdle that lifts the wearer's Strength to ${b.score} if it is lower.`,
+      description: `Raises Strength to ${b.score} if lower.`,
     }),
   );
 }
@@ -351,7 +351,7 @@ function iounStones(): ItemDef[] {
       rarity: 'veryRare',
       attunement: true,
       passives: [{ type: 'abilityBonus', ability: s.ability, amount: 2, max: 20 }],
-      description: `A gem that circles the head and adds 2 to the wearer's ${s.label}, up to 20.`,
+      description: `Adds 2 to ${s.label}, up to 20.`,
     }),
   );
   out.push(
@@ -363,7 +363,7 @@ function iounStones(): ItemDef[] {
       rarity: 'rare',
       attunement: true,
       passives: [{ type: 'initiativeAdvantage' }],
-      description: 'A dark gem that circles the head and gives the wearer advantage on initiative rolls.',
+      description: 'Advantage on initiative rolls.',
     }),
     wondrous({
       id: 'ioun_stone_protection',
@@ -373,7 +373,7 @@ function iounStones(): ItemDef[] {
       rarity: 'rare',
       attunement: true,
       passives: [{ type: 'acBonus', amount: 1 }],
-      description: 'A rose-colored gem that circles the head and grants a +1 bonus to Armor Class.',
+      description: '+1 Armor Class.',
     }),
   );
   return out;
@@ -393,7 +393,7 @@ function adamantineArmors(): ItemDef[] {
       rarity: 'uncommon',
       attunement: false,
       passives: [{ type: 'critImmunity' }],
-      description: 'Armor reinforced with adamantine: critical hits against the wearer count as normal hits.',
+      description: 'Critical hits against the wearer are normal hits.',
     }),
   );
 }
@@ -418,7 +418,7 @@ function mithralArmors(): ItemDef[] {
       family: 'mithral_armor',
       rarity: 'uncommon',
       attunement: false,
-      description: 'Light, flexible mithral mail: it has no Strength requirement and does not hinder stealth.',
+      description: 'No Strength requirement, no Stealth penalty.',
     });
     if (item.armor) {
       delete item.armor.strRequirement;
@@ -453,7 +453,7 @@ function dragonScaleMails(): ItemDef[] {
       attunement: true,
       magicBonus: 1,
       passives: [{ type: 'resistance', damageType: d.type }],
-      description: `Scale mail cut from ${d.color} dragon scales: +1 to Armor Class and resistance to ${d.type} damage.`,
+      description: `+1 Armor Class and ${d.type} resistance.`,
     }),
   );
 }
@@ -468,7 +468,7 @@ function elvenChains(): ItemDef[] {
       rarity: 'rare',
       attunement: false,
       magicBonus: 1,
-      description: 'Fine elven-made mail, light as cloth: a +1 bonus to Armor Class.',
+      description: 'Fine elven mail. +1 Armor Class.',
     });
   });
 }
@@ -483,7 +483,7 @@ function dwarvenPlates(): ItemDef[] {
       rarity: 'veryRare',
       attunement: false,
       magicBonus: 2,
-      description: 'Dwarf-forged plates that fit the body perfectly: a +2 bonus to Armor Class.',
+      description: 'Dwarf-forged plate. +2 Armor Class.',
     });
   });
 }
@@ -534,7 +534,7 @@ function potionsOfResistance(): ItemDef[] {
       rarity: 'uncommon',
       fights: 3,
       passives: [{ type: 'resistance', damageType: t }],
-      description: `A draught that halves ${t} damage you take for the next 3 fights.`,
+      description: `Half ${t} damage for 3 fights.`,
     }),
   );
 }
@@ -576,7 +576,7 @@ function potionsOfGiantStrength(): ItemDef[] {
       rarity: t.rarity,
       fights: 3,
       passives: [{ type: 'setAbility', ability: 'str', score: t.score }],
-      description: `A potion that raises your Strength to ${t.score} (if lower) for the next 3 fights.`,
+      description: `Raises Strength to ${t.score} (if lower) for 3 fights.`,
     }),
   );
 }
@@ -613,7 +613,7 @@ function slayerWeapons(creature: CreatureType, nameOf: (base: ItemDef) => string
       attunement: false,
       magicBonus: SLAYER_BONUS,
       passives: [{ type: 'weaponDamage', dice: SLAYER_DICE, versus: [creature] }],
-      description: `A +${SLAYER_BONUS} ${base.name.toLowerCase()} that deals an extra ${SLAYER_DICE} damage of its type to ${creature} creatures.`,
+      description: `+${SLAYER_BONUS} ${base.name.toLowerCase()}. Extra ${SLAYER_DICE} damage to ${creature} creatures.`,
     });
   });
 }
@@ -639,7 +639,7 @@ function giantSlayers(): ItemDef[] {
       attunement: false,
       magicBonus: 1,
       passives: [{ type: 'weaponDamage', dice: '2d6', versus: ['giant'] }],
-      description: `A +1 ${base.name.toLowerCase()} that deals an extra 2d6 damage of its type to giants.`,
+      description: `+1 ${base.name.toLowerCase()}. Extra 2d6 damage to giants.`,
     });
   });
 }
@@ -655,7 +655,7 @@ function viciousWeapons(): ItemDef[] {
       rarity: 'rare',
       attunement: false,
       passives: [{ type: 'weaponDamage', dice: '2d6' }],
-      description: `A cruel ${base.name.toLowerCase()} that adds 2d6 damage of its type to every hit.`,
+      description: `Adds 2d6 damage to every hit.`,
     });
   });
 }
@@ -671,7 +671,7 @@ function weaponsOfWarning(): ItemDef[] {
       rarity: 'uncommon',
       attunement: true,
       passives: [{ type: 'initiativeAdvantage' }],
-      description: `A watchful ${base.name.toLowerCase()} that gives its attuned bearer advantage on initiative rolls.`,
+      description: `Advantage on initiative rolls while attuned.`,
     });
   });
 }
@@ -687,7 +687,7 @@ function flameTongues(): ItemDef[] {
       rarity: 'rare',
       attunement: true,
       passives: [{ type: 'weaponDamage', dice: '2d6', damageType: 'fire' }],
-      description: `A ${base.name.toLowerCase()} wreathed in flame that deals an extra 2d6 fire damage on a hit.`,
+      description: `Extra 2d6 fire damage on a hit.`,
     });
   });
 }
@@ -708,7 +708,7 @@ function frostBrands(): ItemDef[] {
         { type: 'weaponDamage', dice: '1d6', damageType: 'cold' },
         { type: 'resistance', damageType: 'fire' },
       ],
-      description: `A rime-covered ${base.name.toLowerCase()} that adds 1d6 cold damage to a hit and gives its bearer fire resistance.`,
+      description: `Extra 1d6 cold damage on a hit. Fire resistance.`,
     });
   });
 }
@@ -724,7 +724,7 @@ function swordsOfWounding(): ItemDef[] {
       rarity: 'rare',
       attunement: true,
       passives: [{ type: 'weaponDamage', dice: '2d6', damageType: 'necrotic' }],
-      description: `A ${base.name.toLowerCase()} whose cuts fester: each hit deals an extra 2d6 necrotic damage.`,
+      description: `Extra 2d6 necrotic damage on a hit.`,
     });
   });
 }
@@ -740,7 +740,7 @@ function maceOfDisruption(): ItemDef[] {
       rarity: 'rare',
       attunement: true,
       passives: [{ type: 'weaponDamage', dice: '2d6', damageType: 'radiant', versus: ['fiend', 'undead'] }],
-      description: 'A glowing mace that deals an extra 2d6 radiant damage to fiends and undead.',
+      description: 'Extra 2d6 radiant damage to fiends and undead.',
     }),
   ];
 }
@@ -798,7 +798,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'setAbility', ability: 'str', score: 19 }],
-        description: 'Heavy gauntlets that lift the wearer\'s Strength to 19 if it is lower.',
+        description: 'Raises Strength to 19 if lower.',
       }),
     ]),
   );
@@ -813,7 +813,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'setAbility', ability: 'int', score: 19 }],
-        description: 'A plain band that lifts the wearer\'s Intelligence to 19 if it is lower.',
+        description: 'Raises Intelligence to 19 if lower.',
       }),
     ]),
   );
@@ -827,7 +827,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'setAbility', ability: 'con', score: 19 }],
-        description: 'A warm amulet that lifts the wearer\'s Constitution to 19 if it is lower.',
+        description: 'Raises Constitution to 19 if lower.',
       }),
     ]),
   );
@@ -845,7 +845,7 @@ function build(): MagicFamily[] {
           { type: 'abilityBonus', ability: 'con', amount: 2, max: 20 },
           { type: 'resistance', damageType: 'poison' },
         ],
-        description: 'A stout belt that adds 2 to Constitution (up to 20) and gives resistance to poison damage.',
+        description: 'Adds 2 to Constitution (up to 20). Poison resistance.',
       }),
     ]),
   );
@@ -863,7 +863,7 @@ function build(): MagicFamily[] {
           { type: 'immunity', damageType: 'poison' },
           { type: 'conditionImmunity', condition: 'poisoned' },
         ],
-        description: 'A black-gemmed pendant that makes the wearer immune to poison damage and the poisoned condition.',
+        description: 'Immune to poison damage and the poisoned condition.',
       }),
     ]),
   );
@@ -882,7 +882,7 @@ function build(): MagicFamily[] {
           { type: 'acBonus', amount: 1 },
           { type: 'saveBonus', amount: 1 },
         ],
-        description: 'A ring that grants a +1 bonus to Armor Class and to all saving throws.',
+        description: '+1 Armor Class and saving throws.',
       }),
     ]),
   );
@@ -899,7 +899,7 @@ function build(): MagicFamily[] {
           { type: 'acBonus', amount: 1 },
           { type: 'saveBonus', amount: 1 },
         ],
-        description: 'A traveling cloak that grants a +1 bonus to Armor Class and to all saving throws.',
+        description: '+1 Armor Class and saving throws.',
       }),
     ]),
   );
@@ -913,7 +913,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'unarmoredAcBonus', amount: 2 }],
-        description: 'Bracers that give a +2 bonus to Armor Class while the wearer has no armor and no shield.',
+        description: '+2 Armor Class with no armor or shield.',
       }),
     ]),
   );
@@ -927,7 +927,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'displacement' }],
-        description: 'A shimmering cloak that makes attacks against the wearer take disadvantage until the wearer is hit.',
+        description: 'Attacks against the wearer have disadvantage until it is hit.',
       }),
     ]),
   );
@@ -944,7 +944,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: false,
         magicBonus: 1,
-        description: 'Studded leather that can pass for ordinary clothes: a +1 bonus to Armor Class.',
+        description: 'Studded leather that looks like clothes. +1 Armor Class.',
       }),
     ]),
   );
@@ -962,7 +962,7 @@ function build(): MagicFamily[] {
           { type: 'resistance', damageType: 'piercing' },
           { type: 'resistance', damageType: 'slashing' },
         ],
-        description: 'Plate armor that gives resistance to bludgeoning, piercing and slashing damage.',
+        description: 'Resistance to bludgeoning, piercing and slashing damage.',
       }),
     ]),
   );
@@ -975,7 +975,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: false,
         passives: [{ type: 'initiativeAdvantage' }],
-        description: 'A shield marked with a watchful eye that gives its bearer advantage on initiative rolls.',
+        description: 'Advantage on initiative rolls.',
       }),
     ]),
   );
@@ -988,7 +988,7 @@ function build(): MagicFamily[] {
         rarity: 'veryRare',
         attunement: true,
         magicBonus: 2,
-        description: 'A knightly shield that adds a further +2 to Armor Class on top of the shield bonus.',
+        description: 'A further +2 Armor Class on top of the shield bonus.',
       }),
     ]),
   );
@@ -1006,7 +1006,7 @@ function build(): MagicFamily[] {
           { type: 'rangedAcBonus', amount: 2 },
           { type: 'interceptRanged', cells: 1, reaction: true, weaponOnly: false },
         ],
-        description: 'A shield that turns aside arrows and bolts, and can pull a shot meant for a companion beside you onto itself.',
+        description: 'Turns aside arrows and bolts, and can draw a shot meant for your companion.',
       }),
     ]),
   );
@@ -1020,7 +1020,7 @@ function build(): MagicFamily[] {
         rarity: 'veryRare',
         attunement: true,
         passives: [{ type: 'spellWard' }],
-        description: 'A warded shield that blunts magic: spells are easier to resist and harder to land on its bearer.',
+        description: 'Spells are easier to resist and harder to land on its bearer.',
       }),
     ]),
   );
@@ -1035,7 +1035,7 @@ function build(): MagicFamily[] {
         rarity: 'veryRare',
         attunement: true,
         passives: [{ type: 'handsFree' }],
-        description: 'A shield that floats at your side and guards you by itself, so both hands stay free for a great weapon.',
+        description: 'Floats at your side, leaving both hands free for a two-handed weapon.',
       }),
     ]),
   );
@@ -1051,7 +1051,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'rangedWeaponResistance' }, { type: 'interceptRanged', cells: 2, reaction: false, weaponOnly: true }],
-        description: 'A cursed shield: arrows hurt its bearer less, but every archer nearby finds their aim dragged toward it.',
+        description: 'Cursed. Arrows hurt its bearer less, but archers nearby aim at it.',
       }),
     ]),
   );
@@ -1065,7 +1065,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'resistance', damageType: 'force' }],
-        description: 'A brooch that gives the wearer resistance to force damage.',
+        description: 'Resistance to force damage.',
       }),
     ]),
   );
@@ -1079,7 +1079,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'doubleHitDiceHealing' }],
-        description: 'A pendant that doubles the hit points restored by each Hit Die spent on a short rest.',
+        description: 'Doubles hit points restored by each Hit Die spent on a short rest.',
       }),
     ]),
   );
@@ -1093,7 +1093,7 @@ function build(): MagicFamily[] {
         rarity: 'legendary',
         attunement: true,
         passives: [{ type: 'acBonus', amount: 1 }],
-        description: 'A beetle medallion that grants a +1 bonus to Armor Class.',
+        description: '+1 Armor Class.',
       }),
     ]),
   );
@@ -1106,7 +1106,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'saveBonus', amount: 1 }],
-        description: 'A polished agate carried in a pocket that grants a +1 bonus to all saving throws.',
+        description: '+1 to all saving throws.',
       }),
     ]),
   );
@@ -1131,7 +1131,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'ignoreHazard', hazard: 'fall' }],
-        description: 'A ring that lets the wearer drift down harmlessly: falls cause no damage.',
+        description: 'Falls cause no damage.',
       }),
     ]),
   );
@@ -1145,7 +1145,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: false,
         passives: [{ type: 'ignoreHazard', hazard: 'water' }],
-        description: 'A ring that lets the wearer cross water as if it were solid ground.',
+        description: 'Walk on water.',
       }),
     ]),
   );
@@ -1162,7 +1162,7 @@ function build(): MagicFamily[] {
           { type: 'resistance', damageType: 'cold' },
           { type: 'ignoreHazard', hazard: 'ice' },
         ],
-        description: 'Furred boots that give resistance to cold damage and sure footing on ice.',
+        description: 'Cold resistance and sure footing on ice.',
       }),
     ]),
   );
@@ -1180,7 +1180,7 @@ function build(): MagicFamily[] {
           { type: 'conditionImmunity', condition: 'paralyzed' },
           { type: 'conditionImmunity', condition: 'restrained' },
         ],
-        description: 'A ring that makes the wearer immune to being paralyzed or restrained.',
+        description: 'Immune to paralyzed and restrained.',
       }),
     ]),
   );
@@ -1197,7 +1197,7 @@ function build(): MagicFamily[] {
           { type: 'resistance', damageType: 'poison' },
           { type: 'castSpell', spellId: 'web', charges: 1, saveDc: 13 },
         ],
-        description: 'A silk cloak that gives poison resistance and can spin a web (DC 13) once per long rest.',
+        description: 'Poison resistance. Casts Web (DC 13) once per long rest.',
       }),
     ]),
   );
@@ -1213,7 +1213,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: false,
         passives: [{ type: 'castSpell', spellId: 'magic_missile', charges: regain1d6p1 }],
-        description: `A wand that casts Magic Missile, ${regain1d6p1} times per long rest.`,
+        description: `Casts Magic Missile, ${regain1d6p1} times per long rest.`,
       }),
     ]),
   );
@@ -1226,7 +1226,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'fireball', charges: regain1d6p1, saveDc: 15 }],
-        description: `A wand that casts Fireball (DC 15), ${regain1d6p1} times per long rest.`,
+        description: `Casts Fireball (DC 15), ${regain1d6p1} times per long rest.`,
       }),
     ]),
   );
@@ -1239,7 +1239,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'lightning_bolt', charges: regain1d6p1, saveDc: 15 }],
-        description: `A wand that casts Lightning Bolt (DC 15), ${regain1d6p1} times per long rest.`,
+        description: `Casts Lightning Bolt (DC 15), ${regain1d6p1} times per long rest.`,
       }),
     ]),
   );
@@ -1252,7 +1252,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'web', charges: regain1d6p1, saveDc: 13 }],
-        description: `A wand that casts Web (DC 13), ${regain1d6p1} times per long rest.`,
+        description: `Casts Web (DC 13), ${regain1d6p1} times per long rest.`,
       }),
     ]),
   );
@@ -1266,7 +1266,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'hold_person', charges: Math.floor(regain1d6p1 / 2), saveDc: 17 }],
-        description: 'A wand that casts Hold Person (DC 17) twice per long rest.',
+        description: 'Casts Hold Person (DC 17) twice per long rest.',
       }),
     ]),
   );
@@ -1283,7 +1283,7 @@ function build(): MagicFamily[] {
           { type: 'castSpell', spellId: 'cure_wounds', charges: 3 },
           { type: 'castSpell', spellId: 'mass_cure_wounds', charges: 1 },
         ],
-        description: 'A staff that casts Cure Wounds three times and Mass Cure Wounds once per long rest.',
+        description: 'Casts Cure Wounds three times and Mass Cure Wounds once per long rest.',
       }),
     ]),
   );
@@ -1302,7 +1302,7 @@ function build(): MagicFamily[] {
           { type: 'castSpell', spellId: 'fireball', charges: 1 },
           { type: 'castSpell', spellId: 'wall_of_fire', charges: 1 },
         ],
-        description: 'A staff that gives fire resistance and casts Burning Hands, Fireball and Wall of Fire once each per long rest.',
+        description: 'Fire resistance. Casts Burning Hands, Fireball and Wall of Fire once each per long rest.',
       }),
     ]),
   );
@@ -1320,7 +1320,7 @@ function build(): MagicFamily[] {
           { type: 'castSpell', spellId: 'cone_of_cold', charges: 1 },
           { type: 'castSpell', spellId: 'ice_storm', charges: 1 },
         ],
-        description: 'A staff that gives cold resistance and casts Cone of Cold and Ice Storm once each per long rest.',
+        description: 'Cold resistance. Casts Cone of Cold and Ice Storm once each per long rest.',
       }),
     ]),
   );
@@ -1334,7 +1334,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         attunement: false,
         passives: [{ type: 'castSpell', spellId: 'scorching_ray', charges: 1, attackBonus: 5 }],
-        description: 'A circlet that casts Scorching Ray (+5 to hit) once per long rest.',
+        description: 'Casts Scorching Ray (+5 to hit) once per long rest.',
       }),
     ]),
   );
@@ -1351,7 +1351,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         fights: 1,
         passives: ALL_DAMAGE_TYPES.map((t): PassiveEffect => ({ type: 'resistance', damageType: t })),
-        description: 'A syrupy draught that gives resistance to all damage for the next fight.',
+        description: 'Resistance to all damage for the next fight.',
       }),
     ]),
   );
@@ -1365,7 +1365,7 @@ function build(): MagicFamily[] {
         rarity: 'uncommon',
         fights: (BUFFS['enlarge'] as BuffDef).fights,
         passives: (BUFFS['enlarge'] as BuffDef).passives,
-        description: 'You grow to half again your size for the next fight: +1d4 damage with weapons and advantage on Strength saves.',
+        description: 'Next fight: +1d4 weapon damage and advantage on Strength saves.',
       }),
     ]),
   );
@@ -1379,7 +1379,7 @@ function build(): MagicFamily[] {
         rarity: 'veryRare',
         fights: (BUFFS['haste'] as BuffDef).fights,
         passives: (BUFFS['haste'] as BuffDef).passives,
-        description: 'Haste in a bottle: doubled speed, +2 Armor Class, advantage on Dexterity saves and one extra weapon attack each turn, for the next fight.',
+        description: 'Next fight: double speed, +2 Armor Class, advantage on Dexterity saves, one extra weapon attack each turn.',
       }),
     ]),
   );
@@ -1393,7 +1393,7 @@ function build(): MagicFamily[] {
         fights: 3,
         hover: true,
         passives: [{ type: 'flight' }],
-        description: 'A draught that lets you fly and hover for the next 3 fights.',
+        description: 'Fly and hover for 3 fights.',
       }),
     ]),
   );
@@ -1407,7 +1407,7 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         fights: 3,
         passives: [{ type: 'tempHp', amount: 10 }, { type: 'bless' }],
-        description: 'A steaming blue potion: 10 temporary hit points now, and 1d4 added to your attack rolls and saves for the next 3 fights.',
+        description: '10 temporary hit points now, and +1d4 to attack rolls and saves for 3 fights.',
       }),
     ]),
   );
@@ -1427,7 +1427,7 @@ function build(): MagicFamily[] {
           { type: 'conditionImmunity', condition: 'paralyzed' },
           { type: 'conditionImmunity', condition: 'restrained' },
         ],
-        description: 'A slick black unguent that stops you being paralyzed or restrained for the next 3 fights.',
+        description: 'Immune to paralyzed and restrained for 3 fights.',
       }),
     ]),
   );

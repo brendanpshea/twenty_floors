@@ -34,36 +34,36 @@ const b = (d: BuffDef): BuffDef => d;
 export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
   [
     b({ id: 'bless', name: 'Bless', level: 1, concentration: true, fights: 1, passives: [{ type: 'bless' }], summary: 'Adds 1d4 to your attack rolls and saving throws.', potion: { rarity: 'uncommon' } }),
-    b({ id: 'shield_of_faith', name: 'Shield of Faith', level: 1, concentration: true, fights: 1, passives: [{ type: 'acBonus', amount: 2 }], summary: 'A shimmering field gives +2 Armor Class.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'shield_of_faith', name: 'Shield of Faith', level: 1, concentration: true, fights: 1, passives: [{ type: 'acBonus', amount: 2 }], summary: '+2 Armor Class.', potion: { rarity: 'uncommon' } }),
     // 2d4 + 4 Temporary Hit Points; the average is given.
-    b({ id: 'false_life', name: 'False Life', level: 1, concentration: false, fights: 1, passives: [{ type: 'tempHp', amount: 9 }], summary: 'Gives 9 temporary hit points.', potion: { rarity: 'uncommon' } }),
-    b({ id: 'longstrider', name: 'Longstrider', level: 1, concentration: false, fights: 3, passives: [{ type: 'speedBonus', cells: 2 }], summary: 'Adds 10 ft to your speed.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'false_life', name: 'False Life', level: 1, concentration: false, fights: 1, passives: [{ type: 'tempHp', amount: 9 }], summary: '9 temporary hit points.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'longstrider', name: 'Longstrider', level: 1, concentration: false, fights: 3, passives: [{ type: 'speedBonus', cells: 2 }], summary: '+10 ft speed.', potion: { rarity: 'uncommon' } }),
     // Not kept: the guard against being charmed, frightened or possessed by those creatures.
-    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack you with disadvantage.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack with disadvantage.', potion: { rarity: 'uncommon' } }),
     b({ id: 'aid', name: 'Aid', level: 2, concentration: false, fights: 3, passives: [{ type: 'maxHpBonus', flat: 5 }], summary: 'Raises your hit points and their maximum by 5.', potion: { rarity: 'uncommon' } }),
-    b({ id: 'blur', name: 'Blur', level: 2, concentration: true, fights: 1, passives: [{ type: 'attackersDisadvantage' }], summary: 'Your outline wavers: attacks against you have disadvantage.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'blur', name: 'Blur', level: 2, concentration: true, fights: 1, passives: [{ type: 'attackersDisadvantage' }], summary: 'Attacks against you have disadvantage.', potion: { rarity: 'uncommon' } }),
     // Armor Class cannot be less than 17.
-    b({ id: 'barkskin', name: 'Barkskin', level: 2, concentration: false, fights: 3, passives: [{ type: 'minimumAc', ac: 17 }], summary: 'Your skin is bark: your Armor Class is at least 17.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'barkskin', name: 'Barkskin', level: 2, concentration: false, fights: 3, passives: [{ type: 'minimumAc', ac: 17 }], summary: 'Armor Class is at least 17.', potion: { rarity: 'uncommon' } }),
     // Size grows one category, advantage on Strength saves (and checks, which the engine does not roll), +1d4 weapon
     // damage. Not kept: the larger space and reach; the creature is drawn half again as big. This is the SRD Potion of Growth.
-    b({ id: 'enlarge', name: 'Enlarge', level: 2, concentration: true, fights: 1, passives: [{ type: 'sizeUp' }, { type: 'bonusWeaponDice', dice: '1d4' }, { type: 'saveAdvantage', ability: 'str' }], summary: 'You grow huge: +1d4 damage with weapons and advantage on Strength saves.', potion: { rarity: 'uncommon', srdName: 'Potion of Growth' } }),
+    b({ id: 'enlarge', name: 'Enlarge', level: 2, concentration: true, fights: 1, passives: [{ type: 'sizeUp' }, { type: 'bonusWeaponDice', dice: '1d4' }, { type: 'saveAdvantage', ability: 'str' }], summary: '+1d4 weapon damage and advantage on Strength saves.', potion: { rarity: 'uncommon', srdName: 'Potion of Growth' } }),
     // Speed doubled, +2 AC, advantage on Dexterity saves, one extra weapon attack each turn (the SRD's extra action,
     // which may also be Dash, Disengage, Hide or Utilize). Not kept: the lethargy when it ends. This is the SRD Potion of Speed.
-    b({ id: 'haste', name: 'Haste', level: 3, concentration: true, fights: 1, passives: [{ type: 'speedMultiplier', factor: 2 }, { type: 'acBonus', amount: 2 }, { type: 'saveAdvantage', ability: 'dex' }, { type: 'extraAttack' }], summary: 'Doubled speed, +2 Armor Class, advantage on Dexterity saves and one extra weapon attack each turn.', potion: { rarity: 'veryRare', srdName: 'Potion of Speed' } }),
+    b({ id: 'haste', name: 'Haste', level: 3, concentration: true, fights: 1, passives: [{ type: 'speedMultiplier', factor: 2 }, { type: 'acBonus', amount: 2 }, { type: 'saveAdvantage', ability: 'dex' }, { type: 'extraAttack' }], summary: 'Double speed, +2 Armor Class, advantage on Dexterity saves, one extra weapon attack each turn.', potion: { rarity: 'veryRare', srdName: 'Potion of Speed' } }),
     // Warm shield: resistance to cold; a creature that hits you with a melee attack takes 2d8 fire. (The chill shield is the mirror image and is not offered.)
-    b({ id: 'fire_shield', name: 'Fire Shield', level: 4, concentration: false, fights: 1, passives: [{ type: 'resistance', damageType: 'cold' }, { type: 'retaliate', dice: '2d8', damageType: 'fire' }], summary: 'Flames wreathe you: resistance to cold, and a creature that hits you in melee takes 2d8 fire damage.', potion: { rarity: 'rare' } }),
+    b({ id: 'fire_shield', name: 'Fire Shield', level: 4, concentration: false, fights: 1, passives: [{ type: 'resistance', damageType: 'cold' }, { type: 'retaliate', dice: '2d8', damageType: 'fire' }], summary: 'Cold resistance. Creatures that hit you in melee take 2d8 fire damage.', potion: { rarity: 'rare' } }),
     // Three duplicates; a hit is turned onto one of them on a d6 roll of 3 or higher for any duplicate left.
-    b({ id: 'mirror_image', name: 'Mirror Image', level: 2, concentration: false, fights: 1, passives: [{ type: 'mirrorImage', images: 3 }], summary: 'Three illusory duplicates circle you and can take hits meant for you.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'mirror_image', name: 'Mirror Image', level: 2, concentration: false, fights: 1, passives: [{ type: 'mirrorImage', images: 3 }], summary: 'Three illusory duplicates can take hits meant for you.', potion: { rarity: 'uncommon' } }),
     // The first time you would drop to 0 hit points you drop to 1 instead, and the spell ends.
     b({ id: 'death_ward', name: 'Death Ward', level: 4, concentration: false, fights: 3, passives: [{ type: 'deathWard' }], summary: 'The first time you would drop to 0 hit points, you drop to 1 instead.', potion: { rarity: 'rare' } }),
     // Invisible while still attacking: advantage on your attacks, disadvantage on attacks against you. Not kept: being
     // untargetable by effects that need sight. The creature is drawn see-through.
-    b({ id: 'greater_invisibility', name: 'Greater Invisibility', level: 4, concentration: true, fights: 1, passives: [{ type: 'unseen' }, { type: 'attackAdvantage' }, { type: 'attackersDisadvantage' }], summary: 'You are invisible: your attacks have advantage and attacks against you have disadvantage.', potion: { rarity: 'rare' } }),
+    b({ id: 'greater_invisibility', name: 'Greater Invisibility', level: 4, concentration: true, fights: 1, passives: [{ type: 'unseen' }, { type: 'attackAdvantage' }, { type: 'attackersDisadvantage' }], summary: 'Invisible: your attacks have advantage, attacks against you have disadvantage.', potion: { rarity: 'rare' } }),
     // The Giant Ape form (the strongest Beast the SRD offers a level 7 caster): its statistics and attacks replace yours,
     // and its hit points sit on top of yours as temporary hit points; the form ends when they are gone. You keep your own
     // hit points. Not kept: the target's saving throw (it is only ever cast on the willing here).
-    b({ id: 'polymorph', name: 'Polymorph', level: 4, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'giant_ape' }], summary: 'You become a Giant Ape: its fists, its boulders and its hit points on top of yours, until they are beaten down.', potion: { rarity: 'veryRare' } }),
-    b({ id: 'stoneskin', name: 'Stoneskin', level: 4, concentration: true, fights: 3, passives: [{ type: 'resistance', damageType: 'bludgeoning' }, { type: 'resistance', damageType: 'piercing' }, { type: 'resistance', damageType: 'slashing' }], summary: 'Skin hard as stone: half damage from bludgeoning, piercing and slashing.', potion: { rarity: 'rare' } }),
+    b({ id: 'polymorph', name: 'Polymorph', level: 4, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'giant_ape' }], summary: 'Become a Giant Ape: its attacks and extra hit points, until they are beaten down.', potion: { rarity: 'veryRare' } }),
+    b({ id: 'stoneskin', name: 'Stoneskin', level: 4, concentration: true, fights: 3, passives: [{ type: 'resistance', damageType: 'bludgeoning' }, { type: 'resistance', damageType: 'piercing' }, { type: 'resistance', damageType: 'slashing' }], summary: 'Half damage from bludgeoning, piercing and slashing.', potion: { rarity: 'rare' } }),
   ].map((d) => [d.id, d]),
 );
 

@@ -34,7 +34,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'Barnacle-crusted fingers that rake across flesh and leave a long, ragged cut.',
+        description: 'Barnacle-crusted fingers that leave a ragged cut.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -44,7 +44,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'death_glare',
         name: 'Death Glare',
-        description: 'A hateful stare from milky eyes that rattles the mind of whoever meets it.',
+        description: 'A hateful stare from milky eyes that rattles the mind.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -57,7 +57,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'vile_appearance',
         name: 'Vile Appearance',
-        description: 'Her true face, bloated and rotting, makes onlookers recoil in horror.',
+        description: 'Her true face, bloated and rotting, makes onlookers recoil.',
         radius: 6,
         save: { ability: 'wis', dc: 11 },
         applies: { condition: 'frightened', rounds: 1 },
@@ -67,7 +67,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'hag_green', tint: 0x50d0c0, scale: 0.9 },
     themes: ['sewers', 'marsh'],
     role: 'elite',
-    description: 'A hunched, seaweed-draped crone who lurks where the tunnels flood and gloats over whatever she drags under.',
+    description: 'A seaweed-draped crone lurking where tunnels flood.',
   },
   // Simplified: walking speed is only 10 ft., so the 40 ft. swim speed is used as its speed (the sewers are knee-deep water).
   // Multiattack (two attacks in any combination of Bite, Claw and Harpoon) is split into a Bite and Claw pair, a Harpoon and Claw pair,
@@ -98,7 +98,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The merrow snaps with its jaws and rakes with a claw.',
+        description: 'Snaps with its jaws and rakes with a claw.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -107,7 +107,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack_harpoon',
         name: 'Multiattack (Harpoon)',
-        description: 'The merrow jabs with its harpoon and follows with a claw.',
+        description: 'Jabs with its harpoon, then a claw.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -116,7 +116,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The merrow hurls its harpoon twice in quick succession.',
+        description: 'Hurls its harpoon twice.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -125,7 +125,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A mouthful of needle teeth whose bite leaves the victim queasy.',
+        description: 'Needle teeth that leave the victim queasy.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -136,7 +136,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A webbed, hooked hand that tears at armor and skin alike.',
+        description: 'A webbed, hooked hand that tears armour and skin.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -156,7 +156,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'harpoon_thrown',
         name: 'Harpoon (Thrown)',
-        description: 'A barbed spear thrown with a heavy overhand heave.',
+        description: 'A barbed spear thrown overhand.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -167,7 +167,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'ghoul', tint: 0x60c0d0, scale: 1.35 },
     themes: ['sewers', 'marsh'],
     role: 'elite',
-    description: 'A hulking, green-skinned brute with a fish-scale hide that hauls itself out of the murk to spear its prey.',
+    description: 'A green-skinned, fish-scaled brute with a spear.',
   },
   // Simplified: keeps Dissolving Pseudopod (reach 10 ft.), Amorphous and Spider Climb; its climb speed and the armor-damaging
   // rider are dropped. Corrosive Form keeps its 1d8 acid damage to a creature that hits it in melee; its ammunition and weapon-penalty riders are dropped. Drops Split (reaction). Immunities: acid, cold, lightning, slashing; condition
@@ -197,7 +197,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'dissolving_pseudopod',
         name: 'Dissolving Pseudopod',
-        description: 'A heavy lash of tar-black slime that eats through flesh as it lands.',
+        description: 'A lash of tar-black slime that eats flesh.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -208,7 +208,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'slime_black', scale: 2.8 },
     themes: ['sewers', 'fungal', 'marsh'],
     role: 'elite',
-    description: 'A churning heap of black slime that oozes along walls and ceilings, dissolving everything in its path.',
+    description: 'A churning heap of black slime.',
   },
   // Simplified: Multiattack is one Bite and one Tail. Bite Grappled (escape DC 15) is a Strength save-ends with Restrained until the grapple ends (the SRD's
   // "can't be targeted by the Tail" while Grappled is dropped); the Large-or-smaller check is dropped. Tail Prone lasts 1 round, without the size check. Drops Hold Breath.
@@ -248,7 +248,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Enormous jaws clamp down and hold on while the beast thrashes.',
+        description: 'Enormous jaws clamp down and hold on.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -260,7 +260,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'tail',
         name: 'Tail',
-        description: 'A club-like sweep of a scaly tail that knocks creatures off their feet.',
+        description: 'A club-like sweep of its tail that knocks creatures down.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -272,7 +272,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0x70d050, scale: 2.2 },
     themes: ['sewers', 'marsh'],
     role: 'elite',
-    description: 'A swollen, armor-plated reptile as long as a barge that lies motionless in the sewage until something steps close.',
+    description: 'An armoured reptile as long as a barge.',
   },
   // Simplified: Water Form keeps only its squeeze-through part (Amorphous); entering enemy spaces is dropped. Drops Freeze.
   // Condition immunities keep grappled, paralyzed, poisoned, prone, restrained and unconscious (Exhaustion and Petrified do not
@@ -324,7 +324,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'whelm',
         name: 'Whelm',
-        description: 'The elemental surges over a victim and tries to pull it into the churning current.',
+        description: 'Surges over a victim and pulls it into the current.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -338,7 +338,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'slime_cyan', tint: 0x4080ff, scale: 2.6 },
     themes: ['sewers'],
     role: 'elite',
-    description: 'A column of living floodwater that rises from the channel and crashes down on anyone wading nearby.',
+    description: 'A column of living floodwater.',
   },
   // Simplified: Multiattack is one Bite and two Tentacles. Bite is Poisoned with a save-ends at the Constitution DC 15 (the SRD
   // applies that save after a long rest; the maximum-HP drain is dropped). Tentacle (reach 10 ft.) Grappled (escape DC 13) is a Strength
@@ -369,7 +369,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The otyugh bites and lashes out with two tentacles.',
+        description: 'Bites and lashes with two tentacles.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -378,7 +378,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A filth-caked maw whose bite leaves a creeping fever behind.',
+        description: 'A filth-caked maw that leaves a creeping fever.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -389,7 +389,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'tentacle',
         name: 'Tentacle',
-        description: 'A barbed, rope-thick tentacle that whips out of the muck and coils around its prey.',
+        description: 'A barbed tentacle whips out of the muck and coils around prey.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -400,7 +400,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'tentacle_slam',
         name: 'Tentacle Slam',
-        description: 'The otyugh slams a held victim against the wall or floor with stunning force.',
+        description: 'Slams a held victim against the wall or floor.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -412,7 +412,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xb8a850, scale: 1.2 },
     themes: ['sewers', 'fungal'],
     role: 'boss',
-    description: 'A bloated heap of tentacles and teeth that feeds on the waste of the whole city and anything that wanders in.',
+    description: 'A bloated heap of tentacles and teeth.',
   },
   // Simplified: Multiattack is two Tentacles and Consume Memories (the SRD only allows it against a Charmed or Grappled
   // creature, which cannot be required here; the memory gain is dropped). Dominate Mind is 2/Day: Charmed with a Wisdom
@@ -451,7 +451,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The aboleth lashes twice with its tentacles and rips at its victim\'s mind.',
+        description: "Lashes twice with its tentacles and rips at a victim's mind.",
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 3 },
@@ -460,7 +460,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'tentacle',
         name: 'Tentacle',
-        description: 'A long, slime-slick tentacle that lashes out and wraps around the target.',
+        description: 'A slime-slick tentacle that wraps around the target.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 3 },
@@ -471,7 +471,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'consume_memories',
         name: 'Consume Memories',
-        description: 'The aboleth gnaws at a victim\'s thoughts, tearing away memories in a wave of pain.',
+        description: "Gnaws at a victim's thoughts, tearing away memories.",
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -481,7 +481,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'dominate_mind',
         name: 'Dominate Mind',
-        description: 'A pulse of alien will that bends a creature into serving the aboleth.',
+        description: "A pulse of alien will that bends a creature into the aboleth's service.",
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -493,7 +493,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0x30d0a0, scale: 2.2 },
     themes: ['sewers', 'marsh'],
     role: 'boss',
-    description: 'An ancient, many-eyed horror from before the city that rules the deep cisterns and bends minds to its will.',
+    description: 'An ancient many-eyed horror that bends minds.',
   },
   // Simplified: Multiattack is two Slams. Hail of Bark (180 ft., a single range) has longRange = range + 1. Drops Animate Trees
   // (summoning) and Siege Monster. Resistances Bludgeoning and Piercing and Vulnerability Fire are plain damage types here.
@@ -530,7 +530,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A gnarled limb as thick as a barrel swung down like a maul.',
+        description: 'A gnarled limb swung down like a maul.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -540,7 +540,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'hail_of_bark',
         name: 'Hail of Bark',
-        description: 'The treant flings a storm of splintered bark that skewers a distant target.',
+        description: 'Flings splintered bark that skewers a distant target.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 36, longRange: 37 },
@@ -551,7 +551,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'mushking_moss', scale: 2.1 },
     themes: ['fungal', 'ruin', 'forest'],
     role: 'boss',
-    description: 'A towering, moss-bearded tree-warden that has taken root among the glowing caverns and guards them from intruders.',
+    description: 'A moss-bearded tree-warden of the glowing caverns.',
   },
   // Simplified: Spellcasting keeps three spell-like actions: Command (2/Day, here the Grovel order: Prone for 1 round),
   // Hold Person (1/Day, Paralyzed with a Wisdom save-ends at DC 12) and Spiritual Weapon (2/Day bonus action: a single
@@ -581,7 +581,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'pact_blade',
         name: 'Pact Blade',
-        description: 'A blade steeped in dark devotion that cuts and then withers what it touches.',
+        description: 'A blade steeped in dark devotion that cuts and withers.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -594,7 +594,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'command',
         name: 'Command',
-        description: 'A barked word of power that forces the listener to the ground.',
+        description: 'A barked word of power that forces the listener down.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -605,7 +605,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'hold_person',
         name: 'Hold Person',
-        description: 'A chanted curse that locks a foe\'s muscles in place.',
+        description: "A chanted curse that locks a foe's muscles.",
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -616,7 +616,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'spiritual_weapon',
         name: 'Spiritual Weapon',
-        description: 'A glowing spectral blade appears beside the target and strikes once.',
+        description: 'A spectral blade appears beside the target and strikes once.',
         icon: 'spell',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -628,7 +628,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'mage_cultist' },
     themes: ['hold'],
     role: 'elite',
-    description: 'A zealot who has sworn the outlaws\' pact to a darker power and fights with a frightening conviction.',
+    description: 'A zealot sworn to a darker power.',
   },
   // Simplified: drops the Parry reaction (reactions cannot be expressed). Multiattack (two attacks in any combination of
   // Greatsword and Heavy Crossbow) is split into a melee pair and a ranged pair. Both attacks carry the extra 1d8 radiant as
@@ -675,7 +675,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'greatsword',
         name: 'Greatsword',
-        description: 'A two-handed sweep of a blessed blade that burns as it cuts.',
+        description: 'A two-handed sweep of a blessed blade that burns.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -688,7 +688,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'heavy_crossbow',
         name: 'Heavy Crossbow',
-        description: 'A bolt loosed from a heavy crossbow, trailing a flash of holy light.',
+        description: 'A heavy crossbow bolt trailing holy light.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 20, longRange: 80 },
@@ -702,7 +702,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'hero_knight', tint: 0xe86a5a, scale: 1.05 },
     themes: ['hold'],
     role: 'elite',
-    description: 'A fallen knight in battered plate who sold his sword to the outlaws and still fights with a noble\'s discipline.',
+    description: 'A fallen knight who sold his sword.',
   },
   // Simplified: Multiattack (two attacks in any combination of Javelin and Longsword) is split into a Longsword pair and a thrown
   // Javelin pair; the melee Javelin is a separate single attack. Javelin range 30/120 ft. Drops the 6-javelin supply.
@@ -748,7 +748,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'longsword',
         name: 'Longsword',
-        description: 'A disciplined, heavy cut from a veteran of many a siege.',
+        description: 'A heavy cut from a veteran.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -758,7 +758,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'javelin',
         name: 'Javelin',
-        description: 'A javelin held in the hand and jabbed at close range.',
+        description: 'A javelin jabbed at close range.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -768,7 +768,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'javelin_thrown',
         name: 'Javelin (Thrown)',
-        description: 'A javelin thrown with a soldier\'s practised overhand arc.',
+        description: 'A javelin thrown overhand.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6, longRange: 24 },
@@ -779,7 +779,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'knight_green', tint: 0x70d890, scale: 1.1 },
     themes: ['hold'],
     role: 'elite',
-    description: 'A grizzled officer in a dented breastplate who now drills the outlaws like a garrison.',
+    description: 'A grizzled officer who drills the outlaws.',
   },
   // Simplified: Multiattack (three attacks in any combination of Rapier and Pistol) is split into a melee triple and a ranged
   // triple. The Rapier's "advantage on the next attack roll this turn" is the Vex mastery (advantage on its next attack against that
@@ -809,7 +809,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The captain makes three rapier thrusts in a flurry.',
+        description: 'Three rapier thrusts in a flurry.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -818,7 +818,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The captain fires three pistol shots in a row.',
+        description: 'Three pistol shots in a row.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6, longRange: 18 },
@@ -827,7 +827,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'rapier',
         name: 'Rapier',
-        description: 'A quick, precise thrust from a duelist who never stands still.',
+        description: 'A quick, precise thrust.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -848,7 +848,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'captains_charm',
         name: 'Captain\'s Charm',
-        description: 'A winning smile and a silver tongue that leave a foe briefly eager to please.',
+        description: 'A winning smile leaves a foe briefly eager to please.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -859,7 +859,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'rogue_navy', tint: 0xf06a30, scale: 1.15 },
     themes: ['hold'],
     role: 'boss',
-    description: 'A silver-tongued sea-dog turned outlaw chief, who duels with a flourish and a pistol at the ready.',
+    description: 'A silver-tongued sea-dog outlaw chief with a pistol.',
   },
   // Simplified: Multiattack (three attacks in any combination of Shortsword and Light Crossbow) is split into a melee triple
   // and a ranged triple. Both attacks carry their poison as a second damage entry (Shortsword also Poisoned until the start
@@ -891,7 +891,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The assassin stabs three times with a poisoned shortsword.',
+        description: 'Stabs three times with a poisoned shortsword.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -900,7 +900,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The assassin fires three poisoned bolts from a light crossbow.',
+        description: 'Fires three poisoned bolts from a light crossbow.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 16, longRange: 64 },
@@ -909,7 +909,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'shortsword',
         name: 'Shortsword',
-        description: 'A blade slick with a fast-acting venom that sickens as it cuts.',
+        description: 'A fast-acting venom that sickens as it cuts.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -923,7 +923,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'light_crossbow',
         name: 'Light Crossbow',
-        description: 'A silent bolt tipped with lethal poison, loosed from the shadows.',
+        description: 'A silent, lethally poisoned bolt from the shadows.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 16, longRange: 64 },
@@ -936,7 +936,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'dash',
         name: 'Cunning Action: Dash',
-        description: 'A bonus-action burst of speed: gain extra movement equal to its speed.',
+        description: 'Bonus action: gain extra movement equal to its speed.',
         icon: 'dash',
         cost: 'bonus',
         targeting: { kind: 'self' },
@@ -945,7 +945,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'disengage',
         name: 'Cunning Action: Disengage',
-        description: 'A bonus-action slip away: its movement provokes no opportunity attacks this turn.',
+        description: 'Bonus action: its movement provokes no opportunity attacks this turn.',
         icon: 'disengage',
         cost: 'bonus',
         targeting: { kind: 'self' },
@@ -955,7 +955,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'hooded_black', scale: 1.05 },
     themes: ['hold'],
     role: 'boss',
-    description: 'A hooded killer-for-hire who strikes from the dark with poisoned steel and is gone before the alarm is raised.',
+    description: 'A hooded killer with poisoned steel.',
   },
   // Simplified: drops Gear, Thieves' Cant and the passive senses line beyond Passive Perception. The Light Crossbow
   // (80/320 ft.) is 16/64 cells. Reuses the brown rogue model.
@@ -1004,7 +1004,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'rogue_brown', tint: 0xc8b8a0 },
     themes: ['hold', 'ruin'],
     role: 'minion',
-    description: 'A ragged cutthroat in patched leathers, one of the many hands the hold lets loose on the roads.',
+    description: 'A ragged cutthroat in patched leathers.',
   },
   // Simplified: drops Gear and skills. The Spear is split into a melee attack and a thrown attack (20/60 ft. = 4/12 cells).
   {
@@ -1052,7 +1052,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'knight_green', scale: 0.95 },
     themes: ['hold', 'ruin'],
     role: 'minion',
-    description: 'A watchman in a chain shirt who keeps the hold\'s gate and does not much like being asked questions.',
+    description: 'A chain-shirted gate watchman.',
   },
   // Simplified: drops Gear and skills (Deception, Religion). The Wisdom save proficiency is kept as printed (+2).
   // The Ritual Sickle's extra 1 necrotic damage is a second damage entry.
@@ -1080,7 +1080,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
       {
         id: 'ritual_sickle',
         name: 'Ritual Sickle',
-        description: 'A sickle slash that leaves a cold, unholy sting behind it.',
+        description: 'A sickle slash with a cold, unholy sting.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1094,6 +1094,6 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'hooded_black', scale: 0.9, tint: 0xb89898 },
     themes: ['crypt', 'library', 'hell'],
     role: 'minion',
-    description: 'A hooded devotee who mumbles prayers over a notched sickle and thinks the dark is listening.',
+    description: 'A hooded devotee with a notched sickle.',
   },
 ];

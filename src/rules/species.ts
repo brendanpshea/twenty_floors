@@ -21,8 +21,8 @@ export const SPECIES: SpeciesDef[] = [
     info: {
       id: 'human',
       name: 'Human',
-      description: 'Versatile and driven, humans make their mark wherever they go.',
-      traitSummaries: ['Resourceful: once per floor, your first missed attack roll is automatically rerolled (Heroic Inspiration).'],
+      description: 'Versatile and driven.',
+      traitSummaries: ['Resourceful: once per floor, your first missed attack is rerolled.'],
       visual: HERO_VISUAL,
     },
     speed: 6,
@@ -35,9 +35,9 @@ export const SPECIES: SpeciesDef[] = [
     info: {
       id: 'dwarf',
       name: 'Dwarf',
-      description: 'Stout folk of stone and forge, hard to kill and harder to poison.',
+      description: 'Stout and hard to poison.',
       traitSummaries: [
-        'Dwarven Resilience: resistance to poison damage and advantage on saves against being poisoned.',
+        'Dwarven Resilience: poison resistance and advantage on saves against poison.',
         'Dwarven Toughness: +1 hit point per level.',
       ],
       visual: HERO_VISUAL,
@@ -52,8 +52,8 @@ export const SPECIES: SpeciesDef[] = [
     info: {
       id: 'elf',
       name: 'Elf',
-      description: 'Graceful and long-lived, with a bloodline that wards the mind.',
-      traitSummaries: ['Fey Ancestry: advantage on saving throws to avoid or end the charmed condition.'],
+      description: 'Graceful, with a mind-warding bloodline.',
+      traitSummaries: ['Fey Ancestry: advantage on saves against being charmed.'],
       visual: HERO_VISUAL,
     },
     speed: 6,

@@ -29,7 +29,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'hooves',
         name: 'Hooves',
-        description: 'A hard kick from cloven feet that sends the unwary stumbling.',
+        description: 'A hard kick from cloven feet.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -41,7 +41,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'mockery',
         name: 'Mockery',
-        description: 'A barbed jeer that stings the mind of whoever hears it.',
+        description: 'A barbed jeer that stings the mind.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 18, longRange: 19 },
@@ -52,7 +52,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_mage', tint: 0xe0a860 },
     themes: ['forest'],
     role: 'standard',
-    description: 'A grinning goat-legged prankster who heckles intruders from the shade of the old trees.',
+    description: 'A goat-legged prankster who heckles intruders.',
   },
   // Simplified: drops Climb (walks at 40 ft.) and skills. Claw's Prone applies to any target (the 'Large or smaller' limit is not expressible) until the start of the bear's next turn, as the Wolf's bite does.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a bear quadruped (none available; roster-options.md lists it as dropped); wolf body, big and brown, as stand-in.
@@ -99,7 +99,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A swipe of blunt claws that can bowl a target over.',
+        description: 'A blunt claw swipe that can bowl a target over.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -111,7 +111,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xb07a40, scale: 1.6 },
     themes: ['forest', 'peaks'],
     role: 'standard',
-    description: 'A shaggy, short-tempered bear that defends its patch of woodland with surprising speed.',
+    description: 'A shaggy, short-tempered bear.',
   },
   // Simplified: drops skills. Nimble Escape (Disengage or Hide as a bonus action; only the Disengage half is expressed) is the 'nimbleEscape' trait. Rend's Prone applies to any target until the start of the tiger's next turn.
   {
@@ -140,7 +140,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws like curved blades that drag a target to the ground.',
+        description: 'Curved claws that drag a target down.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -152,7 +152,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'cat', scale: 2.2 },
     themes: ['forest'],
     role: 'standard',
-    description: 'A striped ambusher that stalks the undergrowth and strikes from the long grass.',
+    description: 'A striped ambusher in the long grass.',
   },
   // Simplified: drops Bloodied Fury (advantage on melee attacks while Bloodied) and the charge rider on Gore (extra 2d6 piercing and Prone after a 20-ft. straight run), which depend on movement tracking. The Strength save proficiency (+5) is kept.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a boar quadruped (none available); wolf body, big and pinkish grey, as stand-in.
@@ -180,7 +180,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'gore',
         name: 'Gore',
-        description: 'A lowered head and a pair of tusks driven in with the whole body behind them.',
+        description: 'Lowered head and tusks, whole body behind them.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -191,7 +191,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xc09890, scale: 1.45 },
     themes: ['forest'],
     role: 'elite',
-    description: 'A bristling tusker the size of a pony that charges at anything loud or bright.',
+    description: 'A pony-sized tusker that charges.',
   },
   // Simplified: drops the Trampling Charge bonus action (Recharge 5-6; a move-through attack that cannot be expressed here) and skills. Pike reach is 10 ft. (2 cells). Longbow 150/600 ft. is 30/120 cells. Multiattack is split into a melee and a ranged version because the SRD allows any mix; mixed pike-and-bow turns are dropped.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a centaur (none available); hero_knight body, green, large, as stand-in.
@@ -238,7 +238,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'pike',
         name: 'Pike',
-        description: 'A long pike thrust from well beyond a sword reach.',
+        description: 'A long pike thrust from beyond sword reach.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -248,7 +248,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'longbow',
         name: 'Longbow',
-        description: 'A bow drawn at full gallop by a rider with a steady eye.',
+        description: 'A bow drawn at full gallop.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -259,7 +259,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_knight', tint: 0x80b070, scale: 1.4 },
     themes: ['forest'],
     role: 'elite',
-    description: 'A pike-wielding warrior of the deep woods, as fast as a horse and a good deal less forgiving.',
+    description: 'A fast, pike-wielding forest warrior.',
   },
   // Simplified: Lycanthrope: fixed form, no Shape-Shift and no curse (the bite is plain damage). Statted in its Large wolf-humanoid hybrid form (Scratch, Bite and Longbow at 30 ft.). Drops Shape-Shift, the Bite's curse and skills. Longbow 150/600 ft. is 30/120 cells. Multiattack is split into melee, melee-plus-bite and ranged versions; mixed scratch-and-bow turns are dropped.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): KayKit Werewolf (Mystery Monthly 4/5, unowned; roster-options.md); wolf body, big and blue-grey, as stand-in.
@@ -335,7 +335,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'longbow',
         name: 'Longbow',
-        description: 'An arrow loosed from the fringe of the moonlight.',
+        description: 'An arrow loosed from the edge of the moonlight.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -346,7 +346,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0x9aa4c8, scale: 1.55 },
     themes: ['forest'],
     role: 'elite',
-    description: 'A wolf-headed brute that hunts as part of a pack and shoots as well as it bites.',
+    description: 'A wolf-headed brute that shoots as well as it bites.',
   },
   // Simplified: Lycanthrope: fixed form, no Shape-Shift and no curse (the bite is plain damage). Statted in its Large tiger-humanoid hybrid form (Scratch, Bite and Longbow at 30 ft.). Drops Shape-Shift, the Bite's curse and skills. Prowl (move without opportunity attacks, then Hide) is approximated by the 'nimbleEscape' trait (Disengage as a bonus action). Longbow 150/600 ft. is 30/120 cells. Multiattack is split into melee, melee-plus-bite and ranged versions.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a tiger-headed humanoid (none available); hero_barbarian body, orange, as stand-in.
@@ -422,7 +422,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'longbow',
         name: 'Longbow',
-        description: 'An arrow from a predator that likes to soften its prey from afar.',
+        description: 'An arrow from a predator that softens prey from afar.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -433,7 +433,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0xffa850, scale: 1.25 },
     themes: ['forest'],
     role: 'elite',
-    description: 'A tiger-striped shapeshifter that stalks travellers through the long grass and then strikes all at once.',
+    description: 'A tiger-striped shapeshifter that stalks in long grass.',
   },
   // Simplified: Lycanthrope: fixed form, no Shape-Shift and no curse (the bite is plain damage). Statted in its Medium boar-humanoid hybrid form (Tusk, Gore and Javelin at 30 ft.). Drops Shape-Shift, Gore's curse, the charge rider on Tusk (extra 2d6 piercing and Prone after a 20-ft. run) and skills. Javelin is thrown 30/120 ft. (6/24 cells); the six-javelin supply is not tracked. Multiattack is split into melee, melee-plus-gore and ranged versions; a melee javelin is a plain action only.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a boar-headed humanoid (none available); hero_rogue body, pinkish, as stand-in.
@@ -488,7 +488,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'tusk',
         name: 'Tusk',
-        description: 'A curved tusk swung up in a short, brutal arc.',
+        description: 'A curved tusk swung up in a short arc.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -529,7 +529,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_rogue', tint: 0xc89080, scale: 1.1 },
     themes: ['forest', 'marsh'],
     role: 'elite',
-    description: 'A thick-necked, tusked brute that smashes through thickets with a javelin in each fist.',
+    description: 'A tusked brute with a javelin in each fist.',
   },
   // Simplified: Lycanthrope: fixed form, no Shape-Shift and no curse (the bite is plain damage). Statted in its Large bear-humanoid hybrid form (Rend, Bite and Handaxe at 30 ft.; Climb dropped). Drops Shape-Shift, the Bite's curse and skills. Handaxe is thrown 20/60 ft. (4/12 cells); the four-axe supply is not tracked. Multiattack is split into melee, melee-plus-bite and ranged versions; a melee handaxe is a plain action only.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a bear-headed humanoid (none available); hero_barbarian body, brown, big, as stand-in.
@@ -584,7 +584,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Great claws that tear through shields and shoulders alike.',
+        description: 'Great claws that tear through shields and shoulders.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -594,7 +594,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A crushing bite from a muzzle full of heavy teeth.',
+        description: 'A crushing bite.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -604,7 +604,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'handaxe',
         name: 'Handaxe',
-        description: 'A handaxe hurled by a hand the size of a shovel.',
+        description: 'A handaxe hurled by a shovel-sized hand.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -625,7 +625,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0xa87848, scale: 1.5 },
     themes: ['forest'],
     role: 'boss',
-    description: 'A broad-shouldered guardian of the deep woods who fights on two legs with the strength of a bear.',
+    description: 'A broad guardian of the deep woods.',
   },
   // Simplified: drops Fly and Darkvision; its walking speed is only 10 ft., so it uses its 40 ft. fly speed as its speed. Attach-and-drain is plain damage: each hit deals the 1d6+3 piercing and the 2d4 necrotic drain together, with no attachment.
   {
@@ -666,7 +666,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'bat', tint: 0xd06060, scale: 0.9 },
     themes: ['marsh', 'depths'],
     role: 'standard',
-    description: 'A fist-sized, blood-hungry flier that homes in on warm bodies near still water.',
+    description: 'A fist-sized flier that drinks blood.',
   },
   // Simplified: drops Swim (walks at its 20 ft.), Hold Breath and skills. Bite's Grappled (escape DC 12) is modelled as a Strength save-ends at DC 12, with Restrained until the grapple ends; the 'Medium or smaller' limit is not expressible. The Constitution save proficiency (+3) is kept.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a crocodile (none available; roster-options.md lists it as dropped); giant_rat body, large and green, as stand-in.
@@ -695,7 +695,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A snap of the jaws that drags prey toward the water and holds on.',
+        description: 'A snap that drags prey toward the water and holds on.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -708,7 +708,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_rat', tint: 0x58a060, scale: 1.5 },
     themes: ['marsh'],
     role: 'standard',
-    description: 'A long, low shape that waits motionless in the reeds until something comes close enough to seize.',
+    description: 'A low shape waiting in the reeds.',
   },
   // Simplified: an ordinary one-cell creature; drops Swim (walks at 30 ft.), the Swarm trait, Blindsight and the reduced Bites damage while Bloodied (1d4+4 piercing instead of 1d8+4). The plain physical resistances are kept as printed; the Petrified condition immunity is not expressible.
   {
@@ -735,7 +735,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'bites',
         name: 'Bites',
-        description: 'A writhing mass of fangs that each deliver a little venom.',
+        description: 'A writhing mass of venomous fangs.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -749,7 +749,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x80c060, scale: 2.5 },
     themes: ['marsh'],
     role: 'elite',
-    description: 'A tangle of marsh vipers that pours across the ground as one hissing, biting thing.',
+    description: 'A tangle of marsh vipers moving as one.',
   },
   // Simplified: drops Vanish (invisibility), Incorporeal Movement, Consume Life, Ephemeral, Illumination, Darkvision and Hover. It moves at its Fly speed of 50 ft. (its walking speed is 5 ft.). Shock is kept. The plain resistances and immunities are copied; the Exhaustion and Petrified condition immunities are not expressible.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a small glowing orb or wisp (none available); shadow body, tiny and green-white, as stand-in.
@@ -777,7 +777,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'shock',
         name: 'Shock',
-        description: 'A crackle of marsh-light that jumps from its glow into the nearest living thing.',
+        description: 'A crackle of marsh-light jumps into the nearest living thing.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -788,7 +788,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0x80ffb0, scale: 0.5 },
     themes: ['marsh'],
     role: 'elite',
-    description: 'A pale, drifting lantern-flame that lures travellers off the dry path and into the mud.',
+    description: 'A pale lantern-flame that lures travellers into the mud.',
   },
   // Simplified: drops Fly and Swim (walks at 30 ft.), Amphibious, Blindsight, Darkvision and skills. Acid Breath is a 15-ft.-long, 5-ft.-wide line (3 cells) from the wyrmling, Recharge 5-6.
   {
@@ -838,7 +838,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'acid_breath',
         name: 'Acid Breath',
-        description: 'A spray of caustic slime spat out in a narrow stream.',
+        description: 'A narrow spray of caustic slime.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 3 } },
@@ -850,7 +850,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_black', scale: 0.8 },
     themes: ['marsh'],
     role: 'elite',
-    description: 'A young swamp dragon with a glossy black hide that lurks half-submerged in stagnant water.',
+    description: 'A young swamp dragon with a glossy black hide.',
   },
   // Simplified: keeps two claws plus two damaging spell-like actions. Magic Missile (level 4 version, 6 darts: 6d4+6 force, auto-hit) has a single range of 120 ft. (24 cells), longRange = range + 1. Phantasmal Killer is 2/Day (two uses per floor): Wisdom save DC 14, 4d10 psychic, half on a success (as the level 4 spell); on a failure the target is Poisoned (the same Disadvantage on attack rolls and ability checks) with a Wisdom save-ends at DC 14 at the end of each of its turns, and takes the 4d10 again at the start of each of its turns while it lasts (ongoing; that is one tick early, before the first repeat save, because the engine has no end-of-turn damage on a failed repeat save). Drops Coven Magic, Magic Resistance, Soul Bag, Nightmare Haunting, Detect Magic, Etherealness, Plane Shift, Shape-Shift and skills.
   {
@@ -906,7 +906,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'phantasmal_killer',
         name: 'Phantasmal Killer',
-        description: 'A whispered nightmare that turns the target own mind against it.',
+        description: 'A whispered nightmare that turns the mind against itself.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -919,7 +919,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hag_green', tint: 0x9070b0, scale: 1.1 },
     themes: ['marsh'],
     role: 'boss',
-    description: 'A hunched, cackling crone of the fen who trades in dreams and dread.',
+    description: 'A cackling fen crone who trades in dread.',
   },
   // Simplified: drops Climb (walks at 40 ft.), skills and the charge rider on Ram (extra 2d4 bludgeoning and Prone after a 20-ft. straight run). The Strength save proficiency (+5) is kept.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a goat quadruped (none available); giant_rat body, large and off-white, as stand-in.
@@ -947,7 +947,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'ram',
         name: 'Ram',
-        description: 'A lowered-head butt from a mountain beast with heavy horns.',
+        description: 'A heavy-horned head-butt.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -958,7 +958,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_rat', tint: 0xe8e0d0, scale: 1.25 },
     themes: ['peaks'],
     role: 'standard',
-    description: 'A shaggy, horned climber of high ledges that happily butts anything on its path.',
+    description: 'A shaggy, horned climber that butts anything.',
   },
   // Simplified: drops flight itself, but its walking speed is only 10 ft., so it moves at its Fly speed of 80 ft. (16 cells). Drops skills and languages.
   {
@@ -994,7 +994,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Great talons that rip, trailing a faint golden light.',
+        description: 'Great talons trailing faint golden light.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1008,7 +1008,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'birb_gold', scale: 1.4 },
     themes: ['peaks'],
     role: 'standard',
-    description: 'A huge golden-feathered raptor that guards the high crags and swoops on those who disturb them.',
+    description: 'A huge golden-feathered raptor of the crags.',
   },
   // Simplified: drops Fly (it walks at its 20 ft.). Luring Song is a self-centred 300-ft. (60-cell) area: a failed Wisdom save (DC 11) applies Charmed with a Wisdom save-ends at DC 11. It is usable once per floor instead of until Concentration ends; Charmed carries the SRD's Incapacitated rider (it ends with the same save); the pull toward the harpy, the Humanoid/Giant limit and the 24-hour immunity are not expressible.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a winged humanoid (none available); hero_rogue body, violet, as stand-in.
@@ -1036,7 +1036,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A hooked talon swiped at the face or throat.',
+        description: 'A hooked talon at the face or throat.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1046,7 +1046,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'luring_song',
         name: 'Luring Song',
-        description: 'A sweet, haunting melody that drags the listener will away.',
+        description: 'A haunting melody that draws the listener away.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 60 } },
@@ -1059,7 +1059,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_rogue', tint: 0xb090c8, scale: 1.0 },
     themes: ['peaks'],
     role: 'standard',
-    description: 'A feathered siren perched on a high ledge, singing to draw travellers off the path.',
+    description: 'A feathered siren singing from a high ledge.',
   },
   // Simplified: drops Fly and Flyby (walks at 40 ft.) and skills.
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a hippogriff or griffon (none available); wolf body, large and tawny, as stand-in.
@@ -1096,7 +1096,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Eagle-claws and a beak driven in by a lunge of the horse-shaped body.',
+        description: 'Eagle claws and beak in a lunge.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1107,7 +1107,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xd8b070, scale: 1.5 },
     themes: ['peaks'],
     role: 'standard',
-    description: 'A horse-bodied, eagle-headed beast that nests on the crags and fights fiercely over its territory.',
+    description: 'A horse-bodied, eagle-headed beast.',
   },
   // Simplified: drops skills and languages. Its walking speed is only 10 ft., so it moves at its Fly speed of 60 ft. (12 cells). Gouge's Poisoned lasts until the end of its next turn, modelled as rounds: 1.
   {
@@ -1134,7 +1134,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'gouge',
         name: 'Gouge',
-        description: 'A hooked beak that stabs into flesh and leaves its victim queasy.',
+        description: 'A hooked beak that leaves the victim queasy.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1146,7 +1146,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'birb_grey', scale: 1.3 },
     themes: ['peaks'],
     role: 'standard',
-    description: 'A bald, bad-tempered scavenger bird that circles above the weak and the wounded.',
+    description: 'A bald, bad-tempered scavenger bird.',
   },
   // Simplified: drops flight itself, but its walking speed is only 10 ft., so it moves at its Fly speed of 90 ft. (18 cells); drops Air Form and Darkvision. Whirlwind (Recharge 4-6) is a self-centred area of radius 1 cell (the SRD hits one Medium or smaller creature in its space): Strength save DC 13, 4d10+2 thunder (half on a success) and Prone until the start of its next turn; the 20-ft. push is dropped. The plain resistances are copied as printed (this stat block has no 'nonmagical' qualifier). The Exhaustion and Petrified immunities are not expressible. Thunderous Slam reach is 10 ft. (2 cells).
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a swirling vortex (none available); shadow body, large and pale blue, as stand-in.
@@ -1183,7 +1183,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'thunderous_slam',
         name: 'Thunderous Slam',
-        description: 'A fist of compressed wind that lands with a thunderclap.',
+        description: 'A fist of compressed wind with a thunderclap.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1193,7 +1193,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       {
         id: 'whirlwind',
         name: 'Whirlwind',
-        description: 'The elemental spins up into a howling gale that hurls nearby creatures down.',
+        description: 'Spins into a howling gale that hurls nearby creatures down.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 1 } },
@@ -1206,6 +1206,6 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xc8e8ff, scale: 1.8 },
     themes: ['peaks', 'ice'],
     role: 'elite',
-    description: 'A roaring column of wind that scours the high ledges and flings travellers into the gorge.',
+    description: 'A roaring column of wind.',
   },
 ];

@@ -38,7 +38,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'thrown_dagger',
         name: 'Thrown Dagger',
-        description: 'A dagger flung from behind a bigger kobold\'s legs.',
+        description: 'A dagger flung from behind a bigger kobold.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -49,7 +49,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'goblin_minion', tint: 0xd8603c, scale: 0.8 },
     themes: ['lair'],
     role: 'standard',
-    description: 'A scrawny, scaly worshipper of the dragon that scurries through the bone piles in a jeering mob.',
+    description: 'A scrawny dragon-worshipper in a jeering mob.',
   },
   // Simplified: Draconic Origin is chosen as fire (fire resistance, fire damage on the Claw and the breath); drops
   // the Leap bonus action, Blindsight, Darkvision and skills. Dragon's Breath is a 30-ft. cone (6 cells), Recharge 5-6.
@@ -90,7 +90,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A scaled, taloned hand that rakes flesh and leaves it scorched.',
+        description: 'A taloned hand that leaves flesh scorched.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -103,7 +103,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'dragons_breath',
         name: "Dragon's Breath",
-        description: 'A roar of dragonfire inherited from a far-off ancestor, washing over everything ahead.',
+        description: 'A roar of dragonfire washing over everything ahead.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -115,7 +115,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0x70c070, scale: 1.2 },
     themes: ['lair', 'foundry', 'hold'],
     role: 'elite',
-    description: 'A scaled warrior of mixed blood who fights for the dragon and breathes fire like its sire.',
+    description: 'A scaled warrior who breathes fire for the dragon.',
   },
   // Simplified: drops Fly, Swim, Amphibious, Blindsight, Darkvision and skills. Acid Breath is a 30-ft.-long, 5-ft.-wide line (6 cells). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed.
   {
@@ -152,7 +152,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws and fangs slick with corrosive spit that eats at armour and skin alike.',
+        description: 'Claws and fangs slick with corrosive spit.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -165,7 +165,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'acid_breath',
         name: 'Acid Breath',
-        description: 'A hissing spray of acid shot across the cavern floor in a narrow stream.',
+        description: 'A narrow spray of acid.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 6 } },
@@ -177,7 +177,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_black', scale: 1.35 },
     themes: ['lair', 'marsh'],
     role: 'elite',
-    description: 'A swamp-scented dragon of stained black scales that haunts the dripping corners of the lair.',
+    description: 'A swamp-scented dragon of stained black scales.',
   },
   // Simplified: drops Fly, Burrow, Blindsight, Darkvision and skills. Lightning Breath is a 60-ft.-long, 5-ft.-wide line (12 cells). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed.
   {
@@ -214,7 +214,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws crackling with static that jolts muscle even through the wound.',
+        description: 'Claws crackling with static.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -227,7 +227,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'lightning_breath',
         name: 'Lightning Breath',
-        description: 'A roaring bolt of lightning thrown the length of the passage.',
+        description: 'A bolt of lightning down the passage.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 12 } },
@@ -239,7 +239,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_blue', scale: 1.4 },
     themes: ['lair'],
     role: 'elite',
-    description: 'A vain, crackling dragon of sapphire scales whose roars make the air smell of storms.',
+    description: 'A vain, crackling dragon of sapphire scales.',
   },
   // Simplified: drops Fly, Climb, Blindsight, Darkvision and skills. Fire Breath is a 30-ft. cone (6 cells). Rend reach is 10 ft. (2 cells). Three Rend attacks as printed. Elite rather than boss, as no legendary actions are modelled.
   {
@@ -276,7 +276,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Rending claws trailing heat that scorches whatever they open.',
+        description: 'Rending claws trailing heat.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -289,7 +289,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A billowing gout of dragonfire that fills the cavern in front of the beast.',
+        description: 'A billowing gout of dragonfire.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -301,7 +301,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_red', scale: 1.5 },
     themes: ['lair', 'foundry'],
     role: 'elite',
-    description: 'A hot-tempered young dragon of ember-red scales that guards its first hoard with a rage that outweighs its years.',
+    description: 'A hot-tempered young ember-red dragon.',
   },
   // Simplified: drops Fly, Swim, Amphibious, Blindsight, Darkvision, skills, the lair's 4/Day Legendary Resistance and the rest of the Spellcasting list (Detect Magic, Speak with Dead). Legendary Resistance 3/Day and the Legendary Actions are kept, one a round (house rule): Cloud of Insects: Dexterity DC 17, 4d10 poison, one creature within 120 ft. = 24 cells, the Concentration disadvantage is dropped. Frightful Presence is the Fear spell (30-ft. cone = 6 cells, Wisdom DC 17, Frightened for up to a minute = 10 rounds with a Wisdom save-ends repeated each turn in place of the spell's line-of-sight save; dropping held items and the forced Dash away are not modelled). Pounce keeps only its Rend (the move is dropped). Vitriolic Sphere (1/Day, DC 17, 10d4 acid in a 20-ft. radius, half on a save; once per floor) is kept without its delayed 5d4 end-of-next-turn acid. Kept: the Multiattack option that replaces one Rend with Acid Arrow (level 3 version, +9, range 90 ft. = 18 cells, longRange = range + 1 because it has one range): 5d4 acid on a hit; the delayed 3d4 end-of-turn acid and the half damage on a miss are dropped. Acid Breath is a 60-ft.-long, 5-ft.-wide line (12 cells). Rend reach is 10 ft. (2 cells). XP is the printed 11,500, not the in-lair 13,000.
   {
@@ -338,7 +338,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_spell',
         name: 'Multiattack (Spell)',
-        description: 'The dragon rends twice and works a spell in place of its third attack.',
+        description: 'Rends twice and casts a spell for the third attack.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -347,7 +347,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Great claws that smoke where the acid on them meets stone.',
+        description: 'Great claws that smoke where acid meets stone.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -360,7 +360,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'acid_breath',
         name: 'Acid Breath',
-        description: 'A rope of acid spat clean across the cavern.',
+        description: 'A rope of acid spat across the cavern.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 12 } },
@@ -371,7 +371,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'acid_arrow',
         name: 'Acid Arrow',
-        description: 'A shimmering green bolt of acid conjured from nowhere and sent flying at a foe.',
+        description: 'A green bolt of acid conjured and sent at a foe.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 18, longRange: 19 },
@@ -381,7 +381,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'vitriolic_sphere',
         name: 'Vitriolic Sphere',
-        description: 'A glowing ball of acid streaks to a point within 150 feet and bursts in a 20-foot radius.',
+        description: 'A ball of acid streaks to a point within 150 feet and bursts in a 20-foot radius.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -400,7 +400,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'cloud_of_insects',
         name: 'Cloud of Insects',
-        description: 'A choking swarm of stinging insects boils around one creature the dragon can see within 120 feet.',
+        description: 'A stinging insect swarm boils around one creature within 120 feet.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24 },
@@ -410,7 +410,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'frightful_presence',
         name: 'Frightful Presence',
-        description: 'The dragon casts Fear: a wave of dread washes over everything in front of it.',
+        description: 'Casts Fear. A wave of dread washes over everything ahead.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -423,7 +423,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_black', scale: 2 },
     themes: ['lair', 'marsh'],
     role: 'elite',
-    description: 'An immense, skull-faced dragon of oily black scales that has made a stagnant pool of acid out of its lair.',
+    description: 'A skull-faced black dragon in a pool of acid.',
   },
   // Simplified: drops Fly, Burrow, Blindsight, Darkvision, skills, the lair's 4/Day Legendary Resistance and the rest of the Spellcasting list (Detect Magic, Invisibility, Mage Hand, Scrying, Sending). Shatter (At Will, DC 18, 3d8 thunder, 10-ft. radius within 60 ft., half on a save) is its own action, because a point-targeted area save cannot run inside a multiattack. Lightning Breath is a 90-ft.-long, 5-ft.-wide line (18 cells). Rend reach is 10 ft. (2 cells). XP is the printed 15,000, not the in-lair 18,000. Legendary Resistance 3/Day and the Legendary Actions are kept, one a round (house rule): Sonic Boom uses Shatter and Tail Swipe uses Rend; Cloaked Flight (Invisibility and flight) is left out because invisibility and flight are not modelled.
   {
@@ -460,7 +460,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws as long as spears that leave blue arcs hissing in every wound.',
+        description: 'Spear-long claws that leave blue arcs in every wound.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -473,7 +473,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'lightning_breath',
         name: 'Lightning Breath',
-        description: 'A blinding bolt of lightning that tears through the cavern in a line.',
+        description: 'A blinding lightning bolt in a line.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 18 } },
@@ -502,7 +502,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_blue', scale: 2.1 },
     themes: ['lair'],
     role: 'elite',
-    description: 'A towering desert-hued dragon that drowns its lair in thunder and sits atop heaps of glittering sand and coin.',
+    description: 'A desert dragon sitting on sand and coin.',
   },
   // Simplified: drops Fly, Climb, Blindsight, Darkvision, skills, the lair's 4/Day Legendary Resistance and the rest of the Spellcasting list (Detect Magic). Fireball (1/Day, DC 20, 8d6 fire, once per floor) and Command (At Will, DC 20, level 2 version: one target instead of two, Grovel only, as for the Cultist Fanatic) are kept as their own actions. Kept: the Multiattack option that replaces one Rend with Scorching Ray (+12, 2d6 fire per ray, three rays at the one target; range 120 ft. = 24 cells, longRange = range + 1 because it has one range). Fire Breath is a 60-ft. cone (12 cells). Rend reach is 10 ft. (2 cells). XP is the printed 18,000, not the in-lair 20,000. Legendary Resistance 3/Day and the Legendary Actions are kept, one a round (house rule): Commanding Presence uses Command; Fiery Rays uses a single Scorching Ray, not the spell's three, because an option performs one action. Pounce keeps only its Rend (the move is dropped).
   {
@@ -539,7 +539,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_spell',
         name: 'Multiattack (Spell)',
-        description: 'The dragon rends twice and works a spell in place of its third attack.',
+        description: 'Rends twice and casts a spell for the third attack.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -548,7 +548,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws as thick as tree limbs, sheathed in a flicker of fire.',
+        description: 'Tree-limb claws sheathed in flickering fire.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -561,7 +561,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A river of fire that pours out over the whole width of the cavern.',
+        description: 'A river of fire across the whole cavern.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -572,7 +572,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'scorching_ray',
         name: 'Scorching Ray',
-        description: 'A single streak of fire hurled from the dragon\'s maw at a distant foe.',
+        description: 'A streak of fire hurled at a distant foe.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -582,7 +582,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'fireball',
         name: 'Fireball',
-        description: 'A bright streak flies to a point within 150 feet and blooms into a 20-foot-radius fireball.',
+        description: 'A streak flies to a point within 150 feet and blooms into a 20-foot-radius fireball.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -593,7 +593,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'command',
         name: 'Command',
-        description: 'A single word of draconic authority that forces the listener to the ground.',
+        description: 'A word of draconic authority that forces the listener down.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -612,7 +612,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_red', scale: 2.3 },
     themes: ['lair'],
     role: 'boss',
-    description: 'A mountain of red scale and ancient greed whose very breathing warms the cavern like a forge.',
+    description: 'A mountain of red scale and ancient greed.',
   },
   // Simplified: size is Gargantuan in the SRD; the game has no larger size than huge, so it is huge, with the largest visual scale in the game. Drops Fly, Climb, Blindsight, Darkvision, skills, the lair's 5/Day Legendary Resistance and the rest of the Spellcasting list (Detect Magic, Scrying). Fireball (level 6 version, 1/Day, DC 23, 11d6 fire, once per floor) and Command (At Will, DC 23, level 2 version: one target instead of two, Grovel only, as for the Cultist Fanatic) are kept as their own actions. Kept: the Multiattack option that replaces one Rend with Scorching Ray (level 3 version: four rays, +15, 2d6 fire each, one target; range 120 ft. = 24 cells, longRange = range + 1 because it has one range). Fire Breath is a 90-ft. cone (18 cells). Rend reach is 15 ft. (3 cells). XP is the printed 62,000, not the in-lair 75,000. Legendary Resistance 4/Day and the Legendary Actions are kept, one a round (house rule): Commanding Presence uses Command; Fiery Rays uses a single Scorching Ray (one of the spell's four), because an option performs one action. Pounce keeps only its Rend (the move is dropped).
   {
@@ -649,7 +649,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_spell',
         name: 'Multiattack (Spell)',
-        description: 'The dragon rends twice and works a spell in place of its third attack.',
+        description: 'Rends twice and casts a spell for the third attack.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -658,7 +658,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws as long as a man, wreathed in a roil of white-hot flame.',
+        description: 'Man-long claws wreathed in white-hot flame.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 3 },
@@ -671,7 +671,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A wall of flame that sweeps across the entire cavern and everything in it.',
+        description: 'A wall of flame sweeping the entire cavern.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 18 } },
@@ -682,7 +682,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'scorching_ray',
         name: 'Scorching Ray',
-        description: 'A single streak of fire hurled from the dragon\'s maw at a distant foe.',
+        description: 'A streak of fire hurled at a distant foe.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -692,7 +692,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'fireball',
         name: 'Fireball',
-        description: 'A bright streak flies to a point within 150 feet and blooms into a 20-foot-radius fireball (level 6 version).',
+        description: 'A streak flies to a point within 150 feet and blooms into a 20-foot-radius fireball (level 6).',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -703,7 +703,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
       {
         id: 'command',
         name: 'Command',
-        description: 'A single word of draconic authority that forces the listener to the ground.',
+        description: 'A word of draconic authority that forces the listener down.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -722,6 +722,6 @@ export const LAIR_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_red', scale: 2.7 },
     themes: ['lair'],
     role: 'boss',
-    description: 'The oldest and greediest of its kind, a living volcano of scales that has slept on its hoard since before the kingdom above was founded.',
+    description: 'The oldest, greediest dragon. A living volcano.',
   },
 ];

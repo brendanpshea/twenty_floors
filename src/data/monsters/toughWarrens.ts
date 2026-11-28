@@ -28,7 +28,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'longsword',
         name: 'Longsword',
-        description: 'A disciplined, well-drilled slash from behind a heavy shield.',
+        description: 'A drilled slash from behind a heavy shield.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -38,7 +38,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'longbow',
         name: 'Longbow',
-        description: 'An arrow with a poisoned head, loosed in a volley with the rest of the squad.',
+        description: 'A poisoned arrow loosed in a squad volley.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -52,7 +52,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'goblin_warrior', tint: 0xff7a4a, scale: 1.3 },
     themes: ['warrens', 'hold', 'ruin'],
     role: 'standard',
-    description: 'A goblinoid soldier in mismatched plate who fights in tight ranks and shoots with poisoned arrows.',
+    description: 'A goblinoid soldier in mismatched plate.',
   },
   // Simplified: the bite does not grant Advantage to the next attack against the target (no way to express it).
   {
@@ -90,7 +90,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xa8c060, scale: 1.35 },
     themes: ['warrens', 'forest', 'hold'],
     role: 'standard',
-    description: 'A shaggy, wicked-eyed wolf the size of a pony, bred by goblins to carry riders and run down stragglers.',
+    description: 'A pony-sized wolf bred as a goblin mount.',
   },
   // Simplified: none (Pack Tactics kept; Prone applies on any hit, ignoring the Large-or-smaller check).
   {
@@ -118,7 +118,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A crushing bite that drags a target to the ground.',
+        description: 'A crushing bite that drags a target down.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -130,7 +130,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xc8b0a0, scale: 1.6 },
     themes: ['warrens', 'forest', 'ice', 'peaks'],
     role: 'standard',
-    description: 'A grizzled grey wolf almost as big as a horse, hunting in a pack and bringing its prey down by the throat.',
+    description: 'A grizzled wolf as big as a horse.',
   },
   // Simplified: Abduct dropped; Morningstar loses its Advantage against grappled targets. The stat block lets
   // Javelin and Morningstar mix freely in its Multiattack: melee uses two Morningstars, ranged two Javelins
@@ -209,7 +209,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'quick_grapple',
         name: 'Quick Grapple',
-        description: 'Long arms shoot out of the dark and clamp onto a nearby victim.',
+        description: 'Long arms shoot from the dark and clamp onto a nearby victim.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -220,7 +220,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'bugbear_warrior', tint: 0x6ac08a, scale: 1.1 },
     themes: ['warrens'],
     role: 'elite',
-    description: 'A lanky, silent hunter that tracks adventurers through the warren tunnels and grabs them before they can shout.',
+    description: 'A silent hunter that grabs before you shout.',
   },
   // Simplified: Battleaxe's Prone applies on any hit (no size check); Morningstar's attack Disadvantage rider is
   // dropped; Deafened immunity dropped (no such condition id).
@@ -248,7 +248,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'One head swings the battleaxe while the other brings down the morningstar.',
+        description: 'One head swings a battleaxe, the other a morningstar.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -257,7 +257,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'battleaxe',
         name: 'Battleaxe',
-        description: 'A wide chopping stroke that can sweep a victim off their feet.',
+        description: 'A wide chop that can sweep a victim off their feet.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -268,7 +268,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'morningstar',
         name: 'Morningstar',
-        description: 'A spiked club swung by the second head, aimed at whoever is left standing.',
+        description: 'A spiked club swung by the second head.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -279,7 +279,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xd0b090, scale: 1 },
     themes: ['warrens', 'depths', 'peaks', 'hold'],
     role: 'elite',
-    description: 'A two-headed brute whose heads bicker constantly, yet always agree on whom to hit next.',
+    description: 'A two-headed brute whose heads bicker.',
   },
   // Simplified: drops Loathsome Limbs (and the Troll Limb) and the Charge bonus action. Regeneration 15 HP a turn is kept; Acid or
   // Fire damage stops it until the troll's next turn. HOUSE RULE: it dies at 0 HP like any monster (the SRD's "starts its turn at 0" is dropped).
@@ -308,7 +308,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The troll rakes three times with its long arms.',
+        description: 'Rakes three times with its long arms.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -328,7 +328,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x6ae04a, scale: 1.05 },
     themes: ['warrens', 'depths', 'ice', 'marsh', 'peaks', 'fungal', 'sewers'],
     role: 'elite',
-    description: 'A stooped, warty giant with arms too long and a hunger that never lets up.',
+    description: 'A stooped, warty giant with a constant hunger.',
   },
   // Simplified: Trash Lob's poison lasts until the end of the target's next turn (rounds: 1); Multiattack
   // may mix club and lob in the stat block, here melee is two clubs and ranged is two lobs. Tree Club's Prone
@@ -386,7 +386,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'trash_lob',
         name: 'Trash Lob',
-        description: 'A reeking armful of refuse flung from far away.',
+        description: 'An armful of refuse flung from afar.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 48 },
@@ -398,7 +398,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xd8e070, scale: 1.4 },
     themes: ['warrens', 'peaks'],
     role: 'boss',
-    description: 'A towering warren overlord who rules the goblins by sheer size and throws whatever is closest.',
+    description: 'A towering warren overlord who throws whatever is close.',
   },
   // Simplified: Regeneration (10 HP a turn while above 0, no stopping damage) is kept; drops flight (hover), Shape-Shift, Invisibility (a self-buff bonus action the AI would never use)
   // and the Spellcasting spells Darkness and Gaseous Form (no engine support). Sleep (1/Day, DC 13, once per floor, first-level version) and
@@ -449,7 +449,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A long claw that cuts and withers at once.',
+        description: 'A long claw that cuts and withers.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -462,7 +462,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'nightmare_ray',
         name: 'Nightmare Ray',
-        description: 'A beam of dread that turns a victim\'s own fears against them.',
+        description: "A beam of dread that turns a victim's fears against them.",
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -485,7 +485,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       {
         id: 'charm_person',
         name: 'Charm Person',
-        description: 'A honeyed whisper that makes one humanoid see the oni as a trusted friend.',
+        description: 'A honeyed whisper that makes a humanoid see the oni as a friend.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -498,6 +498,6 @@ export const TOUGH_WARRENS: MonsterDef[] = [
     visual: { model: 'bluedemon', scale: 1.75 },
     themes: ['warrens', 'hold'],
     role: 'boss',
-    description: 'A horned, blue-skinned ogre-mage who commands the warrens from the shadows and feeds on fear.',
+    description: 'A blue-skinned ogre-mage who feeds on fear.',
   },
 ];

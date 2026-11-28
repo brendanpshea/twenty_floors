@@ -38,7 +38,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The incubus lays a hand on its victim twice.',
+        description: 'Lays a hand on its victim twice.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -47,7 +47,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'restless_touch',
         name: 'Restless Touch',
-        description: 'A caress that seeps into the mind and leaves the victim aching and sleepless.',
+        description: 'A caress that leaves the victim sleepless.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -57,7 +57,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'nightmare',
         name: 'Nightmare',
-        description: 'The fiend whispers a waking dream of dread straight into one victim\'s mind.',
+        description: "Whispers a waking dream of dread into a victim's mind.",
         icon: 'spell',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -68,7 +68,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'hypnotic_pattern',
         name: 'Hypnotic Pattern',
-        description: 'A swirl of drifting colours that holds every eye in its spell.',
+        description: 'Drifting colours that hold every eye.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 3 } },
@@ -80,7 +80,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'hero_rogue', tint: 0xd070e0, scale: 1.0 },
     themes: ['hold', 'hell'],
     role: 'elite',
-    description: 'A silver-tongued devil in a handsome face that preys on the weary and the lonely.',
+    description: 'A silver-tongued devil with a handsome face.',
   },
   // Simplified: drops Leap, Disguise Self, Minor Illusion, Geas, Major Image and Scrying (none damaging). Multiattack
   // is two Claws, or one Claw and Corrupting Touch. The curse of Corrupting Touch (1 hour, Charmed and Poisoned)
@@ -121,7 +121,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_touch',
         name: 'Multiattack (Touch)',
-        description: 'The lamia rakes once and lays a corrupting hand on her victim in place of the second blow.',
+        description: 'Rakes once, then lays a corrupting hand on a victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -130,7 +130,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'Hooked talons that tear flesh and cloud the mind with a flash of terrible visions.',
+        description: 'Hooked talons and a flash of terrible visions.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -143,7 +143,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'corrupting_touch',
         name: 'Corrupting Touch',
-        description: 'A gentle touch that drips poison into the thoughts and leaves the victim dazed and obedient.',
+        description: 'A gentle touch that leaves the victim dazed and obedient.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -156,7 +156,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xe890a8, scale: 1.7 },
     themes: ['ruin', 'hold'],
     role: 'elite',
-    description: 'A beautiful desert-dwelling predator with a lion\'s body that lures travellers close with honeyed words.',
+    description: 'A lion-bodied predator with honeyed words.',
   },
   // Simplified: drops Fiendish Restoration, Detect Magic, Mage Hand, Minor Illusion, Water Breathing, Detect Thoughts
   // and Dimension Door. Multiattack (three attacks, Bite or Necrotic Ray in any combination) is split into melee
@@ -188,7 +188,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The naga bites three times with its venomous fangs.',
+        description: 'Bites three times with venomous fangs.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -197,7 +197,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The naga fires three rays of death from its eyes.',
+        description: 'Fires three death rays from its eyes.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -206,7 +206,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Long fangs that sink in from a surprising distance and pump in poison.',
+        description: 'Long fangs that strike from a distance with poison.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -219,7 +219,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'necrotic_ray',
         name: 'Necrotic Ray',
-        description: 'A black-green beam from a hooded stare that withers whatever it strikes.',
+        description: 'A black-green beam that withers what it strikes.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -229,7 +229,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'hold_person',
         name: 'Hold Person',
-        description: 'A murmured word that locks a victim\'s limbs in place.',
+        description: "A murmured word that locks a victim's limbs.",
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -240,7 +240,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'lightning_bolt',
         name: 'Lightning Bolt',
-        description: 'A crackling stroke of lightning that blasts straight down the hall.',
+        description: 'A stroke of lightning down the hall.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 20 } },
@@ -252,7 +252,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x40d8c8, scale: 5 },
     themes: ['library', 'crypt'],
     role: 'elite',
-    description: 'A serpent with a human head that haunts old libraries and tombs, guarding secrets with curses and lightning.',
+    description: 'A human-headed serpent guarding old tombs.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Elemental Restoration, Magic Resistance, Wishes and all the utility spells
   // (Detect Magic, Elementalism, Gaseous Form, Invisibility, Major Image, Plane Shift, Tongues). Multiattack (three
@@ -286,7 +286,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The efreeti cuts three times with its glowing scimitar.',
+        description: 'Cuts three times with a glowing scimitar.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -295,7 +295,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The efreeti hurls three balls of flame from its palm.',
+        description: 'Hurls three balls of flame.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -304,7 +304,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'heated_blade',
         name: 'Heated Blade',
-        description: 'A scimitar glowing white-hot that sears as it slices.',
+        description: 'A white-hot scimitar that sears as it slices.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -317,7 +317,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'hurl_flame',
         name: 'Hurl Flame',
-        description: 'A roaring ball of fire thrown across the room.',
+        description: 'A ball of fire thrown across the room.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -327,7 +327,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'wall_of_fire',
         name: 'Wall of Fire',
-        description: 'A ring of roaring flame leaps up around a spot the genie names.',
+        description: 'A ring of flame leaps up around a spot the genie names.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 2 } },
@@ -339,7 +339,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'bugbear_warrior', tint: 0xffa828, scale: 1.5 },
     themes: ['foundry', 'hell'],
     role: 'elite',
-    description: 'A towering genie of smokeless fire, proud and cruel, who sneers at mortal masters and answers them with flame.',
+    description: 'A proud genie of smokeless fire.',
   },
   // Simplified: drops Fly (walks at its 30 ft.), Elemental Restoration, Magic Resistance, Wishes and the utility
   // spells (Detect Evil and Good, Detect Magic, Create Food and Water, Tongues, Wind Walk, Creation, Gaseous Form,
@@ -375,7 +375,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The djinni slashes three times with its storm-charged blade.',
+        description: 'Slashes three times with a storm-charged blade.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -384,7 +384,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The djinni hurls three cracks of thunder from a distance.',
+        description: 'Hurls three cracks of thunder from a distance.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -393,7 +393,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'storm_blade',
         name: 'Storm Blade',
-        description: 'A curved blade that sparks with lightning at every stroke.',
+        description: 'A curved blade sparking with lightning.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -406,7 +406,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'storm_bolt',
         name: 'Storm Bolt',
-        description: 'A thunderclap flung from an open palm that knocks smaller foes off their feet.',
+        description: 'A thunderclap from an open palm that knocks smaller foes down.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -417,7 +417,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'create_whirlwind',
         name: 'Create Whirlwind',
-        description: 'A howling column of wind sweeps up everything in a wide circle and holds it fast.',
+        description: 'A howling column of wind sweeps up everything in a wide circle.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 4 } },
@@ -429,7 +429,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'hero_mage', tint: 0x78c8ff, scale: 1.5 },
     themes: ['peaks', 'ruin'],
     role: 'elite',
-    description: 'A noble genie of the winds, proud of its freedom, who strikes with lightning and thunder and whirls its enemies aloft.',
+    description: 'A proud wind genie of lightning and thunder.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Inscrutable, the in-lair CR 11 variant and every spell (Detect Magic, Identify, Mage Hand, Minor Illusion,
   // Prestidigitation, Dispel Magic, Legend Lore, Locate Object, Plane Shift, Remove Curse, Tongues). Mind-
@@ -467,7 +467,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The sphinx claws three times in a blur of tawny fur.',
+        description: 'Claws three times in a blur of tawny fur.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -476,7 +476,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A great lion\'s paw with talons as long as daggers.',
+        description: "A lion's paw with dagger-long talons.",
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -486,7 +486,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'mind_rending_roar',
         name: 'Mind-Rending Roar',
-        description: 'A voice like a thundering library of forbidden knowledge that makes every thinking mind reel.',
+        description: 'A thundering voice of forbidden knowledge that makes every mind reel.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 60 } },
@@ -499,7 +499,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xffd860, scale: 2.1 },
     themes: ['library', 'ruin'],
     role: 'elite',
-    description: 'A winged, lion-bodied keeper of ancient knowledge that tests intruders\' wits before it tests their flesh.',
+    description: 'A winged lion that tests wits before flesh.',
   },
   // Simplified: drops Greater Magic Resistance, Fiendish Restoration and every spell (Detect Magic, Detect Thoughts,
   // Disguise Self, Mage Hand, Minor Illusion, Fly, Invisibility, Major Image, Plane Shift; none damaging). The
@@ -531,7 +531,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The rakshasa slashes three times with its curse-laden claws.',
+        description: 'Slashes three times with curse-laden claws.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -540,7 +540,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'cursed_touch',
         name: 'Cursed Touch',
-        description: 'Claws that rake flesh and leave a black, soul-sapping curse in the wound.',
+        description: 'Claws that leave a soul-sapping curse in the wound.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -553,7 +553,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'baleful_command',
         name: 'Baleful Command',
-        description: 'A barked word of terrible authority that wipes every nearby mind blank with dread.',
+        description: 'A barked word of authority that wipes nearby minds blank with dread.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 6 } },
@@ -567,7 +567,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'knight_gold', tint: 0xffc060, scale: 1.1 },
     themes: ['hold'],
     role: 'boss',
-    description: 'A tiger-faced fiend in a nobleman\'s finery whose smooth voice masks a fathomless contempt for the living.',
+    description: 'A tiger-faced fiend in noble finery.',
   },
   // Simplified: drops Diabolical Restoration, Magic Resistance, telepathy and skills. Multiattack (three Ice Spear
   // attacks, one replaceable by Tail) is split into melee, melee-with-tail and ranged versions. The spear's
@@ -602,7 +602,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The devil stabs three times with its frozen spear.',
+        description: 'Stabs three times with a frozen spear.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -611,7 +611,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_tail',
         name: 'Multiattack (Tail)',
-        description: 'The devil stabs twice and sweeps its tail in place of the third thrust.',
+        description: 'Stabs twice and sweeps its tail for the third thrust.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -620,7 +620,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The devil hurls three ice spears, each snapping back to its hand.',
+        description: 'Hurls three ice spears, each returning to its hand.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6, longRange: 24 },
@@ -629,7 +629,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'ice_spear',
         name: 'Ice Spear',
-        description: 'A jagged lance of enchanted ice that bites with bone-deep cold.',
+        description: 'A jagged ice lance with bone-deep cold.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -642,7 +642,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'ice_spear_thrown',
         name: 'Ice Spear (Thrown)',
-        description: 'The same frozen lance hurled across the room before it flies back to its owner.',
+        description: 'The frozen lance hurled across the room, then recalled.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6, longRange: 24 },
@@ -655,7 +655,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'tail',
         name: 'Tail',
-        description: 'A thick, frost-crusted tail that sweeps out with crushing, freezing force.',
+        description: 'A frost-crusted tail sweeping with crushing force.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -668,7 +668,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'ice_wall',
         name: 'Ice Wall',
-        description: 'A sheet of ice erupts from the floor in a rush, crushing whatever stands in its path.',
+        description: 'A sheet of ice erupts from the floor and crushes what stands in its path.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 24, area: { shape: 'sphere', size: 2 } },
@@ -680,7 +680,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'skeleton_warrior', tint: 0xa0e0ff, scale: 1.7 },
     themes: ['ice', 'hell'],
     role: 'elite',
-    description: 'A towering, insect-eyed devil of the frozen ninth hell that guards its realm with a spear of ice.',
+    description: 'A towering ice devil with a spear of frost.',
   },
   // Simplified: drops Magic Resistance, Undead Restoration, the Whirlwind of Sand reaction, the in-lair CR 15 variant and
   // exhaustion immunity. Legendary Resistance is 3/Day (not the 4 in lair). All three Legendary Actions are kept: Dread
@@ -728,7 +728,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         {
           id: 'dread_command',
           name: 'Dread Command',
-          description: 'A single word of tomb-cold authority that forces the listener to the ground.',
+          description: 'A word of tomb-cold authority that forces the listener to the ground.',
           icon: 'spell',
           cost: 'action',
           targeting: { kind: 'creature', melee: false, range: 12 },
@@ -742,7 +742,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The mummy lord strikes with a rotting fist and stares its victim down.',
+        description: 'Strikes with a rotting fist and stares its victim down.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -751,7 +751,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The mummy lord fires a bolt of grave-cold energy and stares its victim down.',
+        description: 'Fires a bolt of grave-cold energy and stares its victim down.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -760,7 +760,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'rotting_fist',
         name: 'Rotting Fist',
-        description: 'A bandaged fist that hits like a falling tomb slab and leaves flesh grey and rotten.',
+        description: 'A bandaged fist that leaves flesh grey and rotten.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -773,7 +773,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'channel_negative_energy',
         name: 'Channel Negative Energy',
-        description: 'A beam of grave-chill that flies from an outstretched, wrapped hand.',
+        description: 'A beam of grave-chill from a wrapped hand.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -783,7 +783,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'dreadful_glare',
         name: 'Dreadful Glare',
-        description: 'A burning stare from the shadows of its wrappings that locks a victim rigid with terror.',
+        description: 'A burning stare that locks a victim rigid with terror.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -794,7 +794,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'harm',
         name: 'Harm',
-        description: 'A whispered curse that makes the target\'s life drain away in a sickening wave.',
+        description: 'A whispered curse that drains life in a sickening wave.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -806,7 +806,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'skeleton_rogue', tint: 0xf0d878, scale: 1.3 },
     themes: ['crypt'],
     role: 'boss',
-    description: 'An ancient priest-king wrapped in cursed linen, risen to guard his tomb with the full power of his faith in death.',
+    description: 'An ancient priest-king in cursed linen.',
   },
   // Simplified: Gargantuan is modelled as huge (the Size type stops there). Drops Burrow 50 ft. (walks at 50 ft.),
   // Tunneler and Swallow (a bonus-action swallow-and-digest). Bite applies Restrained with a Strength save-ends
@@ -836,7 +836,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The worm bites and lashes out with its stinger in the same lunge.',
+        description: 'Bites and stings in the same lunge.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -845,7 +845,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A vast circular maw lined with teeth that clamps down and does not let go.',
+        description: 'A vast toothed maw that clamps down and holds.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -856,7 +856,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'tail_stinger',
         name: 'Tail Stinger',
-        description: 'A barbed stinger on the end of its tail that pumps in venom by the bucketful.',
+        description: 'A barbed stinger that pumps in venom by the bucketful.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -870,7 +870,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0xb860f0, scale: 10 },
     themes: ['depths', 'warrens'],
     role: 'elite',
-    description: 'A colossal, tunnelling worm that swallows everything in its path and leaves a smooth-walled burrow behind.',
+    description: 'A colossal worm that tunnels through everything.',
   },
   // Simplified: drops Fire Absorption (it is immune to fire but does not heal from it; no trait id exists), Immutable Form,
   // Magic Resistance (no monster flag for advantage on saves against magic) and the Exhaustion immunity (not a condition the engine
@@ -910,7 +910,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The golem fires two bolts of flame from its chest.',
+        description: 'Fires two bolts of flame from its chest.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -919,7 +919,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'bladed_arm',
         name: 'Bladed Arm',
-        description: 'A heavy iron blade, heated to a dull glow, that reaches farther than any sword.',
+        description: 'A heavy iron blade, glowing dull red, with extra reach.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -932,7 +932,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'fiery_bolt',
         name: 'Fiery Bolt',
-        description: 'A bolt of white-hot flame spat from a vent in the golem\'s iron chest.',
+        description: 'White-hot flame spat from a chest vent.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -942,7 +942,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'poison_breath',
         name: 'Poison Breath',
-        description: 'A choking cloud of green fumes vents from the golem\'s mouth grille.',
+        description: 'A choking cloud of green fumes from its mouth grille.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -954,7 +954,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xb0c8e8, scale: 1.25 },
     themes: ['foundry'],
     role: 'boss',
-    description: 'A giant iron guardian, built to serve and never tire, that can burn or choke anything its master fears.',
+    description: 'A giant iron guardian that never tires.',
   },
   // Simplified: Fear Aura is an aura (20 ft. = 4 cells, Wisdom DC 21, Frightened for 1 round, immune for the rest of the fight on a
   // success). Drops Fly (walks at 30 ft.), Diabolical Restoration, Magic Resistance, telepathy and skills. Legendary Resistance (4/Day) is kept; the stat block has no Legendary Actions. Multiattack is one Bite, two
@@ -994,7 +994,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'fear_aura',
         name: 'Fear Aura',
-        description: 'Dread rolls off the archdevil and cows every enemy that comes near.',
+        description: 'Dread rolls off the archdevil and cows nearby enemies.',
         radius: 4,
         save: { ability: 'wis', dc: 21 },
         applies: { condition: 'frightened', rounds: 1 },
@@ -1005,7 +1005,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The pit fiend bites, rakes twice with its claws and brings down its mace.',
+        description: 'Bites, rakes twice with its claws and brings down its mace.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1014,7 +1014,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A fanged maw that tears flesh and spills a ruinous venom into the wound.',
+        description: 'A fanged maw that spills ruinous venom into the wound.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1026,7 +1026,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'devilish_claw',
         name: 'Devilish Claw',
-        description: 'A black-nailed claw that drains life with a touch of the pit.',
+        description: 'A black-nailed claw that drains life.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1036,7 +1036,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'fiery_mace',
         name: 'Fiery Mace',
-        description: 'A huge infernal mace wreathed in flame that strikes with the force of a collapsing wall.',
+        description: 'A flaming infernal mace that strikes like a collapsing wall.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1049,7 +1049,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'hellfire_spellcasting',
         name: 'Hellfire Spellcasting',
-        description: 'A word of command in the tongue of the pit brings down a roaring ball of hellfire on the party.',
+        description: 'A word of command brings hellfire down on the party.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -1060,7 +1060,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'hold_monster',
         name: 'Hold Monster',
-        description: 'A word of binding in the tongue of the pit locks one creature rigid where it stands.',
+        description: 'A word of binding locks one creature rigid.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 18 },
@@ -1083,7 +1083,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0xff2060, scale: 2.1 },
     themes: ['hell'],
     role: 'boss',
-    description: 'A winged, towering general of the Nine Hells whose bite, claws and flaming mace have crushed whole legions.',
+    description: 'A winged general of the Nine Hells.',
   },
   // Simplified: drops Spirit Jar, Protective Magic (reaction), the in-lair CR 21 variant and every other spell (Detect Magic, Detect Thoughts,
   // Dispel Magic, Invisibility, Mage Hand, Prestidigitation, Animate Dead, Dimension Door, Plane Shift, Chain
@@ -1129,7 +1129,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         {
           id: 'disrupt_life',
           name: 'Disrupt Life',
-          description: 'A wave of necrotic force that rolls out from the lich and withers the living.',
+          description: 'A wave of necrotic force that withers the living.',
           icon: 'spell',
           cost: 'action',
           targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 4 } },
@@ -1139,7 +1139,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         {
           id: 'frightening_gaze',
           name: 'Frightening Gaze',
-          description: 'A cone of dread from the lich\'s empty sockets that sends the living reeling.',
+          description: 'A cone of dread from empty sockets that sends the living reeling.',
           icon: 'spell',
           cost: 'action',
           targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -1153,7 +1153,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The lich batters its foe with three bursts of arcane force at close quarters.',
+        description: 'Batters a foe with three bursts of arcane force.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1162,7 +1162,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_touch',
         name: 'Multiattack (Touch)',
-        description: 'The lich grips its foe with a paralysing hand and follows with two bursts of force.',
+        description: 'Grips a foe with a paralysing hand, then two bursts of force.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1171,7 +1171,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The lich flings three bursts of arcane force from a distance.',
+        description: 'Flings three bursts of arcane force from a distance.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -1180,7 +1180,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'eldritch_burst',
         name: 'Eldritch Burst',
-        description: 'A pulse of raw arcane force that crushes anything it touches.',
+        description: 'A pulse of arcane force that crushes.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1190,7 +1190,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'eldritch_burst_ranged',
         name: 'Eldritch Burst (Ranged)',
-        description: 'A crackling bolt of force flung from a skeletal hand.',
+        description: 'A bolt of force from a skeletal hand.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -1200,7 +1200,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'paralyzing_touch',
         name: 'Paralyzing Touch',
-        description: 'A bony hand whose icy grip locks a victim\'s muscles rigid.',
+        description: 'An icy grip that locks muscles rigid.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1211,7 +1211,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'fireball',
         name: 'Fireball',
-        description: 'A bead of fire streaks across the room and blossoms into a roaring ball of flame.',
+        description: 'A bead of fire that blossoms into a fireball.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -1221,7 +1221,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'lightning_bolt',
         name: 'Lightning Bolt',
-        description: 'A stroke of lightning that blasts down the hall in a line.',
+        description: 'A lightning bolt down the hall.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'line', size: 20 } },
@@ -1231,7 +1231,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
       {
         id: 'finger_of_death',
         name: 'Finger of Death',
-        description: 'A pointing finger and a single word of power that unravels a living thing from within.',
+        description: 'A pointing finger and a word of power that unravels a living thing.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -1243,6 +1243,6 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'skeleton_mage', tint: 0xb890ff, scale: 1.3 },
     themes: ['library', 'crypt'],
     role: 'boss',
-    description: 'A long-dead archmage who bound his soul to a jar and has spent centuries perfecting a thousand ways to kill.',
+    description: 'A long-dead archmage bound to a jar.',
   },
 ];

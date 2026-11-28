@@ -53,7 +53,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_rat', tint: 0x8a6a4a },
     themes: ['warrens', 'sewers', 'forest', 'marsh'],
     role: 'minion',
-    description: 'A rat the size of a hound, scrabbling out of the dark in twitching packs.',
+    description: 'A rat the size of a hound.',
   },
   {
     id: 'goblin_minion',
@@ -90,7 +90,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'dagger_thrown',
         name: 'Thrown Dagger',
-        description: 'Hurls a dagger at a foe a few strides away.',
+        description: 'Hurls a dagger at a nearby foe.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -101,7 +101,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'goblin_minion', tint: 0x7d8c3a },
     themes: ['warrens', 'forest'],
     role: 'minion',
-    description: 'A skittish little goblin who would rather run than fight, but carries a dagger just in case.',
+    description: 'A jumpy goblin with a dagger.',
   },
   {
     id: 'goblin_warrior',
@@ -149,7 +149,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'goblin_warrior', tint: 0x6b7a2e },
     themes: ['warrens', 'forest', 'hold'],
     role: 'standard',
-    description: 'A wiry goblin soldier with a battered shield and a bow it is not very careful with.',
+    description: 'A goblin soldier with a shield and bow.',
   },
   {
     id: 'wolf',
@@ -176,7 +176,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A snapping bite that can knock a target off its feet.',
+        description: 'A snapping bite that can knock a target prone.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -188,7 +188,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0x8c8c94 },
     themes: ['warrens', 'forest', 'ice', 'peaks'],
     role: 'standard',
-    description: 'A lean grey hunter that circles its prey and waits for the pack to close in.',
+    description: 'A lean grey hunter that waits for the pack.',
   },
   // Simplified: Multiattack is two attacks in any combination of Scimitar and Shortbow, so it is split into a melee pair and a
   // ranged pair. Nimble Escape is the trait (bonus-action Disengage; Hide is not expressible). Drops the extra 1d4 damage when the
@@ -247,7 +247,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'shortbow',
         name: 'Shortbow',
-        description: 'A well-kept bow, used to pick off fleeing adventurers.',
+        description: 'A bow aimed at fleeing foes.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 16, longRange: 64 },
@@ -258,7 +258,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'goblin_boss', tint: 0x5a3320 },
     themes: ['warrens', 'forest'],
     role: 'boss',
-    description: 'A bigger, meaner goblin who keeps the rest of the warren in line with a scimitar and a shield.',
+    description: 'A big goblin boss with scimitar and shield.',
   },
   {
     id: 'skeleton',
@@ -294,7 +294,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'shortbow',
         name: 'Shortbow',
-        description: 'A bony hand draws and looses an old bow.',
+        description: 'A bony hand looses an old bow.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 16, longRange: 64 },
@@ -305,7 +305,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'skeleton', tint: 0xe8e0c8 },
     themes: ['crypt', 'depths'],
     role: 'standard',
-    description: 'The reassembled bones of a soldier, still holding to the discipline of a life long gone.',
+    description: "Soldier's bones, still holding formation.",
   },
   {
     id: 'zombie',
@@ -342,7 +342,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'zombie', tint: 0x7fa08a },
     themes: ['crypt', 'depths', 'ruin'],
     role: 'standard',
-    description: 'A corpse that has forgotten how to stop, lurching toward the nearest warm thing.',
+    description: 'A corpse that never stopped walking.',
   },
   {
     id: 'shadow',
@@ -369,7 +369,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'draining_swipe',
         name: 'Draining Swipe',
-        description: 'A cold, grasping swipe that leeches the strength from its victim.',
+        description: 'A cold swipe that drains strength.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -380,7 +380,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0x1e1428 },
     themes: ['crypt', 'depths', 'library', 'ruin'],
     role: 'elite',
-    description: 'A patch of living darkness that peels off the walls and reaches for the warmth of the living.',
+    description: 'Living darkness that peels off the walls.',
   },
   // Simplified: Claw's Paralyzed lasts until the end of the target's next turn (rounds: 1); the Undead-or-elf exemption is not
   // modelled. Nothing else is dropped: the SRD Ghoul has no traits.
@@ -417,7 +417,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Fevered teeth that carry a rot of their own.',
+        description: 'Fevered teeth carrying rot.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -430,7 +430,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A raking claw whose touch locks the victim in place.',
+        description: 'A raking claw that can paralyse.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -443,7 +443,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ghoul', tint: 0x9fb8d0 },
     themes: ['crypt'],
     role: 'boss',
-    description: 'A hungry, pale-skinned corpse whose claws can freeze a living foe in its tracks.',
+    description: 'A pale, hungry corpse with paralysing claws.',
   },
   {
     id: 'giant_spider',
@@ -470,7 +470,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Two fangs that inject a venom which burns through the blood.',
+        description: 'Fangs that inject burning venom.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -483,7 +483,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'web',
         name: 'Web',
-        description: 'Spits a sticky strand that binds a target until it is torn free.',
+        description: 'Spits a sticky strand that binds a target.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -495,7 +495,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_spider', tint: 0x3a2238 },
     themes: ['depths', 'sewers', 'fungal', 'forest'],
     role: 'standard',
-    description: 'A spider the size of a carriage, hanging motionless in the dark until something blunders into its silk.',
+    description: 'A spider the size of a carriage.',
   },
   {
     id: 'bugbear_warrior',
@@ -522,7 +522,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'grab',
         name: 'Grab',
-        description: 'A long, hairy arm that seizes a foe from across a gap.',
+        description: 'A long, hairy arm that grabs from afar.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -533,7 +533,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'light_hammer',
         name: 'Light Hammer',
-        description: 'A heavy hammer swung in a short, brutal arc.',
+        description: 'A heavy hammer in a short, brutal arc.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -554,7 +554,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'bugbear_warrior', tint: 0x9a5a2a },
     themes: ['depths', 'peaks', 'hold'],
     role: 'elite',
-    description: 'A hulking, sneaky goblinoid who prefers to surprise its prey and crush it at close quarters.',
+    description: 'A sneaky goblinoid that ambushes and crushes.',
   },
   // Nothing dropped: the SRD Ogre has no traits and only a Greatclub and a Javelin (melee or thrown 30/120 ft.), which are two
   // actions here. It has no Multiattack.
@@ -582,7 +582,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'greatclub',
         name: 'Greatclub',
-        description: 'A tree trunk with a knot of iron, swung two-handed.',
+        description: 'A knotted iron-bound trunk, swung two-handed.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -602,7 +602,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'javelin_thrown',
         name: 'Thrown Javelin',
-        description: 'A javelin hurled with brute force from across the room.',
+        description: 'A javelin hurled with brute force.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6, longRange: 24 },
@@ -613,7 +613,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xc89a4a },
     themes: ['depths', 'peaks'],
     role: 'boss',
-    description: 'A brutish giant who hoards whatever it can carry and smashes whatever it cannot.',
+    description: "A brutish giant that smashes what it can't carry.",
   },
 
   // Simplified: the bite applies Grappled on a hit (no Medium-or-smaller check; escape is a Strength save-ends at
@@ -643,7 +643,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A sudden lunge of a wide mouth from the water.',
+        description: 'A sudden lunge from the water.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -655,7 +655,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'frog_green', scale: 1.4 },
     themes: ['sewers', 'marsh'],
     role: 'standard',
-    description: 'A bloated green frog that sits in the sewage and leaps at anything that splashes past.',
+    description: 'A bloated green frog lurking in the sewage.',
   },
   // Simplified: drops Corrode Metal (Corrosive Form); keeps Amorphous.
   {
@@ -683,7 +683,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'pseudopod',
         name: 'Pseudopod',
-        description: 'A slick grey limb that lashes out and scalds with acid.',
+        description: 'A slick grey limb that scalds with acid.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -694,7 +694,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'slime_gray', scale: 1.2 },
     themes: ['sewers', 'marsh', 'depths'],
     role: 'standard',
-    description: 'A puddle of grey sludge that slides along the drain walls, waiting for a boot to settle into it.',
+    description: 'Grey sludge that slides along the drain walls.',
   },
   // Simplified: the bite deals poison damage and applies Grappled on a hit (no Medium-or-smaller check; escape is a
   // Strength save-ends at the printed DC 12). Drops Swallow.
@@ -722,7 +722,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A heavy, venom-slick bite from a toad as big as a pony.',
+        description: 'A heavy, venom-slick bite.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -737,7 +737,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'frog', tint: 0x8a7a3a, scale: 2.4 },
     themes: ['sewers', 'marsh'],
     role: 'standard',
-    description: 'A warty brown toad the size of a pony, squatting in the muck with its throat pulsing.',
+    description: 'A warty toad the size of a pony.',
   },
   // Simplified: drops Split; keeps Amorphous and Spider Climb.
   {
@@ -764,7 +764,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'pseudopod',
         name: 'Pseudopod',
-        description: 'A thick yellow tendril that smears acid across whatever it touches.',
+        description: 'A yellow tendril that smears acid.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -775,7 +775,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'slime_ochre', scale: 2.6 },
     themes: ['sewers', 'marsh'],
     role: 'boss',
-    description: 'A heaving mound of mustard-coloured slime that oozes up out of the main drain and creeps over the ceiling.',
+    description: 'Mustard-yellow slime creeping over the ceiling.',
   },
   // Simplified: fixed humanoid form (no Shape-Shift, no Bite, no lycanthropy curse). Multiattack is
   // split into a melee pair and a ranged pair because the data model has no "any combination".
@@ -843,7 +843,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hooded_brown' },
     themes: ['sewers'],
     role: 'elite',
-    description: 'A hooded cutthroat with twitching whiskers who rules the tunnels at the head of a rat gang.',
+    description: 'A hooded cutthroat who leads the rat gang.',
   },
   // Constrict applies Grappled on a failed save; the escape check is modelled as a Strength save-ends.
   {
@@ -870,7 +870,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The snake bites, then coils around a nearby foe.',
+        description: 'Bites, then coils around a nearby foe.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -879,7 +879,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A long-reaching strike from a coiled body as thick as a barrel.',
+        description: 'A long strike from a barrel-thick body.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -889,7 +889,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'constrict',
         name: 'Constrict',
-        description: 'Heavy coils wrap around a victim and squeeze until it cannot move.',
+        description: 'Coils squeeze a victim immobile.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -901,7 +901,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x4f7a3a, scale: 6 },
     themes: ['sewers', 'marsh'],
     role: 'elite',
-    description: 'A snake as long as a barge, draped through the old pipes and the stagnant water below.',
+    description: 'A snake as long as a barge.',
   },
   // Simplified: an ordinary one-cell ooze with its Pseudopod; drops Ooze Cube and Transparent. Engulf is a melee
   // Dexterity save (DC 12) against one creature within reach instead of the SRD's move through several spaces: a
@@ -933,7 +933,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'pseudopod',
         name: 'Pseudopod',
-        description: 'A wobbling wall of jelly that slams forward and burns on contact.',
+        description: 'A wobbling wall of jelly that burns on contact.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -943,7 +943,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'engulf',
         name: 'Engulf',
-        description: 'The cube rolls over a foe and swallows it into its glassy body, where acid eats at it every turn.',
+        description: 'Swallows a foe into its body, where acid burns each turn.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -955,7 +955,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'slime_cyan', scale: 3 },
     themes: ['sewers'],
     role: 'elite',
-    description: 'A glassy block of jelly that sweeps down the tunnels, scouring them clean and carrying its meals along inside.',
+    description: 'A glassy jelly that scours the tunnels.',
   },
   // Simplified: claws plus one spell-like action (Ray of Sickness, level 3 version: 4d8 poison, poisoned
   // until the end of her next turn). Drops Coven Magic, Mimicry, Dancing Lights, Disguise Self,
@@ -995,7 +995,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'Long green fingers that rake and leave a bitter, burning venom.',
+        description: 'Green fingers that rake and leave burning venom.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1008,7 +1008,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'ray_of_sickness',
         name: 'Ray of Sickness',
-        description: 'A greenish beam of rot that leaves its target retching.',
+        description: 'A beam of rot that leaves its target retching.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -1020,7 +1020,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hag_green' },
     themes: ['sewers', 'forest', 'marsh'],
     role: 'boss',
-    description: 'A warty crone who has made her home in the deepest cistern, cackling over a cauldron of something foul.',
+    description: 'A warty crone cackling over a foul cauldron.',
   },
 
   // Simplified: the SRD speed of 5 ft. is kept (one cell, effectively rooted); the Deafened condition
@@ -1058,7 +1058,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'rotting_touch',
         name: 'Rotting Touch',
-        description: 'A long, slimy tendril that leaves the flesh it touches blackened and soft.',
+        description: 'A slimy tendril that blackens flesh.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1069,7 +1069,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'mushnub_violet', scale: 1.2 },
     themes: ['fungal'],
     role: 'standard',
-    description: 'A lumpy purple toadstool that sits perfectly still until something wanders within reach of its dangling tendrils.',
+    description: 'A purple toadstool with grasping tendrils.',
   },
   // Simplified: the SRD stat block lists no damage resistance (an earlier brief assumed one), so none is
   // modelled. Tentacles apply Grappled on a hit (no Medium-or-smaller check); escape is a Strength save-ends
@@ -1099,7 +1099,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The grick snaps with its beak and then wraps its tentacles around the same foe.',
+        description: 'Snaps with its beak, then wraps the same foe in tentacles.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1108,7 +1108,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'beak',
         name: 'Beak',
-        description: 'A hard, hooked beak that stabs out from a ring of tentacles.',
+        description: 'A hooked beak stabbing from a ring of tentacles.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1118,7 +1118,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'tentacles',
         name: 'Tentacles',
-        description: 'Four rough tentacles that rake the target and then hold on tight.',
+        description: 'Tentacles that rake, then hold on.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1130,7 +1130,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'snake', tint: 0x7c7f86, scale: 3 },
     themes: ['fungal'],
     role: 'elite',
-    description: 'A pale, rubbery worm of a thing that drops from cave ceilings, beak first, with its tentacles already reaching.',
+    description: 'A pale, rubbery worm that drops from the ceiling.',
   },
   // Simplified: drops Aberrant Ground. Gibbering is an aura (20 ft. = 4 cells, Wisdom DC 10). HOUSE RULE: the SRD
   // rolls 1d8 for what a failed target does (nothing, wander, or attack a random creature); the nearest expressible effect is Incapacitated
@@ -1161,7 +1161,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'gibbering',
         name: 'Gibbering',
-        description: 'A babble of a hundred mouths scrambles the wits of anyone who hears it.',
+        description: 'A hundred-mouthed babble that scrambles wits.',
         radius: 4,
         save: { ability: 'wis', dc: 10 },
         applies: { condition: 'incapacitated', rounds: 1 },
@@ -1171,7 +1171,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'One of a hundred wet mouths latches on and drags its victim down.',
+        description: 'A wet mouth latches on and drags its victim down.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1182,7 +1182,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'blinding_spittle',
         name: 'Blinding Spittle',
-        description: 'A spray of glowing spit that scalds and dazzles everyone it lands on.',
+        description: 'Glowing spit that scalds and dazzles.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 2 } },
@@ -1195,7 +1195,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'blob', tint: 0x6aa04a, scale: 1.2 },
     themes: ['fungal'],
     role: 'elite',
-    description: 'A heap of drooling mouths and staring eyes that slumps across the cave floor, burbling nonsense without pause.',
+    description: 'A heap of drooling mouths and staring eyes.',
   },
   // Simplified: Pincer applies Grappled on a hit (no Large-or-smaller check; escape is a Strength save-ends at
   // the printed DC 14). Paralyzing Tentacles has no "must be Grappled" precondition and applies Poisoned with a
@@ -1226,7 +1226,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The chuul clamps twice with its pincers and then stings with its feeding tentacles.',
+        description: 'Two pincer clamps, then a sting from its tentacles.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1235,7 +1235,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'pincer',
         name: 'Pincer',
-        description: 'A huge armoured claw that closes on a victim and does not let go.',
+        description: 'An armoured claw that closes and holds.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1246,7 +1246,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'paralyzing_tentacles',
         name: 'Paralyzing Tentacles',
-        description: 'A writhing mass of mouth-tentacles that leaves its captive stiff and helpless.',
+        description: 'Mouth-tentacles that leave a captive stiff and helpless.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1258,7 +1258,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'crab_teal', scale: 2.6 },
     themes: ['fungal', 'sewers'],
     role: 'boss',
-    description: 'A lobster-like horror the size of a cart, armoured in green chitin and lurking where the cavern floods.',
+    description: 'A cart-sized, lobster-like horror in green chitin.',
   },
   // Simplified: Bite adds poison damage and 'poisoned' for 1 round; Multiattack is Bite plus Claw. Web Strand is
   // modelled on the Giant Spider's Web (no size limit, no Reel bonus action, no web hit points). Drops Web Walker.
@@ -1296,7 +1296,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Venomous fangs that leave the victim dizzy and sick.',
+        description: 'Fangs that leave the victim dizzy and sick.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1310,7 +1310,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A hooked, dirt-crusted hand that slashes in a wild swipe.',
+        description: 'A hooked, dirty hand in a wild swipe.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1320,7 +1320,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'web_strand',
         name: 'Web Strand',
-        description: 'Flings a rope of silk that wraps around a target and pins it in place.',
+        description: 'Flings silk that pins a target in place.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -1332,7 +1332,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'giant_spider', tint: 0x6a5a3a, scale: 0.9 },
     themes: ['fungal'],
     role: 'elite',
-    description: 'A gaunt, spindly humanoid that has taken up with the spiders and strings its snares across every cave mouth.',
+    description: 'A gaunt humanoid that strings snares for the spiders.',
   },
   // Simplified: ground-bound (SRD walking speed 10 ft., no flying). Crush is plain bludgeoning damage: the
   // attach and blind-on-advantage rule is not expressible. Drops Darkness Aura.
@@ -1361,7 +1361,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'crush',
         name: 'Crush',
-        description: 'Drops from the ceiling like a wet cloak and squeezes with all its weight.',
+        description: 'Drops from the ceiling and squeezes.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1372,7 +1372,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'bat', scale: 1.6 },
     themes: ['fungal', 'depths'],
     role: 'standard',
-    description: 'A small, rubbery lump that clings to cave ceilings and drops over the head of the unwary.',
+    description: 'A rubbery lump that drops from the ceiling.',
   },
   // Simplified: Multiattack is the SRD three Charged Tendrils, with a second Multiattack (two Tendrils + Engulf)
   // for the Engulf replacement, as for the Salamander's Constrict. Engulf (Strength DC 15, within 5 feet) applies
@@ -1415,7 +1415,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_engulf',
         name: 'Multiattack (Engulf)',
-        description: 'The mound lashes twice and then folds its bulk around a foe within reach.',
+        description: 'Lashes twice, then folds around a foe within reach.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1424,7 +1424,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'engulf',
         name: 'Engulf',
-        description: 'Drags a nearby foe into the writhing mass of vines, where it is pinned fast.',
+        description: 'Drags a nearby foe into its vines and pins it.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1435,7 +1435,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'charged_tendril',
         name: 'Charged Tendril',
-        description: 'A thick vine that crackles with stored lightning as it whips across the target.',
+        description: 'A vine crackling with stored lightning.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -1449,7 +1449,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'mushking_moss', scale: 1.5 },
     themes: ['fungal', 'ruin', 'forest', 'marsh'],
     role: 'boss',
-    description: 'A walking heap of rotting vines and fungus, humming with static, that drags itself through the deepest caverns.',
+    description: 'A walking heap of rotting vines and fungus.',
   },
   // Simplified: Multiattack (two attacks in any combination of Shortsword and Longbow) is split into a melee pair
   // and a ranged pair, as for the Wererat. Skills and senses are not modelled.
@@ -1496,7 +1496,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'shortsword',
         name: 'Shortsword',
-        description: 'A quick, practised stab from a lightly armoured skirmisher.',
+        description: 'A quick stab from a light skirmisher.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1506,7 +1506,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'longbow',
         name: 'Longbow',
-        description: 'An arrow from a well-worn bow, loosed from cover.',
+        description: 'An arrow loosed from cover.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 30, longRange: 120 },
@@ -1517,7 +1517,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hooded_brown' },
     themes: ['hold'],
     role: 'standard',
-    description: 'A lean woodsman in the hold\'s pay who watches the trails and puts arrows where the outlaws point.',
+    description: 'A woodsman who shoots for the outlaws.',
   },
   // Simplified: drops the Parry reaction (reactions cannot be expressed). Multiattack (two attacks in any combination of
   // Scimitar and Pistol) is split into a melee pair and a ranged pair, as for the Wererat.
@@ -1585,7 +1585,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'rogue_brown' },
     themes: ['hold'],
     role: 'elite',
-    description: 'A swaggering outlaw leader in a feathered hat, quick with a blade and quicker to bark orders.',
+    description: 'A feather-hatted outlaw leader with a quick blade.',
   },
   // Simplified: drops Bloodied Frenzy (advantage on attacks and saves while Bloodied); no existing trait expresses it.
   {
@@ -1623,7 +1623,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'barb_red' },
     themes: ['hold'],
     role: 'elite',
-    description: 'A frothing brute who fights with no thought for his own skin and a great axe in both fists.',
+    description: 'A frothing brute with a great axe.',
   },
   // Simplified: drops the Parry reaction (reactions cannot be expressed). Multiattack (two Greatsword or Heavy Crossbow
   // attacks) is split into a melee pair and a ranged pair, as for the Wererat.
@@ -1669,7 +1669,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'greatsword',
         name: 'Greatsword',
-        description: 'A heavy two-handed cut from a soldier who has done this many times.',
+        description: 'A heavy two-handed cut.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1679,7 +1679,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'heavy_crossbow',
         name: 'Heavy Crossbow',
-        description: 'A thick bolt from a crossbow cranked back by hand.',
+        description: 'A thick crossbow bolt.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 20, longRange: 80 },
@@ -1690,7 +1690,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'knight_green' },
     themes: ['hold'],
     role: 'elite',
-    description: 'A scarred sellsword in mismatched plate, steady under pressure and paid to be.',
+    description: 'A scarred sellsword in mismatched plate.',
   },
   // Simplified: Multiattack (two attacks in any combination of Warhammer and Heavy Crossbow) is split into a melee pair
   // and a ranged pair, as for the Wererat. The Warhammer's push (Large or smaller, 10 ft.) is modeled as mastery:push without the size limit.
@@ -1736,7 +1736,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'warhammer',
         name: 'Warhammer',
-        description: 'A crushing overhead blow from a man who settles arguments this way.',
+        description: 'A crushing overhead blow.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1748,7 +1748,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'heavy_crossbow',
         name: 'Heavy Crossbow',
-        description: 'A bolt the length of a forearm, fired from behind a wall of henchmen.',
+        description: 'A crossbow bolt fired from behind the gang.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 20, longRange: 80 },
@@ -1759,7 +1759,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'barb_red', scale: 1.15 },
     themes: ['hold'],
     role: 'boss',
-    description: 'The thick-necked head of a bandit crew who rules by size, and who never fights without his gang around him.',
+    description: 'A thick-necked bandit boss who never fights alone.',
   },
   // Simplified: Multiattack (two attacks in any combination of Mace and Radiant Flame) is split into a melee pair and a
   // ranged pair, as for the Wererat. Spellcasting keeps Spirit Guardians (1/Day: DC 13, 3d8 radiant, 15-ft radius, concentration; once per
@@ -1800,7 +1800,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The priest calls down two bolts of holy fire.',
+        description: 'Calls down two bolts of holy fire.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -1809,7 +1809,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'mace',
         name: 'Mace',
-        description: 'A blessed mace that crackles with a flash of light on impact.',
+        description: 'A blessed mace that flashes on impact.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1819,7 +1819,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'radiant_flame',
         name: 'Radiant Flame',
-        description: 'A lance of golden fire thrown from an outstretched hand.',
+        description: 'A lance of golden fire.',
         icon: 'ranged',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -1829,7 +1829,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'healing_word',
         name: 'Healing Word',
-        description: 'A whispered prayer that knits an ally\'s wounds closed, the priest\'s own included.',
+        description: 'A prayer that heals an ally, or the priest.',
         icon: 'special',
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 12, friendly: true },
@@ -1839,7 +1839,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'spirit_guardians',
         name: 'Spirit Guardians',
-        description: 'Spectral guardians swirl around the priest in a 15-foot radius, burning and slowing every enemy that enters or ends its turn there.',
+        description: 'Spectral guardians in a 15-foot radius burn and slow enemies there.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 3 } },
@@ -1852,7 +1852,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'mage_priest' },
     themes: ['hold'],
     role: 'elite',
-    description: 'A hard-eyed cleric who preaches mercy to the hold\'s outlaws and smites whoever interrupts the sermon.',
+    description: 'A hard-eyed cleric who smites interrupters.',
   },
   // Simplified: drops Aura of Authority. Multiattack (two attacks in any combination of Greatsword and Longbow) is split
   // into a melee pair and a ranged pair, as for the Wererat. Both weapons deal the extra Poison damage printed in the stat block.
@@ -1899,7 +1899,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'greatsword',
         name: 'Greatsword',
-        description: 'A disciplined overhand cut with a blade that gleams green with poison.',
+        description: 'An overhand cut with a poisoned blade.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1920,7 +1920,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'bugbear_warrior', tint: 0xe84a3a },
     themes: ['hold', 'warrens'],
     role: 'elite',
-    description: 'A drilled and ruthless goblinoid officer in good armour who treats a bandit hold as a barracks.',
+    description: 'A ruthless goblinoid officer in good armour.',
   },
   // Simplified: drops the Parry reaction (reactions cannot be expressed). The Spear is split into a melee action and a thrown
   // action (20/60 ft.). Multiattack is three Spear attacks; a second melee Multiattack replaces one of them with Shield Bash, and a
@@ -1959,7 +1959,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_bash',
         name: 'Multiattack (Shield Bash)',
-        description: 'The gladiator spears its foe twice and then slams a shield into it.',
+        description: 'Spears a foe twice, then slams a shield into it.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1977,7 +1977,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'spear',
         name: 'Spear',
-        description: 'A practised thrust that draws a cheer from the stands.',
+        description: 'A practised thrust.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -1997,7 +1997,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'shield_bash',
         name: 'Shield Bash',
-        description: 'A bruising slam with the face of the shield that can send a foe sprawling.',
+        description: 'A shield slam that can knock a foe prone.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2009,7 +2009,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'knight_gold' },
     themes: ['hold'],
     role: 'boss',
-    description: 'A champion of the pit with a showman\'s swagger, who has won freedom a hundred times and spends it here.',
+    description: 'A showy pit champion who never lost.',
   },
   // Simplified: Multiattack is two Daggers (the SRD lets one be swapped for Enthralling Panache, which is
   // its own action here); the thrown version has a separate ranged Multiattack. Panache is Charmed for 1
@@ -2056,7 +2056,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'dagger',
         name: 'Dagger',
-        description: 'A quick, mean stab with a blade kept for close quarters.',
+        description: 'A quick, mean stab.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2066,7 +2066,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'dagger_thrown',
         name: 'Thrown Dagger',
-        description: 'A knife flicked across the tunnel with a smuggler\'s practised wrist.',
+        description: 'A knife flicked across the tunnel.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -2076,7 +2076,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'enthralling_panache',
         name: 'Enthralling Panache',
-        description: 'A flourish and a grin so charming that the target forgets to fight back for a moment.',
+        description: 'A charming flourish that makes the target forget to fight back.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 6 },
@@ -2087,7 +2087,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'rogue_navy' },
     themes: ['sewers'],
     role: 'standard',
-    description: 'A swaggering smuggler in a stolen coat, running contraband through the tunnels and happy to cut a witness short.',
+    description: 'A smuggler in a stolen coat.',
   },
   // Simplified: Bite applies Poisoned with a Constitution save-ends at the printed DC 12; the Hit Point maximum
   // reduction and the 24-hour repeat save are dropped. The Deafened condition immunity is not expressible
@@ -2126,7 +2126,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'A festering bite that leaves the victim sweating and sick.',
+        description: 'A festering bite that leaves the victim sick.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2139,7 +2139,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xc8503a, scale: 1.15 },
     themes: ['sewers'],
     role: 'standard',
-    description: 'A mangy, two-headed hound that haunts the drains, its twin snouts snapping in a ragged, hungry chorus.',
+    description: 'A two-headed hound haunting the drains.',
   },
   // Simplified: Stench is an aura (5 ft. = 1 cell, Constitution DC 10, Poisoned for 1 round, immune for the rest of the fight on a success). Drops the Exhaustion immunity. Claw applies
   // Paralyzed for 1 round on a failed Constitution save (no Undead exemption), like the Ghoul. Necrotic
@@ -2168,7 +2168,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'stench',
         name: 'Stench',
-        description: 'A reek of grave-rot makes anyone beside it gag and fight poorly.',
+        description: 'A grave-rot reek that makes nearby foes gag.',
         radius: 1,
         save: { ability: 'con', dc: 10 },
         applies: { condition: 'poisoned', rounds: 1 },
@@ -2179,7 +2179,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'bite',
         name: 'Bite',
-        description: 'Rotten teeth that carry the chill of the grave into the wound.',
+        description: 'Rotten teeth carrying the chill of the grave.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2192,7 +2192,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A raking claw dripping with a numbing venom that locks the limbs.',
+        description: 'A claw dripping numbing venom.',
         icon: 'claw',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2205,7 +2205,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ghoul', tint: 0x8ae060, scale: 1.1 },
     themes: ['sewers', 'crypt'],
     role: 'elite',
-    description: 'A ghoul gone worse, reeking of the drains it feeds in, that leads its hungry kin through the dark.',
+    description: 'A ghoul gone worse, leading its kin.',
   },
   // Simplified: walks at its listed 30 ft. (no flying, so Flyby is dropped). The SRD lists no damage resistances
   // for it in 5.2.1. Exhaustion and Petrified condition immunities are not expressible; poison immunity and the
@@ -2255,7 +2255,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'gargoyle_stone', scale: 1 },
     themes: ['library', 'depths', 'foundry', 'peaks'],
     role: 'elite',
-    description: 'A grinning stone perch-guardian that sits so still among the shelves you would swear it was carved there.',
+    description: 'A stone gargoyle so still it looks carved.',
   },
   // Simplified: Smother restrains on a hit instead of the full grapple (escape modelled as a Strength save-ends at
   // the printed escape DC 13); as in the SRD the grapple replaces the hit damage, and the victim takes 2d6+3
@@ -2287,7 +2287,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'smother',
         name: 'Smother',
-        description: 'The rug flops over its victim and wraps tight, pinning arms and cutting off the light.',
+        description: 'Flops over a victim and wraps tight.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2298,7 +2298,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xe04a4a, scale: 1.6 },
     themes: ['library'],
     role: 'elite',
-    description: 'A threadbare reading-room carpet that lies flat and innocent until someone steps on it, then rolls up around them.',
+    description: 'A threadbare carpet that rolls up around victims.',
   },
   // Simplified: drops Life Drain's Hit Point maximum reduction and zombie raising (Life Drain is plain necrotic
   // damage with a Constitution save, no condition) and the Exhaustion immunity. Multiattack is split into a melee
@@ -2346,7 +2346,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'necrotic_sword',
         name: 'Necrotic Sword',
-        description: 'A blade whose edge seems to drink the warmth out of the wound.',
+        description: 'A blade that drinks the warmth from the wound.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2372,7 +2372,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'life_drain',
         name: 'Life Drain',
-        description: 'A clutching hand that pulls the vitality out of a living foe.',
+        description: 'A clutching hand that drains vitality.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2383,7 +2383,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'skeleton_warrior', tint: 0x70e070 },
     themes: ['library', 'crypt'],
     role: 'elite',
-    description: 'A grave-pale knight in studded leather, long dead and still bitter about it, who guards forgotten stacks.',
+    description: 'A long-dead knight in studded leather.',
   },
   // Simplified: drops Shape-Shift and Read Thoughts. Slam has no first-round Advantage. Unsettling Visage is its
   // own recharge action (a 15-ft emanation is a 3-cell sphere centred on it), Frightened with a Wisdom save-ends
@@ -2421,7 +2421,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A heavy blow from an arm that suddenly looks far too strong.',
+        description: 'A heavy blow from a suddenly strong arm.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2431,7 +2431,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'unsettling_visage',
         name: 'Unsettling Visage',
-        description: 'Its face ripples into a half-remembered horror that sends onlookers recoiling.',
+        description: 'Its face ripples into a horror that sends onlookers recoiling.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 3 } },
@@ -2443,7 +2443,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hooded_black', tint: 0xc8c0e0 },
     themes: ['library'],
     role: 'elite',
-    description: 'A blank-faced mimic that wears whoever it last saw and fights with unnerving, borrowed strength.',
+    description: 'A blank-faced mimic that copies the last person it saw.',
   },
   // Simplified: Spellcasting expresses only Fireball (level 4 version: 8d6 + 1d6 = 9d6, 20-ft radius, 150 ft range)
   // and Cone of Cold (5th level base: 8d8, 60-ft cone from the mage). Fireball is 2/Day (two uses per floor) and Cone of Cold
@@ -2484,7 +2484,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_melee',
         name: 'Multiattack (Melee)',
-        description: 'The mage lashes three times with its wand held like a whip of force.',
+        description: 'Lashes three times with a wand of force.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2493,7 +2493,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'arcane_burst',
         name: 'Arcane Burst',
-        description: 'A bolt of shimmering force flung from the tip of a wand.',
+        description: 'A bolt of force from a wand.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 25 },
@@ -2503,7 +2503,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'arcane_burst_melee',
         name: 'Arcane Burst (Melee)',
-        description: 'The same force, discharged straight through a touch of the wand.',
+        description: 'Force discharged through a touch of the wand.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2513,7 +2513,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fireball',
         name: 'Fireball',
-        description: 'A bead of fire streaks out and blooms into a roaring ball of flame.',
+        description: 'A bead of fire that blooms into a fireball.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 4 } },
@@ -2524,7 +2524,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'cone_of_cold',
         name: 'Cone of Cold',
-        description: 'A wave of killing frost that sweeps out from the mage\'s outstretched hand.',
+        description: 'A wave of killing frost.',
         icon: 'spell',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -2536,7 +2536,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_mage', tint: 0x6a8cff },
     themes: ['library', 'hold'],
     role: 'boss',
-    description: 'A scholar-sorcerer who has made the flooded library her workshop and defends it with practised, merciless spellcraft.',
+    description: 'A sorceress who made the flooded library her workshop.',
   },
   // Simplified: Rotting Fist is plain bludgeoning plus necrotic damage (no curse, no max-HP loss, no dust on
   // death). Multiattack is two Rotting Fists then Dreadful Glare, which is Frightened for 1 round (until the end
@@ -2565,7 +2565,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The mummy pounds twice with its fists and fixes its victim with a baleful stare.',
+        description: 'Two fist blows and a baleful stare.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2574,7 +2574,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'rotting_fist',
         name: 'Rotting Fist',
-        description: 'A dry, bandaged fist that carries the rot of the tomb.',
+        description: 'A dry fist carrying tomb rot.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2587,7 +2587,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'dreadful_glare',
         name: 'Dreadful Glare',
-        description: 'Two dead eyes lock on a victim and fill it with dread.',
+        description: 'Dead eyes fill a victim with dread.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12 },
@@ -2598,7 +2598,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ghoul', tint: 0xf0e0b0, scale: 1.05 },
     themes: ['library', 'crypt'],
     role: 'elite',
-    description: 'A scholar wrapped in funeral linen and preserved by dark rites, still guarding the books it was buried with.',
+    description: 'A scholar in funeral linen, guarding its books.',
   },
   // Simplified: walks at its listed walking speed of 5 ft. (it also flies 40 ft., which cannot be expressed).
   // Drops Ethereal Sight, Incorporeal Movement, Etherealness and Possession. Horrific Visage is a 12-cell cone
@@ -2638,7 +2638,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'withering_touch',
         name: 'Withering Touch',
-        description: 'A cold, grasping touch that ages the victim years in an instant.',
+        description: 'A cold touch that ages the victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2648,7 +2648,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'horrific_visage',
         name: 'Horrific Visage',
-        description: 'Its face melts into a death-mask so terrible that viewers reel away in panic.',
+        description: 'Its face melts into a death-mask that sends viewers fleeing.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 12 } },
@@ -2660,7 +2660,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0x90f0ff, scale: 1.25 },
     themes: ['library'],
     role: 'elite',
-    description: 'The pale, drifting memory of a long-drowned librarian, still shushing intruders with a chilling touch.',
+    description: 'The drifting ghost of a drowned librarian.',
   },
   // Simplified: Regeneration (10 HP a turn, no stopping damage) is kept; drops Bound, Spell Storing and the Protection reaction; the Exhaustion
   // immunity is not expressible (Petrified is kept). Fist reach is 10 ft. (2 cells); Multiattack is two Fists.
@@ -2698,7 +2698,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fist',
         name: 'Fist',
-        description: 'A crushing blow from a stone fist wreathed in crackling force.',
+        description: 'A stone fist wreathed in crackling force.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -2712,7 +2712,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0x9ab0d0, scale: 1.1 },
     themes: ['library', 'foundry'],
     role: 'boss',
-    description: 'A hulking construct of stone and iron that obeys an absent master\'s amulet and keeps the library\'s deepest vault.',
+    description: 'A stone and iron construct guarding the vault.',
   },
 
   // ---------------------------------------------------------------------------------------------------------
@@ -2748,7 +2748,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'claw',
         name: 'Claw',
-        description: 'A scorching swipe from a sooty little claw that leaves a glowing welt.',
+        description: 'A scorching swipe that leaves a glowing welt.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2761,7 +2761,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'It spits a short gout of burning slag-sparks in front of it.',
+        description: 'Spits a short gout of burning slag.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -2773,7 +2773,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'mephit_fire', scale: 0.8 },
     themes: ['foundry'],
     role: 'standard',
-    description: 'A mischievous imp of cooling lava that cackles over the slag pits and sprays sparks at anyone who wanders by.',
+    description: 'A mischievous lava imp that sprays sparks.',
   },
   // Simplified: drops False Appearance and the Antimagic Susceptibility trait. Deafened, Exhaustion and
   // Petrified condition immunities are not expressible.
@@ -2810,7 +2810,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A heavy, clanging punch from an iron gauntlet with nobody inside it.',
+        description: 'A clanging punch from an empty gauntlet.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2821,7 +2821,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'knight_dark' },
     themes: ['foundry', 'library', 'depths', 'ruin'],
     role: 'standard',
-    description: 'A suit of plate that marches the forge galleries on its own, long after its last wearer was smelted down.',
+    description: 'Empty plate armour marching the forge galleries.',
   },
   // Simplified: drops Illumination. Fire Aura is an end-of-turn aura (5 ft. = 1 cell, 1d10 fire, no save, skipped while it is
   // Incapacitated); the "creatures of its choice" clause becomes every hostile creature. Burning Hammer keeps its extra fire damage.
@@ -2850,7 +2850,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_aura',
         name: 'Fire Aura',
-        description: 'Heat rolls off its iron hide and scorches anything standing beside it.',
+        description: 'Heat rolls off its hide and scorches anything beside it.',
         radius: 1,
         trigger: 'ownerTurnEnd',
         damage: [{ dice: '1d10', type: 'fire' }],
@@ -2860,7 +2860,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'burning_hammer',
         name: 'Burning Hammer',
-        description: 'A glowing forge hammer brought down with a shower of embers.',
+        description: 'A glowing forge hammer in a shower of embers.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2874,7 +2874,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'hero_barbarian', tint: 0xff5a28, scale: 1.05 },
     themes: ['foundry'],
     role: 'elite',
-    description: 'A bronze-skinned dwarf-like guardian whose beard and hair burn like banked coals, sworn to a forge that no longer has a master.',
+    description: 'A bronze guardian with a beard of coals.',
   },
   // Simplified: Pack Tactics is kept. Fire Breath is a cone from the hound (15 ft. = 3 cells) with Recharge 5-6.
   {
@@ -2923,7 +2923,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'It exhales a roaring cone of flame from a throat full of embers.',
+        description: 'Exhales a roaring cone of flame.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -2935,7 +2935,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'wolf', tint: 0xff8a1a, scale: 1.3 },
     themes: ['foundry', 'hell'],
     role: 'elite',
-    description: 'A fiendish hound with a coat like cooling iron and a hunting howl that rattles the forge chains.',
+    description: 'A fiendish hound with a coat like cooling iron.',
   },
   // Simplified: it flies (Fly 60 ft., Climb 30 ft.) but walks here at its listed 30 ft. Fire Breath is a cone
   // from the wyrmling (15 ft. = 3 cells) with Recharge 5-6. Blindsight and skills are not modelled.
@@ -2964,7 +2964,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The wyrmling rakes twice with its claws and teeth.',
+        description: 'Rakes twice with claws and teeth.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2973,7 +2973,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'rend',
         name: 'Rend',
-        description: 'Claws and teeth that rip and scorch in the same stroke.',
+        description: 'Claws and teeth that rip and scorch.',
         icon: 'bite',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -2986,7 +2986,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_breath',
         name: 'Fire Breath',
-        description: 'A young dragon\'s first real furnace blast, flung out in a wide cone.',
+        description: 'A wide cone of furnace blast.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } },
@@ -2998,7 +2998,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'dragon_red', scale: 0.8 },
     themes: ['foundry', 'lair'],
     role: 'elite',
-    description: 'A half-grown crimson dragon that has made a warm slag ledge its nursery and treats every visitor as a meal.',
+    description: 'A young red dragon nesting on a slag ledge.',
   },
   // Simplified: Gore drops the "moved 20+ feet straight" Prone rider and the Trample bonus action (which needs a
   // Prone target; neither the charge nor that precondition can be expressed). Petrifying Breath is a cone from
@@ -3030,7 +3030,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'gore',
         name: 'Gore',
-        description: 'A charge of steel-plated horns that can spit a person on the spot.',
+        description: 'A charge of steel-plated horns.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3040,7 +3040,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'petrifying_breath',
         name: 'Petrifying Breath',
-        description: 'A grey, grinding cloud that stiffens joints and locks limbs in place.',
+        description: 'A grey cloud that stiffens and locks limbs.',
         icon: 'breath',
         cost: 'action',
         targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
@@ -3052,7 +3052,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'bull', tint: 0xc0c8e0, scale: 1.3 },
     themes: ['foundry', 'library'],
     role: 'elite',
-    description: 'A bull of blackened iron plates that snorts a stone-stiffening mist and thunders through the forge in a straight line.',
+    description: 'A blackened iron bull that charges in a line.',
   },
   // Simplified: Fire Aura is an end-of-turn aura (5 ft. = 1 cell, 2d6 fire, no save; the "creatures of its choice" clause becomes
   // every hostile creature). Flame Spear has a
@@ -3084,7 +3084,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_aura',
         name: 'Fire Aura',
-        description: 'The heat pouring off its scales burns anything pressed close to it.',
+        description: 'Heat off its scales burns anything pressed close.',
         radius: 1,
         trigger: 'ownerTurnEnd',
         damage: [{ dice: '2d6', type: 'fire' }],
@@ -3103,7 +3103,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_constrict',
         name: 'Multiattack (Constrict)',
-        description: 'The salamander jabs once with its spear and coils its tail around a victim.',
+        description: 'Jabs once with its spear and coils its tail around a victim.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -3112,7 +3112,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_thrown',
         name: 'Multiattack (Thrown)',
-        description: 'The salamander hurls its spear twice, and it flies back to its hand each time.',
+        description: 'Hurls its spear twice; it returns to hand each time.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -3121,7 +3121,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'flame_spear',
         name: 'Flame Spear',
-        description: 'A spear of glowing metal thrust at close range.',
+        description: 'A glowing metal spear thrust.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3134,7 +3134,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'flame_spear_thrown',
         name: 'Flame Spear (Thrown)',
-        description: 'The same spear hurled across the room, trailing sparks.',
+        description: 'The spear hurled, trailing sparks.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 4, longRange: 12 },
@@ -3147,7 +3147,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'constrict',
         name: 'Constrict',
-        description: 'A glowing tail coils around the victim and squeezes while it sears.',
+        description: 'A glowing tail coils, squeezes and sears.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -3163,7 +3163,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'dino', tint: 0xff7a10, scale: 2 },
     themes: ['foundry'],
     role: 'elite',
-    description: 'A long, lizard-bodied fire spirit that lounges in the slag and spears intruders with a lance of white-hot metal.',
+    description: 'A lizard-bodied fire spirit with a white-hot lance.',
   },
   // Simplified: Fire Aura is an end-of-turn aura (10 ft. = 2 cells, 1d10 fire, no save) without setting things alight.
   // Drops Fire Form (moving through spaces and the fire damage for entering one), Illumination and Water
@@ -3197,7 +3197,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'fire_aura',
         name: 'Fire Aura',
-        description: 'A shimmering heat haze around the elemental scorches everything close by.',
+        description: 'Shimmering heat scorches everything close.',
         radius: 2,
         trigger: 'ownerTurnEnd',
         damage: [{ dice: '1d10', type: 'fire' }],
@@ -3216,7 +3216,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'burn',
         name: 'Burn',
-        description: 'A searing touch from a body made of living flame.',
+        description: 'A searing touch of living flame.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3228,7 +3228,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'shadow', tint: 0xffa020, scale: 1.9 },
     themes: ['foundry'],
     role: 'elite',
-    description: 'A roaring, man-high pillar of flame that darts across the forge floor and sets everything it touches alight.',
+    description: 'A roaring pillar of flame.',
   },
   // Simplified: drops Earth Glide and Siege Monster. Slam has 10-ft. reach (2 cells); Rock Launch is 60 ft. (12
   // cells, longRange = range + 1 because the block gives a single range) and always knocks Prone on a hit (the
@@ -3267,7 +3267,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack_ranged',
         name: 'Multiattack (Ranged)',
-        description: 'The elemental tears loose rock and hurls it twice.',
+        description: 'Tears loose rock and hurls it twice.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -3276,7 +3276,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A long arm of fused rubble that swings down like a collapsing wall.',
+        description: 'A long arm of rubble swung like a collapsing wall.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -3286,7 +3286,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'rock_launch',
         name: 'Rock Launch',
-        description: 'A chunk of the floor wrenched free and thrown hard enough to knock a foe flat.',
+        description: 'A chunk of floor thrown hard enough to knock a foe down.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 13 },
@@ -3298,7 +3298,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xc8b898, scale: 1.1 },
     themes: ['foundry'],
     role: 'elite',
-    description: 'A lurching heap of slag-crusted stone and ore that has woken in the foundry walls and wants its floor back.',
+    description: 'A heap of slag-crusted stone and ore.',
   },
   // Simplified: drops Aversion to Fire, Berserk, Immutable Form, Lightning Absorption and Magic Resistance. The
   // stat block's immunities are all plain (no "nonmagical" clause), so Lightning and Poison are kept as printed.
@@ -3336,7 +3336,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A thunderous swing from a patchwork arm that still crackles with stray sparks.',
+        description: 'A thunderous swing from a sparking arm.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3350,7 +3350,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xe0a0b8, scale: 0.95 },
     themes: ['foundry', 'library', 'hold'],
     role: 'elite',
-    description: 'A shambling assembly of mismatched limbs bolted together in the foundry\'s dark back rooms, still twitching with borrowed lightning.',
+    description: 'Mismatched limbs bolted together, twitching with lightning.',
   },
   // Simplified: drops Deflect Missile. The giant's Multiattack of "Stone Club or Boulder in any combination" is
   // two Multiattacks (melee and thrown). Stone Club reach is 15 ft. (3 cells). Boulder is 60/240 ft. (range 12,
@@ -3398,7 +3398,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'stone_club',
         name: 'Stone Club',
-        description: 'A limb-length slab of rock swung from a long way off.',
+        description: 'A slab of rock swung from a long way off.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 3 },
@@ -3408,7 +3408,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'boulder',
         name: 'Boulder',
-        description: 'A boulder lobbed with practised accuracy that can bowl over its target.',
+        description: 'A boulder lobbed with accuracy.',
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 48 },
@@ -3420,7 +3420,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xb8b8d0, scale: 1.45 },
     themes: ['foundry', 'depths', 'peaks'],
     role: 'boss',
-    description: 'A grey-skinned giant who carves the foundry\'s statues with his bare hands and throws the rejects at trespassers.',
+    description: 'A grey giant who throws rejected statues.',
   },
   // Simplified: "Flame Sword or Hammer Throw in any combination" is two Multiattacks (melee and thrown). Flame
   // Sword reach is 10 ft. (2 cells). Hammer Throw is 60/240 ft. (range 12, long 48); its fire damage is kept, the push is the Push
@@ -3468,7 +3468,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'flame_sword',
         name: 'Flame Sword',
-        description: 'A blade as long as a door, glowing red from the forge it was drawn from.',
+        description: 'A door-long blade glowing red from the forge.',
         icon: 'melee',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 2 },
@@ -3481,7 +3481,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'hammer_throw',
         name: 'Hammer Throw',
-        description: 'A smith\'s hammer, still molten at the head, flung across the platform.',
+        description: "A molten-headed smith's hammer, flung across the platform.",
         icon: 'thrown',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 12, longRange: 48 },
@@ -3496,7 +3496,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xff4a2a, scale: 1.5 },
     themes: ['foundry'],
     role: 'boss',
-    description: 'A soot-blackened giant with a coal-red beard who treats the foundry as his private forge and everyone else as scrap.',
+    description: 'A soot-black giant with a coal-red beard.',
   },
   // Simplified: drops Acid Absorption (it is immune to acid, but does not heal from it), Berserk, Immutable Form, Magic Resistance
   // (no monster flag for advantage on saves against magic) and the Hasten bonus action (Dash and Disengage, so no
@@ -3527,7 +3527,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'The golem pounds twice with its heavy clay fists.',
+        description: 'Pounds twice with heavy clay fists.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3536,7 +3536,7 @@ const BASE_MONSTERS: MonsterDef[] = [
       {
         id: 'slam',
         name: 'Slam',
-        description: 'A blow from a fist of wet, acid-slick clay that eats at whatever it strikes.',
+        description: 'A fist of acid-slick clay.',
         icon: 'slam',
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
@@ -3550,7 +3550,7 @@ const BASE_MONSTERS: MonsterDef[] = [
     visual: { model: 'ogre', tint: 0xe0a070, scale: 1.15 },
     themes: ['foundry'],
     role: 'boss',
-    description: 'A kiln-fired colossus of red clay, shaped long ago to guard the foundry\'s heart and never told to stop.',
+    description: 'A red clay colossus that guards the foundry.',
   },
   // Tougher monsters for the earlier themes, for when a theme turns up deeper than its first floors.
   ...TOUGH_WARRENS,
