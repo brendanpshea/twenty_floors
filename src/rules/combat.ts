@@ -41,7 +41,7 @@ import {
   type RollMode,
 } from './conditions';
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
-import { abilityMod, areHostile, chebyshev, hasFlag, isAlive, isFriendlySide } from './util';
+import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
 import { chromaticOrbType, fxVal, isSpellAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
@@ -326,6 +326,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const peerlessUsed = new Map<string, string>();
   const sneakUsed = new Map<string, string>();
   const cleaveUsed = new Map<string, string>();
+  /** Ranger: Colossus Slayer and Superior Hunter's Prey (turn key of the last use), Multiattack Defense (attacker>target -> turn key of the hit), Nature's Veil (turn ends left, flags it added). */
+  const colossusUsed = new Map<string, string>();
+  const preyUsed = new Map<string, string>();
+  const multiDef = new Map<string, string>();
+  const veil = new Map<string, { turnEnds: number; added: string[] }>();
   /** HOUSE RULE: the attack made straight after a Blink Dog teleport counts as made from hiding (advantage). */
   const blinkAdv = new Set<string>();
   /** Death Ward: the first time the creature would drop to 0 HP it drops to 1 instead. */
@@ -501,6 +506,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opener.has(att.id)) adv = true;
     if (sapped.has(att.id)) dis = true;
     if (guided.has(tgt.id)) adv = true;
+    // Multiattack Defense (Ranger 7): after one hit on the wearer this turn, that attacker's other attacks against it have disadvantage.
+    if (multiDef.get(`${att.id}>${tgt.id}`) === turnKey()) dis = true;
+    // Precise Hunter (Ranger 17): advantage against the creature marked by Hunter's Mark.
+    if (hasFlag(att, 'preciseHunter')) {
+      const m = marks.get(att.id);
+      if (m && !m.dead && m.targetId === tgt.id) adv = true;
+    }
     // Elusive (Blink Dog 18): no attack roll has advantage against it while it can act.
     if (hasFlag(tgt, 'elusive') && !isIncapacitated(tgt)) adv = false;
     // SRD Heavy property: disadvantage when the hero lacks the Strength (melee) or Dexterity (ranged) for the weapon.
@@ -1640,12 +1652,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const orb = fx.includes('chromaticOrbChoice') ? chromaticOrbType(tgt) : undefined;
       if (orb) log(`${att.name} shapes a ${orb} orb.`);
       // Uncanny Dodge (reaction): the target halves the damage of one attack it can see.
-      const dodge = hasFlag(tgt, 'uncannyDodge') && isAlive(tgt) && !isIncapacitated(tgt) && !noReaction(tgt);
+      // Superior Hunter's Defense (Ranger 15) is simplified to the same reaction: halve one hit.
+      const dodgeName = hasFlag(tgt, 'uncannyDodge') ? 'Uncanny Dodge' : hasFlag(tgt, 'superiorDefense') ? "Superior Hunter's Defense" : undefined;
+      const dodge = dodgeName !== undefined && isAlive(tgt) && !isIncapacitated(tgt) && !noReaction(tgt);
       if (dodge) {
         reactionUsed.add(tgt.id);
-        feature(tgt, 'uncannyDodge', 'Uncanny Dodge', { targetId: att.id });
-        log(`${tgt.name} uses Uncanny Dodge and halves the damage.`);
+        feature(tgt, 'uncannyDodge', dodgeName, { targetId: att.id });
+        log(`${tgt.name} uses ${dodgeName} and halves the damage.`);
       }
+      if (hasFlag(tgt, 'multiattackDefense')) multiDef.set(`${att.id}>${tgt.id}`, turnKey());
       const parts = rollParts(a, crit, att, orb);
       // Item passives: dice against some creature types (slaying weapons) and extra dice on a critical hit.
       const targetType = MONSTERS.find((m) => m.id === tgt.defId)?.type;
@@ -1664,12 +1679,29 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = att.riders && isWeaponAttack(a) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
+      // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
+      if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
+        colossusUsed.set(att.id, turnKey());
+        parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, '1d8', { crit }).total });
+        feature(att, 'colossusSlayer', 'Colossus Slayer', { targetId: tgt.id });
+      }
       // Shield of Missile Attraction: half damage from ranged weapon attacks.
       const deflect = hasFlag(tgt, 'rangedResist') && isRangedAttack(a) && !isMagical(a);
       for (const part of parts) {
         if (deflect) part.amount = Math.floor(part.amount / 2);
         dealDamage(tgt, dodge ? Math.floor(part.amount / 2) : part.amount, part.type, att.id, crit);
         dealt += part.amount;
+      }
+      // Superior Hunter's Prey (Hunter 11): once per turn the mark's extra damage also hits another creature within 30 ft of the first.
+      if (marked && hasFlag(att, 'superiorPrey') && preyUsed.get(att.id) !== turnKey()) {
+        const other = all
+          .filter((o) => o !== tgt && isAlive(o) && areHostile(att, o) && chebyshev(o.pos, tgt.pos) <= 6 && nav.hasLineOfSight(tgt.pos, o.pos))
+          .sort((x, y) => chebyshev(x.pos, tgt.pos) - chebyshev(y.pos, tgt.pos))[0];
+        if (other) {
+          preyUsed.set(att.id, turnKey());
+          log(`${att.name}'s mark jumps to ${other.name}.`);
+          dealDamage(other, marked.amount, marked.type, att.id, false);
+        }
       }
       // Fire Shield: a creature that hits its bearer with a melee attack is burned in turn.
       const flames = tgt.resources['_retaliate'];
@@ -2089,6 +2121,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     shift.delete(c.id);
     const st = studied.get(c.id);
     if (st && --st.turnEnds <= 0) studied.delete(c.id);
+    const vl = veil.get(c.id);
+    if (vl && --vl.turnEnds <= 0) {
+      veil.delete(c.id);
+      for (const f of vl.added) delete c.resources['_' + f];
+      if (!hasFlag(c, 'unseen')) feature(c, 'unseenEnd', 'Visible again', {});
+    }
     const cp = c.resources['_concentration'];
     if (cp && conc.has(c.id)) {
       cp.current -= 1;
@@ -2443,6 +2481,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       blinkAdv.add(c.id);
       log(`${c.name} blinks across the room.`);
       return;
+    }
+    // Nature's Veil (Ranger 14): Invisible until the end of the hero's next turn (advantage on its attacks, disadvantage on attacks against it).
+    if (fx.includes('natureVeil')) {
+      const added = ['unseen', 'attackAdv', 'blur'].filter((f) => !hasFlag(c, f));
+      for (const f of added) c.resources['_' + f] = flagPool(f);
+      veil.set(c.id, { turnEnds: c.id === turn.creatureId ? 2 : 1, added });
+      feature(c, 'unseen', 'Invisible', {});
+      log(`${c.name} fades from sight.`);
     }
     if (fx.includes('disengage')) addSelfCondition(c, 'disengaged');
     if (fx.includes('dodge')) addSelfCondition(c, 'dodging');

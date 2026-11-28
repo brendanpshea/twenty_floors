@@ -1,6 +1,6 @@
 import type { Ability, CharacterBuild } from '../core/types';
 import { buildFromPreset } from '../rules';
-import { FIGHTER } from '../rules/classes';
+import { FIGHTER, RANGER } from '../rules/classes';
 
 const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer' };
 
@@ -45,5 +45,17 @@ export function casterBuild(background: 'sage' | 'acolyte', kit: string = 'a', p
   build.choices['mi_cantrip1'] = picks.cantrip1 ?? defaults.cantrip1;
   build.choices['mi_cantrip2'] = picks.cantrip2 ?? defaults.cantrip2;
   build.choices['mi_spell'] = picks.spell ?? defaults.spell;
+  return build;
+}
+
+/**
+ * The standard scripted Ranger (Hunter): kit a is the Ranger Archer (longbow, Archery), kit b the Ranger Blades (two
+ * blades, Two-Weapon Fighting). `style` overrides the preset's fighting style.
+ */
+export function rangerBuild(kit: 'a' | 'b' | string = 'a', species = 'human', style?: string, background = 'soldier'): CharacterBuild {
+  const preset = RANGER.presets.find((p) => p.id === (kit === 'b' ? 'ranger_blades' : 'ranger_archer')) as (typeof RANGER.presets)[number];
+  const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'ranger' });
+  build.choices['startingKit'] = kit === 'b' ? 'b' : 'a';
+  if (style) build.choices['fightingStyle'] = style;
   return build;
 }

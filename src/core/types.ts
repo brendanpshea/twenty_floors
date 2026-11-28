@@ -951,6 +951,8 @@ export interface BuildPreset {
   choices: Record<string, string>;
   /** Abilities to favour, in order, when assigning a background's increases. */
   abilityPriority: Ability[];
+  /** The class skills the preset trains (default: Perception and Survival). Ones the background already grants are replaced from the class list. */
+  skills?: Skill[];
 }
 
 export interface BackgroundInfo {

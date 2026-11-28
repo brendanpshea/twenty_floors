@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill } from '../core/types';
 import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel } from '../data/fighter';
+import { makeRanger } from './rangerClass';
 import { slotPools } from './slots';
 import { getSpell } from './spells';
 
@@ -331,7 +332,9 @@ export const FIGHTER: ClassDef = {
   weaponMasteriesAt: (level) => fighterLevel(level).weaponMasteries,
 };
 
-export const CLASSES: ClassDef[] = [FIGHTER];
+export const RANGER: ClassDef = makeRanger({ fightingStyles: FIGHTING_STYLES, asiOptions, epicBoon: FIGHTER.levelChoices[19] ?? [] });
+
+export const CLASSES: ClassDef[] = [FIGHTER, RANGER];
 
 export function getClass(id: string): ClassDef | undefined {
   return CLASSES.find((c) => c.id === id);

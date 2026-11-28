@@ -19,6 +19,7 @@ import type {
   LevelUpPreview,
   PlayerCharacter,
   ResourcePool,
+  Skill,
 } from '../core/types';
 import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
@@ -84,6 +85,15 @@ export function assignIncreases(bg: BackgroundInfo, priority: Ability[]): Partia
   return { [first as Ability]: 2, [second as Ability]: 1 };
 }
 
+/** The class skills a preset trains: its own list (default Perception, Survival), minus what the background grants, topped up from the class list. */
+function presetSkills(preset: BuildPreset, granted: Skill[], classId: string): Skill[] {
+  const cls = getClass(classId);
+  const count = cls?.skillChoices.count ?? 2;
+  const out = (preset.skills ?? ['perception', 'survival']).filter((s) => !granted.includes(s) && (cls?.skillChoices.from.includes(s) ?? true));
+  for (const s of cls?.skillChoices.from ?? []) if (out.length < count && !out.includes(s) && !granted.includes(s)) out.push(s);
+  return out.slice(0, count);
+}
+
 /** A valid CharacterBuild from a class preset and a background (default skills, Magic Initiate picks and casting ability). */
 export function buildFromPreset(
   preset: BuildPreset,
@@ -100,7 +110,7 @@ export function buildFromPreset(
     backgroundId,
     baseAbilities: { ...preset.abilities },
     abilityIncreases: inc,
-    skills: ['perception', 'survival'],
+    skills: presetSkills(preset, bg.skills, opts.classId ?? 'fighter'),
     choices: { ...preset.choices },
   };
   const sp = getSpecies(build.speciesId);
@@ -696,6 +706,32 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       effects: ['secondWind'],
     });
   }
+  // Tireless (Ranger 10): a Magic action for temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
+  if (resources['tireless']) {
+    const dice = `1d8${abilityMod(abilities.wis) >= 0 ? '+' : ''}${abilityMod(abilities.wis) === 0 ? '' : abilityMod(abilities.wis)}`;
+    actions.push({
+      id: 'tireless',
+      name: 'Tireless',
+      description: `Action: gain ${dice} temporary hit points.`,
+      icon: 'heal',
+      cost: 'action',
+      targeting: { kind: 'self' },
+      uses: { resource: 'tireless', amount: 1 },
+      effects: ['falseLife', `tempHp:${dice}`],
+    });
+  }
+  if (resources['natureVeil']) {
+    actions.push({
+      id: 'nature_veil',
+      name: "Nature's Veil",
+      description: 'Bonus action: turn Invisible until the end of your next turn. Your attacks have advantage, attacks against you have disadvantage.',
+      icon: 'spell',
+      cost: 'bonus',
+      targeting: { kind: 'self' },
+      uses: { resource: 'natureVeil', amount: 1 },
+      effects: ['natureVeil'],
+    });
+  }
   if (resources['actionSurge']) {
     actions.push({
       id: 'action_surge',
@@ -835,7 +871,8 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     // Temporary hit points from False Life cast between fights last until the next long rest.
     tempHp: pc.resources['_tempHp']?.current ?? 0,
     // Armor without enough Strength costs 10 ft of speed (SRD 5.2).
-    speed: Math.max(0, sp.speed - (tooWeak ? 2 : 0) + passiveSpeed(pc)) * creaturePassives(pc).reduce((n, p) => (p.type === 'speedMultiplier' ? n * p.factor : n), 1),
+    // Roving (Ranger 6): +10 ft while not in heavy armor.
+    speed: Math.max(0, sp.speed - (tooWeak ? 2 : 0) + passiveSpeed(pc) + (cls.flagsAt(pc.level).includes('roving') && armor?.category !== 'heavy' ? 2 : 0)) * creaturePassives(pc).reduce((n, p) => (p.type === 'speedMultiplier' ? n * p.factor : n), 1),
     resistances: [...new Set([...speciesResistances(sp, pc.build.choices), ...creaturePassives(pc).flatMap((p) => (p.type === 'resistance' ? [p.damageType] : []))])],
     vulnerabilities: [],
     immunities: creaturePassives(pc).flatMap((p) => (p.type === 'immunity' ? [p.damageType] : [])),
