@@ -43,6 +43,7 @@ import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, pre
 import { heroRiders } from './riders';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
+import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { scheduledGear } from './gearSchedule';
@@ -139,7 +140,7 @@ export function buildFromPreset(
 }
 
 /** Ability scores after the background's increases. */
-export function finalAbilities(build: CharacterBuild): AbilityScores {
+export function finalAbilities(build: CharacterBuild, withTomes = true): AbilityScores {
   const out = { ...build.baseAbilities };
   for (const a of ABILITIES) out[a] += build.abilityIncreases[a] ?? 0;
   // Level-up choices: Ability Score Improvements ("asi4", "asi6", ...) in level order, then the Epic Boon.
@@ -157,6 +158,8 @@ export function finalAbilities(build: CharacterBuild): AbilityScores {
     const best: Ability = out.str >= out.dex ? 'str' : 'dex';
     out[best] = boon === 'combatProwess' ? Math.min(30, out[best] + 1) : Math.min(20, out[best] + 2);
   }
+  // HOUSE RULE (stat tomes): each book read adds 2 AFTER the cap of 20, so it also raises the cap by 2 (20 -> 22).
+  if (withTomes) for (const a of ABILITIES) out[a] += (build.tomes?.[a] ?? 0) * TOME_RULE.perTome;
   return out;
 }
 
@@ -1115,7 +1118,8 @@ function masterySlot(pc: PlayerCharacter, toLevel: number): ChoiceSlot {
 /** The choices a level-up asks for, with ASI options trimmed to those that still raise a score. */
 function levelSlots(pc: PlayerCharacter, to: number): ChoiceSlot[] {
   const cls = classOf(pc.build);
-  const abilities = finalAbilities(pc.build);
+  // A tome's +2 does not count: an ASI still raises the score under the ordinary cap (the book's 2 comes on top).
+  const abilities = finalAbilities(pc.build, false);
   const out: ChoiceSlot[] = [];
   for (const slot of cls.levelChoices[to] ?? []) {
     let options = slot.options.map((o) => ({ ...o }));
@@ -1737,6 +1741,11 @@ export interface ChestLootOptions {
    * potions do not change. Omitted: an even draw, as before.
    */
   fit?: (item: ItemDef) => number;
+  /**
+   * Stat tomes (boss chest only): boss chests opened since the last tome (the run's pity counter) and the ability the hero's
+   * tome would raise (see neededTomeAbility). Omitted: no tome, as before.
+   */
+  tome?: { pity: number; ability: Ability };
 }
 
 /**
@@ -1758,6 +1767,8 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
   if (boss) items.push({ itemId: 'potion_healing', quantity: opts.grade === 'gold' || rng.chance(0.5) ? 2 : 1 });
   // Magic find from the gated depth on: floor 4 for ordinary chests, floor 3 for the boss chest (the first magic item of a
   // run). Each chest rolls its own (more chests, more finds). A boss chest has a real chance and pays out of the depth's tier.
+  // A stat tome: its own roll on a stream of its own (the rest of the chest is the same with or without it), on top of the magic find.
+  if (boss && opts.tome && rng.fork('tome').chance(tomeChance(depth, opts.tome.pity, g.magic))) items.push({ itemId: tomeItemId(opts.tome.ability), quantity: 1 });
   const minDepth = boss ? ITEM_GATING.bossChestMagicMinDepth : ITEM_GATING.chestMagicMinDepth;
   const chance = boss ? ITEM_GATING.bossChestMagicChance : ITEM_GATING.chestMagicChance;
   if (depth >= minDepth && g.magic > 0 && rng.chance(chance * g.magic)) {

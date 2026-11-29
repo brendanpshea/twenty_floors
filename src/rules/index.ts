@@ -51,6 +51,8 @@ export {
   assignIncreases,
   buildFromPreset,
 } from './character';
+export { TOME_RULE, tomeChance, tomeItemId, tomeAbilityOf, abilityLabel, expectedTomesAt, expectedTomesThrough } from './tomes';
+export { neededTomeAbility, readTome, tomesRead, withReadTomes } from './tomeUse';
 export { recallBetweenFights, healOptions, castHeal, topUpParty, slotReserve, healId, parseHealId, HEAL_PREFIX, type HealOption, type HealResult, type PartyCompanion } from './partyHeal';
 export { castOutOfCombat, tempHpOf, hasMageArmor, outOfCombatSpells, OUT_OF_COMBAT_SPELLS } from './casting';
 export {

@@ -11,6 +11,9 @@ import {
   parseHealId,
   equipOffer,
   chestLoot,
+  TOME_RULE,
+  neededTomeAbility,
+  tomeAbilityOf,
   lootFitFor,
   companionPrayer,
   recallCompanion,
@@ -37,7 +40,7 @@ import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
 import { PRAYER_ID } from './hudModel';
-import { describeLoot, gradeWords, lootFor, rewardWords } from './puzzle';
+import { describeLoot, gradeWords, lootFor, rewardWords, type TomeRoll } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { adjacentRestSite, shortRestBlock } from './hudModel';
@@ -478,7 +481,7 @@ export class Explore {
       if (!answer.ok) return false;
     }
     deps.audio.play('descend');
-    this.ctx.finish(state.companion ? { type: 'cleared', pc: state.pc, companion: state.companion.state } : { type: 'cleared', pc: state.pc });
+    this.ctx.finish(state.companion ? { type: 'cleared', pc: state.pc, companion: state.companion.state, tomePity: state.tomePity } : { type: 'cleared', pc: state.pc, tomePity: state.tomePity });
     return true;
   }
 
@@ -495,10 +498,14 @@ export class Explore {
     const boss = chest.boss === true;
     // Magic finds lean toward what this hero can use. One judgement serves the lock's promised rewards and the payout, so they agree.
     const fit = lootFitFor(state.pc, state.companion?.state);
-    const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit);
+    // Stat tomes (boss chest only): the run's pity counter and the ability this hero needs most, fixed before the lock so the promised words match the payout.
+    const tome = boss ? { pity: state.tomePity, ability: neededTomeAbility(syncFromCreature(state.pc, state.player)) } : undefined;
+    const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome);
     if (state.finished) return;
     chest.opened = true;
-    const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit);
+    const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit, tome);
+    // The pity counter moves with the opened boss chest: back to 0 when a tome drops, else one more (it is kept when the floor is cleared).
+    if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
     if (!boss) {
       const index = state.chests.filter((c) => !c.boss).findIndex((c) => c.id === chestId);
@@ -571,7 +578,7 @@ export class Explore {
    * is updated from the result. The bot and headless runs never see a puzzle: they get silver, which is what an
    * instantly opened chest paid, so the economy keeps its tuned baseline.
    */
-  private async lockPuzzle(chest: ChestState, boss: boolean, ordinary: number, lootRng: () => Rng, fit: (item: ItemDef) => number): Promise<PuzzleGrade> {
+  private async lockPuzzle(chest: ChestState, boss: boolean, ordinary: number, lootRng: () => Rng, fit: (item: ItemDef) => number, tome?: TomeRoll): Promise<PuzzleGrade> {
     const { state, deps } = this.ctx;
     if (deps.options.autoplay) return 'silver';
     const skill = this.ctx.puzzleSkill();
@@ -583,7 +590,7 @@ export class Explore {
     const req: PuzzleRequest = {
       spec,
       title: boss ? (bossName ? `The ${bossName}'s Hoard` : "The Warden's Hoard") : (CHEST_NAMES[state.plan.theme] ?? 'Ironbound Chest'),
-      rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit),
+      rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit, tome),
     };
     if (boss) req.boss = true;
     const { lock } = perksOf(state.pc);

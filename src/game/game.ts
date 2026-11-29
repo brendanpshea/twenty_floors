@@ -234,7 +234,7 @@ export class Game {
         return 'victory';
       }
       const left = await runHub(ui, this.deps.audio, outcome.pc, run.depth, options.autoplay === true && options.headless === true, run.runSeed, outcome.companion ?? run.companion);
-      run = { slot: run.slot, runSeed: run.runSeed, depth: run.depth + 1, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR, ...(run.help ? { help: run.help } : {}), ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}) };
+      run = { slot: run.slot, runSeed: run.runSeed, depth: run.depth + 1, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR, ...(run.help ? { help: run.help } : {}), ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}), ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}) };
       if (left.companion) run.companion = left.companion;
     }
   }
