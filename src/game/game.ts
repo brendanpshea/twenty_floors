@@ -31,6 +31,8 @@ function devHero(o: GameDeps['options']): QuickOptions {
   if (o.background) out.background = o.background;
   if (o.spell) out.spell = o.spell;
   if (o.subclass) out.subclass = o.subclass;
+  if (o.cls) out.cls = o.cls;
+  if (o.style) out.style = o.style;
   return out;
 }
 
