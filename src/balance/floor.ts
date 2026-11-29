@@ -18,6 +18,7 @@ import {
   companionLongRest,
   companionMaxHp,
   companionPrayer,
+  companionFeats,
   companionShortRest,
   createCombat,
   createCompanion,
@@ -186,7 +187,7 @@ function fight(
   const hero = toCreature(pc, at);
   // A dispersed companion (0 HP in an earlier fight) stays away until a long rest, as in the game.
   const companion = party && !isDispersed(party.state)
-    ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
+    ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]), companionFeats(pc).battleBond)
     : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
@@ -263,7 +264,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   let potionsFound = 0;
   const compDef = opts.companion ? requireCompanion(opts.companion.id) : undefined;
   let party: Party | undefined = opts.companion
-    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? withScheduledCollar(companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), bondHeroLevel(pc)), opts.depth) }
+    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? withScheduledCollar(companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), bondHeroLevel(pc), companionFeats(pc)), opts.depth) }
     : undefined;
   if (party) result.companionDowns = 0;
   const careless = opts.careless === true;
@@ -395,13 +396,13 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const want = careless ? frac < 0.4 && (gain.hp || gain.resources) : frac < 0.6 || gain.resources || compHurt;
     if (!want || !(gain.hp || gain.resources || compHurt)) return;
     cur = takeShortRest(cur, rng).pc;
-    if (party && compDef) party.state = companionShortRest(party.state, compDef, bondHeroLevel(cur)).state;
+    if (party && compDef) party.state = companionShortRest(party.state, compDef, bondHeroLevel(cur), companionFeats(cur)).state;
     shortRestsLeft--;
     result.shortRestsUsed++;
   };
   const longRestHere = (site: Site): void => {
     cur = longRest(cur);
-    if (party && compDef) party.state = companionLongRest(party.state, compDef, bondHeroLevel(cur));
+    if (party && compDef) party.state = companionLongRest(party.state, compDef, bondHeroLevel(cur), companionFeats(cur));
     castBuffs();
     site.used = true;
     shortRestsLeft = SHORT_RESTS_PER_LONG_REST;

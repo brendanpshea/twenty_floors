@@ -266,7 +266,7 @@ export function newCompanionState(id: string, heroLevel: number = 4): CompanionS
  * block's actions scaled to its level plus its kit. `state` (hit points, spent uses) is applied when given.
  * `pos` is where it stands (the game places it next to the hero).
  */
-export function createCompanion(def: CompanionDef, heroLevel: number, state?: CompanionState, pos: GridPos = { x: 0, y: 0 }): Creature {
+export function createCompanion(def: CompanionDef, heroLevel: number, state?: CompanionState, pos: GridPos = { x: 0, y: 0 }, battleBond = false): Creature {
   const level = companionLevel(heroLevel);
   const row = companionProgression(level);
   const rule = ROLE_RULES[def.role];
@@ -332,6 +332,14 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
   }
   actions.push(...standardActions());
   if (def.base.traits.includes('aggressive')) actions.push(aggressiveAction());
+  // Battle Bond (the hero's feat): +1 to the companion's attack rolls (and +1 AC below).
+  if (battleBond) {
+    for (const a of actions) {
+      if (!a.attack) continue;
+      a.attack = { ...a.attack, bonus: a.attack.bonus + 1 };
+      if (def.base.actions.some((n) => n.id === a.id)) a.description = describeAttack(a);
+    }
+  }
 
   // Hidden engine flags for the kit's passive features.
   const flags: Record<string, string> = {
@@ -373,10 +381,10 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     proficiencyBonus: row.proficiencyBonus,
     saveProficiencies: saves,
     // The flat bonus from the joining level (companion level 1, hero level 2).
-    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + COMPANION_TUNING.acBonus + collar.bonus,
+    ac: def.base.ac + (dexNow - baseDex) + row.acBonus + COMPANION_TUNING.acBonus + collar.bonus + (battleBond ? 1 : 0),
     maxHp,
     hp,
-    tempHp: 0,
+    tempHp: state && !isDispersed(state) ? Math.max(0, state.tempHp ?? 0) : 0,
     speed: Math.round(speedFt / CELL_FEET),
     resistances: [...new Set<DamageType>([...def.base.resistances, ...(effects.has('fireResistance') ? (['fire'] as const) : []), ...(collar.resistance ? [collar.resistance] : [])])],
     vulnerabilities: [...def.base.vulnerabilities],
@@ -472,6 +480,9 @@ export function syncCompanion(state: CompanionState, creature: Creature): Compan
   next.hp = gone ? 0 : Math.max(1, Math.min(cap, creature.hp));
   if (gone) next.dispersed = true;
   else delete next.dispersed;
+  // Temporary hit points (Rally) carry over until the next long rest.
+  if (!gone && creature.tempHp > 0) next.tempHp = creature.tempHp;
+  else delete next.tempHp;
   for (const [key, pool] of Object.entries(next.resources)) {
     const c = creature.resources[key];
     if (c) pool.current = Math.max(0, Math.min(pool.max, c.current));
@@ -488,23 +499,41 @@ export function isDispersed(state: CompanionState | undefined | null): boolean {
  * A short rest for the companion: a present companion is healed to full hit points (its uses come back only on a long
  * rest). A dispersed one is not brought back by a short rest.
  */
-export function companionShortRest(state: CompanionState, def: CompanionDef, heroLevel: number): { state: CompanionState; healed: number } {
+export function companionShortRest(state: CompanionState, def: CompanionDef, heroLevel: number, feats?: HeroCompanionFeats): { state: CompanionState; healed: number } {
   const next = clone(state);
-  if (isDispersed(next)) return { state: next, healed: 0 };
   const max = companionMaxHp(def, companionLevel(heroLevel));
+  if (isDispersed(next)) {
+    // Battle Bond (the hero's feat): a dispersed companion also returns on a short rest, at half its hit points.
+    if (!feats?.battleBond) return { state: next, healed: 0 };
+    delete next.dispersed;
+    next.hp = Math.max(1, Math.ceil(max / 2));
+    if ((feats.rallyTemp ?? 0) > 0) next.tempHp = Math.max(next.tempHp ?? 0, feats.rallyTemp ?? 0);
+    return { state: next, healed: next.hp };
+  }
   const healed = Math.max(0, max - next.hp);
   next.hp = Math.max(next.hp, max);
+  // Rally (the hero's feat): temporary hit points after a rest; they do not stack.
+  if ((feats?.rallyTemp ?? 0) > 0) next.tempHp = Math.max(next.tempHp ?? 0, feats?.rallyTemp ?? 0);
   return { state: next, healed };
+}
+
+/** What the hero's feats do for the companion at a rest (see `companionFeats` in character.ts). */
+export interface HeroCompanionFeats {
+  battleBond?: boolean;
+  rallyTemp?: number;
 }
 
 /**
  * A long rest (a rest site's, and every hub visit): full hit points, every use and Hit Die, sized for the hero's level
  * (the hub rests after leveling). It brings a dispersed companion back.
  */
-export function companionLongRest(state: CompanionState, def: CompanionDef, heroLevel: number): CompanionState {
+export function companionLongRest(state: CompanionState, def: CompanionDef, heroLevel: number, feats?: HeroCompanionFeats): CompanionState {
   const level = companionLevel(heroLevel);
   const next: CompanionState = { ...clone(state), hp: companionMaxHp(def, level), resources: companionResources(def, level) };
   delete next.dispersed;
+  // Temporary hit points end with the long rest; Rally gives new ones.
+  delete next.tempHp;
+  if ((feats?.rallyTemp ?? 0) > 0) next.tempHp = feats?.rallyTemp ?? 0;
   return next;
 }
 

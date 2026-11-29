@@ -200,7 +200,7 @@ export function preparedAt(def: ClassDef, level: number): PreparedSpell[] {
   return (def.preparedSpells ?? []).filter((p) => p.level <= level);
 }
 
-const FIGHTING_STYLES: ChoiceOption[] = [
+export const FIGHTING_STYLES: ChoiceOption[] = [
   { id: 'defense', name: 'Defense', description: '+1 AC while wearing armor.' },
   { id: 'archery', name: 'Archery', description: '+2 to attack rolls with ranged weapons.' },
   { id: 'dueling', name: 'Dueling', description: '+2 damage with a one-handed melee weapon and no other weapon.' },

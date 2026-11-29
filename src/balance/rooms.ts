@@ -7,6 +7,7 @@ import { createNavGrid, generateFloor } from '../gen';
 import {
   buildEncounters,
   createCombat,
+  companionFeats,
   createCompanion,
   createPartyDriver,
   expertPolicy,
@@ -146,7 +147,7 @@ function fightRoom(
         break outer;
       }
     }
-  const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), bondHeroLevel(pc), companionState, cpos) : undefined;
+  const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), bondHeroLevel(pc), companionState, cpos, companionFeats(pc).battleBond) : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [

@@ -554,7 +554,17 @@ export function levelUpFor(level: number): NonNullable<HubModel['levelUp']> {
       'Fighting Spirit: a burst of focus once per short rest.',
     ],
     choices: [
-      { key: 'asi', name: 'Ability Score Improvement', options: asiOptions() },
+      {
+        key: 'asi',
+        name: 'Ability scores or a feat',
+        options: asiOptions(),
+        feats: [
+          { id: 'deadeye', name: 'Deadeye', summary: 'Ranged weapon attacks ignore cover, long range and nearby foes.', abilityOptions: ['dex'], abilityKey: 'asi_ability', suggested: true },
+          { id: 'twin_blades', name: 'Twin Blades', summary: '+1 AC with a weapon in each hand. The off-hand weapon needn\u2019t be Light.', abilityOptions: ['str', 'dex'], abilityKey: 'asi_ability' },
+          { id: 'ironclad', name: 'Ironclad', summary: 'In heavy armor, weapon damage you take drops by your proficiency bonus.', abilityOptions: ['str', 'con'], abilityKey: 'asi_ability', disabled: 'Needs heavy armor training.' },
+          { id: 'enduring', name: 'Enduring', summary: '+2 hit points per level, now and on each new level.' },
+        ],
+      },
       { key: 'mastery_new', name: 'New weapon mastery', options: masteryOptions() },
     ],
   };

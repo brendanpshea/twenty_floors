@@ -17,6 +17,7 @@ import {
   lootFitFor,
   companionPrayer,
   recallCompanion,
+  companionFeats,
   companionShortRest,
   previewRest,
   getItem,
@@ -924,14 +925,14 @@ export class Explore {
     const rt = state.companion;
     if (!rt) return 0;
     const wasAway = rt.dispersed;
-    if (!long && wasAway) return 0;
+    if (!long && wasAway && !companionFeats(state.pc).battleBond) return 0;
     let healed = 0;
     const before = wasAway ? 0 : rt.creature.hp;
     if (long) {
       const next = longRested(state);
       if (next) rt.state = next;
     } else {
-      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, bondHeroLevel(state.pc));
+      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, bondHeroLevel(state.pc), companionFeats(state.pc));
       rt.state = r.state;
       healed = r.healed;
     }

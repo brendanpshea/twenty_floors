@@ -1476,6 +1476,64 @@
   border-color: var(--tf-teal-lo);
   color: var(--tf-teal-hi);
 }
+.tf-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.tf-tab {
+  min-height: 36px;
+  padding: 0.3em 1em;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--tf-faint);
+  font: inherit;
+  cursor: pointer;
+}
+.tf-tab.is-selected {
+  border-color: var(--tf-amber);
+  color: var(--tf-amber);
+}
+.tf-feats .tf-feat {
+  cursor: pointer;
+  text-align: left;
+}
+.tf-feats .tf-feat.is-taken {
+  cursor: not-allowed;
+}
+.tf-feat-chips,
+.tf-feat-follow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tf-feat-label {
+  font-size: 0.78em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tf-faint);
+}
+.tf-feat-pick {
+  min-height: 32px;
+  font: inherit;
+  cursor: pointer;
+  text-transform: none;
+}
+.tf-feat-pick.is-selected {
+  border-color: var(--tf-teal-hi);
+  color: var(--tf-teal-hi);
+}
+.tf-feat-select {
+  max-width: 100%;
+}
+.tf-feat-list {
+  margin: 0 0 8px;
+  padding-left: 1.1em;
+  font-size: 0.85em;
+}
 .tf-levelup .tf-card-list {
   margin-bottom: 6px;
 }

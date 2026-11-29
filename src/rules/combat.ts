@@ -325,6 +325,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Spell state (all per fight; nothing here outlives the combat). */
   /** Shocking Grasp: creature that cannot make opportunity attacks until the start of its next turn. */
   const noOpportunity = new Set<string>();
+  /** Fleetfoot: attacker id -> the creatures it attacked this turn; they cannot make opportunity attacks against it until its next turn starts. */
+  const fleetAttacked = new Map<string, Set<string>>();
   /** Chill Touch: creature that cannot regain hit points -> the caster whose next turn start frees it. */
   const noHealing = new Map<string, string>();
   /** Guiding Bolt: the next attack roll against this creature has advantage. */
@@ -594,9 +596,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let adv = cm.adv;
     let dis = cm.dis;
     let bonus = a.attack?.bonus ?? 0;
+    // Deadeye (feat): ranged weapon attacks ignore cover, long range and nearby foes.
+    const deadeye = t.kind === 'creature' && !melee && hasFlag(att, 'deadeye') && isWeaponAttack(a);
     if (t.kind === 'creature' && !melee) {
-      if (hostileAdjacent(att)) dis = true;
-      if (t.longRange !== undefined && d > t.range && !(isOathbowShot(a) && sworn.get(att.id) === tgt.id)) dis = true;
+      if (hostileAdjacent(att) && !deadeye) dis = true;
+      if (t.longRange !== undefined && d > t.range && !deadeye && !(isOathbowShot(a) && sworn.get(att.id) === tgt.id)) dis = true;
       bonus += elevationAttackBonus(nav, att.pos, tgt.pos);
     }
     // Oathbow: advantage with the bow against the sworn enemy; disadvantage with every other weapon while the sworn enemy lives.
@@ -654,7 +658,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // SRD cover: +2 (half) or +5 (three-quarters) to the target's AC against ranged and reach attacks; another creature
     // standing between the two gives half cover. Adjacent targets have none.
     // Oathbow: the sworn enemy gets no benefit from half or three-quarters cover against the bow.
-    const cover = t.kind === 'creature' && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
+    const cover = t.kind === 'creature' && !deadeye && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
     return { bonus, mode: mergeMode(adv, dis), critMin, cover };
   }
 
@@ -705,6 +709,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function rollAttack(att: Creature, tgt: Creature, a: ActionDef, reaction: boolean, name: string): AttackOutcome {
     const s = attackSetup(att, tgt, a);
     lastAttackMode = s.mode;
+    // Fleetfoot (feat): a creature attacked this turn cannot make opportunity attacks against the attacker until the turn ends.
+    if (!reaction && att.id === turn.creatureId && hasFlag(att, 'fleetfoot')) {
+      const set = fleetAttacked.get(att.id) ?? new Set<string>();
+      set.add(tgt.id);
+      fleetAttacked.set(att.id, set);
+    }
     const bonus = s.bonus + rollMod(att);
     // Arrow-Catching Shield: extra Armor Class against ranged attack rolls.
     const ac = tgt.ac + s.cover + (isRangedAttack(a) ? (tgt.resources['_rangedAc']?.current ?? 0) : 0);
@@ -899,6 +909,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       amount = Math.max(0, amount - cut);
       log(`${target.name}'s Resistance absorbs ${Math.min(cut, raw)} ${type} damage.`);
     }
+    // Ironclad (feat, in heavy armor): bludgeoning, piercing and slashing damage drops by the proficiency bonus.
+    const ironclad = target.resources['_ironclad']?.current ?? 0;
+    if (ironclad > 0 && amount > 0 && (type === 'bludgeoning' || type === 'piercing' || type === 'slashing')) amount = Math.max(0, amount - ironclad);
     let modifier: 'none' | 'resisted' | 'vulnerable' | 'immune' = 'none';
     if (target.immunities.includes(type)) {
       amount = 0;
@@ -2591,6 +2604,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     for (const cond of c.conditions.filter((x) => x.condition === 'dodging')) removeCondition(c, cond);
     emit({ type: 'turnStart', creatureId: c.id });
     noOpportunity.delete(c.id);
+    fleetAttacked.delete(c.id);
     lightMain.delete(c.id);
     offhandDone.delete(c.id);
     atk.open = false;
@@ -3001,7 +3015,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (!hasCondition(c, 'disengaged') && !noProvoke) {
         for (const h of all) {
           if (!isAlive(c)) break;
-          if (!isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
+          if (!isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id) || fleetAttacked.get(c.id)?.has(h.id)) continue;
           if (c.id === 'player' && lost.has(h.id)) continue;
           const oa = opportunityAction(h);
           if (!oa || oa.targeting.kind !== 'creature') continue;
@@ -3447,7 +3461,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (noProvoke) free -= stepCost;
         else {
           for (const h of all) {
-            if (out.includes(h.id) || !isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
+            if (out.includes(h.id) || !isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id) || fleetAttacked.get(c.id)?.has(h.id)) continue;
             if (c.id === 'player' && lost.has(h.id)) continue;
             const oa = opportunityAction(h);
             if (!oa || oa.targeting.kind !== 'creature') continue;

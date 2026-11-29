@@ -6,6 +6,8 @@ import {
   shopPrice,
   canEquip,
   compareItem,
+  companionFeats,
+  applyRally,
   companionLongRest,
   computeAc,
   createCharacter,
@@ -81,7 +83,7 @@ export function openBossChest(pc: PlayerCharacter, depth: number, runSeed: numbe
 /** Scripted hub visit: long rest, reward for the floor just cleared, level up, shop, refresh floor resources. */
 export function hubVisit(pc: PlayerCharacter, clearedDepth: number, opts: { shop?: boolean; gear?: 'shop' | 'schedule' } = {}): PlayerCharacter {
   let cur = longRest({ ...pc, gold: pc.gold + floorReward(clearedDepth) });
-  if (previewLevelUp(cur)) cur = applyLevelUp(cur, suggestedLevelChoices(cur));
+  if (previewLevelUp(cur)) cur = applyRally(applyLevelUp(cur, suggestedLevelChoices(cur)));
   if (opts.gear === 'schedule') cur = scheduleGear(cur);
   if (opts.shop !== false) cur = shop(cur, clearedDepth + 1, opts.gear === 'schedule');
   return enterFloor(cur);
@@ -260,7 +262,7 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
         } else ok = false;
       }
       // The hub rests the companion fully, sized for the new level; a companion that has not joined yet joins at the first hub it can.
-      if (comp && companionOpt) comp = companionLongRest(comp, requireCompanion(companionOpt.id), bondHeroLevel(pc));
+      if (comp && companionOpt) comp = companionLongRest(comp, requireCompanion(companionOpt.id), bondHeroLevel(pc), companionFeats(pc));
     }
     if (ok) completed++;
   }

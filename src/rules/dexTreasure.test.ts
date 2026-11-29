@@ -163,7 +163,9 @@ const logs = (ev: GameEvent[]): string[] => ev.flatMap((e) => (e.type === 'log' 
 
 describe('Oathbow', () => {
   const bow = requireItem('oathbow');
-  const archer = dress(levelTo(presetHero('archer'), 15), 'oathbow');
+  // The Oathbow's own no-penalty rule is the point here, so the archer takes plain ability scores, not Deadeye.
+  const plain = (pc: PlayerCharacter): PlayerCharacter => ({ ...pc, build: { ...pc.build, choices: { ...pc.build.choices, asi4: 'dex+2', asi4_ability: 'dex' } } });
+  const archer = dress(plain(levelTo(presetHero('archer'), 15)), 'oathbow');
 
   it('is a very rare attuned longbow with its own text', () => {
     expect([bow.rarity, bow.attunement, bow.kind, bow.baseId]).toEqual(['veryRare', true, 'weapon', 'longbow']);

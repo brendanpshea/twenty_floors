@@ -94,6 +94,18 @@ export class GearView {
       into.append(line);
     }
 
+    // Feats taken at level-up: one short line each.
+    if (sum.feats && sum.feats.length > 0) {
+      into.append(h('h3', 'tf-sub-title', 'Feats'));
+      const fl = h('ul', 'tf-feat-list');
+      for (const f of sum.feats) {
+        const li = h('li');
+        li.append(h('strong', undefined, f.name), document.createTextNode(` ${f.summary}`));
+        fl.append(li);
+      }
+      into.append(fl);
+    }
+
     const worn = ch.worn;
     const notes = model.itemNotes;
     const eq = h('div', 'tf-equip');

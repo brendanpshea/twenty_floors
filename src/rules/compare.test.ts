@@ -106,7 +106,7 @@ describe('compareItem', () => {
     const gw = presetHero('great_weapon', 5);
     const r = compareItem(gw, 'longsword')!;
     expect(r.verdict).toBe('downgrade');
-    expect(line(r, 'Damage')).toMatchObject({ from: '2d6+4 (12.0)', to: '1d10+4 (9.8)' });
+    expect(line(r, 'Damage')).toMatchObject({ from: '2d6+3 (11.0)', to: '1d10+3 (8.8)' });
     expect(line(r, 'Damage per round')).toBeDefined();
   });
 
