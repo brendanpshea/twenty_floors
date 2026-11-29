@@ -1467,7 +1467,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   // ------------------------------------------------------------ runed weapons
 
   /** The condition (or 'curse' / 'command') a control rune puts on its target. */
-  const RUNE_EFFECT: Record<string, string> = { hold_person: 'paralyzed', hold_monster: 'paralyzed', blindness_deafness: 'blinded', bestow_curse: 'curse', command: 'command' };
+  const RUNE_EFFECT: Record<string, string> = { hold_person: 'paralyzed', hold_monster: 'paralyzed', blindness_deafness: 'blinded', bestow_curse: 'curse', command: 'command', confusion: 'confused' };
 
   function underRuneEffect(by: Creature, targetId: string, kind: string): boolean {
     const t = byId.get(targetId);
@@ -1485,8 +1485,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const type = MONSTERS.find((m) => m.id === tgt.defId)?.type;
     if (spellId === 'hold_person' && type !== 'humanoid') return false;
     if (spellId === 'command' && type === 'undead') return false;
-    if ((kind === 'paralyzed' || kind === 'blinded') && tgt.conditionImmunities.includes(kind)) return false;
+    if ((kind === 'paralyzed' || kind === 'blinded' || kind === 'confused') && tgt.conditionImmunities.includes(kind)) return false;
     if (kind === 'paralyzed' && hasCondition(tgt, 'paralyzed')) return false;
+    if (kind === 'confused' && hasCondition(tgt, 'confused')) return false;
     return !underRuneEffect(att, tgt.id, kind) && !(kind === 'blinded' && hasCondition(tgt, 'blinded'));
   }
 
@@ -3237,6 +3238,36 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${c.name} grovels and loses the turn.`);
       turn.movementLeft = 0;
       return false;
+    }
+    // Confusion: a d10 at the start of the turn. 1 wanders in a random direction, 2-6 does nothing, 7-8 strikes a random creature in
+    // reach (friend or foe) with its first melee attack, 9-10 acts normally. (HOUSE RULE: the strike is the creature's first melee action.)
+    if (isAlive(c) && !isIncapacitated(c) && hasCondition(c, 'confused')) {
+      const roll = rng.die(10);
+      if (roll >= 9) {
+        log(`${c.name} is confused but shakes it off this turn.`);
+      } else {
+        turn.movementLeft = 0;
+        if (roll === 1) {
+          const dirs = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ dx, dy }))).filter((d) => d.dx !== 0 || d.dy !== 0);
+          const d = dirs[rng.int(0, dirs.length - 1)] as { dx: number; dy: number };
+          log(`${c.name} is confused and stumbles off.`);
+          forcedMove(c, undefined, d.dx, d.dy, Math.max(1, Math.floor(speedOf(c) / 2)));
+        } else if (roll <= 6) {
+          log(`${c.name} is confused and does nothing.`);
+        } else {
+          const melee = c.actions.filter((x) => !x.multiattack && x.targeting.kind === 'creature' && x.targeting.melee && !x.targeting.friendly && (x.attack || x.damage?.length) && actionCost(c, x) === 'action');
+          const strike = c.actions.find((x) => x.multiattack && findAction(c, x.multiattack[0] as string)?.targeting.kind === 'creature') ?? melee[0];
+          const def = strike?.multiattack ? findAction(c, strike.multiattack[0] as string) : strike;
+          const near = def ? all.filter((o) => o !== c && isAlive(o) && inReach(c, { ...def, targeting: { ...def.targeting } }, o)) : [];
+          if (strike && def?.targeting.kind === 'creature' && def.targeting.melee && near.length > 0) {
+            const victim = near[rng.int(0, near.length - 1)] as Creature;
+            log(`${c.name} is confused and lashes out at ${victim.name}.`);
+            turn.actionUsed = true;
+            doAction(c, strike, victim.id, undefined);
+          } else log(`${c.name} is confused and does nothing.`);
+        }
+        return false;
+      }
     }
     // HOUSE RULE: a prone creature stands automatically at the cost of half its speed.
     const prone = c.conditions.find((x) => x.condition === 'prone');

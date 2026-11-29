@@ -267,6 +267,8 @@ export type Condition =
   /** Carries only `ongoing` fire damage (HOUSE RULE save-ends in the monster data); no other penalty. */
   | 'burning'
   | 'charmed'
+  /** Each turn it rolls a d10: wanders, does nothing, lashes out at a random creature in reach, or acts normally (combat.ts startTurn). */
+  | 'confused'
   | 'frightened'
   | 'grappled'
   | 'incapacitated'

@@ -16,6 +16,7 @@ export const GLOSSARY: Record<string, string> = {
   paralyzed: 'Cannot move or act. Attacks against you have advantage and hits up close are critical.',
   petrified: 'Turned to stone until the fight ends. Cannot move or act, attacks have advantage, Strength and Dexterity saves fail, all damage resisted.',
   burning: 'On fire. Fire damage each turn. A Dexterity save at turn end puts it out.',
+  confused: 'Each turn rolls a d10: 1 wanders, 2-6 does nothing, 7-8 attacks a random creature in reach, 9-10 acts normally.',
   slowed: 'Half speed, no reactions, one action or bonus action per turn, and only one attack when you attack.',
   cover: 'Makes a target harder to hit. Half cover adds 2 to Armor Class, three-quarters adds 5.',
   'hit dice': 'Your healing pool. Short rests spend them, long rests restore them.',

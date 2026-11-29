@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CombatApi, Creature, GameEvent, GridPos, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { MAGIC_ITEMS, ORIGINAL_ITEM_IDS } from '../data/magicItems';
-import { BOW_RUNE_SPELLS, RUNE_BASES, RUNE_BOW_BASES, runeBases, RUNE_SPELLS, runePoolKey, runedId } from '../data/runedWeapons';
+import { BOW_RUNE_SPELLS, RUNE_BASES, RUNE_BOW_BASES, runeBases, runeBonuses, runeItemRarity, RUNE_SPELLS, runePoolKey, runedId } from '../data/runedWeapons';
 import { Rng } from '../core/rng';
 import { buildFromPreset, createCharacter, enterFloor, longRest, syncFromCreature, takeShortRest, toCreature, wondersAt, shopStock, chestLoot } from './character';
 import { FIGHTER, PALADIN, RANGER } from './classes';
@@ -80,20 +80,48 @@ const smites = (ev: GameEvent[]): { label?: string }[] => ev.filter((e) => e.typ
 const HOLD = 'runed_longsword_hold_person';
 const poolOf = (f: Fight, id: string, off = false): number => f.h.resources[runePoolKey(id, off)]!.current;
 
+describe('runed rarity rule', () => {
+  const r = (spellId: string): (typeof RUNE_SPELLS)[number] => RUNE_SPELLS.find((x) => x.spellId === spellId && x.level === (spellId === 'inflict_wounds' ? 4 : x.level))!;
+  it('rates spell and bonus apart', () => {
+    expect(runeItemRarity(r('call_lightning'), 1)).toBe('rare');
+    expect(runeItemRarity(r('call_lightning'), 2)).toBe('veryRare');
+    expect(runeItemRarity(r('ice_knife'), 2)).toBe('rare');
+    expect(runeItemRarity(r('ice_knife'), 1)).toBe('uncommon');
+    expect(runeItemRarity(r('confusion'), 2)).toBe('veryRare');
+    expect(runeItemRarity(r('confusion'), 3)).toBe('legendary');
+  });
+  it('keeps the default ids and adds _p only for the variant', () => {
+    expect(runedId('longsword', r('call_lightning'))).toBe('runed_longsword_call_lightning');
+    expect(runedId('longsword', r('call_lightning'), 2)).toBe('runed_longsword_call_lightning_p2');
+    expect(getItem('runed_scimitar_call_lightning_p2')!.name).toBe('+2 Runed Scimitar of Call Lightning');
+  });
+});
+
+describe('Confusion', () => {
+  it('Confusion rune confuses a target on a failed save; Flame Blade is melee only', () => {
+    expect(runeBases(RUNE_SPELLS.find((x) => x.spellId === 'flame_blade')!)).not.toContain('longbow');
+    const f = fight(armed(fighter(), 'runed_longsword_confusion'), [humanoid]);
+    const ev = swing(f, 'f0');
+    expect(smites(ev).map((x) => x.label)).toEqual(['Confusion!']);
+    expect(f.foes[0]!.conditions.some((c) => c.condition === 'confused')).toBe(true);
+    expect(poolOf(f, 'runed_longsword_confusion')).toBe(5);
+  });
+});
+
 describe('runed weapon items', () => {
   const runed = MAGIC_ITEMS.filter((i) => i.id.startsWith('runed_'));
 
   it('exists for every base and spell, by tier, as an ORIGINAL +1/+2 attunement weapon', () => {
-    expect(runed).toHaveLength(RUNE_SPELLS.reduce((n, r) => n + runeBases(r).length, 0));
-    for (const r of RUNE_SPELLS) for (const b of runeBases(r)) {
-      const item = getItem(runedId(b, r))!;
-      expect(item, runedId(b, r)).toBeDefined();
-      expect(item.rarity).toBe(r.rarity);
+    expect(runed).toHaveLength(RUNE_SPELLS.reduce((n, r) => n + runeBases(r).length * runeBonuses(r).length, 0));
+    for (const r of RUNE_SPELLS) for (const bonus of runeBonuses(r)) for (const b of runeBases(r)) {
+      const item = getItem(runedId(b, r, bonus))!;
+      expect(item, runedId(b, r, bonus)).toBeDefined();
+      expect(item.rarity).toBe(runeItemRarity(r, bonus));
       expect(item.attunement).toBe(true);
       expect(ORIGINAL_ITEM_IDS.has(item.id)).toBe(true);
       expect(item.magicBonus).toBeUndefined();
-      const bonus = item.passives!.find((p) => p.type === 'weaponBonus');
-      expect(bonus && 'amount' in bonus ? bonus.amount : 0).toBe(r.rarity === 'legendary' ? 3 : r.rarity === 'veryRare' ? 2 : 1);
+      const bp = item.passives!.find((p) => p.type === 'weaponBonus');
+      expect(bp && 'amount' in bp ? bp.amount : 0).toBe(bonus);
       const rune = item.passives!.find((p) => p.type === 'runedSpell');
       expect(rune && rune.type === 'runedSpell' ? [rune.dc, rune.attack] : []).toEqual(r.rarity === 'uncommon' ? [13, 5] : r.rarity === 'rare' ? [15, 7] : r.rarity === 'veryRare' ? [17, 9] : [19, 11]);
     }
@@ -104,9 +132,9 @@ describe('runed weapon items', () => {
     expect([...lists('uncommon')].sort()).toEqual(['cleric', 'druid', 'wizard']);
     expect([...lists('rare')].sort()).toEqual(['cleric', 'druid', 'wizard']);
     expect([...lists('veryRare')].sort()).toEqual(['cleric', 'druid', 'wizard']);
-    expect([...lists('legendary')]).toEqual(['wizard']);
+    expect([...lists('legendary')]).toContain('wizard');
     const hold = getItem(HOLD)!;
-    expect(hold.name).toBe('Runed Longsword of Hold Person');
+    expect(hold.name).toBe('+1 Runed Longsword of Hold Person');
     expect(hold.description).toBe('On a hit, casts Hold Person (DC 15). 6 charges per floor.');
     expect(getItem('runed_longsword_fire_bolt')!.description).toContain('6 charges per floor');
     expect(getItem('runed_longsword_inflict_wounds_l4')!.rarity).toBe('veryRare');
@@ -202,7 +230,9 @@ describe('runed bows', () => {
 
   it('are legendary and +3 at the top, bows only, charges in their own tunable', () => {
     const legendary = MAGIC_ITEMS.filter((i) => i.rarity === 'legendary' && i.id.startsWith('runed_'));
-    expect(legendary.map((i) => i.id).sort()).toEqual(['runed_longbow_chain_lightning', 'runed_longbow_disintegrate', 'runed_shortbow_chain_lightning', 'runed_shortbow_disintegrate']);
+    // Level 6 spells (bows) and the +3 variants of very rare spells; every legendary one is +3.
+    for (const i of legendary) expect(i.passives!.find((p) => p.type === 'weaponBonus'), i.id).toMatchObject({ amount: 3 });
+    for (const id of ['runed_longbow_chain_lightning', 'runed_longbow_disintegrate', 'runed_shortbow_chain_lightning', 'runed_shortbow_disintegrate']) expect(legendary.map((i) => i.id)).toContain(id);
     for (const r of RUNE_SPELLS.filter((x) => BOW_RUNE_SPELLS.has(x.spellId))) expect(runeBases(r)).toEqual(RUNE_BOW_BASES);
   });
 

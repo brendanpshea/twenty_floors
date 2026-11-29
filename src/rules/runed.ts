@@ -54,7 +54,7 @@ const ELEMENTS: readonly string[] = ['fire', 'cold', 'lightning', 'force', 'acid
 /** The tint of the burst: the spell's damage type, else a word for what it does. */
 export function runeElement(spellId: string): EffectElement {
   const spell = getSpell(spellId);
-  if (spellId === 'hold_person' || spellId === 'hold_monster' || spellId === 'command') return 'psychic';
+  if (spellId === 'hold_person' || spellId === 'hold_monster' || spellId === 'command' || spellId === 'confusion') return 'psychic';
   if (spellId === 'bestow_curse') return 'necrotic';
   const t = spell?.damage?.[0]?.type;
   return t && ELEMENTS.includes(t) ? (t as EffectElement) : 'arcane';

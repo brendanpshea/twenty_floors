@@ -86,7 +86,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   spell_potion: 14,
   potion_of_growth: 1,
   bane_weapon: 72,
-  runed_weapon: 188,
+  runed_weapon: 450,
   gloves_of_dexterity: 3,
   bracers_of_archery: 1,
   oathbow: 1,

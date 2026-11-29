@@ -97,6 +97,11 @@ const EXPECTED_IDS = [
   'blindness_deafness',
   'bestow_curse',
   'blight',
+  'thorn_whip',
+  'flame_blade',
+  'moonbeam',
+  'call_lightning',
+  'confusion',
   'chain_lightning',
   'disintegrate',
 ];

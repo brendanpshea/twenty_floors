@@ -34,7 +34,7 @@ export const LOOT_FIT = {
   collarNoBetter: 0.02,
   collarNoCompanion: 0.3,
   /** Runed weapons (176 of them) would crowd the chest draw: each counts for this share; a rune of another class's spell list for this much of it. */
-  runedShare: 0.08,
+  runedShare: 0.035,
   runedOtherList: 0.1,
   /** A runed melee weapon for an archer (and a runed bow for a hero who does not shoot) on top of the usual weapon fit. */
   runedWrongStyle: 0.3,

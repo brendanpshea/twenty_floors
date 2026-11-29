@@ -36,6 +36,8 @@ export interface RuneSpell {
   rarity: Extract<ItemRarity, 'uncommon' | 'rare' | 'veryRare' | 'legendary'>;
   /** Bows only: an area spell centred on the creature the arrow hits (it spares the hero and its companion), or Disintegrate. */
   bow?: true;
+  /** Melee weapons only (Flame Blade). */
+  melee?: true;
 }
 
 /**
@@ -54,6 +56,7 @@ export const RUNE_SPELLS: readonly RuneSpell[] = [
   { spellId: 'sacred_flame', level: 0, rarity: 'uncommon' },
   { spellId: 'starry_wisp', level: 0, rarity: 'uncommon' },
   { spellId: 'produce_flame', level: 0, rarity: 'uncommon' },
+  { spellId: 'thorn_whip', level: 0, rarity: 'uncommon' },
   // Level 1.
   { spellId: 'chromatic_orb', level: 1, rarity: 'uncommon' },
   { spellId: 'ray_of_sickness', level: 1, rarity: 'uncommon' },
@@ -66,9 +69,13 @@ export const RUNE_SPELLS: readonly RuneSpell[] = [
   { spellId: 'blindness_deafness', level: 2, rarity: 'rare' },
   { spellId: 'scorching_ray', level: 2, rarity: 'rare' },
   { spellId: 'bestow_curse', level: 3, rarity: 'rare' },
+  { spellId: 'flame_blade', level: 2, rarity: 'rare', melee: true },
+  { spellId: 'moonbeam', level: 2, rarity: 'rare' },
+  { spellId: 'call_lightning', level: 3, rarity: 'rare' },
   // Levels 4 and 5.
   { spellId: 'hold_monster', level: 5, rarity: 'veryRare' },
   { spellId: 'blight', level: 4, rarity: 'veryRare' },
+  { spellId: 'confusion', level: 4, rarity: 'veryRare' },
   { spellId: 'inflict_wounds', level: 4, rarity: 'veryRare' },
   { spellId: 'guiding_bolt', level: 4, rarity: 'veryRare' },
   // Bows only. Fireball and Lightning Bolt are wizard spells; Ice Storm druid and wizard; Flame Strike cleric (cleric and druid have no
@@ -83,20 +90,39 @@ export const RUNE_SPELLS: readonly RuneSpell[] = [
 ];
 
 /** The bases a rune comes on. */
-export const runeBases = (r: RuneSpell): readonly string[] => (r.bow ? RUNE_BOW_BASES : RUNE_BASES);
+export const runeBases = (r: RuneSpell): readonly string[] => (r.bow ? RUNE_BOW_BASES : r.melee ? RUNE_BASES.filter((b) => b !== 'longbow') : RUNE_BASES);
 
 /** Spells that only a bow holds. */
 export const BOW_RUNE_SPELLS: ReadonlySet<string> = new Set(RUNE_SPELLS.filter((r) => r.bow).map((r) => r.spellId));
 
 /** Spells that disable or hamper the target: they fire only at a valid target that is not already under the effect. */
-export const CONTROL_RUNES: ReadonlySet<string> = new Set(['hold_person', 'hold_monster', 'command', 'blindness_deafness', 'bestow_curse']);
+export const CONTROL_RUNES: ReadonlySet<string> = new Set(['hold_person', 'hold_monster', 'command', 'blindness_deafness', 'bestow_curse', 'confusion']);
+
+const RARITY_RANK = ['uncommon', 'rare', 'veryRare', 'legendary'] as const;
+
+/**
+ * HOUSE RULE: the spell and the weapon's +N are rated apart. Spell: cantrip or level 1 uncommon, 2-3 rare, 4-5 very rare, 6+ legendary.
+ * Bonus: +1 uncommon, +2 rare, +3 very rare. The item is the higher of the two; when both are the same and at least rare, one step higher.
+ * The save DC and spell attack follow the SPELL's tier (RUNE_TIERS[r.rarity]), not the item's rarity.
+ */
+export function runeItemRarity(r: RuneSpell, bonus: number): RuneSpell['rarity'] {
+  const sp = RARITY_RANK.indexOf(r.rarity);
+  const bo = bonus - 1;
+  if (sp === bo && sp >= 1) return RARITY_RANK[Math.min(3, sp + 1)] as RuneSpell['rarity'];
+  return RARITY_RANK[Math.max(sp, bo)] as RuneSpell['rarity'];
+}
+
+/** The bonus a spell comes with by default (its tier's), and the one step higher variant (up to +3). */
+export const defaultBonus = (r: RuneSpell): number => RUNE_TIERS[r.rarity].bonus;
+export const runeBonuses = (r: RuneSpell): number[] => (defaultBonus(r) < 3 ? [defaultBonus(r), defaultBonus(r) + 1] : [defaultBonus(r)]);
 
 export function baseLevel(spellId: string): number {
   return SPELLS.find((s) => s.id === spellId)?.level ?? 0;
 }
 
 /** The item id of a runed weapon: a spell cast above its own level carries `_l<level>`. */
-export const runedId = (base: string, r: RuneSpell): string => `runed_${base}_${r.spellId}${r.level > baseLevel(r.spellId) ? `_l${r.level}` : ''}`;
+export const runedId = (base: string, r: RuneSpell, bonus: number = defaultBonus(r)): string =>
+  `runed_${base}_${r.spellId}${r.level > baseLevel(r.spellId) ? `_l${r.level}` : ''}${bonus !== defaultBonus(r) ? `_p${bonus}` : ''}`;
 
 export function runeSpellLists(spellId: string): SpellList[] {
   return (SPELLS.find((s) => s.id === spellId)?.lists ?? []) as SpellList[];

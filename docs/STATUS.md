@@ -693,6 +693,13 @@ Fixed prepared lists (all on the SRD 5.2.1 class lists; see `PALADIN_PREPARED`, 
 - **Open:** the Ranger is still far behind. Its deaths are now mostly in boss fights, where it cannot ambush.
 - **Harness switches** (`src/balance/floorFit.shared.ts`): `FIT_CLASS`, `FIT_KIT`, `FIT_POLICY`, `FIT_AC`.
 
+## Runed weapons: druid runes and split rarity (29 November 2026)
+
+- New runes (src/data/runedWeapons.ts): Thorn Whip (cantrip, no pull), Flame Blade (level 2, melee weapons only, one 3d6 fire strike), Moonbeam (level 2, one 2d10 radiant flash), Call Lightning (level 3, one 3d10 bolt) and Confusion (level 4, control rune, Wisdom save, repeat save each turn).
+- Confusion is a new `confused` condition, handled in `startTurn` for every creature: d10 each turn, 1 wanders, 2-6 does nothing, 7-8 strikes a random creature in reach with its first melee attack (friend or foe), 9-10 acts normally.
+- HOUSE RULE: spell and +N are rated apart (spell: cantrip/1 uncommon, 2-3 rare, 4-5 very rare, 6+ legendary; bonus: +1/+2/+3 uncommon/rare/very rare). Item rarity is the higher, one step up when both are equal and at least rare. DC and attack follow the spell. Each spell comes in its default bonus and one higher (ids add `_p<bonus>`), so the family is 450 items and the loot weight `runedShare` was halved.
+- Measuring: the harness Ranger takes ice_knife, call_lightning, confusion (default bonuses).
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see

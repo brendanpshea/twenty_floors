@@ -91,6 +91,10 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'blindness_deafness',
   'bestow_curse',
   'blight',
+  'flame_blade',
+  'moonbeam',
+  'call_lightning',
+  'confusion',
   'chain_lightning',
   'disintegrate',
 ]);

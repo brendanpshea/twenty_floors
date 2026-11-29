@@ -2,7 +2,7 @@ import type { CreatureType, DamageType, ItemDef, ItemRarity, PassiveEffect, Worn
 import { BUFFS, type BuffDef } from './buffs';
 import { ARMOR, SHIELDS, WEAPONS } from './items';
 import { SPELLS } from './spells';
-import { BOW_RUNE_SPELLS, RUNE_AREA_CHARGES, RUNE_CHARGES, RUNE_SPELLS, RUNE_TIERS, runeBases, runeSpellLists, runedId } from './runedWeapons';
+import { BOW_RUNE_SPELLS, RUNE_AREA_CHARGES, RUNE_CHARGES, RUNE_SPELLS, RUNE_TIERS, runeBases, runeBonuses, runeItemRarity, runeSpellLists, runedId } from './runedWeapons';
 
 /*
  * Magic items built by formula from the fixed PassiveEffect vocabulary.
@@ -1095,21 +1095,23 @@ function runedWeapons(): ItemDef[] {
       : cantrip
       ? `On a hit, casts ${what}${how ? ` (${how})` : ''}. Base damage. ${charges} charges per floor.`
       : `On a hit, casts ${what}${how ? ` (${how})` : ''}. ${charges} charges per floor.`;
-    for (const b of runeBases(r)) {
-      out.push(
-        weaponOf(findBase(WEAPONS, b), {
-          id: runedId(b, r),
-          name: `Runed ${findBase(WEAPONS, b).name} of ${spell.name}${r.level > spell.level ? ` (level ${r.level})` : ''}`,
-          family: 'runed_weapon',
-          rarity: r.rarity,
-          attunement: true,
-          passives: [
-            { type: 'weaponBonus', amount: tier.bonus },
-            { type: 'runedSpell', spellId: r.spellId, level: r.level, lists: runeSpellLists(r.spellId), dc: tier.dc, attack: tier.attack, charges },
-          ],
-          description,
-        }),
-      );
+    for (const bonus of runeBonuses(r)) {
+      for (const b of runeBases(r)) {
+        out.push(
+          weaponOf(findBase(WEAPONS, b), {
+            id: runedId(b, r, bonus),
+            name: `+${bonus} Runed ${findBase(WEAPONS, b).name} of ${spell.name}${r.level > spell.level ? ` (level ${r.level})` : ''}`,
+            family: 'runed_weapon',
+            rarity: runeItemRarity(r, bonus),
+            attunement: true,
+            passives: [
+              { type: 'weaponBonus', amount: bonus },
+              { type: 'runedSpell', spellId: r.spellId, level: r.level, lists: runeSpellLists(r.spellId), dc: tier.dc, attack: tier.attack, charges },
+            ],
+            description,
+          }),
+        );
+      }
     }
   }
   return out;

@@ -55,7 +55,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
 export function withRunes(pc: PlayerCharacter, depth: number, fitClass?: string, archer = false): PlayerCharacter {
   if (depth < 4) return pc;
   const tier = depth >= 15 ? 2 : depth >= 9 ? 1 : 0;
-  const spells = fitClass === 'paladin' ? ['guiding_bolt', 'blindness_deafness', 'inflict_wounds_l4'] : fitClass === 'ranger' ? ['ice_knife', 'ice_knife', 'blight'] : ['chromatic_orb', 'scorching_ray', 'blight'];
+  const spells = fitClass === 'paladin' ? ['guiding_bolt', 'blindness_deafness', 'inflict_wounds_l4'] : fitClass === 'ranger' ? ['ice_knife', 'call_lightning', 'confusion'] : ['chromatic_orb', 'scorching_ray', 'blight'];
   const next: PlayerCharacter = { ...pc, equipped: { ...pc.equipped }, inventory: [...pc.inventory], attuned: [...(pc.attuned ?? [])] };
   const slots: ('mainHand' | 'offHand' | 'ranged')[] = archer ? ['ranged'] : ['mainHand', 'offHand'];
   const runed: string[] = [];
