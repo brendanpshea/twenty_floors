@@ -7,6 +7,7 @@ import {
   attuneItem,
   hubAttunement,
   hubItemNotes,
+  tomesRead,
   hubQuickSlots,
   isWonder,
   removeWorn,
@@ -126,6 +127,7 @@ export class HubFlow {
     const haggle = perksOf(pc).haggle;
     model.haggle = { percent: haggle.percent, tooltip: haggleTooltip(haggle) };
     model.itemNotes = hubItemNotes(pc);
+    model.tomes = tomesRead(pc);
     model.attunement = hubAttunement(pc);
     model.quickSlots = hubQuickSlots(pc);
     const preview = this.levelTaken ? null : previewLevelUp(pc);
@@ -159,7 +161,8 @@ export class HubFlow {
         case 'unattune':
         case 'setQuickSlot':
         case 'equipCollar':
-        case 'removeCollar': {
+        case 'removeCollar':
+        case 'read': {
           const done = applyGearIntent(this.pc, this.companion, intent);
           if (done.refused) {
             this.audio.play('uiError');

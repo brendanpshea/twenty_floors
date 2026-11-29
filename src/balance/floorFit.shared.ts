@@ -1,7 +1,7 @@
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
-import { addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
+import { addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expectedTomesAt, withReadTomes, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 
@@ -18,7 +18,11 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
   // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
-  pc = enterFloor(scheduleGear(pc));
+  pc = scheduleGear(pc);
+  // Stat tomes at the expected pace of real runs (src/rules/tomes.ts expectedTomesAt: 1 from floor 10, 2 from 15, 3 on 20), each of the ability the hero needs most.
+  // FIT_NO_TOMES=1 measures without them.
+  if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_TOMES']) pc = withReadTomes(pc, expectedTomesAt(depth));
+  pc = enterFloor(pc);
   // FIT_AC=n (experiment): a flat Armor Class bonus on the harness hero.
   const fitAc = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_AC'] ?? 0);
   if (fitAc) pc = addTimedEffect(pc, { id: 'fit_ac', name: 'Fit AC', passives: [{ type: 'acBonus', amount: fitAc }], fightsLeft: 9999 });

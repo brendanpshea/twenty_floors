@@ -2,8 +2,12 @@ import type { PuzzleGrade, PuzzleRequest } from '../core/types';
 import type { Rng } from '../core/rng';
 import type { ItemDef } from '../core/types';
 import { chestLoot, getItem } from '../rules';
+import type { Ability } from '../core/types';
 
 type Loot = ReturnType<typeof chestLoot>;
+
+/** What the boss chest needs to decide on a stat tome: the run's pity counter and the ability the hero's tome would raise. */
+export type TomeRoll = { pity: number; ability: Ability };
 
 /** "120 gp, 2 potions of healing, Blowgun +1". */
 export function describeLoot(loot: Loot): string {
@@ -16,13 +20,13 @@ export function describeLoot(loot: Loot): string {
 }
 
 /** The loot a chest would pay at a grade, from a fresh fork of the chest's own stream: exactly what opening it then gives. */
-export function lootFor(depth: number, rng: () => Rng, grade: PuzzleGrade, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number): Loot {
-  return chestLoot(depth, rng(), { grade, chestsOnFloor, ...(boss ? { boss: true } : {}), ...(fit ? { fit } : {}) });
+export function lootFor(depth: number, rng: () => Rng, grade: PuzzleGrade, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll): Loot {
+  return chestLoot(depth, rng(), { grade, chestsOnFloor, ...(boss ? { boss: true } : {}), ...(fit ? { fit } : {}), ...(boss && tome ? { tome } : {}) });
 }
 
 /** The words of the lock puzzle's rewards: each grade's real payout, worked out the same way the payout is. */
-export function rewardWords(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number): PuzzleRequest['rewards'] {
-  const say = (g: PuzzleGrade): string => describeLoot(lootFor(depth, rng, g, boss, chestsOnFloor, fit));
+export function rewardWords(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll): PuzzleRequest['rewards'] {
+  const say = (g: PuzzleGrade): string => describeLoot(lootFor(depth, rng, g, boss, chestsOnFloor, fit, tome));
   return { gold: say('gold'), silver: say('silver'), bronze: say('bronze'), skip: say('none') };
 }
 

@@ -131,6 +131,7 @@ export class FloorSession {
       seen: new Uint8Array(plan.width * plan.height),
       revealAll: deps.options.reveal === true,
       shortRestsLeft: SHORT_RESTS_PER_LONG_REST,
+      tomePity: run.tomePity ?? 0,
       mode: 'explore',
       stairsOpen: false,
       log: [],
@@ -684,7 +685,8 @@ export class FloorSession {
       return this.liveGearModel(err instanceof Error ? err.message : String(err));
     }
     if (result.refused) this.deps.audio.play('uiError');
-    else this.deps.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : 'uiConfirm');
+    else this.deps.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : intent.type === 'read' ? 'levelUp' : 'uiConfirm');
+    if (intent.type === 'read' && !result.refused && result.notice) this.ctx.say(result.notice);
     return this.liveGearModel(result.notice);
   }
 

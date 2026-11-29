@@ -37,7 +37,7 @@ export const LOOT_FIT = {
 const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
 
 /** The ability the hero attacks with: Dexterity when the main weapon is ranged or finesse and Dexterity is the higher score. */
-function attackAbility(pc: PlayerCharacter): Ability {
+export function attackAbility(pc: PlayerCharacter): Ability {
   const creature = toCreature(pc, { x: 0, y: 0 });
   if (isArcher(creature)) return 'dex';
   const { str, dex } = creature.abilities;

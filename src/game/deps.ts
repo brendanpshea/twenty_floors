@@ -86,10 +86,12 @@ export interface RunState {
   help?: HelpMode;
   /** The player's puzzle rating: theirs, not the floor's, so it survives a floor retry and is saved with the run. */
   puzzleSkill?: PlayerSkill;
+  /** Boss chests opened since the last stat tome dropped: the pity counter of the run (absent: 0). It moves when a floor is cleared. */
+  tomePity?: number;
 }
 
 export type FloorOutcome =
-  | { type: 'cleared'; pc: PlayerCharacter; companion?: CompanionState }
+  | { type: 'cleared'; pc: PlayerCharacter; companion?: CompanionState; tomePity?: number }
   | { type: 'dead'; killedBy: string }
   | { type: 'abandon' };
 

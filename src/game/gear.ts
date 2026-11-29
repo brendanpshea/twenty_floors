@@ -1,5 +1,6 @@
 import type { CompanionState, GearIntent, GearModel, ItemDef, PlayerCharacter } from '../core/types';
 import {
+  abilityLabel,
   attuneItem,
   canEquip,
   computeAc,
@@ -11,7 +12,9 @@ import {
   hubItemNotes,
   hubQuickSlots,
   removeCollar,
+  readTome,
   removeWorn,
+  tomesRead,
   setQuickSlot,
   unattuneItem,
 } from '../rules';
@@ -55,6 +58,7 @@ export function gearModel(pc: PlayerCharacter, companion?: CompanionState): Gear
       speciesName: speciesNames.get(pc.build.speciesId) ?? pc.build.speciesId,
       ac: computeAc(pc),
     },
+    tomes: tomesRead(pc),
     itemNotes: hubItemNotes(pc),
     attunement: hubAttunement(pc),
     quickSlots: hubQuickSlots(pc),
@@ -80,6 +84,10 @@ export function applyGearIntent(pc: PlayerCharacter, companion: CompanionState |
       return { pc: attuneItem(pc, intent.itemId), companion };
     case 'unattune':
       return { pc: unattuneItem(pc, intent.itemId), companion };
+    case 'read': {
+      const done = readTome(pc, intent.itemId);
+      return { pc: done.pc, companion, notice: `${pc.build.name} reads the ${getItem(intent.itemId)?.name ?? 'book'}: +2 ${abilityLabel(done.ability)}.` };
+    }
     case 'setQuickSlot':
       return { pc: setQuickSlot(pc, intent.slot, intent.itemId), companion };
     case 'equipCollar': {

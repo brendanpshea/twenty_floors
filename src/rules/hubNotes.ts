@@ -6,6 +6,7 @@ import { describeEffectLine } from './describe';
 import { getItem } from './items';
 import { timedEffects } from './passives';
 import { getSpell } from './spells';
+import { abilityLabel } from './tomes';
 
 const spellName = (id: string): string => getSpell(id)?.name ?? id;
 
@@ -22,6 +23,7 @@ export function itemEffectLines(item: ItemDef): string[] {
       if (t) lines.push(t);
     }
   }
+  if (item.tome) lines.push(`Read it: +2 ${abilityLabel(item.tome)} (and its maximum)`);
   if (item.magicBonus) lines.push(`${item.magicBonus > 0 ? '+' : ''}${item.magicBonus} to hit and damage or AC`);
   return lines;
 }

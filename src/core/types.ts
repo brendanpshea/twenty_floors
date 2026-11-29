@@ -875,6 +875,8 @@ export interface ItemDef {
   };
   /** AC bonus for shields. */
   shieldBonus?: number;
+  /** A stat tome or manual (kind 'consumable', but not a potion): read out of combat, it raises this ability by 2 and its cap by 2. Never sold. */
+  tome?: Ability;
   consumable?:
     | {
         /** Effect id handled by the rules engine. */
@@ -1086,6 +1088,11 @@ export interface CharacterBuild {
   skills: Skill[];
   /** ChoiceSlot.key -> ChoiceOption.id, accumulated across levels. */
   choices: Record<string, string>;
+  /**
+   * Stat tomes and manuals read (a permanent record, so level-ups and saves keep it): ability -> books read. Each adds 2 to the
+   * score and 2 to its cap of 20 (see finalAbilities). Absent in older saves: none read.
+   */
+  tomes?: Partial<Record<Ability, number>>;
 }
 
 export interface ItemStack {
@@ -1178,6 +1185,8 @@ export interface SaveGame {
   help?: HelpMode;
   /** The player's chest-puzzle rating. */
   puzzleSkill?: PlayerSkill;
+  /** Boss chests opened since the last stat tome dropped (the pity counter; absent: 0). */
+  tomePity?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -1884,6 +1893,8 @@ export interface HubModel {
    * the game from the rules; the UI shows it and never works it out itself.
    */
   itemNotes?: Record<string, HubItemNote>;
+  /** The abilities raised by tomes read, with the score now (for "Strength 22 (tome)"). */
+  tomes?: { ability: Ability; name: string; read: number; score: number }[];
   /** Attunement in use, e.g. { used: 2, limit: 3 }. */
   attunement?: { used: number; limit: number };
   /** The four quick slots in order; null is an empty slot. `count` is the stack size. */
@@ -1907,6 +1918,8 @@ export interface GearModel {
   quickSlots?: ({ itemId: string; count: number } | null)[];
   /** The travelling companion, when there is one: for the collar block. */
   companion?: { name: string; species: string; collar?: string; dispersed: boolean };
+  /** The abilities raised by tomes read, with the score now (for "Strength 22 (tome)"). */
+  tomes?: { ability: Ability; name: string; read: number; score: number }[];
   /** True in the dungeon: the pack offers "Drink" for potions. */
   canDrink?: boolean;
   /** What the last change said (why something was refused, what an equip put away). */
@@ -1949,10 +1962,12 @@ export type HubIntent =
   | { type: 'equipCollar'; itemId: string }
   /** Take the companion's collar off, back into the hero's pack. */
   | { type: 'removeCollar' }
+  /** Read a stat tome from the pack (out of combat). */
+  | { type: 'read'; itemId: string }
   | { type: 'descend' };
 
 /** The intents of the pack screen, shared by the hub and the in-dungeon inventory (the dungeon adds drinking a potion). */
-export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attune' | 'unattune' | 'setQuickSlot' | 'equipCollar' | 'removeCollar' }> | { type: 'drink'; itemId: string };
+export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attune' | 'unattune' | 'setQuickSlot' | 'equipCollar' | 'removeCollar' | 'read' }> | { type: 'drink'; itemId: string };
 
 /**
  * The DOM overlay. Implemented in src/ui. Pure presentation: it renders the

@@ -68,6 +68,8 @@ export interface FloorState {
   seen: Uint8Array;
   revealAll: boolean;
   shortRestsLeft: number;
+  /** Boss chests opened since the last stat tome dropped: the run's pity counter, moved by the boss chest and handed on when the floor is cleared. */
+  tomePity: number;
   mode: FloorMode;
   stairsOpen: boolean;
   log: string[];

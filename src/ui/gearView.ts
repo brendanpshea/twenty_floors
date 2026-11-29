@@ -45,6 +45,8 @@ export function itemStat(item: ItemDef): string {
   return '';
 }
 
+const TOME_LABEL: Record<string, string> = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+
 export interface GearViewOptions {
   model: () => GearModel;
   intent: (i: GearIntent) => void;
@@ -56,6 +58,8 @@ export interface GearViewOptions {
 export class GearView {
   /** The quick slot waiting for a consumable to be picked. */
   private armedSlot: number | null = null;
+  /** The tome whose "Read" is waiting for its yes (an inline question, so the keys and the focus stay in the pack). */
+  private confirmRead: string | null = null;
 
   constructor(private readonly o: GearViewOptions) {}
 
@@ -83,6 +87,12 @@ export class GearView {
     stats.append(stat('HP', `${ch.hp}/${ch.maxHp}`), stat('AC', String(sum.ac)));
     top.append(who, stats);
     into.append(top);
+    // Stat tomes read: a quiet line, "Strength 22 (tome)".
+    if (model.tomes && model.tomes.length > 0) {
+      const line = h('p', 'tf-hint tf-tomes', model.tomes.map((t) => `${t.name} ${t.score} (tome${t.read > 1 ? ` ×${t.read}` : ''})`).join(' · '));
+      line.dataset['key'] = 'tomes-read';
+      into.append(line);
+    }
 
     const worn = ch.worn;
     const notes = model.itemNotes;
@@ -230,6 +240,30 @@ export class GearView {
         });
         put.dataset['key'] = `put-${st.itemId}`;
         actions.append(put);
+      }
+      if (def?.tome) {
+        const label = TOME_LABEL[def.tome];
+        if (this.confirmRead === st.itemId) {
+          info.append(h('span', 'tf-inv-reason', `Read the ${def.name}? +2 ${label}.`));
+          const yes = button('tf-btn tf-btn--small tf-btn--accent', 'Read it', () => {
+            this.confirmRead = null;
+            intent({ type: 'read', itemId: st.itemId });
+          }, `Read the ${def.name}: +2 ${label}`);
+          yes.dataset['key'] = `read-yes-${st.itemId}`;
+          const no = button('tf-btn tf-btn--small', 'Not now', () => {
+            this.confirmRead = null;
+            this.o.rerender();
+          });
+          no.dataset['key'] = `read-no-${st.itemId}`;
+          actions.append(yes, no);
+        } else {
+          const read = button('tf-btn tf-btn--small tf-btn--accent', 'Read', () => {
+            this.confirmRead = st.itemId;
+            this.o.rerender();
+          }, `Read ${def.name}`);
+          read.dataset['key'] = `read-${st.itemId}`;
+          actions.append(read);
+        }
       }
       if (def?.consumable && model.canDrink) {
         const heal = def.consumable.effect === 'heal';

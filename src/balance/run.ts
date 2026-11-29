@@ -26,7 +26,13 @@ import {
   withScheduledCollar,
   attuneItem,
   canAttune,
+  chestLoot,
+  neededTomeAbility,
+  readTome,
+  tomeAbilityOf,
+  TOME_RULE,
 } from '../rules';
+import { Rng, hashSeed } from '../core/rng';
 import { simulateFloor, type FloorOptions } from './floor';
 
 const MAX_POTIONS = 6;
@@ -58,6 +64,18 @@ export function scheduleGear(pc: PlayerCharacter): PlayerCharacter {
     if (getItem(id)?.attunement && canAttune(dressed, id).ok) dressed = attuneItem(dressed, id);
   }
   return dressed;
+}
+
+/**
+ * The cleared floor's boss chest, opened at silver with the real drop logic (chestLoot, pity counter kept by the caller): a tome
+ * that drops is read at once, of the ability the hero needs most. Returns the hero and the new pity counter.
+ */
+export function openBossChest(pc: PlayerCharacter, depth: number, runSeed: number, pity: number): { pc: PlayerCharacter; pity: number; tome?: string } {
+  if (depth < TOME_RULE.minDepth) return { pc, pity };
+  const loot = chestLoot(depth, new Rng(hashSeed(runSeed, `bosschest:${depth}`)), { boss: true, tome: { pity, ability: neededTomeAbility(pc) } });
+  const book = loot.items.find((i) => tomeAbilityOf(i.itemId));
+  if (!book) return { pc, pity: pity + 1 };
+  return { pc: readTome({ ...pc, inventory: [...pc.inventory, { itemId: book.itemId, quantity: 1 }] }, book.itemId).pc, pity: 0, tome: book.itemId };
 }
 
 /** Scripted hub visit: long rest, reward for the floor just cleared, level up, shop, refresh floor resources. */
@@ -184,6 +202,7 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
     let comp: CompanionState | undefined;
     let ok = true;
     let forcedRun = false;
+    let tomePity = 0;
     for (let depth = 1; depth <= floors && ok; depth++) {
       const st = stats[depth - 1] as FloorStats;
       st.runs++;
@@ -224,7 +243,9 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
           cleared = true;
           if (attempt === 0) st.firstAttemptClears++;
           st.attemptsTotalForClear += attempt + 1;
-          pc = hubVisit(r.pc, depth, { shop: opts.careless !== true, ...(gear ? { gear } : {}) });
+          const chest = openBossChest(r.pc, depth, runSeed, tomePity);
+          tomePity = chest.pity;
+          pc = hubVisit(chest.pc, depth, { shop: opts.careless !== true, ...(gear ? { gear } : {}) });
           if (comp && r.companion) comp = r.companion;
         } else if (r.death) {
           st.deathsByRole[r.death.role] = (st.deathsByRole[r.death.role] ?? 0) + 1;
