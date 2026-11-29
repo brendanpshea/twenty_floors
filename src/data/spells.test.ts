@@ -89,6 +89,8 @@ const EXPECTED_IDS = [
   'mass_cure_wounds',
   'flame_strike',
   'cone_of_cold',
+  'conjure_woodland_beings',
+  'conjure_animals',
   'hold_monster',
 ];
 
@@ -117,6 +119,8 @@ const DAMAGE_IDS = [
   'wall_of_fire',
   'flame_strike',
   'cone_of_cold',
+  'conjure_woodland_beings',
+  'conjure_animals',
 ];
 
 const SNAKE_CASE = /^[a-z][a-z0-9]*(_[a-z0-9]+)*$/;

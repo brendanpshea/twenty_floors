@@ -75,8 +75,8 @@ describe('prepared lists arrive with their slot level', () => {
   it('Ranger: 5 (2nd), 9 (3rd), 13 (4th), 17 (5th)', () => {
     expect(ids(preparedAt(RANGER, 1))).toEqual(['cure_wounds', 'longstrider']);
     expect(ids(preparedAt(RANGER, 5))).toEqual(['cure_wounds', 'longstrider', 'barkskin', 'aid', 'lesser_restoration']);
-    expect(ids(preparedAt(RANGER, 9)).slice(-1)).toEqual(['protection_from_energy']);
-    expect(ids(preparedAt(RANGER, 13)).slice(-1)).toEqual(['stoneskin']);
+    expect(ids(preparedAt(RANGER, 9)).slice(-2)).toEqual(['conjure_animals', 'protection_from_energy']);
+    expect(ids(preparedAt(RANGER, 13)).slice(-2)).toEqual(['conjure_woodland_beings', 'stoneskin']);
     expect(ids(preparedAt(RANGER, 17)).slice(-1)).toEqual(['greater_restoration']);
   });
 
@@ -369,8 +369,8 @@ describe('the scripted hero buffs at the start of a hard fight', () => {
     expect(cast(easy.events, 'spell_haste')).toBe(false);
   });
 
-  it('a Ranger casts Barkskin and a level 13 Ranger Stoneskin in a hard fight', () => {
+  it('a Ranger casts Barkskin and a level 13 Ranger Conjure Woodland Beings (which takes the concentration Stoneskin would) in a hard fight', () => {
     expect(cast(simulateOne(ranger(5), wolves(3), 2).events, 'spell_barkskin')).toBe(true);
-    expect(cast(simulateOne(ranger(13), wolves(3), 2).events, 'spell_stoneskin')).toBe(true);
+    expect(cast(simulateOne(ranger(13), wolves(3), 2).events, 'spell_conjure_woodland_beings')).toBe(true);
   });
 });

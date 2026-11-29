@@ -124,8 +124,10 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
       { level: 5, spellId: 'aid' },
       { level: 5, spellId: 'lesser_restoration' },
       // Level 3 slots (9).
+      { level: 9, spellId: 'conjure_animals', bar: true },
       { level: 9, spellId: 'protection_from_energy' },
       // Level 4 slots (13).
+      { level: 13, spellId: 'conjure_woodland_beings', bar: true },
       { level: 13, spellId: 'stoneskin' },
       // Level 5 slots (17).
       { level: 17, spellId: 'greater_restoration' },

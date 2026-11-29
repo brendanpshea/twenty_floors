@@ -225,6 +225,18 @@ export class Playback {
         deps.renderer.setEntityState(e.creatureId, { ...lookOf(c), hpFraction: c.maxHp > 0 ? c.hp / c.maxHp : 1 });
       }
     }
+    // Conjure Woodland Beings: the spirits swirl round the caster in the hunt colours (green-gold), with the 10-foot ring.
+    if (e.id === 'woodlandBeings' && creatureById(state, e.creatureId) && isEntityVisible(state, e.creatureId)) {
+      void this.fx({ kind: 'aura', on: e.creatureId, style: 'bless', element: 'hunt' });
+      const at = creatureById(state, e.creatureId)?.pos;
+      if (at) void this.fx({ kind: 'area', origin: e.creatureId, cells: ringCells(at, 2), element: 'hunt' });
+    }
+    // Conjure Animals: the spectral pack and its 10-foot ring, where it appears, moves or strikes.
+    if ((e.id === 'packAppears' || e.id === 'packMoves' || e.id === 'packEnd') && e.at) {
+      void this.fx({ kind: 'area', origin: e.at, cells: ringCells(e.at, 2), element: 'hunt' });
+      deps.renderer.floatText(e.at, e.id === 'packEnd' ? e.label : 'Pack', 'info');
+      return;
+    }
     // A buff spell from the registry taking hold: a shimmer on its target.
     if (e.id.startsWith('buff:') || e.id === 'enlarge') void this.fx({ kind: 'aura', on: e.creatureId, style: e.id === 'buff:bless' ? 'bless' : 'buff' });
     if (e.id === 'shield') void this.fx({ kind: 'aura', on: e.creatureId, style: 'shield' });
@@ -620,4 +632,11 @@ export class Playback {
         break;
     }
   }
+}
+
+/** The cells within `r` (Chebyshev) of a cell: the square 10-foot ring of an emanation. */
+function ringCells(at: GridPos, r: number): GridPos[] {
+  const out: GridPos[] = [];
+  for (let dx = -r; dx <= r; dx++) for (let dy = -r; dy <= r; dy++) out.push({ x: at.x + dx, y: at.y + dy });
+  return out;
 }

@@ -1336,7 +1336,7 @@ export type GameEvent =
    * 'burstOfIngenuity', 'uncannyDodge', 'evasion', 'ambush', 'tacticalShift',
    * 'lastStand', 'savageAttacker'); `label` is the short text to display.
    */
-  | { type: 'feature'; creatureId: string; id: string; label: string; targetId?: string; amount?: number }
+  | { type: 'feature'; creatureId: string; id: string; label: string; targetId?: string; amount?: number; at?: GridPos }
   /**
    * A creature was forced into a hazard. Followed by its damage event and,
    * if it survives, a `move` event whose path is the single cell it climbs
