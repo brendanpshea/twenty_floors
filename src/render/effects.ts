@@ -20,6 +20,7 @@ import {
   Vector3,
 } from 'three';
 import type { EffectAnchor, EffectElement, QualityLevel, VisualEffect } from '../core/types';
+import { spellFxOf, type SpellFx, type SpellTravel } from './spellFx';
 import { GeoBuilder } from './gb';
 import { CELL } from './util';
 
@@ -92,6 +93,10 @@ const K_AURA = 4;
 const K_IMPACT = 5;
 const K_SMITE = 6;
 const K_TETHER = 7;
+const K_SPELL = 8;
+const MAX_HOPS = 6;
+/** Scratch colour for the spell effects (module level: no per-frame allocation). */
+const SPELL_COL: number[] = [1, 1, 1];
 
 const SHAPES = ['arrow', 'bolt', 'javelin', 'rock', 'dart', 'orb'];
 const AURAS = ['heal', 'shield', 'bless', 'buff', 'debuff', 'teleport'];
@@ -161,6 +166,14 @@ interface Slot {
   hx: number;
   hz: number;
   emitT: number;
+  // spell
+  fxs: SpellFx | null;
+  fxTravel: SpellTravel;
+  hn: number;
+  bits: number;
+  tr: number;
+  tg: number;
+  tb: number;
 }
 
 function makeSlot(): Slot {
@@ -170,6 +183,7 @@ function makeSlot(): Slot {
     style: 0, jx: new Float32Array(8), jy: new Float32Array(8), jz: new Float32Array(8), jstep: -1,
     cn: 0, cx: new Float32Array(MAX_CELLS), cz: new Float32Array(MAX_CELLS), cd: new Float32Array(MAX_CELLS), cdone: new Uint8Array(MAX_CELLS),
     maxd: 1, waveDur: 0.25, shell: -1, ring: -1, cxm: 0, czm: 0, hx: 1, hz: 1, emitT: 0,
+    fxs: null, fxTravel: 'none', hn: 0, bits: 0, tr: 1, tg: 1, tb: 1,
   };
 }
 
@@ -299,6 +313,7 @@ const _d = new Vector3();
 const _a = new Vector3();
 const _b = new Vector3();
 const _c = new Vector3();
+const _q2 = new Vector3();
 
 /** Cheap deterministic noise in [0,1), no allocation. */
 function hash(a: number, b: number): number {
@@ -493,6 +508,9 @@ export class Effects {
         case K_TETHER:
           this.updateTether(s);
           break;
+        case K_SPELL:
+          this.updateSpell(s, sdt);
+          break;
         default:
           break;
       }
@@ -546,6 +564,7 @@ export class Effects {
       s.resolve = resolve;
       s.shell = -1;
       s.ring = -1;
+      s.fxs = null;
       s.jstep = -1;
       s.emitT = 0;
       s.pm.fill(-1);
@@ -731,6 +750,8 @@ export class Effects {
         s.hit = true;
         return true;
       }
+      case 'spell':
+        return this.startSpell(fx, resolve);
       default:
         return false;
     }
@@ -1247,6 +1268,784 @@ export class Effects {
       this.glows.emit(s.ex, s.ey, s.ez, 0, 0, 0, 0.22, c[0]! * 0.6, c[1]! * 0.7, c[2]! * 0.3);
     }
     if (t >= 0.1 && s.resolve) this.fire(s);
+  }
+
+  // ---- spells (runed weapons and armor: src/render/spellFx.ts) ---------------
+
+  /** Seconds the travel phase takes. */
+  private spellTravelDur(travel: SpellTravel, hops: number): number {
+    switch (travel) {
+      case 'none': return 0;
+      case 'orb': return 0.24;
+      case 'lob': return 0.42;
+      case 'bolt': return 0.14;
+      case 'ray': return 0.12;
+      case 'volley': return 0.16;
+      case 'dart': return 0.14;
+      case 'spray': return 0.3;
+      case 'touch': return 0.12;
+      case 'whip': return 0.24;
+      case 'sky': return 0.14;
+      case 'line': return 0.14;
+      case 'chain': return 0.12 * (hops + 1);
+    }
+  }
+
+  private spellImpactDur(spec: SpellFx): number {
+    const big = spec.big ? 0.2 : 0;
+    switch (spec.impact) {
+      case 'column': return (spec.element === 'radiant' && spec.tint ? 0.85 : 0.55) + big;
+      case 'chains': return 0.85 + big;
+      case 'swirl': return 0.8;
+      case 'veil': return 0.75;
+      case 'sphere': return 0.6 + big;
+      case 'shards': return 0.65 + big;
+      case 'burst': case 'slash': case 'claw': case 'zap': return 0.45;
+      default: return 0.6 + big * 0.5;
+    }
+  }
+
+  private startSpell(fx: Extract<VisualEffect, { kind: 'spell' }>, resolve: () => void): boolean {
+    const spec = spellFxOf(fx.id);
+    if (!spec) return false;
+    if (this.host.hidden(fx.on) && this.host.hidden(fx.from)) return false;
+    if (!this.host.point(fx.on, 0.62, _b)) return false;
+    if (!this.host.point(fx.from, 0.58, _a)) _a.copy(_b);
+    this.host.point(fx.on, 0, _c);
+    const gy = _c.y;
+    this.host.point(fx.on, 1, _d);
+    const h = Math.max(1, _d.y - gy);
+    let travel = spec.travel;
+    const dist = Math.hypot(_b.x - _a.x, _b.z - _a.z);
+    // A touch spell from a bow's rune, or from far away: a quick bolt instead of an arm that cannot reach.
+    if (travel === 'touch' && dist > 3.4) travel = 'bolt';
+    if ((travel === 'ray' || travel === 'line' || travel === 'whip' || travel === 'bolt') && dist < 0.01) travel = 'none';
+    const hops = travel === 'chain' ? Math.min(MAX_HOPS, fx.hops?.length ?? 0) : 0;
+    if (travel === 'chain' && hops === 0) travel = 'ray';
+    const T = this.spellTravelDur(travel, hops);
+    const I = this.spellImpactDur(spec);
+    const s = this.alloc(K_SPELL, T + I, resolve);
+    if (!s) return false;
+    s.fxs = spec;
+    s.fxTravel = travel;
+    s.sx = _a.x; s.sy = _a.y; s.sz = _a.z;
+    s.ex = _b.x; s.ey = _b.y; s.ez = _b.z;
+    s.maxd = gy;
+    s.hx = h;
+    s.hn = 0;
+    s.bits = 0;
+    s.emitT = 0;
+    s.waveDur = T;
+    // Colour: the event's element replaces the spec's tint (Protection from Energy).
+    const el = fx.element ? elOf(fx.element) : elOf(spec.element);
+    s.el = el;
+    const tint = fx.element ? undefined : spec.tint;
+    s.tr = tint ? tint[0] : PAL[el * 3]!;
+    s.tg = tint ? tint[1] : PAL[el * 3 + 1]!;
+    s.tb = tint ? tint[2] : PAL[el * 3 + 2]!;
+    // Chain points: caster, target, then each hop (stored in jx/jy/jz).
+    if (travel === 'chain') {
+      s.jx[0] = s.sx; s.jy[0] = s.sy; s.jz[0] = s.sz;
+      s.jx[1] = s.ex; s.jy[1] = s.ey; s.jz[1] = s.ez;
+      let n = 1;
+      for (let i = 0; i < hops; i++) {
+        if (!this.host.point(fx.hops![i]!, 0.62, _p)) continue;
+        n++;
+        s.jx[n] = _p.x; s.jy[n] = _p.y; s.jz[n] = _p.z;
+      }
+      s.hn = n;
+      s.waveDur = 0.12 * n;
+      s.dur = s.waveDur + I;
+    }
+    // A line (Lightning Bolt) runs past the target to the far end of its cells.
+    if (travel === 'line') {
+      let fx2 = s.ex + (s.ex - s.sx) * 0.9;
+      let fz2 = s.ez + (s.ez - s.sz) * 0.9;
+      if (fx.cells && fx.cells.length > 0) {
+        let best = -1;
+        for (const c of fx.cells) {
+          const d = Math.hypot(c.x * CELL + CELL / 2 - s.sx, c.y * CELL + CELL / 2 - s.sz);
+          if (d > best) { best = d; fx2 = c.x * CELL + CELL / 2; fz2 = c.y * CELL + CELL / 2; }
+        }
+      }
+      s.jx[0] = fx2; s.jz[0] = fz2; s.jy[0] = s.ey;
+    }
+    // The area (Fireball, Ice Storm, Flame Strike), thinned to the quality cap and to what the hero has seen.
+    s.cn = 0;
+    let maxd = 0;
+    if (fx.cells && fx.cells.length > 0) {
+      const cells = fx.cells.filter((c) => this.host.cellRevealed(c.x, c.y));
+      const cap = Math.min(MAX_CELLS, this.caps.cells);
+      const step = Math.max(1, Math.ceil(cells.length / cap));
+      for (let i = 0; i < cells.length && s.cn < cap; i += step) {
+        const c = cells[i]!;
+        const x = c.x * CELL + CELL / 2;
+        const z = c.y * CELL + CELL / 2;
+        s.cx[s.cn] = x;
+        s.cz[s.cn] = z;
+        s.cd[s.cn] = Math.hypot(x - s.ex, z - s.ez);
+        s.cdone[s.cn] = 0;
+        maxd = Math.max(maxd, s.cd[s.cn]!);
+        s.cn++;
+      }
+    }
+    s.cxm = maxd; // radius of the area
+    if (this.caps.secondary) {
+      const wantShell = spec.impact === 'sphere' || spec.impact === 'ward';
+      const wantRing = spec.impact === 'ring' || spec.impact === 'implode' || spec.impact === 'column' || spec.impact === 'fade' || spec.impact === 'frost';
+      if (wantShell) for (let i = 0; i < POOL_SHELL; i++) if (!this.shellUsed[i]) { s.shell = i; this.shellUsed[i] = 1; break; }
+      if (wantRing) for (let i = 0; i < POOL_RING; i++) if (!this.ringUsed[i]) { s.ring = i; this.ringUsed[i] = 1; break; }
+    }
+    return true;
+  }
+
+  private spellColor(s: Slot, i: number, out: number[]): void {
+    if (s.fxs && s.fxs.rainbow) {
+      const k = Math.floor(hash(i, s.t * 7 + 1.3) * 6) % 6;
+      out[0] = k === 0 || k === 5 ? 1 : k === 1 ? 0.9 : 0.3;
+      out[1] = k === 1 || k === 2 ? 1 : k === 0 ? 0.35 : k === 3 ? 0.8 : 0.3;
+      out[2] = k === 3 || k === 4 ? 1 : k === 5 ? 0.9 : 0.25;
+      return;
+    }
+    out[0] = s.tr;
+    out[1] = s.tg;
+    out[2] = s.tb;
+  }
+
+  /** A jagged polyline between two points, drawn as a bright core with a tinted halo. */
+  private spellJag(ax: number, ay: number, az: number, bx: number, by: number, bz: number, seed: number, amp: number, f: number, s: Slot): void {
+    const N = 6;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz) || 1;
+    let px = ax, py = ay, pz = az;
+    for (let i = 1; i <= N; i++) {
+      const u = i / N;
+      const j = i === N ? 0 : (hash(i, seed) - 0.5) * amp;
+      const j2 = i === N ? 0 : (hash(i + 9, seed) - 0.5) * amp * 0.7;
+      const nx = ax + dx * u + (-dz / len) * j;
+      const ny = ay + (by - ay) * u + j2;
+      const nz = az + dz * u + (dx / len) * j;
+      this.addSolid(px, py, pz, nx, ny, nz, 0.07 * Math.min(1, f * 1.4), 0.35, 0.25, 0.75);
+      this.addSeg(px, py, pz, nx, ny, nz, 0.06, f, f * 0.95, f);
+      this.addSeg(px, py, pz, nx, ny, nz, 0.2, s.tr * f * 0.5, s.tg * f * 0.45, s.tb * f * 0.7);
+      px = nx; py = ny; pz = nz;
+    }
+  }
+
+  private updateSpell(s: Slot, dt: number): void {
+    const spec = s.fxs as SpellFx;
+    const T = s.waveDur;
+    const t = s.t;
+    const gain = this.reduced ? 0.6 : 1;
+    if (t < T) this.spellTravelDraw(s, spec, t / Math.max(1e-4, T), gain);
+    else if (s.fxTravel === 'chain' || s.fxTravel === 'line' || s.fxTravel === 'ray' || s.fxTravel === 'volley') this.spellTravelDraw(s, spec, 1 + (t - T) / 0.3, gain);
+    if (t >= T) this.spellImpact(s, spec, Math.min(1, (t - T) / Math.max(1e-4, s.dur - T)), t - T, dt, gain);
+    if (t >= T + 0.04 && s.resolve) this.fire(s);
+  }
+
+  /** u in 0..1 while it travels; above 1 only the lingering fade of the instant ones. */
+  private spellTravelDraw(s: Slot, spec: SpellFx, u: number, gain: number): void {
+    const dx = s.ex - s.sx;
+    const dy = s.ey - s.sy;
+    const dz = s.ez - s.sz;
+    const dist = Math.hypot(dx, dz) || 1;
+    const big = spec.big === true;
+    const dens = this.caps.density;
+    const col = SPELL_COL;
+    this.spellColor(s, 1, col);
+    const cr = col[0]!, cg = col[1]!, cb = col[2]!;
+    const fade = u <= 1 ? 1 : Math.max(0, 1 - (u - 1));
+    switch (s.fxTravel) {
+      case 'orb':
+      case 'lob':
+      case 'bolt':
+      case 'dart': {
+        const arc = s.fxTravel === 'lob' ? Math.min(3.2, 0.8 + dist * 0.16) : s.fxTravel === 'orb' ? Math.min(0.5, dist * 0.04) : 0;
+        const at = (k: number, out: Vector3): void => {
+          const kk = Math.max(0, Math.min(1, k));
+          out.set(s.sx + dx * kk, s.sy + dy * kk + Math.sin(Math.PI * kk) * arc, s.sz + dz * kk);
+        };
+        at(u, _p);
+        at(u - (s.fxTravel === 'bolt' ? 0.35 : s.fxTravel === 'dart' ? 0.25 : 0.2), _q2);
+        const r = s.fxTravel === 'lob' ? 0.22 : s.fxTravel === 'orb' ? 0.1 : s.fxTravel === 'bolt' ? 0.09 : 0.05;
+        this.addSeg(_q2.x, _q2.y, _q2.z, _p.x, _p.y, _p.z, r, cr * 0.9 * gain, cg * 0.9 * gain, cb * 0.9 * gain);
+        if (s.fxTravel !== 'dart') this.addSeg(_q2.x, _q2.y, _q2.z, _p.x, _p.y, _p.z, r * 0.4, gain, gain, gain);
+        else this.addSeg(_q2.x, _q2.y, _q2.z, _p.x, _p.y, _p.z, 0.02, gain, gain, gain);
+        if (s.fxTravel !== 'dart') this.glows.emit(_p.x, _p.y, _p.z, 0, 0, 0, 0.12, cr, cg, cb);
+        if (this.caps.secondary) this.sparks.emit(_p.x + (hash(u, 1) - 0.5) * 0.2, _p.y + (hash(u, 2) - 0.5) * 0.2, _p.z + (hash(u, 3) - 0.5) * 0.2, 0, 0.3, 0, 0.25, cr, cg, cb, 0, 1);
+        break;
+      }
+      case 'ray':
+      case 'volley': {
+        const k = (u < 0.3 ? u / 0.3 : 1) * fade * gain;
+        const n = s.fxTravel === 'volley' ? 3 : 1;
+        const len = Math.hypot(dx, dz) || 1;
+        for (let i = 0; i < n; i++) {
+          const lat = n === 1 ? 0 : (i - 1) * 0.42;
+          const ex = s.ex + (-dz / len) * lat;
+          const ez = s.ez + (dx / len) * lat;
+          const ey = s.ey + (n === 1 ? 0 : (i - 1) * 0.1);
+          const w = big ? 2.4 : 1;
+          this.addSeg(s.sx, s.sy, s.sz, ex, ey, ez, 0.06 * w * (0.6 + k * 0.4), k, k, k);
+          this.addSeg(s.sx, s.sy, s.sz, ex, ey, ez, 0.2 * w * (0.5 + k * 0.5), cr * k * 0.55, cg * k * 0.55, cb * k * 0.55);
+        }
+        if (this.caps.secondary && u < 1) {
+          for (let i = 0; i < Math.round(3 * dens) + 1; i++) {
+            const q = Math.random();
+            this.sparks.emit(s.sx + dx * q, s.sy + dy * q + (Math.random() - 0.5) * 0.3, s.sz + dz * q, (Math.random() - 0.5) * 0.8, 0.3, (Math.random() - 0.5) * 0.8, 0.3, cr, cg, cb, 0, 1);
+          }
+        }
+        break;
+      }
+      case 'touch': {
+        // The arm streak: lifts, then cuts toward the target (as Divine Smite).
+        const reach = Math.min(1.3, dist * 0.8);
+        const ux = dx / dist;
+        const uz = dz / dist;
+        const k = (u < 0.4 ? u / 0.4 : 1 - (u - 0.4) / 0.6) * gain;
+        const mx = s.sx + ux * reach * 0.5;
+        const my = s.sy + 0.5 * (1 - u);
+        const mz = s.sz + uz * reach * 0.5;
+        const bx = s.sx + ux * reach;
+        const bz = s.sz + uz * reach;
+        this.addSeg(s.sx, s.sy, s.sz, mx, my, mz, 0.1, cr * k * 0.7, cg * k * 0.7, cb * k * 0.7);
+        this.addSeg(mx, my, mz, bx, s.sy + 0.1, bz, 0.1, cr * k * 0.7, cg * k * 0.7, cb * k * 0.7);
+        this.addSeg(s.sx, s.sy, s.sz, mx, my, mz, 0.035, k, k, k);
+        this.addSeg(mx, my, mz, bx, s.sy + 0.1, bz, 0.035, k, k, k);
+        this.glows.emit(bx, s.sy + 0.1, bz, 0, 0, 0, 0.1, cr * 0.7, cg * 0.7, cb * 0.7);
+        break;
+      }
+      case 'spray': {
+        // A cone of drifting particles.
+        const n = Math.round(5 * dens) + 1;
+        const len = Math.hypot(dx, dz) || 1;
+        for (let i = 0; i < n; i++) {
+          const spread = (Math.random() - 0.5) * 0.9;
+          const sp = (dist / 0.3) * (0.7 + Math.random() * 0.5);
+          this.sparks.emit(s.sx, s.sy, s.sz, (dx / len) * sp + (-dz / len) * spread * sp * 0.4, (Math.random() - 0.5) * 0.8, (dz / len) * sp + (dx / len) * spread * sp * 0.4, 0.34, cr, cg, cb, 0, 0.6);
+        }
+        this.addFlash(s.sx + dx * u * 0.5, s.maxd + 0.08, s.sz + dz * u * 0.5, CELL * 1.1, cr * 0.1, cg * 0.1, cb * 0.1);
+        break;
+      }
+      case 'whip': {
+        // A vine lashes out in the first 60% and snaps back.
+        const reach = u < 0.6 ? u / 0.6 : 1 - (u - 0.6) / 0.4;
+        const N = 8;
+        let px = s.sx, py = s.sy, pz = s.sz;
+        const len = Math.hypot(dx, dz) || 1;
+        for (let i = 1; i <= N; i++) {
+          const q = (i / N) * Math.max(0.01, reach);
+          const wave = Math.sin(q * Math.PI * 3 + u * 14) * 0.28 * (1 - q * 0.5);
+          const nx = s.sx + dx * q + (-dz / len) * wave;
+          const ny = s.sy + dy * q + Math.sin(q * Math.PI) * 0.3;
+          const nz = s.sz + dz * q + (dx / len) * wave;
+          this.addSolid(px, py, pz, nx, ny, nz, 0.045, 0.28, 0.5, 0.12);
+          this.addSeg(px, py, pz, nx, ny, nz, 0.02, cr * 0.6 * gain, cg * 0.7 * gain, cb * 0.3 * gain);
+          px = nx; py = ny; pz = nz;
+        }
+        this.glows.emit(px, py, pz, 0, 0, 0, 0.1, cr * 0.5, cg * 0.6, cb * 0.3);
+        break;
+      }
+      case 'sky': {
+        // A streak falling from high above onto the target; the hail of Ice Storm brings its own.
+        if (spec.impact === 'shards') break;
+        const top = 7;
+        if (spec.impact === 'zap') {
+          this.spellJag(s.ex, s.maxd + top, s.ez, s.ex, s.ey, s.ez, Math.floor(s.t * 30), 1.1, (u < 0.5 ? 1 : 0.8) * gain, s);
+        } else {
+          const head = s.maxd + top * (1 - Math.min(1, u)) + 0.2;
+          this.addSeg(s.ex, head + 2.2, s.ez, s.ex, head, s.ez, 0.1, cr * 0.9 * gain, cg * 0.9 * gain, cb * 0.9 * gain);
+          this.addSeg(s.ex, head + 2.2, s.ez, s.ex, head, s.ez, 0.035, gain, gain, gain);
+        }
+        break;
+      }
+      case 'line': {
+        this.spellJag(s.sx, s.sy, s.sz, s.jx[0]!, s.jy[0]!, s.jz[0]!, Math.floor(s.t * 30), 0.9, fade * gain, s);
+        break;
+      }
+      case 'chain': {
+        const n = s.hn;
+        for (let i = 0; i < n; i++) {
+          const local = s.t - i * 0.12;
+          if (local < 0) break;
+          const f = (local < 0.12 ? 1 : Math.max(0, 1 - (local - 0.12) / 0.3)) * gain;
+          if (f <= 0) continue;
+          this.spellJag(s.jx[i]!, s.jy[i]!, s.jz[i]!, s.jx[i + 1]!, s.jy[i + 1]!, s.jz[i + 1]!, Math.floor(s.t * 30) + i * 7, 0.7, f, s);
+          if (!(s.bits & (1 << i))) {
+            s.bits |= 1 << i;
+            const m = Math.round(7 * dens) + 2;
+            for (let k = 0; k < m; k++) {
+              const a = Math.random() * Math.PI * 2;
+              this.sparks.emit(s.jx[i + 1]!, s.jy[i + 1]!, s.jz[i + 1]!, Math.cos(a) * 2, 0.5 + Math.random() * 1.6, Math.sin(a) * 2, 0.25, 0.9, 0.85, 1, 4, 1);
+            }
+            this.glows.emit(s.jx[i + 1]!, s.jy[i + 1]!, s.jz[i + 1]!, 0, 0, 0, 0.2, cr * 0.8, cg * 0.8, cb);
+          }
+        }
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private spellImpact(s: Slot, spec: SpellFx, v: number, tt: number, dt: number, gain: number): void {
+    void dt;
+    const dens = this.caps.density;
+    const big = spec.big === true;
+    const col = SPELL_COL;
+    this.spellColor(s, 5, col);
+    const cr = col[0]!, cg = col[1]!, cb = col[2]!;
+    const x = s.ex;
+    const z = s.ez;
+    const y = s.ey;
+    const g = s.maxd;
+    const h = s.hx;
+    const first = s.emitT === 0;
+    if (first) s.emitT = 1;
+    const env = Math.sin(Math.PI * Math.min(1, v * 1.05)) * gain;
+    const rnd = Math.random;
+    const wave = (n: number, speed: number, up: number, life: number, grav = 0, drag = 1): void => {
+      for (let i = 0; i < n; i++) {
+        const a = rnd() * Math.PI * 2;
+        const sp = speed * (0.5 + rnd());
+        this.spellColor(s, i + 11, col);
+        this.sparks.emit(x, y, z, Math.cos(a) * sp, up * (0.4 + rnd()), Math.sin(a) * sp, life * (0.7 + rnd() * 0.5), col[0]!, col[1]!, col[2]!, grav, drag);
+      }
+    };
+    switch (spec.impact) {
+      case 'burst': {
+        if (first) {
+          wave(Math.round((big ? 22 : 14) * dens) + 3, 3, 2.2, 0.4, 5, 1.5);
+          this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.9, cg * 0.9, cb * 0.9);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * (1.2 + v * 1.2), cr * 0.35 * (1 - v) * gain, cg * 0.35 * (1 - v) * gain, cb * 0.35 * (1 - v) * gain);
+        break;
+      }
+      case 'sphere': {
+        const R = s.cn > 0 ? s.cxm + CELL * 0.5 : big ? 3 : 1.5;
+        if (first) {
+          this.glows.emit(x, y, z, 0, 0, 0, 0.35, cr, cg * 0.9, cb * 0.8);
+          wave(Math.round((big ? 26 : 12) * dens) + 3, 4, 2.4, 0.5, 4, 1.2);
+          if (!this.reduced && this.caps.secondary) this.host.shake(big ? 0.25 : 0.08);
+        }
+        const e = Math.min(1, tt / 0.25);
+        if (s.shell >= 0) {
+          const sh = this.shells[s.shell]!;
+          sh.visible = v < 1;
+          sh.position.set(x, g, z);
+          const r = R * (0.15 + 0.85 * (1 - (1 - e) * (1 - e)));
+          sh.scale.set(r, r * 0.8, r);
+          const mat = sh.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg * 0.85, cb * 0.8);
+          mat.opacity = 0.2 * (1 - v) * gain;
+        } else {
+          this.addFlash(x, g + 0.1, z, R * 2 * e, cr * 0.3 * (1 - v) * gain, cg * 0.3 * (1 - v) * gain, cb * 0.3 * (1 - v) * gain);
+        }
+        // The cells it covers flare in a wave out from the centre (fire: tongues, cold: shards, ...).
+        for (let i = 0; i < s.cn; i++) {
+          const delay = (s.cd[i]! / Math.max(0.01, s.cxm)) * 0.22;
+          if (tt >= delay && !s.cdone[i]) {
+            s.cdone[i] = 1;
+            this.emitCell(s.el, s.cx[i]!, g, s.cz[i]!);
+          }
+          const u = (tt - delay) / 0.42;
+          if (u > 0 && u < 1) {
+            const f = Math.sin(Math.PI * u) * gain;
+            this.addFlash(s.cx[i]!, g + 0.06, s.cz[i]!, CELL * 0.95, cr * 0.22 * f, cg * 0.2 * f, cb * 0.18 * f);
+            if (s.el === EL_INDEX.fire) {
+              const L = (0.5 + hash(i, 3) * 0.7) * f;
+              this.addSolid(s.cx[i]!, g + 0.06, s.cz[i]!, s.cx[i]! + (hash(i, 5) - 0.5) * 0.3, g + 0.06 + L, s.cz[i]!, 0.1 * Math.min(1, f * 1.4), SOLID[3]!, SOLID[4]!, SOLID[5]!);
+            }
+          }
+        }
+        break;
+      }
+      case 'column': {
+        const moon = spec.element === 'radiant' && spec.tint !== undefined;
+        const ww = moon ? 0.75 : big ? 0.55 : 0.3;
+        const top = 9;
+        const e = Math.min(1, tt / 0.08) * (v < 0.6 ? 1 : Math.max(0, 1 - (v - 0.6) / 0.4)) * gain;
+        const cols = s.cn > 0 && big ? Math.min(s.cn, Math.round(5 * dens) + 1) : 0;
+        const soft = moon ? 0.45 : 1;
+        this.addSeg(x, g, z, x, g + top, z, ww * 0.3 * e, e * 0.6 * soft, e * 0.57 * soft, e * 0.54 * soft);
+        this.addSeg(x, g, z, x, g + top, z, ww * (0.7 + 0.3 * e), cr * e * 0.28 * soft, cg * e * 0.28 * soft, cb * e * 0.28 * soft);
+        // Flame Strike also lights the tiles around it with smaller pillars.
+        for (let i = 0; i < cols; i++) {
+          const k = Math.floor((i * s.cn) / cols);
+          const hh = (1.2 + hash(k, 4) * 1.6) * e;
+          this.addSeg(s.cx[k]!, g, s.cz[k]!, s.cx[k]!, g + hh, s.cz[k]!, 0.14, cr * e * 0.6, cg * e * 0.5, cb * e * 0.3);
+        }
+        if (first) {
+          this.glows.emit(x, g + 0.5, z, 0, 0, 0, 0.5, cr, cg, cb);
+          if (big && !this.reduced && this.caps.secondary) this.host.shake(0.14);
+        }
+        if (this.caps.secondary && tt < 0.5) {
+          const n = Math.round(2 * dens) + 1;
+          for (let i = 0; i < n; i++) {
+            const a = rnd() * Math.PI * 2;
+            this.sparks.emit(x + Math.cos(a) * ww * 1.3, g + 0.1, z + Math.sin(a) * ww * 1.3, 0, 1.5 + rnd() * 1.5, 0, 0.6, cr, cg, cb, 0, 0.3);
+          }
+        }
+        this.addFlash(x, g + 0.08, z, CELL * (big ? 2 : 1.5), cr * 0.35 * e, cg * 0.3 * e, cb * 0.25 * e);
+        if (s.ring >= 0) {
+          const rg = this.rings[s.ring]!;
+          rg.visible = v < 1;
+          rg.position.set(x, g + 0.12, z);
+          rg.scale.setScalar(0.4 + v * (big ? 3 : 1.8));
+          const mat = rg.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg, cb);
+          mat.opacity = 0.7 * (1 - v) * gain;
+        }
+        break;
+      }
+      case 'shards': {
+        // Falling ice (or a knife shattering): shards drop from above onto the target or across the area.
+        const N = big ? Math.round(30 * Math.max(0.4, dens)) : Math.round(9 * Math.max(0.5, dens));
+        const area = s.cn > 0;
+        if (first && !area) wave(Math.round(10 * dens) + 3, 2.4, 2, 0.45, 5, 1.5);
+        for (let i = 0; i < N; i++) {
+          const delay = area ? (i / N) * 0.35 : 0.02 * i;
+          const fall = area ? 0.2 : 0.08;
+          const q = (tt - delay) / fall;
+          let px = x + (hash(i, 1) - 0.5) * 1.2;
+          let pz = z + (hash(i, 2) - 0.5) * 1.2;
+          if (area) {
+            const k = Math.floor(hash(i, 3) * s.cn) % s.cn;
+            px = s.cx[k]! + (hash(i, 4) - 0.5) * CELL * 0.7;
+            pz = s.cz[k]! + (hash(i, 5) - 0.5) * CELL * 0.7;
+          }
+          if (q < 0) continue;
+          if (q < 1) {
+            const top = area ? 7 : 3.5;
+            const yy = g + 0.3 + top * (1 - q);
+            this.addSeg(px - 0.15, yy + 1.3, pz, px, yy, pz, 0.09, 0.2 * gain, 0.45 * gain, 0.6 * gain);
+            this.addSolid(px - 0.1, yy + 0.9, pz, px, yy, pz, 0.09, 0.5, 0.75, 1);
+          } else if (!(s.bits & (1 << i))) {
+            s.bits |= 1 << i;
+            const m = Math.round(3 * dens) + 1;
+            for (let k = 0; k < m; k++) this.sparks.emit(px, g + 0.2, pz, (rnd() - 0.5) * 2.4, 1 + rnd() * 1.4, (rnd() - 0.5) * 2.4, 0.35, 0.8, 0.95, 1, 5, 1);
+          }
+          if (q >= 1 && q < 2.4) {
+            // The shard stays a moment, stuck in the floor.
+            const k2 = 1 - (q - 1) / 1.4;
+            this.addSolid(px, g, pz, px + 0.05, g + 0.45 * k2, pz, 0.07 * Math.min(1, k2 * 1.4), 0.5, 0.78, 1);
+          }
+        }
+        if (area) for (let i = 0; i < s.cn; i += 2) this.addFlash(s.cx[i]!, g + 0.06, s.cz[i]!, CELL * 0.9, 0.12 * env, 0.2 * env, 0.28 * env);
+        break;
+      }
+      case 'ring': {
+        const armor = s.fxTravel === 'none';
+        if (first) {
+          if (!armor) {
+            wave(Math.round(8 * dens) + 2, 2.4, 1.4, 0.4, 0, 1);
+            this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.9, cg * 0.9, cb * 0.9);
+          } else this.glows.emit(x, g + h * 0.5, z, 0, 0.3, 0, 0.5, cr * 0.6, cg * 0.6, cb * 0.6);
+        }
+        if (s.ring >= 0) {
+          const rg = this.rings[s.ring]!;
+          rg.visible = v < 1;
+          if (armor) rg.position.set(x, g + 0.1 + v * h, z);
+          else rg.position.set(x, g + 0.12, z);
+          rg.scale.setScalar(armor ? 0.9 : 0.4 + v * 2.1);
+          const mat = rg.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg, cb);
+          mat.opacity = 0.75 * (1 - v * (armor ? 0.5 : 1)) * gain;
+        }
+        if (this.caps.secondary && armor && tt < 0.4) {
+          const a = rnd() * Math.PI * 2;
+          this.sparks.emit(x + Math.cos(a) * 0.85, g + v * h, z + Math.sin(a) * 0.85, 0, 0.6, 0, 0.5, cr, cg, cb);
+        }
+        // Guiding Bolt: four short rays of light on the ground.
+        if (!armor) {
+          for (let i = 0; i < 4; i++) {
+            const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+            const r0 = 0.4 + v * 0.9;
+            this.addSeg(x + Math.cos(a) * r0, g + 0.2, z + Math.sin(a) * r0, x + Math.cos(a) * (r0 + 0.8 * (1 - v)), g + 0.2, z + Math.sin(a) * (r0 + 0.8 * (1 - v)), 0.05, cr * env, cg * env, cb * env * 0.7);
+          }
+        }
+        break;
+      }
+      case 'rise':
+      case 'sink': {
+        // Glyphs (little crosses of light) spiral up around the target, or fall onto it (a curse).
+        const down = spec.impact === 'sink';
+        const N = Math.round((big ? 8 : 6) * Math.max(0.5, dens));
+        if (first) this.glows.emit(x, g + h * 0.5, z, 0, 0.3, 0, 0.5, cr * 0.5, cg * 0.5, cb * 0.5);
+        for (let i = 0; i < N; i++) {
+          const q = Math.min(1, Math.max(0, v * 1.25 - (i / N) * 0.25));
+          const a = (i / N) * Math.PI * 2 + q * 2.2;
+          const r = 0.8 - 0.25 * q;
+          const yy = down ? g + h + 0.6 - q * (h + 0.5) : g + 0.1 + q * (h + 0.4);
+          const px = x + Math.cos(a) * r;
+          const pz = z + Math.sin(a) * r;
+          const f = Math.sin(Math.PI * q) * gain;
+          const sz = 0.2;
+          this.addSeg(px - Math.sin(a) * sz, yy, pz + Math.cos(a) * sz, px + Math.sin(a) * sz, yy, pz - Math.cos(a) * sz, 0.05, cr * f, cg * f, cb * f);
+          this.addSeg(px, yy - sz, pz, px, yy + sz, pz, 0.05, cr * f, cg * f, cb * f);
+          this.glows.emit(px, yy, pz, 0, 0, 0, 0.06, cr * 0.35 * f, cg * 0.35 * f, cb * 0.35 * f);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * 1.3, cr * 0.2 * env, cg * 0.2 * env, cb * 0.2 * env);
+        if (big && first && !this.reduced && this.caps.secondary) this.host.shake(0.05);
+        break;
+      }
+      case 'flames':
+      case 'slash': {
+        if (spec.impact === 'slash') {
+          // One bright arc cut across the target.
+          const k = Math.min(1, tt / 0.14);
+          const f = (v < 0.5 ? 1 : 1 - (v - 0.5) / 0.5) * gain;
+          const N = 8;
+          let px = x - 0.7, py = g + h * 1.05, pz = z - 0.25;
+          for (let i = 1; i <= N * k; i++) {
+            const q = i / N;
+            const nx = x - 0.7 + 1.4 * q;
+            const ny = g + h * (1.05 - 0.75 * q) + Math.sin(q * Math.PI) * 0.25;
+            const nz = z - 0.25 + 0.5 * q;
+            this.addSeg(px, py, pz, nx, ny, nz, 0.13, cr * f * 0.7, cg * f * 0.5, cb * f * 0.2);
+            this.addSeg(px, py, pz, nx, ny, nz, 0.04, f, f * 0.9, f * 0.6);
+            px = nx; py = ny; pz = nz;
+          }
+        }
+        if (first) {
+          this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.8, cg * 0.7, cb * 0.4);
+          wave(Math.round(8 * dens) + 2, 2, 1.5, 0.35, 5, 1.5);
+        }
+        if (tt < 0.45) {
+          const n = Math.round(3 * dens) + 1;
+          for (let i = 0; i < n; i++) this.sparks.emit(x + (rnd() - 0.5) * 0.7, g + 0.1, z + (rnd() - 0.5) * 0.7, 0, 1.5 + rnd() * 1.4, 0, 0.5, cr, 0.3 + rnd() * 0.4, 0.05, 0, 0.5);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * 1.2, cr * 0.3 * env, cg * 0.18 * env, cb * 0.05 * env);
+        for (let i = 0; i < 3; i++) {
+          const L = (0.4 + hash(i, 2) * 0.5) * env;
+          const bx = x + (i - 1) * 0.3;
+          this.addSolid(bx, g + 0.05, z, bx + (hash(i, 7) - 0.5) * 0.25, g + 0.05 + L, z, 0.09 * Math.min(1, env * 1.4), SOLID[3]!, SOLID[4]!, SOLID[5]!);
+        }
+        break;
+      }
+      case 'cloud': {
+        if (first) {
+          const n = Math.round(10 * dens) + 4;
+          for (let i = 0; i < n; i++) {
+            const a = rnd() * Math.PI * 2;
+            const r = rnd() * 0.7;
+            this.sparks.emit(x + Math.cos(a) * r, g + 0.3 + rnd() * h * 0.7, z + Math.sin(a) * r, (rnd() - 0.5) * 0.5, 0.2 + rnd() * 0.4, (rnd() - 0.5) * 0.5, 0.9, cr, cg, cb, 0, 0.4);
+          }
+          this.glows.emit(x, y, z, 0, 0.2, 0, 0.7, cr * 0.5, cg * 0.55, cb * 0.4);
+          this.glows.emit(x + 0.3, y - 0.2, z - 0.2, 0, 0.2, 0, 0.6, cr * 0.4, cg * 0.45, cb * 0.3);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * (1.2 + v * 0.6), cr * 0.2 * env, cg * 0.22 * env, cb * 0.12 * env);
+        break;
+      }
+      case 'veil': {
+        // Dark tendrils close around the head: rings that tighten and fade.
+        const k = Math.min(1, tt / 0.3);
+        const f = v < 0.65 ? 1 : 1 - (v - 0.65) / 0.35;
+        const hy = g + h * 0.88;
+        for (let ring = 0; ring < 2; ring++) {
+          const r = (1 - 0.6 * k) * (0.55 + ring * 0.12);
+          const yy = hy + (ring - 0.5) * 0.28;
+          const N = 10;
+          let px = x + r, pz = z;
+          for (let i = 1; i <= N; i++) {
+            const a = (i / N) * Math.PI * 2 + tt * (ring ? 5 : -5);
+            const nx = x + Math.cos(a) * r;
+            const nz = z + Math.sin(a) * r;
+            this.addSolid(px, yy, pz, nx, yy, nz, 0.07 * f, 0.1, 0.06, 0.16);
+            this.addSeg(px, yy, pz, nx, yy, nz, 0.025, cr * 0.5 * f * gain, cg * 0.3 * f * gain, cb * 0.7 * f * gain);
+            px = nx; pz = nz;
+          }
+        }
+        if (first) {
+          wave(Math.round(8 * dens) + 2, 1.2, 0.6, 0.5, 0, 1);
+          this.glows.emit(x, hy, z, 0, 0, 0, 0.4, cr * 0.4, cg * 0.25, cb * 0.5);
+        }
+        break;
+      }
+      case 'chains': {
+        // Golden shackles snap tight around the body.
+        const k = Math.min(1, tt / 0.18);
+        const f = v < 0.7 ? 1 : 1 - (v - 0.7) / 0.3;
+        const rings = big ? 3 : 2;
+        for (let ring = 0; ring < rings; ring++) {
+          const r = 1.05 - 0.55 * k;
+          const yy = g + h * (0.2 + (ring / rings) * 0.75) + 0.1;
+          const N = 8;
+          let px = x + r, pz = z;
+          for (let i = 1; i <= N; i++) {
+            const a = (i / N) * Math.PI * 2 + (ring % 2) * 0.4;
+            const nx = x + Math.cos(a) * r;
+            const nz = z + Math.sin(a) * r;
+            this.addSolid(px, yy, pz, nx, yy, nz, 0.06 * f, 0.72, 0.6, 0.2);
+            this.addSeg(px, yy, pz, nx, yy, nz, 0.02, cr * f * gain, cg * f * gain, cb * f * gain * 0.6);
+            px = nx; pz = nz;
+          }
+        }
+        if (first) {
+          wave(Math.round(10 * dens) + 3, 2.2, 1, 0.35, 3, 1.5);
+          this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.8, cg * 0.7, cb * 0.4);
+        }
+        break;
+      }
+      case 'swirl': {
+        // Motes orbit the head (Confusion) or the whole body (Mirror Image's shimmer).
+        const N = Math.round(8 * Math.max(0.4, dens));
+        for (let i = 0; i < N; i++) {
+          const a = tt * 7 + (i / N) * Math.PI * 2;
+          const r = 0.55 + 0.1 * Math.sin(tt * 9 + i);
+          this.spellColor(s, i + Math.floor(tt * 10), col);
+          this.sparks.emit(x + Math.cos(a) * r, g + h * (spec.rainbow ? 0.95 : 0.3 + 0.5 * (i / N)) + Math.sin(a * 2) * 0.1, z + Math.sin(a) * r, 0, 0.1, 0, 0.18 * (0.6 + env), col[0]!, col[1]!, col[2]!, 0, 1);
+        }
+        if (first) this.glows.emit(x, g + h * 0.9, z, 0, 0, 0, 0.4, cr * 0.4, cg * 0.4, cb * 0.4);
+        break;
+      }
+      case 'claw': {
+        // Three slashes (a skeletal hand's fingers, or a wound torn open).
+        const k = Math.min(1, tt / 0.14);
+        const f = (v < 0.4 ? 1 : 1 - (v - 0.4) / 0.6) * gain;
+        for (let i = 0; i < 3; i++) {
+          const ox = (i - 1) * 0.32;
+          const ax = x + ox - 0.35, ay = g + h * 1.0;
+          const bx = x + ox + 0.35, by = g + h * 0.35;
+          const mx = ax + (bx - ax) * k, my = ay + (by - ay) * k;
+          this.addSeg(ax, ay, z, mx, my, z, 0.11, cr * f * 0.6, cg * f * 0.5, cb * f * 0.8);
+          this.addSeg(ax, ay, z, mx, my, z, 0.035, f, f * 0.95, f);
+        }
+        if (first) {
+          this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.7, cg * 0.6, cb * 0.8);
+          wave(Math.round(8 * dens) + 2, 2, 1.4, 0.4, 4, 1.5);
+        }
+        break;
+      }
+      case 'zap': {
+        // Crackling arcs over the body (and a flash on the ground).
+        const f = (v < 0.5 ? 1 : 1 - (v - 0.5) / 0.5) * gain;
+        const step = Math.floor(s.t * 30);
+        const arcs = Math.round(3 * Math.max(0.5, dens)) + 1;
+        for (let i = 0; i < arcs; i++) {
+          const a = hash(i, step) * Math.PI * 2;
+          const r = 0.5 + hash(i + 4, step) * 0.5;
+          this.spellJag(x, y, z, x + Math.cos(a) * r, g + 0.1 + hash(i + 8, step) * h, z + Math.sin(a) * r, step + i, 0.5, f, s);
+        }
+        if (first) {
+          this.glows.emit(x, y, z, 0, 0, 0, 0.25, 0.9, 0.85, 1);
+          wave(Math.round(8 * dens) + 2, 3.2, 2, 0.2, 0, 2);
+          if (big && !this.reduced && this.caps.secondary) this.host.shake(0.08);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * 1.5, 0.3 * f, 0.28 * f, 0.4 * f);
+        break;
+      }
+      case 'frost': {
+        // Ice crystals grow out of the ground around the target (or the wearer) and melt.
+        const k = Math.min(1, tt / 0.2);
+        const f = v < 0.6 ? 1 : 1 - (v - 0.6) / 0.4;
+        const N = big ? 9 : 7;
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * Math.PI * 2 + hash(i, 1) * 0.5;
+          const r = 0.45 + hash(i, 2) * 0.45;
+          const L = (0.5 + hash(i, 3) * 0.8) * k * f;
+          const bx = x + Math.cos(a) * r;
+          const bz = z + Math.sin(a) * r;
+          this.addSolid(bx, g, bz, bx + Math.cos(a) * 0.25, g + L, bz + Math.sin(a) * 0.25, 0.08 * Math.min(1, f * 1.5), 0.35, 0.65, 0.95);
+          this.addSeg(bx, g, bz, bx + Math.cos(a) * 0.25, g + L, bz + Math.sin(a) * 0.25, 0.02, 0.8 * f * gain, 0.95 * f * gain, gain * f);
+        }
+        if (first) {
+          wave(Math.round(10 * dens) + 3, 2, 1.2, 0.5, 2, 1.2);
+          this.glows.emit(x, y, z, 0, 0, 0, 0.35, cr * 0.6, cg * 0.7, cb * 0.8);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * 1.5, 0.15 * env, 0.25 * env, 0.35 * env);
+        if (s.ring >= 0) {
+          const rg = this.rings[s.ring]!;
+          rg.visible = v < 1;
+          rg.position.set(x, g + 0.12, z);
+          rg.scale.setScalar(0.5 + v * 1.4);
+          const mat = rg.material as MeshBasicMaterial;
+          mat.color.setRGB(0.6, 0.85, 1);
+          mat.opacity = 0.55 * (1 - v) * gain;
+        }
+        break;
+      }
+      case 'implode': {
+        // Everything is drawn in (Blight): dark motes rush toward the body while a ring closes.
+        if (tt < 0.4) {
+          const n = Math.round(4 * dens) + 1;
+          for (let i = 0; i < n; i++) {
+            const a = rnd() * Math.PI * 2;
+            this.sparks.emit(x + Math.cos(a) * 1.4, y + (rnd() - 0.5) * 0.8, z + Math.sin(a) * 1.4, -Math.cos(a) * 3.2, 0, -Math.sin(a) * 3.2, 0.42, cr, cg, cb, 0, 0);
+          }
+        }
+        if (first) this.glows.emit(x, y, z, 0, 0, 0, 0.5, cr * 0.5, cg * 0.5, cb * 0.5);
+        if (s.ring >= 0) {
+          const rg = this.rings[s.ring]!;
+          rg.visible = v < 1;
+          rg.position.set(x, g + 0.12, z);
+          rg.scale.setScalar(Math.max(0.05, 1.9 * (1 - Math.min(1, tt / 0.45))));
+          const mat = rg.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg, cb);
+          mat.opacity = 0.7 * (1 - v) * gain;
+        }
+        break;
+      }
+      case 'dust': {
+        // Disintegrate: a flash, then the target scatters into drifting motes.
+        if (first) {
+          this.glows.emit(x, y, z, 0, 0, 0, 0.35, cr, cg, cb);
+          const n = Math.round(30 * dens) + 6;
+          for (let i = 0; i < n; i++) {
+            const a = rnd() * Math.PI * 2;
+            const sp = 0.6 + rnd() * 1.8;
+            this.sparks.emit(x + (rnd() - 0.5) * 0.6, g + rnd() * h, z + (rnd() - 0.5) * 0.6, Math.cos(a) * sp, 0.4 + rnd() * 1.4, Math.sin(a) * sp, 0.7 + rnd() * 0.4, cr * (0.6 + rnd() * 0.4), cg, cb * (0.6 + rnd() * 0.4), -0.4, 0.8);
+          }
+          if (!this.reduced && this.caps.secondary) this.host.shake(0.1);
+        }
+        this.addFlash(x, g + 0.08, z, CELL * 1.6, cr * 0.3 * env, cg * 0.3 * env, cb * 0.3 * env);
+        break;
+      }
+      case 'ward': {
+        // A shimmering dome flickers over the wearer (Blade Ward, Protection from Energy).
+        if (first) this.glows.emit(x, g + h * 0.55, z, 0, 0, 0, 0.5, cr * 0.5, cg * 0.5, cb * 0.5);
+        if (s.shell >= 0) {
+          const sh = this.shells[s.shell]!;
+          const e = Math.min(1, tt / 0.12);
+          sh.visible = v < 1;
+          sh.position.set(x, g + 0.05, z);
+          sh.scale.set(h * 0.62 * (0.6 + 0.4 * e), h * 0.95 * (0.6 + 0.4 * e), h * 0.62 * (0.6 + 0.4 * e));
+          const mat = sh.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg, cb);
+          mat.opacity = 0.3 * (1 - v) * (0.7 + 0.3 * Math.sin(tt * 40)) * gain;
+        }
+        if (this.caps.secondary && tt < 0.4) {
+          const a = rnd() * Math.PI * 2;
+          this.sparks.emit(x + Math.cos(a) * 0.7, g + rnd() * h, z + Math.sin(a) * 0.7, 0, 0.3, 0, 0.4, cr, cg, cb, 0, 1);
+        }
+        break;
+      }
+      case 'fade': {
+        // The figure shimmers and blurs (Blur), or vanishes in a ring of motes (Greater Invisibility).
+        if (first) {
+          const n = Math.round((big ? 22 : 14) * dens) + 4;
+          for (let i = 0; i < n; i++) {
+            const a = (i / n) * Math.PI * 2;
+            this.sparks.emit(x + Math.cos(a) * 0.3, g + rnd() * h, z + Math.sin(a) * 0.3, Math.cos(a) * 1.1, big ? 0.8 : 0.1, Math.sin(a) * 1.1, 0.6, cr, cg, cb, 0, 0.6);
+          }
+          this.glows.emit(x, g + h * 0.55, z, 0, 0, 0, 0.45, cr * 0.5, cg * 0.5, cb * 0.5);
+        }
+        if (big) this.addSeg(x, g, z, x, g + h * 1.5, z, 0.2 * (1 - v * 0.5), cr * env * 0.5, cg * env * 0.5, cb * env * 0.7);
+        if (s.ring >= 0) {
+          const rg = this.rings[s.ring]!;
+          rg.visible = v < 1;
+          rg.position.set(x, g + 0.1 + (big ? v * h : 0.4 * Math.sin(v * 12)), z);
+          rg.scale.setScalar(0.7 + v * 0.5);
+          const mat = rg.material as MeshBasicMaterial;
+          mat.color.setRGB(cr, cg, cb);
+          mat.opacity = 0.55 * (1 - v) * gain;
+        }
+        break;
+      }
+      default:
+        break;
+    }
   }
 
   // ---- aura --------------------------------------------------------------

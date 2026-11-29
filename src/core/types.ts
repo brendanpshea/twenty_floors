@@ -1421,7 +1421,7 @@ export type GameEvent =
    * 'burstOfIngenuity', 'uncannyDodge', 'evasion', 'ambush', 'tacticalShift',
    * 'lastStand', 'savageAttacker'); `label` is the short text to display.
    */
-  | { type: 'feature'; creatureId: string; id: string; label: string; targetId?: string; amount?: number; at?: GridPos }
+  | { type: 'feature'; creatureId: string; id: string; label: string; targetId?: string; amount?: number; at?: GridPos; /** A detail for the visuals (Protection from Energy: the damage type). */ detail?: string }
   /**
    * A creature was forced into a hazard. Followed by its damage event and,
    * if it survives, a `move` event whose path is the single cell it climbs
@@ -1433,7 +1433,20 @@ export type GameEvent =
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
   /** A Divine Smite landed: its radiant damage event follows. `slotLevel` is the spell level it was cast at. */
-  | { type: 'smite'; creatureId: string; targetId: string; amount: number; slotLevel: number; crit: boolean; label?: string; element?: EffectElement }
+  | {
+      type: 'smite';
+      creatureId: string;
+      targetId: string;
+      amount: number;
+      slotLevel: number;
+      crit: boolean;
+      label?: string;
+      element?: EffectElement;
+      /** A runed weapon's spell: picks its own visual effect (src/render/spellFx.ts). */
+      spellId?: string;
+      /** An area rune: the cells the blast covers. */
+      cells?: GridPos[];
+    }
   /**
    * Hunter's Mark: 'set' (first mark), 'move' (jumps from `fromId` to the new target), 'hit' (a marked hit with `amount`
    * extra damage) and 'end' (the target died or the concentration ended: the reticle goes).
@@ -1588,7 +1601,12 @@ export type VisualEffect =
   /** Divine Smite: a golden flash along the attacker's arm, a radiant burst and light pulse on the target, a ring of motes. `big` for a critical hit. */
   | { kind: 'smite'; from: EffectAnchor; on: EffectAnchor; big?: boolean; element?: EffectElement }
   /** Hunter's Mark: a short green-gold tether from the hunter to the quarry, with sparks on it. */
-  | { kind: 'tether'; from: EffectAnchor; to: EffectAnchor };
+  | { kind: 'tether'; from: EffectAnchor; to: EffectAnchor }
+  /**
+   * A spell with its own look (src/render/spellFx.ts, by spell or buff id): the travel from `from` to `on`, then the impact.
+   * `cells` is the area it covers (Fireball, Ice Storm), `hops` the further targets a chain jumps to, `element` a tint override.
+   */
+  | { kind: 'spell'; id: string; from: EffectAnchor; on: EffectAnchor; cells?: GridPos[]; hops?: EffectAnchor[]; element?: EffectElement };
 
 /** How fast combat animations play. 'skip' shows the hero's own animations fast and enemies' almost instantly. */
 export type AnimationSpeed = 'normal' | 'fast' | 'skip';
@@ -1671,6 +1689,8 @@ export interface Renderer3D {
       images?: number;
       /** A rotating rune hovers above the entity while it is the quarry of Hunter's Mark. */
       marked?: boolean;
+      /** Lasting markers drawn on the entity while a condition or buff lasts (src/render/spellFx.ts STATUS_IDS); the list replaces the previous one. */
+      statuses?: string[];
       /** A small "?" hovers above an enemy that lost track of the hero (Vanish). */
       lost?: boolean;
     },

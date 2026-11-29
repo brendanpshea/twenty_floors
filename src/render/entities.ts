@@ -24,6 +24,8 @@ import type { ModelCache } from './modelCache';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
 import { GeoBuilder } from './gb';
+import { StatusMarks, veilFor } from './statusMarks';
+import { STATUS_IDS, type StatusId } from './spellFx';
 import type { Figure } from './standins';
 import { CELL, angleDiff, clamp } from './util';
 
@@ -81,6 +83,9 @@ export class Entity {
   mark: Group | null = null;
   /** Vanish: the "?" over an enemy that lost track of the hero. */
   lostSprite: Sprite | null = null;
+  /** Lasting condition and buff markers (statusMarks.ts): the ids, and the group of meshes they draw. */
+  statuses: StatusId[] = [];
+  statusGroup: Group | null = null;
   markT = 0;
   yaw = 0;
   targetYaw = 0;
@@ -192,6 +197,7 @@ export class EntityManager {
   private imageGeo = new CapsuleGeometry(0.5, 0.5, 3, 8);
   private imageMat = new MeshBasicMaterial({ color: 0x66ddff, transparent: true, opacity: 0.62, depthWrite: false });
   /** Hunter's Mark reticle: a thin ring, four ticks and a pointer, in green-gold, drawn over the scene. */
+  private statusMarks = new StatusMarks();
   private markRingGeo = new RingGeometry(0.5, 0.58, 28).rotateX(-Math.PI / 2);
   private markRingMat = new MeshBasicMaterial({ color: 0xc8e65a, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, fog: false });
   private markGlyphGeo = new GeoBuilder()
@@ -329,6 +335,7 @@ export class EntityManager {
 
   dispose(): void {
     this.clear();
+    this.statusMarks.dispose();
     this.proxyGeo.dispose();
     this.proxyMat.dispose();
     this.ringGeo.dispose();
@@ -566,10 +573,11 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[] },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
+    if (st.statuses !== undefined) this.setStatuses(e, st.statuses);
     if (st.marked !== undefined) this.setMarked(e, st.marked);
     if (st.lost !== undefined) this.setLost(e, st.lost);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
@@ -770,6 +778,11 @@ export class EntityManager {
         const r = 0.62 + 0.12 * e.scale;
         m.position.set(Math.cos(a) * r, e.height * 0.5 + 0.06 * Math.sin(time * 3 + i), Math.sin(a) * r);
         m.scale.set(0.3 * e.height, e.height / 1.6, 0.3 * e.height);
+      }
+      if (e.statuses.length > 0) {
+        if (e.statusGroup) this.statusMarks.animate(e.statusGroup, time, e.height * e.grow);
+        e.veilTarget = veilFor(e.statuses, time);
+        e.veil = e.veilTarget;
       }
       if (e.lostSprite) {
         const s = Math.max(0.8, e.height / 1.8) * e.grow;
@@ -1255,6 +1268,22 @@ export class EntityManager {
       this.lostMat = null;
     }
     return this.lostMat;
+  }
+
+  /** Lasting condition and buff markers: replaces the creature's list; the figure returns to solid when Blur or invisibility ends. */
+  private setStatuses(e: Entity, ids: string[]): void {
+    const next = STATUS_IDS.filter((x) => ids.includes(x));
+    if (next.length === e.statuses.length && next.every((x, i) => x === e.statuses[i])) return;
+    const hadVeil = e.statuses.includes('blur') || e.statuses.includes('invisible');
+    if (e.statusGroup) {
+      e.root.remove(e.statusGroup);
+      e.statusGroup = null;
+    }
+    e.statuses = next;
+    if (hadVeil && !next.includes('blur') && !next.includes('invisible')) e.veilTarget = 1;
+    if (next.length === 0) return;
+    e.statusGroup = this.statusMarks.build(next);
+    if (e.statusGroup) e.root.add(e.statusGroup);
   }
 
   /** Hunter's Mark: show or remove the rune above the creature (it pops in, then turns and bobs). */

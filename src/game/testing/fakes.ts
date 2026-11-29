@@ -98,8 +98,11 @@ export class FakeRenderer implements Renderer3D {
     this.need(id, 'playAnim');
     this.anims.push(opts?.facing ? { id, anim, facing: opts.facing } : { id, anim });
   }
-  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number }): void {
+  /** The lasting condition and buff markers each entity currently wears (see Renderer3D.setEntityState). */
+  statuses = new Map<string, string[]>();
+  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[] }): void {
     this.need(id, 'setEntityState');
+    if (state.statuses !== undefined) this.statuses.set(id, [...state.statuses]);
     const e = this.entities.get(id);
     if (!e) return;
     if (state.visible !== undefined) e.visible = state.visible;

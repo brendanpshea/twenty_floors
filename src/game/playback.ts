@@ -7,6 +7,7 @@ import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
 import { cellDistance } from './fog';
 import { showTrap } from './traps';
+import { CONDITION_STATUS, spellFxOf, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
 /** Damage types that have a spell-hit sound of their own; the rest land as a blunt hit. */
@@ -86,6 +87,8 @@ export class Playback {
   private camAway = false;
   /** Creatures lying down at 0 HP, unconscious but not dead (HOUSE RULE: Downed, not dead). */
   private readonly lyingDown = new Set<string>();
+  /** Lasting markers drawn on creatures (held, blinded, a runed armor's aura ...), by creature: cleared when the fight ends. */
+  private readonly statuses = new Map<string, Set<StatusId>>();
   /** Enemy-round pacing: set by beginEnemyRound, cleared by endEnemyRound. */
   private pace: { start: number; turnsLeft: number; cap: number } | null = null;
 
@@ -129,6 +132,23 @@ export class Playback {
       await this.ctx.guard(r.playEffect(effect), this.wait(900, 0.6));
     } catch (err) {
       console.warn('Effect failed', effect, err);
+    }
+  }
+
+  /** Add or remove one lasting marker on a creature (the renderer draws them while they last). */
+  private setStatus(id: string, status: StatusId, on: boolean): void {
+    const set = this.statuses.get(id) ?? new Set<StatusId>();
+    if (on) set.add(status);
+    else set.delete(status);
+    if (set.size > 0) this.statuses.set(id, set);
+    else this.statuses.delete(id);
+    this.ctx.deps.renderer.setEntityState(id, { statuses: [...set] });
+  }
+
+  private clearStatuses(id?: string): void {
+    for (const k of id ? [id] : [...this.statuses.keys()]) {
+      if (!this.statuses.delete(k)) continue;
+      this.ctx.deps.renderer.setEntityState(k, { statuses: [] });
     }
   }
 
@@ -249,7 +269,16 @@ export class Playback {
       return;
     }
     // A buff spell from the registry taking hold: a shimmer on its target.
-    if (e.id.startsWith('buff:') || e.id === 'enlarge') void this.fx({ kind: 'aura', on: e.creatureId, style: e.id === 'buff:bless' ? 'bless' : 'buff' });
+    const buffFx = e.id.startsWith('buff:') ? spellFxOf(e.id.slice(5)) : undefined;
+    if (buffFx) {
+      // Runed armor (and the spells that share the buff): its own cast flash, and a lasting marker where it has one.
+      const on = e.targetId ?? e.creatureId;
+      void this.fx({ kind: 'spell', id: e.id.slice(5), from: on, on, ...(e.detail ? { element: elementOf(e.detail as DamageType) } : {}) });
+      if (buffFx.mark) this.setStatus(on, buffFx.mark, true);
+    } else if (e.id.startsWith('buff:') || e.id === 'enlarge') void this.fx({ kind: 'aura', on: e.creatureId, style: e.id === 'buff:bless' ? 'bless' : 'buff' });
+    // Armor of Agathys answers a melee hit with a cold burst; Death Ward's flash when it saves the wearer.
+    if (e.id === 'retaliate' && e.label === 'Armor of Agathys' && e.targetId) void this.fx({ kind: 'spell', id: 'armor_of_agathys_hit', from: e.creatureId, on: e.targetId });
+    if (e.id === 'deathWard') void this.fx({ kind: 'spell', id: 'death_ward_save', from: e.creatureId, on: e.creatureId });
     if (e.id === 'shield') void this.fx({ kind: 'aura', on: e.creatureId, style: 'shield' });
     // The save that Burst of Ingenuity adds to belongs to the target; everything else reads best over the creature itself.
     const at = e.id === 'burstOfIngenuity' && e.targetId ? e.targetId : e.creatureId;
@@ -425,6 +454,8 @@ export class Playback {
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
         // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
         for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
+        // Armor auras last the fight; so do shackles and veils.
+        this.clearStatuses();
         break;
       case 'actionUsed': {
         if (e.actionId === 'dash') audio.play('dash');
@@ -451,11 +482,16 @@ export class Playback {
       case 'smite': {
         // Divine Smite: golden flash along the arm, a radiant burst and a ring of motes on the target; the damage event follows.
         if (isEntityVisible(state, e.targetId) || isEntityVisible(state, e.creatureId)) {
-          audio.play('radiantHit');
+          audio.play(e.spellId ? 'spellCast' : 'radiantHit');
           if (e.crit) audio.play('crit', { delay: 0.1 });
           // Arrow of Slaying reuses the burst with its own word and a force tint.
           r.floatText(e.targetId, e.label ?? 'Smite!', e.crit ? 'crit' : 'smite');
-          await this.fx({ kind: 'smite', from: e.creatureId, on: e.targetId, big: e.crit || e.label !== undefined, ...(e.element ? { element: e.element } : {}) });
+          if (e.spellId && spellFxOf(e.spellId)) {
+            // A runed weapon's spell: its own look (bolt, ray, burst, column, chain ...), with the area it covers.
+            const hops: string[] = [];
+            if (e.spellId === 'chain_lightning') for (const x of ahead) if (x.type === 'damage' && x.targetId !== e.targetId && !hops.includes(x.targetId)) hops.push(x.targetId);
+            await this.fx({ kind: 'spell', id: e.spellId, from: e.creatureId, on: e.targetId, ...(e.cells ? { cells: e.cells } : {}), ...(hops.length > 0 ? { hops } : {}) });
+          } else await this.fx({ kind: 'smite', from: e.creatureId, on: e.targetId, big: e.crit || e.label !== undefined, ...(e.element ? { element: e.element } : {}) });
         }
         break;
       }
@@ -631,6 +667,7 @@ export class Playback {
         break;
       }
       case 'conditionAdded':
+        if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, true);
         if (isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, capitalize(e.condition), 'info');
           if (!QUIET_CONDITIONS.has(e.condition)) {
@@ -641,12 +678,14 @@ export class Playback {
         this.ctx.hud();
         break;
       case 'conditionRemoved':
+        if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, false);
         if (!QUIET_CONDITIONS.has(e.condition) && isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, `Not ${e.condition}`, 'info');
         }
         this.ctx.hud();
         break;
       case 'death': {
+        this.clearStatuses(e.creatureId);
         if (e.creatureId === 'companion' && state.companion) {
           // At 0 HP the companion disperses: it fades from the board and stays away until the next long rest.
           const rt = state.companion;

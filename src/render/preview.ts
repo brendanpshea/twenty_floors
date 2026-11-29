@@ -6,6 +6,7 @@ import { generateFloorReport } from '../gen/generate';
 import { Draft, autoLights, makeFixture } from './fixtures';
 import { PROP_TYPES } from './props';
 import { createRenderer } from './index';
+import { SPELL_FX } from './spellFx';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -336,6 +337,12 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'aura-buff': aura('buff'),
     'aura-debuff': aura('debuff'),
     'aura-teleport': aura('teleport'),
+    // Runed weapon and armor spells (src/render/spellFx.ts): `spell-<id>` plays one on the target, `armor-<id>` on the hero.
+    ...spellTable(),
+    'mark-held': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['held'] })),
+    'mark-confused': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['confused'] })),
+    'mark-blinded': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['blinded'] })),
+    'mark-none': () => Promise.resolve(renderer.setEntityState(T, { statuses: [] })),
     'impact-0.3': imp(0.3),
     'impact-0.7': imp(0.7),
     'impact-1': imp(1),
@@ -350,6 +357,44 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'mon-attack': anim(T, 'attack'),
   };
 };
+/** One gallery entry per spell in the spell-effect table; area spells get a burst of cells, chains get hops. */
+function spellTable(): Record<string, () => Promise<unknown>> {
+  const T = fxTarget;
+  const out: Record<string, () => Promise<unknown>> = {};
+  const hopCells = (): GridPos[] => {
+    const t = monsters.get(T)!.cell;
+    const found: GridPos[] = [];
+    for (let r = 2; r <= 4 && found.length < 3; r++) {
+      for (let dy = -r; dy <= r && found.length < 3; dy++) {
+        for (let dx = -r; dx <= r && found.length < 3; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || (dx + dy) % 2 !== 0) continue;
+          const c = { x: t.x + dx, y: t.y + dy };
+          const prev = found[found.length - 1] ?? t;
+          if (walkable(c.x, c.y) && Math.max(Math.abs(c.x - prev.x), Math.abs(c.y - prev.y)) >= 2) found.push(c);
+        }
+      }
+    }
+    return found;
+  };
+  const ARMOR = new Set(['blade_ward', 'shield_of_faith', 'protection', 'armor_of_agathys', 'armor_of_agathys_3', 'blur', 'mirror_image', 'aid', 'protection_from_energy', 'greater_invisibility', 'death_ward']);
+  for (const id of Object.keys(SPELL_FX)) {
+    const spec = SPELL_FX[id]!;
+    if (ARMOR.has(id) || id === 'freedom_of_movement') {
+      out[`armor-${id}`] = () => {
+        if (spec.mark) renderer.setEntityState('hero', { statuses: [spec.mark] });
+        return renderer.playEffect({ kind: 'spell', id, from: 'hero', on: 'hero' });
+      };
+      continue;
+    }
+    const area = id === 'fireball' || id === 'ice_storm' || id === 'flame_strike';
+    out[`spell-${id}`] = () => {
+      const t = monsters.get(T)!.cell;
+      const cells = area ? fxCells('burst') : id === 'lightning_bolt' ? fxCells('line').concat([{ x: t.x + Math.sign(t.x - heroCell.x) * 2, y: t.y }]) : undefined;
+      return renderer.playEffect({ kind: 'spell', id, from: 'hero', on: T, ...(cells ? { cells } : {}), ...(id === 'chain_lightning' ? { hops: hopCells() } : {}) });
+    };
+  }
+  return out;
+}
 function setupFx(): void {
   const ids = [...monsters.keys()].filter((k) => k !== 'chest');
   // The target stands 5 cells from the hero in a straight line if possible.

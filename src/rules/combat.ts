@@ -495,10 +495,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   };
   const log = (text: string): void => emit({ type: 'log', text });
   /** A named feature or reaction took effect (structured companion of a log line; see GameEvent 'feature'). */
-  const feature = (c: Creature, id: string, label: string, extra: { targetId?: string; amount?: number } = {}): void => {
+  const feature = (c: Creature, id: string, label: string, extra: { targetId?: string; amount?: number; detail?: string } = {}): void => {
     const e: GameEvent = { type: 'feature', creatureId: c.id, id, label };
     if (extra.targetId !== undefined) e.targetId = extra.targetId;
     if (extra.amount !== undefined) e.amount = extra.amount;
+    if (extra.detail !== undefined) e.detail = extra.detail;
     emit(e);
   };
 
@@ -1520,7 +1521,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (area && runeBlastCatchesAlly(att, cells, area.range === 0)) return;
     runeUsed.add(weapon);
     if (charges) charges.current -= 1;
-    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount: 0, slotLevel: rune.level, crit: false, label: `${spell.name}!`, element: runeElement(rune.spellId) });
+    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount: 0, slotLevel: rune.level, crit: false, label: `${spell.name}!`, element: runeElement(rune.spellId), spellId: rune.spellId, ...(area ? { cells } : {}) });
     log(`${att.name}'s rune casts ${spell.name} on ${tgt.name}.`);
     if (area) resolveArea(att, cast, cells, tgt.pos);
     else resolveOn(att, cast, tgt, true, spell.name);
@@ -3934,7 +3935,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     pool.current -= 1;
     const passives = buffId === 'protection_from_energy' ? [{ type: 'resistance' as const, damageType: pickEnergyType(hero) }] : def.passives;
     applyLive(hero, passives);
-    feature(hero, `buff:${def.id}`, def.name, { targetId: hero.id });
+    const detail = buffId === 'protection_from_energy' ? (passives[0] as { damageType?: string } | undefined)?.damageType : undefined;
+    feature(hero, `buff:${def.id}`, def.name, { targetId: hero.id, ...(detail ? { detail } : {}) });
     log(`Runed armor: ${def.name}`);
   }
 
