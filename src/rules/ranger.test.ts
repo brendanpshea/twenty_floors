@@ -159,7 +159,7 @@ describe('Ranger class data', () => {
     expect(a.equipped).toMatchObject({ armor: 'studded_leather', ranged: 'longbow' });
     expect(a.build.choices['fightingStyle']).toBe('archery');
     const b = ranger(1, 'ranger_blades');
-    expect(b.equipped).toMatchObject({ mainHand: 'scimitar', offHand: 'shortsword' });
+    expect(b.equipped).toMatchObject({ mainHand: 'shortsword', offHand: 'scimitar' });
     expect(b.build.choices['fightingStyle']).toBe('twoWeaponFighting');
     for (const pc of [a, b]) expect(pc.build.skills).toHaveLength(3);
     expect(rangerBuild('a').classId).toBe('ranger');
@@ -223,14 +223,15 @@ describe("Hunter's Mark (Favored Enemy)", () => {
     expect(ofType(lone, 'damage').filter((d) => d.damageType === 'force').map((d) => d.targetId)).toEqual(['f0']);
   });
 
-  it('Two-Weapon Fighting: the mark takes the bonus action first, the off-hand attack comes on later turns', () => {
+  it('Two-Weapon Fighting: the mark takes the bonus action, the Nick off-hand attack (scimitar) is free and still comes', () => {
     const f = fight(always(ranger(1, 'ranger_blades')));
     const off = f.h.actions.find((a) => a.effects?.includes('offhand'));
     expect(off).toBeDefined();
     const main = f.h.actions.find((a) => a.effects?.includes('lightAttack')) as { id: string };
     swing(f, 'f0', [15, 5, 6], main.id);
     expect(f.combat.turn.bonusUsed).toBe(true);
-    expect(f.combat.canUse((off as { id: string }).id).ok).toBe(false);
+    expect(off?.cost).toBe('free');
+    expect(f.combat.canUse((off as { id: string }).id).ok).toBe(true);
     endTurn(f);
     swing(f, 'f0', [15, 5], main.id);
     expect(f.combat.canUse((off as { id: string }).id).ok).toBe(true);

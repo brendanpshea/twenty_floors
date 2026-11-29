@@ -18,9 +18,9 @@ describe('fighting style -> starting kit', () => {
 
   it('the Two Blades kit has two light blades and no shield', () => {
     const kit = FIGHTER.kits.find((k) => k.id === 'd');
-    expect(kit?.equipped).toMatchObject({ mainHand: 'scimitar', offHand: 'shortsword' });
+    expect(kit?.equipped).toMatchObject({ mainHand: 'shortsword', offHand: 'scimitar' });
     const pc = createCharacter(buildFromPreset(stylePreset(FIGHTER, 'champion', 'twoWeaponFighting'), 'soldier'));
-    expect(pc.equipped).toMatchObject({ mainHand: 'scimitar', offHand: 'shortsword' });
+    expect(pc.equipped).toMatchObject({ mainHand: 'shortsword', offHand: 'scimitar' });
     expect(pc.build.choices['fightingStyle']).toBe('twoWeaponFighting');
   });
 

@@ -44,10 +44,12 @@ import {
 import { SHORT_RESTS_PER_LONG_REST, type CompanionStance, type CompanionState } from '../core/types';
 import { getItem } from '../rules/items';
 
-/** Debug: when set to an array, every fight's events are appended to it. */
+/** Debug: when set to an array, the events of every lost fight (every fight with `all`) are appended to it. */
 export let DEBUG_EVENTS: GameEvent[] | undefined;
-export function setDebugEvents(a: GameEvent[] | undefined): void {
+let DEBUG_ALL = false;
+export function setDebugEvents(a: GameEvent[] | undefined, all = false): void {
   DEBUG_EVENTS = a;
+  DEBUG_ALL = all;
 }
 
 export interface FloorOptions {
@@ -211,9 +213,10 @@ function fight(
     if (combat.round > MAX_ROUNDS || rounds++ > 4000) return finish(false, 'timeout');
     events.push(...driver.playTurn(combat, nav));
   }
+  if (DEBUG_EVENTS && DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
   if (combat.winner === 'player') return finish(true);
   let killer = 'unknown';
-  if (DEBUG_EVENTS) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
+  if (DEBUG_EVENTS && !DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i] as GameEvent;
     if (e.type === 'damage' && e.targetId === 'player' && e.sourceId) {

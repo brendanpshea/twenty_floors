@@ -93,7 +93,7 @@ describe('character creation', () => {
     expect(c.inventory.map((s) => s.itemId)).toEqual(expect.arrayContaining(['shortsword', 'shield']));
     expect(c.inventory.map((s) => s.itemId)).not.toContain('scimitar');
     const d = hero({ choices: { fightingStyle: 'twoWeaponFighting', startingKit: 'd' } });
-    expect(d.equipped.offHand).toBe('shortsword');
+    expect(d.equipped).toMatchObject({ mainHand: 'shortsword', offHand: 'scimitar' }); // Vex on the first attack, Nick on the off-hand one
   });
 
   it('applies species traits', () => {

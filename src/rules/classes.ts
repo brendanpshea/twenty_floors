@@ -359,7 +359,7 @@ const KITS: StartingKit[] = [
       { itemId: 'shortsword', quantity: 1 },
       { itemId: 'javelin', quantity: 4 },
     ],
-    equipped: { armor: 'scale_mail', mainHand: 'scimitar', offHand: 'shortsword' },
+    equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar' },
     masteredKinds: ['scimitar', 'shortsword', 'javelin'],
   },
 ];
