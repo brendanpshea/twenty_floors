@@ -1,7 +1,7 @@
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
-import { ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
+import { addTimedEffect, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 
@@ -19,6 +19,9 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
   pc = enterFloor(scheduleGear(pc));
+  // FIT_AC=n (experiment): a flat Armor Class bonus on the harness hero.
+  const fitAc = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_AC'] ?? 0);
+  if (fitAc) pc = addTimedEffect(pc, { id: 'fit_ac', name: 'Fit AC', passives: [{ type: 'acBonus', amount: fitAc }], fightsLeft: 9999 });
   // What the hub's autoShop leaves a hero with: four of the best healing potion on sale at this depth (the starting two on floor 1).
   const potion = depth > 1 && !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_POTIONS'] ? bestPotion(shopStock(depth, pc)) : undefined;
   if (potion) pc = { ...pc, inventory: [...pc.inventory.filter((s) => !s.itemId.startsWith('potion')), { itemId: potion.id, quantity: 4 }] };
