@@ -130,6 +130,11 @@ const SECTIONS: Section[] = [
     text: 'Pick an attack, then an enemy. Higher hit chance is better. Armor Class is how hard it is to hit.',
   },
   {
+    icons: ['melee', 'spell'],
+    title: 'Runed weapons',
+    text: 'A runed weapon casts its spell by itself on a hit, once a turn, free. 6 charges per floor; a long rest gives back 1d6.',
+  },
+  {
     icons: ['heal', 'potion'],
     title: 'Staying alive',
     text: 'Second Wind and potions heal. At 0 HP you get a Last Stand. With a companion, you then fall and roll death saves while it tries to get you up.',

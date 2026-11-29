@@ -981,7 +981,9 @@ export class Hud {
     }
     this.targetTags.hidden = cover === 0 && !tac;
     const push = !friendly ? t.pushInto : undefined;
-    this.pushLine.hidden = !push || push.hazard === 'none';
+    const rune = !friendly ? t.rune : undefined;
+    this.pushLine.hidden = (!push || push.hazard === 'none') && !rune;
+    if (rune && (!push || push.hazard === 'none')) setText(this.pushText, rune);
     if (push && push.hazard !== 'none') {
       const text =
         push.hazard === 'fall'

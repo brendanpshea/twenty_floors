@@ -707,7 +707,7 @@ export class Explore {
       deps.audio.play('rest');
       await this.ctx.guard(deps.renderer.playAnim(site.id, 'cast'), 1500);
       const before = state.player.hp;
-      state.pc = longRest(syncFromCreature(state.pc, state.player));
+      state.pc = longRest(syncFromCreature(state.pc, state.player), state.floorRng.fork(`longrest:${site.id}`));
       state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft = SHORT_RESTS_PER_LONG_REST;
       this.ctx.rebuildPlayer();

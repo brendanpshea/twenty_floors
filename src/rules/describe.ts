@@ -63,6 +63,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'bladeLuck': return 'Once a long rest, reroll a failed save or a missed attack against a boss or elite';
     case 'thrownDamage': return `+${p.dice} ${p.damageType} when thrown${p.versusExtra ? ` (another ${p.versusExtra} against ${(p.versus ?? []).join(', ')})` : ''}`;
     case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
+    case 'runedSpell': return null;
   }
 }
 

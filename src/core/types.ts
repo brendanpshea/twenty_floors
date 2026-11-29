@@ -781,6 +781,8 @@ export type PassiveEffect =
   | { type: 'thrownDamage'; dice: Dice; damageType: DamageType; versus?: CreatureType[]; versusExtra?: Dice }
   /** On a weapon: once a long rest the first hit (against a boss or elite while one stands) forces a save or deals extra damage and Poisons (Dagger of Venom). */
   | { type: 'venom'; dc: number; dice: Dice; damageType: DamageType }
+  /** HOUSE RULE (runed weapons, src/data/runedWeapons.ts): on a weapon, a stored single-target spell that fires by itself on a hit, with the weapon's own `dc` and `attack`. `charges` come back each floor (0 for a cantrip: it never spends any). */
+  | { type: 'runedSpell'; spellId: string; level: number; lists: SpellList[]; dc: number; attack: number; charges: number }
   /** On a weapon: extra dice on a critical hit (Vicious Weapon). */
   | { type: 'weaponCritDamage'; dice: Dice; damageType?: DamageType }
   /** On a weapon: a different critical range (crits on `from` or higher). */
@@ -1504,6 +1506,8 @@ export interface CombatApi {
   validTargets(actionId: string): string[];
   /** Chance (0..1) that this attack hits, or that the target fails the save; null if not applicable. */
   hitChance(actionId: string, targetId: string): number | null;
+  /** A runed weapon's attack on this target: whether its spell would fire, as one short line, and the area it would cover (empty for a single target). Null for any other action. */
+  runePreview?(actionId: string, targetId: string): { text: string; cells: GridPos[] } | null;
   /** Cells covered by an area action if aimed at `point`. */
   areaCells(actionId: string, point: GridPos): GridPos[];
   /**
@@ -1826,6 +1830,8 @@ export interface HudModel {
     tactic?: MonsterTactic;
     /** 0..1 hit chance with the selected action, if one is selected. */
     hitChance?: number;
+    /** A runed weapon's spell on this target: "Fireball will fire" or why it is held. */
+    rune?: string;
   };
   /** Newest last. The HUD shows the tail. */
   log: string[];

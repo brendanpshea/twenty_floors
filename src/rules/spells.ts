@@ -85,6 +85,14 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'conjure_woodland_beings',
   'conjure_animals',
   'conjure_elemental',
+  // Cast by the single-target runed weapons (src/data/runedWeapons.ts); not offered to the hero as spells.
+  'hold_person',
+  'hold_monster',
+  'blindness_deafness',
+  'bestow_curse',
+  'blight',
+  'chain_lightning',
+  'disintegrate',
 ]);
 
 /** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */

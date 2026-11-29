@@ -1,6 +1,6 @@
 import type { CompanionState, PlayerCharacter, RestPreview } from '../core/types';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
-import { finalAbilities } from './character';
+import { finalAbilities, isRunePool } from './character';
 import { getClass } from './classes';
 import { bondHeroLevel, companionLevel, companionMaxHp, companionResources, getCompanion, isDispersed, sanitizeCompanionName } from './companion';
 import { abilityMod, isHiddenResource } from './util';
@@ -90,7 +90,8 @@ export function previewRest(
     if (key !== 'lastStand') usesFrac = Math.max(usesFrac, Math.max(0, pool.max - pool.current) / pool.max);
     if (pool.current >= pool.max) continue;
     if (kind === 'long') {
-      if (key !== 'lastStand') restored.push(`${pool.name} restored`);
+      if (isRunePool(key)) restored.push(`${pool.name}: +1d6 charges`);
+      else if (key !== 'lastStand') restored.push(`${pool.name} restored`);
     } else if (pool.refresh === 'shortRest') {
       restored.push(`${pool.name} restored`);
     } else {

@@ -1,5 +1,6 @@
-import { ATTUNEMENT_LIMIT, type Ability, type CompanionState, type ItemDef, type PassiveEffect, type PlayerCharacter } from '../core/types';
+import { ATTUNEMENT_LIMIT, type Ability, type CompanionState, type ItemDef, type PassiveEffect, type PlayerCharacter, type SpellList } from '../core/types';
 import { parseCollarId } from '../data/magicItems';
+import { BOW_RUNE_SPELLS } from '../data/runedWeapons';
 import { isArcher } from './archer';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
@@ -32,7 +33,17 @@ export const LOOT_FIT = {
   collarUpgrade: 8,
   collarNoBetter: 0.02,
   collarNoCompanion: 0.3,
+  /** Runed weapons (176 of them) would crowd the chest draw: each counts for this share; a rune of another class's spell list for this much of it. */
+  runedShare: 0.08,
+  runedOtherList: 0.1,
+  /** A runed melee weapon for an archer (and a runed bow for a hero who does not shoot) on top of the usual weapon fit. */
+  runedWrongStyle: 0.3,
 };
+
+/** The spell list a hero's class draws runes from: druid for the Ranger, cleric for the Paladin, wizard for the Fighter (either subclass) and anything else. */
+export function runeListOf(pc: PlayerCharacter): SpellList {
+  return pc.build.classId === 'ranger' ? 'druid' : pc.build.classId === 'paladin' ? 'cleric' : 'wizard';
+}
 
 const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
 
@@ -131,6 +142,16 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
     if (enchanted && fits >= f.weaponMastered && cmp?.verdict !== 'unsuitable' && cmp?.verdict !== 'downgrade') w = Math.max(w, f.enchantedFloor);
     // The Oathbow has no +N, so next to a +3 bow it reads as a downgrade; for an archer it is still treasure.
     if (has('swornEnemy') && archer) w = Math.max(w, f.enchantedFloor);
+    // A runed weapon: the base must suit the build (a bow for an archer, a blade otherwise, light blades for two weapons), and the
+    // spell should be on the hero's own class list.
+    const rune = (item.passives ?? []).find((p): p is Extract<PassiveEffect, { type: 'runedSpell' }> => p.type === 'runedSpell');
+    if (rune) {
+      const bow = item.weapon?.melee === false;
+      if (bow && !archer && BOW_RUNE_SPELLS.has(rune.spellId)) fits *= 0.02;
+      else if (bow !== archer) fits *= f.runedWrongStyle;
+      else if (!bow && item.weapon?.properties.includes('light') && pc.equipped.offHand !== undefined && getItem(pc.equipped.offHand)?.kind === 'weapon') fits = Math.max(fits, f.weaponInHand);
+      w *= f.runedShare * (rune.lists.includes(runeListOf(pc)) ? 1 : f.runedOtherList);
+    }
     w *= fits;
   }
 
