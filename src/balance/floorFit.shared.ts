@@ -10,11 +10,14 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // Kit 'h' (experiment): the Defender with a warhammer (Push mastery, 1d8 versatile like the longsword) and its mastery.
   // FIT_CLASS=paladin|ranger|wizard_knight measures another class with the same harness (its kit a).
   const fitClass = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_CLASS'];
+  const fitKit = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_KIT'];
   let pc = createCharacter(
-    fitClass === 'paladin' ? paladinBuild('a') : fitClass === 'ranger' ? rangerBuild('a') : fitClass === 'wizard_knight' ? wizardKnightBuild('a') : heroBuild(kit === 'h' ? 'a' : kit, 'human', kit === 'c' ? undefined : 'defense'),
+    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a') : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a') : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a') : fitKit ? heroBuild(fitKit, 'human', fitKit === 'c' ? undefined : 'defense') : heroBuild(kit === 'h' ? 'a' : kit, 'human', kit === 'c' ? undefined : 'defense'),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
+  // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
+  if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
   pc = enterFloor(scheduleGear(pc));
   // What the hub's autoShop leaves a hero with: four of the best healing potion on sale at this depth (the starting two on floor 1).
   const potion = depth > 1 && !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_POTIONS'] ? bestPotion(shopStock(depth, pc)) : undefined;
