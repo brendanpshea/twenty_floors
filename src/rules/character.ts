@@ -42,7 +42,8 @@ import {
 } from './spells';
 import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
-import { runePoolKey } from '../data/runedWeapons';
+import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
+import { runeArmorPoolKey } from '../data/runedArmor';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
@@ -1130,13 +1131,21 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     });
   }
 
-  // Runed weapons: one pool of charges per weapon in hand; full on entering a floor, 1d6 back on a long rest (see longRest).
+  // Runed weapons: one pool of charges per weapon in hand; full on entering a floor, 1d4 back on a long rest (see longRest).
   for (const a of actions) {
     const r = a.effects?.find((e) => e.startsWith('rune:'))?.split(':');
     const pool = r?.[5];
     if (!r || !pool || pool === '-' || resources[pool]) continue;
     const old = pc.resources[pool];
     resources[pool] = { name: `Rune: ${getSpell(r[1] as string)?.name ?? r[1]}`, current: old ? Math.min(old.current, Number(r[6])) : Number(r[6]), max: Number(r[6]), refresh: 'floor' };
+  }
+  // Runed armor: one pool of charges (4 a floor, 1d4 back on a long rest) and a marker the combat engine reads as the fight starts.
+  for (const { itemId, passive: p } of activePassives(pc)) {
+    if (p.type !== 'runedArmor') continue;
+    const pool = runeArmorPoolKey(itemId);
+    const old = pc.resources[pool];
+    resources[pool] = { name: `Runed armor: ${getSpell(p.spellId)?.name ?? p.spellId}`, current: old ? Math.min(old.current, p.charges) : p.charges, max: p.charges, refresh: 'floor' };
+    resources[PASSIVE_FLAGS.armorRune] = { name: `${p.buff}:${pool}:${p.level}`, current: 1, max: 0, refresh: 'longRest' };
   }
   grantItemSpells(pc, abilities, actions, resources);
   applyPassiveFlags(pc, resources);
@@ -1496,8 +1505,8 @@ export function longRest(pc: PlayerCharacter, rng?: Rng): PlayerCharacter {
   next.hp = next.maxHp;
   next.hitDiceLeft = next.level;
   for (const [key, pool] of Object.entries(next.resources)) {
-    // HOUSE RULE: a runed weapon's charges come back with each floor; a long rest gives 1d6 of them (3 without a roll), never past the maximum.
-    if (isRunePool(key)) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, 6) : 3));
+    // HOUSE RULE: a runed weapon's charges come back with each floor; a long rest gives 1d4 of them (3 without a roll), never past the maximum.
+    if (isRunePool(key)) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, RUNE_REST_DIE) : 3));
     else if (key !== 'lastStand') pool.current = pool.max;
   }
   return withRally(next);

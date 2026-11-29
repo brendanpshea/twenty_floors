@@ -812,7 +812,11 @@ export type PassiveEffect =
   /** Armor Class cannot be lower than this (Barkskin: 17). */
   | { type: 'minimumAc'; ac: number }
   /** A creature that hits the bearer with a melee attack takes this damage (Fire Shield). */
-  | { type: 'retaliate'; dice: Dice; damageType: DamageType }
+  | { type: 'retaliate'; dice: Dice; damageType: DamageType; /** Feature label (default Fire Shield). */ name?: string }
+  /** Blade Ward: attack rolls against the bearer subtract this die. */
+  | { type: 'attackRollPenalty'; dice: Dice }
+  /** HOUSE RULE (runed armor, src/data/runedArmor.ts): on armor, a stored defensive spell (a BUFFS id) that switches on by itself at the start of each fight. `charges` come back each floor. */
+  | { type: 'runedArmor'; spellId: string; level: number; buff: string; charges: number }
   /** The Bless spell: 1d4 added to every attack roll and saving throw. */
   | { type: 'bless' }
   /** Temporary hit points gained once, when the effect starts (a potion of False Life or Heroism). */

@@ -85,6 +85,10 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'conjure_woodland_beings',
   'conjure_animals',
   'conjure_elemental',
+  // Switched on by runed armor (src/data/runedArmor.ts) through the buff registry; hidden from creation.
+  'blade_ward',
+  'armor_of_agathys',
+  'freedom_of_movement',
   // Cast by the single-target runed weapons (src/data/runedWeapons.ts); not offered to the hero as spells.
   'hold_person',
   'hold_monster',
@@ -107,7 +111,7 @@ export const OUT_OF_COMBAT_ONLY_SPELLS: ReadonlySet<string> = new Set(['prayer_o
  * hero, every starting kit wears armor and the game has no way to take it off,
  * so offering it would be a trap. The engine support (computeAc, castOutOfCombat) is tested.
  */
-export const HIDDEN_FROM_CREATION: ReadonlySet<string> = new Set(['mage_armor']);
+export const HIDDEN_FROM_CREATION: ReadonlySet<string> = new Set(['mage_armor', 'blade_ward', 'armor_of_agathys']);
 
 export function getSpell(id: string): SpellDef | undefined {
   return SPELLS.find((s) => s.id === id);

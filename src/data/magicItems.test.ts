@@ -87,6 +87,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   potion_of_growth: 1,
   bane_weapon: 72,
   runed_weapon: 450,
+  runed_armor: 174,
   gloves_of_dexterity: 3,
   bracers_of_archery: 1,
   oathbow: 1,
@@ -272,6 +273,13 @@ function checkPassive(id: string, p: PassiveEffect): void {
     case 'venom':
       expect(p.dice, id).toMatch(DICE_RE);
       expect(DAMAGE_TYPES, id).toContain(p.damageType);
+      break;
+    case 'attackRollPenalty':
+      expect(p.dice, id).toMatch(DICE_RE);
+      break;
+    case 'runedArmor':
+      expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
+      expect(p.charges, id).toBe(4);
       break;
     case 'runedSpell':
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
@@ -500,7 +508,7 @@ describe('timed consumables', () => {
 describe('ORIGINAL items', () => {
   it('are flagged, separate from the SRD, and follow the Dragon Slayer formula', () => {
     const potions = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind === 'consumable');
-    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable' && !byId.get(id)?.companionOnly && !id.startsWith('gloves_of_dexterity_') && !id.startsWith('runed_'));
+    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable' && !byId.get(id)?.companionOnly && !id.startsWith('gloves_of_dexterity_') && !id.startsWith('runed_') && !id.startsWith('runedarmor_'));
     expect(banes.length).toBe(BANE_TYPES.length * 6);
     // The Gloves of the Cat, Lynx and Panther are original too.
     for (const score of [19, 21, 23]) expect(ORIGINAL_ITEM_IDS.has(`gloves_of_dexterity_${score}`)).toBe(true);

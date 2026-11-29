@@ -6,8 +6,8 @@ import { SPELLS } from './spells';
  * itself when it hits (no action, no concentration, no policy chip). HOUSE numbers: the weapon is +1 (uncommon, rare) or +2 (very
  * rare) and needs attunement; the spell uses the WEAPON's save DC and spell attack bonus, not the hero's.
  *
- * - Cantrip runes (uncommon): the first hit of each turn, a charge like any other rune, the cantrip's BASE dice (HOUSE RULE: no scaling with level).
- * - Spell runes: the first hit of each turn with that weapon, 1 charge of 6, which come back when a new floor begins.
+ * - Cantrip runes (uncommon): the first hit of each fight, a charge like any other rune, the cantrip's BASE dice (HOUSE RULE: no scaling with level).
+ * - Spell runes: the first hit of each fight with that weapon, 1 charge of 4, which come back when a new floor begins (a long rest gives 1d4).
  * - Control runes (see CONTROL_RUNES) only fire at a valid target that is not already under the effect, and only while the weapon's
  *   previous control effect has ended. They never use the hero's concentration (HOUSE RULE).
  */
@@ -15,8 +15,10 @@ import { SPELLS } from './spells';
 export const RUNE_BASES = ['longsword', 'greatsword', 'shortsword', 'scimitar', 'rapier', 'battleaxe', 'greataxe', 'longbow'] as const;
 
 /** Charges per floor: single-target runes and (its own tunable, so it can be lowered later) the area runes of bows. */
-export const RUNE_CHARGES = 6;
-export const RUNE_AREA_CHARGES = 6;
+export const RUNE_CHARGES = 4;
+export const RUNE_AREA_CHARGES = 4;
+/** Size of the die a long rest rolls for runed charges (weapons and armor): 1d4 back, never past the maximum. The average, 3, is used without a roll. */
+export const RUNE_REST_DIE = 4;
 
 /** Bases a bow-only rune (area spells centred on the target, Disintegrate) comes on. */
 export const RUNE_BOW_BASES = ['longbow', 'shortbow'] as const;

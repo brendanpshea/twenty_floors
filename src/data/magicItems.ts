@@ -2,6 +2,7 @@ import type { CreatureType, DamageType, ItemDef, ItemRarity, PassiveEffect, Worn
 import { BUFFS, type BuffDef } from './buffs';
 import { ARMOR, SHIELDS, WEAPONS } from './items';
 import { SPELLS } from './spells';
+import { RUNE_ARMOR_BASES, RUNE_ARMOR_CHARGES, RUNE_ARMOR_SPELLS, runeArmorBonuses, runeArmorRarity, runedArmorId } from './runedArmor';
 import { BOW_RUNE_SPELLS, RUNE_AREA_CHARGES, RUNE_CHARGES, RUNE_SPELLS, RUNE_TIERS, runeBases, runeBonuses, runeItemRarity, runeSpellLists, runedId } from './runedWeapons';
 
 /*
@@ -61,6 +62,7 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   staff_of_fire: 0.75,
   staff_of_frost: 0.75,
   runed_weapon: 0.75, // charged, one spell
+  runed_armor: 0.75, // charged, one spell
   mace_of_disruption: 0.75, // destroy-on-low-HP rider dropped
   sword_of_wounding: 0.75, // no-healing rider dropped
   luck_blade: 0.75, // Wish charges dropped
@@ -1091,10 +1093,10 @@ function runedWeapons(): ItemDef[] {
     const area = BOW_RUNE_SPELLS.has(r.spellId) && spell.targeting.kind === 'point';
     const charges = area ? RUNE_AREA_CHARGES : RUNE_CHARGES;
     const description = area
-      ? `On a hit, casts ${what} on the target${how ? ` (${how})` : ''}. Holds fire if you or your ally would be hit. ${charges} charges per floor.`
+      ? `Once per fight, on a hit, casts ${what} on the target${how ? ` (${how})` : ''}. Holds fire if you or your ally would be hit. ${charges} charges per floor.`
       : cantrip
-      ? `On a hit, casts ${what}${how ? ` (${how})` : ''}. Base damage. ${charges} charges per floor.`
-      : `On a hit, casts ${what}${how ? ` (${how})` : ''}. ${charges} charges per floor.`;
+      ? `Once per fight, on a hit, casts ${what}${how ? ` (${how})` : ''}. Base damage. ${charges} charges per floor.`
+      : `Once per fight, on a hit, casts ${what}${how ? ` (${how})` : ''}. ${charges} charges per floor.`;
     for (const bonus of runeBonuses(r)) {
       for (const b of runeBases(r)) {
         out.push(
@@ -1111,6 +1113,38 @@ function runedWeapons(): ItemDef[] {
             description,
           }),
         );
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * ORIGINAL (not in the SRD): "Runed <Armor> of <Spell>" (src/data/runedArmor.ts). The armor's +N is `magicBonus`; the passive `runedArmor`
+ * holds the spell that switches on at the start of each fight. Light armor takes every spell, heavy armor only +1 with an uncommon one.
+ */
+function runedArmors(): ItemDef[] {
+  const out: ItemDef[] = [];
+  for (const r of RUNE_ARMOR_SPELLS) {
+    const spell = SPELLS.find((x) => x.id === r.spellId);
+    if (!spell) throw new Error(`unknown rune spell ${r.spellId}`);
+    const what = `${spell.name}${r.level > spell.level ? ` at level ${r.level}` : ''}`;
+    for (const { id, weight } of RUNE_ARMOR_BASES) {
+      const base = findBase(ARMOR, id);
+      for (const bonus of runeArmorBonuses(r, weight)) {
+        const item = armorOf(base, {
+          id: runedArmorId(id, r, bonus),
+          name: `+${bonus} Runed ${base.name} of ${spell.name}${r.level > spell.level ? ` (level ${r.level})` : ''}`,
+          family: 'runed_armor',
+          rarity: runeArmorRarity(r, bonus),
+          attunement: true,
+          // The +N is an `acBonus` passive, not `magicBonus`, so the item stays a wonder of its rarity in chests (as the runed weapons' weaponBonus does).
+          passives: [{ type: 'acBonus', amount: bonus }, { type: 'runedArmor', spellId: r.spellId, level: r.level, buff: r.buff, charges: RUNE_ARMOR_CHARGES }],
+          description: `Each fight, casts ${what} on you. ${RUNE_ARMOR_CHARGES} charges per floor.`,
+        });
+        // Priced by rarity alone (a plate base would put a +1 piece above a +2 one).
+        item.cost = priceOf('runed_armor', item.rarity as ItemRarity);
+        out.push(item);
       }
     }
   }
@@ -1808,6 +1842,7 @@ function build(): MagicFamily[] {
   families.push(fam('bane_weapon', null, baneWeapons()));
   // ORIGINAL (not in the SRD): weapons that cast a stored spell on a hit.
   families.push(fam('runed_weapon', null, runedWeapons()));
+  families.push(fam('runed_armor', null, runedArmors()));
 
   return families;
 }

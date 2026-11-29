@@ -104,7 +104,7 @@ describe('Confusion', () => {
     const ev = swing(f, 'f0');
     expect(smites(ev).map((x) => x.label)).toEqual(['Confusion!']);
     expect(f.foes[0]!.conditions.some((c) => c.condition === 'confused')).toBe(true);
-    expect(poolOf(f, 'runed_longsword_confusion')).toBe(5);
+    expect(poolOf(f, 'runed_longsword_confusion')).toBe(3);
   });
 });
 
@@ -135,22 +135,22 @@ describe('runed weapon items', () => {
     expect([...lists('legendary')]).toContain('wizard');
     const hold = getItem(HOLD)!;
     expect(hold.name).toBe('+1 Runed Longsword of Hold Person');
-    expect(hold.description).toBe('On a hit, casts Hold Person (DC 15). 6 charges per floor.');
-    expect(getItem('runed_longsword_fire_bolt')!.description).toContain('6 charges per floor');
+    expect(hold.description).toBe('Once per fight, on a hit, casts Hold Person (DC 15). 4 charges per floor.');
+    expect(getItem('runed_longsword_fire_bolt')!.description).toContain('4 charges per floor');
     expect(getItem('runed_longsword_inflict_wounds_l4')!.rarity).toBe('veryRare');
   });
 });
 
 describe('runed weapon in a fight', () => {
-  it('fires on a hit with the weapon DC, costs no action or charge but one of six, and gives the hero no chip', () => {
+  it('fires on a hit with the weapon DC, costs no action or charge but one of four, and gives the hero no chip', () => {
     const f = fight(armed(fighter(), HOLD), [humanoid]);
     expect(f.h.riders).toBeUndefined();
-    expect(f.h.resources[runePoolKey(HOLD, false)]).toMatchObject({ current: 6, max: 6, refresh: 'floor' });
+    expect(f.h.resources[runePoolKey(HOLD, false)]).toMatchObject({ current: 4, max: 4, refresh: 'floor' });
     const ev = swing(f, 'f0');
     expect(smites(ev).map((s) => s.label)).toEqual(['Hold Person!']);
     const save = ev.find((e) => e.type === 'saveRoll') as { dc: number } | undefined;
     expect(save?.dc).toBe(15);
-    expect(poolOf(f, HOLD)).toBe(5);
+    expect(poolOf(f, HOLD)).toBe(3);
     expect(f.foes[0]!.conditions.some((c) => c.condition === 'paralyzed')).toBe(true);
     expect(f.combat.turn.bonusUsed).toBe(false);
     expect(f.h.resources['_concentration']).toBeUndefined();
@@ -159,7 +159,7 @@ describe('runed weapon in a fight', () => {
   it('never fires at an invalid target and wastes no charge', () => {
     const f = fight(armed(fighter(), HOLD), [beast]);
     expect(smites(swing(f, 'f0'))).toHaveLength(0);
-    expect(poolOf(f, HOLD)).toBe(6);
+    expect(poolOf(f, HOLD)).toBe(4);
   });
 
   it('does not hold again while its first hold runs, and a hold does not end on damage', () => {
@@ -167,41 +167,42 @@ describe('runed weapon in a fight', () => {
     swing(f, 'f0');
     endTurn(f);
     expect(smites(swing(f, 'f1'))).toHaveLength(0);
-    expect(poolOf(f, HOLD)).toBe(5);
+    expect(poolOf(f, HOLD)).toBe(3);
   });
 
-  it('fires once per turn per weapon', () => {
+  it('fires once per fight per weapon, not once per turn', () => {
     const id = 'runed_longsword_chromatic_orb';
     const f = fight(armed(fighter(), id), [humanoid], (h) => (h.resources['_attacks'] = { name: 'Attacks', current: 2, max: 0, refresh: 'longRest' }));
     swing(f, 'f0');
     swing(f, 'f0');
     expect(f.events.filter((e) => e.type === 'smite')).toHaveLength(1);
-    expect(poolOf(f, id)).toBe(5);
+    expect(poolOf(f, id)).toBe(3);
     endTurn(f);
     swing(f, 'f0');
-    expect(poolOf(f, id)).toBe(4);
+    expect(f.events.filter((e) => e.type === 'smite')).toHaveLength(1);
+    expect(poolOf(f, id)).toBe(3);
   });
 
-  it('a cantrip rune spends a charge like any other and fires on the first hit each turn', () => {
+  it('a cantrip rune spends a charge like any other and fires on the first hit of the fight only', () => {
     const id = 'runed_longsword_fire_bolt';
     const f = fight(armed(fighter(), id), [beast]);
-    expect(poolOf(f, id)).toBe(6);
-    expect(smites(swing(f, 'f0')).map((s) => s.label)).toEqual(['Fire Bolt!']);
-    expect(poolOf(f, id)).toBe(5);
-    endTurn(f);
-    expect(smites(swing(f, 'f0'))).toHaveLength(1);
     expect(poolOf(f, id)).toBe(4);
+    expect(smites(swing(f, 'f0')).map((s) => s.label)).toEqual(['Fire Bolt!']);
+    expect(poolOf(f, id)).toBe(3);
+    endTurn(f);
+    expect(smites(swing(f, 'f0'))).toHaveLength(0);
+    expect(poolOf(f, id)).toBe(3);
   });
 
   it('two runed weapons each have their own charges and both fire, the off-hand attack costing the bonus action only', () => {
     const f = fight(armed(fighter(), 'runed_scimitar_chromatic_orb', 'runed_shortsword_ray_of_sickness'), [beast]);
-    expect(poolOf(f, 'runed_scimitar_chromatic_orb')).toBe(6);
-    expect(poolOf(f, 'runed_shortsword_ray_of_sickness', true)).toBe(6);
+    expect(poolOf(f, 'runed_scimitar_chromatic_orb')).toBe(4);
+    expect(poolOf(f, 'runed_shortsword_ray_of_sickness', true)).toBe(4);
     swing(f, 'f0');
     swing(f, 'f0', 'offhand_');
     expect(f.events.filter((e) => e.type === 'smite')).toHaveLength(2);
-    expect(poolOf(f, 'runed_scimitar_chromatic_orb')).toBe(5);
-    expect(poolOf(f, 'runed_shortsword_ray_of_sickness', true)).toBe(5);
+    expect(poolOf(f, 'runed_scimitar_chromatic_orb')).toBe(3);
+    expect(poolOf(f, 'runed_shortsword_ray_of_sickness', true)).toBe(3);
   });
 
   it('every spell fires at one target', () => {
@@ -272,7 +273,7 @@ describe('runed bows', () => {
     expect(k.foes[2]!.hp).toBe(400);
     expect(k.ally!.hp).toBe(400);
     expect(k.h.hp).toBe(300);
-    expect(k.h.resources[runePoolKey('runed_longbow_fireball', false)]).toMatchObject({ current: 5, max: 6 });
+    expect(k.h.resources[runePoolKey('runed_longbow_fireball', false)]).toMatchObject({ current: 3, max: 4 });
   });
 
   it('holds fire when the hero or an ally would be caught, and spends no charge', () => {
@@ -282,12 +283,12 @@ describe('runed bows', () => {
     withAlly.shoot();
     expect(withAlly.foes[0]!.hp).toBeGreaterThan(350);
     expect(withAlly.ally!.hp).toBe(400);
-    expect(withAlly.h.resources[pool]!.current).toBe(6);
+    expect(withAlly.h.resources[pool]!.current).toBe(4);
     const near = skirmish('fireball', [[6, 4]]);
     near.shoot();
     expect(near.foes[0]!.hp).toBeGreaterThan(350);
     expect(near.h.hp).toBe(300);
-    expect(near.h.resources[pool]!.current).toBe(6);
+    expect(near.h.resources[pool]!.current).toBe(4);
   });
 
   it('an area spell cast by the engine does hurt an ally and the hero inside it', () => {
@@ -344,7 +345,7 @@ describe('runed bows', () => {
     k.shoot();
     expect(k.foes[0]!.hp).toBeGreaterThan(350);
     expect(k.ally!.hp).toBe(400);
-    expect(k.h.resources[runePoolKey('runed_longbow_lightning_bolt', false)]!.current).toBe(6);
+    expect(k.h.resources[runePoolKey('runed_longbow_lightning_bolt', false)]!.current).toBe(4);
   });
 
   it('only bow users are shown the area bows', () => {
@@ -356,21 +357,21 @@ describe('runed bows', () => {
 });
 
 describe('runed weapon charges', () => {
-  it('survive the fight, refill on a new floor, and a long rest gives 1d6 (capped), a short rest none', () => {
+  it('survive the fight, refill on a new floor, and a long rest gives 1d4 (capped), a short rest none', () => {
     const f = fight(armed(fighter(), 'runed_longsword_chromatic_orb'), [beast]);
     swing(f, 'f0');
     const key = runePoolKey('runed_longsword_chromatic_orb', false);
     const after = syncFromCreature(f.h.id === 'player' ? armed(fighter(), 'runed_longsword_chromatic_orb') : fighter(), f.h);
-    expect(after.resources[key]!.current).toBe(5);
+    expect(after.resources[key]!.current).toBe(3);
     const spent = { ...after, resources: { ...after.resources, [key]: { ...after.resources[key]!, current: 1 } } };
     for (const seed of [1, 2, 3, 4, 5]) {
-      const roll = new Rng(seed).int(1, 6);
-      expect(longRest(spent, new Rng(seed)).resources[key]!.current).toBe(Math.min(6, 1 + roll));
+      const roll = new Rng(seed).int(1, 4);
+      expect(longRest(spent, new Rng(seed)).resources[key]!.current).toBe(Math.min(4, 1 + roll));
     }
-    expect(longRest({ ...spent, resources: { ...spent.resources, [key]: { ...spent.resources[key]!, current: 5 } } }, new Rng(3)).resources[key]!.current).toBe(6);
+    expect(longRest({ ...spent, resources: { ...spent.resources, [key]: { ...spent.resources[key]!, current: 3 } } }, new Rng(3)).resources[key]!.current).toBe(4);
     expect(takeShortRest(spent, new Rng(3)).pc.resources[key]!.current).toBe(1);
-    expect(enterFloor(spent).resources[key]!.current).toBe(6);
-    expect(previewRest(spent, null, 'long', { shortRestsLeft: 3 }).gains.some((g) => g.includes('+1d6 charges'))).toBe(true);
+    expect(enterFloor(spent).resources[key]!.current).toBe(4);
+    expect(previewRest(spent, null, 'long', { shortRestsLeft: 3 }).gains.some((g) => g.includes('+1d4 charges'))).toBe(true);
   });
 });
 
