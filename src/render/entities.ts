@@ -61,6 +61,9 @@ interface OneShot {
   waitT: number;
 }
 
+/** How much brighter a living enemy is drawn (its material colour times this; see setFlashOpacity). */
+const ENEMY_LIFT = 1.45;
+
 export class Entity {
   readonly root = new Group();
   readonly body = new Group();
@@ -128,6 +131,8 @@ export class Entity {
   hp = 1;
   ring: Mesh | null = null;
   targetRing: Mesh | null = null;
+  /** A faint red ring at an enemy's feet, so a dark creature in a dark room can still be found (hidden once it dies). */
+  footRing: Mesh | null = null;
   bar: Group | null = null;
   barFill: Sprite | null = null;
   baseAction: AnimationAction | null = null;
@@ -210,6 +215,8 @@ export class EntityManager {
   private markGlyphMat = new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false, fog: false });
   private selMat = new MeshBasicMaterial({ color: 0x9fe0ff, transparent: true, opacity: 0.95, depthWrite: false });
   private tgtMat = new MeshBasicMaterial({ color: 0xff5a3a, transparent: true, opacity: 0.9, depthWrite: false });
+  private footGeo = new RingGeometry(0.8, 0.9, 32);
+  private footMat = new MeshBasicMaterial({ color: 0xe0503c, transparent: true, opacity: 0.5, depthWrite: false, fog: false });
   private barBgMat = new SpriteMaterial({ color: 0x120c0c, transparent: true, opacity: 0.85, depthTest: false, fog: false });
   private barMats = [0xe24a3a, 0xe2b83a, 0x5ad05a].map(
     (c) => new SpriteMaterial({ color: c, transparent: true, depthTest: false, fog: false }),
@@ -254,6 +261,14 @@ export class EntityManager {
     const fig = createStandIn(visual.model, visual.tint, opts.faction, this.host.theme());
     const e = new Entity(id, opts.faction, opts.size, visual, pos, fig, this.proxyGeo, this.proxyMat);
     this.setCastShadow(e);
+    if (opts.faction === 'enemy') {
+      e.footRing = new Mesh(this.footGeo, this.footMat);
+      e.footRing.rotation.x = -Math.PI / 2;
+      e.footRing.position.y = 0.09;
+      e.footRing.renderOrder = 2;
+      e.footRing.scale.setScalar(this.ringScale(e));
+      e.root.add(e.footRing);
+    }
     this.entities.set(id, e);
     this.host.group.add(e.root);
     this.snapToCell(e);
@@ -612,10 +627,13 @@ export class EntityManager {
         e.root.add(e.targetRing);
       }
       if (e.targetRing) e.targetRing.visible = st.targetable;
+      if (e.footRing) e.footRing.visible = !st.targetable && !e.dead;
     }
     if (st.hpFraction !== undefined) this.setHp(e, st.hpFraction);
     if (st.dead !== undefined && st.dead !== e.dead) {
       e.dead = st.dead;
+      if (e.footRing) e.footRing.visible = !st.dead && !e.targetable;
+      this.setFlashOpacity(e, true);
       if (st.dead && e.figure.kind === 'chest') e.chestWantOpen = true;
       if (st.dead) {
         if (!e.oneShot || e.oneShot.anim !== 'death') {
@@ -1337,12 +1355,14 @@ export class EntityManager {
     }
     if (force || Math.abs(shade - e.lastShade) > 0.005) {
       e.lastShade = shade;
+      // A living enemy is drawn a little brighter in its own colours, so a dark creature in a dark theme does not sink into the floor.
+      const lit = shade * (e.faction === 'enemy' && !e.dead ? ENEMY_LIFT : 1);
       for (const m of e.figure.materials) {
         const c = (m as MeshLambertMaterial).color;
         if (!c) continue;
         const ud = m.userData as { baseColor?: { r: number; g: number; b: number } };
         if (!ud.baseColor) ud.baseColor = { r: c.r, g: c.g, b: c.b };
-        c.setRGB(ud.baseColor.r * shade, ud.baseColor.g * shade, ud.baseColor.b * shade);
+        c.setRGB(ud.baseColor.r * lit, ud.baseColor.g * lit, ud.baseColor.b * lit);
       }
     }
     if (force || Math.abs(opacity - e.lastOpacity) > 0.005) {

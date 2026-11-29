@@ -791,3 +791,9 @@ Every spell a runed weapon or runed armor casts has its own look, from one data 
 - **Armor.** `buff:<id>` features play the armor spell flash on the wearer; Agathys answers a melee hit with a cold burst (`armor_of_agathys_hit`), Death Ward with a column of light (`death_ward_save`).
 - **Lasting markers.** `setEntityState(id, { statuses })` (src/render/statusMarks.ts, drawn on the entity root, shared geometry): held (shackle rings, from the `paralyzed` condition), blinded (dark veil), confused (coloured motes), Shield of Faith (gold ring), Agathys (icy wireframe shell), wards, and Blur (pulsing see-through figure) and Greater Invisibility (a third solid). The playback keeps them per creature and clears all of them at `combatEnd`. Bestow Curse and Command have a cast effect only (the engine has no condition event for them).
 - **Preview.** `dev/render-preview.html?fx=spell-fireball`, `armor-blur`, `mark-held` ... (every table entry is in the gallery; `&at=0.4` steps the effect clock to a frame).
+
+## Enemy visibility (29 November 2026)
+
+Living enemies get a faint red ring at their feet (hidden while the red target ring shows, and once dead) and are drawn
+45% brighter in their own colours (`ENEMY_LIFT` in `src/render/entities.ts`), so dark creatures in dark themes (rats in
+the warrens, black spiders in the fungal caves) no longer vanish into the floor.
