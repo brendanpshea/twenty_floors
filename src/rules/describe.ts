@@ -55,6 +55,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'bowDamage': return `${signedN(p.amount)} damage with longbows and shortbows`;
     case 'swornEnemy': return `Your first target is your sworn enemy: advantage, ignores cover and range, +${p.dice}; other weapons have disadvantage while it lives`;
     case 'bonusAttack': return 'One attack with it as a bonus action each turn';
+    case 'runedSpell': return null;
   }
 }
 

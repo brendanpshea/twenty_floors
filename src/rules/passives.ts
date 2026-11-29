@@ -53,7 +53,7 @@ export function wornIds(pc: PlayerCharacter): string[] {
   return Object.values(pc.worn ?? {}).filter((id): id is string => typeof id === 'string');
 }
 
-const WEAPON_ONLY: PassiveEffect['type'][] = ['weaponDamage', 'weaponCritDamage', 'critRange', 'weaponBonus', 'swornEnemy', 'bonusAttack'];
+const WEAPON_ONLY: PassiveEffect['type'][] = ['weaponDamage', 'weaponCritDamage', 'critRange', 'weaponBonus', 'swornEnemy', 'bonusAttack', 'runedSpell'];
 
 /** Every passive of the worn and equipped items that is working now. */
 export function activePassives(pc: PlayerCharacter): ActivePassive[] {

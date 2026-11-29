@@ -1,6 +1,8 @@
 import type { CreatureType, DamageType, ItemDef, ItemRarity, PassiveEffect, WornSlot } from '../core/types';
 import { BUFFS, type BuffDef } from './buffs';
 import { ARMOR, SHIELDS, WEAPONS } from './items';
+import { SPELLS } from './spells';
+import { BOW_RUNE_SPELLS, RUNE_AREA_CHARGES, RUNE_CHARGES, RUNE_SPELLS, RUNE_TIERS, runeBases, runeSpellLists, runedId } from './runedWeapons';
 
 /*
  * Magic items built by formula from the fixed PassiveEffect vocabulary.
@@ -58,6 +60,7 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   staff_of_healing: 0.75,
   staff_of_fire: 0.75,
   staff_of_frost: 0.75,
+  runed_weapon: 0.75, // charged, one spell
   mace_of_disruption: 0.75, // destroy-on-low-HP rider dropped
   sword_of_wounding: 0.75, // no-healing rider dropped
   giant_slayer: 0.75, // Prone rider dropped
@@ -862,6 +865,47 @@ function baneWeapons(): ItemDef[] {
   );
 }
 
+
+/**
+ * ORIGINAL (not in the SRD): "Runed <Weapon> of <Spell>", every base in RUNE_BASES with every spell in RUNE_SPELLS (src/data/runedWeapons.ts).
+ * A weapon passive `runedSpell` (a weapon-only passive, so the +1/+2 is `weaponBonus` and the item stays a wonder of its rarity in chests).
+ */
+function runedWeapons(): ItemDef[] {
+  const out: ItemDef[] = [];
+  for (const r of RUNE_SPELLS) {
+    const spell = SPELLS.find((x) => x.id === r.spellId);
+    if (!spell) throw new Error(`unknown rune spell ${r.spellId}`);
+    const tier = RUNE_TIERS[r.rarity];
+    const cantrip = r.level === 0;
+    const how = spell.resolution === 'attack' ? `+${tier.attack} to hit` : spell.resolution === 'save' ? `DC ${tier.dc}` : '';
+    const what = `${spell.name}${r.level > spell.level ? ` at level ${r.level}` : ''}`;
+    const area = BOW_RUNE_SPELLS.has(r.spellId) && spell.targeting.kind === 'point';
+    const charges = area ? RUNE_AREA_CHARGES : RUNE_CHARGES;
+    const description = area
+      ? `On a hit, casts ${what} on the target${how ? ` (${how})` : ''}. Holds fire if you or your ally would be hit. ${charges} charges per floor.`
+      : cantrip
+      ? `First hit each turn casts ${what}${how ? ` (${how})` : ''}. No charges. Base damage.`
+      : `On a hit, casts ${what}${how ? ` (${how})` : ''}. ${charges} charges per floor.`;
+    for (const b of runeBases(r)) {
+      out.push(
+        weaponOf(findBase(WEAPONS, b), {
+          id: runedId(b, r),
+          name: `Runed ${findBase(WEAPONS, b).name} of ${spell.name}${r.level > spell.level ? ` (level ${r.level})` : ''}`,
+          family: 'runed_weapon',
+          rarity: r.rarity,
+          attunement: true,
+          passives: [
+            { type: 'weaponBonus', amount: tier.bonus },
+            { type: 'runedSpell', spellId: r.spellId, level: r.level, lists: runeSpellLists(r.spellId), dc: tier.dc, attack: tier.attack, charges: cantrip ? 0 : charges },
+          ],
+          description,
+        }),
+      );
+    }
+  }
+  return out;
+}
+
 /*
  * Charges (wands, staffs). The SRD regains a dice roll of charges at dawn; here
  * `charges` is the average of that roll, rounded half up, as the uses per long
@@ -1539,6 +1583,8 @@ function build(): MagicFamily[] {
 
   // ORIGINAL (not in the SRD): weapons of slaying for other creature types.
   families.push(fam('bane_weapon', null, baneWeapons()));
+  // ORIGINAL (not in the SRD): weapons that cast a stored spell on a hit.
+  families.push(fam('runed_weapon', null, runedWeapons()));
 
   return families;
 }

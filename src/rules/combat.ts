@@ -43,10 +43,12 @@ import {
 } from './conditions';
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
-import { chromaticOrbType, fxVal, isSpellAction, upcastAction } from './spells';
+import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
 import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
+import { parseRuneFx, runeAction, runeElement } from './runed';
+import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
@@ -352,6 +354,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const coverUntil = new Map<string, Creature[]>();
   const nimbus = new Map<string, number>();
   const commanded = new Set<string>();
+  /** Bestow Curse (from a runed weapon): the cursed creature -> its caster and the last round it lasts. */
+  const cursed = new Map<string, { by: string; until: number }>();
+  /** Runed weapons: the turn each last fired (by creature and weapon), and the control effect a weapon still has running (by creature and weapon). */
+  const runeUsed = new Map<string, string>();
+  const runeControl = new Map<string, { targetId: string; kind: string }>();
   /** Sleep: creature id -> caster, DC and stage (1 incapacitated, 2 unconscious). */
   const sleepers = new Map<string, { by: string; dc: number; stage: 1 | 2 }>();
   const savageUsed = new Map<string, string>();
@@ -619,6 +626,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let adv = cm.adv;
     let dis = cm.dis;
     let bonus = a.attack?.bonus ?? 0;
+    // Bestow Curse: a cursed creature has disadvantage on attack rolls against its caster.
+    const curse = cursed.get(att.id);
+    if (curse && curse.by === tgt.id && round <= curse.until) dis = true;
     // Deadeye (feat): ranged weapon attacks ignore cover, long range and nearby foes.
     const deadeye = t.kind === 'creature' && !melee && hasFlag(att, 'deadeye') && isWeaponAttack(a);
     if (t.kind === 'creature' && !melee) {
@@ -1422,6 +1432,93 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       coverUntil.set(att.id, covered);
       log(`${att.name}'s smite shields the nearby allies (half cover until the next turn).`);
     }
+  }
+
+  // ------------------------------------------------------------ runed weapons
+
+  /** The condition (or 'curse' / 'command') a control rune puts on its target. */
+  const RUNE_EFFECT: Record<string, string> = { hold_person: 'paralyzed', hold_monster: 'paralyzed', blindness_deafness: 'blinded', bestow_curse: 'curse', command: 'command' };
+
+  function underRuneEffect(by: Creature, targetId: string, kind: string): boolean {
+    const t = byId.get(targetId);
+    if (!t || !isAlive(t)) return false;
+    if (kind === 'curse') {
+      const c = cursed.get(targetId);
+      return c !== undefined && c.by === by.id && round <= c.until;
+    }
+    if (kind === 'command') return commanded.has(targetId);
+    return t.conditions.some((x) => x.condition === kind && x.sourceId === by.id);
+  }
+
+  /** A control rune's target is valid: not already under the effect, and able to be affected (Hold Person: a Humanoid). */
+  function runeTargetValid(att: Creature, tgt: Creature, spellId: string, kind: string): boolean {
+    const type = MONSTERS.find((m) => m.id === tgt.defId)?.type;
+    if (spellId === 'hold_person' && type !== 'humanoid') return false;
+    if (spellId === 'command' && type === 'undead') return false;
+    if ((kind === 'paralyzed' || kind === 'blinded') && tgt.conditionImmunities.includes(kind)) return false;
+    if (kind === 'paralyzed' && hasCondition(tgt, 'paralyzed')) return false;
+    return !underRuneEffect(att, tgt.id, kind) && !(kind === 'blinded' && hasCondition(tgt, 'blinded'));
+  }
+
+  /**
+   * Runed weapon (HOUSE RULE): after a weapon hit, the first of the turn with that weapon casts its stored spell on the creature hit, with
+   * no action and no concentration. A spell rune spends 1 of its 6 charges (a cantrip none). A control rune fires only at a valid target
+   * that is not already under the effect, and only while the weapon's last control effect has ended. No policy: it simply fires.
+   */
+  function runeTrigger(att: Creature, tgt: Creature, a: ActionDef): void {
+    const rune = parseRuneFx(a.effects);
+    if (!rune || !(a.id.startsWith('atk_') || a.id.startsWith('offhand_')) || !isAlive(tgt) || !isAlive(att) || !areHostile(att, tgt)) return;
+    const weapon = `${att.id}|${rune.pool === '-' ? a.id : rune.pool}`;
+    if (runeUsed.get(weapon) === turnKey()) return;
+    const charges = rune.pool === '-' ? undefined : att.resources[rune.pool];
+    if (charges && charges.current <= 0) return;
+    const spell = getSpell(rune.spellId);
+    if (!spell) return;
+    const kind = CONTROL_RUNES.has(rune.spellId) ? RUNE_EFFECT[rune.spellId] : undefined;
+    if (kind) {
+      const running = runeControl.get(weapon);
+      if (running && underRuneEffect(att, running.targetId, running.kind)) return;
+      if (!runeTargetValid(att, tgt, rune.spellId, kind)) return;
+    }
+    const cast = runeAction(rune, a.targeting.kind === 'creature' && a.targeting.melee);
+    if (!cast) return;
+    // An area rune is an ordinary area spell, so it holds fire when the hero or an ally would be in it (no charge is spent).
+    const area = cast.targeting.kind === 'point' ? cast.targeting : undefined;
+    const cells = area ? computeAreaCells(nav, att.pos, tgt.pos, area.range || 1, area.area) : [];
+    if (area && runeBlastCatchesAlly(att, cells, area.range === 0)) return;
+    runeUsed.set(weapon, turnKey());
+    if (charges) charges.current -= 1;
+    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount: 0, slotLevel: rune.level, crit: false, label: `${spell.name}!`, element: runeElement(rune.spellId) });
+    log(`${att.name}'s rune casts ${spell.name} on ${tgt.name}.`);
+    if (area) resolveArea(att, cast, cells, tgt.pos);
+    else resolveOn(att, cast, tgt, true, spell.name);
+    if (kind && underRuneEffect(att, tgt.id, kind)) runeControl.set(weapon, { targetId: tgt.id, kind });
+  }
+
+  /** Chain Lightning: the creature hit and up to three other enemies within 30 ft of it; one damage roll, each makes its own Dexterity save (half on a success). */
+  function castChainLightning(att: Creature, a: ActionDef, tgt: Creature): void {
+    const save = a.save as NonNullable<ActionDef['save']>;
+    const others = all
+      .filter((o) => o !== tgt && isAlive(o) && areHostile(att, o) && chebyshev(o.pos, tgt.pos) <= 6 && nav.hasLineOfSight(tgt.pos, o.pos))
+      .sort((x, y) => chebyshev(x.pos, tgt.pos) - chebyshev(y.pos, tgt.pos))
+      .slice(0, 3);
+    const amount = rollDice(rng, (a.damage as NonNullable<ActionDef['damage']>)[0]!.dice).total;
+    for (const t of [tgt, ...others]) {
+      const ok = rollSave(t, save.ability, save.dc, undefined, saveOpts(a, att.pos));
+      dealDamage(t, ok ? Math.floor(amount / 2) : amount, 'lightning', att.id, false);
+    }
+  }
+
+  /** An area rune shot would catch the hero (unless the area starts at it) or a friendly creature. */
+  function runeBlastCatchesAlly(att: Creature, cells: GridPos[], fromSelf: boolean): boolean {
+    return all.some((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && !(fromSelf && o === att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y));
+  }
+
+  function castBestowCurse(att: Creature, a: ActionDef, tgt: Creature): void {
+    const save = a.save as NonNullable<ActionDef['save']>;
+    if (rollSave(tgt, save.ability, save.dc, undefined, saveOpts(a, att.pos))) return;
+    cursed.set(tgt.id, { by: att.id, until: round + 10 });
+    log(`${tgt.name} is cursed: disadvantage on attacks against ${att.name}.`);
   }
 
   // -------------------------------------------------------------------- spells
@@ -2362,6 +2459,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
     if (fx.includes('bane')) return castBane(att, a, tgt);
     if (fx.includes('command')) return castCommand(att, a, tgt);
+    if (fx.includes('bestowCurse')) return castBestowCurse(att, a, tgt);
+    if (fx.includes('chainLightning')) return castChainLightning(att, a, tgt);
     const timedUse = fx.find((e) => e.startsWith('timedUse:'));
     if (timedUse) return applyTimedUse(att, timedUse.slice('timedUse:'.length));
     if (fx.includes('lesserRestoration') || fx.includes('greaterRestoration')) return castRestoration(att, a, tgt);
@@ -2488,6 +2587,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       // Divine Smite: a melee weapon hit, the bonus action right after it (never on a reaction).
       if (!reaction && att.riders && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) smiteTrigger(att, tgt, crit, dodge);
+      // Runed weapon: its stored spell, on the first hit of the turn (melee or ranged).
+      if (!reaction && fx.some((e) => e.startsWith('rune:'))) runeTrigger(att, tgt, a);
       // Sneak Attack (Blink Dog, rogue rule): once per turn, extra d6s when the attack has advantage, or when an ally of the
       // attacker is within 5 ft of the target and the roll does not have disadvantage.
       const sneak = att.resources['_sneakAttack'];
@@ -3926,6 +4027,24 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const t = byId.get(targetId);
       if (!a || !t) return null;
       return chanceOf(a, c, t);
+    },
+
+    runePreview(actionId, targetId) {
+      if (!began) return null;
+      const c = active();
+      const a = findAction(c, actionId);
+      const t = byId.get(targetId);
+      const rune = a ? parseRuneFx(a.effects) : undefined;
+      if (!a || !t || !rune || !isAlive(t)) return null;
+      const spell = getSpell(rune.spellId);
+      const cast = runeAction(rune, true);
+      if (!spell || !cast) return null;
+      const pool = rune.pool === '-' ? undefined : c.resources[rune.pool];
+      if (pool && pool.current <= 0) return { text: `${spell.name} held: no charges`, cells: [] };
+      const area = cast.targeting.kind === 'point' ? cast.targeting : undefined;
+      const cells = area ? computeAreaCells(nav, c.pos, t.pos, area.range || 1, area.area) : [];
+      if (area && runeBlastCatchesAlly(c, cells, area.range === 0)) return { text: `${spell.name} held: ally in the blast`, cells };
+      return { text: `${spell.name} will fire`, cells };
     },
 
     areaCells(actionId, point) {

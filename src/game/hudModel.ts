@@ -417,6 +417,10 @@ export function buildHudModel(inp: HudInputs): HudModel {
       const chance = combat.hitChance(chanceAction, target.id);
       if (chance !== null) t.hitChance = chance;
     }
+    if (inCombat && combat && chanceAction && target.id !== 'player' && !busy && combat.runePreview) {
+      const rp = combat.runePreview(chanceAction, target.id);
+      if (rp) t.rune = rp.text;
+    }
     model.target = t;
   }
   return model;

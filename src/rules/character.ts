@@ -42,6 +42,7 @@ import {
 } from './spells';
 import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
+import { runePoolKey } from '../data/runedWeapons';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
@@ -475,6 +476,8 @@ function weaponAction(
     } else if (p.type === 'weaponCritDamage') passiveFx.push(`critdmg:${p.dice}:${p.damageType ?? w.damage.type}`);
     else if (p.type === 'critRange') passiveFx.push(`crit:${p.from}`);
     else if (p.type === 'swornEnemy') passiveFx.push(`sworn:${p.dice}`);
+    // Runed weapon: the stored spell, its DC and attack, and the charge pool ('-' for a cantrip). combat.ts runeTrigger plays it.
+    else if (p.type === 'runedSpell') passiveFx.push(`rune:${p.spellId}:${p.level}:${p.dc}:${p.attack}:${p.charges > 0 ? runePoolKey(item.id, opts.offhand !== undefined) : '-'}:${p.charges}`);
   }
   const base = { cost: 'action' as const, attack: { bonus }, damage: [{ dice: dmgDice, type: w.damage.type }, ...extraParts] };
   if (mode === 'throw') {
@@ -1092,6 +1095,14 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     });
   }
 
+  // Runed weapons: one pool of charges per weapon in hand; full on entering a floor, 1d6 back on a long rest (see longRest).
+  for (const a of actions) {
+    const r = a.effects?.find((e) => e.startsWith('rune:'))?.split(':');
+    const pool = r?.[5];
+    if (!r || !pool || pool === '-' || resources[pool]) continue;
+    const old = pc.resources[pool];
+    resources[pool] = { name: `Rune: ${getSpell(r[1] as string)?.name ?? r[1]}`, current: old ? Math.min(old.current, Number(r[6])) : Number(r[6]), max: Number(r[6]), refresh: 'floor' };
+  }
   grantItemSpells(pc, abilities, actions, resources);
   applyPassiveFlags(pc, resources);
   // Automatic riders (Divine Smite, Hunter's Mark) with the hero's policy for each; the combat engine plays them.
@@ -1159,7 +1170,7 @@ export function syncFromCreature(pc: PlayerCharacter, creature: Creature): Playe
   if (withTimed !== next) next.timed = withTimed.timed;
   next.inventory = next.inventory.filter((s) => s.quantity > 0);
   // Item spell charges outlive the fight until the next long rest.
-  for (const [key, pool] of Object.entries(creature.resources)) if (key.startsWith('charge:')) next.resources[key] = { ...pool, current: Math.max(0, Math.min(pool.max, pool.current)) };
+  for (const [key, pool] of Object.entries(creature.resources)) if (key.startsWith('charge:') || key.startsWith('rune_')) next.resources[key] = { ...pool, current: Math.max(0, Math.min(pool.max, pool.current)) };
   // One-use effects that were used up in the fight end now (Death Ward's save, a Polymorph whose form was beaten down),
   // and Mirror Image keeps only the duplicates that are left.
   const spent = (type: string): boolean => creature.resources[PASSIVE_FLAGS.spentPrefix + type] !== undefined;
@@ -1432,6 +1443,9 @@ export function takeShortRest(pc: PlayerCharacter, rng: Rng): { pc: PlayerCharac
   return { pc: withRally(next), healed, hitDiceSpent: spent };
 }
 
+/** A runed weapon's charge pool (see runePoolKey). */
+export const isRunePool = (key: string): boolean => key.startsWith('rune_');
+
 /** Would a long rest do anything? */
 export function longRestGain(pc: PlayerCharacter): boolean {
   return (
@@ -1442,11 +1456,15 @@ export function longRestGain(pc: PlayerCharacter): boolean {
 }
 
 /** Long rest: full HP, all Hit Dice, every resource except Last Stand (that returns on entering a floor). */
-export function longRest(pc: PlayerCharacter): PlayerCharacter {
+export function longRest(pc: PlayerCharacter, rng?: Rng): PlayerCharacter {
   const next = clone(pc);
   next.hp = next.maxHp;
   next.hitDiceLeft = next.level;
-  for (const [key, pool] of Object.entries(next.resources)) if (key !== 'lastStand') pool.current = pool.max;
+  for (const [key, pool] of Object.entries(next.resources)) {
+    // HOUSE RULE: a runed weapon's charges come back with each floor; a long rest gives 1d6 of them (3 without a roll), never past the maximum.
+    if (isRunePool(key)) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, 6) : 3));
+    else if (key !== 'lastStand') pool.current = pool.max;
+  }
   return withRally(next);
 }
 

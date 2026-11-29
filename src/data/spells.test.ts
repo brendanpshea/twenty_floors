@@ -94,6 +94,11 @@ const EXPECTED_IDS = [
   'conjure_animals',
   'conjure_elemental',
   'hold_monster',
+  'blindness_deafness',
+  'bestow_curse',
+  'blight',
+  'chain_lightning',
+  'disintegrate',
 ];
 
 /** Level 2 to 5 additions that heal or support the caster's side. */
@@ -148,9 +153,9 @@ describe('spell data', () => {
     }
   });
 
-  it('has levels 0 to 5 only, and a known school', () => {
+  it('has levels 0 to 6 only, and a known school', () => {
     for (const s of SPELLS) {
-      expect([0, 1, 2, 3, 4, 5], `${s.id} level`).toContain(s.level);
+      expect([0, 1, 2, 3, 4, 5, 6], `${s.id} level`).toContain(s.level);
       expect(SCHOOLS, `${s.id} school`).toContain(s.school);
     }
   });
