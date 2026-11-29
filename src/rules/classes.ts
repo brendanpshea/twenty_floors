@@ -18,6 +18,8 @@ export interface ClassFeature {
   expertise?: Skill[];
   /** From this level the hero can call a dispersed companion back between fights, paying `slotLevel` (lowest slot of at least that level) and/or one use of `usesPool` (a resourcesAt pool). */
   recall?: { slotLevel?: number; usesPool?: string };
+  /** HOUSE RULE "Beast Bond": from this level the companion gains a level with each of the hero's (see bondLevelAt in companion.ts). */
+  companionBond?: true;
   /** Only for heroes of this subclass (see `ClassDef.subclasses`); absent: every subclass. */
   subclass?: string;
 }

@@ -1,5 +1,5 @@
 import type { CompanionState, GridPos } from '../core/types';
-import { companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, isDispersed, nextToHazard } from '../rules';
+import { bondHeroLevel, companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, isDispersed, nextToHazard } from '../rules';
 import { cellDistance } from './fog';
 import type { CompanionRuntime, FloorState } from './floorState';
 import { samePos } from './floorState';
@@ -45,14 +45,14 @@ export function makeCompanionRuntime(state: FloorState, saved: CompanionState | 
   if (!def) return null;
   const pos = companionSpot(state, state.player.pos) ?? { ...state.player.pos };
   const copy = JSON.parse(JSON.stringify(saved)) as CompanionState;
-  return { def, state: copy, creature: createCompanion(def, state.pc.level, copy, pos), dispersed: isDispersed(copy) };
+  return { def, state: copy, creature: createCompanion(def, bondHeroLevel(state.pc), copy, pos), dispersed: isDispersed(copy) };
 }
 
 /** Rebuild the companion creature from its saved state (after a fight or a rest), keeping its cell. */
 export function rebuildCompanion(state: FloorState): void {
   const rt = state.companion;
   if (!rt) return;
-  rt.creature = createCompanion(rt.def, state.pc.level, rt.state, rt.creature.pos);
+  rt.creature = createCompanion(rt.def, bondHeroLevel(state.pc), rt.state, rt.creature.pos);
   rt.dispersed = isDispersed(rt.state);
 }
 
@@ -69,13 +69,13 @@ export function companionWantsLongRest(state: FloorState): boolean {
   if (!rt) return false;
   if (rt.dispersed) return true;
   const synced = { ...rt.state, hp: Math.min(rt.state.hp, rt.creature.hp > 0 ? rt.creature.hp : rt.state.hp) };
-  return companionNeedsRest(synced, rt.def, state.pc.level);
+  return companionNeedsRest(synced, rt.def, bondHeroLevel(state.pc));
 }
 
 /** The companion state after a long rest at the hero's current level. */
 export function longRested(state: FloorState): CompanionState | null {
   const rt = state.companion;
-  return rt ? companionLongRest(rt.state, rt.def, state.pc.level) : null;
+  return rt ? companionLongRest(rt.state, rt.def, bondHeroLevel(state.pc)) : null;
 }
 
 /** A default companion for a headless run or a dev start: cycle by seed. */

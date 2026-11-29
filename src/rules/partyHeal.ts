@@ -2,7 +2,7 @@ import type { Rng } from '../core/rng';
 import type { CompanionDef, CompanionState, PlayerCharacter } from '../core/types';
 import { finalAbilities } from './character';
 import { classFor, preparedAt } from './classes';
-import { companionDisplayName, companionLevel, companionMaxHp, isDispersed, recallBlock, recallCompanion, recallFeature } from './companion';
+import { bondHeroLevel, companionDisplayName, companionLevel, companionMaxHp, isDispersed, recallBlock, recallCompanion, recallFeature } from './companion';
 import { rollDice, withModifier } from './dice';
 import { casterFor } from './spells';
 import { lowestSlot, slotsLeft, spendSlot } from './slots';
@@ -56,7 +56,7 @@ export function parseHealId(id: string): { spellId: HealSpellId; target: HealTar
 const SPELL_LEVEL: Record<'cure_wounds' | 'prayer_of_healing', number> = { cure_wounds: 1, prayer_of_healing: 2 };
 
 const present = (c: PartyCompanion | undefined): c is PartyCompanion => !!c && !isDispersed(c.state);
-const companionMax = (pc: PlayerCharacter, c: PartyCompanion): number => companionMaxHp(c.def, companionLevel(pc.level));
+const companionMax = (pc: PlayerCharacter, c: PartyCompanion): number => companionMaxHp(c.def, companionLevel(bondHeroLevel(pc)));
 
 /** Prepared spells of the hero's class at its level (what the class always has ready). */
 function preparedIds(pc: PlayerCharacter): Set<string> {
@@ -270,6 +270,6 @@ export function recallBetweenFights(pc: PlayerCharacter, state: CompanionState, 
   const pool = f.usesPool ? pc.resources[f.usesPool] : undefined;
   const free = !!pool && pool.current > 0;
   if (!free && slotsLeft(pc.resources) < 2) return null;
-  const r = recallCompanion(pc, state, def, pc.level);
+  const r = recallCompanion(pc, state, def, bondHeroLevel(pc));
   return 'error' in r ? null : { pc: r.pc, state: r.state };
 }

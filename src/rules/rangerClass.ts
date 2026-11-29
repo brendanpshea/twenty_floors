@@ -66,6 +66,7 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
       if (f.name === 'Deft Explorer') out.expertise = ['stealth'];
       if (f.name === 'Expertise') out.expertise = ['perception', 'survival'];
       if (f.name === 'Call Companion') out.recall = { usesPool: RECALL };
+      if (f.name === 'Beast Bond') out.companionBond = true;
       if (f.name === 'Foe Slayer') out.rider = FOE_SLAYER_MARK;
       features.push(out);
     }

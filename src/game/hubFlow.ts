@@ -36,6 +36,8 @@ import {
   previewLevelUp,
   sanitizeCompanionName,
   shopStock,
+  bondHeroLevel,
+  bondLevelAt,
 } from '../rules';
 import { applyGearIntent, itemDefs } from './gear';
 import { defaultCompanionId } from './party';
@@ -74,11 +76,16 @@ export class HubFlow {
     return this.pc.level + (!this.levelTaken && previewLevelUp(this.pc) ? 1 : 0);
   }
 
+  /** `nextLevel` as the companion functions take it: with the Ranger's Beast Bond (a level-up to 11 counts). */
+  private get nextBondLevel(): number {
+    return bondLevelAt(this.pc.build, this.nextLevel);
+  }
+
   /** A hub visit is a long rest for the companion too, after the level-up (so it is sized for the new level). */
   private restCompanion(): void {
     const c = this.companion;
     const def = c ? getCompanion(c.id) : undefined;
-    if (c && def) this.companion = companionLongRest(c, def, this.pc.level);
+    if (c && def) this.companion = companionLongRest(c, def, bondHeroLevel(this.pc));
   }
 
   get nextDepth(): number {
@@ -124,7 +131,7 @@ export class HubFlow {
     const preview = this.levelTaken ? null : previewLevelUp(pc);
     if (preview) model.levelUp = preview;
     if (this.nextLevel >= COMPANION_JOIN_LEVEL) {
-      model.companions = { options: companionOptions(this.nextLevel), chosenId: this.companion?.id ?? null, required: !this.companion };
+      model.companions = { options: companionOptions(this.nextBondLevel), chosenId: this.companion?.id ?? null, required: !this.companion };
       if (this.companion?.name) model.companionName = this.companion.name;
       if (this.companion?.collar) model.companionCollar = this.companion.collar;
     }
@@ -170,7 +177,7 @@ export class HubFlow {
           if (!def) throw new Error(`Unknown companion: ${intent.id}`);
           if (this.companion?.id !== def.id) {
             // A swap arrives at full health, in the stance the player had chosen.
-            const fresh = newCompanionState(def.id, this.nextLevel);
+            const fresh = newCompanionState(def.id, this.nextBondLevel);
             if (this.companion) {
               fresh.stance = this.companion.stance;
               // The old companion's collar goes back to the hero's pack, not lost.
@@ -214,7 +221,7 @@ export class HubFlow {
       this.restCompanion();
     }
     if (!this.companion && this.nextLevel >= COMPANION_JOIN_LEVEL) {
-      this.companion = newCompanionState(defaultCompanionId(this.runSeed), this.nextLevel);
+      this.companion = newCompanionState(defaultCompanionId(this.runSeed), this.nextBondLevel);
     }
     return this.pc;
   }

@@ -84,6 +84,8 @@ export { instantiateMonster } from './monster';
 export {
   COMPANION_LEVEL_PACE,
   companionLevel,
+  bondHeroLevel,
+  bondLevelAt,
   companionProgression,
   companionAbilities,
   companionMaxHp,

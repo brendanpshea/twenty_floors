@@ -12,6 +12,7 @@ import {
   companionShortRest,
   previewRest,
   getItem,
+  bondHeroLevel,
   isChasmEdge,
   isChokepoint,
   isHiddenResource,
@@ -864,7 +865,7 @@ export class Explore {
       const next = longRested(state);
       if (next) rt.state = next;
     } else {
-      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, state.pc.level);
+      const r = companionShortRest({ ...rt.state, hp: rt.creature.hp }, rt.def, bondHeroLevel(state.pc));
       rt.state = r.state;
       healed = r.healed;
     }
@@ -934,7 +935,7 @@ export class Explore {
     const { state, deps } = this.ctx;
     const rt = state.companion;
     if (!rt || this.walking || this.resting || state.mode !== 'explore' || state.finished) return;
-    const result = recallCompanion(syncFromCreature(state.pc, state.player), rt.state, rt.def, state.pc.level);
+    const result = recallCompanion(syncFromCreature(state.pc, state.player), rt.state, rt.def, bondHeroLevel(state.pc));
     if ('error' in result) {
       deps.audio.play('uiError');
       this.ctx.prompt(result.error, 2500);

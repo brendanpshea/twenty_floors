@@ -1,7 +1,7 @@
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import type { CompanionState, SaveSlotView, TitleChoice } from '../core/types';
-import { createCharacter, getCompanion, getCreationOptions, migrateEquipment, newCompanionState } from '../rules';
+import { bondHeroLevel, createCharacter, getCompanion, getCreationOptions, migrateEquipment, newCompanionState } from '../rules';
 import { defaultCompanionId } from './party';
 import { Prefs } from './prefs';
 import { runBot } from './autoplay';
@@ -16,10 +16,10 @@ import type { QuickOptions } from './quickBuild';
 import { deleteSave, describeSlots, loadQuality, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 
 /** The dev companion: the ?companion= one (or by seed, from level 4), in the ?stance= stance. */
-function devCompanion(o: GameDeps['options'], level: number, seed: number): CompanionState | undefined {
+function devCompanion(o: GameDeps['options'], level: number, bondLevel: number, seed: number): CompanionState | undefined {
   if (o.companion === 'none' || level < COMPANION_JOIN_LEVEL) return undefined;
   const id = o.companion && getCompanion(o.companion) ? o.companion : defaultCompanionId(seed);
-  const state = newCompanionState(id, level);
+  const state = newCompanionState(id, bondLevel);
   if (o.stance) state.stance = o.stance;
   return state;
 }
@@ -91,7 +91,7 @@ export class Game {
       // ?level= sets the hero's level on its own; by default the hero is as strong as the floor expects.
       const level = Math.max(1, Math.min(20, Math.floor(options.level ?? depth)));
       const pc = quickCharacter(level, devHero(options));
-      const companion = devCompanion(options, pc.level, seed);
+      const companion = devCompanion(options, pc.level, bondHeroLevel(pc), seed);
       await this.playRun({
         slot: options.slot ?? 1,
         runSeed: seed,

@@ -2,7 +2,7 @@ import type { CompanionState, PlayerCharacter, RestPreview } from '../core/types
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import { finalAbilities } from './character';
 import { getClass } from './classes';
-import { companionLevel, companionMaxHp, companionResources, getCompanion, isDispersed, sanitizeCompanionName } from './companion';
+import { bondHeroLevel, companionLevel, companionMaxHp, companionResources, getCompanion, isDispersed, sanitizeCompanionName } from './companion';
 import { abilityMod, isHiddenResource } from './util';
 
 /**
@@ -70,7 +70,7 @@ export function previewRest(
   let companionExtras = false;
   const away = !!companion && isDispersed(companion.state);
   if (companion && def && !away) {
-    const level = companionLevel(pc.level);
+    const level = companionLevel(bondHeroLevel(pc));
     const max = companionMaxHp(def, level);
     const cMissing = Math.max(0, max - companion.state.hp);
     companionFrac = max > 0 ? cMissing / max : 0;
@@ -110,7 +110,7 @@ export function previewRest(
       const after = ctx.shortRestsLeft - 1;
       costs.push(after === 0 ? 'No short rests left after this' : `${plural(after, 'short rest', 'short rests')} left after this`);
     }
-    const heals = healed / Math.max(1, pc.maxHp) >= LOW_HP || (def && companionHeal / Math.max(1, companionHp(def, pc.level)) >= LOW_HP);
+    const heals = healed / Math.max(1, pc.maxHp) >= LOW_HP || (def && companionHeal / Math.max(1, companionHp(def, bondHeroLevel(pc))) >= LOW_HP);
     return { kind, gains, costs, wasteful: !heals && restored.length === 0 };
   }
 

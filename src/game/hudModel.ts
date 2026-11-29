@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -26,7 +26,7 @@ export const PRAYER_ID = 'companion_prayer';
 export function prayerAvailability(state: FloorState): { ok: boolean; uses: number; reason?: string } | null {
   const rt = state.companion;
   if (!rt || rt.dispersed) return null;
-  const probe = companionPrayer(syncFromCreature(state.pc, state.player), rt.state, rt.def, state.pc.level, new Rng(1));
+  const probe = companionPrayer(syncFromCreature(state.pc, state.player), rt.state, rt.def, bondHeroLevel(state.pc), new Rng(1));
   if ('error' in probe) {
     if (probe.error.includes('does not know')) return null;
     return { ok: false, uses: rt.state.resources['spell:prayer_of_healing']?.current ?? 0, reason: probe.error };

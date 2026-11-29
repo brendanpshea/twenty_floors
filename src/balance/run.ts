@@ -22,6 +22,7 @@ import {
   suggestedLevelChoices,
   scheduledGearFor,
   scheduledWornFor,
+  bondHeroLevel,
   withScheduledCollar,
   attuneItem,
   canAttune,
@@ -188,7 +189,7 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
       st.runs++;
       if (forcedRun) st.forced++;
       // The companion joins on the floor where the hero is COMPANION_JOIN_LEVEL.
-      if (companionOpt && !comp && pc.level >= COMPANION_JOIN_LEVEL) comp = newCompanionState(companionOpt.id, pc.level);
+      if (companionOpt && !comp && pc.level >= COMPANION_JOIN_LEVEL) comp = newCompanionState(companionOpt.id, bondHeroLevel(pc));
       // The collar the companion is assumed to have found by this floor (see GEAR_SCHEDULE.collar).
       if (comp) comp = withScheduledCollar(comp, depth);
       const entry = pc;
@@ -238,7 +239,7 @@ export function simulateRun(build: CharacterBuild, runSeeds: number[], opts: Run
         } else ok = false;
       }
       // The hub rests the companion fully, sized for the new level; a companion that has not joined yet joins at the first hub it can.
-      if (comp && companionOpt) comp = companionLongRest(comp, requireCompanion(companionOpt.id), pc.level);
+      if (comp && companionOpt) comp = companionLongRest(comp, requireCompanion(companionOpt.id), bondHeroLevel(pc));
     }
     if (ok) completed++;
   }

@@ -19,7 +19,7 @@ import { COMPANIONS } from '../data/companions';
 import { parseCollarId } from '../data/magicItems';
 import { aggressiveAction, standardActions } from './actions';
 import { casterFor, getSpell, spellPoolKey, spellToAction, type Caster } from './spells';
-import { getClass, recallAt } from './classes';
+import { classFor, getClass, recallAt } from './classes';
 import { lowestSlot, spendSlot } from './slots';
 import { rollDice, withModifier } from './dice';
 import { abilityMod, clone, flagPool } from './util';
@@ -134,6 +134,22 @@ export const COMPANION_LEVEL_PACE = 2;
 /** Companion level alongside a hero of this level: half the hero's, rounded down, at least 1. */
 export function companionLevel(heroLevel: number): number {
   return Math.max(1, Math.floor(Math.floor(heroLevel) / COMPANION_LEVEL_PACE));
+}
+
+/**
+ * HOUSE RULE "Beast Bond" (a Ranger class feature at level 11, `ClassFeature.companionBond`): from the level that has it, the
+ * companion gains a level with each of the hero's instead of every other one. Up to hero level 10 it is half as for everyone;
+ * at 11..20 it is hero level - 5 (11 -> 6, 15 -> 10, 20 -> 15). Done as an EFFECTIVE hero level (10 + 2 per level above 10), so
+ * every companion function keeps taking a hero level and halving it. Companion level is derived, never saved.
+ */
+export function bondLevelAt(build: { classId: string; choices?: Record<string, string> }, level: number): number {
+  const bonded = classFor(build)?.features.some((f) => f.companionBond && f.level <= level) ?? false;
+  return bonded && level > 10 ? 10 + 2 * (level - 10) : level;
+}
+
+/** The hero level to hand the companion functions: the hero's own level, or the Beast Bond's effective one. */
+export function bondHeroLevel(pc: Pick<PlayerCharacter, 'level' | 'build'>): number {
+  return bondLevelAt(pc.build, pc.level);
 }
 
 /** Ability scores at a companion level: the stat block's plus the role's bumps, at most 20 (a higher base stays). */

@@ -60,7 +60,8 @@ const FEATURES: Record<number, RangerFeature[]> = {
   8: [ASI],
   9: [{ name: 'Expertise', summary: 'Expertise in two more skills (Perception, Survival).' }],
   10: [{ name: 'Tireless', summary: 'Action: gain 1d8 + Wisdom temporary hit points. Three uses per long rest.' }],
-  11: [{ name: "Hunter: Superior Hunter's Prey", summary: "Once per turn, Hunter's Mark damage also hits another creature within 30 ft of the first.", subclass: 'hunter' }],
+  // HOUSE RULE "Beast Bond" (not in the SRD): see bondLevelAt in src/rules/companion.ts.
+  11: [{ name: 'Beast Bond', summary: 'Your companion gains a level with each of yours.' }, { name: "Hunter: Superior Hunter's Prey", summary: "Once per turn, Hunter's Mark damage also hits another creature within 30 ft of the first.", subclass: 'hunter' }],
   12: [ASI],
   13: [{ name: 'Relentless Hunter', summary: "Damage cannot break your concentration on Hunter's Mark." }],
   14: [{ name: "Nature's Veil", summary: 'Bonus action: Invisible until the end of your next turn. Three uses per long rest.' }],

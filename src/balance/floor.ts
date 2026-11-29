@@ -24,6 +24,7 @@ import {
   longRest,
   longRestGain,
   requireCompanion,
+  bondHeroLevel,
   withScheduledCollar,
   shortRestGain,
   takeShortRest,
@@ -180,7 +181,7 @@ function fight(
   const hero = toCreature(pc, at);
   // A dispersed companion (0 HP in an earlier fight) stays away until a long rest, as in the game.
   const companion = party && !isDispersed(party.state)
-    ? createCompanion(requireCompanion(party.id), pc.level, party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
+    ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
     : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
@@ -244,7 +245,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   let potionsFound = 0;
   const compDef = opts.companion ? requireCompanion(opts.companion.id) : undefined;
   let party: Party | undefined = opts.companion
-    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? withScheduledCollar(companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), pc.level), opts.depth) }
+    ? { id: opts.companion.id, stance: opts.companion.stance ?? 'close', state: opts.companion.state ?? withScheduledCollar(companionLongRest({ id: opts.companion.id, hp: 1, resources: {}, stance: 'close' }, requireCompanion(opts.companion.id), bondHeroLevel(pc)), opts.depth) }
     : undefined;
   if (party) result.companionDowns = 0;
   const careless = opts.careless === true;
@@ -306,8 +307,8 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   };
   const healSpell = (): void => {
     // A Sphinx of Wonder's Prayer of Healing between fights (companion level 8 and up).
-    if (party && compDef && (cur.hp / cur.maxHp < 0.6 || party.state.hp < 0.5 * companionHpMax(compDef, cur.level))) {
-      const r = companionPrayer(cur, party.state, compDef, cur.level, rng);
+    if (party && compDef && (cur.hp / cur.maxHp < 0.6 || party.state.hp < 0.5 * companionHpMax(compDef, bondHeroLevel(cur)))) {
+      const r = companionPrayer(cur, party.state, compDef, bondHeroLevel(cur), rng);
       if (!('error' in r)) {
         cur = r.pc;
         party.state = r.state;
@@ -372,17 +373,17 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const frac = cur.hp / cur.maxHp;
     const gain = shortRestGain(cur);
     // The companion rests with the hero (a short rest heals it to full); a dispersed one does not come back for it.
-    const compHurt = party !== undefined && compDef !== undefined && !isDispersed(party.state) && party.state.hp < 0.6 * companionHpMax(compDef, cur.level);
+    const compHurt = party !== undefined && compDef !== undefined && !isDispersed(party.state) && party.state.hp < 0.6 * companionHpMax(compDef, bondHeroLevel(cur));
     const want = careless ? frac < 0.4 && (gain.hp || gain.resources) : frac < 0.6 || gain.resources || compHurt;
     if (!want || !(gain.hp || gain.resources || compHurt)) return;
     cur = takeShortRest(cur, rng).pc;
-    if (party && compDef) party.state = companionShortRest(party.state, compDef, cur.level).state;
+    if (party && compDef) party.state = companionShortRest(party.state, compDef, bondHeroLevel(cur)).state;
     shortRestsLeft--;
     result.shortRestsUsed++;
   };
   const longRestHere = (site: Site): void => {
     cur = longRest(cur);
-    if (party && compDef) party.state = companionLongRest(party.state, compDef, cur.level);
+    if (party && compDef) party.state = companionLongRest(party.state, compDef, bondHeroLevel(cur));
     castBuffs();
     site.used = true;
     shortRestsLeft = SHORT_RESTS_PER_LONG_REST;
