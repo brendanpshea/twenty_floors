@@ -217,7 +217,8 @@ export const FIGHTING_STYLES: ChoiceOption[] = [
   {
     id: 'twoWeaponFighting',
     name: 'Two-Weapon Fighting',
-    description: 'Add your ability modifier to off-hand Light weapon damage.',
+    // HOUSE RULE: off-hand die one size larger and +1 AC while holding two weapons (see character.ts).
+    description: 'Add your ability modifier to off-hand damage. Off-hand die one size larger. +1 AC while holding two weapons.',
   },
 ];
 

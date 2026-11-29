@@ -144,7 +144,7 @@ describe('Light: the extra off-hand attack', () => {
 
   it('Two-Weapon Fighting adds the ability modifier to the off-hand damage', () => {
     const c = heroOf(blades({ style: 'twoWeaponFighting', masteries: 'longbow' }));
-    expect(act(c, 'offhand_scimitar')?.damage?.[0]?.dice).toBe('1d6+3');
+    expect(act(c, 'offhand_scimitar')?.damage?.[0]?.dice).toBe('1d8+3');
     // ...and not to anything else: the bow loses Archery.
     expect(act(c, 'atk_longbow')?.attack?.bonus).toBe(3 + 2);
   });

@@ -350,6 +350,8 @@ export function computeAc(pc: PlayerCharacter): number {
   if (shield?.kind === 'shield') ac += (shield.shieldBonus ?? 2) + (shield.magicBonus ?? 0);
   // Twin Blades: +1 AC while a weapon is wielded in each hand.
   if (hasFeat(pc.build, 'twin_blades') && offhandPartner(pc)) ac += 1;
+  // HOUSE RULE: the Two-Weapon Fighting style gives +1 AC while a melee weapon is held in each hand (no shield).
+  if (fightingStyles(pc).includes('twoWeaponFighting') && offhandPartner(pc)) ac += 1;
   // Barkskin: Armor Class cannot be lower than the spell's floor.
   const floor = creaturePassives(pc).reduce((n, p) => Math.max(n, p.type === 'minimumAc' ? p.ac : 0), 0);
   return Math.max(ac + passiveAcBonus(pc), floor);
@@ -459,7 +461,9 @@ function weaponAction(
   const bowKind = item.baseId ?? item.id;
   const bowBonus = ranged && mode === 'attack' && (bowKind === 'longbow' || bowKind === 'shortbow') ? (opts.bowDamage ?? 0) : 0;
   const bonus = mod + opts.pb + archery + mb;
-  const dice = opts.twoHands && w.versatileDice ? w.versatileDice : w.damage.dice;
+  let dice = opts.twoHands && w.versatileDice ? w.versatileDice : w.damage.dice;
+  // HOUSE RULE: with the Two-Weapon Fighting style the off-hand weapon's damage die is one size larger (d4>d6>d8>d10).
+  if (opts.offhand && opts.styles.includes('twoWeaponFighting')) dice = stepUpDie(dice);
   const dmgMod = opts.offhand && !opts.styles.includes('twoWeaponFighting') ? Math.min(0, mod) : mod;
   const duel = opts.dueling ? 2 : 0;
   const dmgDice = `${dice}${dmgMod + mb + duel + bowBonus === 0 ? '' : fmtMod(dmgMod + mb + duel + bowBonus)}`;
@@ -564,6 +568,15 @@ function offhandPartner(pc: PlayerCharacter): ItemDef | undefined {
   if (!twin && !(isLight(main) && isLight(off))) return undefined;
   const owned = pc.inventory.find((s) => s.itemId === main.id)?.quantity ?? 1;
   return off.id === main.id && owned < 2 ? undefined : off;
+}
+
+const DIE_STEPS = [4, 6, 8, 10, 12];
+/** One die size larger ("1d6" -> "1d8"); d12 and odd dice stay as they are. */
+export function stepUpDie(dice: string): string {
+  return dice.replace(/^(\d+)d(\d+)$/, (m, n: string, f: string) => {
+    const i = DIE_STEPS.indexOf(Number(f));
+    return i < 0 || i === DIE_STEPS.length - 1 ? m : `${n}d${DIE_STEPS[i + 1]}`;
+  });
 }
 
 /** Weapon attack actions: main-hand melee, the ranged slot, the off-hand attack, and thrown weapons. */

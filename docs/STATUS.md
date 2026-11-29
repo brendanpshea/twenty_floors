@@ -755,3 +755,7 @@ under Git Bash.
 ## Paladin (Oath of Devotion)
 
 `src/data/paladin.ts` (`buildPaladin`, registered as `PALADIN` in src/rules/classes.ts). Half-caster foundation plus: Lay on Hands (pool `layOnHands`, actions `lay_on_hands` / `lay_on_hands_ally`, poison cure, Restoring Touch at 14), Divine Smite rider (free use `freeSmite`), Channel Divinity pool with Sacred Weapon (`sacredWeapon:N`, +Cha to melee attack rolls for the fight) and Abjure Foes (Frightened + Slowed, 10 rounds), auras read from `flagsAt` flags (`auraProtection` save bonus, `auraDevotion` Charmed immunity, `auraCourage` Frightened immunity, `auraWide` 30 ft) with the companion evaluated at save/condition time (combat.ts `auraHolders`, `immuneTo`), Radiant Strikes, Smite of Protection (+2 AC until the paladin's next turn), Holy Nimbus. Simplified or skipped: Holy Nimbus slot refresh and Holy Ward advantage, Sacred Weapon radiant option and light, Abjure Foes "ends on damage", Divine Sense. Fighting Style at level 1 is a house rule. The bot logic is `paladinUpkeep` in sim.ts; `paladinBuild` is in src/balance/builds.ts.
+
+- **Two-Weapon Fighting buffs (HOUSE RULE, 29 Nov 2026)**: the style also gives +1 AC while a melee weapon is held in each
+  hand (stacks with the Twin Blades feat) and makes the off-hand weapon's damage die one size larger (d4>d6>d8>d10). Floor
+  fit after (12 runs, floors 5/8/11/14/17/20): Fighter d 33/50/75/50/50/83%, Ranger b 42/67/42/58/58/50%.
