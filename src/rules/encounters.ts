@@ -149,7 +149,9 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   // Floors 11-20 at 70% of their tuned budgets: those floors were tuned against the plate-and-shield Champion alone, and
   // every other build (Paladin, archers, Wizard Knight) failed them. Measured at 80% and 65% (12 runs a floor, floors
   // 11/14/17/20): shield Fighter 79% and 81%, Wizard Knight 75% and 81%, Paladin 54% and 65%, Fighter archer 29% and 50%.
-  depthScale: Array.from({ length: 20 }, (_, i) => (i >= 10 ? 0.7 : 1)),
+  // Retune across all eight stage-1 builds (29 November 2026, 12 runs a floor): floors 4-7 eased (floor 5 averaged 53% at 1.0,
+  // 77% at 0.85) and floors 18-20 raised (floor 20 averaged 83% at 0.7, 76% at 0.84), aiming at 60-80% for most builds.
+  depthScale: [1, 1, 1, 0.9, 0.9, 0.93, 0.96, 1, 1, 1, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.7, 0.75, 0.8, 0.84],
   combatFactorByDepth: [0.65, 0.52, 0.55],
   richEscortsFromDepth: 6,
   monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },
