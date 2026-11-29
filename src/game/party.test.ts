@@ -132,6 +132,9 @@ describe('the hub and the companion', () => {
     const run = runFromSave(save, 1);
     expect(run.companion?.stance).toBe('focus');
     expect(run.companion?.hp).toBe(7);
+    c.stance = 'guard';
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    expect(runFromSave(parseSave(h.storage.get(slotKey(1))) as SaveGame, 1).companion?.stance).toBe('guard');
     const raw = JSON.parse(h.storage.get(slotKey(1)) as string) as Record<string, unknown>;
     raw['companion'] = { id: 'nobody', hp: 3, resources: {}, stance: 'close' };
     const dropped = parseSave(JSON.stringify(raw));

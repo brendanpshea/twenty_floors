@@ -254,14 +254,16 @@ export function cellsBetween(a: GridPos, b: GridPos): GridPos[] {
 /**
  * Cover a target at `to` has against an attack or effect from `from`: the larger of the nav grid's cover (props,
  * wall corners) and Half Cover (+2) from another living creature standing in a cell between them (SRD: a creature
- * gives Half Cover). Only counts at 2 or more cells apart. `except` lists creatures to ignore (the attacker, the target).
+ * gives Half Cover). Only counts at 2 or more cells apart, and a creature adjacent to the attacker is ignored. `except` lists creatures to ignore (the attacker, the target).
  */
 export function coverFor(nav: NavGrid, creatures: Creature[], from: GridPos, to: GridPos, except: string[] = []): 0 | 2 | 5 {
   if (Math.max(Math.abs(from.x - to.x), Math.abs(from.y - to.y)) < 2) return 0;
   let cover: 0 | 2 | 5 = nav.coverBetween(from, to);
   if (cover === 5) return 5;
   const between = cellsBetween(from, to);
-  if (between.some((p) => creatures.some((o) => isAlive(o) && !except.includes(o.id) && o.pos.x === p.x && o.pos.y === p.y))) cover = 2;
+  // Simplification: a creature next to the attacker does not count (shooting over your own front line).
+  const blocks = (o: Creature): boolean => isAlive(o) && !except.includes(o.id) && Math.max(Math.abs(o.pos.x - from.x), Math.abs(o.pos.y - from.y)) >= 2;
+  if (between.some((p) => creatures.some((o) => blocks(o) && o.pos.x === p.x && o.pos.y === p.y))) cover = 2;
   return cover;
 }
 

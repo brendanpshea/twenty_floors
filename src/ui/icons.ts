@@ -37,6 +37,7 @@ const ICONS: Record<string, string> = {
   'stance-close':
     '<circle cx="8" cy="8" r="3"/><circle cx="16" cy="8" r="3"/><path d="M3 20 C3 15 13 15 13 20"/><path d="M11 20 C11 15 21 15 21 20"/>',
   'stance-back': '<circle cx="18" cy="12" r="3"/><path d="M13 12 H3"/><path d="M7 8 L3 12 L7 16"/>',
+  'stance-guard': '<path d="M12 3 L20 6 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V6 Z"/><path d="M12 8 V16"/><path d="M8 12 H16"/>',
   'stance-focus':
     '<circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2 V6"/><path d="M12 18 V22"/><path d="M2 12 H6"/><path d="M18 12 H22"/>',
   shove:

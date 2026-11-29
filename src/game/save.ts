@@ -37,7 +37,7 @@ function validCompanion(c: unknown): CompanionState | undefined {
   if (!isRecord(c) || typeof c['id'] !== 'string' || !getCompanion(c['id'])) return undefined;
   const stance = c['stance'];
   if (!finite(c['hp']) || !isRecord(c['resources'])) return undefined;
-  if (stance !== 'close' && stance !== 'back' && stance !== 'focus') return undefined;
+  if (stance !== 'close' && stance !== 'back' && stance !== 'focus' && stance !== 'guard') return undefined;
   // A given name is optional (older saves have none); a damaged one is dropped, the companion kept.
   const name = sanitizeCompanionName(c['name']);
   if (name) c['name'] = name;

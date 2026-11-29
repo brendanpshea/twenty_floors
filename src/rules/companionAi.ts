@@ -14,6 +14,8 @@ import { areHostile, chebyshev, isAlive, isFriendlySide } from './util';
  * - 'back': keeps its distance (about 5 cells from enemies when it can), prefers ranged options and spells,
  *   retreats (Disengaging first when it can) rather than fighting in melee, and still heals from afar.
  * - 'focus': goes for the hero's last target (`focusTargetId`) by the best means, falling back to 'close'.
+ * - 'guard': stands between the hero and the enemies (a doorway or corridor mouth on their way to the hero when one is in
+ *   reach, else beside the hero on the enemy side), holds it, never chases, Dodges when swarmed or hurt.
  *
  * Role behaviour sits on top: the healer heals the hero below about 60% (itself when critical) and buffs at the
  * start of hard fights; the blaster prefers areas that catch two or more enemies and NEVER aims one where it
@@ -51,6 +53,7 @@ interface Ctx {
   role: CompanionRole;
   hard: boolean;
   mem: Memory;
+  guardPath?: Set<string>;
 }
 
 const cmd = (a: ActionDef, extra: { targetId?: string; point?: GridPos } = {}): Command => {
@@ -290,6 +293,45 @@ function strikeRange(ctx: Ctx): number {
   return r;
 }
 
+/** The cells (as keys) on the shortest walks from the nearest enemies to the hero, without either end. */
+function guardPathCells(ctx: Ctx): Set<string> {
+  if (ctx.guardPath) return ctx.guardPath;
+  const out = new Set<string>();
+  const { hero, nav, combat, c } = ctx;
+  if (hero) {
+    const near = [...ctx.enemies].sort((a, b) => chebyshev(a.pos, hero.pos) - chebyshev(b.pos, hero.pos)).slice(0, 3);
+    for (const e of near) {
+      const path = nav.findPath(e.pos, hero.pos, { blocked: (p) => occupiedBy(combat, c, p) && !(p.x === hero.pos.x && p.y === hero.pos.y) && !(p.x === e.pos.x && p.y === e.pos.y) && !(p.x === c.pos.x && p.y === c.pos.y) }) ?? nav.findPath(e.pos, hero.pos);
+      for (const q of path ?? []) if (!(q.x === hero.pos.x && q.y === hero.pos.y)) out.add(`${q.x},${q.y}`);
+    }
+  }
+  ctx.guardPath = out;
+  return out;
+}
+
+/** How well a cell guards the hero: a chokepoint on the enemies' way in is best, then any cell on it, then the hero's enemy side. */
+function guardScore(ctx: Ctx, p: GridPos): number {
+  const { hero, enemies, nav } = ctx;
+  if (!hero) return 0;
+  const dHero = chebyshev(p, hero.pos);
+  let s = -Math.max(0, dHero - 3) * 10;
+  if (p.x === hero.pos.x && p.y === hero.pos.y) return s - 50;
+  const onPath = guardPathCells(ctx).has(`${p.x},${p.y}`);
+  const nearest = enemies.length ? Math.min(...enemies.map((e) => chebyshev(e.pos, hero.pos))) : 0;
+  const between = enemies.some((e) => chebyshev(p, e.pos) < chebyshev(hero.pos, e.pos) && chebyshev(e.pos, hero.pos) <= nearest + 3);
+  if (onPath) s += 8;
+  if (onPath && isChokepoint(nav, p) && dHero >= 1) {
+    // The tightest cell of the gap (fewest open orthogonal neighbours) is the doorway itself.
+    const open = RING.filter(([dx, dy], i) => i % 2 === 1 && nav.isWalkable({ x: p.x + dx, y: p.y + dy })).length;
+    s += 12 + (4 - open) * 3;
+  }
+  if (between) s += 4;
+  // Without a gap to hold: beside the hero, as near the enemies as possible.
+  if (dHero === 1 && !(onPath && isChokepoint(nav, p))) s += 3;
+  s -= minDist(p, enemies);
+  return s;
+}
+
 function positionScore(ctx: Ctx, p: GridPos, cost: number, range: number): number {
   const { nav, hero, enemies, stance, focus } = ctx;
   let s = -cost * 0.25;
@@ -309,6 +351,10 @@ function positionScore(ctx: Ctx, p: GridPos, cost: number, range: number): numbe
     if (near < 3) s -= 6;
     s -= Math.max(0, dHero - 7) * 2;
     if (canStrike && near >= 3) s += 5;
+  } else if (stance === 'guard') {
+    // The chokepoint penalty above is for the others: a guard WANTS the gap.
+    if (isChokepoint(nav, p)) s += 6;
+    s += guardScore(ctx, p);
   } else {
     s -= Math.max(0, dHero - 4);
     if (focus) {
@@ -359,6 +405,8 @@ function engage(ctx: Ctx): Command | null {
     }
   }
   const adjacent = enemies.some((e) => chebyshev(c.pos, e.pos) <= 1);
+  // A guard holds its cell: it strikes what is in reach and never walks after anything.
+  if (ctx.stance === 'guard') return bestHit ? cmd(bestHit.a, { targetId: bestHit.t.id }) : null;
   // Beside an enemy already: fight it rather than provoke by walking off (unless a better one is a short step away and none threatens).
   if (bestHit && (adjacent || combat.turn.movementLeft <= 0 || ctx.mem.moves >= MOVES_PER_TURN)) return cmd(bestHit.a, { targetId: bestHit.t.id });
   if (ctx.mem.moves >= MOVES_PER_TURN || combat.turn.movementLeft <= 0) return null;
@@ -380,7 +428,7 @@ function engage(ctx: Ctx): Command | null {
 function blinkPlay(ctx: Ctx): Command | null {
   const { combat, c, enemies, nav, hero } = ctx;
   const blink = usable(ctx, 'blink');
-  if (!blink || blink.targeting.kind !== 'point' || ctx.stance === 'back' || ctx.mem.moves >= MOVES_PER_TURN) return null;
+  if (!blink || blink.targeting.kind !== 'point' || ctx.stance === 'back' || ctx.stance === 'guard' || ctx.mem.moves >= MOVES_PER_TURN) return null;
   const range = blink.targeting.range;
   const sorted = [...enemies].sort((x, y) => priority(ctx, y) - priority(ctx, x));
   const target = sorted[0];
@@ -435,6 +483,14 @@ function retreat(ctx: Ctx): Command | null {
   return moveCommand(ctx, best.pos);
 }
 
+/** Guard: walk to the best gap cell, unless an enemy is already on us and the hero is still close (then hold). */
+function guardMove(ctx: Ctx): Command | null {
+  const { c, hero, enemies } = ctx;
+  const pinned = enemies.some((e) => chebyshev(c.pos, e.pos) <= 1) && (!hero || chebyshev(c.pos, hero.pos) <= 3);
+  if (pinned) return null;
+  return reposition(ctx, 1);
+}
+
 // ------------------------------------------------------------------------ brain
 
 /** The next command for the active companion. Always executable; 'endTurn' when nothing useful is left. */
@@ -474,10 +530,20 @@ export function chooseCompanionCommand(combat: CombatApi, nav: NavGrid, stance: 
 
   // 2. The action.
   if (!turn.actionUsed) {
+    // Guard: take the gap first (unless pinned in melee beside the hero), then act from it.
+    if (stance === 'guard') {
+      const r = guardMove(ctx);
+      if (r) return r;
+    }
     const heal = healPlay(ctx, false);
     if (heal) return heal;
     const buff = buffPlay(ctx, false);
     if (buff) return buff;
+    if (stance === 'guard') {
+      const adj = enemies.filter((e) => chebyshev(c.pos, e.pos) <= 1).length;
+      const dodge = usable(ctx, 'dodge');
+      if (dodge && !hasCondition(c, 'dodging') && adj >= 1 && (adj >= 3 || c.hp / c.maxHp < 0.35)) return cmd(dodge);
+    }
     // A healer who wants a touch heal walks next to the hero first.
     if (role === 'healer' && hero && isAlive(hero) && hero.hp / hero.maxHp <= 0.5 && chebyshev(c.pos, hero.pos) > 1) {
       const touch = usable(ctx, 'spell_cure_wounds');
@@ -500,7 +566,7 @@ export function chooseCompanionCommand(combat: CombatApi, nav: NavGrid, stance: 
     if (play && (!melee || play.value >= 0)) return play.command;
     if (melee) return melee;
     // Nothing to do from here: walk to where the stance wants us (toward a target in range).
-    const r = reposition(ctx, 0.5);
+    const r = stance === 'guard' ? guardMove(ctx) : reposition(ctx, 0.5);
     if (r) return r;
     const fallback = attackPlay(ctx);
     if (fallback) return fallback.command;
@@ -513,7 +579,10 @@ export function chooseCompanionCommand(combat: CombatApi, nav: NavGrid, stance: 
       if (r) return r;
     }
     const adjacentEnemy = enemies.some((e) => chebyshev(c.pos, e.pos) <= 1);
-    if (!adjacentEnemy || stance === 'back') {
+    if (stance === 'guard') {
+      const r = guardMove(ctx);
+      if (r) return r;
+    } else if (!adjacentEnemy || stance === 'back') {
       const r = reposition(ctx, 3);
       if (r) return r;
     }

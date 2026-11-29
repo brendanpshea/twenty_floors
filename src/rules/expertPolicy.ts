@@ -1,4 +1,4 @@
-import type { ActionDef, CombatApi, Command, CompanionStance, Creature, GridPos, NavGrid } from '../core/types';
+import type { ActionDef, CombatApi, Command, CompanionStance, Creature, GridPos, NavGrid, PlayerCharacter } from '../core/types';
 import { SHOVE_PUSH_ID } from './actions';
 import { KILL_BONUS, chooseCommand, damageAgainst, isOffense, typeFactor, valueOf } from './ai';
 import { attacksLeft, combatDepth } from './combat';
@@ -6,7 +6,8 @@ import { hasCondition } from './conditions';
 import { getCompanion } from './companion';
 import { spellCommand } from './spellPolicy';
 import { averageDice } from './dice';
-import { archerRetreat, heroUpkeep } from './sim';
+import { toCreature } from './character';
+import { archerRetreat, companionShield, heroUpkeep } from './sim';
 import { creatureTactic } from './tactics';
 import { TERRAIN_TUNING, exposedToPush, planPush, pushValue, type PushPlan } from './terrain';
 import { areHostile, chebyshev, isAlive } from './util';
@@ -66,8 +67,12 @@ interface HoldMemory {
 }
 const holds = new WeakMap<CombatApi, HoldMemory>();
 
-/** The stance an expert uses for a companion: ranged healers and blasters hang back, the skirmisher stays close. */
-export function expertStance(companionId: string): CompanionStance {
+/**
+ * The stance an expert uses for a companion: ranged healers and blasters hang back, the skirmisher stays close.
+ * A hero who fights with a ranged weapon (pass its character) stays behind the companion: 'guard'.
+ */
+export function expertStance(companionId: string, hero?: PlayerCharacter): CompanionStance {
+  if (hero && isArcher(toCreature(hero, { x: 0, y: 0 }))) return 'guard';
   const role = getCompanion(companionId)?.role;
   return role === 'skirmisher' ? 'close' : 'back';
 }
@@ -396,6 +401,7 @@ function archerCell(ctx: Ctx, p: GridPos, cost: number, range: number): number {
   const up = nav.elevationAt(p) - nav.elevationAt(nearest.pos);
   if (up >= 2) s += 3 + Math.min(up, 4) * 0.5;
   if (exposedToPush(nav, p, enemies)) s -= 6;
+  s += companionShield(ctx.combat, ctx.c, p) * 0.4;
   return s;
 }
 

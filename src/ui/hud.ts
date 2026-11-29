@@ -114,6 +114,7 @@ const STANCES: { id: CompanionStance; label: string; tip: string }[] = [
   { id: 'close', label: 'Close', tip: 'Fights beside you and guards you' },
   { id: 'back', label: 'Back', tip: 'Keeps its distance, avoids melee' },
   { id: 'focus', label: 'Focus', tip: 'Attacks what you attacked last' },
+  { id: 'guard', label: 'Guard', tip: 'Holds the gap between you and the enemy.' },
 ];
 
 /** "Young White Dragon A" -> "YW\u00b7A", "Goblin Boss" -> "GB", "Wyvern A" -> "W\u00b7A". */

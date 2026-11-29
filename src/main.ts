@@ -43,7 +43,7 @@ function parseOptions(search: string): GameOptions {
   const companion = q.get('companion');
   if (companion) opts.companion = companion;
   const stance = q.get('stance');
-  if (stance === 'close' || stance === 'back' || stance === 'focus') opts.stance = stance;
+  if (stance === 'close' || stance === 'back' || stance === 'focus' || stance === 'guard') opts.stance = stance;
   const preset = q.get('preset');
   if (preset) opts.preset = preset;
   const background = q.get('background');

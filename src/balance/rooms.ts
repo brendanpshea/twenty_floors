@@ -1,6 +1,6 @@
 import { contestBeginOptions } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
-import type { CompanionState, Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
+import type { CompanionStance, CompanionState, Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
 import {
@@ -126,7 +126,7 @@ function fightRoom(
   nav: NavGrid,
   room: Room,
   policy: PolicyFn,
-  stance: 'close' | 'back' | 'focus',
+  stance: CompanionStance,
   rng: Rng,
 ): Omit<RoomOutcome, 'role' | 'onRoute'> {
   const at = doorwayCell(plan, nav, room, monsters.map((m) => m.pos));
@@ -265,8 +265,8 @@ export function measureRooms(theme: ThemeId, depth: number, opts: MeasureOptions
   const companionId = opts.companion ?? 'blink_dog';
   const policyName = opts.policy ?? 'expert';
   const policy = opts.policyFn ?? (policyName === 'naive' ? playerPolicy : expertPolicy);
-  const stance = policyName === 'naive' ? 'close' : expertStance(companionId);
   const { pc: base, companion } = arriveAt(depth, opts.kit ?? 'a', companionId);
+  const stance = policyName === 'naive' ? 'close' : expertStance(companionId, base);
   const outcomes: RoomOutcome[] = [];
   let route = 0;
   let side = 0;

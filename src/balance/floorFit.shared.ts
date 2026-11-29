@@ -59,7 +59,7 @@ export function measureFloor(depth: number, mult: number, runs: number, seed0: n
   const { pc, companion } = arriveAt(depth, kit, companionId);
   // 'expert-no<flag>' switches one expert behaviour off (ablation on a single floor).
   const policy = policyName === 'naive' ? playerPolicy : policyName.startsWith('expert-no') ? makeExpertPolicy({ [policyName.slice(9)]: false }) : expertPolicy;
-  const stance = policyName === 'naive' ? 'close' : expertStance(companionId);
+  const stance = policyName === 'naive' ? 'close' : expertStance(companionId, pc);
   let clears = 0;
   let boss = 0;
   let room = 0;

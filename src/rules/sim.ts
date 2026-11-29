@@ -160,6 +160,19 @@ function shouldSurge(combat: CombatApi, c: Creature): boolean {
 }
 
 /**
+ * A bonus (0 or 15) for standing where a living ally (the companion) lies between the cell and the nearest enemy and is
+ * within 3 cells of it: the hero behind a companion that guards the gap.
+ */
+export function companionShield(combat: CombatApi, c: Creature, cell: { x: number; y: number }): number {
+  const d = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  const foes = combat.creatures().filter((o) => !o.dead && o.hp > 0 && o.faction === 'enemy');
+  if (foes.length === 0) return 0;
+  const foe = foes.reduce((b, o) => (d(o.pos, cell) < d(b.pos, cell) ? o : b), foes[0] as Creature);
+  const ok = combat.creatures().some((o) => o !== c && !o.dead && o.hp > 0 && o.faction === 'ally' && d(o.pos, cell) <= 3 && d(o.pos, foe.pos) < d(cell, foe.pos));
+  return ok ? 15 : 0;
+}
+
+/**
  * Archers shoot, then use the rest of their movement to back away from
  * enemies that are not yet adjacent (so no opportunity attack is provoked).
  */
@@ -179,7 +192,7 @@ export function archerRetreat(combat: CombatApi, nav: NavGrid, c: Creature): Com
     const d = minDist(cell.pos);
     if (d <= here) continue;
     const los = hostiles.some((h) => nav.hasLineOfSight(cell.pos, h.pos)) ? 100 : 0;
-    const score = los + d * 10 - cell.cost;
+    const score = los + d * 10 - cell.cost + companionShield(combat, c, cell.pos);
     if (!best || score > best.score) best = { pos: cell.pos, score };
   }
   if (!best) return null;

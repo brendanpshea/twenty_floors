@@ -376,7 +376,7 @@ export const companionInfos: CompanionInfo[] = [
   },
 ];
 
-export function withCompanion(m: HudModel, id: string, opts: { downed?: boolean; stance?: 'close' | 'back' | 'focus' } = {}): HudModel {
+export function withCompanion(m: HudModel, id: string, opts: { downed?: boolean; stance?: 'close' | 'back' | 'focus' | 'guard' } = {}): HudModel {
   const info = companionInfos.find((c) => c.id === id) ?? companionInfos[0];
   if (!info) return m;
   const resources =

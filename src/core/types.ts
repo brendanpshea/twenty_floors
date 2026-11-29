@@ -1180,8 +1180,9 @@ export type CompanionRole = 'healer' | 'blaster' | 'skirmisher';
  * How the companion behaves in a fight. 'close': stays next to the hero and
  * engages what threatens them. 'back': keeps its distance and avoids melee.
  * 'focus': attacks whatever the hero last attacked.
+ * 'guard': holds the gap between the hero and the enemies (a doorway when there is one) and does not chase.
  */
-export type CompanionStance = 'close' | 'back' | 'focus';
+export type CompanionStance = 'close' | 'back' | 'focus' | 'guard';
 
 /** One step of a companion's growth. */
 export interface CompanionFeature {
