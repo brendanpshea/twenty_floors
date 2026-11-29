@@ -793,7 +793,7 @@ export class Explore {
   }
 
   /**
-   * HOUSE RULE (Prepared Hunter): cast a conjure spell or buff before the fight. The slot is spent now; the spell takes effect as the
+   * HOUSE RULE (Prepared Hunter, Vigil): cast a conjure spell or buff before the fight. The slot is spent now; the spell takes effect as the
    * next fight starts (see src/rules/prepare.ts). A second concentration spell replaces the first, after a confirm (the slot is lost).
    */
   private async prepare(spellId: string): Promise<void> {

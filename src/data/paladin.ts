@@ -6,7 +6,8 @@
  *
  * Engine hooks (docs/STATUS.md "Half-caster foundation"): spell slots, fixed prepared spells, the Divine Smite rider, the Faithful
  * Steed recall, and `flagsAt` flags that combat.ts / character.ts read: auraProtection, auraDevotion, auraCourage, auraWide,
- * radiantStrikes, restoringTouch, smiteProtection.
+ * radiantStrikes, restoringTouch, smiteProtection. HOUSE RULE: the auras always cover the paladin's present companion, at any distance
+ * (other allies keep the range rule); `precast` (Vigil) lets the hero prepare its protective spells before a fight.
  */
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
@@ -34,17 +35,19 @@ export const layOnHandsPool = (level: number): number => 5 * level;
 
 /** Spells (all implemented, all on the SRD Paladin list; Aid is also an Oath of Devotion spell, Shield of Faith too from level 3). */
 export const PALADIN_PREPARED: PreparedSpell[] = [
-  { level: 1, spellId: 'bless', bar: true },
+  { level: 1, spellId: 'bless', bar: true, prep: true },
   { level: 1, spellId: 'cure_wounds', bar: true },
-  { level: 1, spellId: 'shield_of_faith' },
+  { level: 1, spellId: 'shield_of_faith', prep: true },
+  // HOUSE RULE: Protection from Evil and Good is on the SRD Paladin list; it is a prep spell like Bless (see the Vigil feature).
+  { level: 1, spellId: 'protection_from_evil_and_good', prep: true },
   // Level 2 slots (class level 5). Prayer of Healing is out of combat only (casting.ts).
-  { level: 5, spellId: 'aid' },
+  { level: 5, spellId: 'aid', prep: true },
   { level: 5, spellId: 'lesser_restoration' },
   { level: 5, spellId: 'prayer_of_healing' },
   // Level 3 slots (9): the SRD Paladin list has no level 3 spell the engine can play (Dispel Magic, Magic Circle, Revivify, Remove Curse, Daylight, Create Food and Water).
   // Level 4 slots (13). Banishment is skipped (it needs an untargetable state).
-  { level: 13, spellId: 'death_ward' },
-  { level: 13, spellId: 'aura_of_life' },
+  { level: 13, spellId: 'death_ward', prep: true },
+  { level: 13, spellId: 'aura_of_life', prep: true },
   // Level 5 slots (17).
   { level: 17, spellId: 'greater_restoration' },
 ];
@@ -54,6 +57,8 @@ const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one abi
 const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Lay on Hands', summary: 'Bonus action: heal from a pool of 5 hit points per level. 5 points also cure Poisoned.' },
   { level: 1, name: 'Spellcasting', summary: 'Charisma spells with spell slots: Bless, Cure Wounds and Shield of Faith, more as you grow.' },
+  // HOUSE RULE: like the Ranger's Prepared Hunter, protective spells cast before a fight take effect as it starts, at no action cost.
+  { level: 1, name: 'Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Weapon Mastery', summary: 'Use the mastery property of two weapon kinds.' },
   // HOUSE RULE: the SRD gives the Fighting Style at level 2; every class here picks one at creation.
   { level: 1, name: 'Fighting Style', summary: 'Choose a fighting style.' },
@@ -61,18 +66,20 @@ const FEATURES: ClassFeature[] = [
   { level: 3, name: 'Channel Divinity', summary: 'Two uses (three at 11). One returns on a short rest, all on a long rest.' },
   { level: 3, name: 'Oath of Devotion', summary: 'Oath spells always ready: Shield of Faith, later Aid.' },
   { level: 3, name: 'Sacred Weapon', summary: 'Channel Divinity: add your Charisma modifier (at least +1) to melee attack rolls for the rest of the fight.' },
+  // HOUSE RULE: the classic turning, as Frightened.
+  { level: 3, name: 'Turn the Unholy', summary: 'Channel Divinity, action: undead and fiends within 30 ft make a Wisdom save or are Frightened for a minute.' },
   { level: 4, ...ASI_FEATURE },
   { level: 5, name: 'Extra Attack', summary: 'Attack twice with the Attack action.' },
   { level: 5, name: 'Faithful Steed', summary: 'Once per long rest (then a level 2 slot), call back a dispersed companion between fights.', recall: { slotLevel: 2, usesPool: 'faithfulSteed' } },
-  { level: 6, name: 'Aura of Protection', summary: 'You and your companion within 10 ft add your Charisma modifier (at least +1) to saving throws.' },
-  { level: 7, name: 'Aura of Devotion', summary: 'You and your companion within the aura cannot be Charmed.' },
+  { level: 6, name: 'Aura of Protection', summary: 'You and your companion add your Charisma modifier (at least +1) to saving throws.' },
+  { level: 7, name: 'Aura of Devotion', summary: 'You and your companion cannot be Charmed.' },
   { level: 8, ...ASI_FEATURE },
   { level: 9, name: 'Abjure Foes', summary: 'Channel Divinity, action: foes within 60 ft (up to your Charisma modifier) make a Wisdom save or are Frightened and slowed for a minute.' },
-  { level: 10, name: 'Aura of Courage', summary: 'You and your companion within the aura cannot be Frightened.' },
+  { level: 10, name: 'Aura of Courage', summary: 'You and your companion cannot be Frightened.' },
   { level: 11, name: 'Radiant Strikes', summary: 'Melee weapon and unarmed hits deal an extra 1d8 radiant damage.' },
   { level: 12, ...ASI_FEATURE },
   { level: 14, name: 'Restoring Touch', summary: 'Lay on Hands can also end Blinded, Charmed, Frightened, Paralyzed or Stunned for 5 points each.' },
-  { level: 15, name: 'Smite of Protection', summary: 'After a Divine Smite, you and allies in the aura have half cover (+2 AC) until your next turn.' },
+  { level: 15, name: 'Smite of Protection', summary: 'After a Divine Smite, you and your companion have half cover (+2 AC) until your next turn.' },
   { level: 16, ...ASI_FEATURE },
   { level: 18, name: 'Aura Expansion', summary: 'Your aura reaches 30 ft.' },
   { level: 19, name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' },

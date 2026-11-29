@@ -74,6 +74,7 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'barkskin',
   'protection_from_energy',
   'stoneskin',
+  'protection_from_evil_and_good',
   'fire_shield',
   'aura_of_life',
   'mirror_image',

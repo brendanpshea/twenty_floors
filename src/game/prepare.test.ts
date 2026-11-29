@@ -62,6 +62,20 @@ describe('manual precast on the explore bar', () => {
     expect((fighter.ui.hud?.actions ?? []).some((a) => a.id.startsWith('cast_prep:'))).toBe(false);
   });
 
+  it('shows the Paladin its own prep spells (Vigil), and preparing one spends a slot and shows the chip', async () => {
+    const h = makeHarness({ reveal: true });
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(1, { cls: 'paladin' }), shortRestsLeft: 2 }, 1);
+    await s.enter();
+    const ids = h.ui.hud?.actions.map((a) => a.id) ?? [];
+    expect(ids).toContain('cast_prep:bless');
+    expect(ids).toContain('cast_prep:protection_from_evil_and_good');
+    expect(ids).not.toContain('cast_prep:conjure_animals');
+    const before = s.state.pc.resources['slot1']?.current ?? 0;
+    await press(s, 'protection_from_evil_and_good');
+    expect(s.state.pc.resources['slot1']?.current).toBe(before - 1);
+    expect(h.ui.hud?.player.prepared?.map((c) => c.name)).toEqual(['Protection from Evil and Good']);
+  });
+
   it('spends the slot at once and shows a "Prepared" chip', async () => {
     const { h, s } = await enter(9);
     const before = slot3(s);

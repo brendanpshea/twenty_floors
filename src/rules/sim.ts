@@ -119,7 +119,7 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
 
 /**
  * Paladin: Lay on Hands when hurt (the companion too when it is close to falling), Sacred Weapon and Holy Nimbus at the start of a
- * fight, Abjure Foes against a crowd. Null when the hero has none of it.
+ * fight, Turn the Unholy against undead and fiends, Abjure Foes against a crowd. Null when the hero has none of it.
  */
 function paladinUpkeep(combat: CombatApi, c: Creature, needsHeal: boolean): Command | null {
   if (!c.resources['layOnHands']) return null;
@@ -129,7 +129,16 @@ function paladinUpkeep(combat: CombatApi, c: Creature, needsHeal: boolean): Comm
   const ally = combat.creatures().find((o) => o !== c && isAlive(o) && o.faction === 'player' && o.hp <= o.maxHp * 0.4);
   if (ally && combat.canUse('lay_on_hands_ally').ok && combat.validTargets('lay_on_hands_ally').includes(ally.id)) return { type: 'action', actionId: 'lay_on_hands_ally', targetId: ally.id };
   const boss = hostiles.some((h) => h.level >= 1 || MONSTERS.find((m) => m.id === h.defId)?.role === 'boss');
-  if (combat.round <= 2 && (boss || hostiles.length >= 2) && !c.resources['_sacredWeapon'] && combat.canUse('sacred_weapon').ok) return { type: 'action', actionId: 'sacred_weapon' };
+  // Turn the Unholy (HOUSE RULE): on the first turn against two or more undead or fiends in range (one is enough if it is an elite or a boss),
+  // in preference to Sacred Weapon: the Channel Divinity use that is left is kept for it.
+  const unholy = hostiles.filter((h) => ['undead', 'fiend'].includes(MONSTERS.find((m) => m.id === h.defId)?.type ?? '') && Math.max(Math.abs(h.pos.x - c.pos.x), Math.abs(h.pos.y - c.pos.y)) <= 6);
+  const bigUnholy = unholy.some((h) => ['elite', 'boss'].includes(MONSTERS.find((m) => m.id === h.defId)?.role ?? ''));
+  const unholyFight = unholy.length >= 2 || bigUnholy;
+  if (combat.round <= 2 && unholyFight && !combat.turn.actionUsed && unholy.some((h) => !h.conditions.some((x) => x.condition === 'frightened' && x.sourceId === c.id)) && combat.canUse('turn_the_unholy').ok) {
+    return { type: 'action', actionId: 'turn_the_unholy' };
+  }
+  const sacredSpare = !unholyFight || (c.resources['channelDivinity']?.current ?? 0) >= 2;
+  if (sacredSpare && combat.round <= 2 && (boss || hostiles.length >= 2) && !c.resources['_sacredWeapon'] && combat.canUse('sacred_weapon').ok) return { type: 'action', actionId: 'sacred_weapon' };
   if (combat.round <= 2 && (boss || hostiles.length >= 3) && combat.canUse('holy_nimbus').ok) return { type: 'action', actionId: 'holy_nimbus' };
   const crowd = hostiles.filter((h) => Math.max(Math.abs(h.pos.x - c.pos.x), Math.abs(h.pos.y - c.pos.y)) <= 12).length;
   if (crowd >= 3 && !combat.turn.actionUsed && (c.resources['channelDivinity']?.current ?? 0) >= 2 && combat.canUse('abjure_foes').ok) return { type: 'action', actionId: 'abjure_foes' };

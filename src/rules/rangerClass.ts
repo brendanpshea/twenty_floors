@@ -125,21 +125,21 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
     spellSlots: HALF_CASTER_SLOTS,
     preparedSpells: [
       { level: 1, spellId: 'cure_wounds', bar: true },
-      { level: 1, spellId: 'longstrider' },
+      { level: 1, spellId: 'longstrider', prep: true },
       // Level 2 slots (class level 5).
-      { level: 5, spellId: 'barkskin' },
-      { level: 5, spellId: 'aid' },
+      { level: 5, spellId: 'barkskin', prep: true },
+      { level: 5, spellId: 'aid', prep: true },
       { level: 5, spellId: 'lesser_restoration' },
       // Level 3 slots (9).
-      { level: 9, spellId: 'conjure_animals', bar: true, barGroup: CONJURE_BAR },
+      { level: 9, spellId: 'conjure_animals', prep: true, bar: true, barGroup: CONJURE_BAR },
       { level: 9, spellId: 'protection_from_energy' },
       // Level 4 slots (13).
-      { level: 13, spellId: 'conjure_woodland_beings', bar: true, barGroup: CONJURE_BAR },
+      { level: 13, spellId: 'conjure_woodland_beings', prep: true, bar: true, barGroup: CONJURE_BAR },
       { level: 13, spellId: 'stoneskin' },
       // Level 5 slots (17).
       { level: 17, spellId: 'greater_restoration' },
       // HOUSE RULE: Conjure Elemental is a Druid and Wizard spell in the SRD; the Ranger has it from its first 5th-level slot.
-      { level: 17, spellId: 'conjure_elemental', bar: true, barGroup: CONJURE_BAR },
+      { level: 17, spellId: 'conjure_elemental', prep: true, bar: true, barGroup: CONJURE_BAR },
     ],
     resourcesAt(level) {
       const row = rangerLevel(level);

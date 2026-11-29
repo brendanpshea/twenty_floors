@@ -22,7 +22,7 @@ export interface ClassFeature {
   companionBond?: true;
   /** HOUSE RULE "Stalker": the stealth contest also runs in boss encounters for this hero (it can surprise bosses and open with an Ambush turn). Everyone else meets bosses always alert. */
   ambushBosses?: true;
-  /** HOUSE RULE "Prepared Hunter": the hero can cast its conjure spells and buffs out of combat (src/rules/prepare.ts); they take effect as the next fight starts, at no action cost. */
+  /** HOUSE RULE "Prepared Hunter" (Ranger), "Vigil" (Paladin): the hero can cast its `prep` spells out of combat (src/rules/prepare.ts); they take effect as the next fight starts, at no action cost. */
   precast?: true;
   /** Only for heroes of this subclass (see `ClassDef.subclasses`); absent: every subclass. */
   subclass?: string;
@@ -47,6 +47,11 @@ export interface PreparedSpell {
    * (the Ranger's conjurations: the bar stays at three spell buttons).
    */
   barGroup?: { id: string; keep: number };
+  /**
+   * A "prep" spell: with the class's `precast` feature the hero can cast it out of combat, before a fight, and it takes effect as the
+   * fight starts (src/rules/prepare.ts). The explore bar lists these, concentration spells first, then by spell level.
+   */
+  prep?: true;
 }
 
 export interface StartingKit {

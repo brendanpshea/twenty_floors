@@ -105,7 +105,7 @@ describe('paladin class data', () => {
 
   it('prepares Bless and Cure Wounds on the bar, Shield of Faith, Aid and Death Ward under More', () => {
     const ids = (level: number): string[] => toCreature(paladin(level), HERO_AT).actions.filter((a) => a.id.startsWith('spell_')).map((a) => a.id);
-    expect(ids(1)).toEqual(['spell_bless', 'spell_cure_wounds', 'spell_shield_of_faith']);
+    expect(ids(1)).toEqual(['spell_bless', 'spell_cure_wounds', 'spell_shield_of_faith', 'spell_protection_from_evil_and_good']);
     const menu = (level: number, id: string): string | undefined => toCreature(paladin(level), HERO_AT).actions.find((a) => a.id === id)?.menu;
     expect(menu(1, 'spell_bless')).toBeUndefined();
     expect(menu(1, 'spell_cure_wounds')).toBeUndefined();
@@ -114,7 +114,7 @@ describe('paladin class data', () => {
     expect(menu(5, 'spell_aid')).toBe('more');
     expect(ids(12)).not.toContain('spell_death_ward');
     expect(menu(13, 'spell_death_ward')).toBe('more');
-    expect(preparedAt(PALADIN, 1).map((p) => p.spellId)).toEqual(['bless', 'cure_wounds', 'shield_of_faith']);
+    expect(preparedAt(PALADIN, 1).map((p) => p.spellId)).toEqual(['bless', 'cure_wounds', 'shield_of_faith', 'protection_from_evil_and_good']);
     expect(classInfo(PALADIN).featureSummaries.join(' ')).toContain('Bless');
   });
 });
@@ -193,61 +193,7 @@ describe('Lay on Hands', () => {
   });
 });
 
-describe('auras', () => {
-  /** Saving-throw bonus the hero and a companion roll at the end of a turn, with the companion `dist` cells away. */
-  function saveBonuses(level: number, dist: number): { hero: number; pet: number; heroCha: number } {
-    const pc = paladin(level, 'a', (p) => (p.build.baseAbilities.cha = 16));
-    const h = toCreature(pc, HERO_AT);
-    const pet = createCompanion(requireCompanion('pseudodragon'), level, undefined, { x: HERO_AT.x + dist, y: HERO_AT.y });
-    h.conditions.push(makeCondition('poisoned', null, 'x', { ability: 'wis', dc: 40 }));
-    pet.conditions.push(makeCondition('poisoned', null, 'x', { ability: 'wis', dc: 40 }));
-    const f = fight(h, [foe('wolf', { x: 13, y: 0 }), pet]);
-    for (let i = 0; i < 3 && !f.events.some((e) => e.type === 'saveRoll' && e.creatureId === pet.id); i++) endTurn(f);
-    const bonusOf = (id: string): number => {
-      const e = f.events.find((x) => x.type === 'saveRoll' && x.creatureId === id);
-      return e && e.type === 'saveRoll' ? e.bonus : NaN;
-    };
-    const chaMod = Math.floor((h.abilities.cha - 10) / 2);
-    return { hero: bonusOf(h.id), pet: bonusOf(pet.id), heroCha: chaMod };
-  }
-
-  it('Aura of Protection adds the Charisma modifier to the paladin and to a companion within 10 ft only', () => {
-    const noAura = saveBonuses(5, 2);
-    const near = saveBonuses(6, 2);
-    const far = saveBonuses(6, 4);
-    expect(near.heroCha).toBeGreaterThanOrEqual(3);
-    // The paladin's own bonus rises by the Charisma modifier (plus the proficiency step 5 -> 6 is none: both are +3).
-    expect(near.hero - noAura.hero).toBe(near.heroCha);
-    expect(near.pet - far.pet).toBe(near.heroCha);
-    expect(far.hero).toBe(near.hero);
-  });
-
-  it('Aura Expansion (18) reaches 30 ft', () => {
-    const wide = saveBonuses(18, 6);
-    const narrow = saveBonuses(17, 6);
-    expect(wide.pet - narrow.pet).toBeGreaterThanOrEqual(wide.heroCha);
-  });
-
-  it('Aura of Devotion and Courage make the paladin and a companion in range immune to Charmed and Frightened', () => {
-    /** Which of the hero and the companion (`dist` cells away) end up with the condition after a monster's gaze (an aura with no save). */
-    const gazed = (level: number, condition: 'charmed' | 'frightened', dist: number): { hero: boolean; pet: boolean } => {
-      const h = toCreature(paladin(level), HERO_AT);
-      h.maxHp = h.hp = 300;
-      const pet = createCompanion(requireCompanion('pseudodragon'), level, undefined, { x: HERO_AT.x + dist, y: HERO_AT.y });
-      const enemy = foe('wolf', { x: 12, y: 4 });
-      enemy.auras = [{ id: 'gaze', name: 'Gaze', description: 'Gaze.', radius: 20, applies: { condition } }];
-      const f = fight(h, [enemy, pet]);
-      for (let i = 0; i < 3; i++) endTurn(f);
-      return { hero: h.conditions.some((c) => c.condition === condition), pet: pet.conditions.some((c) => c.condition === condition) };
-    };
-    expect(gazed(6, 'charmed', 2)).toEqual({ hero: true, pet: true });
-    expect(gazed(7, 'charmed', 2)).toEqual({ hero: false, pet: false });
-    expect(gazed(7, 'charmed', 5).pet).toBe(true);
-    expect(gazed(7, 'charmed', 5).hero).toBe(false);
-    expect(gazed(9, 'frightened', 2)).toEqual({ hero: true, pet: true });
-    expect(gazed(10, 'frightened', 2)).toEqual({ hero: false, pet: false });
-  });
-});
+// The auras (they always cover the companion) are tested in paladinPrecast.test.ts.
 
 describe('Channel Divinity', () => {
   it('Sacred Weapon adds the Charisma modifier to melee attack rolls and spends a use', () => {

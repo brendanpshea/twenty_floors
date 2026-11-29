@@ -463,6 +463,22 @@ export const SPELLS: SpellDef[] = [
     effects: ['shieldOfFaith'],
   },
   {
+    id: 'protection_from_evil_and_good',
+    name: 'Protection from Evil and Good',
+    level: 1,
+    school: 'abjuration',
+    lists: ['cleric'],
+    castingTime: 'action',
+    concentration: true,
+    durationRounds: 100,
+    description:
+      'Touch a willing creature. Aberrations, celestials, elementals, fey, fiends and undead attack it with disadvantage and cannot charm or frighten it. Concentration, 10 minutes.',
+    icon: 'spell',
+    targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
+    resolution: 'buff',
+    effects: ['buff:protection'],
+  },
+  {
     id: 'inflict_wounds',
     name: 'Inflict Wounds',
     level: 1,

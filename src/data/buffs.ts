@@ -38,8 +38,8 @@ export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
     // 2d4 + 4 Temporary Hit Points; the average is given.
     b({ id: 'false_life', name: 'False Life', level: 1, concentration: false, fights: 1, passives: [{ type: 'tempHp', amount: 9 }], summary: '9 temporary hit points.', potion: { rarity: 'uncommon' } }),
     b({ id: 'longstrider', name: 'Longstrider', level: 1, concentration: false, fights: 3, passives: [{ type: 'speedBonus', cells: 2 }], summary: '+10 ft speed.', potion: { rarity: 'uncommon' } }),
-    // Not kept: the guard against being charmed, frightened or possessed by those creatures.
-    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack with disadvantage.', potion: { rarity: 'uncommon' } }),
+    // Attack disadvantage by the attacker's type is the `ward_<type>` flags; combat.ts also makes the holder immune to being Charmed or Frightened by those types (and gives advantage on saves against such effects already on it). Not kept: possession.
+    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack with disadvantage and cannot charm or frighten you.', potion: { rarity: 'uncommon' } }),
     b({ id: 'aid', name: 'Aid', level: 2, concentration: false, fights: 3, passives: [{ type: 'maxHpBonus', flat: 5 }], summary: 'Raises your hit points and their maximum by 5.', potion: { rarity: 'uncommon' } }),
     b({ id: 'blur', name: 'Blur', level: 2, concentration: true, fights: 1, passives: [{ type: 'attackersDisadvantage' }], summary: 'Attacks against you have disadvantage.', potion: { rarity: 'uncommon' } }),
     // Armor Class cannot be less than 17.

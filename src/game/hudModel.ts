@@ -253,7 +253,10 @@ export function buildHudModel(inp: HudInputs): HudModel {
       model.actions = mergeShove(
         combat.availableActions().map((a) => {
           const check = combat.canUse(a.id);
-          return hudAction(player, a, check.ok, check.reason, a.id === selectedActionId);
+          const out = hudAction(player, a, check.ok, check.reason, a.id === selectedActionId);
+          // Turn the Unholy lives under More, but comes onto the bar while an undead or a fiend is in range (30 ft).
+          if (a.id === 'turn_the_unholy' && combat.creatures().some((o) => o.faction === 'enemy' && !o.dead && o.hp > 0 && cellDistance(o.pos, player.pos) <= 6 && ['undead', 'fiend'].includes(monsterDef(o.defId)?.type ?? ''))) delete out.menu;
+          return out;
         }),
         selectedActionId,
       );
