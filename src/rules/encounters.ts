@@ -146,7 +146,10 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   // table together with themeForDepth.
   bossByDepth: { 4: 'green_hag', 5: 'otyugh', 6: 'shambling_mound', 7: 'treant', 8: 'pirate_captain', 9: 'assassin', 10: 'stone_golem', 11: 'archmage', 12: 'clay_golem', 13: 'fire_giant', 14: 'remorhaz', 15: 'adult_white_dragon', 16: 'storm_giant', 17: 'adult_green_dragon', 18: 'marilith', 19: 'balor', 20: 'adult_red_dragon' },
   themeTuning: THEME_TUNING,
-  depthScale: Array<number>(20).fill(1),
+  // Floors 11-20 at 70% of their tuned budgets: those floors were tuned against the plate-and-shield Champion alone, and
+  // every other build (Paladin, archers, Wizard Knight) failed them. Measured at 80% and 65% (12 runs a floor, floors
+  // 11/14/17/20): shield Fighter 79% and 81%, Wizard Knight 75% and 81%, Paladin 54% and 65%, Fighter archer 29% and 50%.
+  depthScale: Array.from({ length: 20 }, (_, i) => (i >= 10 ? 0.7 : 1)),
   combatFactorByDepth: [0.65, 0.52, 0.55],
   richEscortsFromDepth: 6,
   monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },

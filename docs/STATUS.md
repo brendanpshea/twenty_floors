@@ -675,6 +675,24 @@ An original subclass (not the SRD's) picked in `build.choices['subclass']` (`cha
 
 Fixed prepared lists (all on the SRD 5.2.1 class lists; see `PALADIN_PREPARED`, `rangerClass.ts`, `WIZARD_KNIGHT_CASTING`). Paladin: level 5 Aid, Lesser Restoration, Prayer of Healing (out of combat only, `OUT_OF_COMBAT_ONLY_SPELLS`); 13 Death Ward, Aura of Life; 17 Greater Restoration (the SRD Paladin list has no playable level 3 spell, and no Aura of Vitality, Destructive Wave or Circle of Power). Ranger: 1 Longstrider; 5 Barkskin, Aid, Lesser Restoration; 9 Protection from Energy; 13 Stoneskin; 17 Greater Restoration (the SRD Ranger list has no Conjure Barrage, Lightning Arrow, Swift Quiver or Conjure Volley; Entangle, Spike Growth, Pass without Trace and Freedom of Movement are not in the engine). Wizard Knight: 7 Mirror Image, Misty Step; 10 Blur; 13 Haste; 16 Protection from Energy; 19 Greater Invisibility, Stoneskin, Fire Shield (plus the old damage spells). Buff spells carry `buff:<id>` (src/data/buffs.ts; `buffAllies:N` applies it to allies in range: Aura of Life); Misty Step is the `teleport` effect; Lesser and Greater Restoration end a condition (`castRestoration`); Protection from Energy picks acid, cold, fire, lightning or thunder from what hurt the hero or what the enemies deal. Upcasting: `ActionDef.upcast` (from `SpellDef.upcast`) scales dice, darts, rays and Aid only when the spell's own slot level is spent out (`upcastAction`). Between fights: `src/rules/partyHeal.ts` (Cure Wounds, Prayer of Healing, Lay on Hands on hero or companion; HUD actions `cast_heal:<spell>:<target>`), `topUpParty` (hero below 60%, companion below 50%, reserve of slots: Paladin 1 or 2, Ranger 1 unless free marks remain, dropped when a rest site is ahead) and `recallBetweenFights` are what the balance harness (floor.ts) does between fights. The bot (`spellPolicy.ts` `preBuffCommand`) buffs rounds 1 and 2 of a hard fight (boss, elite, leveled monster or 3+ enemies). Not modelled: Aura of Life's 1 HP for fallen allies, Prayer of Healing's short rest and once-per-long-rest limit, rooms.ts (an abstract hit-fraction model with no slots).
 
+## Stage 1 classes and the late-floor retune (29 November 2026)
+
+- **Stage 1 scope:** classes are Fighter (Champion), Fighter (Wizard Knight, our own subclass), Paladin (Devotion) and Ranger (Hunter). Species are Human, Dwarf, Elf, Halfling, Orc, Dragonborn and Tiefling.
+- **Floors 11-20 eased:** `ENCOUNTER_TUNING.depthScale` is 0.7 there. Those floors had been tuned against the plate-and-shield Champion alone.
+- **Clear rates on floors 11/14/17/20** (12 runs a floor; expect about 70% difficulty to land between the two columns):
+
+  | Build | At 80% | At 65% |
+  |---|---|---|
+  | Shield Fighter | 79% | 81% |
+  | Wizard Knight | 75% | 81% |
+  | Paladin | 54% | 65% |
+  | Fighter archer | 29% | 50% |
+  | Ranger archer | 17% | 19% |
+  | Ranger two blades | 6% | 12% |
+
+- **Open:** the Ranger is still far behind. Its deaths are now mostly in boss fights, where it cannot ambush.
+- **Harness switches** (`src/balance/floorFit.shared.ts`): `FIT_CLASS`, `FIT_KIT`, `FIT_POLICY`, `FIT_AC`.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see
