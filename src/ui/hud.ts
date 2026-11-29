@@ -809,10 +809,17 @@ export class Hud {
     this.playerConds.hidden = p.conditions.length === 0;
     this.hiddenChip.hidden = !p.hidden;
     const timed = p.timed ?? [];
-    const tkey = JSON.stringify(timed);
+    const prepared = p.prepared ?? [];
+    const tkey = JSON.stringify([prepared, timed]);
     if (tkey !== this.timedKey) {
       this.timedKey = tkey;
       this.timedEl.replaceChildren();
+      // HOUSE RULE (Prepared Hunter): spells cast before the fight, until it starts.
+      for (const pr of prepared) {
+        const chip = h('span', 'tf-chip tf-chip--timed', `Prepared: ${pr.name}`);
+        this.tip.attach(chip, () => ({ title: `Prepared: ${pr.name}`, body: pr.hint }));
+        this.timedEl.append(chip);
+      }
       for (const t of timed) {
         const chip = h('span', 'tf-chip tf-chip--timed', `${t.name} \u00b7 ${t.fightsLeft} fight${t.fightsLeft === 1 ? '' : 's'}`);
         this.tip.attach(chip, () => ({
@@ -822,7 +829,7 @@ export class Hud {
         }));
         this.timedEl.append(chip);
       }
-      this.timedEl.hidden = timed.length === 0;
+      this.timedEl.hidden = timed.length + prepared.length === 0;
     }
     this.resList.sync(p.resources);
     this.resEl.hidden = p.resources.length === 0;

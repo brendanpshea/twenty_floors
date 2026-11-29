@@ -45,6 +45,9 @@ const FEATURES: Record<number, RangerFeature[]> = {
     { name: 'Spellcasting', summary: 'Wisdom spells with spell slots. Cure Wounds is always ready.' },
     { name: 'Favored Enemy', summary: "Hunter's Mark is always ready, with free casts each long rest (2 now, more at levels 5, 9, 13 and 17)." },
     { name: 'Weapon Mastery', summary: 'Use the mastery property of two weapon kinds.' },
+    // HOUSE RULES (not in the SRD): see Stalker and Prepared Hunter in src/rules/rangerClass.ts.
+    { name: 'Stalker', summary: 'You can surprise bosses.' },
+    { name: 'Prepared Hunter', summary: 'Cast conjure spells and buffs before a fight.' },
     // HOUSE RULE: the SRD gives the fighting style at level 2; every class here picks it at creation.
     { name: 'Fighting Style', summary: 'Choose a fighting style now (the SRD gives it at level 2).' },
   ],

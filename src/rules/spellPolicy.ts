@@ -131,13 +131,54 @@ export function isHardFight(hostiles: Creature[]): boolean {
 }
 
 /** A fight worth a big concentration spell: two or more enemies, or a boss or elite. */
-function isWorthConjuring(hostiles: Creature[]): boolean {
+export function isWorthConjuring(hostiles: Creature[]): boolean {
   return hostiles.length >= 2 || hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite');
 }
 
 /** A boss, an elite or a leveled monster, or a lone enemy with a lot of hit points: one creature worth locking down. */
-function isBigTarget(hostiles: Creature[]): boolean {
+export function isBigTarget(hostiles: Creature[]): boolean {
   return hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite') || (hostiles.length === 1 && (hostiles[0] as Creature).maxHp >= 80);
+}
+
+/**
+ * Where a conjured pack or spirit goes (shared by the bot's in-fight cast and the precast of src/rules/prepare.ts): an open cell in
+ * range and in line of sight of the caster, as close to the enemy as the spell reaches (an enemy beyond the range: the farthest cell
+ * toward it). Conjure Elemental: next to the most dangerous enemy (boss, elite, level, then hit points). Conjure Animals: the cell
+ * with the most enemies within 2 cells, then the nearest to the caster. Undefined for any other spell or when nothing is legal.
+ */
+export function conjurePoint(combat: CombatApi, c: Creature, a: ActionDef, hostiles: Creature[], nav?: NavGrid): GridPos | undefined {
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o.pos.x === p.x && o.pos.y === p.y);
+  const open = (p: GridPos): boolean => !occupied(p) && (nav ? nav.inBounds(p) && nav.isWalkable(p) : true);
+  const range = a.targeting.kind === 'point' ? a.targeting.range : 12;
+  const beside = (f: Creature): GridPos | undefined => {
+    let best: GridPos | undefined;
+    for (let dx = -range; dx <= range; dx++) {
+      for (let dy = -range; dy <= range; dy++) {
+        const p = { x: c.pos.x + dx, y: c.pos.y + dy };
+        if (!open(p) || (nav && Math.max(Math.abs(dx), Math.abs(dy)) > 1 && !nav.hasLineOfSight(c.pos, p))) continue;
+        if (!best || chebyshev(p, f.pos) < chebyshev(best, f.pos) || (chebyshev(p, f.pos) === chebyshev(best, f.pos) && chebyshev(p, c.pos) < chebyshev(best, c.pos))) best = p;
+      }
+    }
+    return best;
+  };
+  if (a.effects?.includes('conjureElemental')) {
+    const rank = (h: Creature): number => (roleOfDef(h) === 'boss' ? 1000 : roleOfDef(h) === 'elite' ? 400 : 0) + h.level * 100 + h.maxHp / 10;
+    for (const f of [...hostiles].sort((x, y) => rank(y) - rank(x))) {
+      const p = beside(f);
+      if (p) return p;
+    }
+    return undefined;
+  }
+  if (!a.effects?.includes('conjureAnimals')) return undefined;
+  let best: { p: GridPos; n: number; d: number } | undefined;
+  for (const f of hostiles) {
+    const p = beside(f);
+    if (!p) continue;
+    const n = hostiles.filter((o) => chebyshev(o.pos, p) <= 2).length;
+    const d = chebyshev(c.pos, p);
+    if (!best || n > best.n || (n === best.n && d < best.d)) best = { p, n, d };
+  }
+  return best?.p;
 }
 
 /**
@@ -157,45 +198,18 @@ function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature
     const a = c.actions.find((x) => x.id === `spell_${id}`);
     return a && combat.canUse(a.id).ok ? a : undefined;
   };
-  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o.pos.x === p.x && o.pos.y === p.y);
-  const open = (p: GridPos): boolean => !occupied(p) && (nav ? nav.inBounds(p) && nav.isWalkable(p) : true);
-  const range = (a: ActionDef): number => (a.targeting.kind === 'point' ? a.targeting.range : 12);
-  /** An open cell in range as close to enemy `f` as the spell reaches (an enemy beyond the range: the farthest cell toward it). */
-  const beside = (f: Creature, a: ActionDef): GridPos | undefined => {
-    const r = range(a);
-    let best: GridPos | undefined;
-    for (let dx = -r; dx <= r; dx++) {
-      for (let dy = -r; dy <= r; dy++) {
-        const p = { x: c.pos.x + dx, y: c.pos.y + dy };
-        if (!open(p) || (nav && Math.max(Math.abs(dx), Math.abs(dy)) > 1 && !nav.hasLineOfSight(c.pos, p))) continue;
-        if (!best || chebyshev(p, f.pos) < chebyshev(best, f.pos) || (chebyshev(p, f.pos) === chebyshev(best, f.pos) && chebyshev(p, c.pos) < chebyshev(best, c.pos))) best = p;
-      }
-    }
-    return best;
-  };
   const elemental = get('conjure_elemental');
   if (elemental && isBigTarget(hostiles)) {
-    // Next to the most dangerous enemy (boss, elite, level, then hit points).
-    const rank = (h: Creature): number => (roleOfDef(h) === 'boss' ? 1000 : roleOfDef(h) === 'elite' ? 400 : 0) + h.level * 100 + h.maxHp / 10;
-    for (const f of [...hostiles].sort((x, y) => rank(y) - rank(x))) {
-      const p = beside(f, elemental);
-      if (p) return cmd(elemental, { point: p });
-    }
+    const p = conjurePoint(combat, c, elemental, hostiles, nav);
+    if (p) return cmd(elemental, { point: p });
   }
   const beings = get('conjure_woodland_beings');
   const bowHero = isArcher(c);
   if (beings && !bowHero) return cmd(beings);
   const pack = get('conjure_animals');
   if (!pack) return null;
-  let best: { p: GridPos; n: number; d: number } | undefined;
-  for (const f of hostiles) {
-    const p = beside(f, pack);
-    if (!p) continue;
-    const n = hostiles.filter((o) => chebyshev(o.pos, p) <= 2).length;
-    const d = chebyshev(c.pos, p);
-    if (!best || n > best.n || (n === best.n && d < best.d)) best = { p, n, d };
-  }
-  return best ? cmd(pack, { point: best.p }) : null;
+  const spot = conjurePoint(combat, c, pack, hostiles, nav);
+  return spot ? cmd(pack, { point: spot }) : null;
 }
 
 /**

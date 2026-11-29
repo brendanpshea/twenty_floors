@@ -140,6 +140,7 @@ export class FloorSession {
       shownActive: null,
       lastHitBy: '',
       fallen: new Set(),
+      prepared: [],
       scouted: new Set(),
       ghosted: new Set(),
       entityVisible: new Map(),

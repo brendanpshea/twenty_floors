@@ -716,7 +716,7 @@ export class Effects {
         this.host.point(fx.on, 0, _c);
         s.maxd = _c.y; // ground under the target
         s.hit = fx.big === true;
-        s.el = EL_INDEX.radiant!;
+        s.el = EL_INDEX[fx.element ?? 'radiant']!;
         if (this.caps.secondary) for (let i = 0; i < POOL_RING; i++) if (!this.ringUsed[i]) { s.ring = i; this.ringUsed[i] = 1; break; }
         return true;
       }

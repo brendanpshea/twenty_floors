@@ -18,6 +18,7 @@ import type {
   MonsterRole,
   PassiveEffect,
   ReachableCell,
+  ResourcePool,
   RiderState,
   TurnState,
 } from '../core/types';
@@ -59,7 +60,7 @@ const navReaders = new WeakMap<CombatApi, NavGrid>();
 export const LEGENDARY = { conditionValue: 12 };
 /**
  * HOUSE RULE (off until measured): when the hero surprises EVERY enemy (the "unseen" opener), the surprised monsters also
- * lose their first turn. Never in a boss fight (bosses are always alert, so there is no contest). Mutable for the balance harness.
+ * lose their first turn. Never in a boss fight unless the hero stalks bosses (Ranger; others meet bosses always alert, so there is no contest). Mutable for the balance harness.
  */
 export const SURPRISE = { loseFirstTurn: false };
 
@@ -278,6 +279,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   let ambushTurn = false;
   /** The ambush turn's second volley (a ranged Attack action taken a second time) has been granted. */
   let ambushVolley = false;
+  /**
+   * HOUSE RULE (Prepared Hunter, CombatBeginOptions.precast): true while the hero's prepared spells are cast as the fight starts. The
+   * hero's turn state is borrowed, a cast costs no action and no slot (the slot was spent out of combat; `prepaidLevel` scales it).
+   */
+  let precasting = false;
+  let prepaidLevel: number | null = null;
   /**
    * VANISH (HOUSE RULE: the SRD Hide action made automatic). Enemies that lost track of the hero -> the cell they last knew it at.
    * They cannot target the hero (attacks and single-target effects; areas still hit if the hero stands in them), walk toward that
@@ -543,6 +550,24 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         !isIncapacitated(o) &&
         chebyshev(o.pos, tgt.pos) <= 1,
     );
+  }
+
+  /**
+   * HOUSE RULE (Arrow of Slaying, src/rules/arrows.ts): the pack's arrow for this target, when `a` is a longbow or shortbow shot at a
+   * boss (an elite when there is no boss among the foes) of the arrow's creature type. The pool is `item:arrow_of_slaying_<type>`.
+   */
+  function slayingArrow(att: Creature, a: ActionDef, tgt: Creature): { pool: ResourcePool } | undefined {
+    if (!a.id.startsWith('atk_') || !isRangedAttack(a)) return undefined;
+    const weapon = getItem(a.id.slice('atk_'.length));
+    const kind = weapon?.baseId ?? weapon?.id;
+    if (kind !== 'longbow' && kind !== 'shortbow') return undefined;
+    const type = MONSTERS.find((m) => m.id === tgt.defId)?.type;
+    const pool = type ? att.resources[`item:arrow_of_slaying_${type}`] : undefined;
+    if (!pool || pool.current <= 0) return undefined;
+    const role = roleOf(tgt);
+    const bossHere = all.some((o) => isAlive(o) && areHostile(att, o) && roleOf(o) === 'boss');
+    if (role !== 'boss' && !(role === 'elite' && !bossHere)) return undefined;
+    return { pool };
   }
 
   const isOathbowShot = (a: ActionDef): boolean => a.effects?.some((e) => e.startsWith('sworn:')) === true;
@@ -2114,6 +2139,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Oathbow: the sworn enemy takes extra piercing dice from the bow (the hit that names it already does).
       const oath = fx.find((e) => e.startsWith('sworn:'));
       if (oath && !reaction && swearEnemy(att, tgt)) parts.push({ type: 'piercing', amount: rollDice(rng, oath.slice(6), { crit }).total });
+      // HOUSE RULE (Arrow of Slaying): the first bow hit against a boss (or an elite when no boss stands) of the arrow's type uses one up.
+      const arrow = slayingArrow(att, a, tgt);
+      if (arrow && !reaction) {
+        arrow.pool.current -= 1;
+        const extra = rollDice(rng, '6d10', { crit }).total;
+        const saved = rollSave(tgt, 'con', 17, undefined, { magical: true });
+        const amount = saved ? Math.floor(extra / 2) : extra;
+        emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount, slotLevel: 0, crit: false, label: 'Slaying!', element: 'force' });
+        log(`Arrow of Slaying! +${amount} damage.`);
+        parts.push({ type: 'force', amount });
+      }
       // Enlarge: extra dice on a weapon hit, of the weapon's own damage type.
       const big = att.resources['_bonusDice'];
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
@@ -2351,7 +2387,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function useCheck(c: Creature, id: string): { ok: boolean; reason?: string } {
-    if (!began) return { ok: false, reason: 'Combat has not begun' };
+    if (!began && !precasting) return { ok: false, reason: 'Combat has not begun' };
     if (over) return { ok: false, reason: 'Combat is over' };
     if (c.id !== turn.creatureId) return { ok: false, reason: 'Not your turn' };
     const a = findAction(c, id);
@@ -2359,7 +2395,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (isIncapacitated(c)) return { ok: false, reason: 'Incapacitated' };
     const cost = actionCost(c, a);
     if (cost === 'reaction') return { ok: false, reason: 'Reactions trigger automatically' };
-    if (a.uses) {
+    if (a.uses && !precasting) {
       const pool = c.resources[a.uses.resource];
       if (!pool) return { ok: false, reason: 'No uses available' };
       if (pool.current < a.uses.amount) {
@@ -2369,7 +2405,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
     if (c.resources['_sacredWeapon'] && a.effects?.some((e) => e.startsWith('sacredWeapon:'))) return { ok: false, reason: 'Already blazing' };
     if (a.effects?.some((e) => e.startsWith('holyNimbus:')) && nimbus.has(c.id)) return { ok: false, reason: 'Already glowing' };
-    if (a.slot && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
+    if (a.slot && !precasting && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
     if (a.recharge !== undefined && spentRecharge.get(c.id)?.has(a.id)) return { ok: false, reason: 'Recharging' };
     // Dash and Disengage mean nothing for a creature that cannot move (grappled, restrained, speed 0).
     if ((a.effects?.includes('dash') || a.effects?.includes('disengage') || a.effects?.includes('aggressive')) && speedOf(c) <= 0) return { ok: false, reason: 'You cannot move' };
@@ -3067,8 +3103,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     if (cost === 'bonus') turn.bonusUsed = true;
-    if (a.uses) (c.resources[a.uses.resource] as { current: number }).current -= a.uses.amount;
-    if (a.slot) {
+    if (a.uses && !precasting) (c.resources[a.uses.resource] as { current: number }).current -= a.uses.amount;
+    if (a.slot && precasting) {
+      // Prepared out of combat: the slot is already spent; the level it was cast at scales the spell.
+      if (prepaidLevel !== null && prepaidLevel > a.slot.level && a.upcast) a = upcastAction(a, prepaidLevel - a.slot.level);
+    } else if (a.slot) {
       // The lowest slot that fits (a higher one only when the lower ones are spent).
       const level = lowestSlot(c.resources, a.slot.level);
       if (level !== null) {
@@ -3223,6 +3262,39 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     resolveOn(c, a, primary);
   }
 
+  /** HOUSE RULE (Prepared Hunter): cast the prepared spells for free, one step at a time (see CombatBeginOptions.precast). */
+  function runPrecast(hero: Creature, plan: NonNullable<CombatBeginOptions['precast']>): void {
+    const saved = { ...turn };
+    const names: string[] = [];
+    precasting = true;
+    try {
+      for (let i = 0; i < 8; i++) {
+        turn.creatureId = hero.id;
+        turn.actionUsed = false;
+        turn.bonusUsed = false;
+        atk.open = false;
+        atk.left = 0;
+        const step = plan(api, nav);
+        if (!step) break;
+        const a = findAction(hero, step.actionId);
+        if (!a || !useCheck(hero, a.id).ok) continue;
+        const t = a.targeting;
+        if (t.kind === 'creature' && (step.targetId === undefined || !targetsFor(hero, a).includes(step.targetId))) continue;
+        if (t.kind === 'point' && (!pointLegal(hero, a, step.point) || ((a.effects?.includes('conjureAnimals') || a.effects?.includes('conjureElemental')) && step.point && (!nav.isWalkable(step.point) || occupiedBy(step.point, hero.id))))) continue;
+        prepaidLevel = step.slotLevel ?? null;
+        doAction(hero, a, step.targetId, step.point);
+        names.push(a.name);
+      }
+      if (names.length > 0) log(`Prepared: ${names.join(', ')}.`);
+    } finally {
+      precasting = false;
+      prepaidLevel = null;
+      Object.assign(turn, saved);
+      atk.open = false;
+      atk.left = 0;
+    }
+  }
+
   /** Hit probability (attacks) or failed-save probability (saves) of an action; null if neither. */
   function chanceOf(a: ActionDef, c: Creature, tgt: Creature): number | null {
     if (a.multiattack) {
@@ -3293,6 +3365,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (ambusher && isAlive(ambusher)) feature(ambusher, 'ambush', 'Ambush!', { targetId: 'player' });
       for (const id of surprised) feature(byId.get(id) as Creature, 'surprised', 'Surprised!', {});
       const hero = byId.get('player');
+      // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first, before Initiative (and before an Ambush turn).
+      if (options.precast && hero && isAlive(hero)) runPrecast(hero, options.precast);
       if (options.heroUnseen && hero && isAlive(hero)) {
         opener.add(hero.id);
         if (SURPRISE.loseFirstTurn) for (const id of surprised) if (byId.get(id)?.faction === 'enemy') lostTurn.add(id);
@@ -3418,12 +3492,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     },
 
     canUse(actionId) {
-      if (!began) return { ok: false, reason: 'Combat has not begun' };
+      if (!began && !precasting) return { ok: false, reason: 'Combat has not begun' };
       return useCheck(active(), actionId);
     },
 
     validTargets(actionId) {
-      if (!began) return [];
+      if (!began && !precasting) return [];
       const c = active();
       const a = findAction(c, actionId);
       return a ? targetsFor(c, a) : [];
@@ -3439,7 +3513,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     },
 
     areaCells(actionId, point) {
-      if (!began) return [];
+      if (!began && !precasting) return [];
       const c = active();
       const a = findAction(c, actionId);
       if (!a || a.targeting.kind !== 'point') return [];

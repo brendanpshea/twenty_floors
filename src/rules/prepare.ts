@@ -1,0 +1,200 @@
+import type { CombatBeginOptions, Creature, PlayerCharacter, ResourcePool } from '../core/types';
+import { isArcher } from './archer';
+import { toCreature } from './character';
+import { classFor, hasClassFeature, preparedAt } from './classes';
+import { isBigTarget, isHardFight, conjurePoint } from './spellPolicy';
+import { highestSlot, lowestSlot, slotsLeft, spendSlot } from './slots';
+import { getSpell } from './spells';
+import { areHostile, clone, isAlive } from './util';
+
+/**
+ * HOUSE RULE "Prepared Hunter" (the `precast` class feature, the Ranger): a hero that sees its prey coming casts its conjure spells and
+ * buffs BEFORE the fight, out of combat. The cast spends its slot at once; the spell is PREPARED (a `PrepEntry`, kept in the floor
+ * state) and takes effect as the next fight starts, at no action cost (CombatBeginOptions.precast, played by the engine). A rest, or
+ * leaving the floor, drops it with no refund. Only one concentration spell can be prepared at a time.
+ *
+ * The explore buttons, the bot and the balance harness all prepare through `prepareSpell`; the bot and the harness choose what with
+ * `smartPrep`.
+ */
+
+/** One prepared spell: which, and the slot level it was cast with (a higher slot scales it). */
+export interface PrepEntry {
+  spellId: string;
+  slotLevel: number;
+}
+
+/** The spells a hero can prepare, in the order the buttons show them: the conjurations (concentration) first, then the buffs. */
+export const PREP_SPELLS: readonly string[] = ['conjure_elemental', 'conjure_woodland_beings', 'conjure_animals', 'barkskin', 'aid', 'longstrider'];
+
+/** The explore action id prefix of a prepare button (after the cast prefix). */
+export const PREP_PREFIX = 'prep:';
+export const prepId = (spellId: string): string => `${PREP_PREFIX}${spellId}`;
+export const parsePrepId = (id: string): string | null => (id.startsWith(PREP_PREFIX) && PREP_SPELLS.includes(id.slice(PREP_PREFIX.length)) ? id.slice(PREP_PREFIX.length) : null);
+
+/** Whether the hero's class has the Prepared Hunter feature at its level. */
+export function canPrepare(pc: PlayerCharacter): boolean {
+  const cls = classFor(pc.build);
+  return !!cls && hasClassFeature(cls, pc.level, 'precast');
+}
+
+const isConcentration = (spellId: string): boolean => getSpell(spellId)?.concentration === true;
+const nameOf = (spellId: string): string => getSpell(spellId)?.name ?? spellId;
+
+/** Spells of the list the hero has prepared at its level (the class's always-ready spells). */
+function known(pc: PlayerCharacter): string[] {
+  const cls = classFor(pc.build);
+  const have = new Set(cls ? preparedAt(cls, pc.level).map((p) => p.spellId) : []);
+  return PREP_SPELLS.filter((id) => have.has(id));
+}
+
+export interface PrepOption {
+  spellId: string;
+  /** `prep:<spell>` (the explore action id after the cast prefix). */
+  id: string;
+  name: string;
+  description: string;
+  concentration: boolean;
+  /** "level 3 slot" or "no slot left". */
+  cost: string;
+  enabled: boolean;
+  reason?: string;
+  prepared: boolean;
+}
+
+/** The prepare buttons the hero has now, with what each would cost. */
+export function prepOptions(pc: PlayerCharacter, prepared: readonly PrepEntry[]): PrepOption[] {
+  if (!canPrepare(pc)) return [];
+  return known(pc).map((spellId) => {
+    const spell = getSpell(spellId);
+    const level = lowestSlot(pc.resources, spell?.level ?? 1);
+    const already = prepared.some((p) => p.spellId === spellId);
+    const out: PrepOption = {
+      spellId,
+      id: prepId(spellId),
+      name: nameOf(spellId),
+      description: `${spell?.description ?? nameOf(spellId)} Cast now, it takes effect when the next fight starts. A rest drops it.`,
+      concentration: isConcentration(spellId),
+      cost: level === null ? 'no slot left' : `level ${level} slot`,
+      enabled: level !== null && !already,
+      prepared: already,
+    };
+    if (already) out.reason = 'Already prepared';
+    else if (level === null) out.reason = 'No spell slots left';
+    return out;
+  });
+}
+
+export type PrepareResult = { pc: PlayerCharacter; prepared: PrepEntry[]; log: string; replaced?: string } | { error: string } | { confirm: string };
+
+/**
+ * Prepare a spell: its slot is spent now and it takes effect as the next fight starts. A second concentration spell replaces the first
+ * (its slot is lost); that comes back as `{ confirm: <name of the one lost> }` until `replace` is passed. Pure.
+ */
+export function prepareSpell(pc: PlayerCharacter, prepared: readonly PrepEntry[], spellId: string, opts: { replace?: boolean } = {}): PrepareResult {
+  if (!canPrepare(pc)) return { error: 'You cannot prepare spells' };
+  if (!known(pc).includes(spellId)) return { error: 'You do not have that spell' };
+  if (prepared.some((p) => p.spellId === spellId)) return { error: 'Already prepared' };
+  const spell = getSpell(spellId);
+  if (!spell) return { error: 'Unknown spell' };
+  const level = lowestSlot(pc.resources, spell.level);
+  if (level === null) return { error: 'No spell slots left' };
+  const other = isConcentration(spellId) ? prepared.find((p) => isConcentration(p.spellId)) : undefined;
+  if (other && !opts.replace) return { confirm: nameOf(other.spellId) };
+  const next = clone(pc);
+  spendSlot(next.resources, level);
+  const list = prepared.filter((p) => p !== other);
+  list.push({ spellId, slotLevel: level });
+  return {
+    pc: next,
+    prepared: list,
+    log: `${pc.build.name} prepares ${spell.name}.${other ? ` ${nameOf(other.spellId)} is lost.` : ''}`,
+    ...(other ? { replaced: nameOf(other.spellId) } : {}),
+  };
+}
+
+/** "Conjure Animals, Barkskin" (the chip: "Prepared: ..."). */
+export function preparedNames(prepared: readonly PrepEntry[]): string {
+  return prepared.map((p) => nameOf(p.spellId)).join(', ');
+}
+
+/**
+ * The engine's precast callback for a list of prepared spells: the concentration spell first, then the buffs. A pack or spirit goes
+ * where `conjurePoint` puts it (the nearest enemy cluster in range and line of sight of the hero's starting cell, else as far forward
+ * as the spell reaches); a buff goes on the hero (Aid reaches the companion too). A spell with no legal place is skipped.
+ */
+export function preparedPlanner(prepared: readonly PrepEntry[]): NonNullable<CombatBeginOptions['precast']> {
+  const queue = [...prepared].sort((a, b) => Number(isConcentration(b.spellId)) - Number(isConcentration(a.spellId)));
+  return (combat, nav) => {
+    const hero = combat.creature('player');
+    if (!hero) return null;
+    while (queue.length > 0) {
+      const e = queue.shift() as PrepEntry;
+      const a = hero.actions.find((x) => x.id === `spell_${e.spellId}`);
+      if (!a) continue;
+      const base = { type: 'action' as const, actionId: a.id, slotLevel: e.slotLevel };
+      if (a.targeting.kind === 'point') {
+        if (a.targeting.range === 0) return base;
+        const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(hero, o));
+        const point = conjurePoint(combat, hero, a, hostiles, nav);
+        if (point) return { ...base, point };
+        continue;
+      }
+      if (a.targeting.kind === 'creature') return { ...base, targetId: hero.id };
+      return base;
+    }
+    return null;
+  };
+}
+
+const isBoss = (c: Creature): boolean => c.resources['_boss'] !== undefined;
+
+/**
+ * What a sensible player prepares for a group (the bot and the balance harness; the group is treated as scouted). Nothing unless the
+ * fight is hard (a boss, an elite, a leveled monster or three or more enemies). Then ONE concentration spell by the Ranger's order
+ * (Conjure Elemental against a boss, elite or single big enemy; Conjure Woodland Beings for a close fighter; Conjure Animals for a
+ * bow hero) and the buffs worth a slot: Barkskin when AC is under 17, Aid with a slot to spare, Longstrider with two to spare. One slot
+ * of the highest level stays in reserve unless it is the boss fight. Hunter's Mark needs no preparing: it is cast with the first attack.
+ */
+export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
+  if (!canPrepare(pc)) return [];
+  const living = foes.filter((f) => isAlive(f));
+  const boss = living.some(isBoss);
+  if (!isHardFight([...living]) && !boss) return [];
+  const hero = toCreature(pc, { x: 0, y: 0 });
+  const have = new Set(known(pc));
+  const res: Record<string, ResourcePool> = clone(pc.resources);
+  const top = highestSlot(res) ?? 0;
+  const out: string[] = [];
+  const cast = (id: string): boolean => {
+    if (!have.has(id)) return false;
+    const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
+    if (lvl === null) return false;
+    // One slot of the highest level stays unspent, except against the boss.
+    if (!boss && lvl === top && (res[`slot${top}`]?.current ?? 0) <= 1) return false;
+    spendSlot(res, lvl);
+    out.push(id);
+    return true;
+  };
+  const order: string[] = [];
+  if (isBigTarget([...living]) || boss) order.push('conjure_elemental');
+  if (!isArcher(hero)) order.push('conjure_woodland_beings');
+  order.push('conjure_animals');
+  for (const id of order) if (cast(id)) break;
+  if (hero.ac < 17) cast('barkskin');
+  if (slotsLeft(res) >= 2) cast('aid');
+  if (slotsLeft(res) >= 3) cast('longstrider');
+  return out;
+}
+
+/** Prepare everything `smartPrep` picks, in order (the harness; the bot goes through the explore buttons). */
+export function autoPrepare(pc: PlayerCharacter, prepared: readonly PrepEntry[], foes: readonly Creature[]): { pc: PlayerCharacter; prepared: PrepEntry[] } {
+  let cur = pc;
+  let list = [...prepared];
+  for (const id of smartPrep(pc, foes)) {
+    const r = prepareSpell(cur, list, id);
+    if ('error' in r || 'confirm' in r) continue;
+    cur = r.pc;
+    list = r.prepared;
+  }
+  return { pc: cur, prepared: list };
+}

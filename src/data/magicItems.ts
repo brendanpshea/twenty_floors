@@ -209,6 +209,30 @@ function armorOf(
   return item;
 }
 
+/** The creature types an Arrow of Slaying exists for: every CreatureType. */
+export const ARROW_TYPES: CreatureType[] = ['aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead'];
+
+/** The item id of the Arrow of Slaying for a creature type. */
+export const arrowOfSlayingId = (type: CreatureType): string => `arrow_of_slaying_${type}`;
+
+/**
+ * Arrow of Slaying (SRD 5.2.1 "Ammunition of Slaying": Very Rare; a creature of the chosen type that takes damage from it makes a DC 17
+ * Constitution save, taking an extra 6d10 Force damage on a failure or half as much on a success; it then becomes nonmagical).
+ * HOUSE RULE: no button. The pack's arrow is used automatically by the first longbow or shortbow hit against a boss (an elite when
+ * there is no boss) of its type (combat.ts slayingArrow). It has no price: chests hold it (src/rules/arrows.ts), shops never sell it.
+ */
+function arrowsOfSlaying(): ItemDef[] {
+  return ARROW_TYPES.map((t) => ({
+    id: arrowOfSlayingId(t),
+    name: `Arrow of Slaying (${cap(t)})`,
+    kind: 'wondrous' as const,
+    description: `Used on your first bow hit against a ${t} boss.`,
+    cost: 0,
+    rarity: 'veryRare' as const,
+    slayingArrow: t,
+  }));
+}
+
 const fam = (key: string, srdName: string | null, items: ItemDef[]): MagicFamily => ({ key, srdName, items });
 
 // ---------------------------------------------------------------------------
@@ -1520,6 +1544,9 @@ function build(): MagicFamily[] {
 }
 
 export const MAGIC_FAMILIES: MagicFamily[] = build();
+
+/** SRD "Ammunition of Slaying", one single-use arrow per creature type (HOUSE RULE: found in chests, never sold). Not a worn magic item, so not in MAGIC_ITEMS. */
+export const ARROWS_OF_SLAYING: ItemDef[] = arrowsOfSlaying();
 
 /** Every magic item defined here. The ORIGINAL ones are listed in ORIGINAL_ITEM_IDS. */
 export const MAGIC_ITEMS: ItemDef[] = MAGIC_FAMILIES.flatMap((f) => f.items);

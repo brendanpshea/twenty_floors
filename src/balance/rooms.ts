@@ -1,3 +1,4 @@
+import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroVanishStealth } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import type { CompanionStance, CompanionState, Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
@@ -131,6 +132,9 @@ function fightRoom(
   rng: Rng,
 ): Omit<RoomOutcome, 'role' | 'onRoute'> {
   const at = doorwayCell(plan, nav, room, monsters.map((m) => m.pos));
+  // HOUSE RULE (Prepared Hunter): prepared before the fight, as in the floor harness and the game's bot.
+  const prep = autoPrepare(pc, [], monsters);
+  pc = prep.pc;
   const hero = toCreature(pc, at);
   const taken = [at, ...monsters.map((m) => m.pos)];
   let cpos: GridPos = at;
@@ -145,7 +149,12 @@ function fightRoom(
   const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), bondHeroLevel(pc), companionState, cpos) : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(stance, policy);
-  const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, room.role === 'boss', companion ? [companion.id] : []))];
+  const events: GameEvent[] = [
+    ...combat.begin({
+      ...contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, room.role === 'boss', companion ? [companion.id] : []),
+      ...(prep.prepared.length > 0 ? { precast: preparedPlanner(prep.prepared) } : {}),
+    }),
+  ];
   let guard = 0;
   let timedOut = false;
   while (!combat.isOver) {

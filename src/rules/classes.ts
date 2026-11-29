@@ -20,6 +20,10 @@ export interface ClassFeature {
   recall?: { slotLevel?: number; usesPool?: string };
   /** HOUSE RULE "Beast Bond": from this level the companion gains a level with each of the hero's (see bondLevelAt in companion.ts). */
   companionBond?: true;
+  /** HOUSE RULE "Stalker": the stealth contest also runs in boss encounters for this hero (it can surprise bosses and open with an Ambush turn). Everyone else meets bosses always alert. */
+  ambushBosses?: true;
+  /** HOUSE RULE "Prepared Hunter": the hero can cast its conjure spells and buffs out of combat (src/rules/prepare.ts); they take effect as the next fight starts, at no action cost. */
+  precast?: true;
   /** Only for heroes of this subclass (see `ClassDef.subclasses`); absent: every subclass. */
   subclass?: string;
 }
@@ -184,6 +188,11 @@ export function expertiseAt(def: ClassDef, level: number): Skill[] {
 /** The recall a class feature gives at a level (the highest-level declaration wins), or undefined. */
 export function recallAt(def: ClassDef, level: number): { slotLevel?: number; usesPool?: string } | undefined {
   return def.features.filter((f) => f.level <= level && f.recall).map((f) => f.recall as { slotLevel?: number; usesPool?: string }).pop();
+}
+
+/** Whether a class feature flag (`ambushBosses`, `precast`) is active at a level. */
+export function hasClassFeature(def: ClassDef, level: number, flag: 'ambushBosses' | 'precast'): boolean {
+  return def.features.some((f) => f.level <= level && f[flag] === true);
 }
 
 /** Prepared spells at a level, in declaration order. */

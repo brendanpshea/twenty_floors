@@ -804,6 +804,8 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   if (attacks > 1) resources['_attacks'] = { name: 'Attacks', current: attacks, max: 0, refresh: 'longRest' };
   for (const stack of pc.inventory) {
     const item = getItem(stack.itemId);
+    // HOUSE RULE (Arrow of Slaying): the pack's arrows are a pool the engine spends (syncFromCreature takes it back out of the pack).
+    if (item?.slayingArrow && stack.quantity > 0) resources[`item:${item.id}`] = { name: item.name, current: stack.quantity, max: stack.quantity, refresh: 'longRest' };
     if (item?.weapon?.properties.includes('thrown') && stack.quantity > 0) {
       resources[`_carry_${item.id}`] = { name: item.name, current: stack.quantity, max: 0, refresh: 'longRest' };
     }

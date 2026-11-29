@@ -3,6 +3,11 @@ import { CellKind, SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import {
   castHeal,
   castOutOfCombat,
+  parsePrepId,
+  prepareSpell,
+  floorArrow,
+  arrowFor,
+  usesBow,
   parseHealId,
   equipOffer,
   chestLoot,
@@ -45,6 +50,7 @@ import {
   isEntityVisible,
   isSeen,
   livingMonsters,
+  monsterDef,
   samePos,
 } from './floorState';
 
@@ -493,6 +499,14 @@ export class Explore {
     if (state.finished) return;
     chest.opened = true;
     const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit);
+    // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
+    if (!boss) {
+      const index = state.chests.filter((c) => !c.boss).findIndex((c) => c.id === chestId);
+      const bossMonster = state.monsters.find((m) => m.boss);
+      const type = bossMonster ? monsterDef(bossMonster.creature.defId)?.type : undefined;
+      const arrow = arrowFor(floorArrow(state.depth, state.floorRng, { bossType: type, chests: ordinary, bow: usesBow(state.pc) }), index);
+      if (arrow) loot.items.push(arrow);
+    }
     deps.ui.banner(`${gradeWords(grade)} ${describeLoot(loot)}`);
     deps.audio.play('chestOpen');
     deps.audio.play('coins', { delay: 0.45 });
@@ -602,6 +616,7 @@ export class Explore {
       const rng = state.floorRng.fork(`short:${this.shortRests++}`);
       const r = takeShortRest(before, rng);
       state.pc = r.pc;
+      state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft -= 1;
       const companionGain = this.restCompanion(false);
       deps.audio.play('rest');
@@ -685,6 +700,7 @@ export class Explore {
       await this.ctx.guard(deps.renderer.playAnim(site.id, 'cast'), 1500);
       const before = state.player.hp;
       state.pc = longRest(syncFromCreature(state.pc, state.player));
+      state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft = SHORT_RESTS_PER_LONG_REST;
       this.ctx.rebuildPlayer();
       this.restCompanion(true);
@@ -740,6 +756,8 @@ export class Explore {
     const { state, deps } = this.ctx;
     if (this.walking || this.resting || state.mode !== 'explore' || state.finished) return;
     if (parseHealId(spellId)) return this.castPartyHeal(spellId);
+    const prep = parsePrepId(spellId);
+    if (prep) return this.prepare(prep);
     const synced = syncFromCreature(state.pc, state.player);
     const result = castOutOfCombat(synced, spellId, state.floorRng.fork(`cast:${spellId}:${this.spellCasts++}`));
     if ('error' in result) {
@@ -759,6 +777,47 @@ export class Explore {
       deps.renderer.setEntityState('player', { hpFraction: hp.hp / hp.maxHp });
       if (result.healed !== undefined) deps.renderer.floatText('player', `+${result.healed}`, 'heal');
       else deps.renderer.floatText('player', spellId === 'false_life' ? `+${hp.tempHp} temp HP` : 'Mage Armor', 'info');
+      this.ctx.say(result.log);
+    } finally {
+      this.resting = false;
+    }
+    this.ctx.hud();
+  }
+
+  /**
+   * HOUSE RULE (Prepared Hunter): cast a conjure spell or buff before the fight. The slot is spent now; the spell takes effect as the
+   * next fight starts (see src/rules/prepare.ts). A second concentration spell replaces the first, after a confirm (the slot is lost).
+   */
+  private async prepare(spellId: string): Promise<void> {
+    const { state, deps } = this.ctx;
+    const synced = syncFromCreature(state.pc, state.player);
+    let result = prepareSpell(synced, state.prepared, spellId);
+    if ('confirm' in result) {
+      // The bot never asks; it prepares one concentration spell at a time.
+      if (deps.options.autoplay) return;
+      const answer = await deps.ui.confirm({
+        title: 'Replace the prepared spell?',
+        lines: [`${result.confirm} is lost, with its slot.`],
+        confirmLabel: 'Replace',
+        cancelLabel: 'Keep it',
+      });
+      if (!answer.ok) return;
+      result = prepareSpell(syncFromCreature(state.pc, state.player), state.prepared, spellId, { replace: true });
+    }
+    if ('error' in result || 'confirm' in result) {
+      deps.audio.play('uiError');
+      this.ctx.prompt('error' in result ? result.error : 'Cannot prepare that.', 2500);
+      return;
+    }
+    this.resting = true;
+    try {
+      state.pc = result.pc;
+      state.prepared = result.prepared;
+      this.ctx.rebuildPlayer();
+      this.ctx.hud();
+      deps.audio.play('spellCast');
+      await this.ctx.guard(deps.renderer.playAnim('player', 'cast'), 1200);
+      deps.renderer.floatText('player', 'Prepared', 'info');
       this.ctx.say(result.log);
     } finally {
       this.resting = false;

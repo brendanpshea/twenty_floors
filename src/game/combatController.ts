@@ -15,6 +15,7 @@ import {
   playerPolicy,
   type PushPlan,
   resolveStealth,
+  preparedPlanner,
   isDispersed,
   syncCompanion,
   syncFromCreature,
@@ -104,6 +105,8 @@ export class CombatController {
       comp ? [comp.creature.id] : [],
     );
     for (const m of monsters) this.alerted.add(m.creature.id);
+    const preparedNow = state.prepared;
+    state.prepared = []; // used up by this fight
     const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc) });
     this.combat = combat;
     state.shownHp.clear();
@@ -124,6 +127,8 @@ export class CombatController {
           ...(contest.heroUnseen ? { ambush: true } : {}),
           ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
           notes: contest.lines,
+          // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
+          ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
         }),
       );
       // Ambush (house rule): the hero's free turn comes first.

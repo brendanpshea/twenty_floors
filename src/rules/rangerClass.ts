@@ -67,6 +67,9 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
       if (f.name === 'Expertise') out.expertise = ['perception', 'survival'];
       if (f.name === 'Call Companion') out.recall = { usesPool: RECALL };
       if (f.name === 'Beast Bond') out.companionBond = true;
+      // HOUSE RULES: a Ranger sees prey coming. Stalker: bosses are not always alert to it. Prepared Hunter: it casts its spells before the fight.
+      if (f.name === 'Stalker') out.ambushBosses = true;
+      if (f.name === 'Prepared Hunter') out.precast = true;
       if (f.name === 'Foe Slayer') out.rider = FOE_SLAYER_MARK;
       features.push(out);
     }

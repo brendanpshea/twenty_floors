@@ -1,7 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, CompanionState, Creature, FloorPlan, GridPos, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
-import type { TrapInstance } from '../rules';
+import type { PrepEntry, TrapInstance } from '../rules';
 import type { GameDeps } from './deps';
 import type { GearResult, PackIntent } from './gear';
 import type { FloorOutcome } from './deps';
@@ -89,6 +89,11 @@ export interface FloorState {
   noticed: Set<string>;
   /** Creatures that are down in a pit or lava right now: out of sight until they climb out (or for good). */
   fallen: Set<string>;
+  /**
+   * HOUSE RULE (Prepared Hunter, src/rules/prepare.ts): spells the hero cast before the fight, whose slots are spent; they take effect
+   * as the next fight starts and are then used up. A rest empties it. Floor state only: a reload from the floor-entry save loses it (no refund).
+   */
+  prepared: PrepEntry[];
   /** Scout: room ids of monster groups already announced ("You hear ..."), once each. */
   scouted: Set<number>;
   /** Scout: monsters currently drawn as silhouettes (heard, not seen). */

@@ -1,3 +1,5 @@
+import { arrowFor, floorArrow, usesBow } from '../rules/arrows';
+import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroTrapSense, heroVanishStealth } from '../rules/stealth';
 import { trapDef } from '../data/traps';
 import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
@@ -178,6 +180,9 @@ function fight(
   party?: Party,
   depth = 1,
 ): FightOutcome {
+  // HOUSE RULE (Prepared Hunter): the group is treated as scouted; the hero prepares its spells before the fight (the same rule the bot uses).
+  const prep = autoPrepare(pc, [], monsters);
+  pc = prep.pc;
   const hero = toCreature(pc, at);
   // A dispersed companion (0 HP in an earlier fight) stays away until a long rest, as in the game.
   const companion = party && !isDispersed(party.state)
@@ -185,7 +190,12 @@ function fight(
     : undefined;
   const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
-  const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []))];
+  const events: GameEvent[] = [
+    ...combat.begin({
+      ...contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []),
+      ...(prep.prepared.length > 0 ? { precast: preparedPlanner(prep.prepared) } : {}),
+    }),
+  ];
   let rounds = 0;
   const finish = (won: boolean, killer?: string): FightOutcome => {
     const out: FightOutcome = { pc: syncFromCreature(pc, hero), won, heroPos: hero.pos };
@@ -238,6 +248,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   // Side rooms that were already queued once must not repeat.
   const order = visit.filter((id, i) => visit.indexOf(id) === i);
 
+  // HOUSE RULE (Arrows of Slaying): the same roll as the game's, over the floor's treasure rooms, when the hero shoots a bow.
+  const bossFoe = placed.find((m) => m.creature.resources['_boss'] !== undefined);
+  const arrowDrop = floorArrow(depth, new Rng(floorSeed(runSeed, depth)), {
+    bossType: bossFoe ? MONSTERS.find((d) => d.id === bossFoe.creature.defId)?.type : undefined,
+    chests: plan.rooms.filter((r) => r.role === 'treasure').length,
+    bow: usesBow(pc),
+  });
+  let treasureIndex = 0;
   const startPotions = potionCount(pc);
   const result: FloorResult = { cleared: false, pc, fightsWon: 0, log: [], potionsUsed: 0, shortRestsUsed: 0, longRestsUsed: 0, chestGold: 0 };
   let cur = pc;
@@ -473,6 +491,11 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     if (!walkTo(room.center, room.role)) return finishWith(result, cur, startPotions, potionsFound, party);
     if (room.role === 'treasure') {
       const loot = chestLoot(depth, rng);
+      const arrow = arrowFor(arrowDrop, treasureIndex++);
+      if (arrow) {
+        const have = cur.inventory.find((x) => x.itemId === arrow.itemId);
+        cur = { ...cur, inventory: have ? cur.inventory.map((x) => (x === have ? { ...x, quantity: x.quantity + arrow.quantity } : x)) : [...cur.inventory, arrow] };
+      }
       result.chestGold += loot.gold;
       cur = { ...cur, gold: cur.gold + loot.gold };
       for (const stack of loot.items) {

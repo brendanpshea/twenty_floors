@@ -2,6 +2,7 @@ import type { CombatBeginOptions, Creature, MonsterDef, PlayerCharacter, Skill }
 import type { Rng } from '../core/rng';
 import { getBackground } from './backgrounds';
 import { effectiveAbilities } from './character';
+import { classFor, hasClassFeature } from './classes';
 import type { RollMode } from './conditions';
 import { getItem } from './items';
 import { skillProficiency } from './expertise';
@@ -21,7 +22,9 @@ import { abilityMod } from './util';
  * before Initiative order begins: see CombatBeginOptions.ambush and the `ambushTurn` state in combat.ts.
  *
  * Bosses are always alert: an encounter with the floor's boss has no Stealth contest for the hero, and a boss never
- * ambushes. Only the hero rolls; a companion neither helps nor hinders.
+ * ambushes. HOUSE RULE (Stalker): a hero with the `ambushBosses` class feature (the Ranger) is the exception: the contest
+ * also runs in a boss encounter (the boss and its escorts can be Surprised, and beating all of them opens the Ambush turn).
+ * The boss's own ambush of the hero stays impossible. Only the hero rolls; a companion neither helps nor hinders.
  */
 
 /** The hero's side of the contest. */
@@ -34,6 +37,8 @@ export interface StealthHero {
   stealthMode: RollMode;
   /** 10 + Wisdom modifier, plus the proficiency bonus when trained in Perception. */
   passivePerception: number;
+  /** HOUSE RULE (Stalker): bosses are not always alert to this hero (the `ambushBosses` class feature). */
+  stalksBosses?: boolean;
 }
 
 /** One monster's side of the contest. */
@@ -82,7 +87,14 @@ export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.
     stealthBonus: abilityMod(ab.dex) + skillProficiency(pc, 'stealth'),
     stealthMode: armor?.stealthDisadvantage ? 'disadvantage' : 'normal',
     passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception'),
+    ...(stalks(pc) ? { stalksBosses: true } : {}),
   };
+}
+
+/** Whether the hero's class feature lets it surprise bosses (HOUSE RULE, Stalker). */
+export function stalks(pc: PlayerCharacter): boolean {
+  const cls = classFor(pc.build);
+  return !!cls && hasClassFeature(cls, pc.level, 'ambushBosses');
 }
 
 /**
@@ -118,15 +130,15 @@ function d20(rng: Rng, mode: RollMode): number {
 
 /**
  * The once-per-encounter contest. `party` are the hero's companions (Surprised with the hero by an ambush). Rolls, in
- * order: the hero's Stealth (unless a boss is present or every monster is already alert), then, if every fresh monster
- * is an ambusher, each one's (the lowest counts). A boss encounter has no contest at all.
+ * order: the hero's Stealth (unless a boss is present and the hero does not stalk bosses, or every monster is already alert), then, if every fresh monster
+ * is an ambusher, each one's (the lowest counts). A boss encounter has no hero contest (unless the hero stalks bosses) and no ambush.
  */
 export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly StealthFoe[], party: readonly string[] = []): StealthResult {
   const out: StealthResult = { surprised: [], heroUnseen: false, bossAlert: false, lines: [] };
   if (foes.length === 0) return out;
   const fresh = foes.filter((f) => !f.alert);
   const boss = foes.find((f) => f.boss);
-  if (boss) {
+  if (boss && !hero.stalksBosses) {
     out.bossAlert = true;
     out.lines.push(`The ${boss.name} is alert.`);
   } else if (fresh.length > 0) {

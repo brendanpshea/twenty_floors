@@ -850,6 +850,8 @@ export interface ItemDef {
   companionOnly?: boolean;
   /** Lasting effects while equipped (and attuned, if required). May also appear on magic weapons, armor and shields. */
   passives?: PassiveEffect[];
+  /** HOUSE RULE (Arrows of Slaying, src/rules/arrows.ts): the creature type this single-use arrow slays. The pack holds it; a bow hit uses it. */
+  slayingArrow?: CreatureType;
   weapon?: {
     category: 'simple' | 'martial';
     melee: boolean;
@@ -1356,7 +1358,7 @@ export type GameEvent =
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
   /** A Divine Smite landed: its radiant damage event follows. `slotLevel` is the spell level it was cast at. */
-  | { type: 'smite'; creatureId: string; targetId: string; amount: number; slotLevel: number; crit: boolean }
+  | { type: 'smite'; creatureId: string; targetId: string; amount: number; slotLevel: number; crit: boolean; label?: string; element?: EffectElement }
   /**
    * Hunter's Mark: 'set' (first mark), 'move' (jumps from `fromId` to the new target), 'hit' (a marked hit with `amount`
    * extra damage) and 'end' (the target died or the concentration ended: the reticle goes).
@@ -1387,7 +1389,16 @@ export interface CombatBeginOptions {
   ambushBy?: string;
   /** Log lines that explain the contest, written before the Initiative line. */
   notes?: readonly string[];
+  /**
+   * HOUSE RULE (Prepared Hunter, src/rules/prepare.ts): spells the hero cast BEFORE the fight (slot already spent). Called before
+   * Initiative, each time with the combat in "precast" mode (canUse, validTargets and areaCells answer for the hero, actions cost
+   * nothing and no slot): returns the next cast, or null when done. A pack or spirit is placed by the caller's own choice of point.
+   */
+  precast?: (combat: CombatApi, nav: NavGrid) => PrecastStep | null;
 }
+
+/** One prepared spell cast as the fight starts: the action command plus the slot level it was prepared with (a higher slot scales the spell). */
+export type PrecastStep = { type: 'action'; actionId: string; targetId?: string; point?: GridPos; slotLevel?: number };
 
 export interface CombatApi {
   readonly round: number;
@@ -1498,7 +1509,7 @@ export type VisualEffect =
   /** The moment a blow lands: knock-back away from `from`, a brief freeze, and camera shake scaled by `strength` (0..1; crits and boss hits near 1). */
   | { kind: 'impact'; on: string; from?: EffectAnchor; strength: number; element?: EffectElement }
   /** Divine Smite: a golden flash along the attacker's arm, a radiant burst and light pulse on the target, a ring of motes. `big` for a critical hit. */
-  | { kind: 'smite'; from: EffectAnchor; on: EffectAnchor; big?: boolean }
+  | { kind: 'smite'; from: EffectAnchor; on: EffectAnchor; big?: boolean; element?: EffectElement }
   /** Hunter's Mark: a short green-gold tether from the hunter to the quarry, with sparks on it. */
   | { kind: 'tether'; from: EffectAnchor; to: EffectAnchor };
 
@@ -1671,6 +1682,8 @@ export interface HudModel {
     slots?: { level: number; current: number; max: number }[];
     /** Automatic riders (Divine Smite, Hunter's Mark) with the player's policy, for the chips by the action bar. */
     riders?: { id: string; name: string; policy: RiderPolicy; hint: string }[];
+    /** HOUSE RULE (Prepared Hunter): spells cast before the fight, shown as "Prepared: ..." chips until it starts. */
+    prepared?: { name: string; hint: string }[];
     /** Vanish: every enemy has lost track of the hero (the "Hidden" chip). */
     hidden?: boolean;
     /** Passing effects from potions and the like: "Flying, 1 fight left". */

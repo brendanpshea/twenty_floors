@@ -413,8 +413,9 @@ export class Playback {
         if (isEntityVisible(state, e.targetId) || isEntityVisible(state, e.creatureId)) {
           audio.play('radiantHit');
           if (e.crit) audio.play('crit', { delay: 0.1 });
-          r.floatText(e.targetId, 'Smite!', e.crit ? 'crit' : 'smite');
-          await this.fx({ kind: 'smite', from: e.creatureId, on: e.targetId, big: e.crit });
+          // Arrow of Slaying reuses the burst with its own word and a force tint.
+          r.floatText(e.targetId, e.label ?? 'Smite!', e.crit ? 'crit' : 'smite');
+          await this.fx({ kind: 'smite', from: e.creatureId, on: e.targetId, big: e.crit || e.label !== undefined, ...(e.element ? { element: e.element } : {}) });
         }
         break;
       }

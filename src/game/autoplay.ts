@@ -2,7 +2,7 @@ import type { GridPos } from '../core/types';
 import { canShortRest } from './hudModel';
 import { cellDistance } from './fog';
 import type { FloorSession } from './floorSession';
-import { longRestGain, outOfCombatSpells, shortRestGain, syncFromCreature } from '../rules';
+import { longRestGain, outOfCombatSpells, prepId, shortRestGain, smartPrep, syncFromCreature } from '../rules';
 import { blockedAt, isSeen, livingMonsters, samePos } from './floorState';
 
 export type BotResult = 'finished' | 'stuck' | 'cap';
@@ -115,6 +115,11 @@ export async function runBot(
       return 'stuck';
     }
     const [roomId, target] = nearest;
+    // HOUSE RULE (Prepared Hunter): the room's group is scouted; prepare for a hard fight through the same buttons a player uses.
+    if (state.prepared.length === 0) {
+      const foes = livingMonsters(state).filter((m) => m.roomId === roomId).map((m) => m.creature);
+      for (const id of smartPrep(syncFromCreature(state.pc, state.player), foes)) await session.explore.castSpell(prepId(id));
+    }
     await session.explore.walkToCell(target);
     if (samePos(before, state.player.pos) && state.mode === 'explore' && !session.finished) ignoredRooms.add(roomId);
   }

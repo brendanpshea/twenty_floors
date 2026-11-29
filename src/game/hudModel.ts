@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -151,6 +151,9 @@ export function buildHudModel(inp: HudInputs): HudModel {
         ? { riders: player.riders.map((r) => ({ id: r.def.id, name: r.def.name, policy: r.policy, hint: riderHint(r.def, r.policy) })) }
         : {}),
       ...(timedView(state.pc).length > 0 ? { timed: timedView(state.pc) } : {}),
+      ...(state.prepared.length > 0
+        ? { prepared: state.prepared.map((p) => ({ name: preparedNames([p]), hint: 'Cast before the fight: takes effect when it starts, with no action. A rest drops it, with no refund.' })) }
+        : {}),
       ...(inCombat && combat.heroHidden() ? { hidden: true } : {}),
     },
     actions: [],
@@ -315,6 +318,20 @@ export function buildHudModel(inp: HudInputs): HudModel {
         cost: o.spellId === 'lay_on_hands' ? 'bonus' : 'action',
         enabled: o.enabled && !busy && !state.finished,
         selected: false,
+      };
+      if (!a.enabled) a.disabledReason = busy ? 'Wait' : (o.reason ?? 'Not now');
+      model.actions.push(a);
+    }
+    // HOUSE RULE (Prepared Hunter): conjure spells and buffs cast before the fight; they take effect when it starts.
+    for (const o of prepOptions(synced, state.prepared)) {
+      const a: HudAction = {
+        id: CAST_PREFIX + o.id,
+        name: o.name,
+        description: `${o.description} Cost: ${o.cost}.`,
+        icon: 'spell',
+        cost: 'action',
+        enabled: o.enabled && !busy && !state.finished,
+        selected: o.prepared,
       };
       if (!a.enabled) a.disabledReason = busy ? 'Wait' : (o.reason ?? 'Not now');
       model.actions.push(a);
