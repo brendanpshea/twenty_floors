@@ -171,6 +171,10 @@ export const PASSIVE_FLAGS = {
   retaliate: '_retaliate',
   blessed: '_blessed',
   blur: '_blur',
+  /** Blade Ward: attack rolls against the bearer subtract 1d4. */
+  bladeWard: '_bladeWard',
+  /** Runed armor: pool whose name is "<buff id>:<charge pool key>" (combat.ts switches the buff on as the fight starts). */
+  armorRune: '_armorRune',
   /** Followed by a creature type: attacks by that type have disadvantage. */
   wardPrefix: '_ward_',
   /** Pool whose current value is the bonus. */

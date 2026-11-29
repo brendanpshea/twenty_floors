@@ -36,6 +36,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'retaliate': return `A creature that hits you in melee takes ${p.dice} ${p.damageType} damage`;
     case 'bless': return '+1d4 to attack rolls and saving throws';
     case 'tempHp': return `${p.amount} temporary hit points`;
+    case 'attackRollPenalty': return `Attack rolls against you subtract ${p.dice}`;
     case 'attackersDisadvantage': return 'Attacks against you have disadvantage';
     case 'wardVersus': return `Attacks by ${p.versus.join(', ')} creatures have disadvantage against you`;
     case 'rangedAcBonus': return `${signedN(p.amount)} Armor Class against ranged attacks`;
@@ -64,6 +65,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'thrownDamage': return `+${p.dice} ${p.damageType} when thrown${p.versusExtra ? ` (another ${p.versusExtra} against ${(p.versus ?? []).join(', ')})` : ''}`;
     case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
     case 'runedSpell': return null;
+    case 'runedArmor': return null;
   }
 }
 

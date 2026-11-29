@@ -132,7 +132,12 @@ const SECTIONS: Section[] = [
   {
     icons: ['melee', 'spell'],
     title: 'Runed weapons',
-    text: 'A runed weapon casts its spell by itself on a hit, once a turn, free. 6 charges per floor; a long rest gives back 1d6.',
+    text: 'A runed weapon casts its spell by itself on the first hit of each fight, free. 4 charges per floor; a long rest gives back 1d4.',
+  },
+  {
+    icons: ['shield', 'spell'],
+    title: 'Runed armor',
+    text: 'Runed armor switches its spell on by itself at the start of each fight, for that fight. 4 charges per floor; a long rest gives back 1d4.',
   },
   {
     icons: ['heal', 'potion'],

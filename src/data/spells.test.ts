@@ -16,6 +16,10 @@ const SCHOOLS: SpellSchool[] = [
 ];
 
 const EXPECTED_IDS = [
+  // Runed armor
+  'blade_ward',
+  'armor_of_agathys',
+  'freedom_of_movement',
   'longstrider',
   'barkskin',
   'protection_from_energy',

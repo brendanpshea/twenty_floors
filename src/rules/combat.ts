@@ -356,8 +356,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const commanded = new Set<string>();
   /** Bestow Curse (from a runed weapon): the cursed creature -> its caster and the last round it lasts. */
   const cursed = new Map<string, { by: string; until: number }>();
-  /** Runed weapons: the turn each last fired (by creature and weapon), and the control effect a weapon still has running (by creature and weapon). */
-  const runeUsed = new Map<string, string>();
+  /** Runed weapons: the weapons (by creature and pool) that have fired this fight, and the control effect a weapon still has running (by creature and weapon). */
+  const runeUsed = new Set<string>();
   const runeControl = new Map<string, { targetId: string; kind: string }>();
   /** Sleep: creature id -> caster, DC and stage (1 incapacitated, 2 unconscious). */
   const sleepers = new Map<string, { by: string; dc: number; stage: 1 | 2 }>();
@@ -755,7 +755,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       set.add(tgt.id);
       fleetAttacked.set(att.id, set);
     }
-    const bonus = s.bonus + rollMod(att);
+    // Blade Ward: attack rolls against the warded creature subtract 1d4.
+    const bonus = s.bonus + rollMod(att) - (hasFlag(tgt, 'bladeWard') ? rng.die(4) : 0);
     // Arrow-Catching Shield: extra Armor Class against ranged attack rolls.
     const ac = tgt.ac + s.cover + (isRangedAttack(a) ? (tgt.resources['_rangedAc']?.current ?? 0) : 0);
     let r = rollD20(s.mode, att);
@@ -1492,15 +1493,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   /**
-   * Runed weapon (HOUSE RULE): after a weapon hit, the first of the turn with that weapon casts its stored spell on the creature hit, with
-   * no action and no concentration. A spell rune spends 1 of its 6 charges (a cantrip none). A control rune fires only at a valid target
+   * Runed weapon (HOUSE RULE): after a weapon hit, the first of the fight with that weapon casts its stored spell on the creature hit, with
+   * no action and no concentration. A rune spends 1 of its 4 charges, once per fight (a held area rune spends nothing and may fire on a later hit). A control rune fires only at a valid target
    * that is not already under the effect, and only while the weapon's last control effect has ended. No policy: it simply fires.
    */
   function runeTrigger(att: Creature, tgt: Creature, a: ActionDef): void {
     const rune = parseRuneFx(a.effects);
     if (!rune || !(a.id.startsWith('atk_') || a.id.startsWith('offhand_')) || !isAlive(tgt) || !isAlive(att) || !areHostile(att, tgt)) return;
     const weapon = `${att.id}|${rune.pool === '-' ? a.id : rune.pool}`;
-    if (runeUsed.get(weapon) === turnKey()) return;
+    if (runeUsed.has(weapon)) return;
     const charges = rune.pool === '-' ? undefined : att.resources[rune.pool];
     if (charges && charges.current <= 0) return;
     const spell = getSpell(rune.spellId);
@@ -1517,7 +1518,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const area = cast.targeting.kind === 'point' ? cast.targeting : undefined;
     const cells = area ? computeAreaCells(nav, att.pos, tgt.pos, area.range || 1, area.area) : [];
     if (area && runeBlastCatchesAlly(att, cells, area.range === 0)) return;
-    runeUsed.set(weapon, turnKey());
+    runeUsed.add(weapon);
     if (charges) charges.current -= 1;
     emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount: 0, slotLevel: rune.level, crit: false, label: `${spell.name}!`, element: runeElement(rune.spellId) });
     log(`${att.name}'s rune casts ${spell.name} on ${tgt.name}.`);
@@ -1750,7 +1751,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       else if (p.type === 'saveAdvantage') flag(`saveAdv_${p.ability}`);
       else if (p.type === 'bonusWeaponDice') flag('bonusDice', p.dice);
-      else if (p.type === 'retaliate') flag('retaliate', `${p.dice}:${p.damageType}`);
+      else if (p.type === 'retaliate') flag('retaliate', `${p.dice}:${p.damageType}${p.name ? `:${p.name}` : ''}`);
+      else if (p.type === 'attackRollPenalty') flag('bladeWard');
       else if (p.type === 'sizeUp') {
         if (c.resources['_enlarged'] === undefined) {
           flag('enlarged');
@@ -2685,7 +2687,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       // Divine Smite: a melee weapon hit, the bonus action right after it (never on a reaction).
       if (!reaction && att.riders && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) smiteTrigger(att, tgt, crit, dodge);
-      // Runed weapon: its stored spell, on the first hit of the turn (melee or ranged).
+      // Runed weapon: its stored spell, on the first hit of the fight (melee or ranged).
       if (!reaction && fx.some((e) => e.startsWith('rune:'))) runeTrigger(att, tgt, a);
       // Sneak Attack (Blink Dog, rogue rule): once per turn, extra d6s when the attack has advantage, or when an ally of the
       // attacker is within 5 ft of the target and the roll does not have disadvantage.
@@ -3918,6 +3920,24 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     resolveOn(c, a, primary);
   }
 
+  /**
+   * HOUSE RULE (runed armor, src/data/runedArmor.ts): the armor's stored spell switches on by itself as the fight starts, for this fight only,
+   * with no action and no concentration. It spends one charge; with none left, nothing happens.
+   */
+  function runArmorRune(hero: Creature): void {
+    const marker = hero.resources['_armorRune'];
+    if (!marker) return;
+    const [buffId, poolKey] = marker.name.split(':');
+    const pool = poolKey ? hero.resources[poolKey] : undefined;
+    const def = buffId ? getBuff(buffId) : undefined;
+    if (!pool || pool.current <= 0 || !def) return;
+    pool.current -= 1;
+    const passives = buffId === 'protection_from_energy' ? [{ type: 'resistance' as const, damageType: pickEnergyType(hero) }] : def.passives;
+    applyLive(hero, passives);
+    feature(hero, `buff:${def.id}`, def.name, { targetId: hero.id });
+    log(`Runed armor: ${def.name}`);
+  }
+
   /** HOUSE RULE (Prepared Hunter): cast the prepared spells for free, one step at a time (see CombatBeginOptions.precast). */
   function runPrecast(hero: Creature, plan: NonNullable<CombatBeginOptions['precast']>): void {
     const saved = { ...turn };
@@ -4023,6 +4043,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const hero = byId.get('player');
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first, before Initiative (and before an Ambush turn).
       if (options.precast && hero && isAlive(hero)) runPrecast(hero, options.precast);
+      if (hero && isAlive(hero)) runArmorRune(hero);
       if (options.heroUnseen && hero && isAlive(hero)) {
         opener.add(hero.id);
         if (SURPRISE.loseFirstTurn) for (const id of surprised) if (byId.get(id)?.faction === 'enemy') lostTurn.add(id);
@@ -4179,6 +4200,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const cast = runeAction(rune, true);
       if (!spell || !cast) return null;
       const pool = rune.pool === '-' ? undefined : c.resources[rune.pool];
+      if (runeUsed.has(`${c.id}|${rune.pool === '-' ? a.id : rune.pool}`)) return { text: `${spell.name} already fired this fight`, cells: [] };
       if (pool && pool.current <= 0) return { text: `${spell.name} held: no charges`, cells: [] };
       const area = cast.targeting.kind === 'point' ? cast.targeting : undefined;
       const cells = area ? computeAreaCells(nav, c.pos, t.pos, area.range || 1, area.area) : [];

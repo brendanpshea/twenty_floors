@@ -1,6 +1,7 @@
 import { ATTUNEMENT_LIMIT, type Ability, type CompanionState, type ItemDef, type PassiveEffect, type PlayerCharacter, type SpellList } from '../core/types';
 import { parseCollarId } from '../data/magicItems';
 import { BOW_RUNE_SPELLS } from '../data/runedWeapons';
+import { armorLootWeight } from '../data/runedArmor';
 import { isArcher } from './archer';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
@@ -38,6 +39,8 @@ export const LOOT_FIT = {
   runedOtherList: 0.1,
   /** A runed melee weapon for an archer (and a runed bow for a hero who does not shoot) on top of the usual weapon fit. */
   runedWrongStyle: 0.3,
+  /** Runed armor (174 pieces): each counts for this share, times its base's weight (armorLootWeight: light armor common, heavy rare). */
+  runedArmorShare: 0.06,
 };
 
 /** The spell list a hero's class draws runes from: druid for the Ranger, cleric for the Paladin, wizard for the Fighter (either subclass) and anything else. */
@@ -154,6 +157,9 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
     }
     w *= fits;
   }
+
+  // Runed armor: a share of the draw, lighter bases more often.
+  if (item.kind === 'armor' && (item.passives ?? []).some((p) => p.type === 'runedArmor')) w *= f.runedArmorShare * armorLootWeight(item.baseId ?? item.id);
 
   // A shield with an effect of its own reads as a sidegrade next to a plain shield (same Armor Class). A ward against
   // arrows or spells is still worth having; a curse is not pushed.

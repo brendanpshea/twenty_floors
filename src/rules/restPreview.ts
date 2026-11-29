@@ -90,7 +90,7 @@ export function previewRest(
     if (key !== 'lastStand') usesFrac = Math.max(usesFrac, Math.max(0, pool.max - pool.current) / pool.max);
     if (pool.current >= pool.max) continue;
     if (kind === 'long') {
-      if (isRunePool(key)) restored.push(`${pool.name}: +1d6 charges`);
+      if (isRunePool(key)) restored.push(`${pool.name}: +1d4 charges`);
       else if (key !== 'lastStand') restored.push(`${pool.name} restored`);
     } else if (pool.refresh === 'shortRest') {
       restored.push(`${pool.name} restored`);
