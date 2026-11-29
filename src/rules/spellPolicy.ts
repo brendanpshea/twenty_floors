@@ -139,6 +139,8 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
     return a && usable(a) ? a : undefined;
   };
   const hurt = c.hp <= c.maxHp * 0.5;
+  const knight = c.resources['_battleMagic'] !== undefined;
+  const attackCount = c.resources['_attacks']?.current ?? 1;
 
   // Bonus-action spells ride along with the action.
   if (!turn.bonusUsed && !concentrating && important && combat.round <= BUFF_ROUND_LIMIT) {
@@ -181,6 +183,8 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
     if (!usable(a) || a.cost !== 'action') continue;
     const id = a.id.slice('spell_'.length);
     const lvl1 = a.uses !== undefined || a.slot !== undefined;
+    // Wizard Knight: a Battle Magic spell takes the place of one or two attacks, any other spell of the whole Attack action.
+    const lost = knight ? (a.effects?.includes('battleMagic') ? 1 : a.effects?.includes('battleMagic2') ? Math.min(2, attackCount) : attackCount) : 1;
     const fx = a.effects ?? [];
     if (a.targeting.kind === 'creature' && !a.targeting.friendly && (a.attack || a.save || fx.includes('magicMissile'))) {
       const targets = combat.validTargets(a.id).map((x) => combat.creature(x) as Creature);
@@ -189,7 +193,7 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
         let score = expected(combat, a, t);
         if (!lvl1) {
           // At-will cantrip or True Strike: use it when it beats the weapon, or while closing.
-          if (freeTurn || score > baseline * 1.1) consider({ a, t, score: score + (score >= t.hp ? 5 : 0) });
+          if (freeTurn || score > baseline * lost * 1.1) consider({ a, t, score: score + (score >= t.hp ? 5 : 0) });
           continue;
         }
         // Once per long rest: keep it for a boss, a group, or a hurt hero.
@@ -203,7 +207,7 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
           if (combat.round > 3 && !hurt) continue;
           score += t.level >= 1 ? 4 : 0;
         }
-        if (score > baseline * 1.15) consider({ a, t, score });
+        if (score > baseline * lost * 1.15) consider({ a, t, score });
       }
     } else if (a.targeting.kind === 'point' && a.damage && lvl1) {
       if (!important) continue;
@@ -217,7 +221,7 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
         const inside = hostiles.filter((h) => cells.some((q) => q.x === h.pos.x && q.y === h.pos.y));
         if (inside.length < 2) continue;
         const score = inside.reduce((s, h) => s + expected(combat, a, h), 0);
-        if (score > baseline * 1.1) consider({ a, point: p, score });
+        if (score > baseline * lost * 1.1) consider({ a, point: p, score });
       }
     } else if (id === 'sleep') {
       if (!important || concentrating) continue;

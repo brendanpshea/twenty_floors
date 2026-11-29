@@ -374,14 +374,14 @@ export class Playback {
         const act = caster?.actions.find((a) => a.id === e.actionId);
         if (act && isSpellAction(act)) this.ctx.say(`${this.nameOf(e.creatureId)} casts ${e.name}.`);
         this.spellActive = act !== undefined && isSpellAction(act);
-        if (e.actionId === 'blink') this.pendingBlink = e.creatureId;
+        if (e.actionId === 'blink' || e.actionId === 'surge_step') this.pendingBlink = e.creatureId;
         if (act && isSpellAction(act) && isEntityVisible(state, e.creatureId)) {
           audio.play('spellCast');
           const facing = e.point ?? (e.targetId ? this.posOf(e.targetId) : undefined);
           await this.ctx.guard(r.playAnim(e.creatureId, 'cast', facing ? { facing } : undefined), this.wait(1000));
           await this.spellEffect(e, act);
         }
-        if (e.actionId === 'blink' && isEntityVisible(state, e.creatureId)) void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+        if ((e.actionId === 'blink' || e.actionId === 'surge_step') && isEntityVisible(state, e.creatureId)) void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
         break;
       }
       case 'smite': {

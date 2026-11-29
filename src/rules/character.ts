@@ -28,6 +28,7 @@ import {
   IMPLEMENTED_SPELL_IDS,
   MI_ABILITIES,
   casterFor,
+  isSpellAction,
   getSpell,
   knownSpells,
   spellActionId,
@@ -36,7 +37,7 @@ import {
   trueStrikeBonusDice,
   type Caster,
 } from './spells';
-import { CLASSES, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef } from './classes';
+import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef } from './classes';
 import { heroRiders } from './riders';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
@@ -61,7 +62,7 @@ const POINT_BUY = {
 export function getCreationOptions(): CreationOptions {
   return {
     species: SPECIES.map((s) => s.info),
-    classes: CLASSES.map(classInfo),
+    classes: CLASSES.map((c) => classInfo(c)),
     backgrounds: BACKGROUNDS,
     standardArray: [...STANDARD_ARRAY],
     pointBuy: { ...POINT_BUY, costs: { ...POINT_BUY.costs } },
@@ -144,8 +145,9 @@ export function finalAbilities(build: CharacterBuild): AbilityScores {
   return out;
 }
 
+/** The class of a build, resolved for its subclass (features, flags and spellcasting of that subclass only). */
 function classOf(build: CharacterBuild): ClassDef {
-  const c = getClass(build.classId);
+  const c = classFor(build);
   if (!c) throw new Error(`Unknown class: ${build.classId}`);
   return c;
 }
@@ -206,9 +208,13 @@ export function validateBuild(build: CharacterBuild): string[] {
       if (picked === undefined) errors.push(`Missing choice: ${slot.name}.`);
       else if (!slot.options.some((o) => o.id === picked)) errors.push(`Invalid ${slot.name}: ${picked}.`);
     }
+    // Subclass: optional (absent means the class's first), but it must be one of the class's when present.
+    const pickedSub = choices['subclass'];
+    if (pickedSub !== undefined && cls.subclasses && !cls.subclasses.some((s) => s.id === pickedSub)) errors.push(`Invalid subclass: ${pickedSub}.`);
     const featSlots = bg?.feat?.choices ?? [];
     for (const key of Object.keys(choices)) {
-      if (key !== 'masteries' && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
+      if (key === 'subclass' && cls.subclasses) continue;
+      if (key !== 'masteries' &&!cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
         errors.push(`Unknown choice: ${key}.`);
       }
     }
@@ -707,6 +713,18 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       uses: { resource: 'actionSurge', amount: 1 },
       effects: ['actionSurge'],
     });
+    // Wizard Knight, Surge Step: a free teleport usable once right after Action Surge, before the extra action.
+    if (cls.flagsAt(pc.level).includes('surgeStep')) {
+      actions.push({
+        id: 'surge_step',
+        name: 'Surge Step',
+        description: 'Free, right after Action Surge: teleport up to 30 ft to an open space you can see, then take the extra action.',
+        icon: 'surge',
+        cost: 'free',
+        targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } },
+        effects: ['surgeStep'],
+      });
+    }
   }
   actions.push(...standardActions());
   const quick = quickSlotIds(pc);
@@ -779,6 +797,21 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const legacyCantrip = speciesCantrip(sp, pc.build.choices);
   const legacySpell = legacyCantrip && !known.some((k) => k.id === legacyCantrip) ? getSpell(legacyCantrip) : undefined;
   if (legacySpell) actions.push(spellToAction(legacySpell, casterFor('cha', abilities, pc.level)));
+  // Wizard Knight, Battle Magic (7): a cantrip stands in for one attack of the Attack action. Greater Battle Magic (18): a level 1 or 2
+  // spell stands in for two. The combat engine reads these tags (combat.ts, `poolWeight`).
+  const flagsNow = cls.flagsAt(pc.level);
+  if (flagsNow.includes('battleMagic')) {
+    for (const a of actions) {
+      if (!a.id.startsWith('spell_') || !isSpellAction(a) || a.cost !== 'action') continue;
+      if (a.uses === undefined && a.slot === undefined) {
+        a.effects = [...(a.effects ?? []), 'battleMagic'];
+        a.description += ' Can replace one attack of the Attack action.';
+      } else if (flagsNow.includes('greaterBattleMagic') && a.slot !== undefined && a.slot.level <= 2) {
+        a.effects = [...(a.effects ?? []), 'battleMagic2'];
+        a.description += ' Can replace two attacks of the Attack action.';
+      }
+    }
+  }
   // Orc Adrenaline Rush: a bonus-action Dash (the dash-by-clicking flow picks it up) that also grants temporary hit points.
   if (resources[ADRENALINE_KEY]) {
     actions.push({
@@ -969,7 +1002,11 @@ export function suggestedLevelChoices(pc: PlayerCharacter): Record<string, strin
     const has = (id: string): boolean => slot.options.some((o) => o.id === id);
     let pick: string | undefined;
     if (slot.key.startsWith('asi')) {
-      const wish = [
+      // A Wizard Knight casts with Intelligence: after the weapon score, Intelligence comes before Constitution.
+      const wizard = pc.build.choices['subclass'] === 'wizard_knight';
+      const wish = wizard
+        ? [ab[primary] <= 18 ? `${primary}+2` : '', ab[primary] === 19 ? pair(primary, 'int') : '', ab.int <= 18 ? 'int+2' : '', ab.con <= 18 ? 'con+2' : '', pair('con', primary === 'str' ? 'dex' : 'str')]
+        : [
         ab[primary] <= 18 ? `${primary}+2` : '',
         ab[primary] === 19 ? pair(primary, 'con') : '',
         ab.con <= 18 ? 'con+2' : '',

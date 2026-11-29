@@ -9,7 +9,7 @@ import { areHostile, chebyshev, isAlive } from './util';
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
 
-const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'breakFree', 'blink'];
+const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'surgeStep', 'breakFree', 'blink'];
 /** Score given to landing a condition, in "expected damage" units. */
 export const CONTROL_VALUE = 4;
 export const KILL_BONUS = 20;

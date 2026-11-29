@@ -347,7 +347,18 @@ export class CombatController {
     this.driver?.noteHeroEvents(events as GameEvent[]);
     await this.playback.play(events);
     if (combat.isOver || combat.activeId !== 'player') await this.advance();
-    else this.refreshReach();
+    else {
+      this.refreshReach();
+      // Wizard Knight, Surge Step: right after Action Surge, offer the teleport (Esc skips it).
+      if (!this.ctx.deps.options.autoplay && cmd.type === 'action' && cmd.actionId === 'action_surge' && combat.availableActions().some((x) => x.id === 'surge_step') && combat.canUse('surge_step').ok) {
+        this.mode = 'point';
+        this.selectedActionId = 'surge_step';
+        this.pointPrompt = 'Surge Step: tap a cell within 30 ft to teleport, or press Esc to skip.';
+        this.areaWarning = '';
+        this.ctx.prompt(this.pointPrompt);
+        this.renderHighlights();
+      }
+    }
   }
 
   async tap(pick: PickResult): Promise<void> {
@@ -931,7 +942,7 @@ export class CombatController {
       if (a.effects?.includes('dash') || a.effects?.includes('dodge') || a.effects?.includes('disengage')) return false;
       if (a.cost === 'bonus') return !!a.heal && !a.damage ? player.hp < player.maxHp : true;
       // Action Surge (free) is worth it once the attacks are spent; the off-hand attack (free for Nick) as soon as it can be made.
-      if (a.cost === 'free') return a.effects?.includes('offhand') ? true : turn.actionUsed && attacksLeft(combat) === 0;
+      if (a.cost === 'free') return a.effects?.includes('offhand') || a.effects?.includes('surgeStep') ? true : turn.actionUsed && attacksLeft(combat) === 0;
       // Extra Attack: weapon attacks go on while any are left, even though the action is spent.
       if (a.cost === 'action') return !turn.actionUsed || (isWeaponAttack(a) && attacksLeft(combat) > 0);
       return false;

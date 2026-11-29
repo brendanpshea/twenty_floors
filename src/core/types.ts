@@ -891,6 +891,8 @@ export interface ChoiceSlot {
    * cantrips of Magic Initiate).
    */
   group?: string;
+  /** Only offered to heroes of this subclass (absent: every subclass). */
+  subclass?: string;
 }
 
 /** A feat granted at character creation (an SRD 5.2 origin feat). */

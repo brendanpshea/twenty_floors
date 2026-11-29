@@ -314,7 +314,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const offhandDone = new Set<string>();
   const turnKey = (): string => `${round}:${turn.creatureId}`;
   /** Extra Attack: the active creature's Attack action. `left` attacks remain after the action was used. */
-  const atk = { open: false, left: 0, loadingUsed: false };
+  const atk = { open: false, left: 0, loadingUsed: false, battle: false };
+  /** Wizard Knight: Surge Step used this turn (turn keys), and Unbalancing Strike marks: target id -> the caster and the turn ends left. */
+  const surgeStepUsed = new Set<string>();
+  const unbalanced = new Map<string, { byId: string; turnEnds: number }>();
+  /** The creature whose action is being resolved (so a save knows who cast the spell). */
+  let actor: Creature | null = null;
   /** Thrown weapons used this turn, per item id (a weapon thrown once needs another to throw again). */
   const thrownThisTurn = new Map<string, number>();
   const surgeUsed = new Set<string>();
@@ -679,7 +684,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opts.magical && hasFlag(c, 'magicResistance')) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Haste (Dexterity) and Enlarge (Strength): advantage on that ability's saves.
     if (hasFlag(c, `saveAdv_${ability}`) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
-    if (opts.forceDis) mode = mode === 'advantage' ? 'normal' : 'disadvantage';
+    // Wizard Knight, Unbalancing Strike: the first save against a spell of the hero who hit it is rolled with disadvantage.
+    const unb = unbalanced.get(c.id);
+    const unbalancedNow = opts.magical === true && unb !== undefined && actor !== null && actor.id === unb.byId;
+    if (unbalancedNow) {
+      unbalanced.delete(c.id);
+      feature(actor as Creature, 'unbalancingStrike', 'Unbalanced', { targetId: c.id });
+    }
+    if (opts.forceDis || unbalancedNow) mode = mode === 'advantage' ? 'normal' : 'disadvantage';
     const r = rollD20(mode, c);
     let total = r.d20 + bonus;
     if (total < dc) {
@@ -1032,14 +1044,21 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function shieldReady(t: Creature): boolean {
     const a = t.actions.find((x) => x.effects?.includes('shield'));
-    if (!a?.uses || !isAlive(t) || isIncapacitated(t) || noReaction(t) || shielded.has(t.id)) return false;
-    return (t.resources[a.uses.resource]?.current ?? 0) >= a.uses.amount;
+    if (!a || (!a.uses && !a.slot) || !isAlive(t) || isIncapacitated(t) || noReaction(t) || shielded.has(t.id)) return false;
+    // A class spell (Wizard Knight) costs a spell slot; Magic Initiate's costs its once-per-long-rest use.
+    if (a.slot) return lowestSlot(t.resources, a.slot.level) !== null;
+    return (t.resources[(a.uses as NonNullable<ActionDef['uses']>).resource]?.current ?? 0) >= (a.uses as NonNullable<ActionDef['uses']>).amount;
   }
 
   function castShield(t: Creature): void {
     const a = t.actions.find((x) => x.effects?.includes('shield')) as ActionDef;
-    const uses = a.uses as NonNullable<ActionDef['uses']>;
-    (t.resources[uses.resource] as { current: number }).current -= uses.amount;
+    if (a.slot) {
+      const level = lowestSlot(t.resources, a.slot.level);
+      if (level !== null) spendSlot(t.resources, level);
+    } else {
+      const uses = a.uses as NonNullable<ActionDef['uses']>;
+      (t.resources[uses.resource] as { current: number }).current -= uses.amount;
+    }
     reactionUsed.add(t.id);
     shielded.add(t.id);
     t.ac += 5;
@@ -1698,6 +1717,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (crit && hasFlag(att, 'remarkableAthlete') && att.id === turn.creatureId && isWeaponAttack(a)) {
         shift.set(att.id, Math.max(shift.get(att.id) ?? 0, Math.floor(speedOf(att) / 2)));
       }
+      // Wizard Knight, Unbalancing Strike: a weapon hit leaves the target off balance until the end of the attacker's next turn.
+      if (hasFlag(att, 'unbalancingStrike') && isWeaponAttack(a) && isAlive(tgt)) {
+        unbalanced.set(tgt.id, { byId: att.id, turnEnds: att.id === turn.creatureId ? 2 : 1 });
+      }
       // Weapon Mastery: Cleave, once per turn on a melee hit: a second attack against another creature next to the first,
       // within reach, with the weapon's damage but no ability modifier.
       if (tm.note) feature(att, 'tacticalMaster', tm.note, { targetId: tgt.id });
@@ -1841,8 +1864,29 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return (c.resources['_attacks']?.current ?? 1) + (hasFlag(c, 'hasteAttack') ? 1 : 0);
   }
 
+  /**
+   * Wizard Knight (Battle Magic, Greater Battle Magic): a spell tagged `battleMagic` (a cantrip) counts as one attack of the Attack
+   * action, one tagged `battleMagic2` (a level 1 or 2 spell) as two. One such spell per Attack action, and only while that many
+   * attacks are left; otherwise it is an ordinary Cast a Spell action. 0 means it is not a pool attack.
+   */
+  function battleMagicWeight(c: Creature, a: ActionDef): number {
+    if (!isSpellAction(a) || actionCost(c, a) !== 'action') return 0;
+    const w = a.effects?.includes('battleMagic') && hasFlag(c, 'battleMagic') ? 1 : a.effects?.includes('battleMagic2') && hasFlag(c, 'greaterBattleMagic') ? 2 : 0;
+    if (w === 0) return 0;
+    const open = atk.open && atk.left > 0;
+    if (open && atk.battle) return 0;
+    const avail = open ? atk.left : turn.actionUsed ? 0 : attackBudget(c);
+    return avail >= w ? w : 0;
+  }
+
+  /** How many attacks of the Attack action an action uses: 0 when it is not one of them. */
+  function poolWeight(c: Creature, a: ActionDef): number {
+    if ((c.resources['_attacks'] !== undefined || hasFlag(c, 'hasteAttack')) && a.cost === 'action' && !isSpellAction(a) && (a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id === 'unarmed' || a.id === 'breath_weapon' || isShove(a))) return 1;
+    return battleMagicWeight(c, a);
+  }
+
   function isPoolAttack(c: Creature, a: ActionDef): boolean {
-    return (c.resources['_attacks'] !== undefined || hasFlag(c, 'hasteAttack')) && a.cost === 'action' && !isSpellAction(a) && (a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id === 'unarmed' || a.id === 'breath_weapon' || isShove(a));
+    return poolWeight(c, a) > 0;
   }
 
   function useCheck(c: Creature, id: string): { ok: boolean; reason?: string } {
@@ -1868,7 +1912,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Extra Attack: weapon attacks after the first use the same Attack action while attacks are left.
     const pool = isPoolAttack(c, a);
     const continuing = pool && atk.open && atk.left > 0;
-    if (cost === 'action' && turn.actionUsed && !continuing) return { ok: false, reason: pool && atk.open ? 'No attacks left' : 'No action left' };
+    if (cost === 'action' && turn.actionUsed && !continuing) {
+      const tagged = isSpellAction(a) && (a.effects?.includes('battleMagic') || a.effects?.includes('battleMagic2'));
+      if (tagged && atk.open && atk.left > 0) return { ok: false, reason: atk.battle ? 'One spell per Attack action' : 'Not enough attacks left to replace' };
+      return { ok: false, reason: pool && atk.open ? 'No attacks left' : 'No action left' };
+    }
     if (continuing && a.effects?.includes('loading') && atk.loadingUsed) return { ok: false, reason: 'Loading: one shot per action' };
     if (a.id.startsWith('throw_')) {
       const itemId = a.id.slice('throw_'.length);
@@ -1881,6 +1929,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.effects?.includes('actionSurge')) {
       if (!turn.actionUsed) return { ok: false, reason: 'Use your action first' };
       if (surgeUsed.has(turnKey())) return { ok: false, reason: 'Action Surge already used this turn' };
+    }
+    if (a.effects?.includes('surgeStep')) {
+      if (!surgeUsed.has(turnKey())) return { ok: false, reason: 'Use Action Surge first' };
+      if (surgeStepUsed.has(turnKey())) return { ok: false, reason: 'Surge Step already used this turn' };
+      if (turn.actionUsed) return { ok: false, reason: 'Step before the extra action' };
     }
     if (a.multiattack && a.multiattack.every((sid) => !findAction(c, sid))) return { ok: false, reason: 'Nothing to attack with' };
     if (a.effects?.includes('offhand')) {
@@ -1976,6 +2029,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     atk.open = false;
     atk.left = 0;
     atk.loadingUsed = false;
+    atk.battle = false;
     thrownThisTurn.clear();
     shift.delete(c.id);
     // Spirit Guardians: enemies of the caster take radiant damage at the start of their turn inside the emanation.
@@ -2089,6 +2143,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     shift.delete(c.id);
     const st = studied.get(c.id);
     if (st && --st.turnEnds <= 0) studied.delete(c.id);
+    for (const [targetId, mark] of [...unbalanced]) {
+      if (mark.byId === c.id && --mark.turnEnds <= 0) unbalanced.delete(targetId);
+    }
     const cp = c.resources['_concentration'];
     if (cp && conc.has(c.id)) {
       cp.current -= 1;
@@ -2367,6 +2424,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function doAction(c: Creature, a: ActionDef, targetId: string | undefined, point: GridPos | undefined): void {
+    const prev = actor;
+    actor = c;
+    try {
+      doActionInner(c, a, targetId, point);
+    } finally {
+      actor = prev;
+    }
+  }
+
+  function doActionInner(c: Creature, a: ActionDef, targetId: string | undefined, point: GridPos | undefined): void {
     // A Disengage or Dash that costs only a bonus action is named for what allows it, so the player can see why the
     // creature still attacks this turn (goblins' and tigers' Nimble Escape, an assassin's Cunning Action).
     const asBonus = (a.id === 'disengage' || a.id === 'dash') && actionCost(c, a) === 'bonus' && a.name === (a.id === 'dash' ? 'Dash' : 'Disengage');
@@ -2379,16 +2446,20 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opener.has(c.id) && isSpellAction(a) && !a.attack) revealOpener(c);
     const cost = actionCost(c, a);
     if (cost === 'action') {
-      if (isPoolAttack(c, a)) {
-        if (atk.open && atk.left > 0) atk.left -= 1;
+      const weight = poolWeight(c, a);
+      if (weight > 0) {
+        const battle = battleMagicWeight(c, a) > 0;
+        if (atk.open && atk.left > 0) atk.left -= weight;
         else {
-          // A new Attack action: this attack plus the extra ones.
+          // A new Attack action: this attack plus the extra ones (a Battle Magic spell takes the place of one or two).
           turn.actionUsed = true;
           atk.open = true;
           // Haste: one more weapon attack in the turn.
-          atk.left = attackBudget(c) - 1;
+          atk.left = attackBudget(c) - weight;
           atk.loadingUsed = false;
+          atk.battle = false;
         }
+        if (battle) atk.battle = true;
         if (a.effects?.includes('loading')) atk.loadingUsed = true;
         if (a.id.startsWith('throw_')) {
           const itemId = a.id.slice('throw_'.length);
@@ -2435,6 +2506,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('secondWind') && hasFlag(c, 'tacticalShift')) {
       shift.set(c.id, Math.floor(speedOf(c) / 2));
       feature(c, 'tacticalShift', 'Tactical Shift', { amount: Math.floor(speedOf(c) / 2) });
+    }
+    // Wizard Knight, Surge Step: teleport to an open space in sight, once, between Action Surge and the extra action.
+    if (fx.includes('surgeStep') && point) {
+      surgeStepUsed.add(turnKey());
+      c.pos = { x: point.x, y: point.y };
+      emit({ type: 'move', creatureId: c.id, path: [{ x: point.x, y: point.y }] });
+      feature(c, 'surgeStep', 'Surge Step', {});
+      log(`${c.name} steps through the surge.`);
+      return;
     }
     // Blink Dog Teleport. HOUSE RULE: the attack straight after it counts as made from hiding (advantage, so Sneak Attack applies).
     if (fx.includes('blink') && point) {
@@ -2719,7 +2799,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         } else if (t.kind === 'point') {
           if (!pointLegal(c, a, command.point)) throw new Error(`Invalid target point for ${a.name}`);
           const dest = command.point as GridPos;
-          if (a.effects?.includes('blink') && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
+          if ((a.effects?.includes('blink') || a.effects?.includes('surgeStep')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
         }
       } else if (command.type !== 'endTurn') {
         throw new Error('Unknown command');

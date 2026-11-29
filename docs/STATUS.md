@@ -667,6 +667,10 @@ Shared machinery for Paladin and Ranger; no class uses it yet (tests use a test-
 - **Companion recall.** `recall: { slotLevel?, usesPool? }` on a feature. Between fights the party panel shows "Recall <name>" for a dispersed companion; it costs one use of `usesPool` while there is one, else the lowest slot of at least `slotLevel`, and brings the companion back beside the hero at full health (spent uses stay spent). `canRecall(pc)` and `recallCompanion` are in src/rules/companion.ts.
 - **Effects.** New events `smite` and `mark` (set, move, hit, end); effects `smite` and `tether`, a `marked` entity state (the rotating rune, which follows the creature), the `hunt` colour, a `smite` float-text style. The render preview has `fx=smite`, `smite-crit`, `tether`, `mark-on`.
 
+## Wizard Knight (fighter subclass, 29 November 2026)
+
+An original subclass (not the SRD's) picked in `build.choices['subclass']` (`champion` default, `wizard_knight`; `?subclass=wizard_knight` on a dev start). `classFor(build)` (src/rules/classes.ts) returns the class resolved for the subclass: other subclasses' features and level choices dropped, `flagsAt(level, subclass)`, and `ClassDef.subclassCasting[subclassId]` (`castingAbility`, `spellSlots`, `preparedSpells`) in place of the class-level fields; `classCasting(def, subclass)` gives just the casting. Features: Spell Training (3, Intelligence, `THIRD_CASTER_SLOTS`, fixed list), Bonded Blade (3, flavour), Battle Magic (7, a cantrip replaces one attack: combat.ts `poolWeight`), Unbalancing Strike (10, disadvantage on the next save against the hero's spell until the end of the hero's next turn), Surge Step (15, free `surge_step` teleport of 6 cells after Action Surge, before the extra action; the HUD offers it right after the surge), Greater Battle Magic (18, a level 1 or 2 spell replaces two attacks). Spells are the implemented ones only (no Misty Step, Mirror Image, Haste, Blur or Greater Invisibility yet). Shield is cast from a slot as a reaction.
+
 ## Work in order from here
 
 Agreed with the owner, to make the game reward thinking (see
