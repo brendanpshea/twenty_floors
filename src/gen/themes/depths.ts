@@ -78,8 +78,8 @@ export function genDepths(graph: MissionGraph, rng: Rng, depth: number, opts: Pl
   void depth;
   const n = graph.roles.length;
   const elevs = planHeights(graph, rng);
-  const W = Math.max(52, Math.min(62, Math.round(48 + n * 1.5) + rng.int(-2, 4)));
-  const H = Math.max(52, Math.min(62, Math.round(48 + n * 1.5) + rng.int(-2, 4)));
+  const W = Math.max(52, Math.min(64, Math.round(50 + n * 2) + rng.int(-2, 4)));
+  const H = Math.max(52, Math.min(64, Math.round(50 + n * 2) + rng.int(-2, 4)));
   const g = new Grid(W, H);
   const plats = placePlatforms(graph, rng, W, H, elevs);
   const seed = rng.int(1, 1e9);
@@ -163,7 +163,7 @@ function planHeights(graph: MissionGraph, rng: Rng): number[] {
 }
 
 function placePlatforms(graph: MissionGraph, rng: Rng, W: number, H: number, elevs: number[]): Plat[] {
-  for (let restart = 0; restart < 10; restart++) {
+  for (let restart = 0; restart < 30; restart++) {
     const plats = tryPlacePlatforms(graph, rng, W, H, elevs);
     if (plats) return plats;
   }

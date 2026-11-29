@@ -4,7 +4,7 @@ import type { RoomRole } from '../core/types';
 /**
  * The mission graph: pure structure, no geometry.
  *
- *   entrance -> c1 -> ... -> cN -> boss          (main path, N = 3..5 combat rooms; 4..5 on floors 1-3)
+ *   entrance -> c1 -> ... -> cN -> boss          (main path, N = 4..6 combat rooms; 5..6 on floors 1-3)
  *        side branches hang off c1..c(N-1) and end in a treasure room
  *        (sometimes with one extra combat room on the way)
  *        an optional shortcut edge links c(i) and c(i+2); a theme generator
@@ -26,17 +26,20 @@ export interface MissionGraph {
  * Combat rooms on the main path of floors 1..3 (index depth-1); a fraction is the chance of one
  * more (4.5 = half the floors get 5). Deeper floors keep the depth-based count.
  */
-export const EARLY_MAIN_COMBAT: number[] = [4.5, 5, 5];
+export const EARLY_MAIN_COMBAT: number[] = [5.5, 6, 6];
+
+/** Chance that a side branch to a treasure room passes through one extra combat room (about half the floors get one). */
+const SIDE_COMBAT_CHANCE = 0.7;
 
 export function buildGraph(rng: Rng, depth: number): MissionGraph {
   const base = 3 + Math.min(2, Math.floor((depth - 1) / 3));
-  let combat = depth <= 1 ? 3 : Math.min(5, base + (rng.chance(0.35) ? 1 : 0));
+  let combat = depth <= 1 ? 4 : Math.min(6, base + 1 + (rng.chance(0.35) ? 1 : 0));
   // Early floors get more (and, see ENCOUNTER_TUNING.combatFactorByDepth, smaller) fights, so the
   // two rest sites can each follow at least two fights (see placeRestSpots).
   const early = EARLY_MAIN_COMBAT[depth - 1];
   if (early !== undefined) {
     const whole = Math.floor(early);
-    combat = Math.max(combat, Math.min(5, whole + (early > whole && rng.chance(early - whole) ? 1 : 0)));
+    combat = Math.max(combat, Math.min(6, whole + (early > whole && rng.chance(early - whole) ? 1 : 0)));
   }
   const roles: RoomRole[] = ['entrance'];
   const parent = [-1];
@@ -58,7 +61,7 @@ export function buildGraph(rng: Rng, depth: number): MissionGraph {
   const spots = rng.shuffle([...attach]);
   for (let t = 0; t < treasures; t++) {
     const p = spots[t % spots.length] as number;
-    if (depth >= 3 && rng.chance(0.35)) {
+    if (depth >= 2 && rng.chance(SIDE_COMBAT_CHANCE)) {
       const mid = add('combat', p);
       add('treasure', mid);
     } else {

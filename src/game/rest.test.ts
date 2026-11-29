@@ -9,7 +9,7 @@ import { makeHarness, until } from './testing/fakes';
 
 async function enterFloor(seed = 2, depth = 1) {
   const h = makeHarness();
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc: quickCharacter(depth), shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc: quickCharacter(depth), shortRestsLeft: 1 }, 1);
   await s.enter();
   s.state.revealAll = true;
   return { h, s };
@@ -171,7 +171,7 @@ describe('short rest', () => {
     st.player.hp = 2;
     // Nothing hurt elsewhere: full health and resources.
     const full = await enterFloor(3);
-    full.s.state.shortRestsLeft = 2;
+    full.s.state.shortRestsLeft = 1;
     full.s.pushHud();
     expect(full.h.ui.hud?.canShortRest).toBe(false);
     expect(full.h.ui.hud?.shortRestBlockedReason).toBe('Nothing to recover');
@@ -184,7 +184,7 @@ describe('short rest', () => {
     await until(() => !s.explore.resting);
     expect(st.player.hp).toBe(2);
 
-    st.shortRestsLeft = 2;
+    st.shortRestsLeft = 1;
     const m = st.monsters[0]!;
     const near = [-2, -1, 1, 2].map((d) => ({ x: st.player.pos.x + d, y: st.player.pos.y })).find((c) => st.nav.isWalkable(c) && st.nav.hasLineOfSight(st.player.pos, c));
     if (near) {

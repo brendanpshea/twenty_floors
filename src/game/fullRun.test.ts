@@ -77,7 +77,7 @@ async function playRun(seed: number, tough = false): Promise<Outcome> {
   // A tough hero (a stand-in for a well-built one) gets the bot past the floors where the starter hero dies, so the
   // deep hubs, the last floor and the victory flow are exercised too.
   if (tough) pc.maxHp = pc.hp = 400;
-  const run = game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 2 });
+  const run = game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 1 });
   let verdict: Outcome['result'] | null = null;
   let diag = '';
   // Watch the bot: any floor where it gives up (stuck, or hit its step cap) is a stuck run.
@@ -179,7 +179,7 @@ describe('how a run ends', () => {
       const pc = quickCharacter(1);
       pc.maxHp = pc.hp = 400;
       const game = new Game(h.deps);
-      const end = await Promise.race([game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 2 }), new Promise<string>((r) => setTimeout(() => r('timeout'), 30000))]);
+      const end = await Promise.race([game.playRun({ slot: 1, runSeed: seed, depth: 1, pc, shortRestsLeft: 1 }), new Promise<string>((r) => setTimeout(() => r('timeout'), 30000))]);
       game.stop();
       if (end !== 'victory') continue;
       won = true;

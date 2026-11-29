@@ -126,7 +126,7 @@ describe('reading a tome', () => {
     // save and load
     const store = new Map<string, string>();
     const storage = { get: (k: string) => store.get(k) ?? null, set: (k: string, v: string) => void store.set(k, v), remove: (k: string) => void store.delete(k) };
-    writeSave(storage, { slot: 1, runSeed: 7, depth: 9, pc: after, shortRestsLeft: 2, tomePity: 3 });
+    writeSave(storage, { slot: 1, runSeed: 7, depth: 9, pc: after, shortRestsLeft: 1, tomePity: 3 });
     const loaded = parseSave(storage.get('twenty-floors.save.1'));
     expect(loaded).not.toBeNull();
     const run = runFromSave(loaded as NonNullable<typeof loaded>, 1);
@@ -138,7 +138,7 @@ describe('reading a tome', () => {
   it('an old save without tomes or pity loads as none read', () => {
     const store = new Map<string, string>();
     const storage = { get: (k: string) => store.get(k) ?? null, set: (k: string, v: string) => void store.set(k, v), remove: (k: string) => void store.delete(k) };
-    writeSave(storage, { slot: 1, runSeed: 7, depth: 2, pc: hero(), shortRestsLeft: 2 });
+    writeSave(storage, { slot: 1, runSeed: 7, depth: 2, pc: hero(), shortRestsLeft: 1 });
     const run = runFromSave(parseSave(storage.get('twenty-floors.save.1')) as NonNullable<ReturnType<typeof parseSave>>, 1);
     expect(run.pc.build.tomes).toBeUndefined();
     expect(run.tomePity).toBeUndefined();

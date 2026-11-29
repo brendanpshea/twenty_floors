@@ -16,7 +16,7 @@ async function fight(script: FakeUiScript = {}, extra: ActionDef[] = []) {
   const h = makeHarness({ reveal: true, depth: 2, seed: 3 }, script);
   const pc = quickCharacter(2);
   pc.maxHp = pc.hp = 500;
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 2, pc, shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 2, pc, shortRestsLeft: 1 }, 1);
   await s.enter();
   const st = s.state;
   const m = st.monsters.find((x) => !x.boss) as (typeof st.monsters)[number];

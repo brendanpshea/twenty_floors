@@ -52,7 +52,7 @@ describe('companions in the balance harness', () => {
     const { pc, companion } = arriveAt(4);
     const away = { ...(companion as NonNullable<typeof companion>), hp: 0, dispersed: true };
     let sawRest = false;
-    for (const seed of [11, 12, 13]) {
+    for (const seed of [11, 12, 13, 14, 15, 16, 17, 18]) {
       const r = simulateFloor(pc, { runSeed: seed, depth: 4, companion: { id: 'blink_dog', state: away } });
       // Before any long rest it is in no fight, so it cannot disperse again; the scripted hero takes the first site it reaches.
       if (r.longRestsUsed === 0) {

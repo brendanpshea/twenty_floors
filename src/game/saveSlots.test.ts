@@ -9,7 +9,7 @@ import { MemoryStorage, makeHarness, until } from './testing/fakes';
 function run(slot: 1 | 2 | 3, name: string, depth = 3, level = 4): RunState {
   const pc = quickCharacter(level);
   pc.build.name = name;
-  return { slot, runSeed: 7, depth, pc, shortRestsLeft: 2 };
+  return { slot, runSeed: 7, depth, pc, shortRestsLeft: 1 };
 }
 
 const hero = (raw: string | null): string | undefined => parseSave(raw)?.character.build.name;

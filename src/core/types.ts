@@ -1340,7 +1340,7 @@ export interface CompanionState {
 export const COMPANION_JOIN_LEVEL = 2;
 
 /** Short rests allowed between long rests. */
-export const SHORT_RESTS_PER_LONG_REST = 2;
+export const SHORT_RESTS_PER_LONG_REST = 1;
 
 // ---------------------------------------------------------------------------
 // Rules: combat

@@ -13,7 +13,7 @@ import { makeHarness, until } from './testing/fakes';
 import type { Harness } from './testing/fakes';
 
 function run(seed: number, depth: number, hero: QuickOptions): RunState {
-  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(3, hero), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(3, hero), shortRestsLeft: 1 };
 }
 
 async function enter(hero: QuickOptions, options: GameOptions = {}, seed = 5, depth = 1) {
@@ -213,7 +213,7 @@ describe('equipment and presets', () => {
     const pc: PlayerCharacter = quickCharacter(1);
     pc.inventory.push({ itemId: 'longbow', quantity: 1 });
     pc.equipped = { mainHand: 'longbow' };
-    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 1, pc, shortRestsLeft: 2 });
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 1, pc, shortRestsLeft: 1 });
     const game = new Game(h.deps);
     void game.boot();
     expect(await until(() => game.session?.entered === true)).toBe(true);

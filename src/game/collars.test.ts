@@ -105,7 +105,7 @@ describe('Collar of Protection: saves', () => {
   it('round-trips; an old save without one loads; an unknown or non-collar id is dropped, the companion kept', () => {
     const h = makeHarness();
     const c: CompanionState = { ...newCompanionState('blink_dog', 6), collar: 'collar_of_protection_3_radiant' };
-    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 1, companion: c });
     const save = parseSave(h.storage.get(slotKey(1))) as SaveGame;
     expect(runFromSave(save, 1).companion?.collar).toBe('collar_of_protection_3_radiant');
 

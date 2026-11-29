@@ -27,7 +27,7 @@ function neighbour(s: FloorSession, p: GridPos): GridPos {
 
 async function floor(options: GameOptions = {}, script: FakeUiScript = {}, help: HelpMode = 'standard', seed = 5, depth = 3) {
   const h = makeHarness({ reveal: true, peace: true, ...options }, script);
-  const run: RunState = { slot: 1, runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 2, help };
+  const run: RunState = { slot: 1, runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 1, help };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
   return { h, s, run };
@@ -96,7 +96,7 @@ describe('chest lock puzzles', () => {
 
   it('an old save without a rating loads, and a damaged one is dropped', () => {
     const h = makeHarness();
-    const base = { version: 1, runSeed: 1, depth: 2, character: quickCharacter(2), shortRestsLeft: 2 };
+    const base = { version: 1, runSeed: 1, depth: 2, character: quickCharacter(2), shortRestsLeft: 1 };
     expect(parseSave(JSON.stringify(base))?.depth).toBe(2);
     expect(runFromSave(parseSave(JSON.stringify(base)) as NonNullable<ReturnType<typeof parseSave>>, 1).puzzleSkill).toBeUndefined();
     const broken = parseSave(JSON.stringify({ ...base, puzzleSkill: { overall: 'x' } }));
@@ -143,7 +143,7 @@ describe('chest lock puzzles', () => {
     const h = makeHarness({ reveal: true, depth, seed: 3 });
     const pc = quickCharacter(depth);
     pc.maxHp = pc.hp = 3000;
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth, pc, shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth, pc, shortRestsLeft: 1 }, 1);
     await s.enter();
     const st = s.state;
     const boss = st.monsters.find((m) => m.boss) as NonNullable<(typeof st.monsters)[number]>;

@@ -209,7 +209,6 @@ export class FloorSession {
     const state = this.state;
     const id = `rest_${state.restSites.length}`;
     state.restSites.push({ id, pos: { ...pos }, used: false });
-    state.shortRestsLeft = state.restSites.length;
     this.deps.renderer.spawnEntity(id, { model: 'rest_site' }, pos, { faction: 'ally', size: 'small' });
     this.deps.renderer.setEntityState(id, { visible: false });
     state.entityVisible.set(id, false);

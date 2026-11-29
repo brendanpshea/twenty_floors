@@ -319,7 +319,7 @@ export function measureRooms(theme: ThemeId, depth: number, opts: MeasureOptions
  * The attrition model: a floor is the route's combat rooms, half the side rooms, then the boss. Each room takes a loss drawn
  * from the pairing's measured distribution for its role, scaled by `lossScale` (what a fresh-party fight understates: fights
  * back to back, positioning the policy loses when hurt). The hero dies when a room's loss exceeds what it has left (Last
- * Stand once). Between rooms: up to two short rests, potions below 40%, and the two long rests (midway and before the boss).
+ * Stand once). Between rooms: up to one short rest per long rest, potions below 40%, and the two long rests (midway and before the boss).
  * `lossScale` and `restFactor` are calibrated once against the real-engine floor measurements (see calibrate in the
  * report test) and stored in `ATTRITION`.
  */

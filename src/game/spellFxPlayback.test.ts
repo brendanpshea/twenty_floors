@@ -6,7 +6,7 @@ import { makeHarness } from './testing/fakes';
 
 async function enter() {
   const h = makeHarness({ reveal: true });
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: testHero(1, 'fighter'), shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: testHero(1, 'fighter'), shortRestsLeft: 1 }, 1);
   await s.enter();
   const foe = s.state.monsters[0]!.creature.id;
   return { h, s, foe };

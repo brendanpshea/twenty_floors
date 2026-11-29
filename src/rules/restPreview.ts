@@ -125,7 +125,7 @@ export function previewRest(
     if (Math.round(companionHeal) > 0) gains.push(`${who} heals ${Math.round(companionHeal)} HP`);
     if (companionExtras) gains.push(`${who}'s abilities restored`);
   }
-  if (ctx.shortRestsLeft < SHORT_RESTS_PER_LONG_REST) gains.push(`Short rests back to ${SHORT_RESTS_PER_LONG_REST}`);
+  if (ctx.shortRestsLeft < SHORT_RESTS_PER_LONG_REST) gains.push(SHORT_RESTS_PER_LONG_REST === 1 ? 'Short rest back' : `Short rests back to ${SHORT_RESTS_PER_LONG_REST}`);
   costs.push('This campfire is used up');
   if (ctx.restSitesLeft !== undefined) {
     const after = Math.max(0, ctx.restSitesLeft - 1);

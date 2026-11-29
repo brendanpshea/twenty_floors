@@ -15,7 +15,7 @@ import { writeSave } from './save';
 import { makeHarness, until } from './testing/fakes';
 
 function run(seed: number, depth: number): RunState {
-  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3)), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(Math.min(depth, 3)), shortRestsLeft: 1 };
 }
 
 describe('randomized runs', () => {
@@ -69,7 +69,7 @@ describe('randomized runs', () => {
     const game = new Game(h.deps);
     const pc = quickCharacter(1);
     pc.hp = 1;
-    await game.playRun({ slot: 1, runSeed: 31, depth: 8, pc, shortRestsLeft: 2 });
+    await game.playRun({ slot: 1, runSeed: 31, depth: 8, pc, shortRestsLeft: 1 });
     const [a, b] = h.renderer.plans;
     expect(a && b).toBeTruthy();
     expect(a?.theme).toBe(runThemes(31)[7]);

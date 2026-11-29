@@ -61,8 +61,8 @@ const WARRENS_PIECES: readonly CavePiece[] = ['crack', 'lake', 'tiers', 'columns
 
 export function genWarrens(graph: MissionGraph, rng: Rng, depth: number, opts: CaveOptions = {}): Layout {
   const n = graph.roles.length;
-  const W = clampInt(34 + Math.round(n * 2.8) + rng.int(-3, 3), 40, 62);
-  const H = clampInt(34 + Math.round(n * 2.8) + rng.int(-3, 3), 40, 62);
+  const W = clampInt(40 + Math.round(n * 3.3) + rng.int(-3, 3), 40, 62);
+  const H = clampInt(40 + Math.round(n * 3.3) + rng.int(-3, 3), 40, 62);
   const blobs = placeBlobs(graph, rng, W, H, depth);
   const g = new Grid(W, H);
   const noiseSeed = rng.int(1, 1e9);

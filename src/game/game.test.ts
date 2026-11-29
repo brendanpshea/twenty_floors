@@ -12,7 +12,7 @@ import { makeHarness, until } from './testing/fakes';
 import { quickCharacter } from './quickBuild';
 
 function run(seed: number, depth = 1, level = depth): RunState {
-  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2 };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 1 };
 }
 
 function readSave(raw: string | null): SaveGame {
@@ -36,7 +36,7 @@ describe('new game', () => {
     const save = readSave(h.storage.get(slotKey(1)));
     expect(save.depth).toBe(1);
     expect(save.runSeed).toBe(42);
-    expect(save.shortRestsLeft).toBe(plan?.restSpots?.length ?? 0);
+    expect(save.shortRestsLeft).toBe(1);
     expect(h.ui.hud?.mode).toBe('explore');
     expect(h.ui.banners).toContain('Floor 1');
     // Monsters start hidden in the fog.
@@ -120,7 +120,7 @@ describe('death and retry', () => {
     const game = new Game(h.deps);
     const pc = quickCharacter(1);
     pc.hp = 1;
-    const end = await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
+    const end = await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 1 });
     expect(end).toBe('quit');
     expect(h.ui.deaths.length).toBe(2);
     expect(h.ui.deaths[0]?.depth).toBe(3);
@@ -145,7 +145,7 @@ describe('death and retry', () => {
       if (k === slotKey(1)) saves.push(v);
       origSet(k, v);
     };
-    await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 2 });
+    await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 1 });
     expect(saves.length).toBe(2);
     const strip = (raw: string | undefined): unknown => ({ ...(JSON.parse(raw ?? '{}') as object), savedAt: undefined });
     expect(strip(saves[0])).toEqual(strip(saves[1])); // savedAt differs

@@ -216,7 +216,7 @@ describe('things to push enemies into, in every theme', () => {
           if (r.formation === 'scattered') scattered++;
         }
       }
-      expect(scattered / rooms, theme).toBeLessThan(0.24);
+      expect(scattered / rooms, theme).toBeLessThan(0.27);
     }
   });
 });

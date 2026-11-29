@@ -17,7 +17,7 @@ function rangerAt(level: number): PlayerCharacter {
 
 async function enter(level: number, confirm: { ok: boolean; remember: boolean }[] = []) {
   const h = makeHarness({ reveal: true }, { confirm });
-  const run: RunState = { slot: 1, runSeed: 5, depth: 1, pc: rangerAt(level), shortRestsLeft: 2 };
+  const run: RunState = { slot: 1, runSeed: 5, depth: 1, pc: rangerAt(level), shortRestsLeft: 1 };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
   return { h, s };
@@ -57,14 +57,14 @@ describe('manual precast on the explore bar', () => {
     expect(ids).toContain('cast_prep:conjure_animals');
     expect(ids).toContain('cast_prep:barkskin');
     const fighter = makeHarness({ reveal: true });
-    const s = new FloorSession(fighter.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(fighter.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     expect((fighter.ui.hud?.actions ?? []).some((a) => a.id.startsWith('cast_prep:'))).toBe(false);
   });
 
   it('shows the Paladin its own prep spells (Vigil), and preparing one spends a slot and shows the chip', async () => {
     const h = makeHarness({ reveal: true });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(1, { cls: 'paladin' }), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: quickCharacter(1, { cls: 'paladin' }), shortRestsLeft: 1 }, 1);
     await s.enter();
     const ids = h.ui.hud?.actions.map((a) => a.id) ?? [];
     expect(ids).toContain('cast_prep:bless');

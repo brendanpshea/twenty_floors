@@ -17,7 +17,7 @@ afterAll(() => { ENCOUNTER_TUNING.depthScale = savedScale; });
 
 async function enter(level: number, companion = false) {
   const h = makeHarness({ reveal: true });
-  const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(level), shortRestsLeft: 2, ...(companion ? { companion: newCompanionState('pseudodragon', level) } : {}) };
+  const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(level), shortRestsLeft: 1, ...(companion ? { companion: newCompanionState('pseudodragon', level) } : {}) };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
   return { h, s };
@@ -40,7 +40,7 @@ describe('half-caster HUD', () => {
 
   it('a hero without slots or riders has neither', async () => {
     const h = makeHarness({ reveal: true });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: testHero(1, 'fighter'), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 1, pc: testHero(1, 'fighter'), shortRestsLeft: 1 }, 1);
     await s.enter();
     s.pushHud();
     expect(h.ui.hud?.player.slots).toBeUndefined();
@@ -117,7 +117,7 @@ describe('recalling a dispersed companion', () => {
 
   it('a Fighter has no recall, so the panel offers nothing', async () => {
     const h = makeHarness({ reveal: true });
-    const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(4, 'fighter'), shortRestsLeft: 2, companion: newCompanionState('pseudodragon', 4) };
+    const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(4, 'fighter'), shortRestsLeft: 1, companion: newCompanionState('pseudodragon', 4) };
     const s = new FloorSession(h.deps, run, 1);
     await s.enter();
     const rt = s.state.companion as NonNullable<typeof s.state.companion>;

@@ -16,7 +16,7 @@ const COLLAR2 = 'collar_of_protection_2_fire';
 async function floor(opts: { pc?: PlayerCharacter; companion?: boolean; script?: FakeUiScript; seed?: number } = {}) {
   const h = makeHarness({ reveal: true, peace: true }, opts.script ?? {});
   const pc = opts.pc ?? quickCharacter(4);
-  const run: RunState = { slot: 1, runSeed: opts.seed ?? 5, depth: 3, pc, shortRestsLeft: 2, help: 'standard' };
+  const run: RunState = { slot: 1, runSeed: opts.seed ?? 5, depth: 3, pc, shortRestsLeft: 1, help: 'standard' };
   if (opts.companion) run.companion = newCompanionState('blink_dog', pc.level);
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
@@ -285,7 +285,7 @@ describe('Equip now on chest finds', () => {
 
   it('the bot is never asked', async () => {
     const h = makeHarness({ reveal: true, peace: true, autoplay: true });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 5, depth: 3, pc: quickCharacter(4), shortRestsLeft: 1 }, 1);
     await s.enter();
     give(s, 'plate');
     await (s.explore as unknown as { offerEquipNow(ids: string[]): Promise<void> }).offerEquipNow(['plate']);
@@ -314,7 +314,7 @@ describe('first-time inventory hint', () => {
       expect(hints[0]?.text).toBe('New item. Press I to open your pack.');
       expect(hints[0]?.anchor).toBe('bag');
       // Another floor on the same device does not show it again.
-      const again = new FloorSession(h.deps, { slot: 1, runSeed: seed + 100, depth: 3, pc: quickCharacter(4), shortRestsLeft: 2 }, 2);
+      const again = new FloorSession(h.deps, { slot: 1, runSeed: seed + 100, depth: 3, pc: quickCharacter(4), shortRestsLeft: 1 }, 2);
       await again.enter();
       h.ui.hints.length = 0;
       await openAll(again, h);

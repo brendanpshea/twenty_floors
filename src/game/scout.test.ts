@@ -10,7 +10,7 @@ import { makeHarness } from './testing/fakes';
 /** SCOUT: passive Perception shows unaware groups early, as silhouettes, with one log line, and no fog is lifted. */
 async function enter(wis: number) {
   const h = makeHarness({});
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: 7, depth: 2, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: 7, depth: 2, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
   await s.enter();
   s.state.pc.build.baseAbilities.wis = wis;
   s.state.seen.fill(0);

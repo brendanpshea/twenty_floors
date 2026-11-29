@@ -79,7 +79,7 @@ describe('previewRest: long rest', () => {
     const r = previewRest(spent, null, 'long', { shortRestsLeft: 0, restSitesLeft: 3 });
     expect(r.gains).toContain('Heal all 14 missing HP');
     expect(r.gains).toContain('Regain 2 Hit Dice');
-    expect(r.gains).toContain('Short rests back to 2');
+    expect(r.gains).toContain('Short rest back');
     expect(r.costs).toEqual(['This campfire is used up', '2 campfires left on this floor']);
     expect(r.wasteful).toBe(false);
   });

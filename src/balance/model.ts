@@ -27,8 +27,8 @@ import { routeToBoss } from './floor';
  *   heals are bonus actions, so those monsters are understated). Conditions
  *   are reduced to three effects: cannot act, attacks at disadvantage, is
  *   attacked at advantage; being grappled does nothing here.
- * - The party walks the main route to the boss, rests by a simple rule (two
- *   short rests per long rest, two long-rest sites per floor) and starts every
+ * - The party walks the main route to the boss, rests by a simple rule (one
+ *   short rest per long rest, two long-rest sites per floor) and starts every
  *   floor fresh.
  *
  * Read its numbers as a trend across floors and a way to compare tunings, and

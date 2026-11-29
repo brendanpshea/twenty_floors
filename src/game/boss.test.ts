@@ -8,7 +8,7 @@ async function bossFight(depth = 8, seed = 3) {
   const h = makeHarness({ reveal: true, depth, seed });
   const pc = quickCharacter(depth);
   pc.maxHp = pc.hp = 2000;
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc, shortRestsLeft: 2, companion: newCompanionState('sphinx_of_wonder', pc.level) }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc, shortRestsLeft: 1, companion: newCompanionState('sphinx_of_wonder', pc.level) }, 1);
   await s.enter();
   const st = s.state;
   const boss = st.monsters.find((m) => m.boss);
@@ -26,7 +26,7 @@ async function bossFight(depth = 8, seed = 3) {
 describe('legendary actions on screen and the boss marker', () => {
   it('a legendary action is a distinct beat: its name as a warning float, an accent sound', async () => {
     const h = makeHarness({ reveal: true, depth: 8, seed: 3 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 8, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 3, depth: 8, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     const boss = s.state.monsters.find((m) => m.boss)?.creature as NonNullable<unknown> as { id: string; name: string };
     await s.playback.play([

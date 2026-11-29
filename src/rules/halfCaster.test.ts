@@ -443,7 +443,7 @@ describe('rider policy on the character', () => {
   it('is saved with the hero and read back', () => {
     const pc = withRiderPolicy(withRiderPolicy(hero(3), 'smite', 'off'), 'mark', 'always');
     const storage = new MemoryStorage();
-    writeSave(storage, { slot: 1, runSeed: 5, depth: 2, pc, shortRestsLeft: 2 });
+    writeSave(storage, { slot: 1, runSeed: 5, depth: 2, pc, shortRestsLeft: 1 });
     const back = parseSave(storage.get(slotKey(1)));
     expect(back?.character.riderPolicy).toEqual({ smite: 'off', mark: 'always' });
     expect(riderPolicyOf(back?.character as PlayerCharacter, 'smite')).toBe('off');

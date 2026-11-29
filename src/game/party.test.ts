@@ -15,7 +15,7 @@ import { makeHarness, until } from './testing/fakes';
 import type { Harness } from './testing/fakes';
 
 function partyRun(level: number, companionId: string, seed = 5, depth = 4): RunState {
-  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 2, companion: newCompanionState(companionId, level) };
+  return { slot: 1, runSeed: seed, depth, pc: quickCharacter(level), shortRestsLeft: 1, companion: newCompanionState(companionId, level) };
 }
 
 async function enter(level: number, companionId: string, options: GameOptions = {}, seed = 5, depth = 4) {
@@ -126,14 +126,14 @@ describe('the hub and the companion', () => {
     const c = newCompanionState('blink_dog', 6);
     c.stance = 'focus';
     c.hp = 7;
-    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 1, companion: c });
     const save = parseSave(h.storage.get(slotKey(1))) as SaveGame;
     expect(save.companion?.id).toBe('blink_dog');
     const run = runFromSave(save, 1);
     expect(run.companion?.stance).toBe('focus');
     expect(run.companion?.hp).toBe(7);
     c.stance = 'guard';
-    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 2, companion: c });
+    writeSave(h.storage, { slot: 1, runSeed: 3, depth: 5, pc: quickCharacter(6), shortRestsLeft: 1, companion: c });
     expect(runFromSave(parseSave(h.storage.get(slotKey(1))) as SaveGame, 1).companion?.stance).toBe('guard');
     const raw = JSON.parse(h.storage.get(slotKey(1)) as string) as Record<string, unknown>;
     raw['companion'] = { id: 'nobody', hp: 3, resources: {}, stance: 'close' };
@@ -146,7 +146,7 @@ describe('the hub and the companion', () => {
     const h = makeHarness({}, { title: ['continue'] });
     const c = newCompanionState('sphinx_of_wonder', 5);
     c.stance = 'back';
-    writeSave(h.storage, { slot: 1, runSeed: 9, depth: 5, pc: quickCharacter(5), shortRestsLeft: 2, companion: c });
+    writeSave(h.storage, { slot: 1, runSeed: 9, depth: 5, pc: quickCharacter(5), shortRestsLeft: 1, companion: c });
     const game = new Game(h.deps);
     void game.boot();
     expect(await until(() => game.session?.entered === true)).toBe(true);
@@ -161,7 +161,7 @@ describe('the hub and the companion', () => {
 describe('the companion on a floor', () => {
   for (const id of COMPANION_IDS) {
     it(`${id} follows the hero without blocking, and never starts a fight`, async () => {
-      const { h, s } = await enter(6, id, { peace: true });
+      const { h, s } = await enter(6, id, { peace: true }, 6);
       const st = s.state;
       expect(h.renderer.entities.has('companion')).toBe(true);
       const c = st.companion?.creature as NonNullable<typeof st.companion>['creature'];
@@ -450,7 +450,7 @@ describe('a normal run past the milestone (?floors=)', () => {
       const game = new Game(h.deps);
       const pc = quickCharacter(3);
       pc.maxHp = pc.hp = 400;
-      const done = game.playRun({ slot: 1, runSeed: seed, depth: 3, pc, shortRestsLeft: 2 });
+      const done = game.playRun({ slot: 1, runSeed: seed, depth: 3, pc, shortRestsLeft: 1 });
       const finished = await Promise.race([done.then(() => true), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]);
       game.stop();
       const floors = h.renderer.plans.map((p) => p.depth);
@@ -474,7 +474,7 @@ describe('a normal run past the milestone (?floors=)', () => {
     const game = new Game(h.deps);
     const pc = quickCharacter(3);
     pc.maxHp = pc.hp = 400;
-    const done = game.playRun({ slot: 1, runSeed: 3, depth: 3, pc, shortRestsLeft: 2 });
+    const done = game.playRun({ slot: 1, runSeed: 3, depth: 3, pc, shortRestsLeft: 1 });
     await Promise.race([done, new Promise((r) => setTimeout(r, 15000))]);
     game.stop();
     const four = saves.find((x) => x.depth === 4);

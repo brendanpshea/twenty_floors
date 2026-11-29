@@ -30,7 +30,7 @@ interface StageOptions {
 async function stage(theme: string, depth: number, seed: number, monsterHp: number, opts: StageOptions = {}): Promise<Stage | null> {
   const want = opts.want ?? 'fall';
   const h = makeHarness({ reveal: true, theme: theme as ThemeId, depth, seed }, {}, { hazardFx: opts.hazardFx !== false });
-  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+  const s = new FloorSession(h.deps, { slot: 1, runSeed: seed, depth, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
   await s.enter();
   const st = s.state;
   const nav = st.nav;
@@ -192,7 +192,7 @@ describe('forced movement into a drop', () => {
 describe('the hero and forced movement', () => {
   it('the hero shoved in: out of sight, damaged, back on the edge cell with the HUD in step; Last Stand floats', async () => {
     const h = makeHarness({ reveal: true, theme: 'depths', depth: 3, seed: 2 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     const st = s.state;
     const foe = st.monsters[0]?.creature as NonNullable<(typeof st.monsters)[number]>['creature'];
@@ -221,7 +221,7 @@ describe('the hero and forced movement', () => {
 
   it('a plain push and an ice slide are quick slides along the whole path, not walks', async () => {
     const h = makeHarness({ reveal: true, theme: 'depths', depth: 3, seed: 2 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     const st = s.state;
     const foe = st.monsters[0]?.creature as NonNullable<(typeof st.monsters)[number]>['creature'];
@@ -239,7 +239,7 @@ describe('the hero and forced movement', () => {
 describe('feature events', () => {
   it('float their labels and play sounds, and log text alone does nothing', async () => {
     const h = makeHarness({ reveal: true, theme: 'depths', depth: 3, seed: 2 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     await s.playback.play([
       { type: 'feature', creatureId: 'player', id: 'cleave', label: 'Cleave', targetId: 'x' },
@@ -293,7 +293,7 @@ describe('the expert bot', () => {
   it('plays a floor with ?expert=1 without renderer errors', async () => {
     const { runBot } = await import('./autoplay');
     const h = makeHarness({ expert: true, theme: 'depths', depth: 3, seed: 4 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 4, depth: 3, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 4, depth: 3, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     await runBot(s, { maxSteps: 300 });
     expect(h.renderer.errors).toEqual([]);
@@ -303,7 +303,7 @@ describe('the expert bot', () => {
 describe('slam features', () => {
   it('"Slammed!" floats at the creature and sounds by the damage that follows', async () => {
     const h = makeHarness({ reveal: true, theme: 'depths', depth: 3, seed: 2 });
-    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 2 }, 1);
+    const s = new FloorSession(h.deps, { slot: 1, runSeed: 2, depth: 3, pc: quickCharacter(3), shortRestsLeft: 1 }, 1);
     await s.enter();
     const foe = s.state.monsters[0]?.creature as NonNullable<(typeof s.state.monsters)[number]>['creature'];
     await s.playback.play([

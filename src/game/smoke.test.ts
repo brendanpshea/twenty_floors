@@ -69,7 +69,7 @@ async function smokeFloor(theme: ThemeId, depth: number, seed: number, hero: Qui
   // The hero is as strong as the floor expects (level = depth), with a companion from level 4 (cycled by seed and depth).
   const pc = quickCharacter(depth, hero);
   const companionId = COMPANION_IDS[(seed + depth) % COMPANION_IDS.length] as string;
-  const run = { slot: 1 as const, runSeed: seed, depth, pc, shortRestsLeft: 2, ...(pc.level >= 4 ? { companion: newCompanionState(companionId, pc.level) } : {}) };
+  const run = { slot: 1 as const, runSeed: seed, depth, pc, shortRestsLeft: 1, ...(pc.level >= 4 ? { companion: newCompanionState(companionId, pc.level) } : {}) };
   const session = new FloorSession(h.deps, run, 1);
   try {
     await session.enter();

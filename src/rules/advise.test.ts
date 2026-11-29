@@ -174,7 +174,7 @@ describe('advise', () => {
 
 describe('adviseExplore', () => {
   const pc = presetHero('defender', 3);
-  const base = { hpFraction: 1, shortRestsLeft: 2, atRestSite: false, canCastHeal: false, potions: 0, enemyInView: false, companionHurt: false };
+  const base = { hpFraction: 1, shortRestsLeft: 1, atRestSite: false, canCastHeal: false, potions: 0, enemyInView: false, companionHurt: false };
   const hurt = (f: number): PlayerCharacter => ({ ...pc, hp: Math.round(pc.maxHp * f) });
 
   it('says nothing when healthy, or with an enemy in view', () => {

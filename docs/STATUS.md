@@ -33,6 +33,19 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## Bigger floors: one more fight, one short rest per long rest (29 November 2026)
+
+- `SHORT_RESTS_PER_LONG_REST` is 1: one short rest on entering a floor and after
+  each long rest (up to three short and two long rests per floor). The floor
+  session no longer sets it to the number of rest sites.
+- `buildGraph`: +1 main-path combat room (cap 6, `EARLY_MAIN_COMBAT` is
+  5.5/6/6), and a side treasure branch passes through an extra combat room 70%
+  of the time (from floor 2). About +1.0 fights on floor 1 and +1.3 to +1.5 on
+  deeper floors. Treasure rooms, chests and gold are unchanged.
+- Cave floors (`genWarrens` and its re-skins) and platform floors (`genDepths`,
+  foundry, peaks) are larger and `placePlatforms` tries more restarts to
+  compensate. Encounter budgets are NOT retuned; the balance tests need a pass.
+
 ## Chest finds lean toward the hero's build
 
 A chest's magic find (+N gear or a magic item of its own) is drawn with
