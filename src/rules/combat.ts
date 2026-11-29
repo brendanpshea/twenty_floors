@@ -305,6 +305,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Resistance cantrip on a creature: the type it reduces and the turn it last did so. */
   const resistSpell = new Map<string, { type: DamageType; lastKey: string }>();
   const shielded = new Set<string>();
+  /** Paladin: Smite of Protection (+2 AC, half cover, until the paladin's next turn) and the Holy Nimbus owners. */
+  const coverUntil = new Map<string, Creature[]>();
+  const nimbus = new Map<string, number>();
   const commanded = new Set<string>();
   /** Sleep: creature id -> caster, DC and stage (1 incapacitated, 2 unconscious). */
   const sleepers = new Map<string, { by: string; dc: number; stage: 1 | 2 }>();
@@ -364,7 +367,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const hero = byId.get('player');
     if (!hero || !isAlive(hero)) return;
     const followers = all.filter(
-      (c) => c.faction === 'enemy' && c.id !== leader.id && isAlive(c) && c.level <= leader.level && !isBoss(c) && c.abilities.int >= 4 && !c.conditionImmunities.includes('frightened'),
+      (c) => c.faction === 'enemy' && c.id !== leader.id && isAlive(c) && c.level <= leader.level && !isBoss(c) && c.abilities.int >= 4 && !immuneTo(c, 'frightened'),
     );
     if (followers.length === 0) return;
     let shaken = 0;
@@ -494,6 +497,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (all.some((o) => o !== att && isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(att) && o.pos.x === ox && o.pos.y === oy)) adv = true;
     }
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
+    // Sacred Weapon (Paladin, Channel Divinity): the Charisma bonus on melee weapon attack rolls for the rest of the fight.
+    if (melee && att.resources['_sacredWeapon'] && isWeaponAttack(a)) bonus += att.resources['_sacredWeapon'].current;
     // Greater Invisibility: the unseen attacker has advantage.
     if (hasFlag(att, 'attackAdv')) adv = true;
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
@@ -643,9 +648,24 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return outcome;
   }
 
+  /** Paladin auras (Protection, Devotion, Courage): the holder and friends within 10 ft (30 ft with Aura Expansion), while the holder can act. */
+  function auraHolders(c: Creature, flag: string): Creature[] {
+    return all.filter(
+      (o) => isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(c) && o.resources[flag] !== undefined && chebyshev(o.pos, c.pos) <= (hasFlag(o, 'auraWide') ? 6 : 2),
+    );
+  }
+  /** Aura of Protection: the Charisma bonus (minimum +1) to every saving throw. */
+  const auraSaveBonus = (c: Creature): number => auraHolders(c, '_auraProtection').reduce((m, o) => Math.max(m, o.resources['_auraProtection']?.current ?? 0), 0);
+  /** Immune to a condition by its own list or by an aura (Aura of Devotion: Charmed; Aura of Courage: Frightened). */
+  function immuneTo(c: Creature, cond: Condition): boolean {
+    if (c.conditionImmunities.includes(cond)) return true;
+    const flag = cond === 'charmed' ? '_auraDevotion' : cond === 'frightened' ? '_auraCourage' : undefined;
+    return flag !== undefined && auraHolders(c, flag).length > 0;
+  }
+
   function saveBonus(c: Creature, ability: Ability): number {
     // Item passives (Ring of Protection, Cloak of Protection...) add to every saving throw.
-    return abilityMod(c.abilities[ability]) + (c.saveProficiencies.includes(ability) ? c.proficiencyBonus : 0) + (c.resources['_saveBonus']?.current ?? 0);
+    return abilityMod(c.abilities[ability]) + (c.saveProficiencies.includes(ability) ? c.proficiencyBonus : 0) + (c.resources['_saveBonus']?.current ?? 0) + auraSaveBonus(c);
   }
 
   /** A friendly Sphinx of Wonder with a Burst of Ingenuity left, close enough (30 ft) to help `c`. */
@@ -848,8 +868,28 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit({ type: 'heal', targetId: target.id, amount, hpAfter: target.hp });
   }
 
+  /** Lay on Hands: heal the target from the pool (what it is missing, up to the pool); 5 more points end Poisoned, or with Restoring Touch a worse condition. */
+  function layOnHands(c: Creature, a: ActionDef, targetId?: string): void {
+    const pool = c.resources['layOnHands'];
+    const target = a.targeting.kind === 'creature' ? (byId.get(targetId as string) ?? c) : c;
+    if (!pool || !isAlive(target)) return;
+    const amount = Math.min(pool.current, target.maxHp - target.hp);
+    if (amount > 0) {
+      pool.current -= amount;
+      heal(target, String(amount));
+    }
+    const curable: Condition[] = hasFlag(c, 'restoringTouch') ? ['blinded', 'charmed', 'frightened', 'paralyzed', 'stunned', 'poisoned'] : ['poisoned'];
+    const cond = target.conditions.find((x) => curable.includes(x.condition));
+    if (cond && pool.current >= 5) {
+      pool.current -= 5;
+      removeCondition(target, cond);
+    }
+    feature(c, 'layOnHands', 'Lay on Hands', { targetId: target.id, amount });
+    log(`${c.name} lays on hands: ${target.name} regains ${amount} HP.`);
+  }
+
   function addCondition(target: Creature, a: NonNullable<ActionDef['applies']> | NonNullable<ActionDef['alsoApplies']>[number], source: Creature): void {
-    if (!isAlive(target) || target.conditionImmunities.includes(a.condition)) return;
+    if (!isAlive(target) || immuneTo(target, a.condition)) return;
     let rounds: number | null = a.rounds ?? null;
     // `rounds` counts the source's own following turns: applied during its own turn, the current one does not count.
     if (rounds !== null && source.id === turn.creatureId && source.id !== target.id) rounds += 1;
@@ -1026,6 +1066,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount, slotLevel: cast.slotLevel, crit });
     log(`${att.name} smites ${tgt.name}${cast.free ? '' : ` (level ${cast.slotLevel} slot)`}.`);
     dealDamage(tgt, halved ? Math.floor(amount / 2) : amount, rs.def.effect.damageType, att.id, crit);
+    // Smite of Protection (Paladin 15): the paladin and allies in the aura have half cover (+2 AC) until the paladin's next turn.
+    if (hasFlag(att, 'smiteProtection') && !coverUntil.has(att.id)) {
+      const covered = all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= (hasFlag(att, 'auraWide') ? 6 : 2));
+      for (const o of covered) o.ac += 2;
+      coverUntil.set(att.id, covered);
+      log(`${att.name}'s smite shields the nearby allies (half cover until the next turn).`);
+    }
   }
 
   // -------------------------------------------------------------------- spells
@@ -1661,6 +1708,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Enlarge: extra dice on a weapon hit, of the weapon's own damage type.
       const big = att.resources['_bonusDice'];
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
+      // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
+      if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = att.riders && isWeaponAttack(a) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
@@ -1861,6 +1910,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         return { ok: false, reason: a.uses.resource.startsWith('spell:') ? 'Already cast — recovers on a long rest' : `No ${pool.name} left` };
       }
     }
+    if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
+    if (c.resources['_sacredWeapon'] && a.effects?.some((e) => e.startsWith('sacredWeapon:'))) return { ok: false, reason: 'Already blazing' };
+    if (a.effects?.some((e) => e.startsWith('holyNimbus:')) && nimbus.has(c.id)) return { ok: false, reason: 'Already glowing' };
     if (a.slot && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
     if (a.recharge !== undefined && spentRecharge.get(c.id)?.has(a.id)) return { ok: false, reason: 'Recharging' };
     // Dash and Disengage mean nothing for a creature that cannot move (grappled, restrained, speed 0).
@@ -1987,6 +2039,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const amount = rollDice(rng, aura.dice).total;
       dealDamage(c, ok ? Math.floor(amount / 2) : amount, aura.type, owner.id, false);
     }
+    // Holy Nimbus (Paladin 20): enemies starting their turn within 30 ft take radiant damage.
+    for (const [ownerId, dmg] of nimbus) {
+      const owner = byId.get(ownerId);
+      if (!owner || !isAlive(owner) || !isAlive(c) || !areHostile(owner, c) || chebyshev(owner.pos, c.pos) > 6) continue;
+      log(`${c.name} starts its turn in ${owner.name}'s holy light.`);
+      dealDamage(c, dmg, 'radiant', owner.id, false);
+    }
     // Monster auras (Stench, Fear Aura): each hostile creature starting its turn in reach saves or takes the effect.
     for (const owner of all) {
       if (!owner.auras || !isAlive(owner) || !isAlive(c) || isIncapacitated(owner) || isIncapacitated(c) || !areHostile(owner, c)) continue;
@@ -2019,6 +2078,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     for (const [id, by] of [...noHealing]) if (by === c.id) noHealing.delete(id);
+    const covered = coverUntil.get(c.id);
+    if (covered) {
+      for (const o of covered) o.ac -= 2;
+      coverUntil.delete(c.id);
+    }
     if (shielded.has(c.id)) {
       c.ac -= 5;
       shielded.delete(c.id);
@@ -2070,7 +2134,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const key = `${owner.id}|${aura.id}|${c.id}`;
     if (auraImmune.has(key) || chebyshev(owner.pos, c.pos) > aura.radius) return;
     // A creature that cannot suffer the condition and takes no damage is not affected, so it saves nothing and spends no immunity.
-    if (!aura.damage?.length && aura.applies && c.conditionImmunities.includes(aura.applies.condition)) return;
+    if (!aura.damage?.length && aura.applies && immuneTo(c, aura.applies.condition)) return;
     log(line);
     feature(owner, `aura_${aura.id}`, aura.name, { targetId: c.id });
     const ok = aura.save ? rollSave(c, aura.save.ability, aura.save.dc, aura.applies?.condition, aura.magical ? { magical: true } : {}) : false;
@@ -2105,7 +2169,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Second failure of a two-stage effect (Petrifying Gaze): the condition becomes the worse one, with no further save.
         const next = cond.thenOnFail.condition;
         removeCondition(c, cond);
-        if (!c.conditionImmunities.includes(next)) {
+        if (!immuneTo(c, next)) {
           c.conditions.push(makeCondition(next, null, cond.sourceId));
           emit({ type: 'conditionAdded', creatureId: c.id, condition: next });
           if (INCAPACITATING.includes(next)) endConcentration(c, 'incapacitated');
@@ -2442,6 +2506,34 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'move', creatureId: c.id, path: [{ x: point.x, y: point.y }] });
       blinkAdv.add(c.id);
       log(`${c.name} blinks across the room.`);
+      return;
+    }
+    if (fx.includes('layOnHands')) return layOnHands(c, a, targetId);
+    const sacred = fxVal(a, 'sacredWeapon');
+    if (sacred !== undefined) {
+      c.resources['_sacredWeapon'] = { name: 'Sacred Weapon', current: parseInt(sacred, 10), max: 0, refresh: 'longRest' };
+      feature(c, 'sacredWeapon', 'Sacred Weapon', { amount: parseInt(sacred, 10) });
+      log(`${c.name}'s weapon blazes with holy light (+${sacred} to attack rolls).`);
+      return;
+    }
+    const abjure = fxVal(a, 'abjureFoes');
+    if (abjure !== undefined && a.save) {
+      const dc = a.save.dc;
+      const foes = all.filter((o) => isAlive(o) && areHostile(c, o) && chebyshev(c.pos, o.pos) <= 12).sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos)).slice(0, parseInt(abjure, 10));
+      log(`${c.name} abjures the foes.`);
+      for (const t of foes) {
+        if (immuneTo(t, 'frightened') || rollSave(t, 'wis', dc, 'frightened', { magical: true })) continue;
+        // Frightened, and (the closest the engine has to "one thing per turn") Slowed, for a minute.
+        addCondition(t, { condition: 'frightened', rounds: 10 }, c);
+        addCondition(t, { condition: 'slowed', rounds: 10 }, c);
+      }
+      return;
+    }
+    const nim = fxVal(a, 'holyNimbus');
+    if (nim !== undefined) {
+      nimbus.set(c.id, parseInt(nim, 10));
+      feature(c, 'holyNimbus', 'Holy Nimbus', { amount: parseInt(nim, 10) });
+      log(`${c.name} is wreathed in holy light.`);
       return;
     }
     if (fx.includes('disengage')) addSelfCondition(c, 'disengaged');

@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill } from '../core/types';
 import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel } from '../data/fighter';
+import { buildPaladin } from '../data/paladin';
 import { slotPools } from './slots';
 import { getSpell } from './spells';
 
@@ -331,7 +332,14 @@ export const FIGHTER: ClassDef = {
   weaponMasteriesAt: (level) => fighterLevel(level).weaponMasteries,
 };
 
-export const CLASSES: ClassDef[] = [FIGHTER];
+export const PALADIN: ClassDef = buildPaladin({
+  fightingStyles: FIGHTING_STYLES,
+  asiOptions,
+  asiKey,
+  epicBoon: (fighterLevelChoices()[19] as ChoiceSlot[])[0] as ChoiceSlot,
+});
+
+export const CLASSES: ClassDef[] = [FIGHTER, PALADIN];
 
 export function getClass(id: string): ClassDef | undefined {
   return CLASSES.find((c) => c.id === id);
