@@ -3,6 +3,9 @@ import { CellKind } from '../core/types';
 import { planRunThemes, themeForDepth } from '../core/themes';
 import { MONSTERS } from '../data/monsters';
 import { generateFloorReport } from '../gen/generate';
+import { dressEncounters } from '../gen/dress';
+import { buildEncounters } from '../rules/encounters';
+import { Rng } from '../core/rng';
 import { Draft, autoLights, makeFixture } from './fixtures';
 import { PROP_TYPES } from './props';
 import { createRenderer } from './index';
@@ -165,6 +168,12 @@ async function setup(): Promise<void> {
     for (let k = 0; wantPiece && report.setPiece !== wantPiece && k < 200; k++) report = generateFloorReport({ seed: ++seed, depth, theme });
     wantPiece = null;
     plan = report.plan;
+    // `enc=1`: roll the floor's encounters as the game does and dress rooms after their monsters.
+    if (params.get('enc') === '1') {
+      const placed = buildEncounters(plan, MONSTERS, new Rng(plan.seed).fork('encounters'));
+      const defs = new Map(MONSTERS.map((m) => [m.id, m]));
+      dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: defs.get(p.creature.defId), pos: p.creature.pos })));
+    }
     setPiece = report.fallback ? 'fallback layout' : (report.setPiece ?? '');
     genMs = performance.now() - t0;
   } else plan = params.get('gallery') === '1' ? galleryPlan(theme) : makeFixture(theme);

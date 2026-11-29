@@ -33,6 +33,61 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## Set dressing: composed rooms, room purposes (29 November 2026)
+
+Rooms were dressed cell by cell with the same recipe all over a floor. A
+dressing pass (`src/gen/dress.ts`, data in `src/gen/dressData.ts`) now runs in
+`finalize()` after spawns, rest spots, chests and torches, so it cannot move a
+fight:
+
+- **Litter lifted.** Lone rubble, bones, cobwebs, snow drifts, book piles and
+  (outside fungal/forest/marsh) mushrooms that the theme scattered over room
+  floors are removed first. Litter beside furniture, a drop or water, and every
+  passage strip, stays.
+- **Purposes.** Every room but the boss hall gets a purpose from a per-theme
+  list (storeroom, shrine, barracks, nest, cistern, smithy, ossuary, grove...),
+  stored as `Room.purpose` in the plan. A repeated purpose is unlikely on the
+  same floor; rooms whose formation is `camp`/`den`/`lair` lean to camp/den
+  purposes. The purpose picks the vignettes, scales the budget and tints the
+  room's lights (40% colour blend, intensity gain).
+- **Budget, focal points, negative space.** Each room gets a level (bare, light,
+  normal, dense; at least one dense and, with 4+ combat rooms, one bare combat
+  room per floor) and a prop budget from its floor area. Most of it goes to one
+  or two focal vignettes (authored clusters such as camp, bedrolls, crate
+  stack, bone pile, shrine with rug and candles, fallen shelf with books,
+  smithy, sludge corner, snowbank, mushroom ring) at their preferred anchor
+  (corner, wall, beside a door, centre, open floor), with parent/child clutter
+  scattered round the parent with distance falloff. A second focal spot keeps
+  its distance from the first. Built themes (crypt, sewers, hold, library,
+  foundry, hell) mirror a focal vignette across the room axis; caves do not.
+  The rest touches one or two quiet corners.
+- **Walk routes.** Paths between a room's doorways (a dead end: doorway to
+  centre), and to the entrance, exit and chests, are kept free of dressing, and
+  no blocking dressing stands beside them.
+- **No new cover.** Blocking dressing only goes against walls in entrance and
+  treasure rooms, and only into inner corners (2 walls) in combat and boss
+  rooms without a chest, never a hazardous (`PROP_OBSTACLE`) prop. A refused
+  blocking piece falls back to a flat `alt`. If blocking dressing ever cut a
+  route or upset the rest spots it is taken back (`settleDressing`), so
+  generation attempts are unchanged (same 1.65 average over the 15 themes).
+- **Encounter dressing.** Monsters are rolled after generation
+  (`buildEncounters`, from the floor seed), so `dressEncounters(plan, monsters)`
+  is a hook the floor session (and the render preview with `enc=1`) calls
+  before traps are placed: webs and husks for spiders, slime trails for oozes,
+  scorch along the walls for fire creatures, gnawed bones and skulls for beasts
+  and rats. Flat props only, never on slots, doorways, entrance, exit or rest
+  spots. Undead and the rest are not dressed (crypt and similar floors have
+  bones anyway).
+- **New props** (all common, non-blocking, in `src/render/props.ts`):
+  `skull_pile`, `candles` (small light), `bedroll`, `pot`, `sack`, `ashes`
+  (dead fire, small light), `scorch`, `slime`, `husk`, `planks`, `rug`.
+  `cobweb` is now allowed in every theme.
+- Props per floor rise by about 0 to 35 (some 0-25%) depending on theme; still
+  instanced per type. Tests: `src/gen/dress.test.ts` (data, determinism,
+  purposes, budget, routes clear and connected, no cover in fights, validity,
+  encounter dressing). Screenshots: `dress_<theme>_before/after*.png` in the
+  session scratchpad.
+
 ## Bigger floors: one more fight, one short rest per long rest (29 November 2026)
 
 - `SHORT_RESTS_PER_LONG_REST` is 1: one short rest on entering a floor and after

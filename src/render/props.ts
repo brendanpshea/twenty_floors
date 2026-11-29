@@ -974,6 +974,137 @@ const BUILDERS: Record<string, Builder> = {
   },
 };
 
+// ---- Set dressing (src/gen/dress.ts): small, low clutter that vignettes and encounter dressing are built from. ----
+Object.assign(BUILDERS, {
+  // A heap of skulls and long bones.
+  skull_pile: (look: ThemeLook) => {
+    const bone = look.detail ? tintToward(look.prop.bone, look.floorA, 0.25) : look.prop.bone;
+    const g = new GeoBuilder();
+    const skull = (x: number, z: number, y: number, ry: number, s = 1): void => {
+      g.ico(0.2 * s, 1, bone, { x, y: y + 0.17 * s, z, sy: 0.88, sz: 1.1, ry });
+      g.box(0.2 * s, 0.09 * s, 0.13 * s, bone, { x: x + Math.sin(ry) * 0.13 * s, y: y + 0.05 * s, z: z + Math.cos(ry) * 0.13 * s, ry, shade: 0.85 });
+      for (const side of [-1, 1]) g.box(0.07 * s, 0.07 * s, 0.04 * s, 0x2a2420, { x: x + Math.sin(ry) * 0.18 * s + Math.cos(ry) * side * 0.075 * s, y: y + 0.2 * s, z: z + Math.cos(ry) * 0.18 * s - Math.sin(ry) * side * 0.075 * s, ry });
+    };
+    skull(-0.25, 0.1, 0, 0.4);
+    skull(0.28, -0.12, 0, -0.6, 0.95);
+    skull(0.05, -0.38, 0, 2.6, 0.85);
+    skull(0.02, -0.05, 0.25, 0.1, 0.9);
+    g.box(0.8, 0.08, 0.08, bone, { x: 0.05, y: 0.05, z: 0.45, ry: 0.3 });
+    g.box(0.7, 0.08, 0.08, bone, { x: -0.35, y: 0.05, z: -0.4, ry: -0.9 });
+    g.box(0.6, 0.07, 0.07, bone, { x: 0.5, y: 0.1, z: 0.25, ry: 1.3, rz: 0.2 });
+    return { lit: g.build(), glow: null };
+  },
+  // A cluster of floor candles of different heights in a wax puddle.
+  candles: () => {
+    const g = new GeoBuilder();
+    const glow = new GeoBuilder();
+    g.cyl(0.5, 0.56, 0.02, 10, 0xd8cfb4, { y: 0.01, shade: 0.9 });
+    const cs: [number, number, number][] = [[-0.15, 0.08, 0.7], [0.2, -0.12, 0.5], [0.05, 0.3, 0.36], [-0.3, -0.25, 0.28], [0.32, 0.25, 0.22]];
+    for (const [x, z, h] of cs) {
+      g.cyl(0.075, 0.085, h, 7, 0xeee6cc, { x, z, y: h / 2 });
+      g.cyl(0.1, 0.095, 0.04, 7, 0xe4dac0, { x, z, y: h * 0.5, shade: 0.95 }); // drip ring
+      flameParts(glow, x, h + 0.01, z, 0.5);
+    }
+    return { lit: g.build(), glow: glow.build(), glowKind: 'flame' };
+  },
+  // A woven rug with a border; long axis along local z.
+  rug: (look: ThemeLook) => {
+    const g = new GeoBuilder();
+    const a = look.id === 'hell' ? 0x5a1a1a : look.id === 'library' ? 0x6a2a34 : look.id === 'crypt' ? 0x3a3a62 : 0x7a3424;
+    g.box(1.5, 0.025, 1.85, 0xb08a3a, { y: 0.013, shade: 0.95 });
+    g.box(1.32, 0.03, 1.66, a, { y: 0.016 });
+    g.box(0.7, 0.032, 1.0, tintToward(a, 0xb08a3a, 0.35), { y: 0.018, shade: 1.0 });
+    g.box(0.3, 0.034, 0.5, a, { y: 0.02, shade: 0.9 });
+    for (const z of [-0.98, 0.98]) for (let k = -3; k <= 3; k++) g.box(0.04, 0.02, 0.12, 0xc8b890, { x: k * 0.2, y: 0.01, z });
+    return { lit: g.build(), glow: null };
+  },
+  // A rolled-out sleeping mat with a pillow roll; long axis along local z.
+  bedroll: (look: ThemeLook) => {
+    const g = new GeoBuilder();
+    g.box(0.95, 0.1, 1.75, 0x7a5a3e, { y: 0.05, shade: 1.0 });
+    g.box(0.9, 0.06, 1.15, 0x9a4a3a, { y: 0.12, z: 0.25, shade: 1.0 }); // blanket
+    g.box(0.91, 0.065, 0.1, 0x6a3428, { y: 0.13, z: -0.3 }); // fold
+    g.cyl(0.17, 0.17, 0.9, 8, 0x8a7a5a, { y: 0.17, z: -0.68, rz: Math.PI / 2 });
+    g.box(0.06, 0.2, 0.06, look.prop.woodDark, { x: 0.4, y: 0.1, z: 0.82, shade: 0.9 }); // strap end
+    return { lit: g.build(), glow: null };
+  },
+  // A small iron cooking pot on three stubby legs.
+  pot: (look: ThemeLook) => {
+    const g = new GeoBuilder();
+    const iron = look.prop.iron;
+    g.sphere(0.27, 9, 6, iron, { y: 0.3, sy: 0.78, shade: 1.05 });
+    g.cyl(0.24, 0.22, 0.06, 9, iron, { y: 0.49, shade: 1.25 });
+    g.cyl(0.2, 0.2, 0.02, 9, 0x5a3a24, { y: 0.5, shade: 0.9 }); // stew
+    for (let k = 0; k < 3; k++) g.box(0.05, 0.16, 0.05, iron, { x: Math.cos(k * 2.1) * 0.17, z: Math.sin(k * 2.1) * 0.17, y: 0.08, shade: 0.8 });
+    g.box(0.5, 0.03, 0.03, iron, { y: 0.62, rz: 0.0, shade: 1.3 }); // handle
+    return { lit: g.build(), glow: null };
+  },
+  // Two tied grain sacks slumped together.
+  sack: () => {
+    const g = new GeoBuilder();
+    const c = 0xa48c5e;
+    g.sphere(0.3, 8, 6, c, { x: -0.12, y: 0.27, z: 0.05, sy: 1.0, sx: 0.95, shade: 1.0 });
+    g.cone(0.13, 0.2, 6, 0x8a744a, { x: -0.12, y: 0.62, z: 0.05 });
+    g.sphere(0.24, 8, 6, 0x9a845a, { x: 0.25, y: 0.18, z: -0.12, sy: 0.75, rz: 0.5, shade: 0.95 });
+    g.cone(0.1, 0.16, 6, 0x8a744a, { x: 0.46, y: 0.3, z: -0.12, rz: -1.1 });
+    return { lit: g.build(), glow: null };
+  },
+  // A dead fire: ring of stones, charred sticks, a few live embers.
+  ashes: (look: ThemeLook) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    const glow = new GeoBuilder();
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2;
+      g.ico(0.13, 0, i % 2 ? p.stone : p.stoneDark, { x: Math.cos(a) * 0.42, z: Math.sin(a) * 0.42, y: 0.07, sy: 0.7, ry: i });
+    }
+    g.cyl(0.34, 0.36, 0.03, 8, 0x2a2420, { y: 0.015 });
+    g.box(0.55, 0.07, 0.07, 0x1c1612, { y: 0.06, ry: 0.6 });
+    g.box(0.45, 0.07, 0.07, 0x2a2018, { y: 0.07, ry: -0.9 });
+    for (const [x, z] of [[0.08, 0.05], [-0.1, -0.06], [0.0, -0.14], [-0.04, 0.12]] as const) glow.ico(0.05, 0, 0xffffff, { x, z, y: 0.06, sy: 0.6 });
+    return { lit: g.build(), glow: glow.build(), glowKind: 'steady' };
+  },
+  // Soot and char on the floor: thin flat smudges with a few charred chips.
+  scorch: (look: ThemeLook) => {
+    const g = new GeoBuilder();
+    const soot = tintToward(0x2a221c, look.floorA, 0.35);
+    const char = tintToward(0x1a1512, look.floorA, 0.2);
+    const blots: [number, number, number, number][] = [[0, 0, 0.5, soot], [0.32, 0.22, 0.3, soot], [-0.3, -0.2, 0.26, soot], [0.1, -0.36, 0.2, char], [-0.2, 0.32, 0.16, char]];
+    blots.forEach(([x, z, r, c], i) => g.cyl(r, r, 0.006, 10, c, { x, z, y: 0.004 + i * 0.001, sx: 1 + (i % 2) * 0.4, sz: 0.8, ry: i * 1.1, shade: 1.0 }));
+    for (const [x, z] of [[0.05, 0.1], [-0.15, -0.05], [0.2, -0.15]] as const) g.box(0.12, 0.04, 0.06, 0x14100c, { x, y: 0.02, z, ry: x * 9 });
+    return { lit: g.build(), glow: null };
+  },
+  // Glossy ooze slime: flat puddles and a bubble.
+  slime: () => {
+    const g = new GeoBuilder();
+    const blobs: [number, number, number][] = [[0, 0, 0.42], [0.38, 0.22, 0.24], [-0.32, -0.28, 0.2], [0.1, -0.46, 0.15]];
+    blobs.forEach(([x, z, r], i) => g.cyl(r, r * 1.08, 0.03, 9, 0x6aa83a, { x, z, y: 0.015 + i * 0.003, sx: 1 + (i % 2) * 0.35, ry: i * 0.9, top: 0x9ad860, shade: 1.0 }));
+    g.sphere(0.07, 6, 4, 0xa8e070, { x: 0.12, y: 0.05, z: 0.1, sy: 0.7, shade: 1.2 });
+    return { lit: g.build(), glow: null };
+  },
+  // A web-wrapped victim lying by the wall.
+  husk: () => {
+    const g = new GeoBuilder();
+    const c = 0xd8d4c6;
+    g.ico(0.26, 1, c, { y: 0.22, sx: 2.0, sy: 0.85, ry: 0.35, shade: 1.0 });
+    g.ico(0.16, 1, 0xccc8b8, { x: 0.5, y: 0.2, z: -0.2, ry: 0.35, shade: 0.95 });
+    for (let k = 0; k < 5; k++) g.box(0.03, 0.03, 0.62, 0xeeeeee, { x: -0.36 + k * 0.17, y: 0.26 + (k % 2) * 0.05, z: 0.12 - k * 0.06, ry: 0.35 + Math.PI / 2 + (k % 2 ? 0.3 : -0.3), rz: 0.2, shade: 1.1 });
+    g.box(0.02, 0.02, 0.9, 0xe8e8ec, { x: -0.5, y: 0.5, z: -0.6, rx: -0.7, ry: 0.6 }); // strand up the wall
+    return { lit: g.build(), glow: null };
+  },
+  // Broken boards (a collapsed shelf or a smashed crate); long axis along local z.
+  planks: (look: ThemeLook) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    g.box(0.24, 0.06, 1.4, p.wood, { x: -0.18, y: 0.03, ry: 0.08 });
+    g.box(0.22, 0.06, 1.1, p.woodDark, { x: 0.16, y: 0.09, z: 0.1, ry: -0.18, rx: 0.08 });
+    g.box(0.2, 0.06, 0.7, p.wood, { x: 0.38, y: 0.03, z: -0.4, ry: 0.6, shade: 0.95 });
+    g.box(0.06, 0.4, 0.06, p.woodDark, { x: -0.4, y: 0.12, z: 0.5, rz: 1.2, shade: 0.9 });
+    g.box(0.18, 0.05, 0.4, p.woodDark, { x: -0.45, y: 0.025, z: -0.45, ry: -0.5 });
+    return { lit: g.build(), glow: null };
+  },
+} satisfies Record<string, Builder>);
+
 /** Every prop type with its own builder (anything else draws as a rock). */
 export const PROP_TYPES: string[] = Object.keys(BUILDERS);
 
@@ -984,7 +1115,7 @@ const ROCK: Builder = (look) => {
   return { lit: g.build(), glow: null };
 };
 
-const JITTER_YAW = new Set(['rubble', 'bones', 'book_pile', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'urn', 'crystal', 'barrel', 'crate', 'campfire', 'brazier', 'gnarled_tree', 'bush', 'gold_pile', 'standing_stone', 'reeds', 'boulder']);
+const JITTER_YAW = new Set(['skull_pile', 'sack', 'pot', 'scorch', 'slime', 'ashes', 'candles', 'rubble', 'bones', 'book_pile', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'urn', 'crystal', 'barrel', 'crate', 'campfire', 'brazier', 'gnarled_tree', 'bush', 'gold_pile', 'standing_stone', 'reeds', 'boulder']);
 const SCALE_JITTER = new Set(['standing_stone', 'reeds', 'boulder', 'gnarled_tree', 'bush', 'rubble', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'crystal', 'urn', 'gold_pile']);
 
 export interface PropField {
@@ -1090,6 +1221,7 @@ export function buildProps(
           _col.setHex(look.altShare > 0 && hash2(p.pos.x, p.pos.y, 43) < look.altShare ? look.flameAlt : look.flame);
         } else if (type === 'mushrooms' || type === 'giant_mushroom') _col.setHex(look.mushroom);
         else if (type === 'sigil') _col.setHex(0xff3a12);
+        else if (type === 'ashes') _col.setHex(0xff5a18);
         else if (type === 'gold_pile') _col.setHex(0xffd870);
         else _col.setHex(look.crystal[idx % look.crystal.length]!);
         glow.setColorAt(i, _col);

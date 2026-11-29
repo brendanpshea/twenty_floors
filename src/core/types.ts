@@ -64,6 +64,12 @@ export interface Room {
    * laid out in (e.g. 'shieldWall', 'ambush', 'snipers', 'camp', 'throne').
    */
   formation?: string;
+  /**
+   * What the room was used for, from the theme's list (e.g. 'storeroom', 'shrine', 'barracks', 'nest'); set on
+   * every room but the boss hall by the dressing pass (src/gen/dress.ts). It picks the room's set dressing, its
+   * density and a bias on its light colour; later features may read it too.
+   */
+  purpose?: string;
 }
 
 export type SpawnRole = 'monster' | 'boss' | 'chest';
