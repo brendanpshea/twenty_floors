@@ -37,6 +37,8 @@ export interface GameOptions {
   preset?: string;
   /** Background for a dev-start hero (?background=soldier|criminal|sage|acolyte). */
   background?: string;
+  /** Fighter subclass for a dev-start hero (?subclass=champion|wizard_knight). */
+  subclass?: string;
   /** Magic Initiate level-1 spell for a dev-start hero (?spell=). */
   spell?: string;
   /** Help level of a dev start (?help=guided|standard); autoplay always plays without hints. */

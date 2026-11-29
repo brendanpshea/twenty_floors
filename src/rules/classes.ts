@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill } from '../core/types';
-import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel } from '../data/fighter';
+import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel, type FighterSubclass } from '../data/fighter';
+import { THIRD_CASTER_SLOTS } from '../data/spellSlots';
 import { makeRanger } from './rangerClass';
 import { buildPaladin } from '../data/paladin';
 import { slotPools } from './slots';
@@ -15,6 +16,15 @@ export interface ClassFeature {
   expertise?: Skill[];
   /** From this level the hero can call a dispersed companion back between fights, paying `slotLevel` (lowest slot of at least that level) and/or one use of `usesPool` (a resourcesAt pool). */
   recall?: { slotLevel?: number; usesPool?: string };
+  /** Only for heroes of this subclass (see `ClassDef.subclasses`); absent: every subclass. */
+  subclass?: string;
+}
+
+/** Spellcasting a subclass brings (the Wizard Knight): replaces the class-level fields of the same names. */
+export interface SubclassCasting {
+  castingAbility: Ability;
+  spellSlots: readonly (readonly number[])[];
+  preparedSpells: PreparedSpell[];
 }
 
 /** A spell the class always has prepared from `level` on (no picking). It is implemented in IMPLEMENTED_SPELL_IDS (src/rules/spells.ts). */
@@ -64,8 +74,13 @@ export interface ClassDef {
   resourcesAt(level: number): Record<string, ResourcePool>;
   /** Resource key -> uses regained on a short rest, for pools that refresh partially. */
   shortRestRecovery: Record<string, number>;
-  /** Hidden combat flags at a level (see util.hasFlag). */
-  flagsAt(level: number): string[];
+  /** Hidden combat flags at a level (see util.hasFlag). `subclass` is the resolved subclass id (see `classFor`). */
+  flagsAt(level: number, subclass?: string): string[];
+  /**
+   * Spellcasting that comes with a subclass, by subclass id. When the hero's subclass has an entry, its fields replace
+   * `castingAbility`, `spellSlots` and `preparedSpells`. Read it through `classFor(build)` / `classCasting`, not directly.
+   */
+  subclassCasting?: Record<string, SubclassCasting>;
   /** Attacks made with one Attack action (Extra Attack). */
   attacksAt?(level: number): number;
   /** Weapon kinds whose mastery property can be used at a level. */
@@ -79,6 +94,53 @@ export interface ClassDef {
   castingAbility?: Ability;
   /** Fixed prepared spells, cast with slots. No picking. */
   preparedSpells?: PreparedSpell[];
+}
+
+/** The subclass id a hero of this class has: the pick in `choices['subclass']` when it is one of the class's, else the first (old saves: Champion). Undefined for a class without subclasses. */
+export function subclassOf(def: ClassDef, choices: Record<string, string> | undefined): string | undefined {
+  const subs = def.subclasses;
+  if (!subs || subs.length === 0) return undefined;
+  const picked = choices?.['subclass'];
+  return subs.find((s) => s.id === picked)?.id ?? (subs[0] as { id: string }).id;
+}
+
+const resolved = new Map<ClassDef, Map<string, ClassDef>>();
+
+/**
+ * The class as one subclass plays it: features and level choices of other subclasses dropped, flags for the subclass, and the
+ * subclass's spellcasting (`subclassCasting`) in place of the class-level one. A class without subclasses is returned as is.
+ * Every reader that works from a build should use `classFor(build)`, which calls this.
+ */
+export function resolveClass(def: ClassDef, subclass: string | undefined): ClassDef {
+  if (!def.subclasses || subclass === undefined) return def;
+  let byId = resolved.get(def);
+  if (!byId) resolved.set(def, (byId = new Map()));
+  const cached = byId.get(subclass);
+  if (cached) return cached;
+  const cast = def.subclassCasting?.[subclass];
+  const levelChoices: Record<number, ChoiceSlot[]> = {};
+  for (const [lvl, slots] of Object.entries(def.levelChoices)) levelChoices[Number(lvl)] = slots.filter((s) => s.subclass === undefined || s.subclass === subclass);
+  const out: ClassDef = {
+    ...def,
+    features: def.features.filter((f) => f.subclass === undefined || f.subclass === subclass),
+    levelChoices,
+    flagsAt: (level) => def.flagsAt(level, subclass),
+    ...(cast ? { castingAbility: cast.castingAbility, spellSlots: cast.spellSlots, preparedSpells: cast.preparedSpells } : {}),
+  };
+  byId.set(subclass, out);
+  return out;
+}
+
+/** The class of a build (or any `{ classId, choices }`) resolved for its subclass; undefined for an unknown class. */
+export function classFor(build: { classId: string; choices?: Record<string, string> }): ClassDef | undefined {
+  const def = getClass(build.classId);
+  return def ? resolveClass(def, subclassOf(def, build.choices)) : undefined;
+}
+
+/** What a hero's class (and subclass) gives for spellcasting: the subclass's own when it has one, else the class's. */
+export function classCasting(def: ClassDef, subclass: string | undefined): { castingAbility?: Ability; spellSlots?: readonly (readonly number[])[]; preparedSpells?: PreparedSpell[] } {
+  const r = resolveClass(def, subclass);
+  return { ...(r.castingAbility ? { castingAbility: r.castingAbility } : {}), ...(r.spellSlots ? { spellSlots: r.spellSlots } : {}), ...(r.preparedSpells ? { preparedSpells: r.preparedSpells } : {}) };
 }
 
 /** Slot counts of a class at a level ([] without slots). */
@@ -162,6 +224,7 @@ function fighterLevelChoices(): Record<number, ChoiceSlot[]> {
       key: 'fightingStyle2',
       name: 'Additional Fighting Style',
       group: 'fightingStyle',
+      subclass: 'champion',
       options: FIGHTING_STYLES.map((o) => ({ ...o })),
     },
   ];
@@ -205,7 +268,7 @@ function fighterFeatures(): ClassFeature[] {
   for (const row of FIGHTER_LEVELS) {
     for (const f of row.features) {
       if (f.name === 'Tactical Mind') continue;
-      out.push({ level: row.level, name: f.name, summary: SUMMARY_OVERRIDES[f.name] ?? f.summary });
+      out.push({ level: row.level, name: f.name, summary: SUMMARY_OVERRIDES[f.name] ?? f.summary, ...(f.subclass ? { subclass: f.subclass } : {}) });
     }
   }
   return out;
@@ -259,11 +322,36 @@ const KITS: StartingKit[] = [
   },
 ];
 
+/**
+ * The Wizard Knight's spells: Intelligence, third-caster slots, a fixed list (all in IMPLEMENTED_SPELL_IDS). Bar: Fire Bolt,
+ * Magic Missile, and Fireball once it arrives; the rest sit under "More". Shield is a reaction, cast automatically.
+ */
+const WIZARD_KNIGHT_CASTING: SubclassCasting = {
+  castingAbility: 'int',
+  spellSlots: THIRD_CASTER_SLOTS,
+  preparedSpells: [
+    { level: 3, spellId: 'fire_bolt', bar: true },
+    { level: 3, spellId: 'shocking_grasp' },
+    { level: 3, spellId: 'shield' },
+    { level: 3, spellId: 'magic_missile', bar: true },
+    { level: 7, spellId: 'scorching_ray' },
+    { level: 7, spellId: 'shatter' },
+    { level: 8, spellId: 'thunderwave' },
+    { level: 13, spellId: 'fireball', bar: true },
+    { level: 16, spellId: 'lightning_bolt' },
+    { level: 19, spellId: 'ice_storm' },
+  ],
+};
+
 export const FIGHTER: ClassDef = {
   id: 'fighter',
   name: 'Fighter',
   description: 'A master of weapons and armor.',
-  subclasses: [{ id: 'champion', name: 'Champion', summary: 'Critical hits and toughness.' }],
+  subclasses: [
+    { id: 'champion', name: 'Champion', summary: 'Critical hits and toughness.' },
+    { id: 'wizard_knight', name: 'Wizard Knight', summary: 'Sword and spells.' },
+  ],
+  subclassCasting: { wizard_knight: WIZARD_KNIGHT_CASTING },
   hitDie: 10,
   primaryAbilities: ['str', 'dex'],
   saves: ['str', 'con'],
@@ -325,9 +413,10 @@ export const FIGHTER: ClassDef = {
     return out;
   },
   shortRestRecovery: { [SECOND_WIND]: 1 },
-  flagsAt(level) {
+  flagsAt(level, subclass = 'champion') {
+    const sub: FighterSubclass = subclass === 'wizard_knight' ? 'wizard_knight' : 'champion';
     // Remarkable Athlete (3) also lets a critical hit start a free half-speed move (the data lists only its initiative half).
-    return [...fighterFlagsUpTo(level), ...(level >= 3 ? ['remarkableAthlete'] : [])];
+    return [...fighterFlagsUpTo(level, sub), ...(sub === 'champion' && level >= 3 ? ['remarkableAthlete'] : [])];
   },
   attacksAt: (level) => fighterLevel(level).attacks,
   weaponMasteriesAt: (level) => fighterLevel(level).weaponMasteries,
@@ -348,7 +437,8 @@ export function getClass(id: string): ClassDef | undefined {
   return CLASSES.find((c) => c.id === id);
 }
 
-export function classInfo(def: ClassDef): ClassInfo {
+export function classInfo(classDef: ClassDef, subclass?: string): ClassInfo {
+  const def = resolveClass(classDef, subclass ?? subclassOf(classDef, undefined));
   const spells = preparedAt(def, 1);
   const spellLine = spells.length > 0 ? [`Spells${def.castingAbility ? ` (${ABILITY_NAMES[def.castingAbility]})` : ''}: ${spells.map((p) => SPELL_NAMES(p.spellId)).join(', ')}.`] : [];
   return {

@@ -18,6 +18,8 @@ export interface QuickOptions {
   background?: string;
   /** The first-level spell a Magic Initiate background picks. */
   spell?: string;
+  /** A Fighter subclass id ('champion', 'wizard_knight'; loose spelling allowed). Default: the class's first (Champion). */
+  subclass?: string;
   name?: string;
 }
 
@@ -43,8 +45,13 @@ export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterB
   const species = options.species[0];
   if (!cls || !bg || !species) throw new Error('No creation options available');
   const presets = cls.presets ?? [];
-  const preset = presets.find((p) => loose(p.id) === loose(opts.preset ?? '') || loose(p.name) === loose(opts.preset ?? '')) ?? presets[0];
+  let preset = presets.find((p) => loose(p.id) === loose(opts.preset ?? '') || loose(p.name) === loose(opts.preset ?? '')) ?? presets[0];
   if (!preset) throw new Error(`Class ${cls.id} has no build preset`);
+  const subclass = loose(opts.subclass ?? '') === 'wizardknight' ? 'wizard_knight' : undefined;
+  // A Wizard Knight casts with Intelligence: it takes the third-highest score (Str 15, Con 14, Int 13).
+  if (subclass === 'wizard_knight') {
+    preset = { ...preset, abilities: { str: 15, con: 14, int: 13, dex: 12, wis: 10, cha: 8 }, abilityPriority: ['str', 'con', 'int'], choices: { ...preset.choices, subclass } };
+  }
   const defaults = bg.id === 'acolyte' ? ACOLYTE_DEFAULTS : FEAT_DEFAULTS;
   const featChoices: Record<string, string> = {};
   for (const slot of bg.feat?.choices ?? []) {

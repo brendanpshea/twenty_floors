@@ -26,3 +26,27 @@ export const HALF_CASTER_SLOTS: readonly (readonly number[])[] = [
   [4, 3, 3, 3, 2], // 19
   [4, 3, 3, 3, 2], // 20
 ];
+
+/** One-third casters (the Wizard Knight): "Spell Slots per Spell Level" for fighter levels 1 to 20 (none before level 3). */
+export const THIRD_CASTER_SLOTS: readonly (readonly number[])[] = [
+  [], // 1
+  [], // 2
+  [2], // 3
+  [3], // 4
+  [3], // 5
+  [3], // 6
+  [4, 2], // 7
+  [4, 2], // 8
+  [4, 2], // 9
+  [4, 3], // 10
+  [4, 3], // 11
+  [4, 3], // 12
+  [4, 3, 2], // 13
+  [4, 3, 2], // 14
+  [4, 3, 2], // 15
+  [4, 3, 3], // 16
+  [4, 3, 3], // 17
+  [4, 3, 3], // 18
+  [4, 3, 3, 1], // 19
+  [4, 3, 3, 1], // 20
+];

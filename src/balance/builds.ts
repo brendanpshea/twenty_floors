@@ -18,6 +18,19 @@ export function heroBuild(kit: 'a' | 'b' | 'c' | string, species = 'human', styl
   return build;
 }
 
+/**
+ * A Wizard Knight (the Fighter's spell-casting subclass): Strength 15, Constitution 14, Intelligence 13 with the kit-a Defender style.
+ * Level 3 and up has spells. The default Soldier background raises Strength and Constitution; `background` 'sage' raises Intelligence and Constitution instead (and adds Magic Initiate spells on top).
+ */
+export function wizardKnightBuild(kit: 'a' | 'b' | 'c' | string = 'a', species = 'human', style?: string, background = 'soldier'): CharacterBuild {
+  const build = heroBuild(kit, species, style, background);
+  build.baseAbilities = { str: 15, con: 14, int: 13, dex: 12, wis: 10, cha: 8 };
+  build.abilityIncreases = background === 'sage' ? { int: 2, con: 1 } : { str: 2, con: 1 };
+  build.choices['subclass'] = 'wizard_knight';
+  if (build.choices['mi_ability'] !== undefined) build.choices['mi_ability'] = 'int';
+  return build;
+}
+
 export interface CasterPicks {
   cantrip1?: string;
   cantrip2?: string;

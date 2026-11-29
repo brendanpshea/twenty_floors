@@ -48,6 +48,8 @@ function parseOptions(search: string): GameOptions {
   if (preset) opts.preset = preset;
   const background = q.get('background');
   if (background) opts.background = background;
+  const subclass = q.get('subclass');
+  if (subclass) opts.subclass = subclass;
   const spell = q.get('spell');
   if (spell) opts.spell = spell;
   const theme = q.get('theme');
