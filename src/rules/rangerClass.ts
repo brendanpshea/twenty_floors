@@ -11,6 +11,8 @@ import type { ClassDef, ClassFeature, StartingKit } from './classes';
 
 const FREE_MARKS = 'favoredEnemy';
 const RECALL = 'companionRecall';
+/** The conjurations share the bar: only the two highest the Ranger has show on it (Cure Wounds is the third button). */
+const CONJURE_BAR = { id: 'conjure', keep: 2 } as const;
 
 /** Hunter's Mark through Favored Enemy: free casts first, then the lowest slot. Foe Slayer (20) swaps the die. */
 export const HUNTERS_MARK: RiderDef = {
@@ -124,13 +126,15 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
       { level: 5, spellId: 'aid' },
       { level: 5, spellId: 'lesser_restoration' },
       // Level 3 slots (9).
-      { level: 9, spellId: 'conjure_animals', bar: true },
+      { level: 9, spellId: 'conjure_animals', bar: true, barGroup: CONJURE_BAR },
       { level: 9, spellId: 'protection_from_energy' },
       // Level 4 slots (13).
-      { level: 13, spellId: 'conjure_woodland_beings', bar: true },
+      { level: 13, spellId: 'conjure_woodland_beings', bar: true, barGroup: CONJURE_BAR },
       { level: 13, spellId: 'stoneskin' },
       // Level 5 slots (17).
       { level: 17, spellId: 'greater_restoration' },
+      // HOUSE RULE: Conjure Elemental is a Druid and Wizard spell in the SRD; the Ranger has it from its first 5th-level slot.
+      { level: 17, spellId: 'conjure_elemental', bar: true, barGroup: CONJURE_BAR },
     ],
     resourcesAt(level) {
       const row = rangerLevel(level);

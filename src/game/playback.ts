@@ -237,6 +237,13 @@ export class Playback {
       deps.renderer.floatText(e.at, e.id === 'packEnd' ? e.label : 'Pack', 'info');
       return;
     }
+    // Conjure Elemental: the same marker as the pack, in the element's colour, with the element's name ("Fire spirit").
+    if ((e.id === 'spiritAppears' || e.id === 'spiritMoves' || e.id === 'spiritEnd') && e.at) {
+      const element: EffectElement = /^Air/.test(e.label) ? 'lightning' : /^Water/.test(e.label) ? 'cold' : /^Earth/.test(e.label) ? 'thunder' : 'fire';
+      void this.fx({ kind: 'area', origin: e.at, cells: ringCells(e.at, 1), element });
+      deps.renderer.floatText(e.at, e.label, 'info');
+      return;
+    }
     // A buff spell from the registry taking hold: a shimmer on its target.
     if (e.id.startsWith('buff:') || e.id === 'enlarge') void this.fx({ kind: 'aura', on: e.creatureId, style: e.id === 'buff:bless' ? 'bless' : 'buff' });
     if (e.id === 'shield') void this.fx({ kind: 'aura', on: e.creatureId, style: 'shield' });

@@ -60,7 +60,7 @@ export function playerPolicy(combat: CombatApi, nav: NavGrid): Command {
   if (!hasFlag(c, 'tacticalAuto')) c.resources['_tacticalAuto'] = flagPool('tacticalAuto');
   const upkeep = heroUpkeep(combat, c);
   if (upkeep) return upkeep;
-  const cast = spellCommand(combat, c);
+  const cast = spellCommand(combat, c, nav);
   if (cast) return cast;
   const kite = archerRetreat(combat, nav, c);
   if (kite) return kite;

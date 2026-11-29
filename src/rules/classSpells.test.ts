@@ -77,7 +77,7 @@ describe('prepared lists arrive with their slot level', () => {
     expect(ids(preparedAt(RANGER, 5))).toEqual(['cure_wounds', 'longstrider', 'barkskin', 'aid', 'lesser_restoration']);
     expect(ids(preparedAt(RANGER, 9)).slice(-2)).toEqual(['conjure_animals', 'protection_from_energy']);
     expect(ids(preparedAt(RANGER, 13)).slice(-2)).toEqual(['conjure_woodland_beings', 'stoneskin']);
-    expect(ids(preparedAt(RANGER, 17)).slice(-1)).toEqual(['greater_restoration']);
+    expect(ids(preparedAt(RANGER, 17)).slice(-2)).toEqual(['greater_restoration', 'conjure_elemental']);
   });
 
   it('Wizard Knight: buffs arrive with 2nd (7), 3rd (13) and 4th (19) slots; the bar holds three spells', () => {
@@ -371,6 +371,8 @@ describe('the scripted hero buffs at the start of a hard fight', () => {
 
   it('a Ranger casts Barkskin and a level 13 Ranger Conjure Woodland Beings (which takes the concentration Stoneskin would) in a hard fight', () => {
     expect(cast(simulateOne(ranger(5), wolves(3), 2).events, 'spell_barkskin')).toBe(true);
-    expect(cast(simulateOne(ranger(13), wolves(3), 2).events, 'spell_conjure_woodland_beings')).toBe(true);
+    // The archer kit keeps its distance: Conjure Animals (a pack on the enemies) rather than the ring round itself.
+    expect(cast(simulateOne(ranger(13), wolves(3), 2).events, 'spell_conjure_animals')).toBe(true);
+    expect(cast(simulateOne(levelTo(createCharacter(rangerBuild('b')), 13), wolves(3), 2).events, 'spell_conjure_woodland_beings')).toBe(true);
   });
 });

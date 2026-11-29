@@ -36,6 +36,11 @@ export interface PreparedSpell {
   spellId: string;
   /** Show it on the action bar. Otherwise it is listed under the "More" menu. */
   bar?: boolean;
+  /**
+   * Spells of one group share the bar: only the `keep` highest-level ones the hero has are shown on it, the rest go under "More"
+   * (the Ranger's conjurations: the bar stays at three spell buttons).
+   */
+  barGroup?: { id: string; keep: number };
 }
 
 export interface StartingKit {

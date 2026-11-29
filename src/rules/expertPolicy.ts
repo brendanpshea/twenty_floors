@@ -9,6 +9,8 @@ import { averageDice } from './dice';
 import { toCreature } from './character';
 import { archerRetreat, companionShield, heroUpkeep } from './sim';
 import { creatureTactic } from './tactics';
+import { isArcher, rangedWeapon } from './archer';
+import { concentratingOn } from './spells';
 import { TERRAIN_TUNING, exposedToPush, planPush, pushValue, type PushPlan } from './terrain';
 import { areHostile, chebyshev, isAlive } from './util';
 
@@ -374,15 +376,6 @@ function holdPlan(ctx: Ctx, mem: HoldMemory): Command | null {
 
 // -------------------------------------------------------------------------------- the Archer
 
-/** The main ranged weapon attack (the longbow), if the hero has one and shoots better than it fights. */
-function rangedWeapon(c: Creature): ActionDef | undefined {
-  return c.actions.find((a) => a.id.startsWith('atk_') && a.targeting.kind === 'creature' && !a.targeting.melee);
-}
-
-function isArcher(c: Creature): boolean {
-  return rangedWeapon(c) !== undefined && c.abilities.dex >= c.abilities.str;
-}
-
 /** How good a cell is to shoot from: in range with a clear line, out of melee, behind cover, on high ground, off the drop edges. */
 function archerCell(ctx: Ctx, p: GridPos, cost: number, range: number): number {
   const { nav, enemies } = ctx;
@@ -402,6 +395,12 @@ function archerCell(ctx: Ctx, p: GridPos, cost: number, range: number): number {
   if (up >= 2) s += 3 + Math.min(up, 4) * 0.5;
   if (exposedToPush(nav, p, enemies)) s -= 6;
   s += companionShield(ctx.combat, ctx.c, p) * 0.4;
+  // Concentrating (a conjuration is up): stay out of what can hit the hero, a hit may break the spell.
+  if (concentratingOn(ctx.c) !== null) {
+    const threats = enemies.filter((e) => nav.hasLineOfSight(e.pos, p) && (isRangedEnemy(e) || chebyshev(p, e.pos) <= e.speed + 1)).length;
+    s -= threats * 8;
+    if (hiddenCell(ctx, p)) s += 8;
+  }
   return s;
 }
 
@@ -472,15 +471,23 @@ function archerCommand(ctx: Ctx): Command | null {
   const touching = enemies.some((e) => chebyshev(c.pos, e.pos) <= 1);
   const here = archerCell(ctx, c.pos, 0, range);
   const striking = !turn.actionUsed || attacksLeft(combat) > 0;
-  const betterCell = (margin: number): GridPos | null => {
+  const concentrating = concentratingOn(c) !== null;
+  /** A cell with no enemy next to it. */
+  const clear = (p: GridPos): boolean => enemies.every((e) => chebyshev(p, e.pos) > 1);
+  const betterCell = (margin: number, cleanOnly = false): GridPos | null => {
     let best: { pos: GridPos; score: number } | undefined;
     for (const cell of cellsHere(ctx)) {
-      if (cell.cost === 0 || ctx.occ(cell.pos)) continue;
+      if (cell.cost === 0 || ctx.occ(cell.pos) || (cleanOnly && !clear(cell.pos))) continue;
       const sc = archerCell(ctx, cell.pos, cell.cost, range);
       if (!best || sc > best.score) best = { pos: cell.pos, score: sc };
     }
     return best && best.score > here + margin ? best.pos : null;
   };
+  // An enemy is on the hero and it cannot walk away for free: a bonus-action Disengage (Conjure Woodland Beings) first, then it steps
+  // away and shoots, so the bow stays in use. Without one, it fights back with the weapon that is best at that range.
+  if (striking && touching && !turn.actionUsed && !turn.bonusUsed && turn.movementLeft > 0 && !canLeaveFree(ctx) && combat.canUse('conjure_disengage').ok && betterCell(0, true)) {
+    return { type: 'action', actionId: 'conjure_disengage' };
+  }
   if (striking) {
     // Vanish: from hiding, step out to the nearest cell with a shot (one that leaves a way back out of sight).
     if (!turn.actionUsed && !shootCell(ctx, c.pos, range) && vanishCapable(ctx)) {
@@ -489,7 +496,8 @@ function archerCommand(ctx: Ctx): Command | null {
     }
     // Before the first shot: a better firing cell, if leaving provokes nothing.
     if (!turn.actionUsed && turn.movementLeft > 0 && !(vanishCapable(ctx) && shootCell(ctx, c.pos, range)) && (!touching || canLeaveFree(ctx))) {
-      const cell = betterCell(ARCHER_MOVE_MARGIN.value);
+      // Next to an enemy that it may leave freely: any cell clear of them is worth the step.
+      const cell = touching ? betterCell(0, true) : betterCell(concentrating ? 4 : ARCHER_MOVE_MARGIN.value);
       if (cell) {
         const m = stepTo(ctx, cell);
         if (m) return m;
@@ -505,7 +513,7 @@ function archerCommand(ctx: Ctx): Command | null {
   if (vanishCapable(ctx) && hiddenCell(ctx, c.pos)) return { type: 'endTurn' };
   // After the attacks: kite along the room if that provokes nothing.
   if (turn.movementLeft > 0 && (!touching || canLeaveFree(ctx))) {
-    const cell = betterCell(ARCHER_MOVE_MARGIN.value);
+    const cell = touching ? betterCell(0, true) : betterCell(concentrating ? 4 : ARCHER_MOVE_MARGIN.value);
     if (cell) {
       const m = stepTo(ctx, cell);
       if (m) return m;
@@ -545,7 +553,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
     const touching = enemies.some((e) => chebyshev(c.pos, e.pos) <= 1);
 
     // Spells (Magic Initiate) follow the shared spell logic.
-    const cast = spellCommand(combat, c);
+    const cast = spellCommand(combat, c, nav);
     if (cast) return cast;
 
     // The Archer plays from range (see archerCommand).

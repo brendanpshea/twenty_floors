@@ -386,7 +386,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    * the ring moving over an enemy (the caster walking, or the pack moving). Once per creature per turn: `emanationHit`.
    */
   interface Emanation {
-    kind: 'beings' | 'pack';
+    kind: 'beings' | 'pack' | 'elemental';
     name: string;
     radius: number;
     dc: number;
@@ -396,8 +396,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     half: boolean;
     /** The pack's cell (kind 'pack'). */
     pos?: GridPos;
-    /** The turn key in which the pack last moved. */
+    /** The turn key in which the pack (or spirit) last moved. */
     movedKey?: string;
+    /** Conjure Elemental: the creature the spirit holds Restrained, the 4d8 repeat-save damage, and the name shown ("Fire spirit"). */
+    heldId?: string;
+    repeatDice?: string;
+    label?: string;
   }
   const emanations = new Map<string, Emanation>();
   /** "ownerId|targetId" -> the turn key in which that creature already made the save. */
@@ -775,7 +779,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hasFlag(c, `saveAdv_${ability}`) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Conjure Animals: advantage on Strength saves within 5 feet of the pack.
     const pk = emanations.get(c.id);
-    if (ability === 'str' && pk?.pos && chebyshev(pk.pos, c.pos) <= 1 && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
+    if (ability === 'str' && pk?.kind === 'pack' && pk.pos && chebyshev(pk.pos, c.pos) <= 1 && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Wizard Knight, Unbalancing Strike: the first save against a spell of the hero who hit it is rolled with disadvantage.
     const unb = unbalanced.get(c.id);
     const unbalancedNow = opts.magical === true && unb !== undefined && actor !== null && actor.id === unb.byId;
@@ -1754,6 +1758,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!isAlive(owner) || !isAlive(c) || !areHostile(owner, c)) return;
     const key = `${owner.id}|${c.id}`;
     if (emanationHit.get(key) === turnKey()) return;
+    if (e.kind === 'elemental') return spiritStrike(owner, e, c, why);
     emanationHit.set(key, turnKey());
     log(`${c.name} ${why} ${owner.name}'s ${e.name}.`);
     feature(owner, e.kind === 'pack' ? 'packStrikes' : 'beingsStrike', e.kind === 'pack' ? 'Pack' : 'Spirits', { targetId: c.id });
@@ -1803,28 +1808,141 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   /**
+   * Conjure Elemental (HOUSE RULE: a Druid and Wizard spell in the SRD, given to the Ranger). The spirit is an intangible marker on the
+   * grid (it blocks nothing and cannot be attacked). A creature that enters within 5 ft of it or starts its turn there saves (DEX) if
+   * the spirit holds no one: on a fail it takes 8d8 and is Restrained until the spell ends. The held creature repeats the save at the
+   * start of each of its turns: fail 4d8, success it is free.
+   */
+  const ELEMENTS: { name: string; type: DamageType }[] = [
+    { name: 'Fire', type: 'fire' },
+    { name: 'Air', type: 'lightning' },
+    { name: 'Water', type: 'cold' },
+    { name: 'Earth', type: 'thunder' },
+  ];
+
+  /** The element the fight's enemies resist least (ties: fire, lightning, cold, thunder). */
+  function chooseElement(att: Creature): { name: string; type: DamageType } {
+    const foes = all.filter((o) => isAlive(o) && areHostile(att, o));
+    let best = ELEMENTS[0] as { name: string; type: DamageType };
+    let bestScore = -1;
+    for (const el of ELEMENTS) {
+      const score = foes.reduce((n, f) => n + typeFactor(f, el.type), 0);
+      if (score > bestScore + 1e-9) {
+        best = el;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function castConjureElemental(att: Creature, a: ActionDef, at: GridPos): void {
+    const el = chooseElement(att);
+    const e = emanationSpec(a, 'elemental', 1);
+    e.type = el.type;
+    e.repeatDice = `${Math.max(1, parseDice(e.dice).count - 4)}d8`;
+    e.label = `${el.name} spirit`;
+    e.pos = { x: at.x, y: at.y };
+    beginConcentration(att, a, a.name, () => {
+      emanations.delete(att.id);
+      releaseHeld(att, e);
+      emit({ type: 'feature', creatureId: att.id, id: 'spiritEnd', label: `${e.label} fades`, at: e.pos as GridPos });
+    });
+    emanations.set(att.id, e);
+    emit({ type: 'feature', creatureId: att.id, id: 'spiritAppears', label: e.label, at: e.pos });
+    log(`${att.name} conjures a ${(e.label ?? 'spirit').toLowerCase()} at (${at.x},${at.y}).`);
+  }
+
+  /** The spirit lets go of the creature it holds (spell over, saved, or dead). */
+  function releaseHeld(owner: Creature, e: Emanation): void {
+    const held = e.heldId !== undefined ? byId.get(e.heldId) : undefined;
+    e.heldId = undefined;
+    if (!held) return;
+    const cond = held.conditions.find((x) => x.condition === 'restrained' && x.sourceId === owner.id);
+    if (cond) removeCondition(held, cond);
+  }
+
+  /** One creature meets the spirit: nothing while it holds someone; otherwise Dexterity save or 8d8 and Restrained. */
+  function spiritStrike(owner: Creature, e: Emanation, c: Creature, why: string): void {
+    const held = e.heldId !== undefined ? byId.get(e.heldId) : undefined;
+    if (held && isAlive(held)) return;
+    e.heldId = undefined;
+    emanationHit.set(`${owner.id}|${c.id}`, turnKey());
+    log(`${c.name} ${why} ${owner.name}'s ${(e.label ?? 'spirit').toLowerCase()}.`);
+    feature(owner, 'spiritStrikes', e.label ?? 'Spirit', { targetId: c.id });
+    const ok = rollSave(c, e.ability, e.dc, 'restrained', { magical: true, heavy: averageDice(e.dice) });
+    if (ok) return;
+    dealDamage(c, rollDice(rng, e.dice).total, e.type, owner.id, false);
+    if (!isAlive(c)) return;
+    addCondition(c, { condition: 'restrained' }, owner);
+    if (hasCondition(c, 'restrained')) e.heldId = c.id;
+  }
+
+  /** Start of the held creature's turn: the repeat save (fail 4d8, success it is free). */
+  function spiritRepeatSave(c: Creature): void {
+    for (const [ownerId, e] of [...emanations]) {
+      if (e.kind !== 'elemental' || e.heldId !== c.id) continue;
+      const owner = byId.get(ownerId);
+      if (!owner || !isAlive(owner) || !isAlive(c)) continue;
+      emanationHit.set(`${owner.id}|${c.id}`, turnKey());
+      if (!hasCondition(c, 'restrained')) {
+        e.heldId = undefined;
+        continue;
+      }
+      const ok = rollSave(c, e.ability, e.dc, 'restrained', { magical: true });
+      if (ok) {
+        log(`${c.name} breaks free of ${owner.name}'s ${(e.label ?? 'spirit').toLowerCase()}.`);
+        releaseHeld(owner, e);
+      } else {
+        log(`${c.name} is still held and takes more damage.`);
+        dealDamage(c, rollDice(rng, e.repeatDice ?? '4d8').total, e.type, owner.id, false);
+      }
+    }
+  }
+
+  /** How dangerous an enemy is to the caster's side: boss and elite first, then level, then its best attack. */
+  function threatOf(f: Creature): number {
+    const role = roleOf(f);
+    const hit = f.actions.reduce((m, x) => Math.max(m, (x.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) * (x.multiattack ? 2 : 1)), 0);
+    return (role === 'boss' ? 1000 : role === 'elite' ? 400 : 0) + f.level * 100 + hit;
+  }
+
+  /**
    * HOUSE RULE (the SRD lets the caster move the pack 30 ft when moving on its turn): the pack moves by itself, once per turn, up to
    * 6 cells toward the enemy cluster (the enemy with most enemies within the ring, then the nearest). It stops in an unoccupied
-   * walkable cell and strikes every enemy it newly covers.
+   * walkable cell and strikes every enemy it newly covers. It moves at the START of the caster's turn (`startTurn`). The Conjure
+   * Elemental spirit moves the same way (see above).
    */
   function movePack(owner: Creature, e: Emanation): void {
-    if (e.kind !== 'pack' || !e.pos || e.movedKey === turnKey() || !isAlive(owner)) return;
+    if (e.kind === 'beings' || !e.pos || e.movedKey === turnKey() || !isAlive(owner)) return;
     const foes = all.filter((o) => isAlive(o) && areHostile(owner, o));
     if (foes.length === 0) return;
     let best = foes[0] as Creature;
-    let bestN = -1;
-    for (const f of foes) {
-      const n = foes.filter((o) => chebyshev(o.pos, f.pos) <= e.radius).length;
-      if (n > bestN || (n === bestN && chebyshev(owner.pos, f.pos) < chebyshev(owner.pos, best.pos))) {
-        best = f;
-        bestN = n;
+    let stop = 0;
+    if (e.kind === 'elemental') {
+      // HOUSE RULE (the SRD spirit does not move): it stays put while it holds a creature; otherwise it goes next to the most
+      // dangerous enemy that is not already Restrained.
+      const held = e.heldId !== undefined ? byId.get(e.heldId) : undefined;
+      if (held && isAlive(held)) return;
+      const free = foes.filter((f) => !hasCondition(f, 'restrained'));
+      if (free.length === 0) return;
+      const at = e.pos;
+      best = free.reduce((b, f) => (threatOf(f) > threatOf(b) || (threatOf(f) === threatOf(b) && chebyshev(at, f.pos) < chebyshev(at, b.pos)) ? f : b));
+      stop = 1;
+    } else {
+      let bestN = -1;
+      for (const f of foes) {
+        const n = foes.filter((o) => chebyshev(o.pos, f.pos) <= e.radius).length;
+        if (n > bestN || (n === bestN && chebyshev(owner.pos, f.pos) < chebyshev(owner.pos, best.pos))) {
+          best = f;
+          bestN = n;
+        }
       }
     }
     e.movedKey = turnKey();
     const from = e.pos;
     const path: GridPos[] = [];
     let cur = from;
-    for (let i = 0; i < 6 && (cur.x !== best.pos.x || cur.y !== best.pos.y); i++) {
+    for (let i = 0; i < 6 && chebyshev(cur, best.pos) > stop; i++) {
       const dx = Math.sign(best.pos.x - cur.x);
       const dy = Math.sign(best.pos.y - cur.y);
       const tries = [{ x: cur.x + dx, y: cur.y + dy }, { x: cur.x + dx, y: cur.y }, { x: cur.x, y: cur.y + dy }];
@@ -1839,7 +1957,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (cur.x === from.x && cur.y === from.y) return;
     e.pos = { x: cur.x, y: cur.y };
-    emit({ type: 'feature', creatureId: owner.id, id: 'packMoves', label: 'Pack', at: e.pos });
+    if (e.kind === 'elemental') emit({ type: 'feature', creatureId: owner.id, id: 'spiritMoves', label: e.label ?? 'Spirit', at: e.pos });
+    else emit({ type: 'feature', creatureId: owner.id, id: 'packMoves', label: 'Pack', at: e.pos });
     for (const f of foes) if (isAlive(f) && !ringCovers(from, e, f.pos) && ringCovers(e.pos, e, f.pos)) emanationStrike(owner, e, f, 'is caught by');
   }
 
@@ -2103,6 +2222,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('conjureAnimals')) return castConjureAnimals(att, a, origin);
+    if (fx.includes('conjureElemental')) return castConjureElemental(att, a, origin);
     // Area healing (Mass Healing Word, Mass Cure Wounds): up to six friendly creatures in the area, most hurt first.
     if (a.heal && !a.damage) {
       const friends = all
@@ -2443,6 +2563,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     applyOngoing(c, 'targetTurnStart', c);
     for (const holder of all) if (holder !== c && isAlive(c)) applyOngoing(holder, 'sourceTurnStart', c);
     if (!isAlive(c)) return false;
+    // Conjure Elemental: the held creature repeats its save; a foe that starts its turn next to the spirit saves or is caught.
+    spiritRepeatSave(c);
+    for (const [ownerId, e] of [...emanations]) {
+      const owner = byId.get(ownerId);
+      if (e.kind !== 'elemental' || !owner || !isAlive(c) || owner === c) continue;
+      if (ringCovers(centreOf(owner, e), e, c.pos)) emanationStrike(owner, e, c, 'starts its turn next to');
+    }
+    if (!isAlive(c)) return false;
+    // The conjured pack and spirit move by themselves at the start of the caster's turn (house rule).
+    for (const [ownerId, e] of [...emanations]) if (ownerId === c.id) movePack(c, e);
     // Champion: Heroic Warrior gives Heroic Inspiration at the start of any turn begun without it.
     if (hasFlag(c, 'heroicWarrior') && isAlive(c)) {
       const insp = c.resources['inspiration'];
@@ -2533,12 +2663,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function endOfTurn(c: Creature): void {
-    // Conjure Animals: a pack that has not moved this turn follows (house rule), then enemies ending their turn in a ring save.
+    // Enemies ending their turn inside a Conjure Woodland Beings or Conjure Animals ring save.
     for (const [ownerId, e] of [...emanations]) {
       const owner = byId.get(ownerId);
-      if (!owner || !isAlive(c)) continue;
-      if (owner === c) movePack(owner, e);
-      else if (ringCovers(centreOf(owner, e), e, c.pos)) emanationStrike(owner, e, c, 'ends its turn in');
+      if (!owner || !isAlive(c) || owner === c || e.kind === 'elemental') continue;
+      if (ringCovers(centreOf(owner, e), e, c.pos)) emanationStrike(owner, e, c, 'ends its turn in');
     }
     blinkAdv.delete(c.id);
     shift.delete(c.id);
@@ -3307,7 +3436,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         } else if (t.kind === 'point') {
           if (!pointLegal(c, a, command.point)) throw new Error(`Invalid target point for ${a.name}`);
           const dest = command.point as GridPos;
-          if (a.effects?.includes('conjureAnimals') && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
+          if ((a.effects?.includes('conjureAnimals') || a.effects?.includes('conjureElemental')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
           if ((a.effects?.includes('blink') || a.effects?.includes('surgeStep') || a.effects?.includes('teleport')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
         }
       } else if (command.type !== 'endTurn') {
@@ -3320,8 +3449,6 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       if (command.type === 'move') {
         doMove(c, command.path);
-        const pack = emanations.get(c.id);
-        if (pack && isAlive(c)) movePack(c, pack);
       } else doAction(c, findAction(c, command.actionId) as ActionDef, command.targetId, command.point);
       if (!checkOver() && !isAlive(c)) advance();
       return events;

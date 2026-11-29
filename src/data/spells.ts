@@ -882,6 +882,26 @@ export const SPELLS: SpellDef[] = [
     effects: ['conjureAnimals'],
   },
   {
+    id: 'conjure_elemental',
+    name: 'Conjure Elemental',
+    level: 5,
+    school: 'conjuration',
+    // HOUSE RULE: a Druid and Wizard spell in SRD 5.2.1; the Ranger has it prepared too (src/rules/rangerClass.ts).
+    lists: ['druid', 'wizard'],
+    castingTime: 'action',
+    concentration: true,
+    durationRounds: 100,
+    description:
+      'A Large spirit appears within 60 ft (its element is chosen for you). A foe that enters or starts its turn next to it saves (Dexterity) or takes 8d8 and is Restrained while the spirit holds no one. A held foe repeats the save each turn: fail 4d8, success it is free.',
+    icon: 'spell',
+    targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 1 } },
+    resolution: 'save',
+    save: { ability: 'dex', halfOnSave: false },
+    damage: [{ dice: '8d8', type: 'fire' }],
+    upcast: { dice: 1 },
+    effects: ['conjureElemental'],
+  },
+  {
     id: 'fireball',
     upcast: { dice: 1 },
     name: 'Fireball',

@@ -39,7 +39,7 @@ import {
   trueStrikeBonusDice,
   type Caster,
 } from './spells';
-import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef } from './classes';
+import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
@@ -897,6 +897,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   // On the action bar when the class says `bar`, otherwise under "More".
   if (cls.castingAbility) {
     const caster = casterFor(cls.castingAbility, abilities, pc.level);
+    const barGroups = new Map<string, PreparedSpell>();
     for (const prep of preparedAt(cls, pc.level)) {
       const spell = getSpell(prep.spellId);
       if (!spell || !IMPLEMENTED_SPELL_IDS.has(spell.id) || OUT_OF_COMBAT_ONLY_SPELLS.has(spell.id) || actions.some((x) => x.id === spellActionId(spell.id))) continue;
@@ -905,6 +906,23 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       if (!action) continue;
       if (!prep.bar) action.menu = 'more';
       actions.push(action);
+      barGroups.set(action.id, prep);
+    }
+    // A bar group keeps its highest-level spells on the bar; the lower ones move to "More".
+    const groups = new Map<string, { id: string; level: number }[]>();
+    for (const [id, prep] of barGroups) {
+      if (!prep.barGroup) continue;
+      const list = groups.get(prep.barGroup.id) ?? [];
+      list.push({ id, level: getSpell(prep.spellId)?.level ?? 0 });
+      groups.set(prep.barGroup.id, list);
+    }
+    for (const [gid, list] of groups) {
+      const keep = [...barGroups.values()].find((p) => p.barGroup?.id === gid)?.barGroup?.keep ?? 2;
+      list.sort((a, b) => b.level - a.level);
+      for (const x of list.slice(keep)) {
+        const act = actions.find((a) => a.id === x.id);
+        if (act) act.menu = 'more';
+      }
     }
   }
 

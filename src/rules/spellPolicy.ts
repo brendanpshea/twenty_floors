@@ -1,4 +1,5 @@
-import type { ActionDef, CombatApi, Command, Creature, GridPos } from '../core/types';
+import type { ActionDef, CombatApi, Command, Creature, GridPos, NavGrid } from '../core/types';
+import { isArcher } from './archer';
 import { MONSTERS } from '../data/monsters';
 import { damageAgainst } from './ai';
 import { averageDice } from './dice';
@@ -134,28 +135,62 @@ function isWorthConjuring(hostiles: Creature[]): boolean {
   return hostiles.length >= 2 || hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite');
 }
 
+/** A boss, an elite or a leveled monster, or a lone enemy with a lot of hit points: one creature worth locking down. */
+function isBigTarget(hostiles: Creature[]): boolean {
+  return hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite') || (hostiles.length === 1 && (hostiles[0] as Creature).maxHp >= 80);
+}
+
 /**
- * The Ranger's conjurations (the user: "upper level rangers should basically always cast this"): on its first turn of a fight that is
- * not trivial, Conjure Woodland Beings while a 4th-level or higher slot is left, else Conjure Animals (a 3rd-level slot, placed on
- * the largest group of enemies), before attacking. Never over another concentration; Hunter's Mark follows from the rider's own
- * smart policy, which stands aside while one of these is up and is used as before when no slot is left for them.
+ * The Ranger's conjurations (the user: "upper level rangers should basically always cast this"): on its first normal turn of a fight
+ * that is not trivial (never the free Ambush turn, which is for shooting), one concentration spell before attacking:
+ *  1. Conjure Elemental (5th-level slot) against a boss, an elite or one big enemy: it locks that creature down.
+ *  2. Conjure Woodland Beings (4th) against a group when the Ranger fights close (a bow Ranger never casts it: the ring is round the caster).
+ *  3. Conjure Animals (3rd), placed on the largest group of enemies.
+ * Never over another concentration; Hunter's Mark follows from the rider's own policy, which stands aside while one of these is up and
+ * is used as before when no slot is left for them.
  */
-function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
-  if (combat.round > 2 || combat.turn.actionUsed || concentratingOn(c) !== null || !isWorthConjuring(hostiles)) return null;
+function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav?: NavGrid): Command | null {
+  // A Hunter's Mark cast on the ambush turn's first hit does not stand in the way: the conjuration replaces it.
+  const held = concentratingOn(c);
+  if (combat.ambushTurn || combat.round > 2 || combat.turn.actionUsed || (held !== null && !/mark/i.test(held)) || !isWorthConjuring(hostiles)) return null;
   const get = (id: string): ActionDef | undefined => {
     const a = c.actions.find((x) => x.id === `spell_${id}`);
     return a && combat.canUse(a.id).ok ? a : undefined;
   };
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o.pos.x === p.x && o.pos.y === p.y);
+  const open = (p: GridPos): boolean => !occupied(p) && (nav ? nav.inBounds(p) && nav.isWalkable(p) : true);
+  const range = (a: ActionDef): number => (a.targeting.kind === 'point' ? a.targeting.range : 12);
+  /** An open cell in range as close to enemy `f` as the spell reaches (an enemy beyond the range: the farthest cell toward it). */
+  const beside = (f: Creature, a: ActionDef): GridPos | undefined => {
+    const r = range(a);
+    let best: GridPos | undefined;
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        const p = { x: c.pos.x + dx, y: c.pos.y + dy };
+        if (!open(p) || (nav && Math.max(Math.abs(dx), Math.abs(dy)) > 1 && !nav.hasLineOfSight(c.pos, p))) continue;
+        if (!best || chebyshev(p, f.pos) < chebyshev(best, f.pos) || (chebyshev(p, f.pos) === chebyshev(best, f.pos) && chebyshev(p, c.pos) < chebyshev(best, c.pos))) best = p;
+      }
+    }
+    return best;
+  };
+  const elemental = get('conjure_elemental');
+  if (elemental && isBigTarget(hostiles)) {
+    // Next to the most dangerous enemy (boss, elite, level, then hit points).
+    const rank = (h: Creature): number => (roleOfDef(h) === 'boss' ? 1000 : roleOfDef(h) === 'elite' ? 400 : 0) + h.level * 100 + h.maxHp / 10;
+    for (const f of [...hostiles].sort((x, y) => rank(y) - rank(x))) {
+      const p = beside(f, elemental);
+      if (p) return cmd(elemental, { point: p });
+    }
+  }
   const beings = get('conjure_woodland_beings');
-  if (beings) return cmd(beings);
+  const bowHero = isArcher(c);
+  if (beings && !bowHero) return cmd(beings);
   const pack = get('conjure_animals');
   if (!pack) return null;
-  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o.pos.x === p.x && o.pos.y === p.y);
   let best: { p: GridPos; n: number; d: number } | undefined;
   for (const f of hostiles) {
-    // One cell short of the enemy, toward the caster: open ground in sight.
-    const p = { x: f.pos.x - Math.sign(f.pos.x - c.pos.x), y: f.pos.y - Math.sign(f.pos.y - c.pos.y) };
-    if (occupied(p) || chebyshev(c.pos, p) > 12) continue;
+    const p = beside(f, pack);
+    if (!p) continue;
     const n = hostiles.filter((o) => chebyshev(o.pos, p) <= 2).length;
     const d = chebyshev(c.pos, p);
     if (!best || n > best.n || (n === best.n && d < best.d)) best = { p, n, d };
@@ -168,8 +203,8 @@ function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature
  * (Haste, Greater Invisibility or Stoneskin; Aura of Life only against necrotic damage) when it is not concentrating on anything, and
  * the ones that need none (Barkskin, Mirror Image, Fire Shield, Aid). A concentration is never replaced. Null when nothing applies.
  */
-function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
-  const rangerSpell = rangerConjureCommand(combat, c, hostiles);
+function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav?: NavGrid): Command | null {
+  const rangerSpell = rangerConjureCommand(combat, c, hostiles, nav);
   if (rangerSpell) return rangerSpell;
   if (combat.round > 2 || !isHardFight(hostiles)) return null;
   const turn = combat.turn;
@@ -203,7 +238,7 @@ function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): C
   return null;
 }
 
-export function spellCommand(combat: CombatApi, c: Creature): Command | null {
+export function spellCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
   const viaItem = itemSpellCommand(combat, c);
   if (viaItem) return viaItem;
   const spells = c.actions.filter((a) => isSpellAction(a) && !a.id.startsWith('itemspell_'));
@@ -222,7 +257,9 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
   };
   const hurt = c.hp <= c.maxHp * 0.5;
   const knight = c.resources['_battleMagic'] !== undefined;
-  const pre = preBuffCommand(combat, c, hostiles);
+  // The free Ambush turn is for shooting: no buffs or conjurations then (they are cast on the first normal turn).
+  const ambush = combat.ambushTurn;
+  const pre = ambush ? null : preBuffCommand(combat, c, hostiles, nav);
   if (pre) return pre;
   // Lesser Restoration (bonus action) on a condition it ends.
   const restore = find('lesser_restoration');
@@ -230,7 +267,7 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
   const attackCount = c.resources['_attacks']?.current ?? 1;
 
   // Bonus-action spells ride along with the action.
-  if (!turn.bonusUsed && !concentrating && important && combat.round <= BUFF_ROUND_LIMIT) {
+  if (!ambush && !turn.bonusUsed && !concentrating && important && combat.round <= BUFF_ROUND_LIMIT) {
     const sof = find('shield_of_faith');
     if (sof) return cmd(sof, { targetId: c.id });
   }
@@ -273,6 +310,8 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
     // Wizard Knight: a Battle Magic spell takes the place of one or two attacks, any other spell of the whole Attack action.
     const lost = knight ? (a.effects?.includes('battleMagic') ? 1 : a.effects?.includes('battleMagic2') ? Math.min(2, attackCount) : attackCount) : 1;
     const fx = a.effects ?? [];
+    // The conjurations are cast by rangerConjureCommand only (never as a plain damage spell: that would break the concentration it holds).
+    if (fx.some((e) => e.startsWith('conjure'))) continue;
     if (a.targeting.kind === 'creature' && !a.targeting.friendly && (a.attack || a.save || fx.includes('magicMissile'))) {
       const targets = combat.validTargets(a.id).map((x) => combat.creature(x) as Creature);
       for (const t of targets) {

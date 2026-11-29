@@ -83,6 +83,7 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'greater_invisibility',
   'conjure_woodland_beings',
   'conjure_animals',
+  'conjure_elemental',
 ]);
 
 /** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */
