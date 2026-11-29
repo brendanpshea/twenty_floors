@@ -121,6 +121,13 @@ export interface CombatOptions {
    * boss fight. Omitted: no Intimidation.
    */
   intimidationDc?: number;
+  /**
+   * The hero's Stealth numbers (heroStealthProfile: stealthBonus and stealthMode). With them the hero can VANISH: HOUSE RULE, the SRD
+   * Hide action made automatic (no action cost). At the end of its turn, if no living enemy has line of sight to it (adjacent
+   * enemies always see it), the hero rolls Dexterity (Stealth) once against each enemy's passive Perception; every enemy it meets or
+   * beats LOSES TRACK of it (see `lostTrack`). Omitted: no vanish.
+   */
+  heroStealth?: { bonus: number; mode: RollMode };
 }
 
 /**
@@ -264,6 +271,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
   /** Stealth (src/rules/stealth.ts): the hero slipped in unseen and has advantage on its first attack, which gives it away. */
   const opener = new Set<string>();
+  /**
+   * VANISH (HOUSE RULE: the SRD Hide action made automatic). Enemies that lost track of the hero -> the cell they last knew it at.
+   * They cannot target the hero (attacks and single-target effects; areas still hit if the hero stands in them), walk toward that
+   * cell, and have Advantage attacked against them by the hero. An enemy FINDS the hero again when it ends a move, or its turn,
+   * with line of sight to the hero's cell (adjacent counts). Attacking reveals the hero to all of them at once.
+   */
+  const lost = new Map<string, GridPos>();
+  /** Where the hero was last seen: its cell at the start of its turn, or where it last attacked from. */
+  let heroMark: GridPos | undefined;
+  let heroHiddenShown = false;
   /** Creatures Surprised as the fight began (Disadvantage on Initiative). */
   const surprised: string[] = [];
   /** Surprised monsters that lose their first turn (SURPRISE.loseFirstTurn). */
@@ -521,6 +538,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
     if (blinkAdv.has(att.id)) adv = true;
     if (opener.has(att.id)) adv = true;
+    // Vanish: the hero strikes from hiding at an enemy that lost track of it (the first attack only: rollAttack reveals the hero).
+    if (att.id === 'player' && lost.has(tgt.id)) adv = true;
     if (sapped.has(att.id)) dis = true;
     if (guided.has(tgt.id)) adv = true;
     // Multiattack Defense (Ranger 7): after one hit on the wearer this turn, that attacker's other attacks against it have disadvantage.
@@ -613,6 +632,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${att.name} strikes from the shadows!`);
       revealOpener(att);
     }
+    if (att.id === 'player') revealHero(att);
     guided.delete(tgt.id);
     sapped.delete(att.id);
     if ((outcome === 'miss' || outcome === 'fumble') && canInspire(att)) {
@@ -1980,6 +2000,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (!isAlive(o)) return false;
         const sideOk = t.friendly ? isFriendlySide(o) === isFriendlySide(att) : areHostile(att, o);
         if (isShove(def) && !canShoveSize(att.size, o.size)) return false;
+        // Vanish: an enemy that lost track of the hero cannot target it.
+        if (o.id === 'player' && att.faction === 'enemy' && lost.has(att.id)) return false;
         return sideOk && inReach(att, def, o);
       })
       .map((o) => o.id);
@@ -2093,6 +2115,66 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return { ok: true };
   }
 
+  // ------------------------------------------------------------ vanish (see `lost`)
+
+  const heroOf = (): Creature | undefined => byId.get('player');
+  /** Whether an enemy has line of sight to the hero's cell (adjacent enemies always see it). */
+  function seesHero(e: Creature, hero: Creature): boolean {
+    return chebyshev(e.pos, hero.pos) <= 1 || nav.hasLineOfSight(e.pos, hero.pos);
+  }
+  const livingFoes = (): Creature[] => all.filter((o) => isAlive(o) && o.faction === 'enemy');
+  /** Shows or lifts the hero's "Hidden" state: on while every living enemy has lost track of it. */
+  function syncHidden(): void {
+    const hero = heroOf();
+    if (!hero) return;
+    const foes = livingFoes();
+    const hidden = foes.length > 0 && foes.every((e) => lost.has(e.id));
+    if (hidden === heroHiddenShown) return;
+    heroHiddenShown = hidden;
+    if (hidden) feature(hero, 'hidden', 'Hidden', {});
+    else feature(hero, 'hiddenEnd', 'Spotted', {});
+  }
+  /** The hero's attack (or other hostile act) gives it away to every enemy, unless it is otherwise invisible. */
+  function revealHero(hero: Creature): void {
+    if (lost.size === 0 || hasFlag(hero, 'unseen')) return;
+    lost.clear();
+    heroMark = { x: hero.pos.x, y: hero.pos.y };
+    syncHidden();
+  }
+  /** A lost enemy that now sees the hero's cell finds it again. */
+  function findCheck(e: Creature): void {
+    const hero = heroOf();
+    if (!hero || !isAlive(hero) || !isAlive(e) || !lost.has(e.id) || !seesHero(e, hero)) return;
+    lost.delete(e.id);
+    feature(e, 'found', 'Spotted you', { targetId: hero.id });
+    log(`The ${e.name.toLowerCase()} spots you.`);
+    syncHidden();
+  }
+  /** The hide check at the end of the hero's turn. */
+  function hideCheck(hero: Creature): void {
+    const hs = options.heroStealth;
+    if (!hs || !isAlive(hero) || opener.has(hero.id) || hasCondition(hero, 'petrified')) return;
+    const foes = livingFoes();
+    if (foes.length === 0 || foes.some((e) => seesHero(e, hero))) return;
+    const tracking = foes.filter((e) => !lost.has(e.id));
+    if (tracking.length === 0) return;
+    const a = rng.die(20);
+    const b = hs.mode === 'normal' ? a : rng.die(20);
+    const d = hs.mode === 'advantage' ? Math.max(a, b) : hs.mode === 'disadvantage' ? Math.min(a, b) : a;
+    const roll = d + hs.bonus;
+    const from = heroMark ?? hero.pos;
+    for (const e of tracking) {
+      const pp = MONSTERS.find((m) => m.id === e.defId)?.passivePerception ?? 10 + abilityMod(e.abilities.wis);
+      if (roll < pp) continue;
+      lost.set(e.id, { x: from.x, y: from.y });
+      feature(e, 'lostTrack', 'Lost track', { targetId: hero.id });
+    }
+    const still = foes.filter((e) => !lost.has(e.id));
+    if (still.length === 0) log('You slip out of sight.');
+    else log(`${still.map((e) => `The ${e.name.toLowerCase()}`).join(' and ')} still track${still.length === 1 ? 's' : ''} you.`);
+    syncHidden();
+  }
+
   // ---------------------------------------------------------- turn handling
 
   /** The unseen opener ends: the hero attacked or cast a spell (or the fight is over). */
@@ -2135,6 +2217,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Returns false if the creature cannot act this turn. */
   function startTurn(c: Creature): boolean {
     turn.creatureId = c.id;
+    if (c.id === 'player') heroMark = { x: c.pos.x, y: c.pos.y };
     legendaryUsed.delete(c.id);
     turn.actionUsed = false;
     turn.bonusUsed = false;
@@ -2381,6 +2464,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         }
       }
     }
+    if (c.id === 'player') hideCheck(c);
+    else if (c.faction === 'enemy') findCheck(c);
+    syncHidden();
     emit({ type: 'turnEnd', creatureId: c.id });
     // Legendary creatures act straight after an enemy's turn (one legendary action a round each).
     for (const o of all) if (o !== c && o.legendary && isAlive(o) && areHostile(o, c)) legendaryAct(o);
@@ -2557,6 +2643,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         for (const h of all) {
           if (!isAlive(c)) break;
           if (!isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
+          if (c.id === 'player' && lost.has(h.id)) continue;
           const oa = opportunityAction(h);
           if (!oa || oa.targeting.kind !== 'creature') continue;
           const reach = oa.targeting.range;
@@ -2583,6 +2670,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     flush();
+    if (c.faction === 'enemy') findCheck(c);
   }
 
   function addSelfCondition(c: Creature, cond: Condition): void {
@@ -2611,6 +2699,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit(ev);
     // Casting a spell gives an unseen hero away (an attack roll does so in rollAttack, after taking the advantage).
     if (opener.has(c.id) && isSpellAction(a) && !a.attack) revealOpener(c);
+    // Vanish: a hostile spell or effect that is not an attack roll also gives the hero away.
+    if (c.id === 'player' && !a.attack && !a.multiattack && (a.save || a.damage?.length) && !(a.targeting.kind === 'creature' && a.targeting.friendly) && a.targeting.kind !== 'self') revealHero(c);
     const cost = actionCost(c, a);
     if (cost === 'action') {
       const weight = poolWeight(c, a);
@@ -2908,6 +2998,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
     creature: (id) => byId.get(id),
     creatures: () => all,
+    lostTrack: () => [...lost].filter(([id]) => isAlive(byId.get(id) as Creature)).map(([id, cell]) => ({ id, cell })),
+    heroHidden: () => heroHiddenShown,
+    get heroStealth() {
+      return options.heroStealth;
+    },
 
     opportunityThreats(path: GridPos[]): string[] {
       if (!began || over) return [];
@@ -2924,6 +3019,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         else {
           for (const h of all) {
             if (out.includes(h.id) || !isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
+            if (c.id === 'player' && lost.has(h.id)) continue;
             const oa = opportunityAction(h);
             if (!oa || oa.targeting.kind !== 'creature') continue;
             const reach = oa.targeting.range;

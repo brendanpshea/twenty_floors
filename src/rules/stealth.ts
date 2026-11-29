@@ -179,3 +179,9 @@ export function contestBeginOptions(rng: Rng, pc: PlayerCharacter, hero: Creatur
   );
   return { surprised: r.surprised, heroUnseen: r.heroUnseen, ...(r.ambush?.success ? { ambushBy: r.ambush.id } : {}) };
 }
+
+/** The hero's Stealth numbers for the combat's Vanish rule (CombatOptions.heroStealth). */
+export function heroVanishStealth(pc: PlayerCharacter): { bonus: number; mode: RollMode } {
+  const p = heroStealthProfile(pc);
+  return { bonus: p.stealthBonus, mode: p.stealthMode };
+}

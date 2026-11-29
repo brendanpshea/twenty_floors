@@ -399,6 +399,61 @@ function archerCell(ctx: Ctx, p: GridPos, cost: number, range: number): number {
   return s;
 }
 
+/**
+ * VANISH, "peek and shoot": a ranged hero with a Stealth bonus of this much or more ends its turn out of every enemy's sight (the
+ * game's automatic Hide), steps out to a cell with a shot next turn, and returns.
+ */
+export const VANISH_MIN_BONUS = 6;
+
+const vanishCapable = (ctx: Ctx): boolean => (ctx.combat.heroStealth?.bonus ?? -99) >= VANISH_MIN_BONUS;
+
+/** Out of sight: no enemy has line of sight to the cell and none is adjacent. */
+const hiddenCell = (ctx: Ctx, p: GridPos): boolean => ctx.enemies.every((e) => chebyshev(p, e.pos) > 1 && !ctx.nav.hasLineOfSight(e.pos, p));
+
+/** A cell with a shot at some enemy within range, from out of melee. */
+const shootCell = (ctx: Ctx, p: GridPos, range: number): boolean =>
+  ctx.enemies.some((e) => chebyshev(p, e.pos) <= range && chebyshev(p, e.pos) > 1 && ctx.nav.hasLineOfSight(p, e.pos));
+
+/** Prefer cells behind the companion (nearer to it, farther from the enemies), then the cheapest walk. */
+function hideScore(ctx: Ctx, p: GridPos, cost: number): number {
+  const buddies = ctx.allies.filter((a) => a.faction === 'ally');
+  const near = buddies.length ? Math.min(...buddies.map((b) => chebyshev(p, b.pos))) : 0;
+  const far = Math.min(...ctx.enemies.map((e) => chebyshev(p, e.pos)));
+  return -near * 1.5 + Math.min(far, 8) * 0.5 - cost * 0.2 - (exposedToPush(ctx.nav, p, ctx.enemies) ? 6 : 0);
+}
+
+/** After attacking: walk to the best hidden cell within the movement left, if leaving provokes nothing. */
+function hideCommand(ctx: Ctx): Command | null {
+  const { combat, c } = ctx;
+  if (!vanishCapable(ctx) || combat.turn.movementLeft <= 0) return null;
+  if (ctx.enemies.some((e) => chebyshev(c.pos, e.pos) <= 1) && !canLeaveFree(ctx)) return null;
+  let best: { pos: GridPos; score: number } | undefined;
+  for (const cell of cellsHere(ctx)) {
+    if (ctx.occ(cell.pos) || !hiddenCell(ctx, cell.pos)) continue;
+    const sc = hideScore(ctx, cell.pos, cell.cost);
+    if (!best || sc > best.score) best = { pos: cell.pos, score: sc };
+  }
+  if (!best) return null;
+  return stepTo(ctx, best.pos);
+}
+
+/** Before shooting from hiding: the cheapest cell with a shot that still leaves a hidden cell to return to. */
+function peekCommand(ctx: Ctx, range: number): Command | null {
+  const { combat, c, nav } = ctx;
+  if (!vanishCapable(ctx) || combat.turn.movementLeft <= 0) return null;
+  if (ctx.enemies.some((e) => chebyshev(c.pos, e.pos) <= 1) && !canLeaveFree(ctx)) return null;
+  let best: { pos: GridPos; score: number } | undefined;
+  for (const cell of combat.reachable()) {
+    if (ctx.occ(cell.pos) || !shootCell(ctx, cell.pos, range)) continue;
+    const left = combat.turn.movementLeft - cell.cost;
+    const back = nav.reachable(cell.pos, left, { blocked: (p) => ctx.occ(p) }).some((r) => !ctx.occ(r.pos) && hiddenCell(ctx, r.pos));
+    if (!back) continue;
+    const sc = -cell.cost;
+    if (!best || sc > best.score) best = { pos: cell.pos, score: sc };
+  }
+  return best ? stepTo(ctx, best.pos) : null;
+}
+
 /** A firing cell must beat the current one by this much to be worth a step (stepping away from the companion costs). */
 export const ARCHER_MOVE_MARGIN = { value: 12 };
 
@@ -421,8 +476,13 @@ function archerCommand(ctx: Ctx): Command | null {
     return best && best.score > here + margin ? best.pos : null;
   };
   if (striking) {
+    // Vanish: from hiding, step out to the nearest cell with a shot (one that leaves a way back out of sight).
+    if (!turn.actionUsed && !shootCell(ctx, c.pos, range) && vanishCapable(ctx)) {
+      const peek = peekCommand(ctx, range);
+      if (peek) return peek;
+    }
     // Before the first shot: a better firing cell, if leaving provokes nothing.
-    if (!turn.actionUsed && turn.movementLeft > 0 && (!touching || canLeaveFree(ctx))) {
+    if (!turn.actionUsed && turn.movementLeft > 0 && !(vanishCapable(ctx) && shootCell(ctx, c.pos, range)) && (!touching || canLeaveFree(ctx))) {
       const cell = betterCell(ARCHER_MOVE_MARGIN.value);
       if (cell) {
         const m = stepTo(ctx, cell);
@@ -433,6 +493,10 @@ function archerCommand(ctx: Ctx): Command | null {
     if (strike) return strike.command;
     return null;
   }
+  // Vanish: after the attacks, end the turn out of sight.
+  const hide = hideCommand(ctx);
+  if (hide) return hide;
+  if (vanishCapable(ctx) && hiddenCell(ctx, c.pos)) return { type: 'endTurn' };
   // After the attacks: kite along the room if that provokes nothing.
   if (turn.movementLeft > 0 && (!touching || canLeaveFree(ctx))) {
     const cell = betterCell(ARCHER_MOVE_MARGIN.value);

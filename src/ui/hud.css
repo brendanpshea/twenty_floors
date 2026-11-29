@@ -1537,6 +1537,10 @@
   }
 }
 
+.tf-chip--hidden {
+  pointer-events: auto;
+}
+
 .tf-chip--timed {
   border-color: rgba(102, 207, 193, 0.55);
   background: rgba(36, 95, 88, 0.35);
@@ -1854,4 +1858,11 @@
 }
 .tf-comp-recall:focus-visible {
   outline: 2px solid var(--tf-gold-hi);
+}
+
+.tf-chip--hidden {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  opacity: 0.85;
 }

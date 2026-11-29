@@ -1389,6 +1389,12 @@ export interface CombatApi {
   readonly surprised: readonly string[];
   creature(id: string): Creature | undefined;
   creatures(): Creature[];
+  /** Vanish (HOUSE RULE, Hide made automatic): enemies that lost track of the hero and the cell they last knew it at. */
+  lostTrack(): readonly { id: string; cell: GridPos }[];
+  /** True while every living enemy has lost track of the hero. */
+  heroHidden(): boolean;
+  /** The hero's Stealth numbers when the Vanish rule is on (see CombatOptions.heroStealth). */
+  readonly heroStealth: { bonus: number; mode: 'normal' | 'advantage' | 'disadvantage' } | undefined;
   /** Cells the active creature can still walk to this turn (includes its own cell at cost 0). */
   reachable(): ReachableCell[];
   /**
@@ -1558,6 +1564,8 @@ export interface Renderer3D {
       images?: number;
       /** A rotating rune hovers above the entity while it is the quarry of Hunter's Mark. */
       marked?: boolean;
+      /** A small "?" hovers above an enemy that lost track of the hero (Vanish). */
+      lost?: boolean;
     },
   ): void;
   /** Rising text above an entity or cell. */
@@ -1642,6 +1650,8 @@ export interface HudModel {
     slots?: { level: number; current: number; max: number }[];
     /** Automatic riders (Divine Smite, Hunter's Mark) with the player's policy, for the chips by the action bar. */
     riders?: { id: string; name: string; policy: RiderPolicy; hint: string }[];
+    /** Vanish: every enemy has lost track of the hero (the "Hidden" chip). */
+    hidden?: boolean;
     /** Passing effects from potions and the like: "Flying, 1 fight left". */
     timed?: { name: string; fightsLeft: number; detail?: string }[];
     /** How hurt the hero is (src/core/hpBand.ts); derived from hp/maxHp when absent. */
