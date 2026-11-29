@@ -157,6 +157,24 @@ function galleryPlan(t: ThemeId): FloorPlan {
   return d.toPlan(t, { x: 2, y: 2 }, { x: w - 3, y: h - 3 }, 1);
 }
 
+/**
+ * `bestiary=1`: every monster on a flat lit floor, 6 per row, 3 cells apart, in CR then id order; `from=` and `n=` pick a batch (default 24),
+ * `wide=1` plus `dist=` frames it. Used for the model audit contact sheets (see docs/STATUS.md).
+ */
+const bestiary = params.get('bestiary') === '1';
+const bestiaryCast = (): typeof MONSTERS =>
+  params.has('ids') ? params.get('ids')!.split(',').flatMap((id) => MONSTERS.filter((m) => m.id === id)) : [...MONSTERS].sort((a, b) => a.cr - b.cr || a.id.localeCompare(b.id)).slice(Number(params.get('from') ?? 0), Number(params.get('from') ?? 0) + Number(params.get('n') ?? 24));
+function bestiaryPlan(t: ThemeId): FloorPlan {
+  const cols = 6;
+  const w = cols * 3 + 4;
+  const h = Math.ceil(bestiaryCast().length / cols) * 3 + 4;
+  const d = new Draft(w, h);
+  d.rect(1, 1, w - 2, h - 2);
+  d.wallsAround();
+  autoLights(d, t);
+  return d.toPlan(t, { x: 2, y: 2 }, { x: w - 3, y: h - 3 }, 1);
+}
+
 // ---- scene setup -------------------------------------------------------------
 async function setup(): Promise<void> {
   if (useGen) {
@@ -167,7 +185,7 @@ async function setup(): Promise<void> {
     plan = report.plan;
     setPiece = report.fallback ? 'fallback layout' : (report.setPiece ?? '');
     genMs = performance.now() - t0;
-  } else plan = params.get('gallery') === '1' ? galleryPlan(theme) : makeFixture(theme);
+  } else plan = bestiary ? bestiaryPlan(theme) : params.get('gallery') === '1' ? galleryPlan(theme) : makeFixture(theme);
   monsters.clear();
   (window as unknown as { __plan: FloorPlan }).__plan = plan;
   const t1 = performance.now();
@@ -188,9 +206,9 @@ async function setup(): Promise<void> {
   heroCell = { ...plan.entrance };
   renderer.spawnEntity('hero', { model: params.get('hero') ?? 'hero_knight' }, heroCell, { faction: 'player', size: 'medium' });
   // The floor's own cast (every monster only for the scripted demo, which names some directly).
-  const cast = params.get('gallery') === '1' ? [] : params.get('demo') === '1' ? MONSTERS : MONSTERS.filter((m) => m.themes.includes(plan.theme));
+  const cast = bestiary ? bestiaryCast() : params.get('gallery') === '1' ? [] : params.get('demo') === '1' ? MONSTERS : MONSTERS.filter((m) => m.themes.includes(plan.theme));
   cast.forEach((m, i) => {
-    const cell = pick(3 + i, 0);
+    const cell = bestiary ? { x: 4 + (i % 6) * 3, y: 4 + Math.floor(i / 6) * 3 } : pick(3 + i, 0);
     monsters.set(m.id, { hp: 20, max: 20, cell: { ...cell } });
     renderer.spawnEntity(m.id, m.visual, cell, { faction: 'enemy', size: m.size });
   });
@@ -202,7 +220,7 @@ async function setup(): Promise<void> {
   }
   plan.restSpots.forEach((c, i) => renderer.spawnEntity(`rest${i}`, { model: 'rest_site' }, c, { faction: 'ally', size: 'small' }));
   if (params.get('spent') === '1') plan.restSpots.forEach((_, i) => renderer.setEntityState(`rest${i}`, { dead: true }));
-  const chestCell = params.get('gallery') === '1' ? { x: 1, y: 1 } : pick(2, 3);
+  const chestCell = params.get('gallery') === '1' || bestiary ? { x: 1, y: 1 } : pick(2, 3);
   chestCellG = { ...chestCell };
   renderer.spawnEntity('chest', { model: params.get('chest') === 'boss' ? 'chest_boss' : 'chest' }, chestCell, { faction: 'ally', size: 'small' });
   if (params.get('chestopen') === '1') renderer.setEntityState('chest', { dead: true });

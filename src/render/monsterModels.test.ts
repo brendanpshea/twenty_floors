@@ -1,0 +1,63 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import type { AssetManifest } from '../core/types';
+import { MONSTERS } from '../data/monsters';
+import { standInKind } from './standins';
+
+const manifest = JSON.parse(readFileSync('public/assets/manifest.json', 'utf8')) as AssetManifest;
+
+/** Model keys with a human body: a monster of a beast-like creature type must not wear one (it would read as a person). */
+const HUMAN_BODY = /^(hero_|knight_|mage_|rogue_|hooded_|barb_|skeleton)/;
+/** Creature types that are people-shaped as a rule; the others need a non-human body or an explicit exception below. */
+const PEOPLE_SHAPED = new Set(['humanoid', 'undead', 'fiend', 'fey', 'giant', 'celestial', 'construct']);
+
+/** Non-people-shaped monsters that wear a human-bodied model on purpose, each with the reason. */
+const HUMAN_BODY_EXCEPTIONS: Record<string, string> = {
+  azer_sentinel: 'a dwarf-shaped elemental',
+  half_dragon: 'a dragonborn-like humanoid (the stat block is a half-dragon veteran)',
+  weretiger: 'hybrid form: a humanoid tiger-man; no tiger-man model yet',
+  werebear: 'hybrid form: a humanoid bear-man; no bear-man model yet',
+  wereboar: 'hybrid form: a humanoid boar-man; no boar-man model yet',
+  doppelganger: 'a shapechanger caught in the form of a hooded person',
+  medusa: 'a humanoid with a snake crown; no snake-haired model yet',
+  djinni: 'a humanoid genie; no genie model yet',
+};
+
+describe('monster models', () => {
+  it('every monster model key is an authored model in the manifest, and its file exists', () => {
+    for (const m of MONSTERS) {
+      const entry = manifest.models[m.visual.model];
+      expect(entry, `${m.id}: model "${m.visual.model}" is not in public/assets/manifest.json (it would fall back to a stand-in)`).toBeDefined();
+      expect(existsSync(`public/${entry!.url}`), `${m.id}: ${entry!.url} is missing`).toBe(true);
+    }
+  });
+
+  it('a model key that does fall back to a stand-in never gives a beast-like creature the humanoid one', () => {
+    for (const m of MONSTERS) {
+      if (manifest.models[m.visual.model]) continue;
+      if (!PEOPLE_SHAPED.has(m.type)) expect(standInKind(m.visual.model), `${m.id} (${m.type}) would be a generic humanoid`).not.toBe('humanoid');
+    }
+  });
+
+  it('beast-like creature types do not wear a human-bodied model, except the declared ones', () => {
+    for (const m of MONSTERS) {
+      if (PEOPLE_SHAPED.has(m.type) || !HUMAN_BODY.test(m.visual.model)) continue;
+      expect(m.id in HUMAN_BODY_EXCEPTIONS, `${m.id} (${m.type}) uses the human-bodied model ${m.visual.model}`).toBe(true);
+    }
+    for (const id of Object.keys(HUMAN_BODY_EXCEPTIONS)) {
+      const m = MONSTERS.find((x) => x.id === id);
+      expect(m, `${id} exists`).toBeDefined();
+      expect(HUMAN_BODY.test(m!.visual.model) && !PEOPLE_SHAPED.has(m!.type), `${id} no longer needs its exception`).toBe(true);
+    }
+  });
+
+  it('no two monsters are drawn identically (same model, tint, scale and width)', () => {
+    const seen = new Map<string, string>();
+    for (const m of MONSTERS) {
+      const v = m.visual;
+      const key = JSON.stringify([v.model, v.tint ?? null, v.scale ?? 1, v.widthScale ?? 1, v.headTint ?? null]);
+      expect(seen.get(key), `${m.id} looks exactly like ${seen.get(key)}`).toBeUndefined();
+      seen.set(key, m.id);
+    }
+  });
+});

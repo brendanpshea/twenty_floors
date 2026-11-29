@@ -90,6 +90,15 @@ export interface EncounterTuning {
    * total encounter XP stays about where it was with fewer rooms.
    */
   combatFactorByDepth: number[];
+  /**
+   * Weak monsters that belong to a theme but sit below its cast window (CR under floor(depth x minCrPerDepth), or
+   * cheaper than castFloorFactor x the floor's budget), so no ordinary room would ever field them. Each boss-room
+   * escort has `escortExtraChance` to be one of these instead of the regular pick (an old retainer, a pet, a hanger-on
+   * of the boss). They still have to be CR <= depth and fit the boss-room budget. Ids must be monsters of the theme.
+   */
+  escortExtras: Partial<Record<ThemeId, string[]>>;
+  /** Chance that a boss-room escort of a theme with escortExtras is swapped for one of them (own dice, the main stream is untouched). */
+  escortExtraChance: number;
   /** From this depth the boss room's escorts may be of any role and one more than `maxBossMinions` (the boss room is the peak). */
   richEscortsFromDepth: number;
 }
@@ -155,6 +164,23 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   depthScale: [1, 1, 1, 0.6, 0.62, 0.74, 0.9, 0.85, 0.82, 1.12, 0.68, 0.68, 0.64, 0.68, 0.76, 0.68, 0.7, 1.1, 1.2, 0.69],
   combatFactorByDepth: [0.65, 0.52, 0.47],
   richEscortsFromDepth: 6,
+  // Found by the reachability audit (src/rules/reachability.test.ts): each of these monsters has the theme but never passed the cast
+  // window of any floor that theme can take, so they serve as boss-room escorts instead (flavour first: kobolds for dragons, retainers for bandit chiefs).
+  escortExtras: {
+    crypt: ['skeleton', 'zombie', 'cultist', 'swarm_of_bats'],
+    depths: ['stirge', 'animated_flying_sword'],
+    sewers: ['giant_frog'],
+    marsh: ['crocodile', 'stirge'],
+    fungal: ['violet_fungus'],
+    forest: ['satyr'],
+    hold: ['scout', 'bandit', 'guard', 'hobgoblin_warrior', 'worg'],
+    foundry: ['magma_mephit', 'animated_flying_sword', 'azer_sentinel'],
+    ice: ['ice_mephit', 'white_dragon_wyrmling', 'polar_bear', 'saber_toothed_tiger'],
+    hell: ['cultist', 'imp', 'bearded_devil'],
+    lair: ['kobold_warrior'],
+    peaks: ['giant_goat', 'giant_eagle', 'harpy', 'hippogriff', 'giant_vulture'],
+  },
+  escortExtraChance: 0.2,
   monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },
 };
 
@@ -463,6 +489,13 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         if (rich && escorts.length > 0 && spent + pick.xp > escortCap * 1.6) break;
         spent += pick.xp;
         escorts.push(pick);
+      }
+      // Retainers below the theme's cast window (see ENCOUNTER_TUNING.escortExtras): drawn on a stream of their own so the main one is unchanged.
+      const extraIds = t.escortExtras[plan.theme];
+      if (extraIds && escorts.length > 0) {
+        const extras = themed.filter((m) => extraIds.includes(m.id) && m.cr <= plan.depth && m.xp <= escortCap);
+        const dice = rng.fork(`escortExtras:${roomId}`);
+        if (extras.length > 0) for (let i = 0; i < escorts.length; i++) if (dice.chance(t.escortExtraChance)) escorts[i] = dice.pick(extras);
       }
       const escortSlots = assignSlots(escorts, monsterSlots);
       escorts.forEach((def, i) => placements.push({ def, slot: escortSlots[i] as SpawnSlot }));

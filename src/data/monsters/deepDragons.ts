@@ -219,7 +219,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
         applies: { condition: 'prone', rounds: 1 },
       },
     ],
-    visual: { model: 'dragon_gold', tint: 0xd8a860, scale: 1.45 },
+    visual: { model: 'dragon_gold', tint: 0x8a5a2a, scale: 1.45 },
     themes: ['ice', 'marsh', 'sewers'],
     role: 'elite',
     description: 'A proud bronze dragon of coast and storm.',

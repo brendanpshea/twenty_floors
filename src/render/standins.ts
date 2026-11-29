@@ -495,14 +495,24 @@ function buildChest(boss: boolean): Figure {
   };
 }
 
+/** Which procedural stand-in a model key gets when no authored model is available (see createStandIn). */
+export function standInKind(model: string): 'rest' | 'chest' | 'blob' | 'beast' | 'humanoid' {
+  const k = model.toLowerCase();
+  if (k === 'rest_site') return 'rest';
+  if (k.includes('chest') || k === 'boss_chest') return 'chest';
+  if (/(slime|ooze|blob|cube|jelly|pudding)/.test(k)) return 'blob';
+  if (/(wolf|rat|dog|boar|bat|spider|beast|bear|cat|lizard|snake|worm)/.test(k)) return 'beast';
+  return 'humanoid';
+}
+
 /** Build a procedural stand-in for a model key. */
 export function createStandIn(model: string, tint: number | undefined, faction: Faction, theme: ThemeId = 'crypt'): Figure {
   const k = model.toLowerCase();
-  if (k === 'rest_site') return buildRestSite(theme);
+  const kind = standInKind(k);
+  if (kind === 'rest') return buildRestSite(theme);
   const col = tint ?? FACTION_TINT[faction];
-  if (k === 'chest_boss' || k === 'boss_chest') return buildChest(true);
-  if (k === 'chest' || k.includes('chest')) return buildChest(false);
-  if (/(slime|ooze|blob|cube|jelly|pudding)/.test(k)) return buildBlob(tint ?? 0x6fbf5a);
-  if (/(wolf|rat|dog|boar|bat|spider|beast|bear|cat|lizard|snake|worm)/.test(k)) return buildBeast(k, tint ?? 0x8a6a4a);
+  if (kind === 'chest') return buildChest(k === 'chest_boss' || k === 'boss_chest');
+  if (kind === 'blob') return buildBlob(tint ?? 0x6fbf5a);
+  if (kind === 'beast') return buildBeast(k, tint ?? 0x8a6a4a);
   return buildHumanoid(k, col, faction);
 }

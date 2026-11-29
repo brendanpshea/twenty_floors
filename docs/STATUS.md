@@ -830,3 +830,48 @@ Floors looked alike because every tile got the same detail recipe. `src/render/f
 `?quality=low` (`buildFloor(..., { rich: false })`, passed from `Renderer3D.loadFloor`) drops the macro features and layouts; the wear tint and crack bias stay (they add no geometry). The setting is read when a floor is built, so changing quality mid-floor shows the extras from the next floor.
 
 Triangles per floor (floor meshes, rich vs before): +5% to +20% across warrens, crypt, depths, sewers, fungal, hold, library, foundry, ice, ruin, hell, lair at seeds 1 and 2 (worst: depths seed 1, +19.8%). Tests: `src/render/floorWear.test.ts`.
+
+## Bestiary audit: reachability and models (29 November 2026)
+
+194 monsters. Tests: `src/rules/reachability.test.ts` (rolls `buildEncounters` on a stand-in floor for every (theme, depth) pairing that
+`planRunThemes` produces, both for the default run, whose floors 1-3 are fixed, and for `fixedFloors: 0`, 150 seeds each, and records
+every id that comes out as room monster, boss or boss escort) and `src/render/monsterModels.test.ts`.
+
+**Never appeared (before: 40 in the default run, 27 fully randomized; after: 6 in both).** Causes: (1) CR below `floor(depth x
+minCrPerDepth)` or cheaper than `castFloorFactor` x the floor's budget on every floor the theme can take (31 monsters, CR 1/8 to 2 and
+the peaks flyers); (2) a theme that never meets a fitting depth (crypt only on floor 2 in the default run, so vampire_spawn, swarm of
+crawling claws, bugbear stalker in the warrens, purple worm, cloaker, behir); (3) a tuned boss always forced (vampire_spawn, cloaker, behir).
+
+Fixed without touching `depthScale`, budget rows or bosses:
+- New `ENCOUNTER_TUNING.escortExtras` (+ `escortExtraChance` 0.2): weak monsters of a theme that sit below its cast window serve as boss-room
+  escorts (own dice stream, so existing floors are unchanged apart from a fifth of escorts being swapped for a retainer). Crypt: skeleton,
+  zombie, cultist, swarm of bats. Depths: stirge, animated flying sword. Sewers: giant frog. Marsh: crocodile, stirge. Fungal: violet fungus.
+  Forest: satyr. Hold: scout, bandit, guard, hobgoblin warrior, worg. Foundry: magma mephit, animated flying sword, azer sentinel. Ice: ice mephit,
+  white dragon wyrmling, polar bear, saber-toothed tiger. Hell: cultist, imp, bearded devil. Lair: kobold warrior. Peaks: giant goat, giant
+  eagle, harpy, hippogriff, giant vulture.
+- Added a theme: bugbear stalker +hold, swarm of crawling claws +library, vampire spawn +library (as an elite), cloaker +library (elite),
+  purple worm +foundry, behir +ruin (elite).
+
+**Still never appear (design decisions, listed in `NEVER_APPEARS` in the test):** vampire (CR 13) and mummy lord (CR 15) are crypt-only and the
+crypt ends at floor 7 (options: a late library or hold boss variant); lich (CR 21); pit fiend (CR 20; hell ends on the balor, CR 19);
+ancient white dragon (CR 20; ice ends by floor 18); ancient red dragon (CR 24; the lair boss is the adult red, CR 17). Options: a boss-variant
+table per theme and depth, a hard mode, or a final-floor alternative. None is forced, because each would change a tuned boss floor.
+
+**Model audit.** All 194 monsters name an authored model in `public/assets/manifest.json` (no generic stand-in is reached; the stand-in
+regex in `standins.ts` is now `standInKind`, tested). Problems found: 12 look-alike clusters and about 30 body-plan mismatches (a model of
+the wrong shape reused). The preview has `render-preview.html?bestiary=1&overview=1&n=24&from=0` (contact sheets, 24 per sheet, CR order;
+`ids=a,b,c` picks monsters; `focus=x,y&dist=14&pitch=0.7&follow=0` for a closer look).
+Fixed (19, remap or tint/scale): giant goat and giant boar (rat/wolf to bull), griffon (wolf to the bird), sphinx of lore (companion sphinx),
+harpy (rogue to the bird), wererat (was identical to the scout), flesh golem (zombie), iron golem (dark knight), shield guardian (gold knight),
+xorn (crab), otyugh (frog), cloud and storm giants told apart from frost, vampire vs erinyes, bandit captain vs bandit, barbed vs bearded devil,
+bronze vs brass dragon, veteran vs guard. Tried and rejected after looking at them: dino for crocodiles (it is a biped T. rex), yeti for bears
+(a dome-faced abomination), companion sphinx for the manticore (a cat ball), bluedemon for fiends (a club-wielding goblin).
+Needs a new model, most common first (nothing in the code builds monsters procedurally apart from the stand-ins, so these are art tasks):
+1. Giant/colossus variants (ogre body reused for ~22: hill/stone/frost/fire/cloud/storm giants, ettin, troll, golems, earth elemental,
+   roper, nalfeshnee, ogre zombie); they differ by tint and scale only.
+2. Quadruped predators and mounts (the wolf body for 17: bears, owlbear, manticore, lamia, griffon-like and hippogriff, giant crocodile, boar).
+3. Winged devils and demons (pit fiend, glabrezu, efreeti, marilith, vrock, chain, bone and ice devil all stand on other bodies).
+4. Reptile and crocodilian (crocodile, giant crocodile, bulette, hydra, basilisk).
+5. Serpent-bodied (marilith, lamia, naga, medusa, behir/remorhaz/purple worm use a scaled snake; a worm model would fit better).
+6. Half-horse, goat-legged, fish-tailed people (centaur trooper, satyr, merrow), tentacled or finned aquatics (aboleth, merrow).
+7. Dragon variety (white/silver and gold/brass/bronze/copper share one body per colour).
