@@ -333,14 +333,15 @@ const KITS: StartingKit[] = [
   {
     id: 'c',
     name: 'Archer',
-    description: 'Scale mail, longbow, shortsword and scimitar.',
+    // HOUSE RULE: archers carry a shield (the off-hand shield counts while shooting); two-weapon kits do not.
+    description: 'Scale mail, shield, longbow and shortsword.',
     items: [
       { itemId: 'scale_mail', quantity: 1 },
       { itemId: 'longbow', quantity: 1 },
       { itemId: 'shortsword', quantity: 1 },
-      { itemId: 'scimitar', quantity: 1 },
+      { itemId: 'shield', quantity: 1 },
     ],
-    equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' },
+    equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' },
     masteredKinds: ['longbow', 'shortsword', 'scimitar'],
   },
   {

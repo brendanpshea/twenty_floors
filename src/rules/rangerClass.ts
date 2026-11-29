@@ -31,14 +31,15 @@ const KITS: StartingKit[] = [
   {
     id: 'a',
     name: 'Archer',
-    description: 'Studded leather, longbow, shortsword and scimitar.',
+    // HOUSE RULE: archers carry a shield (the off-hand shield counts while shooting); two-weapon kits do not.
+    description: 'Studded leather, shield, longbow and shortsword.',
     items: [
       { itemId: 'studded_leather', quantity: 1 },
       { itemId: 'longbow', quantity: 1 },
       { itemId: 'shortsword', quantity: 1 },
-      { itemId: 'scimitar', quantity: 1 },
+      { itemId: 'shield', quantity: 1 },
     ],
-    equipped: { armor: 'studded_leather', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' },
+    equipped: { armor: 'studded_leather', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' },
     masteredKinds: ['longbow', 'shortsword'],
   },
   {
