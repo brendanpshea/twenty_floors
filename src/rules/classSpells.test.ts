@@ -64,8 +64,8 @@ const ids = (list: { spellId: string }[]): string[] => list.map((p) => p.spellId
 
 describe('prepared lists arrive with their slot level', () => {
   it('Paladin: level 1, 5 (2nd slots), 13 (4th), 17 (5th); every spell is implemented', () => {
-    expect(ids(preparedAt(PALADIN, 1))).toEqual(['bless', 'cure_wounds', 'shield_of_faith']);
-    expect(ids(preparedAt(PALADIN, 5))).toEqual(['bless', 'cure_wounds', 'shield_of_faith', 'aid', 'lesser_restoration', 'prayer_of_healing']);
+    expect(ids(preparedAt(PALADIN, 1))).toEqual(['bless', 'cure_wounds', 'shield_of_faith', 'protection_from_evil_and_good']);
+    expect(ids(preparedAt(PALADIN, 5))).toEqual(['bless', 'cure_wounds', 'shield_of_faith', 'protection_from_evil_and_good', 'aid', 'lesser_restoration', 'prayer_of_healing']);
     expect(ids(preparedAt(PALADIN, 12))).toEqual(ids(preparedAt(PALADIN, 5)));
     expect(ids(preparedAt(PALADIN, 13)).slice(-2)).toEqual(['death_ward', 'aura_of_life']);
     expect(ids(preparedAt(PALADIN, 17)).slice(-1)).toEqual(['greater_restoration']);

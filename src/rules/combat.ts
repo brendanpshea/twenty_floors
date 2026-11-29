@@ -267,6 +267,9 @@ interface AttackSetup {
   cover: number;
 }
 
+/** Creature types Turn the Unholy affects. */
+const TURNABLE: readonly string[] = ['undead', 'fiend'];
+
 export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, options: CombatOptions = {}): CombatApi {
   const all = creatures;
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
@@ -777,19 +780,30 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return outcome;
   }
 
-  /** Paladin auras (Protection, Devotion, Courage): the holder and friends within 10 ft (30 ft with Aura Expansion), while the holder can act. */
+  /**
+   * Whether `o` (a hero) covers `c` with its aura: the hero itself, its companion at any distance (HOUSE RULE: the companion is always in
+   * the aura), any other friend within 10 ft (30 ft with Aura Expansion).
+   */
+  const inAura = (o: Creature, c: Creature): boolean => o.id === c.id || (o.id === 'player' && c.id === 'companion') || chebyshev(o.pos, c.pos) <= (hasFlag(o, 'auraWide') ? 6 : 2);
+  /** Paladin auras (Protection, Devotion, Courage): the holder and friends it covers (see `inAura`), while the holder can act. */
   function auraHolders(c: Creature, flag: string): Creature[] {
-    return all.filter(
-      (o) => isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(c) && o.resources[flag] !== undefined && chebyshev(o.pos, c.pos) <= (hasFlag(o, 'auraWide') ? 6 : 2),
-    );
+    return all.filter((o) => isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(c) && o.resources[flag] !== undefined && inAura(o, c));
   }
   /** Aura of Protection: the Charisma bonus (minimum +1) to every saving throw. */
   const auraSaveBonus = (c: Creature): number => auraHolders(c, '_auraProtection').reduce((m, o) => Math.max(m, o.resources['_auraProtection']?.current ?? 0), 0);
   /** Immune to a condition by its own list or by an aura (Aura of Devotion: Charmed; Aura of Courage: Frightened). */
-  function immuneTo(c: Creature, cond: Condition): boolean {
+  function immuneTo(c: Creature, cond: Condition, source?: Creature): boolean {
     if (c.conditionImmunities.includes(cond)) return true;
+    // Protection from Evil and Good: cannot be Charmed or Frightened by a creature of a warded type.
+    if ((cond === 'charmed' || cond === 'frightened') && source && wardsAgainst(c, source)) return true;
     const flag = cond === 'charmed' ? '_auraDevotion' : cond === 'frightened' ? '_auraCourage' : undefined;
     return flag !== undefined && auraHolders(c, flag).length > 0;
+  }
+
+  /** Protection from Evil and Good (or the potion): `c` is warded against creatures of `src`'s type. */
+  function wardsAgainst(c: Creature, src: Creature): boolean {
+    const type = MONSTERS.find((m) => m.id === src.defId)?.type;
+    return type !== undefined && hasFlag(c, `ward_${type}`);
   }
 
   function saveBonus(c: Creature, ability: Ability): number {
@@ -816,7 +830,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    * then the Fighter's Indomitable (reroll with a bonus equal to the level, only against an effect that would take
    * the turn away or deal heavy damage).
    */
-  function rollSave(c: Creature, ability: Ability, dc: number, applies?: Condition, opts: { magical?: boolean; heavy?: number; origin?: GridPos; forceDis?: boolean } = {}): boolean {
+  function rollSave(c: Creature, ability: Ability, dc: number, applies?: Condition, opts: { magical?: boolean; heavy?: number; origin?: GridPos; forceDis?: boolean; vs?: Creature } = {}): boolean {
     // SRD cover: +2 / +5 to Dexterity saves against an effect with a point of origin on the other side of the cover.
     const cover = ability === 'dex' && opts.origin ? coverBonusFor(nav, all, opts.origin, c.pos) : 0;
     const bonus = saveBonus(c, ability) + cover + (autoFailsSave(c, ability) ? 0 : rollMod(c));
@@ -826,6 +840,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     let mode = saveMode(c, ability, applies);
     if (opts.magical && hasFlag(c, 'magicResistance')) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
+    // Protection from Evil and Good: advantage on a save against a Charmed or Frightened condition a warded type put on it.
+    if ((applies === 'charmed' || applies === 'frightened') && opts.vs && wardsAgainst(c, opts.vs) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Haste (Dexterity) and Enlarge (Strength): advantage on that ability's saves.
     if (hasFlag(c, `saveAdv_${ability}`) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Conjure Animals: advantage on Strength saves within 5 feet of the pack.
@@ -1028,7 +1044,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function addCondition(target: Creature, a: NonNullable<ActionDef['applies']> | NonNullable<ActionDef['alsoApplies']>[number], source: Creature): void {
-    if (!isAlive(target) || immuneTo(target, a.condition)) return;
+    if (!isAlive(target) || immuneTo(target, a.condition, source)) return;
     let rounds: number | null = a.rounds ?? null;
     // `rounds` counts the source's own following turns: applied during its own turn, the current one does not count.
     if (rounds !== null && source.id === turn.creatureId && source.id !== target.id) rounds += 1;
@@ -1207,7 +1223,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     dealDamage(tgt, halved ? Math.floor(amount / 2) : amount, rs.def.effect.damageType, att.id, crit);
     // Smite of Protection (Paladin 15): the paladin and allies in the aura have half cover (+2 AC) until the paladin's next turn.
     if (hasFlag(att, 'smiteProtection') && !coverUntil.has(att.id)) {
-      const covered = all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= (hasFlag(att, 'auraWide') ? 6 : 2));
+      const covered = all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && inAura(att, o));
       for (const o of covered) o.ac += 2;
       coverUntil.set(att.id, covered);
       log(`${att.name}'s smite shields the nearby allies (half cover until the next turn).`);
@@ -1477,7 +1493,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!def) return false;
     // `buffAllies:N` (Aura of Life): the caster and the living allies within N cells when it is cast.
     const reach = fxVal(a, 'buffAllies');
-    const group = reach === undefined ? [tgt] : all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= parseInt(reach, 10));
+    // HOUSE RULE: the hero's companion is always in the aura (Aura of Life reaches it at any distance).
+    const group =
+      reach === undefined
+        ? [tgt]
+        : all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && (chebyshev(o.pos, att.pos) <= parseInt(reach, 10) || (att.id === 'player' && o.id === 'companion')));
     const offs = group.map((o) => applyLive(o, def.passives));
     const off = (): void => offs.forEach((f) => f());
     if (def.concentration) beginConcentration(att, a, def.name, off);
@@ -1493,13 +1513,21 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const buff = fx.find((e) => e.startsWith('buff:'));
     if (buff) return applyBuff(att, a, tgt, buff.slice('buff:'.length));
     if (fx.includes('bless')) {
+      // The SRD gives Bless to up to three creatures within 30 ft: the target and, when the hero casts it, its companion in range.
+      const group = [tgt];
+      const pet = att.id === 'player' ? byId.get('companion') : undefined;
+      if (pet && pet !== tgt && isAlive(pet) && chebyshev(att.pos, pet.pos) <= 6) group.push(pet);
       beginConcentration(att, a, a.name, () => {
-        const m = rollMods.get(tgt.id);
-        if (m) m.bless = false;
+        for (const o of group) {
+          const m = rollMods.get(o.id);
+          if (m) m.bless = false;
+        }
       });
-      const m = rollMods.get(tgt.id) ?? { bless: false, bane: false };
-      m.bless = true;
-      rollMods.set(tgt.id, m);
+      for (const o of group) {
+        const m = rollMods.get(o.id) ?? { bless: false, bane: false };
+        m.bless = true;
+        rollMods.set(o.id, m);
+      }
       return true;
     }
     if (fx.includes('shieldOfFaith')) {
@@ -2713,7 +2741,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const key = `${owner.id}|${aura.id}|${c.id}`;
     if (auraImmune.has(key) || chebyshev(owner.pos, c.pos) > aura.radius) return;
     // A creature that cannot suffer the condition and takes no damage is not affected, so it saves nothing and spends no immunity.
-    if (!aura.damage?.length && aura.applies && immuneTo(c, aura.applies.condition)) return;
+    if (!aura.damage?.length && aura.applies && immuneTo(c, aura.applies.condition, owner)) return;
     log(line);
     feature(owner, `aura_${aura.id}`, aura.name, { targetId: c.id });
     const ok = aura.save ? rollSave(c, aura.save.ability, aura.save.dc, aura.applies?.condition, aura.magical ? { magical: true } : {}) : false;
@@ -2758,12 +2786,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     for (const cond of c.conditions.filter((x) => x.condition === 'disengaged')) removeCondition(c, cond);
     for (const cond of [...c.conditions]) {
       if (!cond.saveEnds || !isAlive(c)) continue;
-      if (rollSave(c, cond.saveEnds.ability, cond.saveEnds.dc, cond.condition)) removeCondition(c, cond);
+      const from = cond.sourceId !== undefined ? byId.get(cond.sourceId) : undefined;
+      if (rollSave(c, cond.saveEnds.ability, cond.saveEnds.dc, cond.condition, from ? { vs: from } : {})) removeCondition(c, cond);
       else if (cond.thenOnFail) {
         // Second failure of a two-stage effect (Petrifying Gaze): the condition becomes the worse one, with no further save.
         const next = cond.thenOnFail.condition;
         removeCondition(c, cond);
-        if (!immuneTo(c, next)) {
+        if (!immuneTo(c, next, cond.sourceId !== undefined ? byId.get(cond.sourceId) : undefined)) {
           c.conditions.push(makeCondition(next, null, cond.sourceId));
           emit({ type: 'conditionAdded', creatureId: c.id, condition: next });
           if (INCAPACITATING.includes(next)) endConcentration(c, 'incapacitated');
@@ -3195,6 +3224,18 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Frightened, and (the closest the engine has to "one thing per turn") Slowed, for a minute.
         addCondition(t, { condition: 'frightened', rounds: 10 }, c);
         addCondition(t, { condition: 'slowed', rounds: 10 }, c);
+      }
+      return;
+    }
+    // HOUSE RULE (Turn the Unholy, Devotion Paladin): undead and fiends within 30 ft make a Wisdom save or are Frightened for a minute.
+    if (fx.includes('turnUnholy') && a.save) {
+      const dc = a.save.dc;
+      const foes = all.filter((o) => isAlive(o) && areHostile(c, o) && chebyshev(c.pos, o.pos) <= 6 && TURNABLE.includes(MONSTERS.find((m) => m.id === o.defId)?.type ?? ''));
+      log(`${c.name} holds up a holy symbol.`);
+      for (const t of foes) {
+        if (immuneTo(t, 'frightened') || rollSave(t, 'wis', dc, 'frightened', { magical: true })) continue;
+        addCondition(t, { condition: 'frightened', rounds: 10 }, c);
+        log(`${t.name} is turned.`);
       }
       return;
     }

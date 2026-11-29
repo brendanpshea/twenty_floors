@@ -2,14 +2,17 @@ import type { CombatBeginOptions, Creature, PlayerCharacter, ResourcePool } from
 import { isArcher } from './archer';
 import { toCreature } from './character';
 import { classFor, hasClassFeature, preparedAt } from './classes';
+import { MONSTERS } from '../data/monsters';
+import { slotReserve } from './partyHeal';
 import { isBigTarget, isHardFight, conjurePoint } from './spellPolicy';
 import { highestSlot, lowestSlot, slotsLeft, spendSlot } from './slots';
 import { getSpell } from './spells';
 import { areHostile, clone, isAlive } from './util';
 
 /**
- * HOUSE RULE "Prepared Hunter" (the `precast` class feature, the Ranger): a hero that sees its prey coming casts its conjure spells and
- * buffs BEFORE the fight, out of combat. The cast spends its slot at once; the spell is PREPARED (a `PrepEntry`, kept in the floor
+ * HOUSE RULE "Prepared Hunter" (the `precast` class feature: the Ranger's Prepared Hunter, the Paladin's Vigil): a hero that sees its
+ * prey coming casts its conjure spells and buffs BEFORE the fight, out of combat. Which spells it may prepare is class data
+ * (`PreparedSpell.prep`). The cast spends its slot at once; the spell is PREPARED (a `PrepEntry`, kept in the floor
  * state) and takes effect as the next fight starts, at no action cost (CombatBeginOptions.precast, played by the engine). A rest, or
  * leaving the floor, drops it with no refund. Only one concentration spell can be prepared at a time.
  *
@@ -23,15 +26,12 @@ export interface PrepEntry {
   slotLevel: number;
 }
 
-/** The spells a hero can prepare, in the order the buttons show them: the conjurations (concentration) first, then the buffs. */
-export const PREP_SPELLS: readonly string[] = ['conjure_elemental', 'conjure_woodland_beings', 'conjure_animals', 'barkskin', 'aid', 'longstrider'];
-
 /** The explore action id prefix of a prepare button (after the cast prefix). */
 export const PREP_PREFIX = 'prep:';
 export const prepId = (spellId: string): string => `${PREP_PREFIX}${spellId}`;
-export const parsePrepId = (id: string): string | null => (id.startsWith(PREP_PREFIX) && PREP_SPELLS.includes(id.slice(PREP_PREFIX.length)) ? id.slice(PREP_PREFIX.length) : null);
+export const parsePrepId = (id: string): string | null => (id.startsWith(PREP_PREFIX) && getSpell(id.slice(PREP_PREFIX.length)) ? id.slice(PREP_PREFIX.length) : null);
 
-/** Whether the hero's class has the Prepared Hunter feature at its level. */
+/** Whether the hero's class has the precast feature (Prepared Hunter, Vigil) at its level. */
 export function canPrepare(pc: PlayerCharacter): boolean {
   const cls = classFor(pc.build);
   return !!cls && hasClassFeature(cls, pc.level, 'precast');
@@ -40,11 +40,15 @@ export function canPrepare(pc: PlayerCharacter): boolean {
 const isConcentration = (spellId: string): boolean => getSpell(spellId)?.concentration === true;
 const nameOf = (spellId: string): string => getSpell(spellId)?.name ?? spellId;
 
-/** Spells of the list the hero has prepared at its level (the class's always-ready spells). */
+/**
+ * The class's `prep` spells the hero has at its level, in the order the buttons show them: concentration spells first, then the rest,
+ * each by spell level (highest first), then in the class's own order.
+ */
 function known(pc: PlayerCharacter): string[] {
   const cls = classFor(pc.build);
-  const have = new Set(cls ? preparedAt(cls, pc.level).map((p) => p.spellId) : []);
-  return PREP_SPELLS.filter((id) => have.has(id));
+  const ids = cls ? preparedAt(cls, pc.level).filter((p) => p.prep).map((p) => p.spellId) : [];
+  const level = (id: string): number => getSpell(id)?.level ?? 0;
+  return ids.sort((a, b) => Number(isConcentration(b)) - Number(isConcentration(a)) || level(b) - level(a));
 }
 
 export interface PrepOption {
@@ -157,6 +161,7 @@ const isBoss = (c: Creature): boolean => c.resources['_boss'] !== undefined;
  */
 export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
   if (!canPrepare(pc)) return [];
+  if (pc.build.classId === 'paladin') return smartPrepPaladin(pc, foes);
   const living = foes.filter((f) => isAlive(f));
   const boss = living.some(isBoss);
   if (!isHardFight([...living]) && !boss) return [];
@@ -183,6 +188,47 @@ export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): strin
   if (hero.ac < 17) cast('barkskin');
   if (slotsLeft(res) >= 2) cast('aid');
   if (slotsLeft(res) >= 3) cast('longstrider');
+  return out;
+}
+
+/** The six creature types Protection from Evil and Good guards against. */
+const PROTECTED_TYPES: readonly string[] = ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'];
+
+/**
+ * The Paladin's choice (hard fights only: a boss, an elite, a leveled monster or three or more enemies): ONE concentration spell,
+ * Protection from Evil and Good when most of the fight's enemies (by XP) are of its six types, else Bless; then Aid with two or more
+ * slots left, and Death Ward before a boss when a 4th-level slot is free. The Smite reserve (`slotReserve`: 1 slot, 2 from level 9)
+ * stays unspent, except against the boss.
+ */
+function smartPrepPaladin(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
+  const living = foes.filter((f) => isAlive(f));
+  const boss = living.some(isBoss);
+  if (!isHardFight([...living]) && !boss) return [];
+  const have = new Set(known(pc));
+  const res: Record<string, ResourcePool> = clone(pc.resources);
+  const reserve = boss ? 0 : slotReserve(pc);
+  const out: string[] = [];
+  const cast = (id: string): boolean => {
+    if (!have.has(id)) return false;
+    const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
+    if (lvl === null || slotsLeft(res) - 1 < reserve) return false;
+    spendSlot(res, lvl);
+    out.push(id);
+    return true;
+  };
+  let xp = 0;
+  let unholy = 0;
+  for (const f of living) {
+    const def = MONSTERS.find((m) => m.id === f.defId);
+    const w = Math.max(1, def?.xp ?? 1);
+    xp += w;
+    if (def && PROTECTED_TYPES.includes(def.type)) unholy += w;
+  }
+  if (unholy * 2 > xp && cast('protection_from_evil_and_good')) {
+    // done: the one concentration spell
+  } else cast('bless');
+  if (slotsLeft(res) >= 2) cast('aid');
+  if (boss && (res['slot4']?.current ?? 0) > 0) cast('death_ward');
   return out;
 }
 

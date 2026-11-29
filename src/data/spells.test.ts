@@ -52,6 +52,7 @@ const EXPECTED_IDS = [
   'bless',
   'guiding_bolt',
   'shield_of_faith',
+  'protection_from_evil_and_good',
   'inflict_wounds',
   'bane',
   'command',

@@ -721,7 +721,7 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
 
 /**
  * Paladin class actions, from the pools and flags the class declares: Lay on Hands (self, and an adjacent ally), the Channel
- * Divinity options (Sacred Weapon, Abjure Foes), Holy Nimbus. Also turns the Aura of Protection flag into its bonus
+ * Divinity options (Sacred Weapon, Turn the Unholy, Abjure Foes), Holy Nimbus. Also turns the Aura of Protection flag into its bonus
  * (Charisma modifier, at least +1). combat.ts plays the effects (`layOnHands`, `sacredWeapon:N`, `abjureFoes:N`, `holyNimbus:N`).
  */
 function addPaladinActions(pc: PlayerCharacter, abilities: AbilityScores, resources: Record<string, ResourcePool>, actions: ActionDef[]): void {
@@ -760,6 +760,20 @@ function addPaladinActions(pc: PlayerCharacter, abilities: AbilityScores, resour
       targeting: { kind: 'self' },
       uses: { resource: 'channelDivinity', amount: 1 },
       effects: [`sacredWeapon:${cha}`],
+    });
+    // HOUSE RULE (Turn the Unholy, the Devotion Paladin): the classic turning, as Frightened for a minute.
+    const turn = casterFor('cha', abilities, pc.level);
+    actions.push({
+      id: 'turn_the_unholy',
+      name: 'Turn the Unholy',
+      description: `Channel Divinity, action: undead and fiends within 30 ft make a Wisdom save (DC ${turn.dc}) or are Frightened for a minute.`,
+      icon: 'surge',
+      cost: 'action',
+      targeting: { kind: 'self' },
+      save: { ability: 'wis', dc: turn.dc, halfOnSave: false },
+      uses: { resource: 'channelDivinity', amount: 1 },
+      effects: ['turnUnholy', 'magic'],
+      menu: 'more',
     });
     if (pc.level >= 9) {
       const caster = casterFor('cha', abilities, pc.level);
