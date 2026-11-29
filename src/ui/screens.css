@@ -1501,6 +1501,10 @@
 }
 .tf-feats .tf-feat.is-taken {
   cursor: not-allowed;
+  opacity: 0.6;
+}
+.tf-feats .tf-feat.is-taken .tf-card-note {
+  color: var(--tf-amber);
 }
 .tf-feat-chips,
 .tf-feat-follow {

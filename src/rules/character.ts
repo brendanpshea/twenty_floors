@@ -150,7 +150,7 @@ export function finalAbilities(build: CharacterBuild, withTomes = true): Ability
     // A feat pick (`feat:<id>`): its +1 goes to the ability stored beside it (cap 20, like an ASI).
     const featId = featIdOf(build.choices[k]);
     if (featId !== undefined) {
-      const ability = featBonusAbility({ key: k, level: Number(k.slice(3)), id: featId, ...(ABILITIES.includes(build.choices[`${k}_ability`] as Ability) ? { ability: build.choices[`${k}_ability`] as Ability } : {}) });
+      const ability = featBonusAbility({ key: k, level: Number(k.slice(3)), id: featId, ...(ABILITIES.includes(build.choices[`${k}_ability`] as Ability) ? { ability: build.choices[`${k}_ability`] as Ability } : {}) }, build);
       if (ability) out[ability] = Math.max(out[ability], Math.min(20, out[ability] + 1));
       continue;
     }
@@ -277,8 +277,14 @@ function hpPerLevel(build: CharacterBuild): number {
   return Math.max(1, cls.hitDie + abilityMod(finalAbilities(build).con) + sp.hpPerLevel + (hasFeat(build, 'enduring') ? 2 : 0));
 }
 
+/** Resource pools the feats add (Guarded Mind: one use per short or long rest). */
+export function featPools(build: CharacterBuild): Record<string, ResourcePool> {
+  return hasFeat(build, 'guarded_mind') ? { guardedMind: { name: 'Guarded Mind', current: 1, max: 1, refresh: 'shortRest' } } : {};
+}
+
 function characterResources(build: CharacterBuild, level: number): Record<string, ResourcePool> {
   return {
+    ...featPools(build),
     ...clone(classResources(classOf(build), level)),
     ...speciesResources(speciesOf(build), level),
     ...spellPools(build),
@@ -433,6 +439,10 @@ function weaponAction(
     passives?: PassiveEffect[];
     /** The attack is the weapon's Bonus Action attack (Scimitar of Speed): it takes the full ability modifier. */
     bonusAttack?: boolean;
+    /** Long Reach (feat): the weapon is one of the reach weapons; an attack with it opens the Bonus Action butt strike and the reach reaction. */
+    reachMain?: boolean;
+    /** Heavy Hitter (feat): a Heavy weapon's attacks carry the 'heavyWeapon' tag. */
+    heavyHitter?: boolean;
     /** Extra damage on ranged attacks with a Longbow or Shortbow (Bracers of Archery). */
     bowDamage?: number;
   },
@@ -483,7 +493,9 @@ function weaponAction(
   const loadingFx = w.properties.includes('loading') ? ['loading'] : [];
   // Tactical Master (HOUSE RULE: the replacement is chosen by the engine, see combat.ts): the weapon's own property travels with the action.
   const tmFx = opts.tactical && opts.mastered && w.mastery ? [`tmOwn:${w.mastery}:${Math.max(0, mod)}`] : [];
-  const fx = [...(gwf ? ['greatWeaponFighting'] : []), ...masteryFx, ...tmFx, ...passiveFx, ...heavyFx, ...loadingFx, ...(opts.lightPair ? ['lightAttack'] : [])];
+  // Heavy Hitter reads the 'heavyWeapon' tag; Long Reach the 'reachMain' tag (the attack action of a reach weapon).
+  const featFx = [...(opts.heavyHitter && w.properties.includes('heavy') ? ['heavyWeapon'] : []), ...(opts.reachMain ? ['reachMain'] : [])];
+  const fx = [...(gwf ? ['greatWeaponFighting'] : []), ...masteryFx, ...tmFx, ...passiveFx, ...heavyFx, ...loadingFx, ...featFx, ...(opts.lightPair ? ['lightAttack'] : [])];
   if (opts.bonusAttack) {
     // Scimitar of Speed: its own attack as a Bonus Action, no prior attack needed, with the full modifier (the SRD wording has no Light-property limit).
     return {
@@ -523,6 +535,9 @@ function weaponAction(
   }
   return { ...common, icon: 'melee', targeting: { kind: 'creature', melee: true, range: w.properties.includes('reach') ? 2 : 1 } };
 }
+
+/** Weapons Long Reach works with (by base item id). */
+export const LONG_REACH_KINDS = ['spear', 'glaive', 'halberd', 'pike', 'quarterstaff'];
 
 const isLight = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && i.weapon.properties.includes('light');
 const oneHandedMelee = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && !i.weapon.properties.includes('twoHanded');
@@ -565,7 +580,35 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
     // Dueling (SRD): a melee weapon in one hand and no other weapon (a shield is fine; a second weapon, or a two-handed grip, is not).
     const offItem = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
     const dueling = styles.includes('dueling') && w.melee && !twoHands && !offItem?.weapon && partner === undefined;
-    out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main) }));
+    const reachMain = hasFeat(pc.build, 'long_reach') && w.melee && LONG_REACH_KINDS.includes(main.baseId ?? main.id);
+    out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main), reachMain, heavyHitter: hasFeat(pc.build, 'heavy_hitter') }));
+    // Heavy Hitter: after a critical hit or a kill with a melee weapon, one more attack as a Bonus Action (usable only then).
+    if (hasFeat(pc.build, 'heavy_hitter') && w.melee) {
+      const follow = weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, mastered: mastered(main), bonusAttack: true, passives: weaponPassives(pc, main), heavyHitter: true });
+      out.push({
+        ...follow,
+        id: `heavy_${main.id}`,
+        name: `Follow-up: ${main.name}`,
+        description: `Bonus action, after a critical hit or a kill with a melee weapon. ${fmtMod(follow.attack?.bonus ?? 0)} to hit, ${follow.damage?.[0]?.dice ?? ''} ${w.damage.type}.`,
+        effects: [...(follow.effects ?? []).filter((e) => e !== 'bonusAttack'), 'bonusAttack', 'heavyFollow'],
+      });
+    }
+    // Long Reach: a butt strike as a Bonus Action after attacking with the reach weapon.
+    if (reachMain) {
+      const first = out[0] as ActionDef;
+      const butt = abilityMod(abilities.str) + (main.magicBonus ?? 0);
+      out.push({
+        id: `butt_${main.id}`,
+        name: 'Butt Strike',
+        description: `Bonus action, after attacking with ${main.name}. ${fmtMod(first.attack?.bonus ?? 0)} to hit, 1d4${butt === 0 ? '' : fmtMod(butt)} bludgeoning.`,
+        icon: 'melee',
+        cost: 'bonus',
+        attack: { bonus: first.attack?.bonus ?? 0 },
+        damage: [{ dice: `1d4${butt === 0 ? '' : fmtMod(butt)}`, type: 'bludgeoning' }],
+        effects: ['weaponAttack', 'bonusAttack', 'buttStrike'],
+        targeting: { kind: 'creature', melee: true, range: 1 },
+      });
+    }
   }
   if (hasWeapon(rangedItem)) out.push(weaponAction(rangedItem, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(rangedItem), passives: weaponPassives(pc, rangedItem), bowDamage }));
   if (hasWeapon(main) && partner) {
@@ -832,6 +875,10 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build)]) resources['_' + f] = flagPool(f);
   // Ironclad: in heavy armor, weapon damage taken drops by the proficiency bonus (the flag's value).
   if (hasFeat(pc.build, 'ironclad') && (pc.equipped.armor ? getItem(pc.equipped.armor)?.armor?.category : undefined) === 'heavy') resources['_ironclad'] = { name: 'Ironclad', current: pb, max: 0, refresh: 'longRest' };
+  // Bulwark: the shove after a melee hit needs a shield on the arm (the Dexterity save half works without one).
+  if (hasFeat(pc.build, 'bulwark') && (pc.equipped.offHand ? getItem(pc.equipped.offHand)?.kind : undefined) === 'shield') resources['_bulwark'] = flagPool('bulwark');
+  // Guarded Mind: a hero whose pool was never stored (a build set up outside the level-up) still gets its use.
+  for (const [key, pool] of Object.entries(featPools(pc.build))) if (!resources[key]) resources[key] = { ...pool };
   if (pc.build.choices['epicBoon'] === 'combatProwess') resources['_combatProwess'] = flagPool('combatProwess');
   // Extra Attack: attacks per Attack action, and how many of each thrown weapon are carried (one throw per weapon per attack).
   const attacks = cls.attacksAt?.(pc.level) ?? 1;
@@ -1321,6 +1368,7 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   }
   // Magic Initiate taken as a feat: its level 1 spell comes with a use per long rest.
   for (const [key, pool] of Object.entries(spellPools(next.build))) if (!next.resources[key]) next.resources[key] = { ...pool };
+  for (const [key, pool] of Object.entries(featPools(next.build))) if (!next.resources[key]) next.resources[key] = { ...pool };
   for (const [key, pool] of Object.entries(speciesResources(speciesOf(next.build), next.level))) {
     const old = next.resources[key];
     next.resources[key] = old

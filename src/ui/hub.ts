@@ -216,7 +216,7 @@ export function buildHub(
       hd.append(h('span', 'tf-card-title', o.name), tick);
       const chips = h('div', 'tf-feat-chips');
       if (o.suggested) chips.append(h('span', 'tf-tag tf-feat-sug', 'Suggested'));
-      if (o.abilityOptions && !o.abilityLabel) chips.append(h('span', 'tf-chip tf-feat-plus', `+1 ${o.abilityOptions.map(abShort).join(' or ')}`));
+      if (o.abilityOptions && !o.abilityLabel) chips.append(h('span', 'tf-chip tf-feat-plus', `+1 ${o.abilityOptions.map(abShort).join(' / ')}`));
       const dsc = h('p', 'tf-card-desc');
       dsc.append(termify(o.summary));
       c.append(hd, dsc);

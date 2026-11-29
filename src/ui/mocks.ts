@@ -1,5 +1,6 @@
 /** Mock data for the UI preview page (dev/ui-preview.html). Not used by the game. */
 import type {
+  FeatOffer,
   HubItemNote,
   ItemComparison,
   CompanionInfo,
@@ -8,6 +9,7 @@ import type {
   HudModel,
   ItemDef,
 } from '../core/types';
+import { GENERAL_FEATS } from '../data/feats';
 
 // ---------------------------------------------------------------------------
 // HUD
@@ -496,6 +498,21 @@ function masteryOptions(): { id: string; name: string; description: string }[] {
   });
 }
 
+/** The feats offered at a level 4 level-up (the shield Fighter: Bulwark and Warden suggested, Ironclad and Steady Focus failing a prerequisite). */
+function levelFourFeats(): FeatOffer[] {
+  const blocked: Record<string, string> = { steady_focus: 'Needs a spellcasting ability.' };
+  const suggested = ['bulwark', 'warden'];
+  return GENERAL_FEATS.filter((f) => f.implemented).map((f) => {
+    const offer: FeatOffer = { id: f.id, name: f.name, summary: f.summary };
+    if (f.chooseSave) Object.assign(offer, { abilityOptions: ['dex', 'int', 'wis', 'cha'], abilityKey: 'asi_ability', abilityLabel: 'Save proficiency' });
+    else if (f.abilityOptions && !blocked[f.id]) Object.assign(offer, { abilityOptions: [...f.abilityOptions], abilityKey: 'asi_ability' });
+    if (suggested.includes(f.id)) offer.suggested = true;
+    const why = blocked[f.id];
+    if (why) offer.disabled = why;
+    return offer;
+  });
+}
+
 export function levelUpFor(level: number): NonNullable<HubModel['levelUp']> {
   if (level === 7) {
     return {
@@ -558,12 +575,7 @@ export function levelUpFor(level: number): NonNullable<HubModel['levelUp']> {
         key: 'asi',
         name: 'Ability scores or a feat',
         options: asiOptions(),
-        feats: [
-          { id: 'deadeye', name: 'Deadeye', summary: 'Ranged weapon attacks ignore cover, long range and nearby foes.', abilityOptions: ['dex'], abilityKey: 'asi_ability', suggested: true },
-          { id: 'twin_blades', name: 'Twin Blades', summary: '+1 AC with a weapon in each hand. The off-hand weapon needn\u2019t be Light.', abilityOptions: ['str', 'dex'], abilityKey: 'asi_ability' },
-          { id: 'ironclad', name: 'Ironclad', summary: 'In heavy armor, weapon damage you take drops by your proficiency bonus.', abilityOptions: ['str', 'con'], abilityKey: 'asi_ability', disabled: 'Needs heavy armor training.' },
-          { id: 'enduring', name: 'Enduring', summary: '+2 hit points per level, now and on each new level.' },
-        ],
+        feats: levelFourFeats(),
       },
       { key: 'mastery_new', name: 'New weapon mastery', options: masteryOptions() },
     ],

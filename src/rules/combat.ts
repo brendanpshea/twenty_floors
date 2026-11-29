@@ -382,6 +382,18 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Ranger: Colossus Slayer and Superior Hunter's Prey (turn key of the last use), Multiattack Defense (attacker>target -> turn key of the hit), Nature's Veil (turn ends left, flags it added). */
   const colossusUsed = new Map<string, string>();
   const preyUsed = new Map<string, string>();
+  /**
+   * Feats (stage 2). Heavy Hitter: turn key of the last damage bonus, and the creatures whose follow-up attack is open this turn.
+   * Long Reach: creatures that attacked with their reach weapon this turn (the butt strike is open). Bulwark: turn key of the last
+   * shove. Warden: creatures held at speed 0 until their turn ends. Guarded Mind: creatures hit by a hero with it have disadvantage on
+   * their next concentration save (turn ends left of the hero).
+   */
+  const heavyUsed = new Map<string, string>();
+  const heavyBonus = new Set<string>();
+  const reachMain = new Set<string>();
+  const bulwarkUsed = new Map<string, string>();
+  const held = new Set<string>();
+  const guardedHit = new Map<string, { byId: string; turnEnds: number }>();
   const multiDef = new Map<string, string>();
   const veil = new Map<string, { turnEnds: number; added: string[] }>();
   /** HOUSE RULE: the attack made straight after a Blink Dog teleport counts as made from hiding (advantage). */
@@ -423,7 +435,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Monster auras: "ownerId|auraId|targetId" for each creature that passed the save and is immune for the rest of the fight. */
   const auraImmune = new Set<string>();
   let lastAttackMode: RollMode = 'normal';
-  const speedOf = (c: Creature): number => Math.max(0, effectiveSpeed(c) - (slowed.get(c.id)?.cells ?? 0));
+  let lastAttackOutcome: AttackOutcome = 'miss';
+  const speedOf = (c: Creature): number => (held.has(c.id) ? 0 : Math.max(0, effectiveSpeed(c) - (slowed.get(c.id)?.cells ?? 0)));
   let events: GameEvent[] = [];
 
   /** Intimidation (CombatOptions.intimidationDc): the leader is the highest-XP non-boss monster that starts the fight. */
@@ -501,6 +514,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (half && hasFlag(c, 'evasion') && !isIncapacitated(c)) {
         feature(c, 'evasion', 'Evasion', { amount: saved ? amount : amount - Math.floor(amount / 2) });
         return saved ? 0 : Math.floor(amount / 2);
+      }
+      // Bulwark (feat): a successful Dexterity save against half damage takes none (trap saves are Dexterity).
+      if (saved && half && hasFlag(c, 'bulwarkSave') && !isIncapacitated(c)) {
+        feature(c, 'bulwarkSave', 'Bulwark', { amount: Math.floor(amount / 2) });
+        return 0;
       }
       return saved ? (half ? Math.floor(amount / 2) : 0) : amount;
     },
@@ -730,7 +748,6 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${att.name} strikes from the shadows!`);
       revealOpener(att);
     }
-    if (att.id === 'player') revealHero(att);
     guided.delete(tgt.id);
     sapped.delete(att.id);
     if ((outcome === 'miss' || outcome === 'fumble') && canInspire(att)) {
@@ -773,6 +790,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       castShield(tgt);
       outcome = classify(r.d20, bonus, tgt.ac + s.cover, s.critMin);
     }
+    // Vanish: an attack gives the hero away. Ghost (feat): a miss from hiding does not.
+    if (att.id === 'player' && !(hasFlag(att, 'ghost') && (outcome === 'miss' || outcome === 'fumble'))) revealHero(att);
+    lastAttackOutcome = outcome;
     emit({
       type: 'attackRoll',
       attackerId: att.id,
@@ -840,7 +860,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    * then the Fighter's Indomitable (reroll with a bonus equal to the level, only against an effect that would take
    * the turn away or deal heavy damage).
    */
-  function rollSave(c: Creature, ability: Ability, dc: number, applies?: Condition, opts: { magical?: boolean; heavy?: number; origin?: GridPos; forceDis?: boolean; vs?: Creature } = {}): boolean {
+  function rollSave(c: Creature, ability: Ability, dc: number, applies?: Condition, opts: { magical?: boolean; heavy?: number; origin?: GridPos; forceDis?: boolean; forceAdv?: boolean; vs?: Creature } = {}): boolean {
     // SRD cover: +2 / +5 to Dexterity saves against an effect with a point of origin on the other side of the cover.
     const cover = ability === 'dex' && opts.origin ? coverBonusFor(nav, all, opts.origin, c.pos) : 0;
     const bonus = saveBonus(c, ability) + cover + (autoFailsSave(c, ability) ? 0 : rollMod(c));
@@ -864,6 +884,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       unbalanced.delete(c.id);
       feature(actor as Creature, 'unbalancingStrike', 'Unbalanced', { targetId: c.id });
     }
+    if (opts.forceAdv) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     if (opts.forceDis || unbalancedNow) mode = mode === 'advantage' ? 'normal' : 'disadvantage';
     const r = rollD20(mode, c);
     let total = r.d20 + bonus;
@@ -887,6 +908,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       lr.current -= 1;
       feature(c, 'legendaryResistance', `Legendary Resistance (${lr.current} left)`, { amount: lr.current });
       log(`${c.name} uses Legendary Resistance to succeed (${lr.current} left).`);
+      return true;
+    }
+    // Guarded Mind (feat): once per rest, a failed Intelligence, Wisdom or Charisma save succeeds instead. Kept for a save that would
+    // put a condition on the hero or deal 15 or more damage.
+    const gm = c.resources['guardedMind'];
+    if (gm && gm.current > 0 && (ability === 'int' || ability === 'wis' || ability === 'cha') && (applies !== undefined || (opts.heavy ?? 0) >= 15)) {
+      gm.current -= 1;
+      feature(c, 'guardedMind', 'Guarded Mind', {});
+      log(`${c.name}'s Guarded Mind turns the failed save into a success.`);
       return true;
     }
     const ind = c.resources['indomitable'];
@@ -1019,8 +1049,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (amount > 0) {
       wakeSleeper(target);
       // Concentration: a Constitution save, DC 10 or half the damage taken, whichever is higher.
-      if (conc.has(target.id) && !markHolds(target) && !rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)))) {
-        endConcentration(target, 'failed the save');
+      if (conc.has(target.id) && !markHolds(target)) {
+        // Steady Focus: advantage on the save. Guarded Mind: a creature the hero hit has disadvantage on its next one.
+        const gh = guardedHit.get(target.id);
+        if (gh) guardedHit.delete(target.id);
+        const kept = rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)), undefined, { ...(hasFlag(target, 'steadyFocus') ? { forceAdv: true } : {}), ...(gh ? { forceDis: true } : {}) });
+        if (!kept) endConcentration(target, 'failed the save');
       }
     }
   }
@@ -2075,6 +2109,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       feature(t, 'evasion', 'Evasion', { amount: ok ? amount : amount - Math.floor(amount / 2) });
       return ok ? 0 : Math.floor(amount / 2);
     }
+    // Bulwark (feat): a successful Dexterity save against half damage takes none.
+    if (ok && half && a.save?.ability === 'dex' && hasFlag(t, 'bulwarkSave') && !isIncapacitated(t)) {
+      feature(t, 'bulwarkSave', 'Bulwark', { amount: Math.floor(amount / 2) });
+      return 0;
+    }
     return ok ? (half ? Math.floor(amount / 2) : 0) : amount;
   }
 
@@ -2113,7 +2152,61 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return { fx: [...stripped, ...ownTokens] };
   }
 
+  /** Every attack goes through here: the attack itself, then a Warden next to the attacker may answer an attack on one of its allies. */
   function resolveOn(att: Creature, a: ActionDef, tgt: Creature, reaction = false, name: string = a.name): void {
+    resolveOnInner(att, a, tgt, reaction, name);
+    if (a.attack && !reaction && isAlive(att) && areHostile(att, tgt)) wardenCover(att, tgt);
+  }
+
+  /** Warden (feat): when a creature within reach attacks an ally of the Warden (not the Warden), the Warden's Reaction is a melee attack on it. */
+  function wardenCover(att: Creature, tgt: Creature): void {
+    for (const w of all) {
+      if (w === att || w === tgt || !hasFlag(w, 'warden') || !isAlive(w) || isIncapacitated(w) || noReaction(w)) continue;
+      if (!areHostile(att, w) || isFriendlySide(w) !== isFriendlySide(tgt)) continue;
+      const oa = opportunityAction(w);
+      if (!oa || oa.targeting.kind !== 'creature' || chebyshev(w.pos, att.pos) > oa.targeting.range) continue;
+      reactionUsed.add(w.id);
+      const label = `Warden (${oa.name})`;
+      emit({ type: 'actionUsed', creatureId: w.id, actionId: oa.id, name: label, targetId: att.id });
+      resolveOn(w, oa, att, true, label);
+      return;
+    }
+  }
+
+  /**
+   * Bulwark (feat), once per turn after a melee weapon hit on the hero's own turn: the target (no more than one size larger) makes a
+   * Strength save against 8 + Strength modifier + proficiency, or is knocked Prone, or pushed 5 ft. HOUSE RULE (automatic choice):
+   * Prone by default; a push when it sends the target into a hazard or a trap, when the target is Prone already, or when the hero's
+   * next attacks are ranged (a Prone target far away is harder to hit, and an adjacent one spoils the shot).
+   */
+  function bulwarkShove(att: Creature, tgt: Creature): void {
+    if ((SIZE_RANK[tgt.size] ?? 2) > (SIZE_RANK[att.size] ?? 2) + 1) return;
+    bulwarkUsed.set(att.id, turnKey());
+    const dx = Math.sign(tgt.pos.x - att.pos.x);
+    const dy = Math.sign(tgt.pos.y - att.pos.y);
+    const plan = planPush(nav, (p) => occupiedBy(p, tgt.id) !== undefined, tgt.pos, dx, dy, 1);
+    const near = all.filter((o) => o !== tgt && isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, tgt.pos) <= 1).length;
+    const value = pushValue(plan, depth, tgt.hp, near, (ty) => typeFactor(tgt, ty), {});
+    const trap = plan.path.some((c) => liveTrapAt(options.traps, c) !== undefined);
+    const best = (ranged: boolean): number =>
+      att.actions.filter((x) => x.attack && x.cost === 'action' && x.targeting.kind === 'creature' && x.targeting.melee !== ranged && x.id.startsWith('atk_')).reduce((m, x) => Math.max(m, (x.damage ?? []).reduce((t, p) => t + averageDice(p.dice), 0)), 0);
+    const rangedNext = atk.open && atk.left > 0 && best(true) > best(false);
+    const push = value > 4 || trap || hasCondition(tgt, 'prone') || rangedNext;
+    feature(att, 'bulwark', push ? 'Bulwark: Push' : 'Bulwark: Prone', { targetId: tgt.id });
+    const dc = 8 + abilityMod(att.abilities.str) + att.proficiencyBonus;
+    if (rollSave(tgt, 'str', dc)) {
+      log(`${tgt.name} holds its ground against ${att.name}'s shield.`);
+      return;
+    }
+    if (push) {
+      if (!forcedMove(tgt, att, dx, dy, 1)) log(`${tgt.name} does not budge.`);
+    } else {
+      addCondition(tgt, { condition: 'prone' }, att);
+      log(`${att.name} bowls ${tgt.name} over with the shield.`);
+    }
+  }
+
+  function resolveOnInner(att: Creature, a: ActionDef, tgt: Creature, reaction = false, name: string = a.name): void {
     const fx = a.effects ?? [];
     if (fx.includes('shove')) return resolveShove(att, a, tgt);
     if (fx.includes('scorchingRays')) return castScorchingRays(att, a, tgt);
@@ -2166,6 +2259,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       if (hasFlag(tgt, 'multiattackDefense')) multiDef.set(`${att.id}>${tgt.id}`, turnKey());
       const parts = rollParts(a, crit, att, orb);
+      // Heavy Hitter (feat): once per turn, a hit with a Heavy weapon adds the proficiency bonus.
+      if (hasFlag(att, 'heavyHitter') && fx.includes('heavyWeapon') && heavyUsed.get(att.id) !== turnKey()) {
+        heavyUsed.set(att.id, turnKey());
+        if (parts[0]) parts[0].amount += att.proficiencyBonus;
+        else parts.push({ type: 'bludgeoning', amount: att.proficiencyBonus });
+        feature(att, 'heavyHitter', 'Heavy Hitter', { targetId: tgt.id, amount: att.proficiencyBonus });
+      }
       // Item passives: dice against some creature types (slaying weapons) and extra dice on a critical hit.
       const targetType = MONSTERS.find((m) => m.id === tgt.defId)?.type;
       for (const e of fx) {
@@ -2205,12 +2305,21 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, '1d8', { crit }).total });
         feature(att, 'colossusSlayer', 'Colossus Slayer', { targetId: tgt.id });
       }
+      // Guarded Mind: a creature hit with a weapon has disadvantage on its next concentration save (the one this hit may cause too),
+      // until the end of the hero's next turn.
+      if (hasFlag(att, 'guardedMind') && isWeaponAttack(a)) guardedHit.set(tgt.id, { byId: att.id, turnEnds: att.id === turn.creatureId ? 2 : 1 });
       // Shield of Missile Attraction: half damage from ranged weapon attacks.
       const deflect = hasFlag(tgt, 'rangedResist') && isRangedAttack(a) && !isMagical(a);
       for (const part of parts) {
         if (deflect) part.amount = Math.floor(part.amount / 2);
         dealDamage(tgt, dodge ? Math.floor(part.amount / 2) : part.amount, part.type, att.id, crit);
         dealt += part.amount;
+      }
+      const meleeWeapon = isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee;
+      // Heavy Hitter: a critical hit or a kill with a melee weapon opens one more melee attack as a Bonus Action this turn.
+      if (hasFlag(att, 'heavyHitter') && meleeWeapon && !reaction && att.id === turn.creatureId && !fx.includes('heavyFollow') && (crit || !isAlive(tgt)) && !heavyBonus.has(att.id)) {
+        heavyBonus.add(att.id);
+        feature(att, 'heavyFollowReady', 'Heavy Hitter: bonus attack', { targetId: tgt.id });
       }
       // Superior Hunter's Prey (Hunter 11): once per turn the mark's extra damage also hits another creature within 30 ft of the first.
       if (marked && hasFlag(att, 'superiorPrey') && preyUsed.get(att.id) !== turnKey()) {
@@ -2285,6 +2394,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (!rollSave(tgt, 'con', dc, 'prone')) addCondition(tgt, { condition: 'prone' }, att);
       }
       if (isAlive(tgt) && mfx.includes('mastery:push')) pushTarget(att, tgt);
+      if (isAlive(tgt) && hasFlag(att, 'bulwark') && meleeWeapon && !reaction && att.id === turn.creatureId && bulwarkUsed.get(att.id) !== turnKey()) bulwarkShove(att, tgt);
       // Weapon Mastery: Slow (and Ray of Frost) reduce the target's speed by 10 ft until the start of the attacker's next turn.
       if (dealt > 0 && isAlive(tgt) && (mfx.includes('mastery:slow') || fx.includes('rayOfFrostSlow'))) {
         slowed.set(tgt.id, { by: att.id, cells: Math.max(slowed.get(tgt.id)?.cells ?? 0, SLOW_CELLS) });
@@ -2477,6 +2587,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (turn.actionUsed) return { ok: false, reason: 'Step before the extra action' };
     }
     if (a.multiattack && a.multiattack.every((sid) => !findAction(c, sid))) return { ok: false, reason: 'Nothing to attack with' };
+    if (a.effects?.includes('heavyFollow') && !heavyBonus.has(c.id)) return { ok: false, reason: 'Needs a critical hit or a kill first' };
+    if (a.effects?.includes('buttStrike') && !reachMain.has(c.id)) return { ok: false, reason: 'Attack with your reach weapon first' };
     if (a.effects?.includes('offhand')) {
       if (!lightMain.has(c.id)) return { ok: false, reason: 'Attack with your main hand first' };
       if (offhandDone.has(c.id)) return { ok: false, reason: 'Off-hand attack already made this turn' };
@@ -2535,8 +2647,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const tracking = foes.filter((e) => !lost.has(e.id));
     if (tracking.length === 0) return;
     const a = rng.die(20);
-    const b = hs.mode === 'normal' ? a : rng.die(20);
-    const d = hs.mode === 'advantage' ? Math.max(a, b) : hs.mode === 'disadvantage' ? Math.min(a, b) : a;
+    // Ghost (feat): advantage on the hide check (cancels a disadvantage).
+    const mode: RollMode = hasFlag(hero, 'ghost') ? (hs.mode === 'disadvantage' ? 'normal' : 'advantage') : hs.mode;
+    const b = mode === 'normal' ? a : rng.die(20);
+    const d = mode === 'advantage' ? Math.max(a, b) : mode === 'disadvantage' ? Math.min(a, b) : a;
     const roll = d + hs.bonus;
     const from = heroMark ?? hero.pos;
     for (const e of tracking) {
@@ -2635,6 +2749,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     fleetAttacked.delete(c.id);
     lightMain.delete(c.id);
     offhandDone.delete(c.id);
+    reachMain.delete(c.id);
+    heavyBonus.delete(c.id);
+    held.delete(c.id);
     atk.open = false;
     atk.left = 0;
     atk.loadingUsed = false;
@@ -2788,6 +2905,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     for (const [targetId, mark] of [...unbalanced]) {
       if (mark.byId === c.id && --mark.turnEnds <= 0) unbalanced.delete(targetId);
+    }
+    for (const [targetId, mark] of [...guardedHit]) {
+      if (mark.byId === c.id && --mark.turnEnds <= 0) guardedHit.delete(targetId);
     }
     const cp = c.resources['_concentration'];
     if (cp && conc.has(c.id)) {
@@ -3019,11 +3139,34 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let best: ActionDef | undefined;
     let bestAvg = -1;
     for (const a of h.actions) {
-      if (!a.attack || a.targeting.kind !== 'creature' || !a.targeting.melee || a.cost === 'reaction' || isSpellAction(a) || a.effects?.includes('offhand')) continue;
+      if (!a.attack || a.targeting.kind !== 'creature' || !a.targeting.melee || a.cost === 'reaction' || isSpellAction(a) || a.effects?.includes('offhand') || a.effects?.includes('buttStrike') || a.effects?.includes('heavyFollow')) continue;
       const avg = (a.damage ?? []).reduce((s, p) => s + averageDice(p.dice), 0);
       if (avg > bestAvg) {
         best = a;
         bestAvg = avg;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Steady Focus (feat): an opportunity attack may be one of the hero's attack cantrips instead of the weapon attack. HOUSE RULE
+   * (automatic): whichever has the higher expected damage (hit chance times average damage) against this target.
+   */
+  function opportunityChoice(h: Creature, oa: ActionDef, target: Creature): ActionDef {
+    if (!hasFlag(h, 'steadyFocus')) return oa;
+    const worth = (a: ActionDef): number => (chanceOf(a, h, target) ?? 0) * (a.damage ?? []).reduce((t, p) => t + averageDice(p.dice), 0);
+    const d = chebyshev(h.pos, target.pos);
+    let best = oa;
+    let bestWorth = worth(oa);
+    for (const a of h.actions) {
+      if (!a.attack || !isSpellAction(a) || a.slot || a.uses || a.multiattack || a.targeting.kind !== 'creature' || !a.damage?.length || a.cost !== 'action') continue;
+      if (a.targeting.friendly || d > (a.targeting.melee ? a.targeting.range : (a.targeting.longRange ?? a.targeting.range))) continue;
+      if (d > 1 && !nav.hasLineOfSight(h.pos, target.pos)) continue;
+      const w = worth(a);
+      if (w > bestWorth) {
+        best = a;
+        bestWorth = w;
       }
     }
     return best;
@@ -3041,10 +3184,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const stepCost = stepFor(c, c.pos, next);
       const noProvoke = free >= stepCost;
       if (noProvoke) shift.set(c.id, free - stepCost);
-      if (!hasCondition(c, 'disengaged') && !noProvoke) {
+      let stopped = false;
+      {
         for (const h of all) {
           if (!isAlive(c)) break;
           if (!isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id) || fleetAttacked.get(c.id)?.has(h.id)) continue;
+          // A free step provokes nothing; Disengage stops opportunity attacks, except those of a Warden (feat).
+          if (noProvoke || (hasCondition(c, 'disengaged') && !hasFlag(h, 'warden'))) continue;
           if (c.id === 'player' && lost.has(h.id)) continue;
           const oa = opportunityAction(h);
           if (!oa || oa.targeting.kind !== 'creature') continue;
@@ -3052,17 +3198,45 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           if (chebyshev(c.pos, h.pos) > reach || chebyshev(next, h.pos) <= reach) continue;
           flush();
           reactionUsed.add(h.id);
-          const label = `Opportunity Attack (${oa.name})`;
-          emit({ type: 'actionUsed', creatureId: h.id, actionId: oa.id, name: label, targetId: c.id });
-          resolveOn(h, oa, c, true, label);
+          const act = opportunityChoice(h, oa, c);
+          const label = `Opportunity Attack (${act.name})`;
+          emit({ type: 'actionUsed', creatureId: h.id, actionId: act.id, name: label, targetId: c.id });
+          resolveOn(h, act, c, true, label);
+          // Warden: an opportunity attack that hits holds the creature where it stands, at speed 0 for the rest of its turn.
+          if (hasFlag(h, 'warden') && (lastAttackOutcome === 'hit' || lastAttackOutcome === 'crit') && isAlive(c)) {
+            held.add(c.id);
+            if (c.id === turn.creatureId) turn.movementLeft = 0;
+            feature(h, 'wardenHold', 'Held in place', { targetId: c.id });
+            log(`${c.name} is stopped in its tracks.`);
+            stopped = true;
+            break;
+          }
         }
       }
-      if (!isAlive(c)) break;
+      if (stopped || !isAlive(c)) break;
+      // Long Reach (feat): a creature that ENTERS the reach of a hero with the feat (and a reach weapon in hand) draws a Reaction attack.
+      const entering: { h: Creature; oa: ActionDef }[] = [];
+      for (const h of all) {
+        if (!hasFlag(h, 'longReach') || !isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
+        const oa = opportunityAction(h);
+        if (!oa || oa.targeting.kind !== 'creature' || !oa.effects?.includes('reachMain')) continue;
+        if (chebyshev(c.pos, h.pos) > oa.targeting.range && chebyshev(next, h.pos) <= oa.targeting.range) entering.push({ h, oa });
+      }
       const sc = stepFor(c, c.pos, next);
       const from = c.pos;
       c.pos = { x: next.x, y: next.y };
       turn.movementLeft -= sc;
       segment.push({ x: next.x, y: next.y });
+      for (const { h, oa } of entering) {
+        if (!isAlive(c)) break;
+        if (!isAlive(h) || noReaction(h) || isIncapacitated(h)) continue;
+        flush();
+        reactionUsed.add(h.id);
+        const label = `Reach Attack (${oa.name})`;
+        emit({ type: 'actionUsed', creatureId: h.id, actionId: oa.id, name: label, targetId: c.id });
+        resolveOn(h, oa, c, true, label);
+      }
+      if (!isAlive(c)) break;
       if (emanations.size > 0) {
         flush();
         emanationsOnStep(c, from, next);
@@ -3166,6 +3340,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     const fx = a.effects ?? [];
     if (fx.includes('lightAttack')) lightMain.add(c.id);
+    if (fx.includes('reachMain')) reachMain.add(c.id);
+    if (fx.includes('heavyFollow')) heavyBonus.delete(c.id);
     if (fx.includes('offhand')) offhandDone.add(c.id);
     if (fx.includes('dash')) turn.movementLeft += speedOf(c);
     // Orc Adrenaline Rush: the Dash also grants temporary hit points (they do not stack with existing ones).

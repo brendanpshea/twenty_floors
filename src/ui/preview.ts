@@ -396,6 +396,23 @@ const SCREENS: Record<string, Runner> = {
     const state = { current: m };
     void ui.showHub(structuredClone(m), hubHandler(state)).then(() => say('hub -> descended'));
   },
+  // Level 4 level-up with the Feats tab open and Warden picked with its +1 on Dexterity (the shield Fighter's second suggestion).
+  'hub-levelup-feats': () => {
+    ui.hideHud();
+    const m = makeHubModel();
+    m.levelUp = levelUpFor(4);
+    const state = { current: m };
+    void ui.showHub(structuredClone(m), hubHandler(state)).then(() => say('hub -> descended'));
+    const wait = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+    void (async () => {
+      for (const sel of ['[data-key="lu-tab-asi-feat"]', '[data-key="lu-asi-feat-warden"]', '[data-key="lu-asi_ability-dex"]']) {
+        await wait(350);
+        document.querySelector<HTMLElement>(sel)?.click();
+      }
+      await wait(150);
+      document.querySelector('[data-key="lu-asi-feat-warden"]')?.scrollIntoView({ block: 'center' });
+    })();
+  },
   'hud-explore-actions': () => {
     hud = exploreHud();
     const prayer = { id: 'prayer', name: 'Prayer of Healing', description: 'Heal up to six allies in range for 2d8 each.', icon: 'heal', cost: 'action' as const, enabled: true, selected: false, usesLeft: 1 };
