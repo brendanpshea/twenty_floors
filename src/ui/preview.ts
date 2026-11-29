@@ -1,12 +1,25 @@
 /** Dev harness for the UI. Open dev/ui-preview.html; see the `?screen=` values in SCREENS. */
 import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, UiIntent } from '../core/types';
 import { createUi } from './index';
-import { combatHud, creationOptions, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
+import { getCreationOptions } from '../rules';
+import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
 
 const rootEl = document.getElementById('ui-root');
 if (!rootEl) throw new Error('#ui-root missing');
 const ui = createUi(rootEl);
 const params = new URLSearchParams(location.search);
+// The creation screen shows the real rules data. ?fake=1 adds a second Fighter subclass, a Paladin and a Ranger (cloned from the Fighter) to check the layout.
+const creationOptions = structuredClone(getCreationOptions());
+if (params.get('fake')) {
+  const fighter = creationOptions.classes[0];
+  if (fighter) {
+    fighter.subclasses = [...(fighter.subclasses ?? []), { id: 'wizard_knight', name: 'Wizard Knight', summary: 'Spells in armor.', castingAbility: 'int' }];
+    creationOptions.classes.push(
+      { ...structuredClone(fighter), id: 'paladin', name: 'Paladin', description: 'A holy warrior.', subclasses: [{ id: 'devotion', name: 'Oath of Devotion', summary: 'Light and honor.' }], castingAbility: 'cha' },
+      { ...structuredClone(fighter), id: 'ranger', name: 'Ranger', description: 'A hunter of the wild.', subclasses: [{ id: 'hunter', name: 'Hunter', summary: 'Marks and tracks.' }], castingAbility: 'wis' },
+    );
+  }
+}
 const bgFirst = params.get('bgfirst');
 if (bgFirst) creationOptions.backgrounds.sort((a, b) => Number(b.id === bgFirst) - Number(a.id === bgFirst));
 

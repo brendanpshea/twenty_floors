@@ -3,7 +3,9 @@ import {
   applyLevelUp,
   buildFromPreset,
   createCharacter,
+  getClass,
   getCreationOptions,
+  stylePreset,
   migrateEquipment,
   previewLevelUp,
   suggestedLevelChoices,
@@ -14,6 +16,12 @@ import {
 export interface QuickOptions {
   /** A BuildPreset id, or a loose spelling of one ("greatweapon" for "great_weapon"). Default: the first preset. */
   preset?: string;
+  /** A class id. Default: Fighter. */
+  cls?: string;
+  /** A subclass id of that class. Default: its first. */
+  subclass?: string;
+  /** A fighting style id (or loose spelling, e.g. "greatweaponfighting"); sets the kit and the default abilities. Default: the preset's style. */
+  style?: string;
   /** A background id. Default: the first background. */
   background?: string;
   /** The first-level spell a Magic Initiate background picks. */
@@ -38,20 +46,24 @@ const ACOLYTE_DEFAULTS: Record<string, string> = {
 /** A valid ready-made hero (a Fighter), for ?depth=, ?autoplay= and tests. */
 export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterBuild {
   const options = getCreationOptions();
-  const cls = options.classes.find((c) => c.id === 'fighter') ?? options.classes[0];
+  const cls = options.classes.find((c) => loose(c.id) === loose(opts.cls ?? 'fighter')) ?? options.classes.find((c) => c.id === 'fighter') ?? options.classes[0];
   const bg = options.backgrounds.find((b) => loose(b.id) === loose(opts.background ?? '')) ?? options.backgrounds[0];
   const species = options.species[0];
   if (!cls || !bg || !species) throw new Error('No creation options available');
+  const def = getClass(cls.id);
+  if (!def) throw new Error(`Unknown class: ${cls.id}`);
+  const subclass = (cls.subclasses ?? []).find((s) => loose(s.id) === loose(opts.subclass ?? ''))?.id ?? cls.subclasses?.[0]?.id;
+  const styleId = cls.styles.find((s) => loose(s.id) === loose(opts.style ?? '') || loose(s.name) === loose(opts.style ?? ''))?.id;
   const presets = cls.presets ?? [];
-  const preset = presets.find((p) => loose(p.id) === loose(opts.preset ?? '') || loose(p.name) === loose(opts.preset ?? '')) ?? presets[0];
-  if (!preset) throw new Error(`Class ${cls.id} has no build preset`);
+  const named = presets.find((p) => loose(p.id) === loose(opts.preset ?? '') || loose(p.name) === loose(opts.preset ?? ''));
+  const preset = styleId ? stylePreset(def, subclass, styleId) : (named ?? presets[0] ?? stylePreset(def, subclass, cls.styles[0]?.id));
   const defaults = bg.id === 'acolyte' ? ACOLYTE_DEFAULTS : FEAT_DEFAULTS;
   const featChoices: Record<string, string> = {};
   for (const slot of bg.feat?.choices ?? []) {
     const wanted = slot.key === 'mi_spell' && opts.spell ? opts.spell : defaults[slot.key];
     if (wanted && slot.options.some((o) => o.id === wanted)) featChoices[slot.key] = wanted;
   }
-  const build = buildFromPreset(preset, bg.id, { name: opts.name ?? name, speciesId: species.id, classId: cls.id, featChoices });
+  const build = buildFromPreset(preset, bg.id, { name: opts.name ?? name, speciesId: species.id, classId: cls.id, featChoices, ...(subclass ? { subclass } : {}) });
   const errors = validateBuild(build);
   if (errors.length > 0) throw new Error(`quickBuild is invalid: ${errors.join(' ')}`);
   return build;

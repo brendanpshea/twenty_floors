@@ -23,7 +23,7 @@ import type {
 import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
 import { standardActions } from './actions';
-import { BACKGROUNDS, featFlags } from './backgrounds';
+import { BACKGROUNDS, ORIGIN_FEATS, ORIGIN_FEAT_KEY, buildOriginFeat, featFlags, getOriginFeat } from './backgrounds';
 import {
   IMPLEMENTED_SPELL_IDS,
   MI_ABILITIES,
@@ -63,36 +63,31 @@ export function getCreationOptions(): CreationOptions {
     species: SPECIES.map((s) => s.info),
     classes: CLASSES.map(classInfo),
     backgrounds: BACKGROUNDS,
+    originFeats: ORIGIN_FEATS,
     standardArray: [...STANDARD_ARRAY],
     pointBuy: { ...POINT_BUY, costs: { ...POINT_BUY.costs } },
   };
 }
 
 /**
- * Default background increases for a preset: the preset's two best abilities (15 and 14 in the standard array) end up
- * at 16 and 16, so +2 goes to the second priority and +1 to the first. When the background does not offer both of
- * the preset's top two abilities, it falls back to +2 on the first offered priority and +1 on the next (the closest
- * legal thing). Abilities missing from the priority list rank last, in the background's order.
+ * Default free increases for a priority list: the top two abilities (15 and 14 in the standard array) end up at 16 and
+ * 16, so +2 goes to the second and +1 to the first. House rule: backgrounds do not tie to abilities, any two will do.
  */
-export function assignIncreases(bg: BackgroundInfo, priority: Ability[]): Partial<Record<Ability, number>> {
-  const rank = (a: Ability): number => {
-    const i = priority.indexOf(a);
-    return i < 0 ? 99 : i;
-  };
-  const [first, second] = [...bg.abilityOptions].sort((x, y) => rank(x) - rank(y));
-  if (rank(first as Ability) === 0 && rank(second as Ability) === 1) return { [second as Ability]: 2, [first as Ability]: 1 };
-  return { [first as Ability]: 2, [second as Ability]: 1 };
+export function assignIncreases(priority: Ability[]): Partial<Record<Ability, number>> {
+  const [first, second] = priority;
+  if (!first || !second) throw new Error('assignIncreases needs two abilities');
+  return { [second]: 2, [first]: 1 };
 }
 
-/** A valid CharacterBuild from a class preset and a background (default skills, Magic Initiate picks and casting ability). */
+/** A valid CharacterBuild from a class preset and a background (default skills, origin feat with its picks and casting ability). */
 export function buildFromPreset(
   preset: BuildPreset,
   backgroundId: string,
-  opts: { name?: string; speciesId?: string; classId?: string; featChoices?: Record<string, string> } = {},
+  opts: { name?: string; speciesId?: string; classId?: string; featChoices?: Record<string, string>; originFeat?: string; subclass?: string } = {},
 ): CharacterBuild {
   const bg = BACKGROUNDS.find((b) => b.id === backgroundId);
   if (!bg) throw new Error(`Unknown background: ${backgroundId}`);
-  const inc = assignIncreases(bg, preset.abilityPriority);
+  const inc = assignIncreases(preset.abilityPriority);
   const build: CharacterBuild = {
     name: opts.name ?? 'Hero',
     speciesId: opts.speciesId ?? 'human',
@@ -103,15 +98,19 @@ export function buildFromPreset(
     skills: ['perception', 'survival'],
     choices: { ...preset.choices },
   };
+  if (opts.subclass) build.choices['subclass'] = opts.subclass;
   const sp = getSpecies(build.speciesId);
   if (sp) for (const [k, v] of Object.entries(sp.info.defaultChoices ?? {})) build.choices[k] = v;
-  if (bg.feat && bg.feat.choices.length > 0) {
+  const feat = opts.originFeat ? getOriginFeat(opts.originFeat) : bg.feat;
+  if (!feat) throw new Error(`Unknown origin feat: ${opts.originFeat}`);
+  build.choices[ORIGIN_FEAT_KEY] = feat.id;
+  if (feat.choices.length > 0) {
     const final = finalAbilities(build);
-    for (const slot of bg.feat.choices) {
+    for (const slot of feat.choices) {
       if (slot.key === 'mi_ability') {
         build.choices[slot.key] = MI_ABILITIES.reduce((best, a) => (final[a] > final[best] ? a : best), MI_ABILITIES[0] as Ability);
       } else if (slot.group) {
-        const used = bg.feat.choices.filter((x) => x.group === slot.group && build.choices[x.key] !== undefined).map((x) => build.choices[x.key]);
+        const used = feat.choices.filter((x) => x.group === slot.group && build.choices[x.key] !== undefined).map((x) => build.choices[x.key]);
         build.choices[slot.key] = (slot.options.find((o) => !used.includes(o.id)) as { id: string }).id;
       } else {
         build.choices[slot.key] = (slot.options[0] as { id: string }).id;
@@ -184,12 +183,11 @@ export function validateBuild(build: CharacterBuild): string[] {
   const positive: number[] = [];
   for (const [key, value] of Object.entries(inc)) {
     if (!ABILITIES.includes(key as Ability)) errors.push(`Unknown ability in increases: ${key}`);
-    else if (bg && !bg.abilityOptions.includes(key as Ability)) errors.push(`${bg.name} cannot raise ${key}.`);
     if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 2) errors.push(`Invalid increase for ${key}.`);
     else if (value > 0) positive.push(value);
   }
   const pattern = positive.sort((a, b) => b - a).join(',');
-  if (pattern !== '2,1' && pattern !== '1,1,1') errors.push('Ability increases must be +2/+1 or +1/+1/+1.');
+  if (pattern !== '2,1') errors.push('Ability increases must be +2 to one ability and +1 to a different one.');
   else if (ABILITIES.some((a) => (build.baseAbilities?.[a] ?? 0) + (inc[a] ?? 0) > 20)) errors.push('Ability scores cannot exceed 20.');
 
   if (cls) {
@@ -206,9 +204,11 @@ export function validateBuild(build: CharacterBuild): string[] {
       if (picked === undefined) errors.push(`Missing choice: ${slot.name}.`);
       else if (!slot.options.some((o) => o.id === picked)) errors.push(`Invalid ${slot.name}: ${picked}.`);
     }
-    const featSlots = bg?.feat?.choices ?? [];
+    const featSlots = buildOriginFeat(build)?.choices ?? [];
+    const subs = cls.subclasses ?? [];
+    if (choices['subclass'] !== undefined && !subs.some((x) => x.id === choices['subclass'])) errors.push(`Invalid subclass: ${choices['subclass']}.`);
     for (const key of Object.keys(choices)) {
-      if (key !== 'masteries' && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
+      if (key !== 'masteries' && key !== 'subclass' && key !== ORIGIN_FEAT_KEY && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
         errors.push(`Unknown choice: ${key}.`);
       }
     }
@@ -221,10 +221,13 @@ export function validateBuild(build: CharacterBuild): string[] {
     }
   }
   // Origin feat choices (Magic Initiate: two distinct cantrips, a level 1 spell and a casting ability).
-  if (bg?.feat) {
+  const pickedFeat = build.choices?.[ORIGIN_FEAT_KEY];
+  if (pickedFeat !== undefined && !getOriginFeat(pickedFeat)) errors.push(`Unknown origin feat: ${pickedFeat}.`);
+  const originFeat = buildOriginFeat(build);
+  if (originFeat) {
     const choices = build.choices ?? {};
     const byGroup = new Map<string, string[]>();
-    for (const slot of bg.feat.choices) {
+    for (const slot of originFeat.choices) {
       const picked = choices[slot.key];
       if (picked === undefined) errors.push(`Missing choice: ${slot.name}.`);
       else if (!slot.options.some((o) => o.id === picked)) errors.push(`Invalid ${slot.name}: ${picked}.`);
@@ -671,7 +674,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const actions: ActionDef[] = [...weaponActions(pc, abilities, pb)];
 
   const resources: Record<string, ResourcePool> = clone(pc.resources);
-  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(pc.build.backgroundId)]) resources['_' + f] = flagPool(f);
+  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id)]) resources['_' + f] = flagPool(f);
   if (pc.build.choices['epicBoon'] === 'combatProwess') resources['_combatProwess'] = flagPool('combatProwess');
   // Extra Attack: attacks per Attack action, and how many of each thrown weapon are carried (one throw per weapon per attack).
   const attacks = cls.attacksAt?.(pc.level) ?? 1;

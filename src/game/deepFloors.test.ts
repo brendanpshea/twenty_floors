@@ -217,15 +217,9 @@ describe('quickBuild', () => {
     if (!preset) return;
     expect(build.baseAbilities).toEqual(preset.abilities);
     for (const [k, v] of Object.entries(preset.choices)) expect(build.choices[k]).toBe(v);
-    // Default 16/16: the background's +2 goes to the second favoured option, +1 to the first.
-    const bg = getCreationOptions().backgrounds[0];
-    const [top, second] = [...(bg?.abilityOptions ?? [])].sort((a, b) => rank(preset, a) - rank(preset, b));
+    // Default 16/16: +2 goes to the second favoured ability, +1 to the first (any two abilities are allowed).
+    const [top, second] = preset.abilityPriority;
     expect(build.abilityIncreases[second as keyof typeof build.abilityIncreases]).toBe(2);
     expect(build.abilityIncreases[top as keyof typeof build.abilityIncreases]).toBe(1);
   });
 });
-
-function rank(p: BuildPreset, a: string): number {
-  const i = (p.abilityPriority as string[]).indexOf(a);
-  return i < 0 ? 99 : i;
-}

@@ -1,0 +1,57 @@
+/** Pure creation logic, driven only by `CreationOptions` (so classes added to the rules show up without UI changes). */
+import { defaultAbilityPlan, type AbilityPlan } from '../core/abilityPlan';
+import type { ChoiceOption, ClassInfo } from '../core/types';
+
+export const STYLE_KEY = 'fightingStyle';
+export const KIT_KEY = 'startingKit';
+export const SUBCLASS_KEY = 'subclass';
+
+export interface ClassCard {
+  /** Stable DOM key. */
+  key: string;
+  classId: string;
+  /** Absent for a class without subclasses. */
+  subclassId?: string;
+  /** "Fighter · Champion" when the class has several subclasses, else the class name. */
+  title: string;
+  /** The subclass name for a single-subclass class, else the subclass summary. */
+  subtitle?: string;
+}
+
+/** One card per (class, subclass) pair; a class with one or no subclass is a single card. */
+export function classCards(classes: readonly ClassInfo[]): ClassCard[] {
+  const out: ClassCard[] = [];
+  for (const c of classes) {
+    const subs = c.subclasses ?? [];
+    if (subs.length <= 1) {
+      const s = subs[0];
+      out.push({ key: `class-${c.id}`, classId: c.id, ...(s ? { subclassId: s.id, subtitle: s.name } : {}), title: c.name });
+    } else {
+      for (const s of subs) out.push({ key: `class-${c.id}-${s.id}`, classId: c.id, subclassId: s.id, title: `${c.name} · ${s.name}`, subtitle: s.summary });
+    }
+  }
+  return out;
+}
+
+/** The level-1 fighting styles a class offers (empty when it has none). */
+export function stylesOf(cls: ClassInfo): ChoiceOption[] {
+  return cls.styles ?? cls.choices.find((c) => c.key === STYLE_KEY)?.options ?? [];
+}
+
+/** All kits of a class, from its starting-kit choice. */
+export function kitsOf(cls: ClassInfo): ChoiceOption[] {
+  return cls.choices.find((c) => c.key === KIT_KEY)?.options ?? [];
+}
+
+/** Kit ids that fit a style, default first. Without styles (or an unmapped one) every kit of the class. */
+export function kitIdsForStyle(cls: ClassInfo, styleId: string | undefined): string[] {
+  const all = kitsOf(cls).map((k) => k.id);
+  const mapped = styleId ? cls.styleKits?.[styleId] : undefined;
+  const ids = (mapped ?? []).filter((id) => all.includes(id));
+  return ids.length > 0 ? ids : all;
+}
+
+/** Default ability plan for a class card and style. */
+export function planFor(cls: ClassInfo, subclassId: string | undefined, styleId: string | undefined, standardArray?: readonly number[]): AbilityPlan {
+  return defaultAbilityPlan(cls, subclassId, styleId, standardArray);
+}

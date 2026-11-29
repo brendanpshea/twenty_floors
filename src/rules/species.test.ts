@@ -293,33 +293,23 @@ describe('Tiefling', () => {
 });
 
 describe('default stats: top two abilities 16/16', () => {
-  it('every preset with every background is valid; 16/16 when the background offers both top abilities, else +2/+1 in priority order', () => {
+  it('every preset with every background is valid and ends at 16/16 in its top two abilities', () => {
     for (const preset of FIGHTER.presets) {
       for (const bg of BACKGROUNDS) {
         const build = buildFromPreset(preset, bg.id, { speciesId: 'human' });
         expect(validateBuild(build)).toEqual([]);
         const [top, second] = preset.abilityPriority;
-        const offers = bg.abilityOptions.includes(top!) && bg.abilityOptions.includes(second!);
         const final = finalAbilities(build);
-        if (offers) {
-          expect(final[top!], `${preset.id}/${bg.id}`).toBe(16);
-          expect(final[second!], `${preset.id}/${bg.id}`).toBe(16);
-        } else {
-          expect(Object.values(build.abilityIncreases).sort()).toEqual([1, 2]);
-        }
+        expect(final[top!], `${preset.id}/${bg.id}`).toBe(16);
+        expect(final[second!], `${preset.id}/${bg.id}`).toBe(16);
       }
     }
   });
 
-  it('Soldier: Constitution +2 and the top stat +1', () => {
-    const soldier = BACKGROUNDS.find((b) => b.id === 'soldier')!;
-    expect(assignIncreases(soldier, ['str', 'con', 'dex'])).toEqual({ con: 2, str: 1 });
-    expect(assignIncreases(soldier, ['dex', 'con', 'str'])).toEqual({ con: 2, dex: 1 });
-  });
-
-  it('falls back to +2/+1 in priority order when the background lacks one of the top two', () => {
-    const sage = BACKGROUNDS.find((b) => b.id === 'sage')!; // con, int, wis
-    expect(assignIncreases(sage, ['str', 'con', 'dex'])).toEqual({ con: 2, int: 1 });
+  it('+2 on the second priority, +1 on the first, whatever the background', () => {
+    expect(assignIncreases(['str', 'con', 'dex'])).toEqual({ con: 2, str: 1 });
+    expect(assignIncreases(['dex', 'con', 'str'])).toEqual({ con: 2, dex: 1 });
+    expect(assignIncreases(['int', 'cha'])).toEqual({ cha: 2, int: 1 });
   });
 });
 

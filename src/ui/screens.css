@@ -389,9 +389,9 @@
 .tf-create-look {
   display: none;
   position: absolute;
-  left: clamp(8px, 2vw, 32px);
+  left: clamp(2px, 1vw, 32px);
   bottom: 64px;
-  width: 150px;
+  width: 124px;
   height: 190px;
   pointer-events: none;
 }
@@ -432,6 +432,9 @@
 }
 .tf-cards--compact {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr));
+}
+.tf-cards--styles {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 190px), 1fr));
 }
 .tf-card {
   appearance: none;
@@ -577,6 +580,31 @@
   min-width: 4.5em;
   font-family: var(--tf-serif);
   color: var(--tf-dim);
+}
+
+/* Background step: skills and feat on the left, abilities on the right (stacked on narrow screens). */
+.tf-bg-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(10px, 2vmin, 18px);
+  align-items: start;
+}
+.tf-bg-col {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 2vmin, 18px);
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .tf-bg-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.tf-inc {
+  margin: 4px 0 10px;
+}
+.tf-inc .tf-seg-btn {
+  padding: 0 8px;
 }
 
 /* Abilities */

@@ -124,3 +124,10 @@ export function presetEquipment(classId: string, presetId: string): PlayerCharac
 export function previewVisual(speciesId: string, classId: string, presetId: string): VisualSpec {
   return heroVisual({ build: { speciesId } as PlayerCharacter['build'], equipped: presetEquipment(classId, presetId) });
 }
+
+/** The look of a hero that does not exist yet: a species and a starting kit of the class (what the creation preview shows). */
+export function kitVisual(speciesId: string, classId: string, kitId: string): VisualSpec {
+  const cls = CLASSES.find((c) => c.id === classId) ?? CLASSES[0];
+  const kit = cls?.kits.find((k) => k.id === kitId) ?? cls?.kits[0];
+  return heroVisual({ build: { speciesId } as PlayerCharacter['build'], equipped: { ...kit?.equipped } });
+}

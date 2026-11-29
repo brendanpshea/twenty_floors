@@ -45,7 +45,6 @@ export const BACKGROUNDS: BackgroundInfo[] = [
     id: 'soldier',
     name: 'Soldier',
     description: 'Trained in a war band or militia.',
-    abilityOptions: ['str', 'dex', 'con'],
     skills: ['athletics', 'intimidation'],
     feat: {
       id: 'savage_attacker',
@@ -59,7 +58,6 @@ export const BACKGROUNDS: BackgroundInfo[] = [
     id: 'criminal',
     name: 'Criminal',
     description: 'Lived by theft in the shadows.',
-    abilityOptions: ['dex', 'con', 'int'],
     skills: ['sleightOfHand', 'stealth'],
     feat: {
       id: 'alert',
@@ -73,7 +71,6 @@ export const BACKGROUNDS: BackgroundInfo[] = [
     id: 'sage',
     name: 'Sage',
     description: 'Years of study in libraries.',
-    abilityOptions: ['con', 'int', 'wis'],
     skills: ['arcana', 'history'],
     feat: magicInitiate('wizard'),
   },
@@ -81,7 +78,6 @@ export const BACKGROUNDS: BackgroundInfo[] = [
     id: 'acolyte',
     name: 'Acolyte',
     description: 'Served in a temple.',
-    abilityOptions: ['int', 'wis', 'cha'],
     skills: ['insight', 'religion'],
     feat: magicInitiate('cleric'),
   },
@@ -91,9 +87,29 @@ export function getBackground(id: string): BackgroundInfo | undefined {
   return BACKGROUNDS.find((b) => b.id === id);
 }
 
-/** Hidden combat flags granted by a background's origin feat. */
-export function featFlags(backgroundId: string): string[] {
-  if (backgroundId === 'soldier') return ['savageAttacker'];
-  if (backgroundId === 'criminal') return ['alert'];
-  return [];
+/**
+ * Every origin feat in the game, in background order (one entry per feat id). House rule: any hero may take any of them,
+ * whatever the background; the background's own feat is only the default.
+ */
+export const ORIGIN_FEATS: FeatInfo[] = BACKGROUNDS.map((b) => b.feat).filter((f, i, a): f is FeatInfo => f !== undefined && a.findIndex((x) => x?.id === f.id) === i);
+
+export function getOriginFeat(id: string): FeatInfo | undefined {
+  return ORIGIN_FEATS.find((f) => f.id === id);
+}
+
+/** Key in `build.choices` that holds the origin feat pick (feat id). Absent (old builds): the background's own feat. */
+export const ORIGIN_FEAT_KEY = 'originFeat';
+
+/** The origin feat of a build: the pick, else its background's traditional feat. An unknown pick counts as none. */
+export function buildOriginFeat(build: { backgroundId: string; choices?: Record<string, string> }): FeatInfo | undefined {
+  const picked = build.choices?.[ORIGIN_FEAT_KEY];
+  if (picked !== undefined) return getOriginFeat(picked);
+  return getBackground(build.backgroundId)?.feat;
+}
+
+const FEAT_FLAGS: Record<string, string[]> = { savage_attacker: ['savageAttacker'], alert: ['alert'] };
+
+/** Hidden combat flags granted by an origin feat id. */
+export function featFlags(featId: string | undefined): string[] {
+  return featId ? [...(FEAT_FLAGS[featId] ?? [])] : [];
 }

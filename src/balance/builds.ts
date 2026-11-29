@@ -2,19 +2,20 @@ import type { Ability, CharacterBuild } from '../core/types';
 import { buildFromPreset } from '../rules';
 import { FIGHTER } from '../rules/classes';
 
-const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer' };
+const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer', d: 'archer' };
 
 /**
  * The standard scripted heroes used for balance work: the same presets the creation screen offers
- * (kit a Defender, kit b Great Weapon, kit c Archer), with the preset's fighting style unless `style`
+ * (kit a Defender, kit b Great Weapon, kit c Archer, kit d Two Blades with Two-Weapon Fighting), with the preset's fighting style unless `style`
  * overrides it. `background` picks the origin feat (soldier: Savage Attacker, criminal: Alert, sage and
  * acolyte: Magic Initiate with the default picks of `buildFromPreset`; see `casterBuild` for tuned picks).
  */
-export function heroBuild(kit: 'a' | 'b' | 'c' | string, species = 'human', style?: string, background = 'soldier'): CharacterBuild {
+export function heroBuild(kit: 'a' | 'b' | 'c' | 'd' | string, species = 'human', style?: string, background = 'soldier'): CharacterBuild {
   const preset = FIGHTER.presets.find((p) => p.id === (PRESET_BY_KIT[kit] ?? 'defender')) ?? (FIGHTER.presets[0] as (typeof FIGHTER.presets)[number]);
   const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species });
   build.choices['startingKit'] = kit;
   if (style) build.choices['fightingStyle'] = style;
+  else if (kit === 'd') build.choices['fightingStyle'] = 'twoWeaponFighting';
   return build;
 }
 
