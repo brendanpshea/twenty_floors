@@ -69,7 +69,10 @@ export function unregisterTestClasses(): void {
 export function testHero(level = 1, classId = 'testcaster', background = 'criminal'): PlayerCharacter {
   const preset = FIGHTER.presets[0];
   if (!preset) throw new Error('no preset');
-  let pc = migrateEquipment(createCharacter(buildFromPreset(preset, background, { name: 'Tester', classId })));
+  const build = buildFromPreset(preset, background, { name: 'Tester', classId });
+  // The Criminal's old default increases (Con +2, Dex +1), kept so the seeded test fights stay as they were.
+  if (background === 'criminal') build.abilityIncreases = { con: 2, dex: 1 };
+  let pc = migrateEquipment(createCharacter(build));
   while (pc.level < level && previewLevelUp(pc)) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
   return pc;
 }

@@ -97,7 +97,7 @@ const refusal = (f: Fight, id: string): string | undefined => {
 describe('Wizard Knight: subclass plumbing', () => {
   it('is the Fighter\'s second subclass; a build without a pick is a Champion', () => {
     expect(FIGHTER.subclasses?.map((s) => s.id)).toEqual(['champion', 'wizard_knight']);
-    expect(FIGHTER.subclasses?.[1]).toEqual({ id: 'wizard_knight', name: 'Wizard Knight', summary: 'Sword and spells.' });
+    expect(FIGHTER.subclasses?.[1]).toEqual({ id: 'wizard_knight', name: 'Wizard Knight', summary: 'Sword and spells.', castingAbility: 'int' });
     expect(subclassOf(FIGHTER, undefined)).toBe('champion');
     expect(subclassOf(FIGHTER, { subclass: 'wizard_knight' })).toBe('wizard_knight');
     const old = champion(3);
@@ -133,7 +133,7 @@ describe('Wizard Knight: subclass plumbing', () => {
     const build = quickBuild('Merlin', { subclass: 'wizard_knight' });
     expect(build.choices['subclass']).toBe('wizard_knight');
     expect(build.baseAbilities).toMatchObject({ str: 15, con: 14, int: 13 });
-    expect(quickBuild('Plain').choices['subclass']).toBeUndefined();
+    expect(quickBuild('Plain').choices['subclass']).toBe('champion');
   });
 });
 

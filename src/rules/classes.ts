@@ -4,6 +4,8 @@ import { THIRD_CASTER_SLOTS } from '../data/spellSlots';
 import { makeRanger } from './rangerClass';
 import { buildPaladin } from '../data/paladin';
 import { slotPools } from './slots';
+import { castingAbilityFor, defaultAbilityPlan } from '../core/abilityPlan';
+import { getItem } from './items';
 import { getSpell } from './spells';
 
 export interface ClassFeature {
@@ -52,7 +54,12 @@ export interface ClassDef {
    * Subclasses offered on the class card at creation (features still start at their SRD level, usually 3). The pick is
    * stored in `build.choices['subclass']`; when absent, the first entry is used (old saves: Champion).
    */
-  subclasses?: { id: string; name: string; summary: string }[];
+  subclasses?: { id: string; name: string; summary: string; /** Spellcasting ability of this subclass (Wizard Knight: Intelligence), if it casts. Creation gives it the array's third value. */ castingAbility?: Ability }[];
+  /**
+   * Which starting kit each level-1 fighting style gets (style id -> kit id). Styles missing here fall back to the kit
+   * whose equipment fits the style (see `styleKitCandidates`), so a class needs no mapping if its kits are coherent.
+   */
+  styleKits?: Record<string, string>;
   id: string;
   name: string;
   description: string;
@@ -320,6 +327,19 @@ const KITS: StartingKit[] = [
     equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' },
     masteredKinds: ['longbow', 'shortsword', 'scimitar'],
   },
+  {
+    id: 'd',
+    name: 'Two Blades',
+    description: 'Scale mail, scimitar, shortsword and 4 javelins.',
+    items: [
+      { itemId: 'scale_mail', quantity: 1 },
+      { itemId: 'scimitar', quantity: 1 },
+      { itemId: 'shortsword', quantity: 1 },
+      { itemId: 'javelin', quantity: 4 },
+    ],
+    equipped: { armor: 'scale_mail', mainHand: 'scimitar', offHand: 'shortsword' },
+    masteredKinds: ['scimitar', 'shortsword', 'javelin'],
+  },
 ];
 
 /**
@@ -349,7 +369,7 @@ export const FIGHTER: ClassDef = {
   description: 'A master of weapons and armor.',
   subclasses: [
     { id: 'champion', name: 'Champion', summary: 'Critical hits and toughness.' },
-    { id: 'wizard_knight', name: 'Wizard Knight', summary: 'Sword and spells.' },
+    { id: 'wizard_knight', name: 'Wizard Knight', summary: 'Sword and spells.', castingAbility: 'int' },
   ],
   subclassCasting: { wizard_knight: WIZARD_KNIGHT_CASTING },
   hitDie: 10,
@@ -401,6 +421,7 @@ export const FIGHTER: ClassDef = {
     },
   ],
   kits: KITS,
+  styleKits: { defense: 'a', dueling: 'a', greatWeaponFighting: 'b', archery: 'c', twoWeaponFighting: 'd' },
   levelChoices: fighterLevelChoices(),
   features: fighterFeatures(),
   resourcesAt(level) {
@@ -433,6 +454,67 @@ export const PALADIN: ClassDef = buildPaladin({
 
 export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER];
 
+/** Whether a kit's equipment suits a fighting style (the generic fallback of `styleKitCandidates`). */
+function kitFits(kit: StartingKit, styleId: string): boolean {
+  const e = kit.equipped;
+  const main = e.mainHand ? getItem(e.mainHand) : undefined;
+  const off = e.offHand ? getItem(e.offHand) : undefined;
+  const props = (it: ReturnType<typeof getItem>): string[] => it?.weapon?.properties ?? [];
+  const shield = off?.kind === 'shield';
+  const ranged = e.ranged ? getItem(e.ranged)?.weapon !== undefined : false;
+  switch (styleId) {
+    case 'archery':
+      return ranged;
+    case 'twoWeaponFighting':
+      return props(main).includes('light') && props(off).includes('light');
+    case 'greatWeaponFighting':
+      return props(main).includes('twoHanded') && !off;
+    case 'defense':
+      return !!e.armor && shield;
+    case 'dueling':
+      return !!main?.weapon && !props(main).includes('twoHanded') && (shield || !off);
+    default:
+      return false;
+  }
+}
+
+/**
+ * The starting kits that suit a fighting style, best first (the first is the default the style picks): the class's explicit
+ * `styleKits` entry, then every other kit whose equipment fits the style (ranged weapon: Archery; two Light weapons:
+ * Two-Weapon Fighting, kits without a bow first; a two-handed weapon: Great Weapon Fighting; a shield: Defense and
+ * Dueling). If nothing fits, every kit of the class in order. Never empty for a class with kits.
+ */
+export function styleKitCandidates(def: ClassDef, styleId: string): StartingKit[] {
+  const explicit = def.styleKits?.[styleId];
+  const first = explicit ? def.kits.find((k) => k.id === explicit) : undefined;
+  const fits = def.kits.filter((k) => k !== first && kitFits(k, styleId));
+  if (styleId === 'twoWeaponFighting') fits.sort((a, b) => Number(!!a.equipped.ranged) - Number(!!b.equipped.ranged));
+  const out = [...(first ? [first] : []), ...fits];
+  return out.length > 0 ? out : [...def.kits];
+}
+
+export { castingAbilityFor, defaultAbilityPlan } from '../core/abilityPlan';
+
+/**
+ * A build preset derived from a fighting style (and subclass): the style's default kit and the default ability plan.
+ * Used by quick start, quickBuild and the balance builds; `kitId` overrides the style's default kit.
+ */
+export function stylePreset(def: ClassDef, subclassId: string | undefined, styleId: string | undefined, kitId?: string): BuildPreset {
+  const plan = defaultAbilityPlan(def, subclassId, styleId);
+  const kit = (kitId ? def.kits.find((k) => k.id === kitId) : undefined) ?? (styleId ? styleKitCandidates(def, styleId)[0] : def.kits[0]);
+  const choices: Record<string, string> = {};
+  if (styleId) choices['fightingStyle'] = styleId;
+  if (kit) choices['startingKit'] = kit.id;
+  return {
+    id: `style_${styleId ?? 'none'}`,
+    name: def.choices.find((c) => c.key === 'fightingStyle')?.options.find((o) => o.id === styleId)?.name ?? def.name,
+    description: kit?.description ?? '',
+    abilities: plan.abilities,
+    choices,
+    abilityPriority: plan.priority,
+  };
+}
+
 export function getClass(id: string): ClassDef | undefined {
   return CLASSES.find((c) => c.id === id);
 }
@@ -451,6 +533,10 @@ export function classInfo(classDef: ClassDef, subclass?: string): ClassInfo {
     skillChoices: def.skillChoices,
     choices: def.choices,
     recommendedAbilities: def.recommendedAbilities,
+    ...(def.subclasses ? { subclasses: def.subclasses.map((x) => ({ ...x })) } : {}),
+    ...(def.castingAbility ? { castingAbility: def.castingAbility } : {}),
+    styles: (def.choices.find((c) => c.key === 'fightingStyle')?.options ?? []).map((o) => ({ ...o })),
+    styleKits: Object.fromEntries((def.choices.find((c) => c.key === 'fightingStyle')?.options ?? []).map((o) => [o.id, styleKitCandidates(def, o.id).map((k) => k.id)])),
     presets: def.presets.map((p) => ({ ...p, abilities: { ...p.abilities }, choices: { ...p.choices }, abilityPriority: [...p.abilityPriority] })),
   };
 }

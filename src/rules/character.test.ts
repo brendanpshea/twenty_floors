@@ -40,7 +40,7 @@ describe('creation options and validation', () => {
     expect(o.pointBuy.budget).toBe(27);
     expect(o.pointBuy.costs[15]).toBe(9);
     const fighter = o.classes[0]!;
-    expect(fighter.choices.find((c) => c.key === 'startingKit')?.options).toHaveLength(3);
+    expect(fighter.choices.find((c) => c.key === 'startingKit')?.options).toHaveLength(4);
     expect(Object.values(fighter.recommendedAbilities).sort((a, b) => b - a)).toEqual(o.standardArray);
   });
 
@@ -59,8 +59,8 @@ describe('creation options and validation', () => {
 
   it('rejects bad increases, skills, choices and names', () => {
     expect(validateBuild(makeBuild({ abilityIncreases: { str: 2, con: 2 } })).length).toBeGreaterThan(0);
-    expect(validateBuild(makeBuild({ abilityIncreases: { int: 2, con: 1 } })).length).toBeGreaterThan(0); // soldier can't raise int
-    expect(validateBuild(makeBuild({ abilityIncreases: { str: 1, dex: 1, con: 1 } }))).toEqual([]);
+    expect(validateBuild(makeBuild({ abilityIncreases: { int: 2, con: 1 } }))).toEqual([]); // house rule: any two abilities, whatever the background
+    expect(validateBuild(makeBuild({ abilityIncreases: { str: 1, dex: 1, con: 1 } })).length).toBeGreaterThan(0); // no +1/+1/+1
     expect(validateBuild(makeBuild({ skills: ['perception'] })).length).toBeGreaterThan(0);
     expect(validateBuild(makeBuild({ skills: ['athletics', 'perception'] })).length).toBeGreaterThan(0); // background skill
     expect(validateBuild(makeBuild({ skills: ['arcana', 'perception'] })).length).toBeGreaterThan(0); // not a fighter skill

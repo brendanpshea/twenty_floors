@@ -1,12 +1,13 @@
+/** Character creation: class cards, fighting style (sets the kit), species, background, name. */
 import type {
   Ability,
   AbilityScores,
-  BuildPreset,
   BackgroundInfo,
   CharacterBuild,
   ChoiceSlot,
   ClassInfo,
   CreationOptions,
+  FeatInfo,
   Skill,
   SpeciesInfo,
   VisualSpec,
@@ -22,12 +23,15 @@ import {
   prettifyId,
   rebuildPreserving,
 } from './dom';
+import { KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
 import { createIcon } from './icons';
 import type { Tooltip } from './tooltip';
 
-const STEP_LABELS = ['Species', 'Class', 'Background', 'Abilities', 'Skills', 'Name'] as const;
+const STEP_LABELS = ['Class', 'Style', 'Species', 'Background', 'Name'] as const;
 const LAST = STEP_LABELS.length - 1;
 const NAME_MAX = 24;
+/** Key in `build.choices` holding the origin feat id (see src/rules/backgrounds.ts). */
+const FEAT_KEY = 'originFeat';
 const RANDOM_NAMES = [
   'Aldric',
   'Brenna',
@@ -51,8 +55,6 @@ const RANDOM_NAMES = [
   'Wren',
 ];
 
-type IncreaseMode = 'twoOne' | 'oneOneOne';
-
 interface CardSpec {
   key: string;
   title: string;
@@ -61,9 +63,9 @@ interface CardSpec {
   meta?: string;
   selected: boolean;
   onPick: () => void;
-  /** Small chips under the description (e.g. a preset's key picks). */
+  /** Small chips under the description (e.g. the kit a style gives). */
   chips?: string[];
-  /** Small status tag in the card header (e.g. Customised). */
+  /** Small status tag in the card header. */
   badge?: string;
   /** One-line feat summary shown under the title. */
   feat?: string;
@@ -89,21 +91,22 @@ export function buildCreation(
   // ---------------------------------------------------------------------
   const stdValues = [...options.standardArray].sort((a, b) => b - a);
   const pb = options.pointBuy;
+  const classCardList = classCards(options.classes);
 
   let step = 0;
   let speciesId = '';
-  let classId = options.classes.length === 1 ? (options.classes[0]?.id ?? '') : '';
+  let classId = '';
+  let subclassId = '';
   let backgroundId = '';
-  let incMode: IncreaseMode = 'twoOne';
+  /** House rule: +2 and +1 on any two different abilities. */
   let plus2: Ability = 'str';
-  let plus1: Ability = 'dex';
+  let plus1: Ability = 'con';
   let abMode: 'standard' | 'pointbuy' = 'standard';
   const stdIdx: Record<Ability, number> = { str: 0, dex: 1, con: 2, int: 3, wis: 4, cha: 5 };
   const pbBase: Record<Ability, number> = { str: pb.min, dex: pb.min, con: pb.min, int: pb.min, wis: pb.min, cha: pb.min };
+  /** True once the player picks an origin feat by hand (then a background change keeps it). */
+  let featTouched = false;
   /** Class skill picks only (never the background's granted skills). */
-  let presetId = '';
-  /** True once the player hand-edits abilities or a class choice after picking a preset. */
-  let customised = false;
   const skills = new Set<Skill>();
   const choices: Record<string, string> = {};
   let name = '';
@@ -111,6 +114,14 @@ export function buildCreation(
   const species = (): SpeciesInfo | undefined => options.species.find((s) => s.id === speciesId);
   const klass = (): ClassInfo | undefined => options.classes.find((c) => c.id === classId);
   const background = (): BackgroundInfo | undefined => options.backgrounds.find((b) => b.id === backgroundId);
+  const originFeat = (): FeatInfo | undefined => options.originFeats.find((f) => f.id === choices[FEAT_KEY]);
+  const subclassName = (): string | undefined => klass()?.subclasses?.find((s) => s.id === subclassId)?.name;
+  /** "Fighter · Champion" (or just the class name for a class with one subclass). */
+  const classTitle = (): string => {
+    const c = klass();
+    if (!c) return '–';
+    return (c.subclasses?.length ?? 0) > 1 && subclassName() ? `${c.name} · ${subclassName()}` : c.name;
+  };
 
   // ---------------------------------------------------------------------
   // Derived values
@@ -122,18 +133,7 @@ export function buildCreation(
   const pointsLeft = (): number => pb.budget - pointsSpent();
 
   function increases(): Partial<Record<Ability, number>> {
-    const bg = background();
-    if (!bg) return {};
-    const opts = bg.abilityOptions;
-    if (incMode === 'oneOneOne') {
-      const out: Partial<Record<Ability, number>> = {};
-      for (const a of opts) out[a] = 1;
-      return out;
-    }
-    const out: Partial<Record<Ability, number>> = {};
-    out[plus2] = 2;
-    out[plus1] = (out[plus1] ?? 0) + 1;
-    return out;
+    return plus2 === plus1 ? { [plus2]: 2 } : { [plus2]: 2, [plus1]: 1 };
   }
 
   function finalScores(): AbilityScores {
@@ -160,12 +160,10 @@ export function buildCreation(
     return Math.min(c.skillChoices.count, skillPool().length);
   }
 
-  function increasesValid(): boolean {
-    const bg = background();
-    if (!bg) return false;
-    if (incMode === 'oneOneOne') return bg.abilityOptions.length >= 3;
-    return plus2 !== plus1 && bg.abilityOptions.includes(plus2) && bg.abilityOptions.includes(plus1);
-  }
+  const increasesValid = (): boolean => plus2 !== plus1;
+
+  /** Class choices other than the fighting style and the kit (shown under them, if a class has any). */
+  const otherSlots = (): ChoiceSlot[] => (klass()?.choices ?? []).filter((s) => s.key !== STYLE_KEY && s.key !== KIT_KEY);
 
   function choicesValid(): boolean {
     const c = klass();
@@ -180,16 +178,21 @@ export function buildCreation(
   function validStep(i: number): boolean {
     switch (i) {
       case 0:
-        return !!species();
-      case 1:
         return !!klass();
+      case 1:
+        return choicesValid();
       case 2:
-        return !!background() && increasesValid() && slotsValid(featSlots());
+        return !!species();
       case 3:
-        return abMode === 'standard' ? true : pointsLeft() >= 0;
+        return (
+          !!background() &&
+          !!originFeat() &&
+          increasesValid() &&
+          slotsValid(featSlots()) &&
+          skills.size === skillNeed() &&
+          (abMode === 'standard' || pointsLeft() >= 0)
+        );
       case 4:
-        return skills.size === skillNeed() && choicesValid();
-      case 5:
         return nameValid();
       default:
         return false;
@@ -204,26 +207,6 @@ export function buildCreation(
   // ---------------------------------------------------------------------
   // State mutators
   // ---------------------------------------------------------------------
-  const preset = (): BuildPreset | undefined => klass()?.presets?.find((p) => p.id === presetId);
-
-  /** +2 to the first and +1 to the second of the preset's priorities that the background offers. */
-  function presetIncreases(): void {
-    const p = preset();
-    const bg = background();
-    if (!p || !bg) return;
-    const opts = bg.abilityOptions;
-    const pri = p.abilityPriority.filter((a) => opts.includes(a));
-    const first = pri[0] ?? opts[0];
-    if (!first) return;
-    const second = pri[1] ?? opts.find((a) => a !== first);
-    if (!second) return;
-    // Default: the preset's top two abilities end at 16 and 16, so +2 on the second priority and +1 on the first.
-    const swap = first === p.abilityPriority[0] && second === p.abilityPriority[1];
-    plus2 = swap ? second : first;
-    plus1 = swap ? first : second;
-    incMode = 'twoOne';
-  }
-
   /** Pick a species: drop the previous species' choices and preselect the new one's defaults. */
   function pickSpecies(id: string): void {
     if (speciesId !== id) for (const slot of species()?.choices ?? []) delete choices[slot.key];
@@ -234,32 +217,73 @@ export function buildCreation(
     }
   }
 
-  function applyPreset(p: BuildPreset): void {
-    presetId = p.id;
-    customised = false;
+  /** Default abilities for the class, subclass and style: the standard array and 16/16 in the main ability and Constitution. */
+  function applyPlan(): void {
+    const c = klass();
+    if (!c) return;
+    const plan = planFor(c, subclassId || undefined, choices[STYLE_KEY], stdValues);
     abMode = 'standard';
-    const order = [...ABILITIES].sort((a, b) => p.abilities[b] - p.abilities[a] || ABILITIES.indexOf(a) - ABILITIES.indexOf(b));
-    order.forEach((a, i) => {
-      stdIdx[a] = Math.min(i, stdValues.length - 1);
-    });
-    for (const slot of klass()?.choices ?? []) {
-      const v = p.choices[slot.key];
-      if (v !== undefined && slot.options.some((o) => o.id === v)) choices[slot.key] = v;
+    applyRecommended(plan.abilities);
+    const two = ABILITIES.find((a) => plan.increases[a] === 2);
+    const one = ABILITIES.find((a) => plan.increases[a] === 1);
+    if (two) plus2 = two;
+    if (one) plus1 = one;
+  }
+
+  function pickClassCard(cd: ClassCard): void {
+    if (classId !== cd.classId) {
+      for (const slot of klass()?.choices ?? []) delete choices[slot.key];
+      classId = cd.classId;
+      skills.clear();
     }
-    presetIncreases();
+    subclassId = cd.subclassId ?? '';
+    if (subclassId) choices[SUBCLASS_KEY] = subclassId;
+    else delete choices[SUBCLASS_KEY];
+    const c = klass();
+    if (!c) return;
+    const styles = stylesOf(c);
+    if (!styles.some((s) => s.id === choices[STYLE_KEY])) {
+      const first = styles[0];
+      if (first) choices[STYLE_KEY] = first.id;
+    }
+    const kits = kitIdsForStyle(c, choices[STYLE_KEY]);
+    if (!kits.includes(choices[KIT_KEY] ?? '')) {
+      const kit = kits[0];
+      if (kit) choices[KIT_KEY] = kit;
+    }
+    fillSlots(otherSlots());
+    applyPlan();
+  }
+
+  /** A fighting style sets the kit (its default) and the default abilities. */
+  function pickStyle(id: string): void {
+    const c = klass();
+    if (!c) return;
+    choices[STYLE_KEY] = id;
+    const kit = kitIdsForStyle(c, id)[0];
+    if (kit) choices[KIT_KEY] = kit;
+    applyPlan();
+  }
+
+  /** Give the origin feat a pick: drop the old feat's choices and preselect the new one's. */
+  function setFeat(id: string): void {
+    if (choices[FEAT_KEY] !== id) for (const slot of featSlots()) delete choices[slot.key];
+    choices[FEAT_KEY] = id;
+    // Spellcasting ability: the highest of the options (usually the one the hero already has).
+    const final = finalScores();
+    for (const slot of featSlots()) {
+      if (slot.key !== 'mi_ability' || slot.options.some((o) => o.id === choices[slot.key])) continue;
+      const best = [...slot.options].sort((x, y) => (final[y.id as Ability] ?? 0) - (final[x.id as Ability] ?? 0))[0];
+      if (best) choices[slot.key] = best.id;
+    }
+    fillSlots(featSlots());
   }
 
   function pickBackground(id: string): void {
-    if (backgroundId !== id) for (const slot of featSlots()) delete choices[slot.key];
     backgroundId = id;
-    const bg = background();
-    if (bg) {
-      plus2 = bg.abilityOptions[0] ?? 'str';
-      plus1 = bg.abilityOptions[1] ?? 'dex';
-      incMode = 'twoOne';
-      presetIncreases();
-    }
     pruneSkills();
+    const bgFeat = background()?.feat?.id ?? options.originFeats[0]?.id;
+    if (bgFeat && (!featTouched || !originFeat())) setFeat(bgFeat);
   }
 
   function pruneSkills(): void {
@@ -267,20 +291,8 @@ export function buildCreation(
     for (const s of [...skills]) if (!pool.has(s)) skills.delete(s);
   }
 
-  function pickClass(id: string): void {
-    if (classId !== id) {
-      for (const slot of klass()?.choices ?? []) delete choices[slot.key];
-      classId = id;
-      skills.clear();
-      presetId = '';
-      customised = false;
-      const first = klass()?.presets?.[0];
-      if (first) applyPreset(first);
-    }
-  }
-
   function featSlots(): ChoiceSlot[] {
-    return background()?.feat?.choices ?? [];
+    return originFeat()?.choices ?? [];
   }
 
   /** Where else in the same group this option is already chosen, if anywhere. */
@@ -310,10 +322,8 @@ export function buildCreation(
     );
   }
 
-  function applyRecommended(): void {
-    const c = klass();
-    if (!c) return;
-    const rec = preset()?.abilities ?? c.recommendedAbilities;
+  /** Put the given scores (a standard-array assignment) in place; in point buy, scale them down to the budget. */
+  function applyRecommended(rec: AbilityScores): void {
     const order = [...ABILITIES].sort((a, b) => rec[b] - rec[a] || ABILITIES.indexOf(a) - ABILITIES.indexOf(b));
     if (abMode === 'standard') {
       order.forEach((a, i) => {
@@ -330,7 +340,6 @@ export function buildCreation(
   }
 
   function stepStd(a: Ability, dir: 1 | -1): void {
-    if (presetId) customised = true;
     // dir = 1 raises the value (lower index in the descending list).
     const to = stdIdx[a] - dir;
     if (to < 0 || to >= stdValues.length) return;
@@ -340,7 +349,6 @@ export function buildCreation(
   }
 
   function stepPb(a: Ability, dir: 1 | -1): void {
-    if (presetId) customised = true;
     const next = pbBase[a] + dir;
     if (next < pb.min || next > pb.max) return;
     if (dir > 0 && costOf(next) - costOf(pbBase[a]) > pointsLeft()) return;
@@ -349,19 +357,15 @@ export function buildCreation(
 
   function quickStart(): void {
     const s = options.species[0];
-    const c = options.classes[0];
+    const first = classCardList[0];
     const b = options.backgrounds[0];
-    if (!s || !c || !b) return;
+    if (!s || !first || !b) return;
     pickSpecies(s.id);
     classId = '';
-    pickClass(c.id);
-    const firstPreset = c.presets?.[0];
-    if (firstPreset) applyPreset(firstPreset);
+    pickClassCard(first);
     pickBackground(b.id);
-    abMode = 'standard';
-    applyRecommended();
     for (const sk of skillPool().slice(0, skillNeed())) skills.add(sk);
-    fillSlots(c.choices);
+    fillSlots(klass()?.choices ?? []);
     fillSlots(featSlots());
     if (!name.trim()) name = RANDOM_NAMES[Math.floor(Math.random() * RANDOM_NAMES.length)] ?? 'Hero';
     step = LAST;
@@ -528,58 +532,78 @@ export function buildCreation(
   }
 
   function stepClass(): HTMLElement[] {
-    const cards = options.classes.map((c) =>
-      card({
-        key: `class-${c.id}`,
-        title: c.name,
-        meta: `Hit die d${c.hitDie} · Primary: ${c.primaryAbilities.map((a) => ABILITY_NAMES[a]).join(', ')}`,
-        description: c.description,
-        bullets: c.featureSummaries,
-        selected: c.id === classId,
+    const cards = classCardList.map((cd) => {
+      const c = options.classes.find((x) => x.id === cd.classId);
+      return card({
+        key: cd.key,
+        title: cd.title,
+        meta: cd.subtitle,
+        description: c?.description ?? '',
+        chips: c ? [`Hit die d${c.hitDie}`, `Primary: ${c.primaryAbilities.map((a) => ABILITY_NAMES[a]).join(', ')}`] : undefined,
+        selected: cd.classId === classId && (cd.subclassId ?? '') === subclassId,
         onPick: () => {
-          pickClass(c.id);
+          pickClassCard(cd);
           refresh();
         },
-      }),
-    );
-    const out = [heading('Choose your class', 'How you fight.'), cardGrid('Class', cards)];
-    const k = klass();
-    if (k?.presets && k.presets.length) out.push(presetPanel(k, k.presets));
-    return out;
+      });
+    });
+    return [heading('Choose your class', 'How you fight.'), cardGrid('Class', cards)];
   }
 
-  function presetChips(k: ClassInfo, p: BuildPreset): string[] {
-    const chips: string[] = [];
-    for (const slot of k.choices) {
-      const o = slot.options.find((x) => x.id === p.choices[slot.key]);
-      if (o) chips.push(o.name);
+  function stepStyle(): HTMLElement[] {
+    const c = klass();
+    if (!c) return [];
+    const styles = stylesOf(c);
+    const kits = kitsOf(c);
+    const out: HTMLElement[] = [
+      heading(styles.length ? 'Choose your fighting style' : 'Choose your starting kit', styles.length ? 'Your style sets your starting gear.' : 'Your starting gear.'),
+    ];
+    if (styles.length) {
+      const cards = styles.map((s) => {
+        const kit = kits.find((k) => k.id === kitIdsForStyle(c, s.id)[0]);
+        return card({
+          key: `style-${s.id}`,
+          title: s.name,
+          description: s.description,
+          chips: kit ? [kit.name] : undefined,
+          selected: choices[STYLE_KEY] === s.id,
+          onPick: () => {
+            pickStyle(s.id);
+            refresh();
+          },
+        });
+      });
+      const styleGrid = cardGrid('Fighting style', cards);
+      styleGrid.classList.add('tf-cards--styles');
+      out.push(styleGrid);
     }
-    const top = p.abilityPriority[0];
-    if (top) chips.push(`${top.toUpperCase()} ${p.abilities[top]}`);
-    return chips;
-  }
-
-  function presetPanel(k: ClassInfo, presets: BuildPreset[]): HTMLElement {
+    const ids = kitIdsForStyle(c, choices[STYLE_KEY]);
     const panel = h('section', 'tf-panel');
-    panel.append(h('h3', 'tf-panel-title', 'Play style'));
-    panel.append(h('p', 'tf-hint', 'Preset abilities and choices. Change anything later.'));
-    const cards = presets.map((p) =>
-      card({
-        key: `preset-${p.id}`,
-        title: p.name,
-        description: p.description,
-        chips: presetChips(k, p),
-        badge: p.id === presetId && customised ? 'Customised' : undefined,
-        compact: true,
-        selected: p.id === presetId,
-        onPick: () => {
-          applyPreset(p);
-          refresh();
-        },
-      }),
-    );
-    panel.append(cardGrid('Play style', cards));
-    return panel;
+    panel.append(h('h3', 'tf-panel-title', 'Starting kit'));
+    if (ids.length > 1) panel.append(h('p', 'tf-hint', 'More than one kit fits. Pick one.'));
+    const kitCards = ids.flatMap((id) => {
+      const k = kits.find((x) => x.id === id);
+      if (!k) return [];
+      return [
+        card({
+          key: `kit-${k.id}`,
+          title: k.name,
+          description: k.description,
+          compact: true,
+          selected: choices[KIT_KEY] === k.id,
+          onPick: () => {
+            choices[KIT_KEY] = k.id;
+            refresh();
+          },
+        }),
+      ];
+    });
+    const grid = cardGrid('Starting kit', kitCards);
+    grid.classList.add('tf-cards--compact');
+    panel.append(grid);
+    out.push(panel);
+    for (const slot of otherSlots()) out.push(choicePanel(c.choices, slot));
+    return out;
   }
 
   function stepBackground(): HTMLElement[] {
@@ -589,8 +613,7 @@ export function buildCreation(
         title: b.name,
         meta: `Skills: ${b.skills.map(skillName).join(', ')}`,
         description: b.description,
-        bullets: [`Can raise ${b.abilityOptions.map((a) => ABILITY_NAMES[a]).join(', ')}`],
-        feat: b.feat ? `${b.feat.name}: ${b.feat.summaries[0] ?? b.feat.description}` : undefined,
+        compact: true,
         selected: b.id === backgroundId,
         onPick: () => {
           pickBackground(b.id);
@@ -598,41 +621,29 @@ export function buildCreation(
         },
       }),
     );
-    const out = [
-      heading('Choose your background', 'Grants skills and ability increases.'),
-      cardGrid('Background', cards),
-    ];
-    const bg = background();
-    if (bg) out.push(increasePanel(bg));
-    if (bg?.feat && bg.feat.choices.length) out.push(featPanel(bg));
+    const bgGrid = cardGrid('Background', cards);
+    bgGrid.classList.add('tf-cards--compact');
+    const out = [heading('Choose your background', 'Two skills. You place the ability bonuses and pick the feat.'), bgGrid];
+    const cols = h('div', 'tf-bg-grid');
+    const left = h('div', 'tf-bg-col');
+    left.append(skillsPanel(), featPanel());
+    const right = h('div', 'tf-bg-col');
+    right.append(abilitiesPanel());
+    cols.append(left, right);
+    out.push(cols);
     return out;
   }
 
-  function increasePanel(bg: BackgroundInfo): HTMLElement {
-    const panel = h('section', 'tf-panel tf-inc');
-    panel.append(h('h3', 'tf-panel-title', `${bg.name}: ability increases`));
-    panel.append(
-      segmented<IncreaseMode>(
-        'Increase pattern',
-        [
-          { key: 'twoOne', label: '+2 / +1' },
-          { key: 'oneOneOne', label: '+1 / +1 / +1' },
-        ],
-        incMode,
-        (k) => {
-          incMode = k;
-          refresh();
-        },
-        'inc-mode',
-      ),
-    );
+  /** The +2 and +1: any two different abilities. */
+  function increaseRows(): HTMLElement {
+    const wrap = h('div', 'tf-inc');
     const pickRow = (label: string, current: Ability, set: (a: Ability) => void, prefix: string): HTMLElement => {
       const row = h('div', 'tf-inc-row');
       row.append(h('span', 'tf-inc-label', label));
       row.append(
         segmented<Ability>(
           label,
-          bg.abilityOptions.map((a) => ({ key: a, label: ABILITY_NAMES[a] })),
+          ABILITIES.map((a) => ({ key: a, label: a.toUpperCase() })),
           current,
           (a) => {
             set(a);
@@ -643,39 +654,33 @@ export function buildCreation(
       );
       return row;
     };
-    if (incMode === 'twoOne') {
-      // Choosing the ability the other slot uses swaps the two.
-      panel.append(
-        pickRow(
-          '+2 to',
-          plus2,
-          (a) => {
-            if (a === plus1) plus1 = plus2;
-            plus2 = a;
-          },
-          'inc2',
-        ),
-        pickRow(
-          '+1 to',
-          plus1,
-          (a) => {
-            if (a === plus2) plus2 = plus1;
-            plus1 = a;
-          },
-          'inc1',
-        ),
-      );
-    } else {
-      panel.append(
-        h('p', 'tf-hint', `${bg.abilityOptions.map((a) => ABILITY_NAMES[a]).join(', ')} each get +1.`),
-      );
-    }
-    return panel;
+    // Choosing the ability the other slot uses swaps the two.
+    wrap.append(
+      pickRow(
+        '+2 to',
+        plus2,
+        (a) => {
+          if (a === plus1) plus1 = plus2;
+          plus2 = a;
+        },
+        'inc2',
+      ),
+      pickRow(
+        '+1 to',
+        plus1,
+        (a) => {
+          if (a === plus2) plus2 = plus1;
+          plus1 = a;
+        },
+        'inc1',
+      ),
+    );
+    return wrap;
   }
 
-  function stepAbilities(): HTMLElement[] {
-    const c = klass();
-    const head = heading('Assign your abilities', 'Base plus background bonus.');
+  function abilitiesPanel(): HTMLElement {
+    const panel = h('section', 'tf-panel tf-ab');
+    panel.append(h('h3', 'tf-panel-title', 'Ability scores'));
     const bar = h('div', 'tf-ab-bar');
     bar.append(
       segmented<'standard' | 'pointbuy'>(
@@ -686,22 +691,21 @@ export function buildCreation(
         ],
         abMode,
         (k) => {
-          if (k !== abMode && presetId) customised = true;
           abMode = k;
           refresh();
         },
         'mode',
       ),
     );
-    const rec = button('tf-btn tf-btn--small', 'Recommended', () => {
-      applyRecommended();
+    const rec = button('tf-btn tf-btn--small', 'Reset', () => {
+      applyPlan();
       refresh();
     });
     rec.dataset['key'] = 'recommended';
-    rec.disabled = !c;
+    rec.title = 'Back to the default for your class and style';
+    rec.disabled = !klass();
     bar.append(rec);
-
-    const panel = h('section', 'tf-panel tf-ab');
+    panel.append(bar);
     if (abMode === 'pointbuy') {
       const left = pointsLeft();
       const pts = h('div', 'tf-ab-points');
@@ -711,6 +715,7 @@ export function buildCreation(
     } else {
       panel.append(h('p', 'tf-hint', `Values ${stdValues.join(', ')}. Use + and − to swap scores.`));
     }
+    panel.append(increaseRows());
     const inc = increases();
     const final = finalScores();
     const table = h('div', 'tf-ab-table');
@@ -721,14 +726,6 @@ export function buildCreation(
       const row = h('div', 'tf-ab-row');
       const nm = h('span', 'tf-ab-name');
       nm.append(h('strong', undefined, a.toUpperCase()), h('span', 'tf-ab-full', ABILITY_NAMES[a]));
-      const starred = preset() ? preset()?.abilityPriority.slice(0, 2) : c?.primaryAbilities;
-      if (starred?.includes(a)) {
-        const star = h('span', 'tf-ab-primary');
-        star.title = 'Primary ability for this class';
-        star.append(createIcon('star', 'tf-icon'));
-        star.setAttribute('aria-label', 'Primary ability');
-        nm.append(star);
-      }
       const ctl = h('span', 'tf-ab-ctl');
       const dec = h('button', 'tf-step-btn', '−');
       const incBtn = h('button', 'tf-step-btn', '+');
@@ -771,18 +768,16 @@ export function buildCreation(
       table.append(row);
     }
     panel.append(table);
-    return [head, bar, panel];
+    return panel;
   }
 
-  function stepSkills(): HTMLElement[] {
+  function skillsPanel(): HTMLElement {
+    const sk = h('section', 'tf-panel');
     const c = klass();
-    const out: HTMLElement[] = [heading('Skills and training', 'Pick skills and class options.')];
-    if (!c) return out;
+    if (!c) return sk;
     const granted = grantedSkills();
     const need = skillNeed();
     const pool = skillPool();
-
-    const sk = h('section', 'tf-panel');
     sk.append(h('h3', 'tf-panel-title', `Class skills: choose ${need}`));
     const counter = h('span', 'tf-counter', `${skills.size} / ${need}`);
     counter.classList.toggle('is-done', skills.size === need);
@@ -806,10 +801,7 @@ export function buildCreation(
       for (const s of granted) gw.append(chipToggle(`granted-${s}`, skillName(s), 'granted'));
       sk.append(gw);
     }
-    out.push(sk);
-
-    for (const slot of c.choices) out.push(choicePanel(c.choices, slot));
-    return out;
+    return sk;
   }
 
   function slotCards(slots: ChoiceSlot[], slot: ChoiceSlot, compact: boolean, onEdit?: () => void): HTMLElement {
@@ -838,20 +830,29 @@ export function buildCreation(
     const panel = h('section', 'tf-panel');
     panel.append(h('h3', 'tf-panel-title', slot.name));
     panel.append(
-      slotCards(slots, slot, slot.options.length > 5, () => {
-        if (presetId) customised = true;
-      }),
+      slotCards(slots, slot, slot.options.length > 5),
     );
     return panel;
   }
 
-  function featPanel(bg: BackgroundInfo): HTMLElement {
-    const feat = bg.feat;
+  /** Origin feat: any of them (the background's own is the default), then its choices. */
+  function featPanel(): HTMLElement {
     const panel = h('section', 'tf-panel tf-feat');
+    panel.append(h('h3', 'tf-panel-title', 'Origin feat'));
+    const row = h('div', 'tf-skills');
+    for (const f of options.originFeats) {
+      row.append(
+        chipToggle(`feat-${f.id}`, f.name, f.id === choices[FEAT_KEY] ? 'on' : 'off', () => {
+          featTouched = true;
+          setFeat(f.id);
+          refresh();
+        }),
+      );
+    }
+    panel.append(row);
+    const feat = originFeat();
     if (!feat) return panel;
-    const casting = feat.choices.some((s) => /spell|cantrip/i.test(s.name));
-    panel.append(h('h3', 'tf-panel-title', `${feat.name} \u2014 ${casting ? 'choose your spells' : 'make your choices'}`));
-    panel.append(h('p', 'tf-hint', feat.description));
+    panel.append(h('p', 'tf-hint', feat.summaries[0] ?? feat.description));
     for (const slot of feat.choices) {
       panel.append(h('h4', 'tf-sub-title', slot.name), slotCards(feat.choices, slot, slot.options.length > 4));
     }
@@ -907,26 +908,25 @@ export function buildCreation(
       return r;
     };
     const left = h('div', 'tf-sheet-col');
-    left.append(
-      kv('Species', [sp?.name ?? '–', ...(sp?.choices ?? []).map((slot) => slot.options.find((o) => o.id === choices[slot.key])?.name ?? '')].filter(Boolean).join(', ')),
-      kv('Class', c?.name ?? '–'),
-      kv('Background', bg?.name ?? '–'),
-    );
-    const chosen = [...skills, ...grantedSkills().filter((s) => !skills.has(s))];
-    left.append(kv('Skills', chosen.map(skillName).join(', ') || '–'));
+    left.append(kv('Class', classTitle()));
     if (c) {
       for (const slot of c.choices) {
         const o = slot.options.find((x) => x.id === choices[slot.key]);
         left.append(kv(slot.name, o?.name ?? '–'));
       }
     }
-    if (c?.presets?.length) left.append(kv('Play style', customised ? 'Custom' : (preset()?.name ?? 'Custom')));
-    const feat = bg?.feat;
+    left.append(
+      kv('Species', [sp?.name ?? '–', ...(sp?.choices ?? []).map((slot) => slot.options.find((o) => o.id === choices[slot.key])?.name ?? '')].filter(Boolean).join(', ')),
+      kv('Background', bg?.name ?? '–'),
+    );
+    const chosen = [...skills, ...grantedSkills().filter((s) => !skills.has(s))];
+    left.append(kv('Skills', chosen.map(skillName).join(', ') || '–'));
+    const feat = originFeat();
     if (feat) {
       const names = feat.choices.map((slot) => slot.options.find((x) => x.id === choices[slot.key])?.name ?? '–');
       const text =
         names.length > 1
-          ? `${feat.name}: ${names.slice(0, -1).join(', ')} \u2014 ${names[names.length - 1] ?? ''}`
+          ? `${feat.name}: ${names.slice(0, -1).join(', ')} — ${names[names.length - 1] ?? ''}`
           : names.length === 1
             ? `${feat.name}: ${names[0] ?? ''}`
             : feat.name;
@@ -950,14 +950,7 @@ export function buildCreation(
     return out;
   }
 
-  const STEP_BUILDERS: (() => HTMLElement[])[] = [
-    stepSpecies,
-    stepClass,
-    stepBackground,
-    stepAbilities,
-    stepSkills,
-    stepSummary,
-  ];
+  const STEP_BUILDERS: (() => HTMLElement[])[] = [stepClass, stepStyle, stepSpecies, stepBackground, stepSummary];
 
   // ---------------------------------------------------------------------
   // Frame
@@ -997,7 +990,7 @@ export function buildCreation(
   frame.append(head, body, foot);
   root.append(frame);
 
-  // Optional hero preview (wide screens only, via CSS): one model in its own small canvas, updated on species / preset picks.
+  // Optional hero preview (wide screens only, via CSS): one model in its own small canvas, updated on species, class and kit picks (the kit sets the gear it wears).
   const lookCanvas = h('canvas', 'tf-create-look') as HTMLCanvasElement;
   lookCanvas.setAttribute('aria-hidden', 'true');
   frame.append(lookCanvas);
@@ -1005,21 +998,22 @@ export function buildCreation(
   let lookFailed = false;
   let lookKey = '';
   function updateLook(): void {
-    const key = `${speciesId}|${classId}|${presetId}`;
-    if (lookFailed || key === lookKey || !speciesId || !root.isConnected || getComputedStyle(lookCanvas).display === 'none') return;
+    const sp = speciesId || options.species[0]?.id || '';
+    const key = `${sp}|${classId}|${choices[KIT_KEY] ?? ''}`;
+    if (lookFailed || key === lookKey || !sp || !classId || !root.isConnected || getComputedStyle(lookCanvas).display === 'none') return;
     lookKey = key;
     void (async () => {
       try {
         if (!lookView) {
-          const [{ HeroPreview }, { previewVisual }] = await Promise.all([import('../render/heroPreview'), import('../game/heroLook')]);
+          const [{ HeroPreview }, { kitVisual }] = await Promise.all([import('../render/heroPreview'), import('../game/heroLook')]);
           const view = new HeroPreview(lookCanvas, { turntable: true, spacing: 1.8, minDist: 3.8 });
           lookView = {
             show: (v) => view.show(v),
             dispose: () => view.dispose(),
           };
-          lookPreviewVisual = previewVisual;
+          lookPreviewVisual = kitVisual;
         }
-        if (lookPreviewVisual) await lookView.show([lookPreviewVisual(speciesId, classId, presetId)]);
+        if (lookPreviewVisual) await lookView.show([lookPreviewVisual(sp, classId, choices[KIT_KEY] ?? '')]);
       } catch (err) {
         console.warn('Hero preview unavailable', err);
         lookFailed = true;
@@ -1095,8 +1089,10 @@ export function buildCreation(
   });
 
   {
-    const first = klass()?.presets?.[0];
-    if (first) applyPreset(first);
+    const first = classCardList[0];
+    if (first) pickClassCard(first);
+    const bg = options.backgrounds[0];
+    if (bg) pickBackground(bg.id);
   }
   refresh();
   void nameInput;

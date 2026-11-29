@@ -933,6 +933,14 @@ export interface ClassInfo {
   choices: ChoiceSlot[];
   /** Suggested standard-array assignment for the class's default play style. */
   recommendedAbilities: AbilityScores;
+  /** The subclasses to pick from on the class card (one entry: no choice). Absent: none. */
+  subclasses?: { id: string; name: string; summary: string; castingAbility?: Ability }[];
+  /** Spellcasting ability of the class (a subclass may override it), if it casts. */
+  castingAbility?: Ability;
+  /** Level-1 fighting styles the class offers (the options of its `fightingStyle` choice), empty when it has none. */
+  styles: ChoiceOption[];
+  /** For each style id: the starting kits that fit it, the first being the default (see `styleKitCandidates`). */
+  styleKits: Record<string, string[]>;
   /**
    * Ready-made play styles (e.g. Defender, Great Weapon, Archer). Choosing one
    * pre-fills coherent abilities and class choices; everything stays editable.
@@ -961,10 +969,11 @@ export interface BackgroundInfo {
   id: string;
   name: string;
   description: string;
-  /** The three abilities this background can raise (+2/+1 or +1/+1/+1). */
-  abilityOptions: Ability[];
   skills: Skill[];
-  /** The origin feat this background grants. Its choices are stored in CharacterBuild.choices. */
+  /**
+   * The background's traditional origin feat: the default pick. House rule: the player may take any origin feat
+   * (`CreationOptions.originFeats`); the pick is stored in `CharacterBuild.choices['originFeat']`.
+   */
   feat?: FeatInfo;
 }
 
@@ -1033,6 +1042,8 @@ export interface CreationOptions {
   species: SpeciesInfo[];
   classes: ClassInfo[];
   backgrounds: BackgroundInfo[];
+  /** Every origin feat a hero may take, whatever the background. */
+  originFeats: FeatInfo[];
   standardArray: number[];
   pointBuy: { budget: number; min: number; max: number; costs: Record<number, number> };
 }
@@ -1045,7 +1056,7 @@ export interface CharacterBuild {
   backgroundId: string;
   /** Base scores before background increases. */
   baseAbilities: AbilityScores;
-  /** Increases from the background; values sum to 3, each 0..2. */
+  /** Free +2 and +1 on two different abilities (house rule: backgrounds do not tie to abilities). */
   abilityIncreases: Partial<Record<Ability, number>>;
   skills: Skill[];
   /** ChoiceSlot.key -> ChoiceOption.id, accumulated across levels. */

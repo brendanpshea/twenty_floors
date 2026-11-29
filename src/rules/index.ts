@@ -71,7 +71,8 @@ export {
 export * from './slots';
 export { expertSkills, skillProficiency, trainedSkillSet } from './expertise';
 export { riderPolicyOf, withRiderPolicy, heroRiders, riderHint, smiteDice, smiteCast, markCast, trivialFight, type SmiteContext, type MarkContext, type RiderCast } from './riders';
-export { classResources, ridersAt, expertiseAt, recallAt, preparedAt, slotRowAt, type PreparedSpell, type ClassDef, type ClassFeature } from './classes';
+export { getClass, stylePreset, styleKitCandidates, subclassOf, castingAbilityFor, defaultAbilityPlan, classResources, ridersAt, expertiseAt, recallAt, preparedAt, slotRowAt, type PreparedSpell, type ClassDef, type ClassFeature } from './classes';
+export { ORIGIN_FEATS, ORIGIN_FEAT_KEY, buildOriginFeat, getOriginFeat } from './backgrounds';
 export { HALF_CASTER_SLOTS, THIRD_CASTER_SLOTS } from '../data/spellSlots';
 export { createCombat, attacksLeft, combatDepth, pushPreview, ELEVATION_ATTACK_BONUS, BREAK_FREE_ID, BREAK_FREE_DC, type CombatOptions, type PushPreview } from './combat';
 export { SHOVE_PUSH_ID, SHOVE_TRIP_ID } from './actions';

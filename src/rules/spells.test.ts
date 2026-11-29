@@ -165,10 +165,9 @@ describe('presets', () => {
         expect(() => createCharacter(build)).not.toThrow();
       }
     }
-    const soldier = BACKGROUNDS.find((b) => b.id === 'soldier') as (typeof BACKGROUNDS)[number];
     // Default 16/16: +2 on the second priority, +1 on the first.
-    expect(assignIncreases(soldier, ['dex', 'con', 'str'])).toEqual({ con: 2, dex: 1 });
-    expect(assignIncreases(soldier, ['str', 'con', 'dex'])).toEqual({ con: 2, str: 1 });
+    expect(assignIncreases(['dex', 'con', 'str'])).toEqual({ con: 2, dex: 1 });
+    expect(assignIncreases(['str', 'con', 'dex'])).toEqual({ con: 2, str: 1 });
   });
 });
 
