@@ -57,6 +57,11 @@ const navReaders = new WeakMap<CombatApi, NavGrid>();
 
 /** Legendary actions: what a condition a target does not have yet is worth, in points of damage, when a legendary option is chosen. */
 export const LEGENDARY = { conditionValue: 12 };
+/**
+ * HOUSE RULE (off until measured): when the hero surprises EVERY enemy (the "unseen" opener), the surprised monsters also
+ * lose their first turn. Never in a boss fight (bosses are always alert, so there is no contest). Mutable for the balance harness.
+ */
+export const SURPRISE = { loseFirstTurn: false };
 
 /** The floor depth this combat was created for (hazard damage is 1d6 per depth); 1 when none was given. */
 export function combatDepth(combat: CombatApi): number {
@@ -261,6 +266,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const opener = new Set<string>();
   /** Creatures Surprised as the fight began (Disadvantage on Initiative). */
   const surprised: string[] = [];
+  /** Surprised monsters that lose their first turn (SURPRISE.loseFirstTurn). */
+  const lostTurn = new Set<string>();
   /** Cloak of Displacement: wearers whose displacement is up (it ends when they are hit and returns at the start of their turn). */
   const displaced = new Set<string>(all.filter((c) => hasFlag(c, 'displacement')).map((c) => c.id));
   /** Experiment (fallsTakeTurn): creatures in a pit until the end of their next turn, with where they fell in. */
@@ -2151,6 +2158,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         log(`${c.name} regenerates ${c.hp - before} HP.`);
       }
     }
+    if (lostTurn.delete(c.id) && isAlive(c)) {
+      emit({ type: 'turnStart', creatureId: c.id });
+      log(`${c.name} is caught off guard and loses its turn.`);
+      turn.movementLeft = 0;
+      return false;
+    }
     if (pitted.has(c.id)) {
       emit({ type: 'turnStart', creatureId: c.id });
       log(`${c.name} is out of the fight in the pit.`);
@@ -2850,6 +2863,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const hero = byId.get('player');
       if (options.heroUnseen && hero && isAlive(hero)) {
         opener.add(hero.id);
+        if (SURPRISE.loseFirstTurn) for (const id of surprised) if (byId.get(id)?.faction === 'enemy') lostTurn.add(id);
         // Already invisible (Greater Invisibility): no second veil.
         if (!hasFlag(hero, 'unseen')) feature(hero, 'unseen', 'Unseen', {});
       }
