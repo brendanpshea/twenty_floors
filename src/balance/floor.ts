@@ -38,6 +38,12 @@ import {
 import { SHORT_RESTS_PER_LONG_REST, type CompanionStance, type CompanionState } from '../core/types';
 import { getItem } from '../rules/items';
 
+/** Debug: when set to an array, every fight's events are appended to it. */
+export let DEBUG_EVENTS: GameEvent[] | undefined;
+export function setDebugEvents(a: GameEvent[] | undefined): void {
+  DEBUG_EVENTS = a;
+}
+
 export interface FloorOptions {
   runSeed: number;
   depth: number;
@@ -193,6 +199,7 @@ function fight(
   }
   if (combat.winner === 'player') return finish(true);
   let killer = 'unknown';
+  if (DEBUG_EVENTS) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
   for (let i = events.length - 1; i >= 0; i--) {
     const e = events[i] as GameEvent;
     if (e.type === 'damage' && e.targetId === 'player' && e.sourceId) {
