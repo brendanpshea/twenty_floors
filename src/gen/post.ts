@@ -2,10 +2,11 @@ import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
 import { GenFail, Grid, K, NEI8, isWalkKind } from './grid';
 import { LIGHT_TYPES, PropLayer, type DecorCtx, type Layout, type RoomInfo } from './layout';
+import { dressRooms, purposeLight, stripLitter, type DressEnv, type DressReport } from './dress';
 import { roomFeatures } from './features';
 import { buildFormation } from './formations';
 import { buildCost, createNavGrid, floodReach } from './nav';
-import { REST_LIGHT, dressNook, placeRestSpots } from './rest';
+import { REST_LIGHT, dressNook, placeRestSpots, restSetProblems } from './rest';
 import { buildView, entranceFields, refreshReach, type StageEnv } from './roomview';
 import { chestCell, enrichRoom, seedHazards } from './stage';
 import { addWalls } from './walls';
@@ -25,6 +26,7 @@ export interface FloorRequest {
 export interface FinalizeReport {
   restTiers: number[];
   setPiece?: string;
+  dress?: DressReport;
 }
 
 export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: FinalizeReport): FloorPlan {
@@ -77,6 +79,7 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
     exit,
   };
   layout.decorate(ctx);
+  const themed = new Set(props.list);
 
   const lava = req.theme === 'foundry' || req.theme === 'hell' || req.theme === 'lair';
   const plan: FloorPlan = {
@@ -130,11 +133,21 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   }
 
   repairConnectivity(plan, props);
+  // Set dressing (see dress.ts): lone litter goes before the torches, composed vignettes after them.
+  const denv: DressEnv = { g, plan, props, infos, doorDist, edge, theme: req.theme };
+  const stripped = stripLitter(denv, themed);
   const spawnCells = new Set(spawns.map((s) => g.idx(s.pos.x, s.pos.y)));
   for (const s of plan.restSpots) spawnCells.add(g.idx(s.x, s.y));
   const route = new Set(rest.path);
   addTorches(g, infos, props, spawnCells, rng.fork('torches'), route, exit);
-  plan.lights = buildLights(props, rng.fork('lights'), plan.restSpots, rest.path, exit);
+  const mark = props.list.length;
+  const dressed = dressRooms(denv, rng.fork('dress'));
+  settleDressing(plan, props, mark);
+  if (report) report.dress = { rooms: dressed, stripped, props: props.list.slice(mark) };
+  plan.lights = buildLights(props, rng.fork('lights'), plan.restSpots, rest.path, exit, (p) => {
+    const id = g.room[g.idx(p.x, p.y)] as number;
+    return id >= 0 ? purposeLight(req.theme, plan.rooms[id]?.purpose) : null;
+  });
   return plan;
 }
 
@@ -421,6 +434,38 @@ function repairConnectivity(plan: FloorPlan, props: PropLayer): void {
   throw new GenFail('connectivity repair did not converge');
 }
 
+/**
+ * Dressing never costs a floor: if its blocking props (all after `mark` in the list) cut a route or upset the rest
+ * spots, they go again, newest first, and as a last resort all of them.
+ */
+function settleDressing(plan: FloorPlan, props: PropLayer, mark: number): void {
+  const w = plan.width;
+  const mine = (): number[] => {
+    const out: number[] = [];
+    for (let k = mark; k < props.list.length; k++) if ((props.list[k] as FloorPlan['props'][number]).blocking) out.push(k);
+    return out;
+  };
+  if (mine().length === 0) return;
+  const targets: GridPos[] = [plan.exit, ...plan.rooms.map((r) => r.center), ...plan.spawns.map((s) => s.pos)];
+  const connected = (): boolean => {
+    const cost = buildCost(plan);
+    for (const r of plan.restSpots) cost[r.y * w + r.x] = 0;
+    const reach = floodReach(plan, plan.entrance, cost);
+    return targets.every((t) => reach[t.y * w + t.x] === 1);
+  };
+  const drop = (k: number): void => {
+    const p = props.list[k] as FloorPlan['props'][number];
+    props.list.splice(k, 1);
+    props.occ[p.pos.y * w + p.pos.x] = 0;
+  };
+  for (let guard = 0; guard < 40 && !connected(); guard++) {
+    const k = mine().pop();
+    if (k === undefined) break;
+    drop(k);
+  }
+  if (restSetProblems(plan).length > 0 || !connected()) for (const k of mine().reverse()) drop(k);
+}
+
 // ---------------------------------------------------------------------------
 // Torches and lights
 
@@ -483,9 +528,11 @@ const LIGHT_DEFS: Record<string, { color: number; intensity: [number, number]; r
   sigil: { color: 0xff3a2a, intensity: [1, 1.3], radius: [5, 6] },
   gold_pile: { color: 0xffc850, intensity: [0.6, 0.8], radius: [3.5, 4.5] },
   crystal: { color: 0x55d8ff, intensity: [1, 1.4], radius: [5, 6.5] },
+  candles: { color: 0xffc070, intensity: [0.6, 0.8], radius: [3, 3.8] },
+  ashes: { color: 0xff6a28, intensity: [0.5, 0.7], radius: [3, 3.5] },
 };
 
-function buildLights(props: PropLayer, rng: Rng, restSpots: GridPos[], path: number[], exit: GridPos): LightPlacement[] {
+function buildLights(props: PropLayer, rng: Rng, restSpots: GridPos[], path: number[], exit: GridPos, bias: (p: GridPos) => { color: number; gain: number } | null): LightPlacement[] {
   const w = props.g.w;
   const cands = props.list.filter((p) => LIGHT_TYPES.has(p.type));
   const nearExit = (p: GridPos): boolean => Math.max(Math.abs(p.x - exit.x), Math.abs(p.y - exit.y)) <= 3;
@@ -524,14 +571,22 @@ function buildLights(props: PropLayer, rng: Rng, restSpots: GridPos[], path: num
         break;
       }
     }
-    const gain = onRoute ? 1.15 : 0.8;
+    const b = bias(p.pos);
+    const gain = (onRoute ? 1.15 : 0.8) * (b?.gain ?? 1);
+    // A room's purpose tints its lights (a shrine colder, a smithy hotter) without hiding what the light is.
+    const base = tint ?? def.color;
     return {
       pos: { x: p.pos.x, y: p.pos.y },
-      color: tint ?? def.color,
+      color: b && tint === undefined ? mixColor(base, b.color, 0.4) : base,
       intensity: round2(rng.range(def.intensity[0], def.intensity[1]) * gain),
       radius: round2(rng.range(def.radius[0], def.radius[1])),
     };
   }));
+}
+
+function mixColor(a: number, b: number, t: number): number {
+  const ch = (sh: number): number => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
 function round2(v: number): number {

@@ -57,6 +57,18 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   standing_stone: true,
   reeds: false,
   boulder: true,
+  // Set dressing (src/gen/dress.ts): small floor clutter, never in the way.
+  skull_pile: false,
+  candles: false,
+  bedroll: false,
+  pot: false,
+  sack: false,
+  ashes: false,
+  scorch: false,
+  slime: false,
+  husk: false,
+  planks: false,
+  rug: false,
 };
 
 const THEME_PROPS: Record<string, string[]> = {
@@ -76,7 +88,12 @@ const THEME_PROPS: Record<string, string[]> = {
   lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier'],
   ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire'],
 };
-const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones'];
+const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug'];
+
+/** Whether a floor of this theme may hold a prop of this type. */
+export function propAllowed(theme: string, type: string): boolean {
+  return PROP_BLOCKING[type] !== undefined && (COMMON_PROPS.includes(type) || (THEME_PROPS[theme] ?? []).includes(type));
+}
 
 /** Returns a list of problems with a floor; empty means valid. */
 export function validateFloor(plan: FloorPlan): string[] {
@@ -380,8 +397,7 @@ export function validateFloor(plan: FloorPlan): string[] {
   const propAt = new Map<string, boolean>();
   const blockingAt = new Set<number>();
   for (const p of plan.props) {
-    const allowed = COMMON_PROPS.includes(p.type) || (THEME_PROPS[plan.theme] ?? []).includes(p.type);
-    if (!allowed) fail(`prop ${p.type} not allowed in ${plan.theme}`);
+    if (!propAllowed(plan.theme, p.type)) fail(`prop ${p.type} not allowed in ${plan.theme}`);
     if (PROP_BLOCKING[p.type] !== p.blocking) fail(`prop ${p.type} blocking flag wrong`);
     if (!cellOk(p.pos)) {
       fail('prop out of bounds');

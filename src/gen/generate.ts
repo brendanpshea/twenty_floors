@@ -4,6 +4,7 @@ import { roomFeatures, type RoomFeatures } from './features';
 import { GenFail } from './grid';
 import { buildGraph, fallbackGraph } from './graph';
 import type { Layout } from './layout';
+import type { DressReport } from './dress';
 import { finalize, type FinalizeReport } from './post';
 import { genCrypt } from './themes/crypt';
 import { genDepths } from './themes/depths';
@@ -38,6 +39,8 @@ export interface GenerateReport {
   restTiers: number[];
   /** Name of the set piece built on this floor, if any. */
   setPiece?: string;
+  /** What the set-dressing pass did per room (purpose, level, budget, props placed, walk route). */
+  dress?: DressReport;
   /** The terrain a room offers (hazard edge, cover, chokepoint, height); computed on demand. */
   features(roomId: number): RoomFeatures;
 }
@@ -114,7 +117,7 @@ export function generateFloorReport(opts: GenerateOptions): GenerateReport {
       const info: FinalizeReport = { restTiers: [] };
       const plan = finalize(layout, req, rng.fork('post'), info);
       const errs = validateFloor(plan);
-      if (errs.length === 0) return { plan, attempts: attempt + 1, fallback: false, failures, restTiers: info.restTiers, setPiece: info.setPiece, features: (id) => roomFeatures(plan, id) };
+      if (errs.length === 0) return { plan, attempts: attempt + 1, fallback: false, failures, restTiers: info.restTiers, setPiece: info.setPiece, dress: info.dress, features: (id) => roomFeatures(plan, id) };
       failures.push(`invalid: ${errs[0]}`);
     } catch (e) {
       if (!(e instanceof GenFail)) throw e;

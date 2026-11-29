@@ -1,0 +1,305 @@
+import type { RoomRole, ThemeId } from '../core/types';
+
+/**
+ * Set-dressing tables for src/gen/dress.ts: vignettes (small authored clusters placed as one unit) and room purposes
+ * per theme. Pure data; the dresser filters out any piece whose prop type the theme does not allow (validate.ts), so a
+ * shared vignette degrades gracefully (a piece with an `alt` falls back to it, else it is skipped).
+ */
+
+/** Where a vignette's parent piece stands. */
+export type Anchor = 'corner' | 'wall' | 'door' | 'centre' | 'open';
+
+/**
+ * One prop of a vignette. Offsets are in the anchor's frame: `o` steps out from the wall into the room, `a` steps
+ * along the wall (for a corner, away from the other wall). Centre and open anchors use a random frame.
+ */
+export interface Piece {
+  t: string;
+  a?: number;
+  o?: number;
+  /** Chance the piece appears (default 1). The first piece (the parent) always does, or the vignette fails. */
+  p?: number;
+  /** Used instead when `t` may not stand here (not allowed in the theme, or a blocking prop where blocking is refused). */
+  alt?: string;
+  /** Facing: 'wall' points at the anchor's wall, 'out' into the room, 'along' along the wall; default random. */
+  rot?: 'wall' | 'out' | 'along';
+}
+
+export interface Vignette {
+  anchor: Anchor;
+  pieces: Piece[];
+  /** Small clutter strewn round the parent with distance falloff (parent/child clustering). */
+  scatter?: { t: string[]; n: [number, number]; r: number };
+}
+
+export interface Purpose {
+  id: string;
+  w: number;
+  /** Vignette ids, first ones preferred for the focal spot. */
+  v: string[];
+  /** Multiplier on the room's decoration budget. */
+  density: number;
+  /** Light colour bias (blended into the room's lights) and intensity gain. */
+  light: { color: number; gain: number };
+  /** Room roles this purpose may go to (default: entrance, combat, treasure). */
+  roles?: RoomRole[];
+}
+
+export interface ThemeDress {
+  purposes: Purpose[];
+  /** Single props for the quiet corners of a room after the focal spots are dressed. */
+  touch: string[];
+  /** Built architecture: focal vignettes may be mirrored across the room's axis. */
+  mirror: boolean;
+}
+
+export const VIGNETTES: Record<string, Vignette> = {
+  camp: {
+    anchor: 'wall',
+    pieces: [{ t: 'bedroll', rot: 'along' }, { t: 'campfire', o: 2, alt: 'ashes' }, { t: 'pot', a: 1, o: 2, p: 0.8 }, { t: 'sack', a: -1, p: 0.7 }, { t: 'bedroll', a: 2, rot: 'along', p: 0.5 }],
+  },
+  bedrolls: {
+    anchor: 'wall',
+    pieces: [{ t: 'bedroll', rot: 'along' }, { t: 'bedroll', a: 2, rot: 'along' }, { t: 'sack', a: 1, p: 0.6 }, { t: 'bedroll', a: 4, rot: 'along', p: 0.7 }, { t: 'pot', a: 3, o: 1, p: 0.5 }, { t: 'ashes', a: 2, o: 2, p: 0.5 }],
+  },
+  crates: {
+    anchor: 'corner',
+    pieces: [{ t: 'crate', alt: 'planks' }, { t: 'barrel', a: 1, alt: 'sack' }, { t: 'crate', o: 1, p: 0.7, alt: 'sack' }, { t: 'sack', a: 1, o: 1, p: 0.6 }, { t: 'sack', a: 2, p: 0.5 }, { t: 'planks', o: 2, p: 0.4 }],
+  },
+  barrels: {
+    anchor: 'wall',
+    pieces: [{ t: 'barrel', alt: 'sack' }, { t: 'barrel', a: 1, p: 0.8, alt: 'sack' }, { t: 'crate', a: -1, p: 0.5, alt: 'planks' }, { t: 'sack', o: 1, p: 0.4 }],
+  },
+  bonepile: {
+    anchor: 'corner',
+    pieces: [{ t: 'bones' }, { t: 'skull_pile', a: 1 }, { t: 'bones', o: 1, p: 0.7 }, { t: 'skull_pile', a: 1, o: 1, p: 0.35 }],
+    scatter: { t: ['bones', 'rubble'], n: [1, 2], r: 2 },
+  },
+  skulls: {
+    anchor: 'wall',
+    pieces: [{ t: 'skull_pile' }, { t: 'candles', a: 1, p: 0.7 }, { t: 'candles', a: -1, p: 0.7 }, { t: 'bones', o: 1, p: 0.5 }],
+  },
+  shrine: {
+    anchor: 'wall',
+    pieces: [{ t: 'statue', alt: 'skull_pile', rot: 'out' }, { t: 'rug', o: 1, rot: 'out', p: 0.8 }, { t: 'candles', a: -1 }, { t: 'candles', a: 1 }, { t: 'urn', a: -2, p: 0.5, alt: 'candles' }, { t: 'urn', a: 2, p: 0.5, alt: 'candles' }],
+  },
+  altar: {
+    anchor: 'wall',
+    pieces: [{ t: 'altar', alt: 'sigil', rot: 'out' }, { t: 'rug', o: 1, rot: 'out', p: 0.6 }, { t: 'candles', a: -1 }, { t: 'candles', a: 1 }, { t: 'sigil', o: 2, p: 0.5 }, { t: 'skull_pile', a: 2, p: 0.5 }],
+  },
+  vigil: {
+    anchor: 'centre',
+    pieces: [{ t: 'skull_pile', alt: 'candles' }, { t: 'candles', a: 1 }, { t: 'candles', a: -1 }, { t: 'candles', o: 1 }, { t: 'candles', o: -1 }],
+  },
+  ritual: {
+    anchor: 'centre',
+    pieces: [{ t: 'sigil', alt: 'scorch' }, { t: 'candles', a: 1, o: 1 }, { t: 'candles', a: -1, o: 1 }, { t: 'candles', a: 1, o: -1 }, { t: 'candles', a: -1, o: -1 }],
+  },
+  collapse: {
+    anchor: 'corner',
+    pieces: [{ t: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', o: 1 }, { t: 'broken_pillar', a: 1, o: 1, p: 0.5, alt: 'rubble' }, { t: 'planks', a: 2, p: 0.4 }],
+    scatter: { t: ['rubble'], n: [1, 2], r: 2 },
+  },
+  webs: {
+    anchor: 'corner',
+    pieces: [{ t: 'cobweb' }, { t: 'husk', a: 1, p: 0.6 }, { t: 'bones', a: 1, o: 1, p: 0.5 }, { t: 'husk', o: 1, p: 0.4 }],
+    scatter: { t: ['bones'], n: [0, 1], r: 2 },
+  },
+  mushring: {
+    anchor: 'open',
+    pieces: [
+      { t: 'giant_mushroom', alt: 'mushrooms' },
+      { t: 'mushrooms', a: 1, p: 0.8 },
+      { t: 'mushrooms', a: -1, p: 0.8 },
+      { t: 'mushrooms', o: 1, p: 0.8 },
+      { t: 'mushrooms', o: -1, p: 0.8 },
+      { t: 'mushrooms', a: 1, o: 1, p: 0.4 },
+      { t: 'mushrooms', a: -1, o: -1, p: 0.4 },
+    ],
+  },
+  mushpatch: {
+    anchor: 'wall',
+    pieces: [{ t: 'mushrooms' }, { t: 'mushrooms', a: 1 }, { t: 'mushrooms', o: 1, p: 0.6 }, { t: 'mushrooms', a: -1, p: 0.5 }],
+    scatter: { t: ['mushrooms', 'bones'], n: [0, 1], r: 2 },
+  },
+  study: {
+    anchor: 'wall',
+    pieces: [{ t: 'desk', o: 1, alt: 'book_pile', rot: 'wall' }, { t: 'rug', o: 2, rot: 'along', p: 0.7 }, { t: 'candles', a: 1 }, { t: 'book_pile', a: -1 }, { t: 'book_pile', a: 1, o: 2, p: 0.4 }],
+  },
+  fallenshelf: {
+    anchor: 'wall',
+    pieces: [{ t: 'planks', rot: 'along' }, { t: 'book_pile', a: 1 }, { t: 'book_pile', o: 1 }, { t: 'book_pile', a: -1, o: 1, p: 0.6 }, { t: 'planks', a: 1, o: 1, p: 0.4 }],
+    scatter: { t: ['book_pile'], n: [0, 1], r: 2 },
+  },
+  reading: {
+    anchor: 'centre',
+    pieces: [{ t: 'rug', rot: 'along' }, { t: 'lectern', o: 1, alt: 'book_pile', rot: 'out' }, { t: 'candles', a: 1, o: 1, p: 0.7 }, { t: 'book_pile', a: -1, o: -1, p: 0.6 }],
+  },
+  smithy: {
+    anchor: 'wall',
+    pieces: [{ t: 'anvil', o: 1, alt: 'scorch' }, { t: 'scorch', o: 2 }, { t: 'ingots', a: 1, alt: 'planks' }, { t: 'rubble', a: -1, p: 0.5 }, { t: 'scorch', a: 1, o: 2, p: 0.5 }],
+  },
+  slag: {
+    anchor: 'corner',
+    pieces: [{ t: 'rubble' }, { t: 'scorch', a: 1 }, { t: 'scorch', o: 1 }, { t: 'ingots', a: 1, o: 1, p: 0.4, alt: 'rubble' }],
+    scatter: { t: ['scorch', 'rubble'], n: [1, 2], r: 2 },
+  },
+  chains: {
+    anchor: 'wall',
+    pieces: [{ t: 'chain', rot: 'wall' }, { t: 'bones', o: 1, p: 0.7 }, { t: 'skull_pile', a: 1, p: 0.5 }, { t: 'chain', a: 2, rot: 'wall', p: 0.6 }],
+  },
+  sludge: {
+    anchor: 'corner',
+    pieces: [{ t: 'slime' }, { t: 'slime', a: 1 }, { t: 'slime', o: 1 }, { t: 'bones', a: 1, o: 1, p: 0.5 }, { t: 'mushrooms', a: 2, p: 0.4 }, { t: 'grate', o: 2, p: 0.3 }],
+  },
+  flotsam: {
+    anchor: 'wall',
+    pieces: [{ t: 'planks', rot: 'along' }, { t: 'barrel', a: 1, alt: 'sack' }, { t: 'sack', a: -1, p: 0.6 }, { t: 'rubble', o: 1, p: 0.5 }, { t: 'crate', a: 2, p: 0.4, alt: 'planks' }],
+  },
+  snowbank: {
+    anchor: 'corner',
+    pieces: [{ t: 'snow_drift' }, { t: 'snow_drift', a: 1 }, { t: 'snow_drift', o: 1 }, { t: 'snow_drift', a: 2, p: 0.5 }, { t: 'bones', a: 1, o: 1, p: 0.4 }],
+  },
+  frozencamp: {
+    anchor: 'wall',
+    pieces: [{ t: 'bedroll', rot: 'along' }, { t: 'ashes', o: 2 }, { t: 'pot', a: 1, o: 2, p: 0.7 }, { t: 'snow_drift', a: -1, p: 0.6 }, { t: 'sack', a: 1, p: 0.5 }],
+  },
+  icecluster: {
+    anchor: 'corner',
+    pieces: [{ t: 'crystal', alt: 'snow_drift' }, { t: 'ice_spike', a: 1, p: 0.7, alt: 'snow_drift' }, { t: 'snow_drift', a: 1, o: 1 }, { t: 'snow_drift', o: 2, p: 0.5 }],
+  },
+  armory: {
+    anchor: 'wall',
+    pieces: [{ t: 'weapon_rack', rot: 'wall', alt: 'banner' }, { t: 'weapon_rack', a: 2, rot: 'wall', p: 0.7, alt: 'banner' }, { t: 'crate', a: 1, p: 0.5, alt: 'sack' }, { t: 'dummy', o: 2, p: 0.4 }],
+  },
+  mess: {
+    anchor: 'open',
+    pieces: [{ t: 'table', alt: 'rug', rot: 'along' }, { t: 'pot', a: 1, p: 0.8 }, { t: 'sack', a: -1, p: 0.5 }, { t: 'bones', o: 1, p: 0.4 }, { t: 'barrel', a: 2, p: 0.4, alt: 'sack' }],
+  },
+  hoard: {
+    anchor: 'corner',
+    pieces: [{ t: 'gold_pile', alt: 'skull_pile' }, { t: 'bones', a: 1 }, { t: 'skull_pile', o: 1 }, { t: 'gold_pile', a: 1, o: 1, p: 0.5, alt: 'bones' }],
+    scatter: { t: ['bones', 'rubble'], n: [1, 2], r: 2 },
+  },
+  crystals: {
+    anchor: 'corner',
+    pieces: [{ t: 'crystal', alt: 'rubble' }, { t: 'crystal', a: 1, p: 0.6, alt: 'rubble' }, { t: 'rubble', o: 1 }, { t: 'broken_pillar', a: 1, o: 1, p: 0.3, alt: 'rubble' }],
+  },
+  overgrowth: {
+    anchor: 'wall',
+    pieces: [{ t: 'vines', rot: 'wall', alt: 'bush' }, { t: 'bush', a: 1 }, { t: 'bush', o: 1, p: 0.6 }, { t: 'mushrooms', a: 1, o: 1, p: 0.5 }, { t: 'vines', a: 2, rot: 'wall', p: 0.5 }],
+  },
+  toppled: {
+    anchor: 'wall',
+    pieces: [{ t: 'fallen_column', o: 1, rot: 'along', alt: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', a: -1, o: 1, p: 0.5 }, { t: 'bush', a: 2, o: 1, p: 0.4 }],
+  },
+  deadfall: {
+    anchor: 'open',
+    pieces: [{ t: 'log', alt: 'bush', rot: 'along' }, { t: 'mushrooms', a: 1 }, { t: 'mushrooms', o: 1, p: 0.6 }, { t: 'bush', a: -1, p: 0.6 }],
+  },
+  reedbed: {
+    anchor: 'wall',
+    pieces: [{ t: 'reeds' }, { t: 'reeds', a: 1 }, { t: 'reeds', o: 1 }, { t: 'reeds', a: -1, p: 0.6 }, { t: 'mushrooms', a: 1, o: 1, p: 0.5 }],
+  },
+  boulders: {
+    anchor: 'corner',
+    pieces: [{ t: 'boulder', alt: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', o: 1 }, { t: 'snow_drift', a: 1, o: 1, p: 0.5 }, { t: 'boulder', a: 2, p: 0.3, alt: 'rubble' }],
+  },
+  cage: {
+    anchor: 'wall',
+    pieces: [{ t: 'iron_bars', alt: 'chain', rot: 'along' }, { t: 'bones', o: 1 }, { t: 'skull_pile', a: 1, o: 1, p: 0.5 }, { t: 'chain', a: 1, rot: 'wall', p: 0.6 }],
+  },
+};
+
+const L = (color: number, gain: number): Purpose['light'] => ({ color, gain });
+const NOFIGHT: RoomRole[] = ['entrance', 'treasure'];
+
+/** Purposes shared by several themes. */
+const P = {
+  camp: (w = 1): Purpose => ({ id: 'camp', w, v: ['camp', 'bedrolls', 'barrels'], density: 1.1, light: L(0xff8a3a, 1.1) }),
+  storeroom: (w = 1): Purpose => ({ id: 'storeroom', w, v: ['crates', 'barrels'], density: 1.2, light: L(0xffb868, 1.0) }),
+  ossuary: (w = 1): Purpose => ({ id: 'ossuary', w, v: ['bonepile', 'skulls'], density: 1.0, light: L(0xc8d8b0, 0.85) }),
+  den: (w = 1): Purpose => ({ id: 'den', w, v: ['bonepile', 'collapse'], density: 0.9, light: L(0xc08a60, 0.8) }),
+  nest: (w = 1): Purpose => ({ id: 'nest', w, v: ['webs', 'bonepile'], density: 1.0, light: L(0x9ad06a, 0.75) }),
+  collapsed: (w = 1): Purpose => ({ id: 'collapsed', w, v: ['collapse'], density: 0.8, light: L(0xd8c0a0, 0.9) }),
+  shrine: (w = 1): Purpose => ({ id: 'shrine', w, v: ['shrine', 'vigil'], density: 0.9, light: L(0x9ab8ff, 1.15) }),
+  barracks: (w = 1): Purpose => ({ id: 'barracks', w, v: ['bedrolls', 'barrels'], density: 1.1, light: L(0xffa040, 1.05) }),
+};
+
+export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
+  warrens: {
+    purposes: [P.camp(1.2), { id: 'larder', w: 1, v: ['bonepile', 'barrels', 'crates'], density: 1.1, light: L(0xd09060, 0.9) }, P.storeroom(0.8), { id: 'shroomery', w: 0.9, v: ['mushpatch', 'mushring'], density: 1.0, light: L(0x7ae0a0, 0.9) }, P.den(0.8)],
+    touch: ['rubble', 'bones'],
+    mirror: false,
+  },
+  crypt: {
+    purposes: [P.ossuary(1.2), P.shrine(1.1), { id: 'tomb', w: 1, v: ['webs', 'collapse'], density: 0.8, light: L(0x8aa0c8, 0.85) }, { id: 'reliquary', w: 0.7, v: ['skulls', 'shrine'], density: 1.1, light: L(0xffd890, 1.05), roles: NOFIGHT }],
+    touch: ['cobweb', 'rubble'],
+    mirror: true,
+  },
+  depths: {
+    purposes: [P.collapsed(1.1), { id: 'grotto', w: 1, v: ['crystals', 'collapse'], density: 1.0, light: L(0x70d0ff, 1.1) }, { id: 'prison', w: 0.9, v: ['chains', 'bonepile'], density: 1.0, light: L(0xb06050, 0.8) }, P.camp(0.7)],
+    touch: ['rubble', 'chain'],
+    mirror: false,
+  },
+  sewers: {
+    purposes: [{ id: 'cistern', w: 1.1, v: ['sludge', 'flotsam'], density: 0.9, light: L(0x60c0b0, 0.9) }, P.storeroom(1), P.nest(0.9), { id: 'shroomery', w: 0.7, v: ['mushpatch', 'sludge'], density: 1.0, light: L(0x7ae0a0, 0.9) }],
+    touch: ['slime', 'cobweb'],
+    mirror: true,
+  },
+  fungal: {
+    purposes: [{ id: 'grove', w: 1.2, v: ['mushring', 'mushpatch'], density: 1.1, light: L(0x58f0c0, 1.0) }, P.nest(1), { id: 'rot', w: 0.9, v: ['mushpatch', 'bonepile'], density: 0.9, light: L(0xa0d060, 0.85) }, P.camp(0.5)],
+    touch: ['mushrooms', 'cobweb'],
+    mirror: false,
+  },
+  hold: {
+    purposes: [P.barracks(1.2), { id: 'armory', w: 1, v: ['armory', 'crates'], density: 1.0, light: L(0xffb050, 1.05), roles: NOFIGHT }, P.storeroom(1), { id: 'mess', w: 0.9, v: ['mess', 'barrels'], density: 1.0, light: L(0xffa050, 1.1) }, P.shrine(0.5)],
+    touch: ['sack', 'rubble'],
+    mirror: true,
+  },
+  library: {
+    purposes: [{ id: 'archive', w: 1.2, v: ['fallenshelf', 'study'], density: 1.0, light: L(0xffd090, 1.0) }, { id: 'study', w: 1, v: ['study', 'reading'], density: 0.9, light: L(0xffe0a8, 1.1) }, P.shrine(0.8), { id: 'ruined_stacks', w: 0.9, v: ['fallenshelf', 'collapse', 'webs'], density: 0.9, light: L(0xa8b0d0, 0.8) }],
+    touch: ['cobweb', 'book_pile'],
+    mirror: true,
+  },
+  foundry: {
+    purposes: [{ id: 'smithy', w: 1.2, v: ['smithy', 'slag'], density: 1.0, light: L(0xff6a20, 1.2) }, P.storeroom(1), { id: 'slagpit', w: 0.9, v: ['slag', 'collapse'], density: 0.9, light: L(0xff8040, 1.0) }, P.barracks(0.6)],
+    touch: ['rubble', 'scorch'],
+    mirror: true,
+  },
+  ice: {
+    purposes: [{ id: 'camp', w: 1, v: ['frozencamp', 'snowbank'], density: 1.0, light: L(0xff9a50, 1.05) }, { id: 'crystal_cave', w: 1.1, v: ['icecluster', 'snowbank'], density: 1.0, light: L(0x80d8ff, 1.1) }, { id: 'drifts', w: 1, v: ['snowbank'], density: 0.8, light: L(0xc8e8ff, 0.9) }, P.den(0.8)],
+    touch: ['snow_drift'],
+    mirror: false,
+  },
+  forest: {
+    purposes: [P.camp(1), { id: 'grove', w: 1.1, v: ['mushring', 'deadfall'], density: 1.0, light: L(0x80e0a0, 0.95) }, P.den(0.9), { id: 'thicket', w: 1, v: ['overgrowth', 'deadfall'], density: 1.1, light: L(0xa0c070, 0.9) }],
+    touch: ['bush'],
+    mirror: false,
+  },
+  marsh: {
+    purposes: [P.camp(0.9), { id: 'reedbed', w: 1.2, v: ['reedbed', 'mushpatch'], density: 1.0, light: L(0x90c890, 0.9) }, P.den(0.9), { id: 'flooded', w: 0.9, v: ['reedbed', 'flotsam'], density: 0.9, light: L(0x60b0b0, 0.9) }],
+    touch: ['reeds'],
+    mirror: false,
+  },
+  peaks: {
+    purposes: [P.camp(1), { id: 'rockfall', w: 1.1, v: ['boulders', 'collapse'], density: 1.0, light: L(0xd8d0c0, 0.95) }, { id: 'den', w: 1, v: ['bonepile', 'snowbank'], density: 0.9, light: L(0xc0a080, 0.85) }],
+    touch: ['snow_drift', 'rubble'],
+    mirror: false,
+  },
+  hell: {
+    purposes: [{ id: 'sacrifice', w: 1.2, v: ['altar', 'ritual'], density: 1.0, light: L(0xff3a2a, 1.1) }, { id: 'prison', w: 1, v: ['cage', 'chains'], density: 1.0, light: L(0xc05040, 0.85) }, P.ossuary(1), P.shrine(0.5)],
+    touch: ['bones', 'chain'],
+    mirror: true,
+  },
+  lair: {
+    purposes: [{ id: 'hoard', w: 1.1, v: ['hoard', 'bonepile'], density: 1.0, light: L(0xffc850, 1.1) }, P.den(1.1), P.ossuary(0.8), P.collapsed(0.7)],
+    touch: ['bones', 'rubble'],
+    mirror: false,
+  },
+  ruin: {
+    purposes: [{ id: 'overgrown', w: 1.2, v: ['overgrowth', 'mushpatch'], density: 1.1, light: L(0x90d090, 0.95) }, { id: 'toppled', w: 1, v: ['toppled', 'collapse'], density: 0.9, light: L(0xd8c8a8, 0.95) }, P.camp(0.8), P.shrine(0.7)],
+    touch: ['vines', 'rubble'],
+    mirror: false,
+  },
+};

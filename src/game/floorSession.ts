@@ -3,7 +3,7 @@ import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, RiderPolicy, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
-import { createNavGrid, generateFloor } from '../gen';
+import { createNavGrid, dressEncounters, generateFloor } from '../gen';
 import { SCOUT, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
@@ -95,6 +95,8 @@ export class FloorSession {
     const nav = createNavGrid(plan);
     const floorRng = new Rng(seed);
     const placed = buildEncounters(plan, MONSTERS, floorRng.fork('encounters'));
+    // Dress rooms after their monsters (webs, slime, scorch, gnawed bones); flat props only, so nothing else changes.
+    dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: monsterDef(p.creature.defId), pos: p.creature.pos })));
     const pc = enterFloor(run.pc);
     this.entryCharacter = pc;
 
