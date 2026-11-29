@@ -399,6 +399,11 @@ export interface ActionDef {
    * used. Replaces `uses` for slot spells. A caster with no such slot left cannot use it.
    */
   slot?: { level: number };
+  /**
+   * Upcasting by the slot actually spent (combat.ts `upcastAction`), only when it is above `slot.level`: per level above, `dice` more
+   * dice of the first damage part (or of the healing), `darts` more Magic Missile darts, `rays` more Scorching Rays, `aid` more Aid hit points.
+   */
+  upcast?: UpcastDef;
   /** 'more': the HUD lists it under the "More" menu instead of on the action bar. */
   menu?: 'more';
 }
@@ -998,6 +1003,14 @@ export type SpellSchool =
  * (attack bonus, save DC, the modifier added to healing) are not stored here:
  * the rules engine derives them when it turns a known spell into an ActionDef.
  */
+/** What a spell gains per spell slot level above its own (SRD "Using a Higher-Level Spell Slot"), as far as the engine models it. */
+export interface UpcastDef {
+  dice?: number;
+  darts?: number;
+  rays?: number;
+  aid?: number;
+}
+
 export interface SpellDef {
   id: string;
   name: string;
@@ -1035,6 +1048,8 @@ export interface SpellDef {
    * fields above cannot express (e.g. 'magicMissile', 'shield', 'bless').
    */
   effects?: string[];
+  /** Gains when cast with a higher slot (see UpcastDef). */
+  upcast?: UpcastDef;
 }
 
 /** Everything the creation screen needs. Produced by the rules engine. */

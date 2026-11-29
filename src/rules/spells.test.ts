@@ -114,7 +114,8 @@ describe('Magic Initiate in creation', () => {
     // Spells of level 2 and above are data for companions and later classes; the engine does not cast them yet.
     for (const s of SPELLS.filter((sp) => sp.level <= 1)) {
       const druidOnly = s.lists.length === 1 && s.lists[0] === 'druid';
-      expect(IMPLEMENTED_SPELL_IDS.has(s.id), s.id).toBe(!druidOnly);
+      // Longstrider is the one Druid-list spell implemented: a Ranger spell (class lists, not Magic Initiate).
+      expect(IMPLEMENTED_SPELL_IDS.has(s.id), s.id).toBe(!druidOnly || s.id === 'longstrider');
     }
   });
 

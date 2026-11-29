@@ -64,6 +64,8 @@ export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
     // hit points. Not kept: the target's saving throw (it is only ever cast on the willing here).
     b({ id: 'polymorph', name: 'Polymorph', level: 4, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'giant_ape' }], summary: 'Become a Giant Ape: its attacks and extra hit points, until they are beaten down.', potion: { rarity: 'veryRare' } }),
     b({ id: 'stoneskin', name: 'Stoneskin', level: 4, concentration: true, fights: 3, passives: [{ type: 'resistance', damageType: 'bludgeoning' }, { type: 'resistance', damageType: 'piercing' }, { type: 'resistance', damageType: 'slashing' }], summary: 'Half damage from bludgeoning, piercing and slashing.', potion: { rarity: 'rare' } }),
+    // The 30-foot aura is applied to the caster and the allies near it when cast (action token `buffAllies`). Not kept: a fallen ally regaining 1 hit point.
+    b({ id: 'aura_of_life', name: 'Aura of Life', level: 4, concentration: true, fights: 1, passives: [{ type: 'resistance', damageType: 'necrotic' }], summary: 'Resistance to necrotic damage for you and allies near you.' }),
   ].map((d) => [d.id, d]),
 );
 

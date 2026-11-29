@@ -16,6 +16,13 @@ const SCHOOLS: SpellSchool[] = [
 ];
 
 const EXPECTED_IDS = [
+  'longstrider',
+  'barkskin',
+  'protection_from_energy',
+  'aura_of_life',
+  'stoneskin',
+  'fire_shield',
+  'greater_restoration',
   // Cantrips
   'acid_splash',
   'chill_touch',
@@ -233,11 +240,11 @@ describe('spell data', () => {
     expect(listed('wizard').filter((s) => s.level === 1).length).toBeGreaterThanOrEqual(6);
   });
 
-  it('gives every spell of level 2 or higher only the cleric and wizard lists', () => {
+  it('gives every spell of level 2 or higher only the cleric, druid and wizard lists (druid: Ranger spells)', () => {
     for (const s of SPELLS.filter((x) => x.level >= 2)) {
       expect(s.lists.length, `${s.id} lists`).toBeGreaterThan(0);
       for (const l of s.lists) {
-        expect(['cleric', 'wizard'], `${s.id} list ${l}`).toContain(l);
+        expect(['cleric', 'druid', 'wizard'], `${s.id} list ${l}`).toContain(l);
       }
     }
   });

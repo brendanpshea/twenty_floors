@@ -66,7 +66,25 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'ice_storm',
   'mass_cure_wounds',
   'cone_of_cold',
+  // Class spells of the Paladin, Ranger and Wizard Knight (fixed lists). Misty Step and the buffs come through `buff:<id>` and
+  // the registry in src/data/buffs.ts; Lesser and Greater Restoration end a condition; Prayer of Healing is out of combat only.
+  'lesser_restoration',
+  'greater_restoration',
+  'longstrider',
+  'barkskin',
+  'protection_from_energy',
+  'stoneskin',
+  'fire_shield',
+  'aura_of_life',
+  'mirror_image',
+  'blur',
+  'misty_step',
+  'haste',
+  'greater_invisibility',
 ]);
+
+/** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */
+export const OUT_OF_COMBAT_ONLY_SPELLS: ReadonlySet<string> = new Set(['prayer_of_healing']);
 
 /**
  * Implemented but not offered at creation: Mage Armor only helps an unarmored
@@ -176,6 +194,32 @@ export function fxVal(a: ActionDef, key: string): string | undefined {
   return hit?.slice(key.length + 1);
 }
 
+/** "2d8+3" with `n` more dice of the same size: "4d8+3". */
+const addDice = (expr: string, n: number): string => {
+  const m = /^(\d+)d(\d+)(.*)$/.exec(expr);
+  return m ? `${Number(m[1]) + n}d${m[2]}${m[3]}` : expr;
+};
+
+/**
+ * The action as it plays when cast with a slot `extra` levels above its own (only used when the spell's own level was spent out):
+ * more dice on the first damage part or the healing, more darts, rays or Aid points, per `ActionDef.upcast`.
+ */
+export function upcastAction(a: ActionDef, extra: number): ActionDef {
+  const u = a.upcast;
+  if (!u || extra <= 0) return a;
+  const out: ActionDef = { ...a };
+  if (u.dice) {
+    if (a.damage && a.damage.length > 0) out.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: addDice(d.dice, u.dice! * extra) } : { ...d }));
+    if (a.heal) out.heal = addDice(a.heal, u.dice * extra);
+  }
+  const fx = [...(a.effects ?? [])];
+  if (u.darts) fx.push(`extraDarts:${u.darts * extra}`);
+  if (u.rays) fx.push(`extraRays:${u.rays * extra}`);
+  if (u.aid) fx.push(`aidBonus:${u.aid * extra}`);
+  out.effects = fx;
+  return out;
+}
+
 const fmt = (n: number): string => (n >= 0 ? `+${n}` : String(n));
 
 /**
@@ -217,6 +261,7 @@ export function spellToAction(spell: SpellDef, caster: Caster, viaSlot = false):
     a.applies = { condition: spell.applies.condition };
     if (spell.applies.rounds !== undefined) a.applies.rounds = spell.applies.rounds;
   }
+  if (spell.upcast) a.upcast = { ...spell.upcast };
   if (spell.id === 'ice_knife') effects.push(`burstDc:${caster.dc}`, 'burstDice:2d6');
   if (spell.id === 'false_life') effects.push('tempHp:2d4+4');
   if (spell.id === 'mage_armor') effects.push(`armorAc:${13 + caster.dexMod}`);

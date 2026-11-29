@@ -1,7 +1,9 @@
 import type { CellHighlight, GameEvent, GridPos, ItemDef, PickResult } from '../core/types';
 import { CellKind, SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import {
+  castHeal,
   castOutOfCombat,
+  parseHealId,
   equipOffer,
   chestLoot,
   lootFitFor,
@@ -736,6 +738,7 @@ export class Explore {
   async castSpell(spellId: string): Promise<void> {
     const { state, deps } = this.ctx;
     if (this.walking || this.resting || state.mode !== 'explore' || state.finished) return;
+    if (parseHealId(spellId)) return this.castPartyHeal(spellId);
     const synced = syncFromCreature(state.pc, state.player);
     const result = castOutOfCombat(synced, spellId, state.floorRng.fork(`cast:${spellId}:${this.spellCasts++}`));
     if ('error' in result) {
@@ -755,6 +758,45 @@ export class Explore {
       deps.renderer.setEntityState('player', { hpFraction: hp.hp / hp.maxHp });
       if (result.healed !== undefined) deps.renderer.floatText('player', `+${result.healed}`, 'heal');
       else deps.renderer.floatText('player', spellId === 'false_life' ? `+${hp.tempHp} temp HP` : 'Mage Armor', 'info');
+      this.ctx.say(result.log);
+    } finally {
+      this.resting = false;
+    }
+    this.ctx.hud();
+  }
+
+  /** Cure Wounds, Prayer of Healing or Lay on Hands between fights, on the hero or the companion (src/rules/partyHeal.ts). */
+  private async castPartyHeal(id: string): Promise<void> {
+    const { state, deps } = this.ctx;
+    const rt = state.companion;
+    const result = castHeal(
+      syncFromCreature(state.pc, state.player),
+      rt ? { state: { ...rt.state, hp: rt.creature.hp }, def: rt.def } : undefined,
+      id,
+      state.floorRng.fork(`heal:${id}:${this.spellCasts++}`),
+    );
+    if ('error' in result) {
+      deps.audio.play('uiError');
+      this.ctx.prompt(result.error, 2500);
+      return;
+    }
+    this.resting = true;
+    try {
+      const compBefore = rt?.creature.hp ?? 0;
+      state.pc = result.pc;
+      if (rt && result.companion) rt.state = result.companion;
+      this.ctx.rebuildPlayer();
+      if (rt) rebuildCompanion(state);
+      this.ctx.hud();
+      deps.audio.play('spellCast');
+      deps.audio.play('healSpell', { delay: 0.35 });
+      await this.ctx.guard(deps.renderer.playAnim('player', 'cast'), 1200);
+      deps.renderer.setEntityState('player', { hpFraction: state.player.hp / state.player.maxHp });
+      if (result.heroHealed > 0) deps.renderer.floatText('player', `+${result.heroHealed}`, 'heal');
+      if (rt) {
+        deps.renderer.setEntityState('companion', { hpFraction: rt.creature.hp / rt.creature.maxHp });
+        if (rt.creature.hp > compBefore) deps.renderer.floatText('companion', `+${rt.creature.hp - compBefore}`, 'heal');
+      }
       this.ctx.say(result.log);
     } finally {
       this.resting = false;

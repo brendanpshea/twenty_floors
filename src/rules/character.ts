@@ -27,6 +27,7 @@ import { standardActions } from './actions';
 import { BACKGROUNDS, ORIGIN_FEATS, ORIGIN_FEAT_KEY, buildOriginFeat, featFlags, getOriginFeat } from './backgrounds';
 import {
   IMPLEMENTED_SPELL_IDS,
+  OUT_OF_COMBAT_ONLY_SPELLS,
   MI_ABILITIES,
   casterFor,
   isSpellAction,
@@ -898,7 +899,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     const caster = casterFor(cls.castingAbility, abilities, pc.level);
     for (const prep of preparedAt(cls, pc.level)) {
       const spell = getSpell(prep.spellId);
-      if (!spell || !IMPLEMENTED_SPELL_IDS.has(spell.id) || actions.some((x) => x.id === spellActionId(spell.id))) continue;
+      if (!spell || !IMPLEMENTED_SPELL_IDS.has(spell.id) || OUT_OF_COMBAT_ONLY_SPELLS.has(spell.id) || actions.some((x) => x.id === spellActionId(spell.id))) continue;
       if (spell.id === 'mage_armor' && pc.equipped.armor !== undefined) continue;
       const action = spell.id === 'true_strike' ? trueStrikeAction(pc, abilities, pb, caster) : spellToAction(spell, caster, true);
       if (!action) continue;

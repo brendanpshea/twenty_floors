@@ -37,8 +37,16 @@ export const PALADIN_PREPARED: PreparedSpell[] = [
   { level: 1, spellId: 'bless', bar: true },
   { level: 1, spellId: 'cure_wounds', bar: true },
   { level: 1, spellId: 'shield_of_faith' },
+  // Level 2 slots (class level 5). Prayer of Healing is out of combat only (casting.ts).
   { level: 5, spellId: 'aid' },
+  { level: 5, spellId: 'lesser_restoration' },
+  { level: 5, spellId: 'prayer_of_healing' },
+  // Level 3 slots (9): the SRD Paladin list has no level 3 spell the engine can play (Dispel Magic, Magic Circle, Revivify, Remove Curse, Daylight, Create Food and Water).
+  // Level 4 slots (13). Banishment is skipped (it needs an untargetable state).
   { level: 13, spellId: 'death_ward' },
+  { level: 13, spellId: 'aura_of_life' },
+  // Level 5 slots (17).
+  { level: 17, spellId: 'greater_restoration' },
 ];
 
 const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one ability score by 2 or two by 1 (max 20).' };

@@ -3,6 +3,7 @@ import { MONSTERS } from '../data/monsters';
 import { damageAgainst } from './ai';
 import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
+import { slotsLeft } from './slots';
 import { areHostile, chebyshev, isAlive } from './util';
 
 /**
@@ -121,6 +122,51 @@ function itemSpellCommand(combat: CombatApi, c: Creature): Command | null {
   return cmd(pick.a);
 }
 
+const roleOfDef = (h: Creature): string | undefined => MONSTERS.find((m) => m.id === h.defId)?.role;
+
+/** Hard fight: a boss or elite, a leveled monster, or three or more enemies. */
+export function isHardFight(hostiles: Creature[]): boolean {
+  return hostiles.length >= 3 || hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite');
+}
+
+/**
+ * Buffs at the start of a hard fight (rounds 1 and 2, before the enemy is on top of the hero): the best concentration buff the hero has
+ * (Haste, Greater Invisibility or Stoneskin; Aura of Life only against necrotic damage) when it is not concentrating on anything, and
+ * the ones that need none (Barkskin, Mirror Image, Fire Shield, Aid). A concentration is never replaced. Null when nothing applies.
+ */
+function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  if (combat.round > 2 || !isHardFight(hostiles)) return null;
+  const turn = combat.turn;
+  const concentrating = concentratingOn(c) !== null;
+  const get = (id: string): ActionDef | undefined => {
+    const a = c.actions.find((x) => x.id === `spell_${id}`);
+    if (!a || !combat.canUse(a.id).ok) return undefined;
+    if (a.cost === 'action' && turn.actionUsed) return undefined;
+    if (a.cost === 'bonus' && turn.bonusUsed) return undefined;
+    return a;
+  };
+  const self = (a: ActionDef): Command => cmd(a, a.targeting.kind === 'creature' ? { targetId: c.id } : {});
+  const necrotic = hostiles.some((h) => h.actions.some((x) => (x.damage ?? []).some((d) => d.type === 'necrotic')));
+  if (!concentrating) {
+    for (const id of ['haste', 'greater_invisibility', 'stoneskin']) {
+      const a = get(id);
+      if (a) return self(a);
+    }
+    const life = necrotic ? get('aura_of_life') : undefined;
+    if (life) return self(life);
+  }
+  const barkskin = c.ac < 17 ? get('barkskin') : undefined;
+  if (barkskin) return self(barkskin);
+  const mirror = (c.resources['_mirror']?.current ?? 0) <= 0 ? get('mirror_image') : undefined;
+  if (mirror) return self(mirror);
+  const shield = c.resources['_retaliate'] === undefined ? get('fire_shield') : undefined;
+  if (shield) return self(shield);
+  // Aid raises hit points for the fight; only with a slot to spare.
+  const aid = c.resources['_aid'] === undefined && slotsLeft(c.resources) >= 2 ? get('aid') : undefined;
+  if (aid) return self(aid);
+  return null;
+}
+
 export function spellCommand(combat: CombatApi, c: Creature): Command | null {
   const viaItem = itemSpellCommand(combat, c);
   if (viaItem) return viaItem;
@@ -140,6 +186,11 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
   };
   const hurt = c.hp <= c.maxHp * 0.5;
   const knight = c.resources['_battleMagic'] !== undefined;
+  const pre = preBuffCommand(combat, c, hostiles);
+  if (pre) return pre;
+  // Lesser Restoration (bonus action) on a condition it ends.
+  const restore = find('lesser_restoration');
+  if (restore && !turn.bonusUsed && c.conditions.some((x) => ['blinded', 'paralyzed', 'poisoned'].includes(x.condition))) return cmd(restore, { targetId: c.id });
   const attackCount = c.resources['_attacks']?.current ?? 1;
 
   // Bonus-action spells ride along with the action.
@@ -219,7 +270,9 @@ export function spellCommand(combat: CombatApi, c: Creature): Command | null {
         const cells = combat.areaCells(a.id, p);
         if (friendInside(combat, c, cells)) continue;
         const inside = hostiles.filter((h) => cells.some((q) => q.x === h.pos.x && q.y === h.pos.y));
-        if (inside.length < 2) continue;
+        // A level 3 or higher slot goes on a group of three or more (two when a boss is among them).
+        const need = a.slot && a.slot.level >= 3 && !inside.some((h) => h.level >= 1) ? 3 : 2;
+        if (inside.length < need) continue;
         const score = inside.reduce((s, h) => s + expected(combat, a, h), 0);
         if (score > baseline * lost * 1.1) consider({ a, point: p, score });
       }

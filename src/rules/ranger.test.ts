@@ -128,9 +128,9 @@ describe('Ranger class data', () => {
     expect(Object.keys(RANGER.levelChoices).map(Number)).toEqual([4, 8, 12, 16, 19]);
   });
 
-  it('prepares Cure Wounds from level 1 and Aid from 5; both are castable actions', () => {
-    expect(preparedAt(RANGER, 1).map((p) => p.spellId)).toEqual(['cure_wounds']);
-    expect(preparedAt(RANGER, 5).map((p) => p.spellId)).toEqual(['cure_wounds', 'aid']);
+  it('prepares Cure Wounds and Longstrider from level 1 and Aid from 5; all are castable actions', () => {
+    expect(preparedAt(RANGER, 1).map((p) => p.spellId)).toEqual(['cure_wounds', 'longstrider']);
+    expect(preparedAt(RANGER, 5).map((p) => p.spellId)).toEqual(['cure_wounds', 'longstrider', 'barkskin', 'aid', 'lesser_restoration']);
     const ids1 = toCreature(ranger(1), HERO_AT).actions.map((a) => a.id);
     expect(ids1).toContain('spell_cure_wounds');
     expect(toCreature(ranger(5), HERO_AT).actions.map((a) => a.id)).toContain('spell_aid');

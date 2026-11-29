@@ -42,7 +42,7 @@ import {
 } from './conditions';
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
-import { chromaticOrbType, fxVal, isSpellAction } from './spells';
+import { chromaticOrbType, fxVal, isSpellAction, upcastAction } from './spells';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
 import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
@@ -1144,7 +1144,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function castMagicMissile(att: Creature, a: ActionDef, tgt: Creature): void {
     const dice = a.damage?.[0] ?? { dice: '1d4+1', type: 'force' as DamageType };
     let target = tgt;
-    for (let dart = 0; dart < 3; dart++) {
+    const darts = 3 + parseInt(fxVal(a, 'extraDarts') ?? '0', 10);
+    for (let dart = 0; dart < darts; dart++) {
       if (!isAlive(target)) {
         // All remaining darts go to the nearest other enemy in range.
         const next = nearestHostiles(att, a, [], 1)[0];
@@ -1359,10 +1360,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function applyBuff(att: Creature, a: ActionDef, tgt: Creature, buffId: string): boolean {
     const def = getBuff(buffId);
     if (!def) return false;
-    const off = applyLive(tgt, def.passives);
+    // `buffAllies:N` (Aura of Life): the caster and the living allies within N cells when it is cast.
+    const reach = fxVal(a, 'buffAllies');
+    const group = reach === undefined ? [tgt] : all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= parseInt(reach, 10));
+    const offs = group.map((o) => applyLive(o, def.passives));
+    const off = (): void => offs.forEach((f) => f());
     if (def.concentration) beginConcentration(att, a, def.name, off);
-    feature(tgt, `buff:${def.id}`, def.name, { targetId: tgt.id });
-    log(`${tgt.name} is under ${def.name}.`);
+    for (const o of group) {
+      feature(o, `buff:${def.id}`, def.name, { targetId: o.id });
+      log(`${o.name} is under ${def.name}.`);
+    }
     return true;
   }
 
@@ -1389,22 +1396,31 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (fx.includes('aid')) {
       // HOUSE RULE: Aid lasts the fight (it is 8 hours in the SRD, but no state outlives a combat here). Up to three allies in 30 ft.
+      const bonus = 5 + parseInt(fxVal(a, 'aidBonus') ?? '0', 10);
       const group = all
         .filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= 6)
         .sort((x, y) => (x.id === tgt.id ? -1 : 0) - (y.id === tgt.id ? -1 : 0) || x.hp / x.maxHp - y.hp / y.maxHp)
         .slice(0, 3);
       for (const o of group) {
-        o.maxHp += 5;
-        o.hp += 5;
-        o.resources['_aid'] = { name: 'Aid', current: (o.resources['_aid']?.current ?? 0) + 5, max: 0, refresh: 'longRest' };
+        o.maxHp += bonus;
+        o.hp += bonus;
+        o.resources['_aid'] = { name: 'Aid', current: (o.resources['_aid']?.current ?? 0) + bonus, max: 0, refresh: 'longRest' };
       }
-      log(`${att.name} casts Aid: ${group.map((o) => o.name).join(', ')} gain 5 maximum hit points.`);
+      log(`${att.name} casts Aid: ${group.map((o) => o.name).join(', ')} gain ${bonus} maximum hit points.`);
       return true;
     }
     if (fx.includes('deathWard')) {
       deathWard.add(tgt.id);
       tgt.resources['_deathWard'] = { name: 'Death Ward', current: 1, max: 0, refresh: 'longRest' };
       log(`${tgt.name} is warded against death.`);
+      return true;
+    }
+    if (fx.includes('protectionFromEnergy')) {
+      const type = pickEnergyType(tgt);
+      const off = applyLive(tgt, [{ type: 'resistance', damageType: type }]);
+      beginConcentration(att, a, a.name, off);
+      feature(tgt, 'buff:protection_from_energy', a.name, { targetId: tgt.id });
+      log(`${tgt.name} resists ${type} damage.`);
       return true;
     }
     if (fx.includes('resistanceCantrip')) {
@@ -1453,6 +1469,40 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     return best;
+  }
+
+  /** Protection from Energy offers acid, cold, fire, lightning and thunder: the picked type of pickResistanceType when it is one of them, else the energy type the enemies deal most, else fire. */
+  function pickEnergyType(tgt: Creature): DamageType {
+    const energy: DamageType[] = ['acid', 'cold', 'fire', 'lightning', 'thunder'];
+    const last = lastDamageType.get(tgt.id);
+    if (last && energy.includes(last)) return last;
+    const totals = new Map<DamageType, number>();
+    for (const o of all) {
+      if (!isAlive(o) || !areHostile(tgt, o)) continue;
+      for (const act of o.actions) for (const p of act.damage ?? []) if (energy.includes(p.type)) totals.set(p.type, (totals.get(p.type) ?? 0) + averageDice(p.dice));
+    }
+    let best: DamageType = 'fire';
+    let bestV = 0;
+    for (const [t, v] of totals) {
+      if (v > bestV) {
+        best = t;
+        bestV = v;
+      }
+    }
+    return best;
+  }
+
+  /** Lesser Restoration (Blinded, Paralyzed or Poisoned; there is no Deafened condition) and Greater Restoration (Charmed or Petrified): one condition ends. */
+  function castRestoration(att: Creature, a: ActionDef, tgt: Creature): void {
+    const curable: Condition[] = a.effects?.includes('greaterRestoration') ? ['charmed', 'petrified'] : ['blinded', 'paralyzed', 'poisoned'];
+    const cond = tgt.conditions.find((x) => curable.includes(x.condition));
+    if (!cond) {
+      log(`${a.name} finds nothing to end on ${tgt.name}.`);
+      return;
+    }
+    removeCondition(tgt, cond);
+    feature(att, 'restoration', a.name, { targetId: tgt.id });
+    log(`${att.name} casts ${a.name}: ${tgt.name} is no longer ${cond.condition}.`);
   }
 
   function iceKnifeBurst(att: Creature, a: ActionDef, tgt: Creature): void {
@@ -1609,9 +1659,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** Scorching Ray: three spell attacks, each 2d6 fire, on one target or split among others when it falls. */
   function castScorchingRays(att: Creature, a: ActionDef, tgt: Creature): void {
-    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays') };
+    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays' && !e.startsWith('extraRays:')) };
     let target = tgt;
-    for (let ray = 0; ray < 3; ray++) {
+    const rays = 3 + parseInt(fxVal(a, 'extraRays') ?? '0', 10);
+    for (let ray = 0; ray < rays; ray++) {
       if (!isAlive(target)) {
         const next = nearestHostiles(att, a, [], 1)[0];
         if (!next) return;
@@ -1687,6 +1738,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('command')) return castCommand(att, a, tgt);
     const timedUse = fx.find((e) => e.startsWith('timedUse:'));
     if (timedUse) return applyTimedUse(att, timedUse.slice('timedUse:'.length));
+    if (fx.includes('lesserRestoration') || fx.includes('greaterRestoration')) return castRestoration(att, a, tgt);
     if (applyBuffSpell(att, a, tgt)) return;
     if (a.attack) {
       const catcher = interceptor(att, tgt, a);
@@ -2578,7 +2630,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.slot) {
       // The lowest slot that fits (a higher one only when the lower ones are spent).
       const level = lowestSlot(c.resources, a.slot.level);
-      if (level !== null) spendSlot(c.resources, level);
+      if (level !== null) {
+        spendSlot(c.resources, level);
+        // Only when no slot of the spell's own level was left: the higher slot scales the spell.
+        if (level > a.slot.level && a.upcast) a = upcastAction(a, level - a.slot.level);
+      }
     }
     if (a.recharge !== undefined) {
       let set = spentRecharge.get(c.id);
@@ -2616,6 +2672,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'move', creatureId: c.id, path: [{ x: point.x, y: point.y }] });
       feature(c, 'surgeStep', 'Surge Step', {});
       log(`${c.name} steps through the surge.`);
+      return;
+    }
+    // Misty Step: teleport to an open space in sight (bonus action).
+    if (fx.includes('teleport') && point) {
+      c.pos = { x: point.x, y: point.y };
+      emit({ type: 'move', creatureId: c.id, path: [{ x: point.x, y: point.y }] });
+      log(`${c.name} steps through the mist.`);
       return;
     }
     // Blink Dog Teleport. HOUSE RULE: the attack straight after it counts as made from hiding (advantage, so Sneak Attack applies).
@@ -2937,7 +3000,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         } else if (t.kind === 'point') {
           if (!pointLegal(c, a, command.point)) throw new Error(`Invalid target point for ${a.name}`);
           const dest = command.point as GridPos;
-          if ((a.effects?.includes('blink') || a.effects?.includes('surgeStep')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
+          if ((a.effects?.includes('blink') || a.effects?.includes('surgeStep') || a.effects?.includes('teleport')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
         }
       } else if (command.type !== 'endTurn') {
         throw new Error('Unknown command');

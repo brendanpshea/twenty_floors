@@ -9,6 +9,8 @@ import { createNavGrid, generateFloor, placeTraps } from '../gen';
 import {
   buildEncounters,
   castOutOfCombat,
+  recallBetweenFights,
+  topUpParty,
   chestLoot,
   companionLevel,
   companionLongRest,
@@ -304,6 +306,12 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         party.state = r.state;
       }
     }
+    // Class healing between fights (Paladin, Ranger): Lay on Hands, Cure Wounds and Prayer of Healing, with a reserve kept for fights
+    // (src/rules/partyHeal.ts `topUpParty`). The reserve is dropped while an unused rest site is still ahead (it refreshes the slots).
+    const restAhead = sites.some((x) => !x.used && !x.passed);
+    const up = topUpParty(cur, party && compDef ? { state: party.state, def: compDef } : undefined, rng, restAhead);
+    cur = up.pc;
+    if (party && up.companion) party.state = up.companion;
     if (cur.hp / cur.maxHp >= 0.6) return;
     for (const id of ['cure_wounds', 'healing_word']) {
       const r = castOutOfCombat(cur, id, rng);
@@ -314,6 +322,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     }
   };
   const maybePotion = (): void => {
+    // A dispersed companion is called back right away when the class can pay (src/rules/partyHeal.ts), like the game's Recall action.
+    if (party && compDef) {
+      const back = recallBetweenFights(cur, party.state, compDef);
+      if (back) {
+        cur = back.pc;
+        party.state = back.state;
+      }
+    }
     healSpell();
     const limit = careless ? 0.5 : 0.4;
     for (let i = 0; i < 2 && cur.hp / cur.maxHp < limit; i++) {

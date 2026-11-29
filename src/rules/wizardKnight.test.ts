@@ -202,14 +202,14 @@ describe('Wizard Knight: slots and spells', () => {
   });
 
   it('the prepared list is fixed, implemented, and arrives by level', () => {
-    const expected: Record<number, string[]> = {
-      2: [],
-      3: ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile'],
-      7: ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile', 'scorching_ray', 'shatter'],
-      8: ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile', 'scorching_ray', 'shatter', 'thunderwave'],
-      13: ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile', 'scorching_ray', 'shatter', 'thunderwave', 'fireball'],
-      19: ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile', 'scorching_ray', 'shatter', 'thunderwave', 'fireball', 'lightning_bolt', 'ice_storm'],
-    };
+    const l3 = ['fire_bolt', 'shocking_grasp', 'shield', 'magic_missile'];
+    const l7 = [...l3, 'scorching_ray', 'mirror_image', 'misty_step'];
+    const l8 = [...l7, 'thunderwave'];
+    const l10 = [...l8, 'blur'];
+    const l13 = [...l10, 'fireball', 'haste'];
+    const l16 = [...l13, 'lightning_bolt', 'protection_from_energy'];
+    const l19 = [...l16, 'greater_invisibility', 'stoneskin', 'fire_shield', 'ice_storm'];
+    const expected: Record<number, string[]> = { 2: [], 3: l3, 7: l7, 8: l8, 10: l10, 13: l13, 16: l16, 19: l19 };
     for (const [level, ids] of Object.entries(expected)) expect(spellIds(knight(Number(level))).sort(), `level ${level}`).toEqual([...ids].sort());
     for (const id of expected[19] as string[]) expect(IMPLEMENTED_SPELL_IDS.has(id)).toBe(true);
   });

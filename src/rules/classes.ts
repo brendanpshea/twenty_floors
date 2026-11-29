@@ -343,22 +343,33 @@ const KITS: StartingKit[] = [
 ];
 
 /**
- * The Wizard Knight's spells: Intelligence, third-caster slots, a fixed list (all in IMPLEMENTED_SPELL_IDS). Bar: Fire Bolt,
+ * The Wizard Knight's spells: Intelligence, third-caster slots, a fixed list (all in IMPLEMENTED_SPELL_IDS, all on the SRD Wizard list). Bar: Fire Bolt,
  * Magic Missile, and Fireball once it arrives; the rest sit under "More". Shield is a reaction, cast automatically.
  */
 const WIZARD_KNIGHT_CASTING: SubclassCasting = {
   castingAbility: 'int',
   spellSlots: THIRD_CASTER_SLOTS,
   preparedSpells: [
+    // Level 3: the cantrips and level 1 spells.
     { level: 3, spellId: 'fire_bolt', bar: true },
     { level: 3, spellId: 'shocking_grasp' },
     { level: 3, spellId: 'shield' },
     { level: 3, spellId: 'magic_missile', bar: true },
+    // Level 2 slots (class level 7).
     { level: 7, spellId: 'scorching_ray' },
-    { level: 7, spellId: 'shatter' },
+    { level: 7, spellId: 'mirror_image' },
+    { level: 7, spellId: 'misty_step' },
     { level: 8, spellId: 'thunderwave' },
+    { level: 10, spellId: 'blur' },
+    // Level 3 slots (13).
     { level: 13, spellId: 'fireball', bar: true },
+    { level: 13, spellId: 'haste' },
     { level: 16, spellId: 'lightning_bolt' },
+    { level: 16, spellId: 'protection_from_energy' },
+    // Level 4 slots (19).
+    { level: 19, spellId: 'greater_invisibility' },
+    { level: 19, spellId: 'stoneskin' },
+    { level: 19, spellId: 'fire_shield' },
     { level: 19, spellId: 'ice_storm' },
   ],
 };

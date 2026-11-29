@@ -51,6 +51,7 @@ export {
   assignIncreases,
   buildFromPreset,
 } from './character';
+export { recallBetweenFights, healOptions, castHeal, topUpParty, slotReserve, healId, parseHealId, HEAL_PREFIX, type HealOption, type HealResult, type PartyCompanion } from './partyHeal';
 export { castOutOfCombat, tempHpOf, hasMageArmor, outOfCombatSpells, OUT_OF_COMBAT_SPELLS } from './casting';
 export {
   concentratingOn,

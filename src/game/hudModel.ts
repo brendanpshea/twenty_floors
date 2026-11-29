@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -298,6 +298,22 @@ export function buildHudModel(inp: HudInputs): HudModel {
       };
       if (!a.enabled) a.disabledReason = busy ? 'Wait' : (sp.reason ?? 'Not now');
       if (pool) a.usesLeft = pool.current;
+      model.actions.push(a);
+    }
+    // Healing spells of a class with slots and the Paladin's Lay on Hands, on the hero or the companion; the cost is in the name.
+    const rtc = state.companion;
+    const party = rtc ? { state: { ...rtc.state, hp: rtc.creature.hp }, def: rtc.def } : undefined;
+    for (const o of healOptions(synced, party)) {
+      const a: HudAction = {
+        id: CAST_PREFIX + o.id,
+        name: o.name,
+        description: `${o.description} Cost: ${o.cost}.`,
+        icon: o.spellId === 'lay_on_hands' ? 'heal' : 'spell',
+        cost: o.spellId === 'lay_on_hands' ? 'bonus' : 'action',
+        enabled: o.enabled && !busy && !state.finished,
+        selected: false,
+      };
+      if (!a.enabled) a.disabledReason = busy ? 'Wait' : (o.reason ?? 'Not now');
       model.actions.push(a);
     }
   }
