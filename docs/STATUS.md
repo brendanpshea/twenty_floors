@@ -772,3 +772,12 @@ under Git Bash.
 ## Attunement only at rests (house rule)
 
 Attuning and ending attunement happen only during a short or long rest (the rest screen opens the pack as "Rest: Attunement") or in the hub. `attuneItem`/`unattuneItem`/`equipItem`/`canEquip` take `{ resting: true }`; without it attune throws "Attune during a rest." and equip does not auto-attune ("Attune it at your next rest."). Taking an item off keeps it attuned. The dungeon pack disables the buttons outside a rest (`GearModel.attuneNow`); the bot skips the step; the balance harness passes `resting: true`.
+
+## All-build retune (29 November 2026)
+
+After two-weapon fixes, runed weapons and armor, and attunement at rests, every floor from 4 to 20 was re-measured with all
+eight stage-1 builds (12 runs a floor each) and `ENCOUNTER_TUNING.depthScale` set per floor:
+`[1, 1, 1, 0.9, 0.9, 0.93, 0.96, 1, 0.95, 1.34, 0.7, 0.7, 0.7, 0.7, 0.75, 0.8, 0.7, 1.1, 0.9, 0.86]`.
+Average first-attempt clear per floor now sits at about 63-76%. Weakest build: Ranger two blades (about 50-60%, 17% on
+floor 18). Strongest early: Ranger archer (92% on floors 4-8). No upgrade was scaled back. The harness hero does not
+carry runed items unless `FIT_RUNES=1`.

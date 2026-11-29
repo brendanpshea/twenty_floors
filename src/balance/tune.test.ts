@@ -21,7 +21,7 @@ describe('theme tuning table', () => {
 
   it('a tuned pairing replaces the per-depth budget and boss', () => {
     const e = ENCOUNTER_TUNING.themeTuning.hold?.[9];
-    expect(levelBudgetAt(9, 'hold')).toBe(e?.budget);
+    expect(levelBudgetAt(9, 'hold')).toBeCloseTo((e?.budget ?? 0) * ENCOUNTER_TUNING.depthScale[8]!, 6);
     expect(levelBudgetAt(1, 'warrens')).toBe(ENCOUNTER_TUNING.budgetByLevel[0]);
   });
 

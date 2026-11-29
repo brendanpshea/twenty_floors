@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ActionDef, GridPos } from '../core/types';
-import { newCompanionState } from '../rules';
+import { ENCOUNTER_TUNING, newCompanionState } from '../rules';
 import { FloorSession } from './floorSession';
 import { quickCharacter } from './quickBuild';
 import { makeHarness, until } from './testing/fakes';
 import type { Harness } from './testing/fakes';
+
+// These tests replay a seeded floor 4 (its rooms and monsters); pin floor 4's budget scale to the value they were written against.
+const savedScale = ENCOUNTER_TUNING.depthScale;
+beforeAll(() => { ENCOUNTER_TUNING.depthScale = savedScale.map((v, i) => (i === 3 ? 1 : v)); });
+afterAll(() => { ENCOUNTER_TUNING.depthScale = savedScale; });
 
 async function enter(companion: boolean, seed = 5, depth = 4) {
   const h = makeHarness({ reveal: true });

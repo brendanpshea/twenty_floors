@@ -304,7 +304,8 @@ describe('the companion on a floor', () => {
     if (rt.dispersed) {
       expect(rt.state.hp).toBe(0);
     } else {
-      expect(rt.state.hp).toBeLessThanOrEqual(9);
+      // A healer companion may mend itself DURING the fight; what matters is that nothing tops it up after the fight ends.
+      expect(rt.state.hp).toBeLessThan(rt.creature.maxHp);
       expect(rt.creature.hp).toBe(rt.state.hp);
     }
   });
