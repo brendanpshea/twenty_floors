@@ -356,6 +356,28 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const trueForm = new Map<string, () => void>();
   /** Spirit Guardians: caster id -> the emanation (radius in cells, save DC, damage) that follows them. */
   const auras = new Map<string, { radius: number; dc: number; dice: string; type: DamageType }>();
+  /**
+   * Conjure Woodland Beings (an emanation around the caster) and Conjure Animals (the same ring around a spectral pack that is a
+   * point on the grid, not a creature): owner id -> the effect. Triggers: an enemy ends its turn inside, an enemy moves into it, and
+   * the ring moving over an enemy (the caster walking, or the pack moving). Once per creature per turn: `emanationHit`.
+   */
+  interface Emanation {
+    kind: 'beings' | 'pack';
+    name: string;
+    radius: number;
+    dc: number;
+    dice: string;
+    type: DamageType;
+    ability: Ability;
+    half: boolean;
+    /** The pack's cell (kind 'pack'). */
+    pos?: GridPos;
+    /** The turn key in which the pack last moved. */
+    movedKey?: string;
+  }
+  const emanations = new Map<string, Emanation>();
+  /** "ownerId|targetId" -> the turn key in which that creature already made the save. */
+  const emanationHit = new Map<string, string>();
   /** Monster auras: "ownerId|auraId|targetId" for each creature that passed the save and is immune for the rest of the fight. */
   const auraImmune = new Set<string>();
   let lastAttackMode: RollMode = 'normal';
@@ -723,6 +745,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opts.magical && hasFlag(c, 'magicResistance')) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Haste (Dexterity) and Enlarge (Strength): advantage on that ability's saves.
     if (hasFlag(c, `saveAdv_${ability}`) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
+    // Conjure Animals: advantage on Strength saves within 5 feet of the pack.
+    const pk = emanations.get(c.id);
+    if (ability === 'str' && pk?.pos && chebyshev(pk.pos, c.pos) <= 1 && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Wizard Knight, Unbalancing Strike: the first save against a spell of the hero who hit it is rolled with disadvantage.
     const unb = unbalanced.get(c.id);
     const unbalancedNow = opts.magical === true && unb !== undefined && actor !== null && actor.id === unb.byId;
@@ -1690,6 +1715,120 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     auras.set(att.id, { radius: size, dc: save.dc, dice: part.dice, type: part.type });
   }
 
+  const emanationSpec = (a: ActionDef, kind: Emanation['kind'], radius: number): Emanation => {
+    const save = a.save as NonNullable<ActionDef['save']>;
+    const part = (a.damage as NonNullable<ActionDef['damage']>)[0] as NonNullable<ActionDef['damage']>[number];
+    return { kind, name: a.name, radius, dc: save.dc, dice: part.dice, type: part.type, ability: save.ability, half: save.halfOnSave === true };
+  };
+
+  /** One creature's save against an emanation, at most once per turn. Only enemies of the owner are forced. */
+  function emanationStrike(owner: Creature, e: Emanation, c: Creature, why: string): void {
+    if (!isAlive(owner) || !isAlive(c) || !areHostile(owner, c)) return;
+    const key = `${owner.id}|${c.id}`;
+    if (emanationHit.get(key) === turnKey()) return;
+    emanationHit.set(key, turnKey());
+    log(`${c.name} ${why} ${owner.name}'s ${e.name}.`);
+    feature(owner, e.kind === 'pack' ? 'packStrikes' : 'beingsStrike', e.kind === 'pack' ? 'Pack' : 'Spirits', { targetId: c.id });
+    const ok = rollSave(c, e.ability, e.dc, undefined, { magical: true });
+    const amount = rollDice(rng, e.dice).total;
+    const dmg = ok ? (e.half ? Math.floor(amount / 2) : 0) : amount;
+    if (dmg > 0) dealDamage(c, dmg, e.type, owner.id, false);
+  }
+
+  const centreOf = (owner: Creature, e: Emanation): GridPos => e.pos ?? owner.pos;
+  const ringCovers = (centre: GridPos, e: Emanation, p: GridPos): boolean => chebyshev(centre, p) <= e.radius;
+
+  /** Conjure Woodland Beings: a 10-foot emanation that follows the caster, plus Disengage as a bonus action while it lasts. */
+  function castConjureWoodlandBeings(att: Creature, a: ActionDef): void {
+    const e = emanationSpec(a, 'beings', a.targeting.kind === 'point' ? a.targeting.area.size : 2);
+    const disId = 'conjure_disengage';
+    beginConcentration(att, a, a.name, () => {
+      emanations.delete(att.id);
+      att.actions = att.actions.filter((x) => x.id !== disId);
+    });
+    emanations.set(att.id, e);
+    if (!att.actions.some((x) => x.id === disId)) {
+      att.actions.push({
+        id: disId,
+        name: 'Disengage (Spirits)',
+        description: 'Bonus action: your movement does not provoke opportunity attacks this turn.',
+        icon: 'disengage',
+        cost: 'bonus',
+        targeting: { kind: 'self' },
+        effects: ['disengage'],
+      });
+    }
+    feature(att, 'woodlandBeings', 'Spirits', {});
+  }
+
+  /** Conjure Animals: the spectral pack appears at the chosen cell. */
+  function castConjureAnimals(att: Creature, a: ActionDef, at: GridPos): void {
+    const e = emanationSpec(a, 'pack', a.targeting.kind === 'point' ? a.targeting.area.size : 2);
+    e.pos = { x: at.x, y: at.y };
+    beginConcentration(att, a, a.name, () => {
+      emanations.delete(att.id);
+      emit({ type: 'feature', creatureId: att.id, id: 'packEnd', label: 'Pack fades', at: e.pos as GridPos });
+    });
+    emanations.set(att.id, e);
+    emit({ type: 'feature', creatureId: att.id, id: 'packAppears', label: 'Pack', at: e.pos });
+    log(`${att.name} conjures a spectral pack at (${at.x},${at.y}).`);
+  }
+
+  /**
+   * HOUSE RULE (the SRD lets the caster move the pack 30 ft when moving on its turn): the pack moves by itself, once per turn, up to
+   * 6 cells toward the enemy cluster (the enemy with most enemies within the ring, then the nearest). It stops in an unoccupied
+   * walkable cell and strikes every enemy it newly covers.
+   */
+  function movePack(owner: Creature, e: Emanation): void {
+    if (e.kind !== 'pack' || !e.pos || e.movedKey === turnKey() || !isAlive(owner)) return;
+    const foes = all.filter((o) => isAlive(o) && areHostile(owner, o));
+    if (foes.length === 0) return;
+    let best = foes[0] as Creature;
+    let bestN = -1;
+    for (const f of foes) {
+      const n = foes.filter((o) => chebyshev(o.pos, f.pos) <= e.radius).length;
+      if (n > bestN || (n === bestN && chebyshev(owner.pos, f.pos) < chebyshev(owner.pos, best.pos))) {
+        best = f;
+        bestN = n;
+      }
+    }
+    e.movedKey = turnKey();
+    const from = e.pos;
+    const path: GridPos[] = [];
+    let cur = from;
+    for (let i = 0; i < 6 && (cur.x !== best.pos.x || cur.y !== best.pos.y); i++) {
+      const dx = Math.sign(best.pos.x - cur.x);
+      const dy = Math.sign(best.pos.y - cur.y);
+      const tries = [{ x: cur.x + dx, y: cur.y + dy }, { x: cur.x + dx, y: cur.y }, { x: cur.x, y: cur.y + dy }];
+      const next = tries.find((p) => (p.x !== cur.x || p.y !== cur.y) && nav.inBounds(p) && nav.isWalkable(p));
+      if (!next) break;
+      path.push(next);
+      cur = next;
+    }
+    while (path.length > 0 && occupiedBy(cur)) {
+      path.pop();
+      cur = path[path.length - 1] ?? from;
+    }
+    if (cur.x === from.x && cur.y === from.y) return;
+    e.pos = { x: cur.x, y: cur.y };
+    emit({ type: 'feature', creatureId: owner.id, id: 'packMoves', label: 'Pack', at: e.pos });
+    for (const f of foes) if (isAlive(f) && !ringCovers(from, e, f.pos) && ringCovers(e.pos, e, f.pos)) emanationStrike(owner, e, f, 'is caught by');
+  }
+
+  /** A creature just stepped from `from` to `to`: the ring entering it (an enemy walking in, or the caster walking over an enemy) strikes. */
+  function emanationsOnStep(c: Creature, from: GridPos, to: GridPos): void {
+    for (const [ownerId, e] of [...emanations]) {
+      const owner = byId.get(ownerId);
+      if (!owner || !isAlive(owner) || !isAlive(c)) continue;
+      if (owner === c) {
+        if (e.kind !== 'beings') continue;
+        for (const f of all) if (isAlive(f) && areHostile(owner, f) && !ringCovers(from, e, f.pos) && ringCovers(to, e, f.pos)) emanationStrike(owner, e, f, 'is touched by');
+      } else if (!ringCovers(centreOf(owner, e), e, from) && ringCovers(centreOf(owner, e), e, to)) {
+        emanationStrike(owner, e, c, 'enters');
+      }
+    }
+  }
+
   /** The damage a target takes from a save-based effect: Evasion (DEX saves) turns half into none and none into half. */
   function saveDamage(t: Creature, a: ActionDef, ok: boolean, amount: number): number {
     const half = a.save?.halfOnSave === true;
@@ -1740,6 +1879,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('shove')) return resolveShove(att, a, tgt);
     if (fx.includes('scorchingRays')) return castScorchingRays(att, a, tgt);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
+    if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
     if (fx.includes('bane')) return castBane(att, a, tgt);
     if (fx.includes('command')) return castCommand(att, a, tgt);
@@ -1933,6 +2073,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
+    if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
+    if (fx.includes('conjureAnimals')) return castConjureAnimals(att, a, origin);
     // Area healing (Mass Healing Word, Mass Cure Wounds): up to six friendly creatures in the area, most hurt first.
     if (a.heal && !a.damage) {
       const friends = all
@@ -2300,6 +2442,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function endOfTurn(c: Creature): void {
+    // Conjure Animals: a pack that has not moved this turn follows (house rule), then enemies ending their turn in a ring save.
+    for (const [ownerId, e] of [...emanations]) {
+      const owner = byId.get(ownerId);
+      if (!owner || !isAlive(c)) continue;
+      if (owner === c) movePack(owner, e);
+      else if (ringCovers(centreOf(owner, e), e, c.pos)) emanationStrike(owner, e, c, 'ends its turn in');
+    }
     blinkAdv.delete(c.id);
     shift.delete(c.id);
     const st = studied.get(c.id);
@@ -2574,6 +2723,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       c.pos = { x: next.x, y: next.y };
       turn.movementLeft -= sc;
       segment.push({ x: next.x, y: next.y });
+      if (emanations.size > 0) {
+        flush();
+        emanationsOnStep(c, from, next);
+        if (!isAlive(c)) break;
+      }
       const trap = liveTrapAt(options.traps, next);
       if (trap) {
         flush();
@@ -3014,6 +3168,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         } else if (t.kind === 'point') {
           if (!pointLegal(c, a, command.point)) throw new Error(`Invalid target point for ${a.name}`);
           const dest = command.point as GridPos;
+          if (a.effects?.includes('conjureAnimals') && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
           if ((a.effects?.includes('blink') || a.effects?.includes('surgeStep') || a.effects?.includes('teleport')) && (!nav.isWalkable(dest) || occupiedBy(dest, c.id))) throw new Error(`Invalid target point for ${a.name}`);
         }
       } else if (command.type !== 'endTurn') {
@@ -3024,8 +3179,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         advance();
         return events;
       }
-      if (command.type === 'move') doMove(c, command.path);
-      else doAction(c, findAction(c, command.actionId) as ActionDef, command.targetId, command.point);
+      if (command.type === 'move') {
+        doMove(c, command.path);
+        const pack = emanations.get(c.id);
+        if (pack && isAlive(c)) movePack(c, pack);
+      } else doAction(c, findAction(c, command.actionId) as ActionDef, command.targetId, command.point);
       if (!checkOver() && !isAlive(c)) advance();
       return events;
     },

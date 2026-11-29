@@ -129,12 +129,48 @@ export function isHardFight(hostiles: Creature[]): boolean {
   return hostiles.length >= 3 || hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite');
 }
 
+/** A fight worth a big concentration spell: two or more enemies, or a boss or elite. */
+function isWorthConjuring(hostiles: Creature[]): boolean {
+  return hostiles.length >= 2 || hostiles.some((h) => h.level >= 1 || roleOfDef(h) === 'boss' || roleOfDef(h) === 'elite');
+}
+
+/**
+ * The Ranger's conjurations (the user: "upper level rangers should basically always cast this"): on its first turn of a fight that is
+ * not trivial, Conjure Woodland Beings while a 4th-level or higher slot is left, else Conjure Animals (a 3rd-level slot, placed on
+ * the largest group of enemies), before attacking. Never over another concentration; Hunter's Mark follows from the rider's own
+ * smart policy, which stands aside while one of these is up and is used as before when no slot is left for them.
+ */
+function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  if (combat.round > 2 || combat.turn.actionUsed || concentratingOn(c) !== null || !isWorthConjuring(hostiles)) return null;
+  const get = (id: string): ActionDef | undefined => {
+    const a = c.actions.find((x) => x.id === `spell_${id}`);
+    return a && combat.canUse(a.id).ok ? a : undefined;
+  };
+  const beings = get('conjure_woodland_beings');
+  if (beings) return cmd(beings);
+  const pack = get('conjure_animals');
+  if (!pack) return null;
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o.pos.x === p.x && o.pos.y === p.y);
+  let best: { p: GridPos; n: number; d: number } | undefined;
+  for (const f of hostiles) {
+    // One cell short of the enemy, toward the caster: open ground in sight.
+    const p = { x: f.pos.x - Math.sign(f.pos.x - c.pos.x), y: f.pos.y - Math.sign(f.pos.y - c.pos.y) };
+    if (occupied(p) || chebyshev(c.pos, p) > 12) continue;
+    const n = hostiles.filter((o) => chebyshev(o.pos, p) <= 2).length;
+    const d = chebyshev(c.pos, p);
+    if (!best || n > best.n || (n === best.n && d < best.d)) best = { p, n, d };
+  }
+  return best ? cmd(pack, { point: best.p }) : null;
+}
+
 /**
  * Buffs at the start of a hard fight (rounds 1 and 2, before the enemy is on top of the hero): the best concentration buff the hero has
  * (Haste, Greater Invisibility or Stoneskin; Aura of Life only against necrotic damage) when it is not concentrating on anything, and
  * the ones that need none (Barkskin, Mirror Image, Fire Shield, Aid). A concentration is never replaced. Null when nothing applies.
  */
 function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  const rangerSpell = rangerConjureCommand(combat, c, hostiles);
+  if (rangerSpell) return rangerSpell;
   if (combat.round > 2 || !isHardFight(hostiles)) return null;
   const turn = combat.turn;
   const concentrating = concentratingOn(c) !== null;
