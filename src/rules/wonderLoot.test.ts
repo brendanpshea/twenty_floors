@@ -75,7 +75,9 @@ describe('magic items in the real catalog, shops and chests', () => {
     expect(found(5, false).length).toBeGreaterThan(0);
     const boss = found(16, true);
     expect(boss.length).toBeGreaterThan(0);
-    for (const id of boss) expect(getItem(id)?.rarity).toBe('veryRare');
+    // Very rare, or (from floor 11, rarely) a legendary weapon.
+    for (const id of boss) expect(['veryRare', 'legendary']).toContain(getItem(id)?.rarity);
+    expect(boss.filter((id) => getItem(id)?.rarity === 'veryRare').length).toBeGreaterThan(boss.length / 2);
     // The magic find rate itself is unchanged: wonders replace some of the +N finds, they do not add to them.
     let magic = 0;
     for (let i = 0; i < 4000; i++) if (chestLoot(5, new Rng(i + 1)).items.some((s) => getItem(s.itemId)?.kind !== 'consumable')) magic++;

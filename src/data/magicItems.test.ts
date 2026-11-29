@@ -90,6 +90,18 @@ const EXPECTED_COUNTS: Record<string, number> = {
   bracers_of_archery: 1,
   oathbow: 1,
   scimitar_of_speed: 1,
+  holy_avenger: 8,
+  vorpal_sword: 4,
+  defender: 7,
+  luck_blade: 7,
+  hammer_of_thunderbolts: 2,
+  sword_of_sharpness: 4,
+  nine_lives_stealer: 8,
+  dwarven_thrower: 1,
+  sun_blade: 1,
+  sword_of_life_stealing: 6,
+  dagger_of_venom: 1,
+  berserker_axe: 3,
 };
 
 /** The SRD item names transcribed (one per SRD family). A typo here or in the data fails. */
@@ -107,6 +119,8 @@ const SRD_NAMES = [
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
   'Potion of Flying', 'Oil of Slipperiness', 'Potion of Heroism', 'Potion of Growth',
   'Bracers of Archery', 'Oathbow', 'Scimitar of Speed',
+  'Holy Avenger', 'Vorpal Sword', 'Defender', 'Luck Blade', 'Hammer of Thunderbolts', 'Sword of Sharpness', 'Nine Lives Stealer',
+  'Dwarven Thrower', 'Sun Blade', 'Sword of Life Stealing', 'Dagger of Venom', 'Berserker Axe',
 ];
 
 const byId = new Map(MAGIC_ITEMS.map((i) => [i.id, i] as const));
@@ -229,6 +243,34 @@ function checkPassive(id: string, p: PassiveEffect): void {
       expect(p.dice).toMatch(DICE_RE);
       break;
     case 'bonusAttack':
+    case 'holyAura':
+    case 'bladeLuck':
+      break;
+    case 'critExtra':
+      expect(p.amount, id).toBeGreaterThan(0);
+      expect(DAMAGE_TYPES, id).toContain(p.damageType);
+      for (const v of p.except ?? []) expect(CREATURE_TYPES, id).toContain(v);
+      break;
+    case 'behead':
+      expect(p.extra, id).toBeGreaterThan(0);
+      break;
+    case 'lifeStealing':
+      expect(p.dc, id).toBeGreaterThan(0);
+      expect(p.hpBelow, id).toBeGreaterThan(0);
+      expect(p.charges, id).toBeGreaterThan(0);
+      break;
+    case 'defender':
+      expect(p.amount, id).toBeGreaterThan(0);
+      break;
+    case 'thrownDamage':
+      expect(p.dice, id).toMatch(DICE_RE);
+      expect(DAMAGE_TYPES, id).toContain(p.damageType);
+      if (p.versusExtra) expect(p.versusExtra, id).toMatch(DICE_RE);
+      for (const v of p.versus ?? []) expect(CREATURE_TYPES, id).toContain(v);
+      break;
+    case 'venom':
+      expect(p.dice, id).toMatch(DICE_RE);
+      expect(DAMAGE_TYPES, id).toContain(p.damageType);
       break;
     case 'castSpell':
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
@@ -328,7 +370,8 @@ describe('magic item catalog', () => {
       }
       if (i.kind === 'weapon') {
         const base = mundane.get(i.baseId as string);
-        expect(i.weapon).toEqual(base?.weapon);
+        // The Sun Blade (finesse, radiant) and the Dwarven Thrower (thrown) change their weapon's form.
+        if (i.id !== 'sun_blade' && i.id !== 'dwarven_thrower') expect(i.weapon).toEqual(base?.weapon);
         expect(i.weapon).not.toBe(base?.weapon);
         expect(i.weapon?.damage).not.toBe(base?.weapon?.damage);
       }

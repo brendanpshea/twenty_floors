@@ -438,6 +438,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const auraImmune = new Set<string>();
   let lastAttackMode: RollMode = 'normal';
   let lastAttackOutcome: AttackOutcome = 'miss';
+  /** The natural d20 of the last attack roll (Sword of Sharpness, Vorpal Sword and the like act on a natural 20 only). */
+  let lastAttackD20 = 0;
   const speedOf = (c: Creature): number => (held.has(c.id) ? 0 : Math.max(0, effectiveSpeed(c) - (slowed.get(c.id)?.cells ?? 0)));
   let events: GameEvent[] = [];
 
@@ -595,6 +597,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return { pool };
   }
 
+  /** Defender: how much of the weapon's bonus is moved to Armor Class now (set at the start of the wielder's turn), for an attack with it. */
+  const defenderGuard = (att: Creature, a: ActionDef): number => (a.effects?.some((e) => e.startsWith('defender:')) ? (att.resources['_defenderGuard']?.current ?? 0) : 0);
+
   const isOathbowShot = (a: ActionDef): boolean => a.effects?.some((e) => e.startsWith('sworn:')) === true;
 
   /**
@@ -643,6 +648,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
     // Sacred Weapon (Paladin, Channel Divinity): the Charisma bonus on melee weapon attack rolls for the rest of the fight.
     if (melee && att.resources['_sacredWeapon'] && isWeaponAttack(a)) bonus += att.resources['_sacredWeapon'].current;
+    // Defender: the part of the bonus moved to Armor Class no longer counts on the attack roll.
+    bonus -= defenderGuard(att, a);
     // Greater Invisibility: the unseen attacker has advantage.
     if (hasFlag(att, 'attackAdv')) adv = true;
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
@@ -758,6 +765,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       r = rollD20(s.mode, att);
       outcome = classify(r.d20, bonus, ac, s.critMin);
     }
+    // Luck Blade: once a long rest, a missed attack against a boss or elite is rerolled (the second roll is used).
+    const luck = att.resources['charge:bladeLuck'];
+    if ((outcome === 'miss' || outcome === 'fumble') && luck && luck.current > 0 && (roleOf(tgt) === 'boss' || roleOf(tgt) === 'elite')) {
+      luck.current -= 1;
+      feature(att, 'bladeLuck', 'Luck Blade', { targetId: tgt.id });
+      log(`${att.name}'s Luck Blade rerolls the attack (was ${r.d20}).`);
+      r = rollD20('normal', att);
+      outcome = classify(r.d20, bonus, ac, s.critMin);
+    }
     // Boon of Combat Prowess, Peerless Aim: once per turn, a miss becomes a hit.
     if ((outcome === 'miss' || outcome === 'fumble') && hasFlag(att, 'combatProwess') && peerlessUsed.get(att.id) !== turnKey()) {
       peerlessUsed.set(att.id, turnKey());
@@ -795,6 +811,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Vanish: an attack gives the hero away. Ghost (feat): a miss from hiding does not.
     if (att.id === 'player' && !(hasFlag(att, 'ghost') && (outcome === 'miss' || outcome === 'fumble'))) revealHero(att);
     lastAttackOutcome = outcome;
+    lastAttackD20 = r.d20;
     emit({
       type: 'attackRoll',
       attackerId: att.id,
@@ -872,6 +889,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     let mode = saveMode(c, ability, applies);
     if (opts.magical && hasFlag(c, 'magicResistance')) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
+    // Holy Avenger: the wielder and its friends in the emanation have advantage on saves against spells and magical effects.
+    if (opts.magical && mode !== 'advantage' && auraHolders(c, '_holyAura').length > 0) mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Protection from Evil and Good: advantage on a save against a Charmed or Frightened condition a warded type put on it.
     if ((applies === 'charmed' || applies === 'frightened') && opts.vs && wardsAgainst(c, opts.vs) && mode !== 'advantage') mode = mode === 'disadvantage' ? 'normal' : 'advantage';
     // Haste (Dexterity) and Enlarge (Strength): advantage on that ability's saves.
@@ -903,6 +922,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const first = total >= dc;
     emit({ type: 'saveRoll', creatureId: c.id, ability, d20: r.d20, bonus: total - r.d20, total, dc, success: first });
     if (first) return true;
+    // Luck Blade: once a long rest, a failed save that matters is rerolled (the second roll is used).
+    const bl = c.resources['charge:bladeLuck'];
+    if (bl && bl.current > 0 && (applies !== undefined || (opts.heavy ?? 0) >= Math.max(10, c.maxHp * 0.1))) {
+      bl.current -= 1;
+      const again = rollD20('normal', c);
+      const ok = again.d20 + bonus >= dc;
+      feature(c, 'bladeLuck', 'Luck Blade', {});
+      log(`${c.name}'s Luck Blade rerolls the save (was ${r.d20}).`);
+      emit({ type: 'saveRoll', creatureId: c.id, ability, d20: again.d20, bonus, total: again.d20 + bonus, dc, success: ok });
+      return ok;
+    }
     // Legendary Resistance: the creature chooses to succeed instead. It keeps its uses for saves that matter: any that
     // would put a condition on it, or cost it a tenth of its hit points or more.
     const lr = c.resources['legendaryResistance'];
@@ -2424,6 +2454,69 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           parts.push({ type: type as DamageType, amount: rollDice(rng, dice as string).total });
         }
       }
+      // Defender: the damage bonus moved to Armor Class is not rolled.
+      const guard = defenderGuard(att, a);
+      if (guard > 0 && parts[0]) parts[0].amount = Math.max(0, parts[0].amount - guard);
+      // Weapons with a natural-20 trick: Sword of Sharpness and Life Stealing (extra damage), Vorpal Sword (beheading), Nine Lives Stealer (death).
+      const nat20 = crit && lastAttackD20 === 20;
+      const SLAIN = 4 * (tgt.hp + tgt.tempHp) + 4;
+      let ignoreSlash = false;
+      for (const e of fx) {
+        if (e.startsWith('critx:') && nat20) {
+          const [, amt, type, except, leech] = e.split(':');
+          if (!(targetType && except !== '-' && (except as string).split('/').includes(targetType))) {
+            const amount = parseInt(amt as string, 10);
+            parts.push({ type: type as DamageType, amount });
+            if (leech === '1') att.tempHp = Math.max(att.tempHp, amount);
+            feature(att, 'critExtra', 'Keen edge', { targetId: tgt.id, amount });
+            log(`${att.name}'s ${a.name.replace(/^(Off-hand: |Bonus: )/, '')} bites deep: +${amount} ${type}.`);
+          }
+        } else if (e.startsWith('behead:')) {
+          ignoreSlash = true;
+          if (nat20) {
+            const extra = parseInt(e.slice(7), 10);
+            const noHead = targetType === 'ooze' || targetType === 'elemental' || targetType === 'plant';
+            const tooBig = roleOf(tgt) === 'boss' || tgt.size === 'huge';
+            const lr = tgt.resources['legendaryResistance'];
+            if (noHead || tooBig || tgt.immunities.includes('slashing')) {
+              parts.push({ type: 'slashing', amount: extra });
+            } else if (lr && lr.current > 0) {
+              lr.current -= 1;
+              feature(tgt, 'legendaryResistance', `Legendary Resistance (${lr.current} left)`, { amount: lr.current });
+              parts.push({ type: 'slashing', amount: extra });
+            } else {
+              feature(att, 'behead', 'Beheaded!', { targetId: tgt.id });
+              log(`${att.name} cuts off ${tgt.name}'s head!`);
+              parts.push({ type: 'slashing', amount: SLAIN });
+            }
+          }
+        } else if (e.startsWith('lifesteal:') && nat20) {
+          const [, dc, below] = e.split(':');
+          const pool = att.resources['charge:nineLives'];
+          if (pool && pool.current > 0 && tgt.hp < parseInt(below as string, 10) && targetType !== 'construct' && targetType !== 'undead') {
+            if (!rollSave(tgt, 'con', parseInt(dc as string, 10), undefined, { magical: true })) {
+              pool.current -= 1;
+              feature(att, 'lifeSteal', 'Life stolen!', { targetId: tgt.id });
+              log(`${att.name} tears the life from ${tgt.name} (${pool.current} charges left).`);
+              parts.push({ type: 'necrotic', amount: SLAIN });
+            }
+          }
+        } else if (e.startsWith('venom:') && !reaction) {
+          const venom = att.resources['charge:venom'];
+          const big = (o: Creature): boolean => roleOf(o) === 'boss' || roleOf(o) === 'elite';
+          const better = !big(tgt) && all.some((o) => isAlive(o) && areHostile(att, o) && big(o));
+          if (venom && venom.current > 0 && !better && !tgt.immunities.includes('poison') && !tgt.conditionImmunities.includes('poisoned')) {
+            const [, dc, dice, type] = e.split(':');
+            venom.current -= 1;
+            if (!rollSave(tgt, 'con', parseInt(dc as string, 10), 'poisoned', { magical: true })) {
+              parts.push({ type: type as DamageType, amount: rollDice(rng, dice as string, { crit }).total });
+              addCondition(tgt, { condition: 'poisoned', rounds: 10 }, att);
+              feature(att, 'venom', 'Venom', { targetId: tgt.id });
+              log(`${tgt.name} is poisoned.`);
+            }
+          }
+        }
+      }
       // Oathbow: the sworn enemy takes extra piercing dice from the bow (the hit that names it already does).
       const oath = fx.find((e) => e.startsWith('sworn:'));
       if (oath && !reaction && swearEnemy(att, tgt)) parts.push({ type: 'piercing', amount: rollDice(rng, oath.slice(6), { crit }).total });
@@ -2457,11 +2550,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (hasFlag(att, 'guardedMind') && isWeaponAttack(a)) guardedHit.set(tgt.id, { byId: att.id, turnEnds: att.id === turn.creatureId ? 2 : 1 });
       // Shield of Missile Attraction: half damage from ranged weapon attacks.
       const deflect = hasFlag(tgt, 'rangedResist') && isRangedAttack(a) && !isMagical(a);
+      // Vorpal Sword: ignores resistance to Slashing damage.
+      const stripped = ignoreSlash && tgt.resistances.includes('slashing') ? tgt.resistances : undefined;
+      if (stripped) tgt.resistances = stripped.filter((t) => t !== 'slashing');
       for (const part of parts) {
         if (deflect) part.amount = Math.floor(part.amount / 2);
         dealDamage(tgt, dodge ? Math.floor(part.amount / 2) : part.amount, part.type, att.id, crit);
         dealt += part.amount;
       }
+      if (stripped) tgt.resistances = stripped;
       const meleeWeapon = isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee;
       // Heavy Hitter: a critical hit or a kill with a melee weapon opens one more melee attack as a Bonus Action this turn.
       if (hasFlag(att, 'heavyHitter') && meleeWeapon && !reaction && att.id === turn.creatureId && !fx.includes('heavyFollow') && (crit || !isAlive(tgt)) && !heavyBonus.has(att.id)) {
@@ -2882,6 +2979,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     turn.actionUsed = false;
     turn.bonusUsed = false;
     reactionUsed.delete(c.id);
+    // Defender (automatic): below half hit points the weapon's bonus is on Armor Class this turn, otherwise on the attack.
+    const df = c.resources['_defender'];
+    if (df) {
+      const now = c.resources['_defenderGuard'] ?? (c.resources['_defenderGuard'] = { name: 'Defender guard', current: 0, max: 0, refresh: 'longRest' });
+      const next = c.hp * 2 < c.maxHp ? df.current : 0;
+      if (next !== now.current) {
+        c.ac += next - now.current;
+        now.current = next;
+        log(next > 0 ? `${c.name} guards with the Defender (+${next} AC).` : `${c.name} swings the Defender freely.`);
+      }
+    }
     // Cloak of Displacement returns at the start of the wearer's turn.
     if (hasFlag(c, 'displacement') && !isIncapacitated(c)) displaced.add(c.id);
     // Regeneration (Ring of Regeneration, Armor of Troll's...): heal at the start of the turn while alive and hurt.

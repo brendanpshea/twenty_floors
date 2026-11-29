@@ -30,7 +30,7 @@ describe('lootFit: how well a find suits the hero', () => {
     expect(lootFit(archer, item('longbow_plus1'))).toBeGreaterThan(lootFit(archer, item('greataxe_plus1')) * 5);
     const great = presetHero('great_weapon');
     expect(lootFit(great, item('shield_plus1'))).toBeLessThan(lootFit(great, item(`${great.equipped.mainHand}_plus1`)));
-    for (const i of itemCatalog()) if (i.kind !== 'consumable') expect(lootFit(defender, i), i.id).toBeGreaterThan(0);
+    for (const i of itemCatalog()) if (i.kind !== 'consumable' && !i.attunementBy) expect(lootFit(defender, i), i.id).toBeGreaterThan(0);
   });
 
   it('something already owned is nearly worthless', () => {

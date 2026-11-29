@@ -49,7 +49,7 @@ import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { scheduledGear } from './gearSchedule';
-import { PASSIVE_FLAGS, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
+import { PASSIVE_FLAGS, canAttuneTo, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
 import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, type SpeciesDef } from './species';
 import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
 
@@ -475,6 +475,15 @@ function weaponAction(
     } else if (p.type === 'weaponCritDamage') passiveFx.push(`critdmg:${p.dice}:${p.damageType ?? w.damage.type}`);
     else if (p.type === 'critRange') passiveFx.push(`crit:${p.from}`);
     else if (p.type === 'swornEnemy') passiveFx.push(`sworn:${p.dice}`);
+    else if (p.type === 'critExtra') passiveFx.push(`critx:${p.amount}:${p.damageType}:${(p.except ?? []).join('/') || '-'}:${p.leech ? 1 : 0}`);
+    else if (p.type === 'behead') passiveFx.push(`behead:${p.extra}`);
+    else if (p.type === 'lifeStealing') passiveFx.push(`lifesteal:${p.dc}:${p.hpBelow}`);
+    else if (p.type === 'defender') passiveFx.push(`defender:${p.amount}`);
+    else if (p.type === 'venom') passiveFx.push(`venom:${p.dc}:${p.dice}:${p.damageType}`);
+    else if (p.type === 'thrownDamage' && mode === 'throw') {
+      extraParts.push({ dice: p.dice, type: p.damageType });
+      if (p.versusExtra && p.versus) passiveFx.push(`bane:${p.versusExtra}:${p.damageType}:${p.versus.join('/')}`);
+    }
   }
   const base = { cost: 'action' as const, attack: { bonus }, damage: [{ dice: dmgDice, type: w.damage.type }, ...extraParts] };
   if (mode === 'throw') {
@@ -485,7 +494,7 @@ function weaponAction(
       name: `Throw ${item.name}`,
       description: `${fmtMod(bonus)} to hit, ${dmgDice} ${w.damage.type}. Range ${r.normal * 5} ft.`,
       icon: 'thrown',
-      ...(masteryFx.length > 0 ? { effects: masteryFx } : {}),
+      ...(masteryFx.length + passiveFx.length > 0 ? { effects: [...masteryFx, ...passiveFx] } : {}),
       targeting: { kind: 'creature', melee: false, range: r.normal, longRange: r.long },
     };
   }
@@ -774,6 +783,19 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
       resources[PASSIVE_FLAGS.spellWard] = flagPool('spellWard');
       resources[PASSIVE_FLAGS.magicResistance] = flagPool('magicResistance');
     }
+  }
+  // Magic weapons with a trick of their own (Holy Avenger, Luck Blade, Defender, Dagger of Venom, Nine Lives Stealer). The weapon-only ones
+  // also work from the off hand; the charged ones keep what is left from the character sheet.
+  const charged = (key: string, name: string, max: number): ResourcePool => {
+    const old = pc.resources[key];
+    return { name, current: old ? Math.min(old.current, max) : max, max, refresh: 'longRest' };
+  };
+  for (const { passive: p } of activePassives(pc)) {
+    if (p.type === 'holyAura') resources[PASSIVE_FLAGS.holyAura] = flagPool('holyAura');
+    else if (p.type === 'bladeLuck') resources[PASSIVE_FLAGS.bladeLuck] = charged(PASSIVE_FLAGS.bladeLuck, 'Luck Blade reroll', 1);
+    else if (p.type === 'venom') resources[PASSIVE_FLAGS.venom] = charged(PASSIVE_FLAGS.venom, 'Venom coat', 1);
+    else if (p.type === 'lifeStealing') resources[PASSIVE_FLAGS.nineLives] = charged(PASSIVE_FLAGS.nineLives, 'Nine Lives charges', p.charges);
+    else if (p.type === 'defender') resources[PASSIVE_FLAGS.defender] = { name: 'Defender', current: p.amount, max: 0, refresh: 'longRest' };
   }
 }
 
@@ -1530,8 +1552,17 @@ export const ITEM_GATING = {
   greaterPotionMinDepth: 3,
   /** First depth of each higher healing potion (sold when the catalog has it): a potion that heals 7 is no help to a hero of 100 hit points. */
   potionMinDepth: { potion_superior_healing: 9, potion_supreme_healing: 15 } as Record<string, number>,
-  /** First depth at which a magic item of each rarity (rings, cloaks, wands, weapons of slaying...) is sold or found; legendary items are never sold or found in chests. */
+  /** First depth at which a magic item of each rarity (rings, cloaks, wands, weapons of slaying...) is sold or found; legendary items are never sold, and only boss chests hold them (see `legendaryFromDepth`). */
   wonderMinDepth: { uncommon: 4, rare: 9, veryRare: 15 } as Partial<Record<ItemRarity, number>>,
+  /**
+   * Legendary weapons: only BOSS chests hold them, from this floor. When such a chest holds a wonder, it is drawn from the legendary pool
+   * with the chance `legendaryShare(depth)`: base at the first floor, plus perDepth for each floor after it, up to the cap
+   * (5% on floor 11, 10% on 12, 30% on 16, 40% on 18, 50% from 20).
+   */
+  legendaryFromDepth: 11,
+  legendaryShareBase: 0.05,
+  legendarySharePerDepth: 0.05,
+  legendaryShareCap: 0.5,
   /** Magic items of their own per shop (0: chests only), and the price cap as a multiple of the floor reward at that depth. */
   shopWonderSlots: 0,
   shopWonderCostFactor: 4,
@@ -1563,6 +1594,19 @@ export function wondersAt(depth: number): ItemDef[] {
     return min !== undefined && depth >= min;
   };
   return [...itemCatalog()].filter((i) => isWonder(i) && unlocked(i.rarity)).sort((x, y) => x.id.localeCompare(y.id));
+}
+
+/** The legendary items a boss chest may hold on `depth` (none before `legendaryFromDepth`). */
+export function legendariesAt(depth: number): ItemDef[] {
+  if (depth < ITEM_GATING.legendaryFromDepth) return [];
+  return [...itemCatalog()].filter((i) => isWonder(i) && i.rarity === 'legendary').sort((x, y) => x.id.localeCompare(y.id));
+}
+
+/** The chance that a boss chest's wonder on `depth` is legendary (0 before `legendaryFromDepth`). */
+export function legendaryShare(depth: number): number {
+  const g = ITEM_GATING;
+  if (depth < g.legendaryFromDepth) return 0;
+  return Math.min(g.legendaryShareCap, g.legendaryShareBase + g.legendarySharePerDepth * (depth - g.legendaryFromDepth));
 }
 
 /** The healing potions sold at `depth`, weakest first (a potion that heals 7 is no help to a hero of 100 hit points). */
@@ -1762,6 +1806,7 @@ export function canAttune(pc: PlayerCharacter, itemId: string): { ok: boolean; r
   if (!pc.inventory.some((s) => s.itemId === itemId && s.quantity > 0)) return { ok: false, reason: `You do not own ${item.name}` };
   if (!item.attunement) return { ok: false, reason: `${item.name} needs no attunement` };
   if (attunedIds(pc).includes(itemId)) return { ok: false, reason: `You are already attuned to ${item.name}` };
+  if (!canAttuneTo(pc, item)) return { ok: false, reason: `${item.name} attunes only to ${item.attunementBy?.text ?? 'certain heroes'}` };
   if (attunedIds(pc).length >= ATTUNEMENT_LIMIT) return { ok: false, reason: `You can attune to only ${ATTUNEMENT_LIMIT} items: end one attunement first` };
   return { ok: true };
 }
@@ -1957,7 +2002,10 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
       .sort((x, y) => x.id.localeCompare(y.id));
     // Half of the finds are one of the magic items of their own: a boss chest pays out of the top unlocked rarity, an ordinary chest of any unlocked one.
     const fit = opts.fit;
-    const draw = (from: ItemDef[]): ItemDef => (fit ? rng.weighted(from, from.map((i) => Math.max(fit(i), 0))) : rng.pick(from));
+    const draw = (from: ItemDef[]): ItemDef => {
+      const weights = fit ? from.map((i) => Math.max(fit(i), 0)) : [];
+      return fit && weights.some((w) => w > 0) ? rng.weighted(from, weights) : rng.pick(from);
+    };
     // The collars count once per tier in the draw (their resistance type is drawn after, with the same rng), so ten
     // resistances do not crowd the other magic items out of the pool.
     const wonders = wondersAt(depth).filter((i) => !i.companionOnly || parseCollarId(i.id)?.resistance === undefined || i.id.endsWith(`_${COLLAR_DAMAGE_TYPES[0]}`));
@@ -1975,7 +2023,9 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
       else if (!wonder && wonderPool.length > 0 && !useful(pool) && useful(wonderPool)) wonder = true;
     }
     if (wonder) {
-      const found = draw(wonderPool);
+      // A boss chest deep enough may hold a legendary weapon instead (a hero who cannot attune to one gives it no weight).
+      const legends = boss ? legendariesAt(depth) : [];
+      const found = legends.length > 0 && rng.chance(legendaryShare(depth)) ? draw(legends) : draw(wonderPool);
       const collar = parseCollarId(found.id);
       // A +2 or +3 collar comes with one resistance, drawn at random.
       const id = collar?.resistance ? collarId(collar.tier, rng.pick([...COLLAR_DAMAGE_TYPES])) : found.id;

@@ -765,6 +765,22 @@ export type PassiveEffect =
   | { type: 'swornEnemy'; dice: Dice }
   /** On a weapon: one attack with it as a Bonus Action on each turn, with the full ability modifier (Scimitar of Speed). */
   | { type: 'bonusAttack' }
+  /** On a weapon: a natural 20 deals this much extra damage; `except` creature types take none; `leech`: the wielder gains that much temporary hit points (Sword of Sharpness, Sword of Life Stealing). */
+  | { type: 'critExtra'; amount: number; damageType: DamageType; except?: CreatureType[]; leech?: boolean }
+  /** On a weapon: a natural 20 against a creature with a head cuts it off and it dies; one that cannot lose its head (or spends Legendary Resistance) takes `extra` instead (Vorpal Sword). The weapon ignores Slashing resistance. */
+  | { type: 'behead'; extra: number }
+  /** On a weapon: a natural 20 against a creature under `hpBelow` hit points forces a Constitution save or it dies; Constructs and Undead pass; each kill spends a charge, `charges` a long rest (Nine Lives Stealer). */
+  | { type: 'lifeStealing'; dc: number; hpBelow: number; charges: number }
+  /** On a weapon: while held, the wielder and its friends near it have advantage on saving throws against spells and magical effects (Holy Avenger). */
+  | { type: 'holyAura' }
+  /** On a weapon: part of its bonus (`amount`) moves from attack and damage to Armor Class while the wielder is hurt (Defender; automatic). */
+  | { type: 'defender'; amount: number }
+  /** On a weapon: once a long rest, a failed save (or a missed attack against a boss or elite) is rerolled (Luck Blade). */
+  | { type: 'bladeLuck' }
+  /** On a weapon: extra damage when it is thrown and hits; `versusExtra` are further dice against `versus` creatures (Dwarven Thrower: 1d8 force, 2d8 against Giants). */
+  | { type: 'thrownDamage'; dice: Dice; damageType: DamageType; versus?: CreatureType[]; versusExtra?: Dice }
+  /** On a weapon: once a long rest the first hit (against a boss or elite while one stands) forces a save or deals extra damage and Poisons (Dagger of Venom). */
+  | { type: 'venom'; dc: number; dice: Dice; damageType: DamageType }
   /** On a weapon: extra dice on a critical hit (Vicious Weapon). */
   | { type: 'weaponCritDamage'; dice: Dice; damageType?: DamageType }
   /** On a weapon: a different critical range (crits on `from` or higher). */
@@ -859,6 +875,8 @@ export interface ItemDef {
   slot?: WornSlot;
   /** True if the item only works while attuned (at most ATTUNEMENT_LIMIT attuned items). */
   attunement?: boolean;
+  /** Who may attune to it (absent: anyone): a class, a species, or (`orAttunedTo`) a hero attuned to that other item. */
+  attunementBy?: { classId?: string; speciesId?: string; orAttunedTo?: string; text: string };
   /** True for an item only the travelling companion can wear (Collar of Protection): the hero cannot, and shops never sell it. */
   companionOnly?: boolean;
   /** Lasting effects while equipped (and attuned, if required). May also appear on magic weapons, armor and shields. */

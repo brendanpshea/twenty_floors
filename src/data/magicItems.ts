@@ -60,6 +60,9 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   staff_of_frost: 0.75,
   mace_of_disruption: 0.75, // destroy-on-low-HP rider dropped
   sword_of_wounding: 0.75, // no-healing rider dropped
+  luck_blade: 0.75, // Wish charges dropped
+  hammer_of_thunderbolts: 0.75, // thunderclap and Giant's Bane dropped
+  sword_of_sharpness: 0.75, // Exhaustion rider dropped
   giant_slayer: 0.75, // Prone rider dropped
   mithral_armor: 1,
   // Consumables: the SRD suggests half price for one-use items.
@@ -833,6 +836,212 @@ function maceOfDisruption(): ItemDef[] {
   ];
 }
 
+// ---------------------------------------------------------------------------
+// Named weapons (SRD 5.2.1 "Magic Items A-Z"): the +N is a `weaponBonus` passive, not a magicBonus, so each stays a wonder of its rarity
+// (chests draw it as a wonder; legendary ones only from boss chests, see ITEM_GATING.legendaryFromDepth).
+// ---------------------------------------------------------------------------
+
+/** "Any Simple or Martial weapon" bases: the usual set plus the light scimitar and the rapier. */
+const ANY_BLADE_BASES = [...ANY_WEAPON_BASES, 'scimitar', 'rapier'];
+/** "Any melee weapon" bases. */
+const ANY_MELEE_BLADE_BASES = [...ANY_MELEE_BASES, 'scimitar', 'rapier'];
+
+function namedWeapons(o: {
+  key: string;
+  name: string;
+  bases: string[];
+  rarity: ItemRarity;
+  attunement: boolean;
+  passives: PassiveEffect[];
+  description: (base: ItemDef) => string;
+  attunementBy?: ItemDef['attunementBy'];
+  tweak?: (item: ItemDef) => void;
+}): ItemDef[] {
+  return o.bases.map((id) => {
+    const base = findBase(WEAPONS, id);
+    const item = weaponOf(base, {
+      id: o.bases.length === 1 ? o.key : `${o.key}_${base.id}`,
+      name: o.bases.length === 1 ? o.name : `${o.name} (${base.name})`,
+      family: o.key,
+      rarity: o.rarity,
+      attunement: o.attunement,
+      passives: o.passives.map((p) => ({ ...p })),
+      description: o.description(base),
+    });
+    if (o.attunementBy) item.attunementBy = { ...o.attunementBy };
+    o.tweak?.(item);
+    return item;
+  });
+}
+
+/** Holy Avenger (Legendary, attunement by a Paladin, any Simple or Martial weapon): +3, extra 2d10 radiant against Fiends and Undead, and an aura of advantage on saves against magic (the hero and its companion). */
+function holyAvengers(): ItemDef[] {
+  return namedWeapons({
+    key: 'holy_avenger',
+    name: 'Holy Avenger',
+    bases: ANY_BLADE_BASES,
+    rarity: 'legendary',
+    attunement: true,
+    attunementBy: { classId: 'paladin', text: 'a Paladin' },
+    passives: [{ type: 'weaponBonus', amount: 3 }, { type: 'weaponDamage', dice: '2d10', damageType: 'radiant', versus: ['fiend', 'undead'] }, { type: 'holyAura' }],
+    description: (b) => `+3 ${b.name.toLowerCase()}. Extra 2d10 radiant to fiends and undead. You and your allies near you have advantage on saves against magic.`,
+  });
+}
+
+/** Vorpal Sword (Legendary, attunement; Glaive, Greatsword, Longsword or Scimitar): +3, ignores Slashing resistance, a natural 20 beheads (extra 30 slashing where it cannot). */
+function vorpalSwords(): ItemDef[] {
+  return namedWeapons({
+    key: 'vorpal_sword',
+    name: 'Vorpal Sword',
+    bases: ['glaive', 'greatsword', 'longsword', 'scimitar'],
+    rarity: 'legendary',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 3 }, { type: 'behead', extra: 30 }],
+    description: (b) => `+3 ${b.name.toLowerCase()} that ignores slashing resistance. A natural 20 cuts off the head and kills (bosses and headless creatures take 30 extra slashing instead).`,
+  });
+}
+
+/** Defender (Legendary, attunement, any melee weapon): +3, which moves to Armor Class below half hit points (automatic). */
+function defenders(): ItemDef[] {
+  return namedWeapons({
+    key: 'defender',
+    name: 'Defender',
+    bases: ANY_MELEE_BLADE_BASES,
+    rarity: 'legendary',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 3 }, { type: 'defender', amount: 3 }],
+    description: (b) => `+3 ${b.name.toLowerCase()}. Below half your hit points the +3 guards you (+3 AC) instead of your attacks and damage.`,
+  });
+}
+
+/** Luck Blade (Legendary, attunement; Glaive, Greatsword, Longsword, Rapier, Scimitar, Sickle or Shortsword): +1, +1 to saves, one reroll a long rest. Wish is not kept. */
+function luckBlades(): ItemDef[] {
+  return namedWeapons({
+    key: 'luck_blade',
+    name: 'Luck Blade',
+    bases: ['glaive', 'greatsword', 'longsword', 'rapier', 'scimitar', 'sickle', 'shortsword'],
+    rarity: 'legendary',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 1 }, { type: 'saveBonus', amount: 1 }, { type: 'bladeLuck' }],
+    description: (b) => `+1 ${b.name.toLowerCase()} and +1 to saves. Once a long rest it rerolls a failed save or a missed attack on a boss or elite.`,
+  });
+}
+
+/** Hammer of Thunderbolts (Legendary, attunement; Maul or Warhammer): +1. The thunderclap charges and Giant's Bane are not kept. */
+function hammersOfThunderbolts(): ItemDef[] {
+  return namedWeapons({
+    key: 'hammer_of_thunderbolts',
+    name: 'Hammer of Thunderbolts',
+    bases: ['maul', 'warhammer'],
+    rarity: 'legendary',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 1 }],
+    description: (b) => `A +1 ${b.name.toLowerCase()} (its thunderclap and Giant's Bane are not kept).`,
+  });
+}
+
+/** Sword of Sharpness (Very Rare, attunement; Glaive, Greatsword, Longsword or Scimitar): a natural 20 adds 14 slashing (the Exhaustion level is not kept). */
+function swordsOfSharpness(): ItemDef[] {
+  return namedWeapons({
+    key: 'sword_of_sharpness',
+    name: 'Sword of Sharpness',
+    bases: ['glaive', 'greatsword', 'longsword', 'scimitar'],
+    rarity: 'veryRare',
+    attunement: true,
+    passives: [{ type: 'critExtra', amount: 14, damageType: 'slashing' }],
+    description: (b) => `A natural 20 with this ${b.name.toLowerCase()} deals 14 extra slashing damage.`,
+  });
+}
+
+/** Nine Lives Stealer (Very Rare, attunement, any Simple or Martial weapon): +2; a natural 20 against a creature under 100 hit points: DC 15 Constitution save or it dies. 1d8 + 1 charges (6), back each long rest here. */
+function nineLivesStealers(): ItemDef[] {
+  return namedWeapons({
+    key: 'nine_lives_stealer',
+    name: 'Nine Lives Stealer',
+    bases: ANY_BLADE_BASES,
+    rarity: 'veryRare',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 2 }, { type: 'lifeStealing', dc: 15, hpBelow: 100, charges: avgRoll(1, 8, 1) }],
+    description: (b) => `+2 ${b.name.toLowerCase()}. A natural 20 against a creature under 100 hit points: DC 15 Constitution save or it dies (not constructs or undead). Six charges a long rest.`,
+  });
+}
+
+/** Dwarven Thrower (Very Rare, attunement by a Dwarf or a hero attuned to a Belt of Dwarvenkind; Warhammer): +3, thrown 20/60 ft, extra 1d8 force when thrown (2d8 against Giants). It always flies back. */
+function dwarvenThrower(): ItemDef[] {
+  return namedWeapons({
+    key: 'dwarven_thrower',
+    name: 'Dwarven Thrower',
+    bases: ['warhammer'],
+    rarity: 'veryRare',
+    attunement: true,
+    attunementBy: { speciesId: 'dwarf', orAttunedTo: 'belt_of_dwarvenkind', text: 'a Dwarf or a hero attuned to a Belt of Dwarvenkind' },
+    passives: [{ type: 'weaponBonus', amount: 3 }, { type: 'thrownDamage', dice: '1d8', damageType: 'force', versus: ['giant'], versusExtra: '1d8' }],
+    description: () => '+3 warhammer you can throw (20/60 ft) for 1d8 extra force damage, 2d8 against giants. It returns to your hand.',
+    tweak: (item) => {
+      const w = item.weapon as NonNullable<ItemDef['weapon']>;
+      w.properties = [...w.properties, 'thrown'];
+      w.range = { normal: 4, long: 12 };
+    },
+  });
+}
+
+/** Sun Blade (Rare, attunement, Longsword): a finesse longsword of radiant damage, +2, extra 1d8 radiant against Undead. The light is cosmetic. */
+function sunBlade(): ItemDef[] {
+  return namedWeapons({
+    key: 'sun_blade',
+    name: 'Sun Blade',
+    bases: ['longsword'],
+    rarity: 'rare',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 2 }, { type: 'weaponDamage', dice: '1d8', damageType: 'radiant', versus: ['undead'] }],
+    description: () => 'A finesse longsword of radiance: +2, radiant damage, and 1d8 extra radiant damage to undead.',
+    tweak: (item) => {
+      const w = item.weapon as NonNullable<ItemDef['weapon']>;
+      w.damage = { ...w.damage, type: 'radiant' };
+      if (!w.properties.includes('finesse')) w.properties = [...w.properties, 'finesse'];
+    },
+  });
+}
+
+/** Sword of Life Stealing (Rare, attunement): a natural 20 deals 15 extra necrotic damage (not to Constructs or Undead) and you gain that many temporary hit points. */
+function swordsOfLifeStealing(): ItemDef[] {
+  return namedWeapons({
+    key: 'sword_of_life_stealing',
+    name: 'Sword of Life Stealing',
+    bases: SWORD_BASES,
+    rarity: 'rare',
+    attunement: true,
+    passives: [{ type: 'critExtra', amount: 15, damageType: 'necrotic', except: ['construct', 'undead'], leech: true }],
+    description: (b) => `A natural 20 with this ${b.name.toLowerCase()} deals 15 extra necrotic damage and gives you as many temporary hit points (not against constructs or undead).`,
+  });
+}
+
+/** Dagger of Venom (Rare, no attunement): +1; once a long rest the first hit coats: DC 15 Constitution save or 2d10 poison and Poisoned. Applied automatically to the first hit against a non-immune target (a boss or elite first). */
+function daggerOfVenom(): ItemDef[] {
+  return namedWeapons({
+    key: 'dagger_of_venom',
+    name: 'Dagger of Venom',
+    bases: ['dagger'],
+    rarity: 'rare',
+    attunement: false,
+    passives: [{ type: 'weaponBonus', amount: 1 }, { type: 'venom', dc: 15, dice: '2d10', damageType: 'poison' }],
+    description: () => '+1 dagger. Once a long rest its first hit (on a boss or elite if one stands) risks 2d10 poison and the poisoned condition (DC 15 Constitution).',
+  });
+}
+
+/** Berserker Axe (Rare, attunement; Battleaxe, Greataxe or Halberd): +1 and 1 more hit point per level. The curse (berserk frenzy, disadvantage with other weapons) is NOT kept. */
+function berserkerAxes(): ItemDef[] {
+  return namedWeapons({
+    key: 'berserker_axe',
+    name: 'Berserker Axe',
+    bases: ['battleaxe', 'greataxe', 'halberd'],
+    rarity: 'rare',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 1 }, { type: 'maxHpBonus', perLevel: 1 }],
+    description: (b) => `+1 ${b.name.toLowerCase()} and 1 extra hit point per level (without the curse).`,
+  });
+}
+
 // ORIGINAL (not in the SRD): weapons of slaying for other creature types, modelled
 // exactly on the SRD's Dragon Slayer (same +1 bonus, same extra 3d6, same rarity).
 export const BANE_TYPES: CreatureType[] = [
@@ -908,6 +1117,18 @@ function build(): MagicFamily[] {
   );
   families.push(fam('oathbow', 'Oathbow', [oathbow()]));
   families.push(fam('scimitar_of_speed', 'Scimitar of Speed', [scimitarOfSpeed()]));
+  families.push(fam('holy_avenger', 'Holy Avenger', holyAvengers()));
+  families.push(fam('vorpal_sword', 'Vorpal Sword', vorpalSwords()));
+  families.push(fam('defender', 'Defender', defenders()));
+  families.push(fam('luck_blade', 'Luck Blade', luckBlades()));
+  families.push(fam('hammer_of_thunderbolts', 'Hammer of Thunderbolts', hammersOfThunderbolts()));
+  families.push(fam('sword_of_sharpness', 'Sword of Sharpness', swordsOfSharpness()));
+  families.push(fam('nine_lives_stealer', 'Nine Lives Stealer', nineLivesStealers()));
+  families.push(fam('dwarven_thrower', 'Dwarven Thrower', dwarvenThrower()));
+  families.push(fam('sun_blade', 'Sun Blade', sunBlade()));
+  families.push(fam('sword_of_life_stealing', 'Sword of Life Stealing', swordsOfLifeStealing()));
+  families.push(fam('dagger_of_venom', 'Dagger of Venom', daggerOfVenom()));
+  families.push(fam('berserker_axe', 'Berserker Axe', berserkerAxes()));
   families.push(
     fam('headband_of_intellect', 'Headband of Intellect', [
       wondrous({

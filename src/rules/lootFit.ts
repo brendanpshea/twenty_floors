@@ -4,7 +4,7 @@ import { isArcher } from './archer';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
 import { getItem } from './items';
-import { attunedIds } from './passives';
+import { attunedIds, canAttuneTo } from './passives';
 import { abilityMod } from './util';
 
 /**
@@ -96,6 +96,8 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
     if (!companion) return f.collarNoCompanion;
     return tier > collarTierHeld(pc, companion) ? f.collarUpgrade : f.collarNoBetter;
   }
+  // An item the hero cannot attune to (Holy Avenger for a non-Paladin, Dwarven Thrower for a non-Dwarf) is never worth finding.
+  if (item.attunementBy && !canAttuneTo(pc, item)) return 0;
   const owned = pc.inventory.some((s) => s.itemId === item.id && s.quantity > 0);
   const cmp = compareItem(pc, item.id);
   let w = cmp ? (f.verdict[cmp.verdict] ?? 1) : owned ? f.verdict['owned']! : f.packItem;
@@ -111,8 +113,21 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
     const blades = main?.weapon?.properties.includes('finesse') === true || (pc.equipped.offHand !== undefined && getItem(pc.equipped.offHand)?.kind === 'weapon');
     if (has('swornEnemy')) fits = archer ? f.weaponInHand : f.weaponOther * 0.05;
     if (has('bonusAttack')) fits = hands.includes(kind) ? f.weaponInHand : blades ? f.weaponMastered : f.weaponOther * 0.1;
+    // The form of the weapon against the forms the hero fights with: a light blade for a two-weapon hero (for either hand, and for the second
+    // when one is already carried), a two-handed weapon for a great-weapon hero, a finesse blade for a finesse user, a bow for an archer.
+    const melee = !!item.weapon?.melee;
+    const props = (i: ItemDef | undefined): string[] => i?.weapon?.properties ?? [];
+    const lightItem = melee && props(item).includes('light');
+    const offItem = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
+    const mainLight = props(main).includes('light') && !!main?.weapon?.melee;
+    const dual = (mainLight && (offItem === undefined || offItem.kind === 'weapon')) || (offItem?.kind === 'weapon' && !!main?.weapon?.melee);
+    if (lightItem && dual) fits = Math.max(fits, f.weaponInHand);
+    if (melee && props(item).includes('twoHanded') && props(main).includes('twoHanded')) fits = Math.max(fits, f.weaponMastered);
+    if (melee && props(item).includes('finesse') && (props(main).includes('finesse') || attackAbility(pc) === 'dex')) fits = Math.max(fits, f.weaponMastered);
+    if (melee && !props(item).includes('twoHanded') && !lightItem && main?.weapon?.melee && !props(main).includes('twoHanded') && offItem?.kind === 'shield') fits = Math.max(fits, f.weaponMastered);
+    if (!melee && archer && item.weapon && (item.baseId === 'longbow' || item.baseId === 'shortbow')) fits = Math.max(fits, f.weaponInHand);
     // An always-on enchantment is an upgrade the comparison's plain numbers may not show.
-    const enchanted = (item.passives ?? []).some((p) => (p.type === 'weaponDamage' && !p.versus) || p.type === 'weaponCritDamage' || p.type === 'weaponBonus' || p.type === 'bonusAttack');
+    const enchanted = (item.passives ?? []).some((p) => (p.type === 'weaponDamage' && !p.versus) || p.type === 'weaponCritDamage' || p.type === 'weaponBonus' || p.type === 'bonusAttack' || p.type === 'critExtra' || p.type === 'behead' || p.type === 'lifeStealing' || p.type === 'defender' || p.type === 'venom' || p.type === 'bladeLuck' || p.type === 'holyAura' || p.type === 'thrownDamage');
     if (enchanted && fits >= f.weaponMastered && cmp?.verdict !== 'unsuitable' && cmp?.verdict !== 'downgrade') w = Math.max(w, f.enchantedFloor);
     // The Oathbow has no +N, so next to a +3 bow it reads as a downgrade; for an archer it is still treasure.
     if (has('swornEnemy') && archer) w = Math.max(w, f.enchantedFloor);

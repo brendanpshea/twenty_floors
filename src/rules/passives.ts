@@ -43,9 +43,19 @@ export function attunedIds(pc: PlayerCharacter): string[] {
   return (pc.attuned ?? []).slice(0, ATTUNEMENT_LIMIT);
 }
 
-/** Whether an item works for this hero: no attunement needed, or attuned. */
+/** Whether the hero may attune to the item at all: its class, species or companion-item restriction (none: anyone). */
+export function canAttuneTo(pc: PlayerCharacter, item: ItemDef): boolean {
+  const by = item.attunementBy;
+  if (!by) return true;
+  if (by.classId !== undefined && pc.build.classId === by.classId) return true;
+  if (by.speciesId !== undefined && pc.build.speciesId === by.speciesId) return true;
+  if (by.orAttunedTo !== undefined && attunedIds(pc).includes(by.orAttunedTo)) return true;
+  return false;
+}
+
+/** Whether an item works for this hero: no attunement needed, or attuned (and allowed to be). */
 export function itemWorks(pc: PlayerCharacter, item: ItemDef): boolean {
-  return !item.attunement || attunedIds(pc).includes(item.id);
+  return !item.attunement || (attunedIds(pc).includes(item.id) && canAttuneTo(pc, item));
 }
 
 /** The worn items (ids) of a hero, both ring slots included. */
@@ -53,7 +63,7 @@ export function wornIds(pc: PlayerCharacter): string[] {
   return Object.values(pc.worn ?? {}).filter((id): id is string => typeof id === 'string');
 }
 
-const WEAPON_ONLY: PassiveEffect['type'][] = ['weaponDamage', 'weaponCritDamage', 'critRange', 'weaponBonus', 'swornEnemy', 'bonusAttack'];
+const WEAPON_ONLY: PassiveEffect['type'][] = ['weaponDamage', 'weaponCritDamage', 'critRange', 'weaponBonus', 'swornEnemy', 'bonusAttack', 'critExtra', 'behead', 'lifeStealing', 'defender', 'thrownDamage', 'venom'];
 
 /** Every passive of the worn and equipped items that is working now. */
 export function activePassives(pc: PlayerCharacter): ActivePassive[] {
@@ -173,6 +183,17 @@ export const PASSIVE_FLAGS = {
   spellWard: '_spellWard',
   /** Read by rollSave for advantage against magic (the monsters' Magic Resistance flag). */
   magicResistance: '_magicResistance',
+  /** Holy Avenger: the wielder's aura of advantage on saves against magic (read through auraHolders). */
+  holyAura: '_holyAura',
+  /** Luck Blade: the one reroll a long rest (a `charge:` pool, which outlives the fight until the next long rest). */
+  bladeLuck: 'charge:bladeLuck',
+  /** Defender: pool whose current value is the bonus that can move to Armor Class; `defenderGuard` is what is moved now. */
+  defender: '_defender',
+  defenderGuard: '_defenderGuard',
+  /** Dagger of Venom: the poison coat, once a long rest. */
+  venom: 'charge:venom',
+  /** Nine Lives Stealer: the charges left. */
+  nineLives: 'charge:nineLives',
 } as const;
 
 export type { Ability };

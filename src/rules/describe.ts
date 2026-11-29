@@ -55,6 +55,14 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'bowDamage': return `${signedN(p.amount)} damage with longbows and shortbows`;
     case 'swornEnemy': return `Your first target is your sworn enemy: advantage, ignores cover and range, +${p.dice}; other weapons have disadvantage while it lives`;
     case 'bonusAttack': return 'One attack with it as a bonus action each turn';
+    case 'critExtra': return `Natural 20: +${p.amount} ${p.damageType} damage${p.except ? ` (not ${p.except.join(' or ')})` : ''}${p.leech ? ', and you gain that many temporary hit points' : ''}`;
+    case 'behead': return `Natural 20: beheads a creature with a head (+${p.extra} slashing if it cannot be beheaded). Ignores slashing resistance`;
+    case 'lifeStealing': return `Natural 20 against a creature under ${p.hpBelow} hit points: DC ${p.dc} Constitution save or it dies (${p.charges} charges)`;
+    case 'holyAura': return 'You and allies nearby have advantage on saves against spells and magic';
+    case 'defender': return `Shifts its +${p.amount} to Armor Class when you are below half hit points`;
+    case 'bladeLuck': return 'Once a long rest, reroll a failed save or a missed attack against a boss or elite';
+    case 'thrownDamage': return `+${p.dice} ${p.damageType} when thrown${p.versusExtra ? ` (another ${p.versusExtra} against ${(p.versus ?? []).join(', ')})` : ''}`;
+    case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
   }
 }
 
