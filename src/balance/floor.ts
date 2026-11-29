@@ -1,4 +1,4 @@
-import { contestBeginOptions, heroTrapSense } from '../rules/stealth';
+import { contestBeginOptions, heroTrapSense, heroVanishStealth } from '../rules/stealth';
 import { trapDef } from '../data/traps';
 import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
@@ -182,7 +182,7 @@ function fight(
   const companion = party && !isDispersed(party.state)
     ? createCompanion(requireCompanion(party.id), pc.level, party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]))
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc });
+  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const events: GameEvent[] = [...combat.begin(contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []))];
   let rounds = 0;

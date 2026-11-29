@@ -155,6 +155,11 @@ export function pointOk(nav: NavGrid, c: Creature, a: ActionDef, p: GridPos): bo
   return d <= a.targeting.range && (d <= 1 || nav.hasLineOfSight(c.pos, p));
 }
 
+/** Vanish: the cell a monster that lost track of the hero last knew it at, or undefined while it tracks the hero. */
+export function lastKnown(combat: CombatApi, c: Creature): GridPos | undefined {
+  return c.faction === 'enemy' ? combat.lostTrack().find((l) => l.id === c.id)?.cell : undefined;
+}
+
 export interface Choice {
   actionId: string;
   targetId?: string;
@@ -171,7 +176,7 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
     const recharge = a.recharge !== undefined;
     const melee = isMeleeOption(c, a);
     if (a.targeting.kind === 'point') {
-      const candidates: GridPos[] = a.targeting.range === 0 ? [c.pos] : hostiles.map((h) => h.pos);
+      const candidates: GridPos[] = a.targeting.range === 0 ? [c.pos] : [...hostiles.map((h) => h.pos), ...(lastKnown(combat, c) ? [lastKnown(combat, c) as GridPos] : [])];
       let best: Choice | undefined;
       for (const p of candidates) {
         if (!pointOk(nav, c, a, p)) continue;
@@ -179,7 +184,9 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
         const cells = combat.areaCells(a.id, p);
         for (const o of combat.creatures()) {
           if (!isAlive(o) || (a.targeting.range === 0 && o === c)) continue;
-          if (!cells.some((q) => q.x === o.pos.x && q.y === o.pos.y)) continue;
+          // Vanish: an enemy that lost track of the hero aims at where it believes the hero is (the last known cell), not where it is.
+          const seen = o.id === 'player' ? (lastKnown(combat, c) ?? o.pos) : o.pos;
+          if (!cells.some((q) => q.x === seen.x && q.y === seen.y)) continue;
           const v = valueOf(combat, c, a, o);
           score += areHostile(c, o) ? v : -v;
         }
@@ -204,6 +211,8 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
   }
   return out;
 }
+
+const turn0 = (combat: CombatApi): number => combat.turn.movementLeft;
 
 function pathPrefix(nav: NavGrid, from: GridPos, path: GridPos[], budget: number, occupied: (p: GridPos) => boolean): GridPos[] {
   const out: GridPos[] = [];
@@ -242,10 +251,30 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const end: Command = { type: 'endTurn' };
   if (!c || combat.isOver || !isAlive(c)) return end;
   const turn = combat.turn;
-  const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
-  if (hostiles.length === 0) return end;
+  const known = lastKnown(combat, c);
+  // Vanish: a monster that lost track of the hero sees only the other hostile creatures (the companion).
+  let hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o) && !(known && o.id === 'player'));
   const occupiedByOther = (p: GridPos): boolean =>
     combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
+  if (known) {
+    // It fights a visible target within reach of its move and attack; otherwise it walks toward where it last saw the hero.
+    const reach = Math.max(1, ...c.actions.filter((a) => isOffense(a)).map((a) => reachOf(c, a)));
+    const near = hostiles.filter((h) => chebyshev(c.pos, h.pos) <= turn0(combat) + reach);
+    if (near.length > 0) hostiles = near;
+    else {
+      // An area it can aim at the last known cell comes first.
+      if (!turn.actionUsed) {
+        const area = bestChoices(combat, nav, c, []).filter((x) => x.point !== undefined).sort((a, b) => b.score - a.score)[0];
+        if (area) return { type: 'action', actionId: area.actionId, point: area.point as GridPos };
+      }
+      if (turn0(combat) <= 0 || (c.pos.x === known.x && c.pos.y === known.y)) return end;
+      const raw = nav.findPath(c.pos, known, { blocked: (p) => !(p.x === known.x && p.y === known.y) && occupiedByOther(p) });
+      if (!raw || raw.length === 0) return end;
+      const walk = pathPrefix(nav, c.pos, raw, combat.turn.movementLeft, occupiedByOther);
+      return walk.length === 0 ? end : { type: 'move', path: walk };
+    }
+  }
+  if (hostiles.length === 0) return end;
   const adjacent = hostiles.some((h) => chebyshev(c.pos, h.pos) <= 1);
   const options = c.actions.filter((a) => isOffense(a));
   const rangedOptions = options.filter((a) => isRangedOption(c, a) && combat.canUse(a.id).ok);

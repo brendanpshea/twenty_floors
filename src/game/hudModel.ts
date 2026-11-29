@@ -151,6 +151,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
         ? { riders: player.riders.map((r) => ({ id: r.def.id, name: r.def.name, policy: r.policy, hint: riderHint(r.def, r.policy) })) }
         : {}),
       ...(timedView(state.pc).length > 0 ? { timed: timedView(state.pc) } : {}),
+      ...(inCombat && combat.heroHidden() ? { hidden: true } : {}),
     },
     actions: [],
     log: [...state.log],

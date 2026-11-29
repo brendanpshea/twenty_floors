@@ -231,6 +231,8 @@ export class Hud {
   private compOpen = false;
   private lastActiveTile = '';
   private readonly timedEl = h('div', 'tf-chips tf-timed');
+  /** Vanish: "Hidden" while every enemy has lost track of the hero. */
+  private readonly hiddenChip = h('span', 'tf-chip tf-chip--hidden');
   private timedKey = '';
   private playerEl: HTMLElement = document.createElement('div');
   private readonly suggestEl = h('div', 'tf-suggest');
@@ -426,7 +428,13 @@ export class Hud {
       body: 'Ends if you cast another concentration spell, fail a Constitution save after a hit, or are incapacitated.',
     }));
     this.timedEl.hidden = true;
-    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.timedEl, statRow);
+    this.hiddenChip.append(createIcon('eye-off'), document.createTextNode(' Hidden'));
+    this.hiddenChip.hidden = true;
+    this.tip.attach(this.hiddenChip, () => ({
+      title: 'Hidden',
+      body: 'Hidden: end your turn out of sight to hide. Attacking reveals you.',
+    }));
+    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.hiddenChip, this.timedEl, statRow);
     player.append(acBadge, pMain);
     this.playerCondList = chipList(this.playerConds);
     this.resList = new KeyedList(
@@ -799,6 +807,7 @@ export class Hud {
     this.playerTempFill.style.width = `${(clamp(p.maxHp > 0 ? p.tempHp / p.maxHp : 0, 0, 1) * 100).toFixed(1)}%`;
     this.playerCondList.sync(p.conditions);
     this.playerConds.hidden = p.conditions.length === 0;
+    this.hiddenChip.hidden = !p.hidden;
     const timed = p.timed ?? [];
     const tkey = JSON.stringify(timed);
     if (tkey !== this.timedKey) {

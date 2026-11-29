@@ -15,6 +15,7 @@ import {
   RingGeometry,
   Sprite,
   SpriteMaterial,
+  CanvasTexture,
 } from 'three';
 import type { AnimationAction, Material, MeshLambertMaterial, Object3D, Quaternion } from 'three';
 import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../core/types';
@@ -78,6 +79,8 @@ export class Entity {
   images: Mesh[] = [];
   /** Hunter's Mark: the rotating rune hovering above the creature, and how long it has been up (it pops in). */
   mark: Group | null = null;
+  /** Vanish: the "?" over an enemy that lost track of the hero. */
+  lostSprite: Sprite | null = null;
   markT = 0;
   yaw = 0;
   targetYaw = 0;
@@ -563,11 +566,12 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
     if (st.marked !== undefined) this.setMarked(e, st.marked);
+    if (st.lost !== undefined) this.setLost(e, st.lost);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));
     if (st.images !== undefined) this.setImages(e, Math.max(0, Math.min(3, Math.round(st.images))));
@@ -766,6 +770,11 @@ export class EntityManager {
         const r = 0.62 + 0.12 * e.scale;
         m.position.set(Math.cos(a) * r, e.height * 0.5 + 0.06 * Math.sin(time * 3 + i), Math.sin(a) * r);
         m.scale.set(0.3 * e.height, e.height / 1.6, 0.3 * e.height);
+      }
+      if (e.lostSprite) {
+        const s = Math.max(0.8, e.height / 1.8) * e.grow;
+        e.lostSprite.scale.set(0.5 * s, 0.5 * s, 1);
+        e.lostSprite.position.y = e.height * e.grow + 0.7 + 0.06 * Math.sin(time * 3.2);
       }
       if (e.mark) {
         // Hunter's Mark: the rune turns and bobs over the head, popping in with a little overshoot.
@@ -1201,6 +1210,51 @@ export class EntityManager {
     }
 
     this.setFlashOpacity(e, false, flash, glow, opacity * e.occFade * Math.min(e.veil, e.ghost), shade);
+  }
+
+  /** Vanish: show or remove a small "?" above an enemy that has lost track of the hero. */
+  private setLost(e: Entity, on: boolean): void {
+    if (!on) {
+      if (e.lostSprite) {
+        e.root.remove(e.lostSprite);
+        e.lostSprite = null;
+      }
+      return;
+    }
+    if (e.lostSprite) return;
+    const mat = this.lostMaterial();
+    if (!mat) return;
+    const sp = new Sprite(mat);
+    sp.renderOrder = 32;
+    e.lostSprite = sp;
+    e.root.add(sp);
+  }
+
+  private lostMat: SpriteMaterial | null | undefined;
+  /** One shared "?" sprite material, drawn on a canvas (null where there is no canvas, e.g. in tests). */
+  private lostMaterial(): SpriteMaterial | null {
+    if (this.lostMat !== undefined) return this.lostMat;
+    this.lostMat = null;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 64;
+      const g = cv.getContext('2d');
+      if (g) {
+        g.font = 'bold 54px sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.lineWidth = 7;
+        g.strokeStyle = '#1a1208';
+        g.strokeText('?', 32, 34);
+        g.fillStyle = '#f4d44a';
+        g.fillText('?', 32, 34);
+        const tex = new CanvasTexture(cv);
+        this.lostMat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+      }
+    } catch {
+      this.lostMat = null;
+    }
+    return this.lostMat;
   }
 
   /** Hunter's Mark: show or remove the rune above the creature (it pops in, then turns and bobs). */

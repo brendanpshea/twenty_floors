@@ -10,6 +10,7 @@ import {
   expertPolicy,
   foeStealthProfile,
   heroStealthProfile,
+  heroVanishStealth,
   planPush,
   playerPolicy,
   type PushPlan,
@@ -103,7 +104,7 @@ export class CombatController {
       comp ? [comp.creature.id] : [],
     );
     for (const m of monsters) this.alerted.add(m.creature.id);
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc) });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();

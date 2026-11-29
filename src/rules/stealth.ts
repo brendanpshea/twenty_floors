@@ -223,3 +223,9 @@ function plural(n: string): string {
   if (/man$/.test(n)) return n.replace(/man$/, 'men');
   return `${n}s`;
 }
+
+/** The hero's Stealth numbers for the combat's Vanish rule (CombatOptions.heroStealth). */
+export function heroVanishStealth(pc: PlayerCharacter): { bonus: number; mode: RollMode } {
+  const p = heroStealthProfile(pc);
+  return { bonus: p.stealthBonus, mode: p.stealthMode };
+}

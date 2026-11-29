@@ -209,6 +209,11 @@ export class Playback {
     if (e.id === 'enlargeEnd') deps.renderer.setEntityState(e.creatureId, { scale: 1 });
     if (e.id === 'unseen') deps.renderer.setEntityState(e.creatureId, { veil: UNSEEN_VEIL });
     if (e.id === 'unseenEnd') deps.renderer.setEntityState(e.creatureId, { veil: 1 });
+    // Vanish: the hero fades while every enemy has lost track of it; an enemy that did shows a "?" until it finds the hero again.
+    if (e.id === 'hidden') deps.renderer.setEntityState(e.creatureId, { veil: UNSEEN_VEIL });
+    if (e.id === 'hiddenEnd') deps.renderer.setEntityState(e.creatureId, { veil: creatureById(state, e.creatureId)?.resources['_unseen'] ? UNSEEN_VEIL : 1 });
+    if (e.id === 'lostTrack') deps.renderer.setEntityState(e.creatureId, { lost: true });
+    if (e.id === 'found') deps.renderer.setEntityState(e.creatureId, { lost: false });
     if (e.id === 'mirrorImage' && e.amount !== undefined) deps.renderer.setEntityState(e.creatureId, { images: e.amount });
     if (e.id === 'polymorph' || e.id === 'polymorphEnd') {
       const c = creatureById(state, e.creatureId);
@@ -365,7 +370,7 @@ export class Playback {
         audio.setCombat(false);
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
         // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
-        for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false });
+        for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
         break;
       case 'actionUsed': {
         if (e.actionId === 'dash') audio.play('dash');
