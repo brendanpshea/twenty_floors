@@ -1093,7 +1093,7 @@ function runedWeapons(): ItemDef[] {
     const description = area
       ? `On a hit, casts ${what} on the target${how ? ` (${how})` : ''}. Holds fire if you or your ally would be hit. ${charges} charges per floor.`
       : cantrip
-      ? `First hit each turn casts ${what}${how ? ` (${how})` : ''}. No charges. Base damage.`
+      ? `On a hit, casts ${what}${how ? ` (${how})` : ''}. Base damage. ${charges} charges per floor.`
       : `On a hit, casts ${what}${how ? ` (${how})` : ''}. ${charges} charges per floor.`;
     for (const b of runeBases(r)) {
       out.push(
@@ -1105,7 +1105,7 @@ function runedWeapons(): ItemDef[] {
           attunement: true,
           passives: [
             { type: 'weaponBonus', amount: tier.bonus },
-            { type: 'runedSpell', spellId: r.spellId, level: r.level, lists: runeSpellLists(r.spellId), dc: tier.dc, attack: tier.attack, charges: cantrip ? 0 : charges },
+            { type: 'runedSpell', spellId: r.spellId, level: r.level, lists: runeSpellLists(r.spellId), dc: tier.dc, attack: tier.attack, charges },
           ],
           description,
         }),

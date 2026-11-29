@@ -108,7 +108,7 @@ describe('runed weapon items', () => {
     const hold = getItem(HOLD)!;
     expect(hold.name).toBe('Runed Longsword of Hold Person');
     expect(hold.description).toBe('On a hit, casts Hold Person (DC 15). 6 charges per floor.');
-    expect(getItem('runed_longsword_fire_bolt')!.description).toContain('No charges');
+    expect(getItem('runed_longsword_fire_bolt')!.description).toContain('6 charges per floor');
     expect(getItem('runed_longsword_inflict_wounds_l4')!.rarity).toBe('veryRare');
   });
 });
@@ -154,13 +154,15 @@ describe('runed weapon in a fight', () => {
     expect(poolOf(f, id)).toBe(4);
   });
 
-  it('a cantrip rune spends no charges and fires on the first hit each turn', () => {
+  it('a cantrip rune spends a charge like any other and fires on the first hit each turn', () => {
     const id = 'runed_longsword_fire_bolt';
     const f = fight(armed(fighter(), id), [beast]);
-    expect(Object.keys(f.h.resources).filter((k) => k.startsWith('rune_'))).toEqual([]);
+    expect(poolOf(f, id)).toBe(6);
     expect(smites(swing(f, 'f0')).map((s) => s.label)).toEqual(['Fire Bolt!']);
+    expect(poolOf(f, id)).toBe(5);
     endTurn(f);
     expect(smites(swing(f, 'f0'))).toHaveLength(1);
+    expect(poolOf(f, id)).toBe(4);
   });
 
   it('two runed weapons each have their own charges and both fire, the off-hand attack costing the bonus action only', () => {

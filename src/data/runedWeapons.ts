@@ -6,7 +6,7 @@ import { SPELLS } from './spells';
  * itself when it hits (no action, no concentration, no policy chip). HOUSE numbers: the weapon is +1 (uncommon, rare) or +2 (very
  * rare) and needs attunement; the spell uses the WEAPON's save DC and spell attack bonus, not the hero's.
  *
- * - Cantrip runes (uncommon): the first hit of each turn, no charges, the cantrip's BASE dice (HOUSE RULE: no scaling with level).
+ * - Cantrip runes (uncommon): the first hit of each turn, a charge like any other rune, the cantrip's BASE dice (HOUSE RULE: no scaling with level).
  * - Spell runes: the first hit of each turn with that weapon, 1 charge of 6, which come back when a new floor begins.
  * - Control runes (see CONTROL_RUNES) only fire at a valid target that is not already under the effect, and only while the weapon's
  *   previous control effect has ended. They never use the hero's concentration (HOUSE RULE).
@@ -45,7 +45,7 @@ export interface RuneSpell {
  * of level 4 or 5 is single-target in the engine).
  */
 export const RUNE_SPELLS: readonly RuneSpell[] = [
-  // Cantrips (no charges).
+  // Cantrips.
   { spellId: 'fire_bolt', level: 0, rarity: 'uncommon' },
   { spellId: 'ray_of_frost', level: 0, rarity: 'uncommon' },
   { spellId: 'shocking_grasp', level: 0, rarity: 'uncommon' },
