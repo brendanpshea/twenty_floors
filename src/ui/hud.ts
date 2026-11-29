@@ -1030,7 +1030,7 @@ export class Hud {
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
       title: item.entry.name,
-      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}`,
+      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}`,
     }));
     return item;
   }

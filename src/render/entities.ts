@@ -72,6 +72,8 @@ export class Entity {
   /** How solid the creature is drawn (Greater Invisibility: about a third), eased toward veilTarget. */
   veil = 1;
   veilTarget = 1;
+  /** Scout silhouette: opacity cap on top of the veil while the creature is only heard, not seen (1 = off). */
+  ghost = 1;
   /** Mirror Image: the ghostly duplicates circling the creature. */
   images: Mesh[] = [];
   /** Hunter's Mark: the rotating rune hovering above the creature, and how long it has been up (it pops in). */
@@ -561,12 +563,13 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
     if (st.marked !== undefined) this.setMarked(e, st.marked);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
+    if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));
     if (st.images !== undefined) this.setImages(e, Math.max(0, Math.min(3, Math.round(st.images))));
     if (st.scale !== undefined) e.growTarget = Math.max(0.25, Math.min(3, st.scale));
     if (st.visible !== undefined) {
@@ -1197,7 +1200,7 @@ export class EntityManager {
       e.bar.position.y = e.height + 0.5;
     }
 
-    this.setFlashOpacity(e, false, flash, glow, opacity * e.occFade * e.veil, shade);
+    this.setFlashOpacity(e, false, flash, glow, opacity * e.occFade * Math.min(e.veil, e.ghost), shade);
   }
 
   /** Hunter's Mark: show or remove the rune above the creature (it pops in, then turns and bobs). */

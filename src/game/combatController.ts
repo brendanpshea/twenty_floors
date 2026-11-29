@@ -120,10 +120,13 @@ export class CombatController {
         combat.begin({
           surprised: contest.surprised,
           heroUnseen: contest.heroUnseen,
+          ...(contest.heroUnseen ? { ambush: true } : {}),
           ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
           notes: contest.lines,
         }),
       );
+      // Ambush (house rule): the hero's free turn comes first.
+      if (combat.ambushTurn) deps.ui.banner('Ambush! Pick a target.');
       await this.advance();
     } catch (err) {
       this.fail(err);
@@ -131,6 +134,11 @@ export class CombatController {
       this.busy = false;
       this.afterGate();
     }
+  }
+
+  /** Whether this monster has been in a fight with the hero already (it is no longer unaware). */
+  isAlerted(id: string): boolean {
+    return this.alerted.has(id);
   }
 
   /** The stance the companion's driver is playing with (for tests and the HUD). */

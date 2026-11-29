@@ -1368,6 +1368,12 @@ export interface CombatBeginOptions {
   surprised?: readonly string[];
   /** The hero ('player') starts unseen: Advantage on its first attack, which ends it. */
   heroUnseen?: boolean;
+  /**
+   * HOUSE RULE (Ambush): the hero engaged the group unseen (never a boss), so the fight opens with an AMBUSH TURN: the hero
+   * alone takes one full turn before Initiative order begins (Advantage on all its attacks; a ranged Attack action may be
+   * taken twice; no reactions against it). Needs a living hero.
+   */
+  ambush?: boolean;
   /** The monster whose ambush surprised the hero (it gets the "Ambush!" callout). */
   ambushBy?: string;
   /** Log lines that explain the contest, written before the Initiative line. */
@@ -1385,6 +1391,8 @@ export interface CombatApi {
   readonly winner: Faction | null;
   /** Events from rolling initiative and starting the first turn. Call once. */
   begin(options?: CombatBeginOptions): GameEvent[];
+  /** True during the Ambush turn (round 0): the hero alone is acting, before Initiative order begins. */
+  readonly ambushTurn: boolean;
   /** Creatures that were Surprised as the fight began (they rolled Initiative with Disadvantage). */
   readonly surprised: readonly string[];
   creature(id: string): Creature | undefined;
@@ -1554,6 +1562,8 @@ export interface Renderer3D {
       scale?: number;
       /** How solid the entity is drawn, 0 to 1 (1 = normal; an invisible hero about 0.35). It fades to it over a moment. */
       veil?: number;
+      /** Scout silhouette: a group the hero only hears is drawn this faint (0 to 1; 1 = off), without bars or targeting. */
+      silhouette?: number;
       /** Illusory duplicates drawn circling the entity (Mirror Image), 0 to 3. */
       images?: number;
       /** A rotating rune hovers above the entity while it is the quarry of Hunter's Mark. */
@@ -1622,6 +1632,8 @@ export interface HudInitiativeEntry {
   dead: boolean;
   /** Surprised as the fight began (shown through the first round). */
   surprised?: boolean;
+  /** The hero's free Ambush turn (acting alone, before Initiative order): its tile is tagged. */
+  ambush?: boolean;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */

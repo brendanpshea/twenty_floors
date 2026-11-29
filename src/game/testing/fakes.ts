@@ -29,7 +29,7 @@ import { quickBuild } from '../quickBuild';
 
 /** A renderer that resolves instantly and records misuse (calls about entities that do not exist). */
 export class FakeRenderer implements Renderer3D {
-  entities = new Map<string, { pos: GridPos; visible: boolean; dead: boolean }>();
+  entities = new Map<string, { pos: GridPos; visible: boolean; dead: boolean; silhouette?: number }>();
   plans: FloorPlan[] = [];
   errors: string[] = [];
   calls = 0;
@@ -98,12 +98,13 @@ export class FakeRenderer implements Renderer3D {
     this.need(id, 'playAnim');
     this.anims.push(opts?.facing ? { id, anim, facing: opts.facing } : { id, anim });
   }
-  setEntityState(id: string, state: { visible?: boolean; dead?: boolean }): void {
+  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number }): void {
     this.need(id, 'setEntityState');
     const e = this.entities.get(id);
     if (!e) return;
     if (state.visible !== undefined) e.visible = state.visible;
     if (state.dead !== undefined) e.dead = state.dead;
+    if (state.silhouette !== undefined) e.silhouette = state.silhouette;
   }
   floatText(at: string | GridPos, text: string, style: string): void {
     if (typeof at === 'string') this.need(at, 'floatText');
