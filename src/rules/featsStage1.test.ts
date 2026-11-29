@@ -62,14 +62,12 @@ describe('feat registry', () => {
     }
   });
 
-  it('implements the stage 1 feats and hides the stage 2 ones', () => {
+  it('implements the stage 1 and stage 2 feats', () => {
     const stage1 = ['deadeye', 'twin_blades', 'ironclad', 'fleetfoot', 'enduring', 'unshakable', 'sharp_eyes', 'rally', 'battle_bond'];
     const stage2 = ['heavy_hitter', 'long_reach', 'bulwark', 'warden', 'steady_focus', 'guarded_mind', 'ghost'];
-    for (const id of stage1) expect(getFeat(id)?.implemented, id).toBe(true);
-    for (const id of stage2) {
-      expect(getFeat(id), id).toBeDefined();
-      expect(getFeat(id)?.implemented, id).toBe(false);
-      expect(OFFERED_FEATS.some((f) => f.id === id)).toBe(false);
+    for (const id of [...stage1, ...stage2]) {
+      expect(getFeat(id)?.implemented, id).toBe(true);
+      expect(OFFERED_FEATS.some((f) => f.id === id), id).toBe(true);
     }
     expect(GENERAL_FEATS.length).toBe(stage1.length + stage2.length);
   });
@@ -124,6 +122,9 @@ describe('choice storage and validation', () => {
     expect(validateBuild(bad).join(' ')).toMatch(/invalid ability/);
     const later = base();
     later.choices['asi4'] = 'feat:bulwark';
+    later.choices['asi4_ability'] = 'str';
+    expect(validateBuild(later)).toEqual([]);
+    later.choices['asi4'] = 'feat:made_up';
     expect(validateBuild(later).join(' ')).toMatch(/Unknown feat/);
   });
 
@@ -187,7 +188,7 @@ describe('levelling with feats', () => {
     expect(slot?.name).toBe('Ability scores or a feat');
     expect(slot?.options.length).toBeGreaterThan(0);
     const feats = slot?.feats ?? [];
-    expect(feats.map((f) => f.id)).not.toContain('bulwark');
+    expect(feats.map((f) => f.id)).toContain('bulwark');
     expect(feats.find((f) => f.id === 'deadeye')).toMatchObject({ suggested: true, abilityOptions: ['dex'], abilityKey: 'asi4_ability' });
     expect(feats.find((f) => f.id === 'twin_blades')?.abilityOptions).toEqual(['str', 'dex']);
     expect(feats.find((f) => f.id === 'style_archery')?.disabled).toBe('You already have this style.');
@@ -227,7 +228,7 @@ describe('levelling with feats', () => {
 
   it('cannot take a feat twice at level-up', () => {
     let pc = levelled(heroBuild('a'), 3);
-    pc = applyLevelUp(pc, { ...suggestedLevelChoices(pc), asi4: 'feat:deadeye' });
+    pc = applyLevelUp(pc, { ...suggestedLevelChoices(pc), asi4: 'feat:deadeye', asi4_ability: 'dex' });
     pc = applyLevelUp(pc, suggestedLevelChoices(pc)); // 5
     const slot = previewLevelUp(pc)?.choices.find((c) => c.key === 'asi6');
     expect(slot?.feats?.find((f) => f.id === 'deadeye')?.disabled).toBe('Already taken.');
@@ -267,19 +268,26 @@ describe('suggested picks per build', () => {
     expect(buildKind(rangerBuild('b'))).toBe('rangerBlades');
   });
 
-  it('shield Fighter and Wizard Knight take ability scores (their feats are stage 2)', () => {
-    for (const b of [heroBuild('a'), wizardKnightBuild('a')]) {
-      const pc = levelled(b, 20);
-      expect(kinds(pc).every((v) => !v.startsWith(FEAT_PREFIX))).toBe(true);
-      expect(kinds(pc).length).toBe(6);
-    }
+  const featsTaken = (pc: PlayerCharacter): string[] => kinds(pc).filter((v) => v.startsWith(FEAT_PREFIX));
+
+  it('shield Fighter takes Bulwark first, ability scores until Strength is 20, then Warden', () => {
+    const pc = levelled(heroBuild('a'), 20);
+    expect(featsTaken(pc).slice(0, 2)).toEqual(['feat:bulwark', 'feat:warden']);
+    expect(kinds(pc)[0]).toBe('feat:bulwark');
+    expect(kinds(pc).length).toBe(6);
   });
 
-  it('great weapon Fighter takes Enduring first (Heavy Hitter is stage 2), then ability scores', () => {
+  it('Wizard Knight takes Steady Focus first (+1 Intelligence), then Bulwark', () => {
+    const pc = levelled(wizardKnightBuild('a'), 20);
+    expect(featsTaken(pc).slice(0, 2)).toEqual(['feat:steady_focus', 'feat:bulwark']);
+    expect(kinds(pc)[0]).toBe('feat:steady_focus');
+    expect(pc.build.choices['asi4_ability']).toBe('int');
+  });
+
+  it('great weapon Fighter takes Heavy Hitter first, then Enduring', () => {
     const pc = levelled(heroBuild('b'), 20);
-    const v = Object.entries(asiKeysOf(pc));
-    expect(v[0]).toEqual(['asi4', 'feat:enduring']);
-    expect(v.slice(1).every(([, x]) => !x.startsWith(FEAT_PREFIX))).toBe(true);
+    expect(kinds(pc)[0]).toBe('feat:heavy_hitter');
+    expect(featsTaken(pc).slice(0, 2)).toEqual(['feat:heavy_hitter', 'feat:enduring']);
   });
 
   it('archer Fighter takes Deadeye first, ability scores until Dexterity is 20, then Fleetfoot', () => {

@@ -303,7 +303,8 @@ describe('Extra Attack and the turn economy', () => {
     expect(ofType(ev, 'attackRoll').map((r) => r.targetId)).toEqual(['first', 'second']);
     const dmg = ofType(ev, 'damage');
     const strMod = abilityMod(finalAbilities(heroPc5Build()).str);
-    expect(dmg[0]!.amount).toBe(5 + strMod); // 1d10 rolled 5 + modifier (GWF treats low dice as 3 or more; 5 stands)
+    // 1d10 rolled 5 + modifier (GWF treats low dice as 3 or more; 5 stands), plus Heavy Hitter's proficiency bonus (the suggested feat of this build).
+    expect(dmg[0]!.amount).toBe(5 + strMod + (h.resources['_heavyHitter'] ? h.proficiencyBonus : 0));
     expect(dmg[1]!.amount).toBe(5); // cleave: no ability modifier
     // Once per turn.
     rng.queue = [15, 5, 15, 5];

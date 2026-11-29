@@ -17,7 +17,7 @@ export interface FeatDef {
   flags?: string[];
   /** Item-style passives the feat grants (see creaturePassives). */
   passives?: PassiveEffect[];
-  /** False: in the registry but not offered yet (stage 2). */
+  /** False: in the registry but not offered. */
   implemented: boolean;
 }
 
@@ -32,12 +32,12 @@ export const GENERAL_FEATS: FeatDef[] = [
   { id: 'sharp_eyes', name: 'Sharp Eyes', summary: '+5 to passive Perception and Investigation.', abilityOptions: ['int', 'wis'], implemented: true },
   { id: 'rally', name: 'Rally', summary: 'After each rest, you and your companion gain temp HP (level + Wis or Cha).', abilityOptions: ['wis', 'cha'], implemented: true },
   { id: 'battle_bond', name: 'Battle Bond', summary: 'Your companion gets +1 AC and +1 to hit, and returns on a short rest.', implemented: true },
-  // Stage 2 (not offered yet).
-  { id: 'heavy_hitter', name: 'Heavy Hitter', summary: 'Heavy weapons hit harder.', abilityOptions: ['str'], implemented: false },
-  { id: 'long_reach', name: 'Long Reach', summary: 'Your melee reach grows.', abilityOptions: ['str', 'dex'], implemented: false },
-  { id: 'bulwark', name: 'Bulwark', summary: 'Your shield protects you better.', abilityOptions: ['str', 'con'], implemented: false },
-  { id: 'warden', name: 'Warden', summary: 'Hold foes in place.', abilityOptions: ['str', 'dex'], implemented: false },
-  { id: 'steady_focus', name: 'Steady Focus', summary: 'Your spells are harder to disrupt.', abilityOptions: ['int', 'wis', 'cha'], implemented: false },
-  { id: 'guarded_mind', name: 'Guarded Mind', summary: 'Resist mental effects.', abilityOptions: ['int', 'wis', 'cha'], implemented: false },
-  { id: 'ghost', name: 'Ghost', summary: 'Move unseen.', abilityOptions: ['dex'], implemented: false },
+  // Stage 2.
+  { id: 'heavy_hitter', name: 'Heavy Hitter', summary: 'Once a turn, a Heavy weapon hit adds your proficiency bonus. A crit or kill grants a bonus-action attack.', abilityOptions: ['str'], flags: ['heavyHitter'], implemented: true },
+  { id: 'long_reach', name: 'Long Reach', summary: 'Spear, staff or polearm: a bonus-action butt strike, and a reaction strike on foes entering your reach.', abilityOptions: ['str'], flags: ['longReach'], implemented: true },
+  { id: 'bulwark', name: 'Bulwark', summary: 'With a shield, shove a foe you hit with no action. Dex saves for half damage take none.', abilityOptions: ['str'], flags: ['bulwarkSave'], implemented: true },
+  { id: 'warden', name: 'Warden', summary: 'Your opportunity attacks stop foes, Disengage won’t save them, and you strike whoever attacks your allies.', abilityOptions: ['str', 'dex'], flags: ['warden'], implemented: true },
+  { id: 'steady_focus', name: 'Steady Focus', summary: 'Advantage to keep concentration. Your opportunity attacks may be attack cantrips.', abilityOptions: ['int', 'wis', 'cha'], flags: ['steadyFocus'], implemented: true },
+  { id: 'guarded_mind', name: 'Guarded Mind', summary: 'Once a rest, turn a failed Int, Wis or Cha save into a success. Foes you hit lose focus.', abilityOptions: ['str', 'dex'], flags: ['guardedMind'], implemented: true },
+  { id: 'ghost', name: 'Ghost', summary: 'A miss from hiding doesn’t reveal you. Advantage on the hide check ending your turn.', abilityOptions: ['dex'], flags: ['ghost'], implemented: true },
 ];

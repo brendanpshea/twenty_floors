@@ -13,7 +13,7 @@ import { ABILITIES } from './util';
  * ability in `<slot key>_ability` (`asi8_ability: 'dex'`). Magic Initiate keeps its picks in the usual `mi_*` keys.
  * Old builds with plain ASI values need nothing and read exactly as before.
  *
- * ADDING A STAGE 2 FEAT: flip `implemented` to true in src/data/feats.ts and give it its effect through one of the hooks:
+ * ADDING A FEAT: flip `implemented` to true in src/data/feats.ts and give it its effect through one of the hooks:
  *  - `flags` (data): hidden combat flags, read in combat.ts with `hasFlag(creature, '<flag>')` (toCreature copies them);
  *  - `passives` (data): item-style passives, picked up by `creaturePassives` (speed, AC, saves, max HP...);
  *  - `prerequisite` / `reason` below, for what the class must be able to do;
@@ -39,6 +39,23 @@ const PREREQS: Record<string, { test: (b: CharacterBuild) => boolean; reason: st
   ironclad: { test: (b) => HEAVY_ARMOR_CLASSES.includes(b.classId), reason: 'Needs heavy armor training.' },
   steady_focus: { test: (b) => !!classFor(b)?.castingAbility || b.choices['mi_ability'] !== undefined, reason: 'Needs a spellcasting ability.' },
 };
+
+/** The hero's spellcasting ability: the class's (or subclass's), else the Magic Initiate ability. */
+export function castingAbilityOf(b: { classId: string; choices: Record<string, string> }): Ability | undefined {
+  const own = classFor(b as CharacterBuild)?.castingAbility;
+  if (own) return own;
+  const mi = b.choices['mi_ability'];
+  return ABILITIES.includes(mi as Ability) ? (mi as Ability) : undefined;
+}
+
+/** The abilities a feat's +1 may go to for this build (Steady Focus: the casting ability only). */
+export function featAbilityOptions(build: CharacterBuild, feat: FeatDef): Ability[] {
+  if (feat.id === 'steady_focus') {
+    const own = castingAbilityOf(build);
+    return own ? [own] : [];
+  }
+  return feat.abilityOptions ?? [];
+}
 
 function buildRegistry(): Feat[] {
   const out: Feat[] = GENERAL_FEATS.map((f) => {
@@ -119,11 +136,11 @@ export function featPicks(build: { choices?: Record<string, string> }): FeatPick
 }
 
 /** The ability a feat pick's +1 goes to: the stored one when it is allowed, else the feat's first option; none for no +1. */
-export function featBonusAbility(pick: FeatPick): Ability | undefined {
+export function featBonusAbility(pick: FeatPick, build?: { classId: string; choices: Record<string, string> }): Ability | undefined {
   const feat = getFeat(pick.id);
   if (!feat) return undefined;
   if (feat.chooseSave) return pick.ability;
-  const opts = feat.abilityOptions ?? [];
+  const opts = build ? featAbilityOptions(build as CharacterBuild, feat) : (feat.abilityOptions ?? []);
   return pick.ability && opts.includes(pick.ability) ? pick.ability : opts[0];
 }
 
@@ -182,7 +199,7 @@ export function unshakableChoices(build: CharacterBuild): Ability[] {
 export function featOffers(build: CharacterBuild, key: string): FeatOffer[] {
   return OFFERED_FEATS.map((f) => {
     const disabled = featBlock(build, f);
-    const abilityOptions = f.chooseSave ? unshakableChoices(build) : f.abilityOptions;
+    const abilityOptions = f.chooseSave ? unshakableChoices(build) : featAbilityOptions(build, f);
     const offer: FeatOffer = { id: f.id, name: f.name, summary: f.summary };
     if (abilityOptions && abilityOptions.length > 0) {
       offer.abilityOptions = [...abilityOptions];
@@ -212,7 +229,7 @@ export function buildKind(build: { classId: string; choices: Record<string, stri
   return 'shield';
 }
 
-/** The build's suggested feats, in order. Unimplemented ones may be named here (stage 2); they are skipped until they exist. */
+/** The build's suggested feats, in order. Unimplemented ones may be named here; they are skipped until they exist. */
 export const SUGGESTED_FEATS: Record<BuildKind, string[]> = {
   shield: ['bulwark', 'warden'],
   greatWeapon: ['heavy_hitter', 'enduring'],
@@ -264,7 +281,7 @@ export function validateLevelPicks(build: CharacterBuild): string[] {
     const blocked = featBlock(earlier, feat);
     if (blocked) errors.push(`${feat.name}: ${blocked}`);
     const ability = c[`${key}_ability`];
-    const options = feat.chooseSave ? unshakableChoices(earlier) : (feat.abilityOptions ?? []);
+    const options = feat.chooseSave ? unshakableChoices(earlier) : featAbilityOptions(earlier, feat);
     if (feat.chooseSave && !options.includes(ability as Ability)) errors.push(`${feat.name}: choose an ability that is not yet a saving throw proficiency.`);
     else if (!feat.chooseSave && ability !== undefined && !options.includes(ability as Ability)) errors.push(`${feat.name}: invalid ability ${ability}.`);
     const byGroup = new Map<string, string[]>();
