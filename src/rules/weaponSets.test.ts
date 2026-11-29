@@ -21,14 +21,23 @@ const DEX_BUILD: Partial<CharacterBuild> = {
 };
 
 /** A kit-c archer, with optional overrides of the equipped set, the style and the masteries. */
-function archer(over: { equipped?: PlayerCharacter['equipped']; style?: string; masteries?: string; extra?: string[]; build?: Partial<CharacterBuild> } = {}): PlayerCharacter {
-  const pc = createCharacter(makeBuild({ ...DEX_BUILD, ...over.build, choices: { fightingStyle: over.style ?? 'archery', startingKit: 'c', ...(over.masteries ? { masteries: over.masteries } : {}) } }));
+function archer(over: { equipped?: PlayerCharacter['equipped']; style?: string; masteries?: string; extra?: string[]; build?: Partial<CharacterBuild>; kit?: string } = {}): PlayerCharacter {
+  const pc = createCharacter(makeBuild({ ...DEX_BUILD, ...over.build, choices: { fightingStyle: over.style ?? 'archery', startingKit: over.kit ?? 'c', ...(over.masteries ? { masteries: over.masteries } : {}) } }));
   for (const id of over.extra ?? []) {
     const stack = pc.inventory.find((x) => x.itemId === id);
     if (stack) stack.quantity += 1;
     else pc.inventory.push({ itemId: id, quantity: 1 });
   }
   return over.equipped ? { ...pc, equipped: over.equipped } : pc;
+}
+
+/**
+ * A two-weapon hero for the Light / Nick tests: the Two Blades kit (kit d, no shield) with a longbow added to the pack and set up as
+ * shortsword main hand, scimitar off hand, longbow in the ranged slot. The Archer kit (c) carries a shield, so it has no off-hand attack.
+ */
+function blades(over: { equipped?: PlayerCharacter['equipped']; style?: string; masteries?: string; extra?: string[]; build?: Partial<CharacterBuild> } = {}): PlayerCharacter {
+  const pc = archer({ ...over, kit: 'd', extra: ['longbow', ...(over.extra ?? [])] });
+  return over.equipped ? pc : { ...pc, equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' } };
 }
 
 const heroOf = (pc: PlayerCharacter, x = 3, y = 3): Creature => {
@@ -44,11 +53,12 @@ function duel(hero: Creature, foes: Creature[], activeId = 'player'): { combat: 
 }
 
 describe('the Archer kit and the three weapon slots', () => {
-  it('equips scale mail, a longbow in the ranged slot, a shortsword in the main hand and a scimitar in the off hand', () => {
+  it('equips scale mail, a longbow in the ranged slot, a shortsword in the main hand and a shield in the off hand', () => {
     const pc = archer();
-    expect(pc.equipped).toEqual({ armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' });
+    expect(pc.equipped).toEqual({ armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' });
     expect(pc.build.choices['masteries']).toBe('longbow,shortsword,scimitar');
-    expect(pc.inventory.map((s) => s.itemId)).toEqual(expect.arrayContaining(['scale_mail', 'longbow', 'shortsword', 'scimitar']));
+    expect(pc.inventory.map((s) => s.itemId)).toEqual(expect.arrayContaining(['scale_mail', 'longbow', 'shortsword', 'shield']));
+    expect(pc.inventory.map((s) => s.itemId)).not.toContain('scimitar');
   });
 
   it('derives a ranged attack from the ranged slot, melee attacks from the main hand, and the off-hand attack', () => {
@@ -58,7 +68,9 @@ describe('the Archer kit and the three weapon slots', () => {
     // DEX 17 (+3): Archery +2 applies to the bow only.
     expect(act(c, 'atk_longbow')?.attack?.bonus).toBe(3 + 2 + 2);
     expect(act(c, 'atk_shortsword')?.attack?.bonus).toBe(3 + 2);
-    expect(act(c, 'offhand_scimitar')).toMatchObject({ name: 'Off-hand: Scimitar', icon: 'melee' });
+    // A shield in the off hand: no off-hand attack (that is the Two Blades kit's).
+    expect(c.actions.some((a) => a.id.startsWith('offhand_'))).toBe(false);
+    expect(act(heroOf(blades()), 'offhand_scimitar')).toMatchObject({ name: 'Off-hand: Scimitar', icon: 'melee' });
     expect(c.actions.filter((a) => a.id.startsWith('atk_')).map((a) => a.id)).toEqual(['atk_shortsword', 'atk_longbow']);
   });
 
@@ -73,8 +85,8 @@ describe('the Archer kit and the three weapon slots', () => {
     const archerPreset = FIGHTER.presets.find((p) => p.id === 'archer') as (typeof FIGHTER.presets)[number];
     const pc = createCharacter(buildFromPreset(archerPreset, 'soldier'));
     expect(pc.build.abilityIncreases).toEqual({ con: 2, dex: 1 });
-    // DEX 16 is +3, the cap allows +2: 14 + 2 = 16, no Defense.
-    expect(computeAc(pc)).toBe(16);
+    // DEX 16 is +3, the cap allows +2: 14 + 2 + the kit's shield 2 = 18, no Defense.
+    expect(computeAc(pc)).toBe(18);
   });
 
   it('applies the SRD Heavy rule: a longbow at Dexterity below 13 has disadvantage, a greatsword at Strength below 13 too', () => {
@@ -94,7 +106,7 @@ describe('the Archer kit and the three weapon slots', () => {
 
 describe('Light: the extra off-hand attack', () => {
   it('is only possible after a main-hand attack with a Light weapon, and explains why not', () => {
-    const c = heroOf(archer({ masteries: 'longbow' }));
+    const c = heroOf(blades({ masteries: 'longbow' }));
     const { combat, rng } = duel(c, [dummy(4, 3)]);
     expect(combat.canUse('offhand_scimitar')).toEqual({ ok: false, reason: 'Attack with your main hand first' });
     // Shooting the bow and casting nothing do not unlock it.
@@ -104,7 +116,7 @@ describe('Light: the extra off-hand attack', () => {
   });
 
   it('is a bonus action after the main-hand attack, once per turn, with no ability modifier on the damage', () => {
-    const c = heroOf(archer({ masteries: 'longbow' }));
+    const c = heroOf(blades({ masteries: 'longbow' }));
     expect(act(c, 'offhand_scimitar')).toMatchObject({ cost: 'bonus' });
     // The main hand adds DEX (+3); the off hand does not.
     expect(act(c, 'atk_shortsword')?.damage?.[0]?.dice).toBe('1d6+3');
@@ -122,37 +134,37 @@ describe('Light: the extra off-hand attack', () => {
   });
 
   it('keeps a negative modifier on the off-hand damage', () => {
-    const clumsy = heroOf(archer({ masteries: 'longbow', build: { baseAbilities: { dex: 8, con: 14, str: 13, cha: 12, wis: 10, int: 15 }, abilityIncreases: { con: 1, str: 2 } } }));
+    const clumsy = heroOf(blades({ masteries: 'longbow', build: { baseAbilities: { dex: 8, con: 14, str: 13, cha: 12, wis: 10, int: 15 }, abilityIncreases: { con: 1, str: 2 } } }));
     // DEX 8 (-1), STR 15 (+2): finesse picks STR for the blades, so use a build where both are negative.
-    const bad = heroOf(archer({ masteries: 'longbow', build: { baseAbilities: { dex: 8, con: 14, str: 8, cha: 12, wis: 10, int: 15 }, abilityIncreases: { con: 2, str: 1 } } }));
+    const bad = heroOf(blades({ masteries: 'longbow', build: { baseAbilities: { dex: 8, con: 14, str: 8, cha: 12, wis: 10, int: 15 }, abilityIncreases: { con: 2, str: 1 } } }));
     expect(act(bad, 'offhand_scimitar')?.damage?.[0]?.dice).toBe('1d6-1');
     expect(act(bad, 'atk_shortsword')?.damage?.[0]?.dice).toBe('1d6-1');
     expect(act(clumsy, 'offhand_scimitar')?.damage?.[0]?.dice).toBe('1d6');
   });
 
   it('Two-Weapon Fighting adds the ability modifier to the off-hand damage', () => {
-    const c = heroOf(archer({ style: 'twoWeaponFighting', masteries: 'longbow' }));
+    const c = heroOf(blades({ style: 'twoWeaponFighting', masteries: 'longbow' }));
     expect(act(c, 'offhand_scimitar')?.damage?.[0]?.dice).toBe('1d6+3');
     // ...and not to anything else: the bow loses Archery.
     expect(act(c, 'atk_longbow')?.attack?.bonus).toBe(3 + 2);
   });
 
   it('needs a DIFFERENT Light weapon: two of the same kind work only with two copies', () => {
-    const one = heroOf(archer({ equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shortsword', ranged: 'longbow' } }));
+    const one = heroOf(blades({ equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shortsword', ranged: 'longbow' } }));
     expect(act(one, 'offhand_shortsword')).toBeUndefined();
-    const two = heroOf(archer({ equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shortsword', ranged: 'longbow' }, extra: ['shortsword'] }));
+    const two = heroOf(blades({ equipped: { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shortsword', ranged: 'longbow' }, extra: ['shortsword'] }));
     expect(act(two, 'offhand_shortsword')).toMatchObject({ cost: 'bonus' });
   });
 
   it('is not offered with a shield or without a Light main-hand weapon', () => {
     const shield = heroOf(createCharacter(makeBuild({ choices: { fightingStyle: 'defense', startingKit: 'a' } })));
     expect(shield.actions.some((a) => a.id.startsWith('offhand_'))).toBe(false);
-    const heavy = heroOf(archer({ equipped: { armor: 'scale_mail', mainHand: 'longsword', offHand: 'scimitar' }, extra: ['longsword'] }));
+    const heavy = heroOf(blades({ equipped: { armor: 'scale_mail', mainHand: 'longsword', offHand: 'scimitar' }, extra: ['longsword'] }));
     expect(heavy.actions.some((a) => a.id.startsWith('offhand_'))).toBe(false);
   });
 
   it('Nick: with mastery of the off-hand weapon the extra attack is a free part of the Attack action, once per turn', () => {
-    const c = heroOf(archer());
+    const c = heroOf(blades());
     expect(act(c, 'offhand_scimitar')).toMatchObject({ cost: 'free' });
     const { combat, rng } = duel(c, [dummy(4, 3)]);
     rng.queue = [15, 4];
@@ -166,15 +178,15 @@ describe('Light: the extra off-hand attack', () => {
   });
 
   it('Nick does nothing without mastery of the off-hand weapon, or when only the main hand has it', () => {
-    const unmastered = heroOf(archer({ masteries: 'longbow,shortsword' }));
+    const unmastered = heroOf(blades({ masteries: 'longbow,shortsword' }));
     expect(act(unmastered, 'offhand_scimitar')).toMatchObject({ cost: 'bonus' });
     // Main-hand dagger has Nick; the off-hand shortsword (Vex) makes the extra attack, so it stays a bonus action.
-    const dagger = heroOf(archer({ equipped: { armor: 'scale_mail', mainHand: 'dagger', offHand: 'shortsword', ranged: 'longbow' }, extra: ['dagger'], masteries: 'dagger,shortsword,longbow' }));
+    const dagger = heroOf(blades({ equipped: { armor: 'scale_mail', mainHand: 'dagger', offHand: 'shortsword', ranged: 'longbow' }, extra: ['dagger'], masteries: 'dagger,shortsword,longbow' }));
     expect(act(dagger, 'offhand_shortsword')).toMatchObject({ cost: 'bonus' });
   });
 
   it('opportunity attacks use the main-hand weapon only', () => {
-    const c = heroOf(archer());
+    const c = heroOf(blades());
     const { combat, rng } = duel(c, [dummy(4, 3)], 'dummy');
     rng.queue = [15, 4];
     const ev = combat.execute({ type: 'move', path: [{ x: 5, y: 3 }] });

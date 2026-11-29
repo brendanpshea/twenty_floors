@@ -3,7 +3,7 @@ import type { CharacterBuild } from '../core/types';
 import { quickBuild } from '../game/quickBuild';
 import { ORIGIN_FEATS, buildOriginFeat, featFlags } from './backgrounds';
 import { buildFromPreset, createCharacter, finalAbilities, getCreationOptions, toCreature, validateBuild } from './character';
-import { FIGHTER, castingAbilityFor, defaultAbilityPlan, styleKitCandidates, stylePreset, subclassOf, type ClassDef } from './classes';
+import { FIGHTER, RANGER, castingAbilityFor, defaultAbilityPlan, styleKitCandidates, stylePreset, subclassOf, type ClassDef } from './classes';
 
 const ids = (def: ClassDef, style: string): string[] => styleKitCandidates(def, style).map((k) => k.id);
 
@@ -30,8 +30,24 @@ describe('fighting style -> starting kit', () => {
     expect(ids(generic, 'dueling')).toEqual(['a']);
     expect(ids(generic, 'greatWeaponFighting')).toEqual(['b']);
     expect(ids(generic, 'archery')).toEqual(['c']);
-    // Both the bow kit and the two-blades kit carry two light weapons; the one without a bow comes first.
-    expect(ids(generic, 'twoWeaponFighting')).toEqual(['d', 'c']);
+    // Only the two-blades kit carries two light weapons: the bow kit has a shield in its off hand.
+    expect(ids(generic, 'twoWeaponFighting')).toEqual(['d']);
+  });
+
+  it('Archery maps to the shield-and-bow kit and Two-Weapon Fighting to the two-blade kit, for the Fighter and the Ranger', () => {
+    for (const [def, bow, blades] of [[FIGHTER, 'c', 'd'], [RANGER, 'a', 'b']] as const) {
+      const archery = styleKitCandidates(def, 'archery');
+      expect(archery[0]?.id).toBe(bow);
+      expect(archery[0]?.equipped).toMatchObject({ offHand: 'shield', ranged: 'longbow' });
+      const twf = styleKitCandidates(def, 'twoWeaponFighting');
+      expect(twf[0]?.id).toBe(blades);
+      expect(twf.map((k) => k.id)).not.toContain(bow);
+      expect(twf[0]?.equipped.offHand).not.toBe('shield');
+      // The generic gear-based fallback agrees.
+      const generic: ClassDef = { ...def, styleKits: undefined };
+      expect(ids(generic, 'archery')[0]).toBe(bow);
+      expect(ids(generic, 'twoWeaponFighting')).toEqual([blades]);
+    }
   });
 
   it('an explicit mapping comes first and the other fitting kits follow', () => {

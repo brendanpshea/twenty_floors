@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { computeAc } from './character';
+import { buildFromPreset, computeAc, createCharacter } from './character';
+import { FIGHTER, stylePreset } from './classes';
 import { compareItem, typicalAc } from './compare';
 import { presetHero, withItems } from './testing/heroes';
 
@@ -87,12 +88,12 @@ describe('compareItem', () => {
   });
 
   it('a second Light weapon is an off-hand addition with per-round numbers', () => {
-    const base = presetHero('archer');
-    // Archer already wields shortsword + scimitar; take away the off hand to test the addition.
+    // The archer kit carries a shield; use the two-blade build (scimitar + shortsword) and take away the off hand to test the addition.
+    const base = createCharacter(buildFromPreset(stylePreset(FIGHTER, 'champion', 'defense', 'd'), 'soldier')); // Two Blades kit, no Two-Weapon Fighting bonus
     const pc = { ...base, equipped: { ...base.equipped } };
     delete pc.equipped.offHand;
-    const r = compareItem(pc, 'scimitar')!;
-    // The scimitar is still in the pack, so it is owned; with a dagger it is an addition.
+    const r = compareItem(pc, 'shortsword')!;
+    // The shortsword is still in the pack, so it is owned; with a dagger it is an addition.
     expect(r.verdict).toBe('owned');
     const d = compareItem(pc, 'dagger')!;
     expect(d.verdict).toBe('upgrade');

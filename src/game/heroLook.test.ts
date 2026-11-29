@@ -5,13 +5,15 @@ import { heroBody, heroLook, heroVisual, presetEquipment, previewVisual } from '
 const pc = (speciesId: string, equipped: PlayerCharacter['equipped']) => ({ build: { speciesId } as PlayerCharacter['build'], equipped });
 const DEFENDER = { armor: 'chain_mail', mainHand: 'longsword', offHand: 'shield' };
 const GREAT = { armor: 'chain_mail', mainHand: 'greatsword' };
-const ARCHER = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' };
+const ARCHER = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' };
+const TWO_BLADES = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar' };
 
 describe('hero body by build', () => {
   it('maps the three fighter presets to their bodies', () => {
     expect(heroBody(pc('human', DEFENDER))).toBe('hero_knight');
     expect(heroBody(pc('human', GREAT))).toBe('hero_barbarian');
     expect(heroBody(pc('human', ARCHER))).toBe('hero_rogue');
+    expect(heroBody(pc('human', TWO_BLADES))).toBe('hero_rogue');
     expect(presetEquipment('fighter', 'great_weapon')).toMatchObject(GREAT);
     expect(previewVisual('human', 'fighter', 'archer').model).toBe('hero_rogue');
   });
@@ -20,6 +22,10 @@ describe('hero body by build', () => {
     expect(heroBody(pc('human', { mainHand: 'greatsword', offHand: 'shield' }))).toBe('hero_knight');
     expect(heroBody(pc('human', { mainHand: 'longsword', ranged: 'longbow' }))).toBe('hero_rogue');
     expect(heroBody(pc('human', {}))).toBe('hero_knight');
+    // A bow wins over a shield (archers carry one); a shield without a bow is a knight.
+    expect(heroBody(pc('human', { mainHand: 'shortsword', offHand: 'shield', ranged: 'shortbow' }))).toBe('hero_rogue');
+    expect(heroBody(pc('human', { mainHand: 'shortsword', offHand: 'shield', ranged: 'light_crossbow' }))).toBe('hero_rogue');
+    expect(heroBody(pc('human', { mainHand: 'longsword', offHand: 'shield' }))).toBe('hero_knight');
   });
 });
 

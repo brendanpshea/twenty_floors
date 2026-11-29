@@ -498,9 +498,9 @@ function kitFits(kit: StartingKit, styleId: string): boolean {
     case 'greatWeaponFighting':
       return props(main).includes('twoHanded') && !off;
     case 'defense':
-      return !!e.armor && shield;
+      return !!e.armor && shield && !ranged;
     case 'dueling':
-      return !!main?.weapon && !props(main).includes('twoHanded') && (shield || !off);
+      return !!main?.weapon && !props(main).includes('twoHanded') && (shield || !off) && !(shield && ranged);
     default:
       return false;
   }

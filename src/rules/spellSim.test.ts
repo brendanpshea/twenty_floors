@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CharacterBuild, GameEvent, MonsterDef } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { buildFromPreset, createCharacter } from './character';
-import { FIGHTER } from './classes';
+import { FIGHTER, stylePreset } from './classes';
 import { simulateOne } from './sim';
 
 /** Real items and real monsters: whole fights through the scripted hero policy. */
@@ -80,31 +80,48 @@ describe('spell policy', () => {
 });
 
 describe('the Archer policy', () => {
-  it('shoots while enemies approach, then fights with the blades, main hand before off hand', () => {
+  /** A two-weapon hero (Two Blades kit, shortsword main hand, scimitar off hand: Nick): the archer kit carries a shield and has no off-hand attack. */
+  const bladesHero = () => {
+    const pc = createCharacter(buildFromPreset(stylePreset(FIGHTER, 'champion', 'twoWeaponFighting'), 'soldier'));
+    return { ...pc, equipped: { ...pc.equipped, mainHand: 'shortsword', offHand: 'scimitar' } };
+  };
+
+  it('shoots while enemies approach, then fights with the sword and keeps the shield: no off-hand attack', () => {
     const pc = createCharacter(bg('soldier', 'archer'));
+    expect(pc.equipped.offHand).toBe('shield');
+    const attacks = new Set<string>();
+    let openedWithBow = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const seq = names(simulateOne(pc, [mon('wolf'), mon('wolf'), mon('zombie')], seed, { startDistance: 9 }).events, 'attackRoll');
+      for (const n of seq) attacks.add(n);
+      if (seq[0] === 'Longbow') openedWithBow++;
+    }
+    expect(openedWithBow).toBeGreaterThan(5);
+    expect(attacks.has('Longbow')).toBe(true);
+    expect(attacks.has('Shortsword')).toBe(true);
+    expect([...attacks].some((n) => n.startsWith('Off-hand'))).toBe(false);
+  });
+
+  it('a two-weapon hero fights with both blades, main hand before off hand', () => {
+    const pc = bladesHero();
     const attacks = new Set<string>();
     let sequenceOk = true;
-    let openedWithBow = 0;
     for (let seed = 1; seed <= 30; seed++) {
       const r = simulateOne(pc, [mon('wolf'), mon('wolf'), mon('zombie')], seed, { startDistance: 9 });
       const seq = names(r.events, 'attackRoll');
       for (const n of seq) attacks.add(n);
-      // Fast wolves sometimes arrive before the hero acts; otherwise the hero opens with the bow.
-      if (seq[0] === 'Longbow') openedWithBow++;
       // An off-hand attack always follows a main-hand attack, never opens a turn sequence.
       seq.forEach((n, i) => {
         if (n === 'Off-hand: Scimitar' && !seq.slice(0, i).includes('Shortsword')) sequenceOk = false;
       });
     }
     expect(sequenceOk).toBe(true);
-    expect(openedWithBow).toBeGreaterThan(5);
-    expect(attacks.has('Longbow')).toBe(true);
     expect(attacks.has('Shortsword')).toBe(true);
     expect(attacks.has('Off-hand: Scimitar')).toBe(true);
   });
 
   it('uses Second Wind with the bonus action Nick leaves free', () => {
-    const pc = createCharacter(bg('soldier', 'archer'));
+    const pc = bladesHero();
     let both = false;
     for (let seed = 1; seed <= 60 && !both; seed++) {
       const r = simulateOne(pc, [mon('wolf'), mon('wolf'), mon('zombie'), mon('giant_rat')], seed, { startDistance: 9 });

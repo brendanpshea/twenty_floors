@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arriveAt } from '../balance/floorFit.shared';
-import { rangerBuild } from '../balance/builds';
+import { heroBuild, rangerBuild } from '../balance/builds';
 import type { CombatApi, Command, Creature, GameEvent, GridPos, MonsterDef, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { isArcher } from './archer';
@@ -164,6 +164,27 @@ describe('the companion on Guard does not blink (stance wired from the hero)', (
     } finally {
       if (before === undefined) delete process.env['FIT_CLASS'];
       else process.env['FIT_CLASS'] = before;
+    }
+  });
+});
+
+describe('archers carry a shield and are still archers', () => {
+  it('the Ranger archer kit and the Fighter archer kit shoot and guard with the shield on', () => {
+    for (const pc of [createCharacter(rangerBuild('a')), createCharacter(heroBuild('c', 'human'))]) {
+      expect(pc.equipped.offHand).toBe('shield');
+      expect(pc.equipped.ranged).toBe('longbow');
+      const c = toCreature(pc, { x: 0, y: 0 });
+      expect(isArcher(c)).toBe(true);
+      expect(expertStance('pseudodragon', pc)).toBe('guard');
+      // The shield counts toward AC while shooting.
+      expect(c.ac).toBe(toCreature({ ...pc, equipped: { ...pc.equipped, offHand: undefined } as PlayerCharacter['equipped'] }, { x: 0, y: 0 }).ac + 2);
+    }
+  });
+
+  it('the two-blade kits are not archers', () => {
+    for (const pc of [createCharacter(rangerBuild('b')), createCharacter(heroBuild('d', 'human'))]) {
+      expect(isArcher(toCreature(pc, { x: 0, y: 0 }))).toBe(false);
+      expect(pc.equipped.offHand).not.toBe('shield');
     }
   });
 });

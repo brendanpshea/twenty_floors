@@ -389,6 +389,14 @@ describe('lootFit by build', () => {
     expect(fit(archer, 'bracers_of_archery')).toBeGreaterThan(5);
   });
 
+  it('shields (magic ones too) are finds for a bow build that carries one, but not for two-weapon or two-handed builds', () => {
+    const great = presetHero('great_weapon', 10);
+    for (const id of ['shield_plus1', 'shield_plus2']) {
+      expect(fit(archer, id), id).toBeGreaterThan(fit(dexHero, id) * 2);
+      expect(fit(archer, id), id).toBeGreaterThan(fit(great, id) * 2);
+    }
+  });
+
   it('the Scimitar of Speed is for scimitar, light finesse blade and two-weapon heroes', () => {
     expect(fit(dexHero, 'scimitar_of_speed')).toBeGreaterThan(fit(str, 'scimitar_of_speed') * 20);
     expect(fit(archer, 'scimitar_of_speed')).toBeGreaterThan(fit(presetHero('great_weapon', 10), 'scimitar_of_speed') * 10);
@@ -462,6 +470,25 @@ describe('the gear schedule follows the build', () => {
     expect(g.worn).toContain('bracers_of_archery');
     expect(g.equipped.ranged).not.toBe('oathbow');
     expect(g.attuned).toContain('bracers_of_archery');
+  });
+
+  it('a bow hero carries a shield, which gets the scheduled +N exactly like the sword-and-shield build, on top of bracers and gloves', () => {
+    const at = (level: number) => gear(kit('c', level));
+    expect(kit('c', 5).equipped.offHand).toBe('shield');
+    expect(at(5).equipped).toEqual({ armor: 'half_plate_plus1', mainHand: 'shortsword_plus1', offHand: 'shield', ranged: 'longbow_plus1' });
+    expect(at(8).equipped.offHand).toBe('shield_plus1');
+    expect(at(13).equipped.offHand).toBe('shield_plus2');
+    expect(at(16).equipped.offHand).toBe('shield_plus2');
+    // The same shield steps as the sword-and-shield build at every level.
+    for (const level of [1, 7, 8, 12, 13, 20]) expect(scheduledGearFor(kit('c', level)).offHand).toBe(scheduledGearFor(fighterA(level)).offHand);
+    expect(at(5).worn).toEqual(['cloak_of_protection', 'bracers_of_archery']);
+    expect([...at(13).worn].sort()).toEqual(['bracers_of_archery', 'cloak_of_protection', 'gloves_of_dexterity_21']);
+    expect([...at(16).worn].sort()).toEqual(['bracers_of_archery', 'cloak_of_protection', 'gloves_of_dexterity_23']);
+    // A shield is not attuned: the three attunements are the same with it.
+    expect(requireItem('shield_plus2').attunement).toBeFalsy();
+    for (const level of [5, 8, 13, 16]) expect(at(level).attuned.length).toBeLessThanOrEqual(3);
+    // Two-weapon builds carry no shield.
+    expect(gear(kit('d', 8)).equipped.offHand).toBe('shortsword_plus1');
   });
 
   it('a two-weapon hero gets the Scimitar of Speed in the off hand at 16 and the +N weapons before', () => {

@@ -16,14 +16,14 @@ export interface HeroLook {
 
 export type HeroBody = 'hero_knight' | 'hero_barbarian' | 'hero_rogue';
 
-/** Body by fighting kit, read from the gear so it follows equipment changes: two-handed melee -> barbarian; shield -> knight; bow or two light weapons -> rogue. */
+/** Body by fighting kit, read from the gear so it follows equipment changes: two-handed melee -> barbarian; a bow in the ranged slot -> rogue (even with a shield: archers carry one); shield and no bow -> knight; two light weapons -> rogue. */
 export function heroBody(pc: Pick<PlayerCharacter, 'equipped'>): HeroBody {
   const eq = pc.equipped;
   const main = eq.mainHand ? getItem(eq.mainHand) : undefined;
   const off = eq.offHand ? getItem(eq.offHand) : undefined;
   if (main?.weapon?.properties.includes('twoHanded') && !off) return 'hero_barbarian';
-  if (off?.kind === 'shield') return 'hero_knight';
   if (eq.ranged && getItem(eq.ranged)?.weapon) return 'hero_rogue';
+  if (off?.kind === 'shield') return 'hero_knight';
   if (off?.kind === 'weapon') return 'hero_rogue';
   return 'hero_knight';
 }

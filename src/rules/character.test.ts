@@ -89,8 +89,11 @@ describe('character creation', () => {
     expect(b.equipped).toEqual({ armor: 'chain_mail', mainHand: 'greatsword' });
     expect(b.inventory.find((s) => s.itemId === 'javelin')?.quantity).toBe(4);
     const c = hero({ choices: { fightingStyle: 'archery', startingKit: 'c' } });
-    expect(c.equipped).toEqual({ armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar', ranged: 'longbow' });
-    expect(c.inventory.map((s) => s.itemId)).toContain('shortsword');
+    expect(c.equipped).toEqual({ armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' });
+    expect(c.inventory.map((s) => s.itemId)).toEqual(expect.arrayContaining(['shortsword', 'shield']));
+    expect(c.inventory.map((s) => s.itemId)).not.toContain('scimitar');
+    const d = hero({ choices: { fightingStyle: 'twoWeaponFighting', startingKit: 'd' } });
+    expect(d.equipped.offHand).toBe('shortsword');
   });
 
   it('applies species traits', () => {
@@ -112,7 +115,7 @@ describe('armor class', () => {
     // DEX 12 -> +1. Chain mail 16 flat, shield +2, Defense +1 = 19.
     expect(computeAc(hero())).toBe(19);
     expect(computeAc(hero({ choices: { fightingStyle: 'archery', startingKit: 'a' } }))).toBe(18);
-    expect(computeAc(hero({ choices: { fightingStyle: 'defense', startingKit: 'c' } }))).toBe(14 + 1 + 1);
+    expect(computeAc(hero({ choices: { fightingStyle: 'defense', startingKit: 'c' } }))).toBe(14 + 1 + 1 + 2); // scale mail, Defense, and the archer kit's shield
   });
 
   it('handles unarmored and dex caps', () => {
@@ -122,7 +125,7 @@ describe('armor class', () => {
     const shirt = { ...pc, equipped: { armor: 'chain_shirt' } };
     expect(computeAc(shirt)).toBe(13 + 1 + 1);
     const rich = createCharacter(makeBuild({ baseAbilities: { str: 8, dex: 15, con: 15, int: 8, wis: 8, cha: 8 }, abilityIncreases: { dex: 2, con: 1 }, choices: { fightingStyle: 'archery', startingKit: 'c' } }));
-    expect(computeAc(rich)).toBe(14 + 2); // scale mail, dex 17 capped at +2
+    expect(computeAc(rich)).toBe(14 + 2 + 2); // scale mail, dex 17 capped at +2, shield +2
     expect(computeAc({ ...rich, equipped: { armor: 'chain_shirt' } })).toBe(13 + 2);
   });
 });
