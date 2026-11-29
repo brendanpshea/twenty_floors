@@ -227,6 +227,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
             active: id === activeId && !dead,
             dead,
             // Surprise only costs Initiative: the marker stays through the first round, so the order reads.
+            // Ambush turn (house rule): the hero acts alone, before Initiative order begins: its tile carries the tag.
+            ...(combat.ambushTurn && id === 'player' ? { ambush: true } : {}),
             ...(combat.round <= 1 && combat.surprised.includes(id) && !dead ? { surprised: true } : {}),
           },
         ];

@@ -264,6 +264,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
   /** Stealth (src/rules/stealth.ts): the hero slipped in unseen and has advantage on its first attack, which gives it away. */
   const opener = new Set<string>();
+  /**
+   * HOUSE RULE (Ambush, see CombatBeginOptions.ambush): true during the hero's free "round 0" turn. Separate from `opener`
+   * (which ends on the first attack): this one gives Advantage on ALL the hero's attacks and shuts off enemy reactions.
+   */
+  let ambushTurn = false;
+  /** The ambush turn's second volley (a ranged Attack action taken a second time) has been granted. */
+  let ambushVolley = false;
   /** Creatures Surprised as the fight began (Disadvantage on Initiative). */
   const surprised: string[] = [];
   /** Surprised monsters that lose their first turn (SURPRISE.loseFirstTurn). */
@@ -521,6 +528,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
     if (blinkAdv.has(att.id)) adv = true;
     if (opener.has(att.id)) adv = true;
+    if (ambushTurn && att.id === 'player') adv = true;
     if (sapped.has(att.id)) dis = true;
     if (guided.has(tgt.id)) adv = true;
     // Multiattack Defense (Ranger 7): after one hit on the wearer this turn, that attacker's other attacks against it have disadvantage.
@@ -2477,6 +2485,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (isAlive(cur)) endOfTurn(cur);
       else emit({ type: 'turnEnd', creatureId: cur.id });
       if (checkOver()) return;
+      if (ambushTurn) {
+        // The free turn is over: the unseen opener is spent, Initiative order begins with round 1.
+        ambushTurn = false;
+        revealOpener(cur);
+        round = 1;
+        emit({ type: 'roundStart', round });
+        idx = -1;
+      }
       const next = nextLiving();
       if (!next) return;
       if (startTurn(next) || skipped >= MAX_SKIPPED_TURNS) return;
@@ -2636,6 +2652,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         turn.actionUsed = true;
         atk.open = false;
         atk.left = 0;
+      }
+      // HOUSE RULE (Ambush): a ranged weapon Attack action that is finished during the ambush turn refreshes once ("they still have to
+      // close the distance"): the action marker comes back for a second volley.
+      if (ambushTurn && !ambushVolley && c.id === 'player' && isWeaponAttack(a) && isRangedAttack(a) && !(atk.open && atk.left > 0)) {
+        ambushVolley = true;
+        turn.actionUsed = false;
+        atk.open = false;
+        atk.left = 0;
+        atk.loadingUsed = false;
+        feature(c, 'secondVolley', 'Second volley', {});
       }
     }
     if (cost === 'bonus') turn.bonusUsed = true;
@@ -2844,6 +2870,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return surprised;
     },
 
+    get ambushTurn() {
+      return ambushTurn;
+    },
+
     begin(options: CombatBeginOptions = {}): GameEvent[] {
       if (began) throw new Error('Combat has already begun');
       began = true;
@@ -2885,6 +2915,19 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
       if (checkOver()) return events;
+      // HOUSE RULE (Ambush): the hero alone takes a free turn first ("round 0"); the companion does not. The monsters are caught
+      // flat-footed: their reactions are spent until their own first turn (startTurn refreshes them), so no opportunity attacks.
+      if (options.ambush && hero && isAlive(hero)) {
+        ambushTurn = true;
+        log('You strike from hiding.');
+        for (const c of all) if (isAlive(c) && !isFriendlySide(c)) reactionUsed.add(c.id);
+        idx = order.indexOf(hero.id);
+        round = 0;
+        if (startTurn(hero)) return events;
+        // (the hero cannot act, e.g. stunned: the ambush turn passes and round 1 begins)
+        advance();
+        return events;
+      }
       round = 1;
       emit({ type: 'roundStart', round });
       idx = -1;

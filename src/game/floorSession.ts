@@ -4,10 +4,10 @@ import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, RiderPolicy, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
-import { buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
+import { SCOUT, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
-import { Explore } from './explore';
+import { AGGRO_RANGE, Explore } from './explore';
 import { applyGearIntent, gearModel } from './gear';
 import type { GearResult, PackIntent } from './gear';
 import { cellDistance, revealFrom } from './fog';
@@ -140,6 +140,8 @@ export class FloorSession {
       shownActive: null,
       lastHitBy: '',
       fallen: new Set(),
+      scouted: new Set(),
+      ghosted: new Set(),
       entityVisible: new Map(),
       finished: false,
     };
@@ -347,10 +349,19 @@ export class FloorSession {
       this.lastMask = state.seen.slice();
       renderer.setRevealed(this.lastMask);
     }
+    this.scout();
     for (const m of state.monsters) {
       // A creature down in a pit stays out of sight, whatever the fog says.
       if (state.fallen.has(m.creature.id)) continue;
-      setEntityVisible(this.ctx, m.creature.id, isSeen(state, m.creature.pos));
+      const seenNow = isSeen(state, m.creature.pos);
+      setEntityVisible(this.ctx, m.creature.id, seenNow);
+      // SCOUT: a group that is only heard shows as a faint silhouette in the fog (the fog itself is not lifted).
+      const ghost = !seenNow && state.scouted.has(m.roomId) && !m.creature.dead && m.creature.hp > 0;
+      if (ghost !== state.ghosted.has(m.creature.id)) {
+        if (ghost) state.ghosted.add(m.creature.id);
+        else state.ghosted.delete(m.creature.id);
+        this.deps.renderer.setEntityState(m.creature.id, ghost ? { visible: true, silhouette: SCOUT.veil } : { silhouette: 1 });
+      }
     }
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
@@ -358,6 +369,31 @@ export class FloorSession {
     if (!state.restSpotted && state.restSites.some((r) => isSeen(state, r.pos))) {
       state.restSpotted = true;
       this.ctx.say('A safe place to rest.');
+    }
+  }
+
+  /**
+   * SCOUT (src/rules/stealth.ts): a group that has not noticed the hero is announced, once, and shown as silhouettes when one of
+   * its members is within AGGRO range + extra from passive Perception, by path (doorways open, walls not).
+   */
+  private scout(): void {
+    const state = this.state;
+    if (state.mode !== 'explore' || this.deps.options.peace) return;
+    const range = AGGRO_RANGE + scoutExtra(heroStealthProfile(state.pc).passivePerception);
+    if (range <= AGGRO_RANGE) return;
+    const p = state.player.pos;
+    const fresh = livingMonsters(state).filter((m) => !state.scouted.has(m.roomId) && !this.combat.isAlerted(m.creature.id));
+    const near = new Set<number>();
+    // A group with anyone in plain sight is simply seen: nothing to hear.
+    const inSight = new Set(fresh.filter((m) => isSeen(state, m.creature.pos)).map((m) => m.roomId));
+    for (const m of fresh) {
+      if (near.has(m.roomId) || inSight.has(m.roomId)) continue;
+      if (cellDistance(p, m.creature.pos) <= range && state.nav.findPath(p, m.creature.pos, { maxCost: range }) !== null) near.add(m.roomId);
+    }
+    for (const room of near) {
+      const group = fresh.filter((m) => m.roomId === room);
+      state.scouted.add(room);
+      this.ctx.say(scoutLine(group.map((m) => m.creature.name), group.some((m) => m.boss)));
     }
   }
 

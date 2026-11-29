@@ -142,7 +142,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['eye'],
     title: 'Stealth',
-    text: 'No sneak button. When a fight starts, your Stealth is checked against each monster. Win and it is Surprised. Win all and you strike first. Bosses are always alert.',
+    text: 'No sneak button. When a fight starts, your Stealth is checked against each monster. Win and it is Surprised. Bosses are always alert. Sharp senses reveal monsters early. Catch a whole group unaware and you act first: a free turn, with Advantage. Bows get two volleys.',
   },
   {
     icons: ['shove', 'cover'],

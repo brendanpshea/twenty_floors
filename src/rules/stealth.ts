@@ -17,6 +17,9 @@ import { abilityMod } from './util';
  * gives the hero away. Ambush types (lurkers, and monsters trained in Stealth) roll the other way, the best of them
  * against the hero's passive Perception; if it equals or beats it, the hero and the companion are Surprised.
  *
+ * HOUSE RULE (Ambush): an unseen hero (beat EVERY monster; never a boss) also opens the fight with a free turn of its own,
+ * before Initiative order begins: see CombatBeginOptions.ambush and the `ambushTurn` state in combat.ts.
+ *
  * Bosses are always alert: an encounter with the floor's boss has no Stealth contest for the hero, and a boss never
  * ambushes. Only the hero rolls; a companion neither helps nor hinders.
  */
@@ -177,5 +180,46 @@ export function contestBeginOptions(rng: Rng, pc: PlayerCharacter, hero: Creatur
     monsters.filter((m) => !m.dead && m.hp > 0).map((m) => foeStealthProfile(m, defs.find((d) => d.id === m.defId), boss && m.resources['_boss'] !== undefined)),
     party,
   );
-  return { surprised: r.surprised, heroUnseen: r.heroUnseen, ...(r.ambush?.success ? { ambushBy: r.ambush.id } : {}) };
+  return { surprised: r.surprised, heroUnseen: r.heroUnseen, ...(r.heroUnseen ? { ambush: true } : {}), ...(r.ambush?.success ? { ambushBy: r.ambush.id } : {}) };
+}
+
+/**
+ * SCOUT: sharp senses show monsters early. A group that has not noticed the hero yet is shown as dim silhouettes once its
+ * path distance to the hero is within `AGGRO_RANGE + max(0, passivePerception - 12)` cells (so passive Perception 12 or less
+ * adds nothing, 17 adds 5). Passive Perception only (expertise counts), not Investigation. Fog of war is not otherwise lifted.
+ */
+export const SCOUT = {
+  /** Passive Perception below which there is no bonus range. */
+  base: 12,
+  /** Most extra cells beyond the aggro range. */
+  maxExtra: 12,
+  /** Silhouette opacity (1 = solid). */
+  veil: 0.35,
+};
+
+/** Extra cells beyond the aggro range at which the hero scouts a group, from its passive Perception. */
+export function scoutExtra(passivePerception: number): number {
+  return Math.max(0, Math.min(SCOUT.maxExtra, Math.floor(passivePerception - SCOUT.base)));
+}
+
+/** "You hear 3 goblins ahead." / "You hear a goblin ahead." / "You hear something big ahead." (the boss is among them). */
+export function scoutLine(names: readonly string[], boss: boolean): string {
+  if (boss) return 'You hear something big ahead.';
+  const counts = new Map<string, number>();
+  for (const n of names) counts.set(n, (counts.get(n) ?? 0) + 1);
+  let best = '';
+  let bestN = 0;
+  for (const [n, k] of counts) if (k > bestN) [best, bestN] = [n, k];
+  const total = names.length;
+  const lower = best.toLowerCase();
+  if (total === 1) return `You hear ${/^[aeiou]/.test(lower) ? 'an' : 'a'} ${lower} ahead.`;
+  return `You hear ${total} ${plural(lower)} ahead.`;
+}
+
+function plural(n: string): string {
+  if (/(s|x|z|ch|sh)$/.test(n)) return `${n}es`;
+  if (/[^aeiou]y$/.test(n)) return `${n.slice(0, -1)}ies`;
+  if (/(wolf)$/.test(n)) return n.replace(/wolf$/, 'wolves');
+  if (/man$/.test(n)) return n.replace(/man$/, 'men');
+  return `${n}s`;
 }

@@ -89,6 +89,10 @@ export interface FloorState {
   noticed: Set<string>;
   /** Creatures that are down in a pit or lava right now: out of sight until they climb out (or for good). */
   fallen: Set<string>;
+  /** Scout: room ids of monster groups already announced ("You hear ..."), once each. */
+  scouted: Set<number>;
+  /** Scout: monsters currently drawn as silhouettes (heard, not seen). */
+  ghosted: Set<string>;
   /** The visibility last pushed to the renderer for each entity. */
   entityVisible: Map<string, boolean>;
   finished: boolean;
