@@ -810,3 +810,11 @@ Every spell a runed weapon or runed armor casts has its own look, from one data 
 Living enemies get a faint red ring at their feet (hidden while the red target ring shows, and once dead) and are drawn
 45% brighter in their own colours (`ENEMY_LIFT` in `src/render/entities.ts`), so dark creatures in dark themes (rats in
 the warrens, black spiders in the fungal caves) no longer vanish into the floor.
+
+## Longer floors retune (29 November 2026)
+
+With one short rest per long rest and 1-2 more fights per floor, the hero arrives at fights worn down, so every floor got
+easier per fight: `depthScale` `[1, 1, 1, 0.6, 0.62, 0.74, 0.9, 0.85, 0.82, 1.12, 0.68, 0.68, 0.64, 0.68, 0.76, 0.68, 0.7, 1.1, 1.2, 0.69]`
+and floor 3 rooms smaller (`combatFactorByDepth[2]` 0.47) so its boss stays the dangerous fight. Quick passes (12 runs a
+floor, shield Fighter, Paladin, Ranger archer, Wizard Knight): floors 4-18 and 20 average about 60-80%; floors 15 and 19
+about 85%. Wizard Knight is the weakest on floors 5-6 (about 40%); Ranger archer the strongest on floor 5 (100%).

@@ -149,12 +149,11 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   // Floors 11-20 at 70% of their tuned budgets: those floors were tuned against the plate-and-shield Champion alone, and
   // every other build (Paladin, archers, Wizard Knight) failed them. Measured at 80% and 65% (12 runs a floor, floors
   // 11/14/17/20): shield Fighter 79% and 81%, Wizard Knight 75% and 81%, Paladin 54% and 65%, Fighter archer 29% and 50%.
-  // Retune across all eight stage-1 builds (29 November 2026, 12 runs a floor per build): every floor from 4 to 20 measured
-  // at an average first-attempt clear of about 63-76% across Fighter (shield, great weapon, archer, two blades), Paladin,
-  // Ranger (archer, two blades) and Wizard Knight. The response is uneven (floor 10: 85% at 1.2, 71% at 1.34, 44% at 1.4),
-  // so change one floor at a time and re-measure.
-  depthScale: [1, 1, 1, 0.9, 0.9, 0.93, 0.96, 1, 0.95, 1.34, 0.7, 0.7, 0.7, 0.7, 0.75, 0.8, 0.7, 1.1, 0.9, 0.86],
-  combatFactorByDepth: [0.65, 0.52, 0.55],
+  // Retuned for the longer floors (one short rest per long rest, 1-2 more fights; 29 November 2026): quick passes of 12 runs a
+  // floor with the shield Fighter, Paladin, Ranger archer and Wizard Knight put floors 4-18 and 20 at about 60-80% first-attempt
+  // clears on average. Floors 15 and 19 sit near 85% and barely respond to the scale (their bosses decide them).
+  depthScale: [1, 1, 1, 0.6, 0.62, 0.74, 0.9, 0.85, 0.82, 1.12, 0.68, 0.68, 0.64, 0.68, 0.76, 0.68, 0.7, 1.1, 1.2, 0.69],
+  combatFactorByDepth: [0.65, 0.52, 0.47],
   richEscortsFromDepth: 6,
   monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },
 };
