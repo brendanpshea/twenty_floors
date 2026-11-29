@@ -331,6 +331,70 @@ function beltsOfGiantStrength(): ItemDef[] {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Gloves of Dexterity (ORIGINAL, not in the SRD): the Dexterity mirror of the Belts of Giant Strength, one step lower
+// ---------------------------------------------------------------------------
+
+/** The gloves, the hands-slot twin of the giant belts: Dexterity becomes 19, 21 or 23 if lower (the belts give 21, 23 and 25). */
+export const GLOVES_OF_DEXTERITY: Array<{ score: 19 | 21 | 23; name: string; rarity: ItemRarity }> = [
+  { score: 19, name: 'Gloves of the Cat', rarity: 'rare' },
+  { score: 21, name: 'Gloves of the Lynx', rarity: 'veryRare' },
+  { score: 23, name: 'Gloves of the Panther', rarity: 'veryRare' },
+];
+
+/** The item id of the gloves that set Dexterity to `score`. */
+export const glovesId = (score: 19 | 21 | 23): string => `gloves_of_dexterity_${score}`;
+
+function glovesOfDexterity(): ItemDef[] {
+  return GLOVES_OF_DEXTERITY.map((g) =>
+    wondrous({
+      id: glovesId(g.score),
+      name: g.name,
+      family: 'gloves_of_dexterity',
+      slot: 'hands',
+      rarity: g.rarity,
+      attunement: true,
+      passives: [{ type: 'setAbility', ability: 'dex', score: g.score }],
+      description: `Dexterity becomes ${g.score} if lower.`,
+    }),
+  );
+}
+
+/**
+ * Oathbow (Very Rare, attunement, Longbow). SRD: a command word makes the target of an attack your sworn enemy until it dies
+ * or 7 days pass; one at a time; advantage against it with this bow, no benefit from half or three-quarters cover for it, no
+ * disadvantage at long range, an extra 3d6 piercing on a hit; disadvantage with all other weapons while it lives. Simplified
+ * here (no button): the first creature the bow hits in a fight becomes the sworn enemy for that fight, a boss or elite first
+ * when there is one; there is no new choice once it has died. The hit that names it already carries the 3d6.
+ */
+function oathbow(): ItemDef {
+  return weaponOf(findBase(WEAPONS, 'longbow'), {
+    id: 'oathbow',
+    name: 'Oathbow',
+    family: 'oathbow',
+    rarity: 'veryRare',
+    attunement: true,
+    passives: [{ type: 'swornEnemy', dice: '3d6' }],
+    description: 'Your first target is your sworn enemy: advantage, ignores cover, no range penalty, +3d6. Other weapons have disadvantage while it lives.',
+  });
+}
+
+/**
+ * Scimitar of Speed (Very Rare, attunement). SRD: +2 to attack and damage rolls, and one attack with it as a Bonus Action on each
+ * of your turns. The +2 is a `weaponBonus` passive (not a +N), so the item stays a wonder of its rarity in chests.
+ */
+function scimitarOfSpeed(): ItemDef {
+  return weaponOf(findBase(WEAPONS, 'scimitar'), {
+    id: 'scimitar_of_speed',
+    name: 'Scimitar of Speed',
+    family: 'scimitar_of_speed',
+    rarity: 'veryRare',
+    attunement: true,
+    passives: [{ type: 'weaponBonus', amount: 2 }, { type: 'bonusAttack' }],
+    description: '+2 to attack and damage. One extra attack with it as a bonus action each turn.',
+  });
+}
+
 const IOUN_STONES: Array<{ id: string; ability: 'str' | 'dex' | 'con' | 'int' | 'wis' | 'cha'; label: string }> = [
   { id: 'agility', ability: 'dex', label: 'Dexterity' },
   { id: 'fortitude', ability: 'con', label: 'Constitution' },
@@ -803,6 +867,23 @@ function build(): MagicFamily[] {
     ]),
   );
   families.push(fam('belt_of_giant_strength', 'Belt of Giant Strength', beltsOfGiantStrength()));
+  families.push(fam('gloves_of_dexterity', null, glovesOfDexterity()));
+  families.push(
+    fam('bracers_of_archery', 'Bracers of Archery', [
+      wondrous({
+        id: 'bracers_of_archery',
+        name: 'Bracers of Archery',
+        family: 'bracers_of_archery',
+        slot: 'wrists',
+        rarity: 'uncommon',
+        attunement: true,
+        passives: [{ type: 'bowDamage', amount: 2 }],
+        description: '+2 damage with longbows and shortbows.',
+      }),
+    ]),
+  );
+  families.push(fam('oathbow', 'Oathbow', [oathbow()]));
+  families.push(fam('scimitar_of_speed', 'Scimitar of Speed', [scimitarOfSpeed()]));
   families.push(
     fam('headband_of_intellect', 'Headband of Intellect', [
       wondrous({

@@ -346,6 +346,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Two-weapon fighting: creatures that made a main-hand Light attack this turn / their off-hand attack. */
   const lightMain = new Set<string>();
   const offhandDone = new Set<string>();
+  /** Oathbow: attacker id -> its sworn enemy for this fight (kept after the enemy dies: there is no new choice until the next dawn). */
+  const sworn = new Map<string, string>();
   const turnKey = (): string => `${round}:${turn.creatureId}`;
   /** Extra Attack: the active creature's Attack action. `left` attacks remain after the action was used. */
   const atk = { open: false, left: 0, loadingUsed: false, battle: false };
@@ -543,6 +545,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     );
   }
 
+  const isOathbowShot = (a: ActionDef): boolean => a.effects?.some((e) => e.startsWith('sworn:')) === true;
+
+  /**
+   * Oathbow, simplified: the first creature the bow hits in a fight becomes the sworn enemy, a boss or elite first when one
+   * stands among the foes (so a minion hit while a boss lives is not chosen). Returns whether `tgt` is the sworn enemy now.
+   */
+  function swearEnemy(att: Creature, tgt: Creature): boolean {
+    const have = sworn.get(att.id);
+    if (have !== undefined) return have === tgt.id;
+    const big = (o: Creature): boolean => roleOf(o) === 'boss' || roleOf(o) === 'elite';
+    if (all.some((o) => isAlive(o) && areHostile(att, o) && big(o)) && !big(tgt)) return false;
+    sworn.set(att.id, tgt.id);
+    log(`Sworn enemy: ${tgt.name}.`);
+    return true;
+  }
+
   function attackSetup(att: Creature, tgt: Creature, a: ActionDef): AttackSetup {
     const t = a.targeting;
     const melee = t.kind === 'creature' && t.melee;
@@ -553,8 +571,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let bonus = a.attack?.bonus ?? 0;
     if (t.kind === 'creature' && !melee) {
       if (hostileAdjacent(att)) dis = true;
-      if (t.longRange !== undefined && d > t.range) dis = true;
+      if (t.longRange !== undefined && d > t.range && !(isOathbowShot(a) && sworn.get(att.id) === tgt.id)) dis = true;
       bonus += elevationAttackBonus(nav, att.pos, tgt.pos);
+    }
+    // Oathbow: advantage with the bow against the sworn enemy; disadvantage with every other weapon while the sworn enemy lives.
+    const swornId = sworn.get(att.id);
+    if (swornId !== undefined) {
+      if (isOathbowShot(a)) {
+        if (swornId === tgt.id) adv = true;
+      } else if (isWeaponAttack(a) && isAlive(byId.get(swornId) as Creature)) dis = true;
     }
     if (packTacticsActive(att, tgt)) adv = true;
     // Experiment (2014 optional rule, not in SRD 5.2.1): flanking gives a melee attacker advantage.
@@ -603,7 +628,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hasFlag(tgt, 'spellWard') && isMagical(a) && !a.effects?.includes('weaponAttack')) dis = true;
     // SRD cover: +2 (half) or +5 (three-quarters) to the target's AC against ranged and reach attacks; another creature
     // standing between the two gives half cover. Adjacent targets have none.
-    const cover = t.kind === 'creature' ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
+    // Oathbow: the sworn enemy gets no benefit from half or three-quarters cover against the bow.
+    const cover = t.kind === 'creature' && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
     return { bonus, mode: mergeMode(adv, dis), critMin, cover };
   }
 
@@ -2085,6 +2111,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           parts.push({ type: type as DamageType, amount: rollDice(rng, dice as string).total });
         }
       }
+      // Oathbow: the sworn enemy takes extra piercing dice from the bow (the hit that names it already does).
+      const oath = fx.find((e) => e.startsWith('sworn:'));
+      if (oath && !reaction && swearEnemy(att, tgt)) parts.push({ type: 'piercing', amount: rollDice(rng, oath.slice(6), { crit }).total });
       // Enlarge: extra dice on a weapon hit, of the weapon's own damage type.
       const big = att.resources['_bonusDice'];
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });

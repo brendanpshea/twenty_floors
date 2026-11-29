@@ -20,8 +20,8 @@ import {
   requireCompanion,
   shopStock,
   suggestedLevelChoices,
-  scheduledGear,
-  scheduledWorn,
+  scheduledGearFor,
+  scheduledWornFor,
   withScheduledCollar,
   attuneItem,
   canAttune,
@@ -35,18 +35,20 @@ const MAX_ATTEMPTS = 8;
  * Gear by hero level, adapted from the quick model (`fighterAt` in model.ts), for the real engine: chain mail, then splint
  * at level 3 and plate at 5 (heavy armor wearers only); +1 armor from 5, +2 from 10, +3 from 16; +1 weapons from 4,
  * +2 from 9, +3 from 15; a +1 shield from 8 and +2 from 13. It is a DESIGN assumption (what shops and chests would
- * have supplied by then), not the real economy: `gear: 'shop'` plays the economy as it is.
+ * have supplied by then), not the real economy: `gear: 'shop'` plays the economy as it is. It follows the build (gearBuildOf):
+ * a Dexterity build wears Gloves of Dexterity where a Strength build wears giant belts, a bow hero Bracers of Archery from 5 and a
+ * two-weapon hero the Scimitar of Speed from 16 (see GEAR_SCHEDULE). The sword-and-shield Fighter is as before.
  */
 export function scheduleGear(pc: PlayerCharacter): PlayerCharacter {
   const next: PlayerCharacter = { ...pc, equipped: { ...pc.equipped }, inventory: pc.inventory.map((s) => ({ ...s })) };
-  const want = scheduledGear(pc.level, pc.equipped);
+  const want = scheduledGearFor(pc);
   for (const [slot, id] of Object.entries(want) as [keyof typeof want, string][]) {
     if (!getItem(id)) continue;
     if (!next.inventory.some((s) => s.itemId === id)) next.inventory.push({ itemId: id, quantity: 1 });
     next.equipped[slot] = id;
   }
   // Fully equipped for its level: the worn magic items of the schedule, worn and attuned, in place of whatever was worn.
-  const worn = scheduledWorn(pc.level).filter((id) => getItem(id));
+  const worn = scheduledWornFor(pc).filter((id) => getItem(id));
   if (worn.length === 0) return next;
   let dressed: PlayerCharacter = { ...next, worn: {}, attuned: [] };
   for (const id of worn) {

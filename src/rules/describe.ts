@@ -51,6 +51,10 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'weaponDamage': return `+${p.dice}${p.damageType ? ` ${p.damageType}` : ''} damage${p.versus ? ` against ${p.versus.join(', ')}` : ''}`;
     case 'weaponCritDamage': return `+${p.dice} damage on a critical hit`;
     case 'critRange': return `Critical hit on ${p.from}-20`;
+    case 'weaponBonus': return `${signedN(p.amount)} to attack and damage rolls`;
+    case 'bowDamage': return `${signedN(p.amount)} damage with longbows and shortbows`;
+    case 'swornEnemy': return `Your first target is your sworn enemy: advantage, ignores cover and range, +${p.dice}; other weapons have disadvantage while it lives`;
+    case 'bonusAttack': return 'One attack with it as a bonus action each turn';
   }
 }
 

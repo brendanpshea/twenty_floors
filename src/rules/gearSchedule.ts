@@ -1,5 +1,5 @@
-import type { CompanionState, PlayerCharacter } from '../core/types';
-import { collarId } from '../data/magicItems';
+import { ATTUNEMENT_LIMIT, type CompanionState, type PlayerCharacter } from '../core/types';
+import { collarId, glovesId } from '../data/magicItems';
 import { getItem } from './items';
 
 /**
@@ -27,6 +27,27 @@ export const GEAR_SCHEDULE = {
     [16, ['cloak_of_protection', 'ring_of_protection', 'belt_of_giant_strength_fire']],
   ] as [number, string[]][],
   /**
+   * The same list for a Dexterity build: Gloves of the Lynx (Dexterity 21) in the place of the hill giant belt and Gloves of the
+   * Panther (23) in that of the fire giant belt, one step below the belts' 21 and 25 (the Cat, 19, would be a step the Strength
+   * schedule does not have: it has nothing in the belt slot before 13).
+   */
+  wornDex: [
+    [5, ['cloak_of_protection']],
+    [7, ['cloak_of_protection', 'stone_of_good_luck']],
+    [10, ['cloak_of_protection', 'stone_of_good_luck', 'ring_of_protection']],
+    [13, ['cloak_of_protection', 'ring_of_protection', glovesId(21)]],
+    [16, ['cloak_of_protection', 'ring_of_protection', glovesId(23)]],
+  ] as [number, string[]][],
+  /**
+   * What a hero with no shield gets in the place of the +N shield (+1 from 8, +2 from 13): a bow hero Bracers of Archery from 5
+   * (+2 damage on every arrow); a two-weapon hero the Scimitar of Speed from 16, in the off hand (+2, Nick, and a bonus attack with
+   * the full modifier). The Oathbow is NOT scheduled: next to the +3 longbow it is worse on average (see the note on scheduledWorn).
+   */
+  bracersFrom: 5,
+  speedFrom: 16,
+  /** An attunement is dropped in this order when the list asks for more than ATTUNEMENT_LIMIT: the weakest first. */
+  dropFirst: ['stone_of_good_luck', 'ring_of_protection', 'cloak_of_protection'],
+  /**
    * The Collar of Protection the companion is assumed to wear by floor (found in chests: +1 from floor 6, +2 from 11, +3 from 16).
    * The harness uses the plain +1 id and a representative resistance (fire) for the others; the resistance matters little to a measurement.
    */
@@ -45,9 +66,39 @@ export function withScheduledCollar(state: CompanionState, depth: number): Compa
   return collar ? { ...state, collar } : state;
 }
 
-/** The worn magic items the schedule gives a hero of this level. */
-export function scheduledWorn(level: number): string[] {
-  return GEAR_SCHEDULE.worn.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), []);
+/** What the schedule needs to know about a hero: whether it is a Dexterity build, and its style. See gearBuildOf (gearBuild.ts). */
+export interface GearBuild {
+  /** Dexterity is the main score (an archer, a finesse fighter): Gloves of Dexterity in the place of the giant belts. */
+  dex: boolean;
+  /** 'bow': shoots a longbow or shortbow; 'twoWeapon': two Light weapons; 'none': the rest (shield or two-handed). */
+  style: 'none' | 'bow' | 'twoWeapon';
+}
+
+/**
+ * The worn magic items the schedule gives a hero of this level. Without a build: the Strength list, as before.
+ *
+ * Attunement: a hero attunes to three items at most. The Strength list already uses all three from 10 (cloak, ring, belt from 13),
+ * so a style item (bracers or the Scimitar of Speed) costs one attunement: the Luckstone goes first (it gives only +1 to saves),
+ * then the Ring of Protection (immunity to two conditions); the Cloak stays.
+ *
+ * Oathbow, decided by numbers and left out: against a +3 longbow it trades +3 to hit and +3 damage on every arrow for +3d6 (10.5)
+ * and advantage on the ONE sworn enemy. With a longbow +3 shot at 65% for 12.5 (8.1 an arrow) against the Oathbow's 4.75 an arrow
+ * off the sworn enemy (50%, 9.5) and 15 on it (75%, 20), it wins only while the sworn enemy takes most of the arrows: boss fights
+ * (about 1.8 times the +3 bow on the boss, 0.6 times on the rest); in an ordinary group the first creature hit dies early and the
+ * rest are shot at 0.6 times. Averaged over a run it is worse than the +3 bow, so the schedule keeps the +3 bow.
+ */
+export function scheduledWorn(level: number, build: GearBuild = { dex: false, style: 'none' }): string[] {
+  const table = build.dex ? GEAR_SCHEDULE.wornDex : GEAR_SCHEDULE.worn;
+  const out = [...table.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), [])];
+  if (build.style === 'bow' && level >= GEAR_SCHEDULE.bracersFrom) out.push('bracers_of_archery');
+  if (build.style === 'twoWeapon' && level >= GEAR_SCHEDULE.speedFrom) out.push('scimitar_of_speed');
+  const attuned = (): string[] => out.filter((id) => getItem(id)?.attunement);
+  for (const drop of GEAR_SCHEDULE.dropFirst) {
+    if (attuned().length <= ATTUNEMENT_LIMIT) break;
+    const i = out.indexOf(drop);
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
 }
 
 const at = (level: number, steps: [number, number][]): number => steps.reduce((v, [from, n]) => (level >= from ? n : v), 0);

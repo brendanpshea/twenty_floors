@@ -86,6 +86,10 @@ const EXPECTED_COUNTS: Record<string, number> = {
   spell_potion: 14,
   potion_of_growth: 1,
   bane_weapon: 72,
+  gloves_of_dexterity: 3,
+  bracers_of_archery: 1,
+  oathbow: 1,
+  scimitar_of_speed: 1,
 };
 
 /** The SRD item names transcribed (one per SRD family). A typo here or in the data fails. */
@@ -102,6 +106,7 @@ const SRD_NAMES = [
   'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost',
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
   'Potion of Flying', 'Oil of Slipperiness', 'Potion of Heroism', 'Potion of Growth',
+  'Bracers of Archery', 'Oathbow', 'Scimitar of Speed',
 ];
 
 const byId = new Map(MAGIC_ITEMS.map((i) => [i.id, i] as const));
@@ -215,6 +220,15 @@ function checkPassive(id: string, p: PassiveEffect): void {
     case 'critRange':
       expect(p.from).toBeGreaterThanOrEqual(2);
       expect(p.from).toBeLessThanOrEqual(20);
+      break;
+    case 'weaponBonus':
+    case 'bowDamage':
+      expect(p.amount, id).toBeGreaterThan(0);
+      break;
+    case 'swornEnemy':
+      expect(p.dice).toMatch(DICE_RE);
+      break;
+    case 'bonusAttack':
       break;
     case 'castSpell':
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
@@ -438,8 +452,10 @@ describe('timed consumables', () => {
 describe('ORIGINAL items', () => {
   it('are flagged, separate from the SRD, and follow the Dragon Slayer formula', () => {
     const potions = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind === 'consumable');
-    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable' && !byId.get(id)?.companionOnly);
+    const banes = [...ORIGINAL_ITEM_IDS].filter((id) => byId.get(id)?.kind !== 'consumable' && !byId.get(id)?.companionOnly && !id.startsWith('gloves_of_dexterity_'));
     expect(banes.length).toBe(BANE_TYPES.length * 6);
+    // The Gloves of the Cat, Lynx and Panther are original too.
+    for (const score of [19, 21, 23]) expect(ORIGINAL_ITEM_IDS.has(`gloves_of_dexterity_${score}`)).toBe(true);
     // The other original items are the bottled spells: timed potions, none with an SRD item's name.
     expect(potions.length).toBe(14);
     for (const id of potions) {

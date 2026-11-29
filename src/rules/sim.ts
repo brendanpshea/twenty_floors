@@ -98,8 +98,9 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   }
   if (combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
   // Two-weapon fighting: the off-hand attack follows a main-hand Light attack (a free action with Nick, else the bonus action).
-  const off = c.actions.find((a) => a.effects?.includes('offhand'));
-  if (off && combat.canUse(off.id).ok) {
+  // The Scimitar of Speed's own Bonus Action attack (no main-hand attack needed) is made the same way.
+  for (const off of c.actions.filter((a) => a.effects?.includes('offhand') || a.effects?.includes('bonusAttack'))) {
+    if (!combat.canUse(off.id).ok) continue;
     const t = combat
       .validTargets(off.id)
       .map((id) => combat.creature(id) as Creature)

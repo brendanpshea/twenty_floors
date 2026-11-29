@@ -417,6 +417,10 @@ function weaponAction(
     modOverride?: number;
     /** The weapon-only passives of the item that work for the hero (weaponDamage, weaponCritDamage, critRange). */
     passives?: PassiveEffect[];
+    /** The attack is the weapon's Bonus Action attack (Scimitar of Speed): it takes the full ability modifier. */
+    bonusAttack?: boolean;
+    /** Extra damage on ranged attacks with a Longbow or Shortbow (Bracers of Archery). */
+    bowDamage?: number;
   },
 ): ActionDef {
   const w = item.weapon as NonNullable<ItemDef['weapon']>;
@@ -426,12 +430,14 @@ function weaponAction(
   const ranged = !w.melee && mode === 'attack';
   const mod = opts.modOverride ?? (ranged ? dex : finesse ? Math.max(str, dex) : str);
   const archery = ranged && opts.styles.includes('archery') ? 2 : 0;
-  const mb = item.magicBonus ?? 0;
+  const mb = (item.magicBonus ?? 0) + (opts.passives ?? []).reduce((n, p) => n + (p.type === 'weaponBonus' ? p.amount : 0), 0);
+  const bowKind = item.baseId ?? item.id;
+  const bowBonus = ranged && mode === 'attack' && (bowKind === 'longbow' || bowKind === 'shortbow') ? (opts.bowDamage ?? 0) : 0;
   const bonus = mod + opts.pb + archery + mb;
   const dice = opts.twoHands && w.versatileDice ? w.versatileDice : w.damage.dice;
   const dmgMod = opts.offhand && !opts.styles.includes('twoWeaponFighting') ? Math.min(0, mod) : mod;
   const duel = opts.dueling ? 2 : 0;
-  const dmgDice = `${dice}${dmgMod + mb + duel === 0 ? '' : fmtMod(dmgMod + mb + duel)}`;
+  const dmgDice = `${dice}${dmgMod + mb + duel + bowBonus === 0 ? '' : fmtMod(dmgMod + mb + duel + bowBonus)}`;
   const masteryFx = opts.mastered ? masteryEffects(w.mastery, mod, opts.pb, opts.tactical) : [];
   // SRD Heavy property: disadvantage with a Heavy weapon if Strength (melee) or Dexterity (ranged) is below 13.
   const heavyFx = w.properties.includes('heavy') && mode === 'attack' && (ranged ? opts.abilities.dex : opts.abilities.str) < 13 ? ['heavyDisadvantage'] : [];
@@ -444,6 +450,7 @@ function weaponAction(
       else extraParts.push({ dice: p.dice, type: p.damageType ?? w.damage.type });
     } else if (p.type === 'weaponCritDamage') passiveFx.push(`critdmg:${p.dice}:${p.damageType ?? w.damage.type}`);
     else if (p.type === 'critRange') passiveFx.push(`crit:${p.from}`);
+    else if (p.type === 'swornEnemy') passiveFx.push(`sworn:${p.dice}`);
   }
   const base = { cost: 'action' as const, attack: { bonus }, damage: [{ dice: dmgDice, type: w.damage.type }, ...extraParts] };
   if (mode === 'throw') {
@@ -463,6 +470,19 @@ function weaponAction(
   // Tactical Master (HOUSE RULE: the replacement is chosen by the engine, see combat.ts): the weapon's own property travels with the action.
   const tmFx = opts.tactical && opts.mastered && w.mastery ? [`tmOwn:${w.mastery}:${Math.max(0, mod)}`] : [];
   const fx = [...(gwf ? ['greatWeaponFighting'] : []), ...masteryFx, ...tmFx, ...passiveFx, ...heavyFx, ...loadingFx, ...(opts.lightPair ? ['lightAttack'] : [])];
+  if (opts.bonusAttack) {
+    // Scimitar of Speed: its own attack as a Bonus Action, no prior attack needed, with the full modifier (the SRD wording has no Light-property limit).
+    return {
+      ...base,
+      id: `speed_${item.id}`,
+      name: `Bonus: ${item.name}`,
+      description: `Bonus action. ${fmtMod(bonus)} to hit, ${dmgDice} ${w.damage.type}.`,
+      icon: 'melee',
+      cost: 'bonus',
+      effects: ['weaponAttack', 'bonusAttack', ...fx.filter((e) => e !== 'lightAttack')],
+      targeting: { kind: 'creature', melee: true, range: w.properties.includes('reach') ? 2 : 1 },
+    };
+  }
   if (opts.offhand) {
     const nick = opts.offhand.free;
     return {
@@ -514,6 +534,13 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
   const out: ActionDef[] = [];
   const shieldOn = pc.equipped.offHand !== undefined && fillsHand(getItem(pc.equipped.offHand));
   const partner = offhandPartner(pc);
+  const bowDamage = creaturePassives(pc).reduce((n, p) => n + (p.type === 'bowDamage' ? p.amount : 0), 0);
+  /** The Bonus Action attack of a weapon in the main or off hand that has one (Scimitar of Speed). */
+  const speedAttack = (item: ItemDef | undefined): ActionDef | undefined => {
+    const passives = item?.weapon ? weaponPassives(pc, item) : [];
+    if (!item || !passives.some((p) => p.type === 'bonusAttack') || !item.weapon?.melee) return undefined;
+    return weaponAction(item, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(item), bonusAttack: true, passives });
+  };
   if (hasWeapon(main)) {
     const w = main.weapon as NonNullable<ItemDef['weapon']>;
     const twoHands = w.properties.includes('twoHanded') || (w.properties.includes('versatile') && !shieldOn && !partner);
@@ -522,12 +549,17 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
     const dueling = styles.includes('dueling') && w.melee && !twoHands && !offItem?.weapon && partner === undefined;
     out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main) }));
   }
-  if (hasWeapon(rangedItem)) out.push(weaponAction(rangedItem, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(rangedItem), passives: weaponPassives(pc, rangedItem) }));
+  if (hasWeapon(rangedItem)) out.push(weaponAction(rangedItem, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(rangedItem), passives: weaponPassives(pc, rangedItem), bowDamage }));
   if (hasWeapon(main) && partner) {
     // Nick: the extra attack of the Light property is made as part of the Attack action (once per turn) instead of a bonus action.
     // SRD: the mastery of the weapon that makes the extra attack (the off-hand one) decides.
     const nick = mastered(partner) && partner.weapon?.mastery === 'nick';
-    out.push(weaponAction(partner, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(partner), offhand: { free: nick }, passives: weaponPassives(pc, partner) }));
+    // A partner with its own Bonus Action attack (Scimitar of Speed) replaces the plain off-hand bonus attack; a Nick attack is free and stays.
+    if (nick || !speedAttack(partner)) out.push(weaponAction(partner, 'attack', { abilities, pb, styles, tactical, twoHands: false, mastered: mastered(partner), offhand: { free: nick }, passives: weaponPassives(pc, partner) }));
+  }
+  for (const item of [main, partner]) {
+    const bonus = hasWeapon(item) ? speedAttack(item) : undefined;
+    if (bonus && !out.some((a) => a.id === bonus.id)) out.push(bonus);
   }
   const carried = pc.inventory
     .map((s) => getItem(s.itemId))

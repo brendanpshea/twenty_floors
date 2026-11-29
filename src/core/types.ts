@@ -744,6 +744,14 @@ export type PassiveEffect =
   | { type: 'regeneration'; amount: number }
   /** On a weapon: extra damage on every hit, optionally only against some creature types (Flame Tongue; Dragon Slayer). */
   | { type: 'weaponDamage'; dice: Dice; damageType?: DamageType; versus?: CreatureType[] }
+  /** On a weapon: a plain bonus to its attack and damage rolls that is not a +N (the Scimitar of Speed's +2 keeps it a wonder, not +N gear). */
+  | { type: 'weaponBonus'; amount: number }
+  /** Extra damage on ranged attacks made with a Longbow or Shortbow (Bracers of Archery). */
+  | { type: 'bowDamage'; amount: number }
+  /** On a bow: Sworn Enemy (Oathbow). The first creature the bow hits in a fight (a boss or elite first) is sworn: advantage, no cover or long-range penalty and extra dice against it, disadvantage with other weapons while it lives. */
+  | { type: 'swornEnemy'; dice: Dice }
+  /** On a weapon: one attack with it as a Bonus Action on each turn, with the full ability modifier (Scimitar of Speed). */
+  | { type: 'bonusAttack' }
   /** On a weapon: extra dice on a critical hit (Vicious Weapon). */
   | { type: 'weaponCritDamage'; dice: Dice; damageType?: DamageType }
   /** On a weapon: a different critical range (crits on `from` or higher). */

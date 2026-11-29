@@ -1,5 +1,6 @@
 import { ATTUNEMENT_LIMIT, type Ability, type CompanionState, type ItemDef, type PassiveEffect, type PlayerCharacter } from '../core/types';
 import { parseCollarId } from '../data/magicItems';
+import { isArcher } from './archer';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
 import { getItem } from './items';
@@ -37,7 +38,9 @@ const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
 
 /** The ability the hero attacks with: Dexterity when the main weapon is ranged or finesse and Dexterity is the higher score. */
 function attackAbility(pc: PlayerCharacter): Ability {
-  const { str, dex } = toCreature(pc, { x: 0, y: 0 }).abilities;
+  const creature = toCreature(pc, { x: 0, y: 0 });
+  if (isArcher(creature)) return 'dex';
+  const { str, dex } = creature.abilities;
   const main = pc.equipped.mainHand ? getItem(pc.equipped.mainHand) : undefined;
   const ranged = pc.equipped.ranged ? getItem(pc.equipped.ranged) : undefined;
   const finesse = main?.weapon?.properties.includes('finesse') === true;
@@ -45,20 +48,27 @@ function attackAbility(pc: PlayerCharacter): Ability {
   return finesse && dex > str ? 'dex' : main ? 'str' : dex > str ? 'dex' : 'str';
 }
 
-/** 0 (does nothing for this hero) to about 1.5 (exactly what the build wants) for one effect of a worn item. */
+/** What effectWorth gives an effect that is for the other build (a giant belt for an archer, gloves for a Strength fighter, bracers for a hero who does not shoot). */
+const WRONG_BUILD = -1;
+
+/** 0 (does nothing for this hero) to about 1.5 (exactly what the build wants) for one effect of a worn item; WRONG_BUILD for the other build's. */
 function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
   const scores = toCreature(pc, { x: 0, y: 0 }).abilities;
   const wanted = (a: Ability): boolean => a === attackAbility(pc) || a === 'con';
   switch (p.type) {
     case 'setAbility': {
       const gain = abilityMod(Math.max(scores[p.ability], p.score)) - abilityMod(scores[p.ability]);
-      return gain <= 0 ? 0 : wanted(p.ability) ? Math.min(1.5, 0.75 * gain) : 0.15;
+      // Strength and Dexterity are each worth nothing to a hero built on the other (a giant belt for an archer, gloves for a Strength fighter).
+      return gain <= 0 ? 0 : wanted(p.ability) ? Math.min(1.5, 0.75 * gain) : p.ability === 'str' || p.ability === 'dex' ? WRONG_BUILD : 0.15;
     }
     case 'abilityBonus': {
       const after = Math.min(p.max ?? 20, scores[p.ability] + p.amount);
       const gain = abilityMod(Math.max(after, scores[p.ability])) - abilityMod(scores[p.ability]);
       return gain <= 0 ? 0 : wanted(p.ability) ? Math.min(1.5, 0.75 * gain) : 0.15;
     }
+    // Bracers of Archery: only for a hero who shoots a longbow or shortbow.
+    case 'bowDamage':
+      return isArcher(toCreature(pc, { x: 0, y: 0 })) ? 1.2 : WRONG_BUILD;
     case 'unarmoredAcBonus':
       return !pc.equipped.armor && getItem(pc.equipped.offHand ?? '')?.kind !== 'shield' ? 1.2 : 0;
     case 'acBonus':
@@ -93,10 +103,19 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
   if (item.kind === 'weapon' && cmp?.verdict !== 'owned') {
     const kind = baseKind(item);
     const hands = [pc.equipped.mainHand, pc.equipped.offHand, pc.equipped.ranged].map((id) => (id ? getItem(id) : undefined)).filter((i): i is ItemDef => !!i?.weapon).map(baseKind);
-    const fits = hands.includes(kind) ? f.weaponInHand : masteredKinds(pc).includes(kind) ? f.weaponMastered : f.weaponOther;
+    let fits = hands.includes(kind) ? f.weaponInHand : masteredKinds(pc).includes(kind) ? f.weaponMastered : f.weaponOther;
+    const has = (t: PassiveEffect['type']): boolean => (item.passives ?? []).some((p) => p.type === t);
+    // The Oathbow is for a hero who shoots; the Scimitar of Speed for one with a scimitar or light finesse blade in hand or a second weapon.
+    const archer = isArcher(toCreature(pc, { x: 0, y: 0 }));
+    const main = pc.equipped.mainHand ? getItem(pc.equipped.mainHand) : undefined;
+    const blades = main?.weapon?.properties.includes('finesse') === true || (pc.equipped.offHand !== undefined && getItem(pc.equipped.offHand)?.kind === 'weapon');
+    if (has('swornEnemy')) fits = archer ? f.weaponInHand : f.weaponOther * 0.05;
+    if (has('bonusAttack')) fits = hands.includes(kind) ? f.weaponInHand : blades ? f.weaponMastered : f.weaponOther * 0.1;
     // An always-on enchantment is an upgrade the comparison's plain numbers may not show.
-    const enchanted = (item.passives ?? []).some((p) => (p.type === 'weaponDamage' && !p.versus) || p.type === 'weaponCritDamage');
+    const enchanted = (item.passives ?? []).some((p) => (p.type === 'weaponDamage' && !p.versus) || p.type === 'weaponCritDamage' || p.type === 'weaponBonus' || p.type === 'bonusAttack');
     if (enchanted && fits >= f.weaponMastered && cmp?.verdict !== 'unsuitable' && cmp?.verdict !== 'downgrade') w = Math.max(w, f.enchantedFloor);
+    // The Oathbow has no +N, so next to a +3 bow it reads as a downgrade; for an archer it is still treasure.
+    if (has('swornEnemy') && archer) w = Math.max(w, f.enchantedFloor);
     w *= fits;
   }
 
@@ -110,7 +129,8 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
     const effects = item.passives ?? [];
     if (effects.length > 0) {
       const best = Math.max(...effects.map((p) => effectWorth(pc, p)));
-      w *= best <= 0 ? f.uselessEffect : best;
+      // An effect for the other build counts for next to nothing, whatever the comparison says.
+      w = best < 0 ? Math.min(w, 1) * f.uselessEffect : w * (best === 0 ? f.uselessEffect : best);
     }
     if (item.attunement && !attunedIds(pc).includes(item.id) && attunedIds(pc).length >= ATTUNEMENT_LIMIT) w *= f.noAttunementSlot;
   }
