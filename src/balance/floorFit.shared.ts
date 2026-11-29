@@ -4,6 +4,9 @@ import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
 import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar, expectedTomesAt, withReadTomes } from '../rules';
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
+import { ATTUNEMENT_LIMIT } from '../core/types';
+import { GEAR_SCHEDULE } from '../rules/gearSchedule';
+import { getItem } from '../rules/items';
 
 /** Kit a (and the hammer variant h) keeps the Defense style; every other kit takes its own natural style (b great weapon, c archery, d two-weapon fighting). */
 function ownStyle(kit: string): string | undefined {
@@ -28,6 +31,8 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   const fitMark = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_MARK'];
   if (fitMark === 'off' || fitMark === 'smart' || fitMark === 'always') pc = { ...pc, riderPolicy: { ...(pc.riderPolicy ?? {}), mark: fitMark } };
   pc = scheduleGear(pc);
+  // FIT_RUNES=1 (experiment): runed weapons in the place of the scheduled +N ones (see withRunes).
+  if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_RUNES']) pc = withRunes(pc, depth, fitClass, fitClass === 'ranger' ? (fitKit ?? 'a') === 'a' : (!fitClass || fitClass === 'fighter') && (fitKit ?? kit) === 'c');
   // Stat tomes at the expected pace of real runs (src/rules/tomes.ts expectedTomesAt: 1 from floor 10, 2 from 15, 3 on 20), each of the ability the hero needs most.
   // FIT_NO_TOMES=1 measures without them.
   if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_TOMES']) pc = withReadTomes(pc, expectedTomesAt(depth));
@@ -40,6 +45,39 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   if (potion) pc = { ...pc, inventory: [...pc.inventory.filter((s) => !s.itemId.startsWith('potion')), { itemId: potion.id, quantity: 4 }] };
   if (pc.level < COMPANION_JOIN_LEVEL) return { pc };
   return { pc, companion: withScheduledCollar(companionLongRest({ id: companionId, hp: 1, resources: {}, stance: 'close' }, requireCompanion(companionId), bondHeroLevel(pc), companionFeats(pc)), depth) };
+}
+
+/**
+ * FIT_RUNES: each scheduled weapon whose kind has a runed version (both blades of a two-weapon hero, the bow of an archer and not its
+ * side blade) becomes a runed one of the class's list: uncommon from floor 4, rare from 9, very rare from 15 (+1, +1, +2 against the
+ * schedule's +1, +2, +3). Each needs attunement, so worn items are un-attuned weakest first (GEAR_SCHEDULE.dropFirst) down to the limit.
+ */
+export function withRunes(pc: PlayerCharacter, depth: number, fitClass?: string, archer = false): PlayerCharacter {
+  if (depth < 4) return pc;
+  const tier = depth >= 15 ? 2 : depth >= 9 ? 1 : 0;
+  const spells = fitClass === 'paladin' ? ['guiding_bolt', 'blindness_deafness', 'inflict_wounds_l4'] : fitClass === 'ranger' ? ['ice_knife', 'ice_knife', 'blight'] : ['chromatic_orb', 'scorching_ray', 'blight'];
+  const next: PlayerCharacter = { ...pc, equipped: { ...pc.equipped }, inventory: [...pc.inventory], attuned: [...(pc.attuned ?? [])] };
+  const slots: ('mainHand' | 'offHand' | 'ranged')[] = archer ? ['ranged'] : ['mainHand', 'offHand'];
+  const runed: string[] = [];
+  for (const slot of slots) {
+    const cur = next.equipped[slot] ? getItem(next.equipped[slot] as string) : undefined;
+    if (!cur?.weapon) continue;
+    const id = `runed_${cur.baseId ?? cur.id}_${spells[tier]}`;
+    if (!getItem(id)) continue;
+    next.attuned = (next.attuned ?? []).filter((a) => a !== cur.id);
+    next.inventory.push({ itemId: id, quantity: 1 });
+    next.equipped[slot] = id;
+    runed.push(id);
+  }
+  const keep = [...(next.attuned ?? [])];
+  for (const drop of GEAR_SCHEDULE.dropFirst) {
+    if (keep.length + runed.length <= ATTUNEMENT_LIMIT) break;
+    const i = keep.indexOf(drop);
+    if (i >= 0) keep.splice(i, 1);
+  }
+  while (keep.length + runed.length > ATTUNEMENT_LIMIT) keep.pop();
+  next.attuned = [...keep, ...runed];
+  return next;
 }
 
 /** The Defender's kit with a warhammer in the main hand and Push among the mastered kinds (a Hammer-and-shield variant). */
