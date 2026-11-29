@@ -718,3 +718,7 @@ brief; modules never import each other (see the module map in the design
 doc). Commit and push to `main` only when `npm run typecheck`, `npm test` and
 `npm run build` all pass. On Windows, run them from PowerShell: Vitest fails
 under Git Bash.
+
+## Paladin (Oath of Devotion)
+
+`src/data/paladin.ts` (`buildPaladin`, registered as `PALADIN` in src/rules/classes.ts). Half-caster foundation plus: Lay on Hands (pool `layOnHands`, actions `lay_on_hands` / `lay_on_hands_ally`, poison cure, Restoring Touch at 14), Divine Smite rider (free use `freeSmite`), Channel Divinity pool with Sacred Weapon (`sacredWeapon:N`, +Cha to melee attack rolls for the fight) and Abjure Foes (Frightened + Slowed, 10 rounds), auras read from `flagsAt` flags (`auraProtection` save bonus, `auraDevotion` Charmed immunity, `auraCourage` Frightened immunity, `auraWide` 30 ft) with the companion evaluated at save/condition time (combat.ts `auraHolders`, `immuneTo`), Radiant Strikes, Smite of Protection (+2 AC until the paladin's next turn), Holy Nimbus. Simplified or skipped: Holy Nimbus slot refresh and Holy Ward advantage, Sacred Weapon radiant option and light, Abjure Foes "ends on damage", Divine Sense. Fighting Style at level 1 is a house rule. The bot logic is `paladinUpkeep` in sim.ts; `paladinBuild` is in src/balance/builds.ts.

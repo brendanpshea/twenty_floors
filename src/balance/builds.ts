@@ -1,6 +1,6 @@
 import type { Ability, CharacterBuild } from '../core/types';
 import { buildFromPreset } from '../rules';
-import { FIGHTER, RANGER } from '../rules/classes';
+import { FIGHTER, PALADIN, RANGER } from '../rules/classes';
 
 const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer' };
 
@@ -56,6 +56,18 @@ export function rangerBuild(kit: 'a' | 'b' | string = 'a', species = 'human', st
   const preset = RANGER.presets.find((p) => p.id === (kit === 'b' ? 'ranger_blades' : 'ranger_archer')) as (typeof RANGER.presets)[number];
   const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'ranger' });
   build.choices['startingKit'] = kit === 'b' ? 'b' : 'a';
+  if (style) build.choices['fightingStyle'] = style;
+  return build;
+}
+
+/**
+ * A Paladin (Oath of Devotion) hero: kit 'a' sword and shield (preset paladin_shield) or 'b' greatsword (paladin_great).
+ * Background defaults to soldier (Savage Attacker); 'acolyte' gives Magic Initiate with the default picks.
+ */
+export function paladinBuild(kit: 'a' | 'b' | string = 'a', species = 'human', style?: string, background = 'soldier'): CharacterBuild {
+  const preset = PALADIN.presets.find((p) => p.choices['startingKit'] === kit) ?? (PALADIN.presets[0] as (typeof PALADIN.presets)[number]);
+  const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'paladin' });
+  build.choices['startingKit'] = kit;
   if (style) build.choices['fightingStyle'] = style;
   return build;
 }

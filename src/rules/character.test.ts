@@ -33,7 +33,7 @@ const hero = (over: Partial<CharacterBuild> = {}): PlayerCharacter => createChar
 describe('creation options and validation', () => {
   it('exposes the milestone content', () => {
     const o = getCreationOptions();
-    expect(o.classes.map((c) => c.id)).toEqual(expect.arrayContaining(['fighter', 'ranger']));
+    expect(o.classes.map((c) => c.id)).toEqual(expect.arrayContaining(['fighter', 'paladin', 'ranger']));
     expect(o.species.map((s) => s.id)).toEqual(['human', 'dwarf', 'elf', 'halfling', 'orc', 'dragonborn', 'tiefling']);
     expect(o.backgrounds.map((b) => b.id).sort()).toEqual(['acolyte', 'criminal', 'sage', 'soldier']);
     expect(o.standardArray).toEqual([15, 14, 13, 12, 10, 8]);

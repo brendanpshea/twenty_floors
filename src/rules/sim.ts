@@ -76,6 +76,8 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   const missing = c.maxHp - c.hp;
   // Heal when the next enemy round could plausibly kill us (or we are below half), and it is worth a bonus action.
   const needsHeal = missing >= 5 && (c.hp <= c.maxHp * 0.5 || c.hp <= threat * 0.85);
+  const paladin = paladinUpkeep(combat, c, needsHeal);
+  if (paladin) return paladin;
   if (needsHeal && combat.canUse('second_wind').ok) return { type: 'action', actionId: 'second_wind' };
   if (needsHeal && combat.canUse('spell_healing_word').ok) return { type: 'action', actionId: 'spell_healing_word', targetId: c.id };
   // A healing potion (a bonus action): below half health or when the next round could kill. The potion that fills the gap best is
@@ -111,6 +113,25 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   if (c.hp <= c.maxHp * 0.35 && combat.canUse('spell_cure_wounds').ok && !combat.turn.actionUsed && !c.actions.some((a) => a.id.startsWith('drink_') && combat.canUse(a.id).ok)) {
     return { type: 'action', actionId: 'spell_cure_wounds', targetId: c.id };
   }
+  return null;
+}
+
+/**
+ * Paladin: Lay on Hands when hurt (the companion too when it is close to falling), Sacred Weapon and Holy Nimbus at the start of a
+ * fight, Abjure Foes against a crowd. Null when the hero has none of it.
+ */
+function paladinUpkeep(combat: CombatApi, c: Creature, needsHeal: boolean): Command | null {
+  if (!c.resources['layOnHands']) return null;
+  const hostiles = combat.creatures().filter((o) => isAlive(o) && o.faction === 'enemy');
+  if (hostiles.length === 0) return null;
+  if (needsHeal && combat.canUse('lay_on_hands').ok) return { type: 'action', actionId: 'lay_on_hands' };
+  const ally = combat.creatures().find((o) => o !== c && isAlive(o) && o.faction === 'player' && o.hp <= o.maxHp * 0.4);
+  if (ally && combat.canUse('lay_on_hands_ally').ok && combat.validTargets('lay_on_hands_ally').includes(ally.id)) return { type: 'action', actionId: 'lay_on_hands_ally', targetId: ally.id };
+  const boss = hostiles.some((h) => h.level >= 1 || MONSTERS.find((m) => m.id === h.defId)?.role === 'boss');
+  if (combat.round <= 2 && (boss || hostiles.length >= 2) && !c.resources['_sacredWeapon'] && combat.canUse('sacred_weapon').ok) return { type: 'action', actionId: 'sacred_weapon' };
+  if (combat.round <= 2 && (boss || hostiles.length >= 3) && combat.canUse('holy_nimbus').ok) return { type: 'action', actionId: 'holy_nimbus' };
+  const crowd = hostiles.filter((h) => Math.max(Math.abs(h.pos.x - c.pos.x), Math.abs(h.pos.y - c.pos.y)) <= 12).length;
+  if (crowd >= 3 && !combat.turn.actionUsed && (c.resources['channelDivinity']?.current ?? 0) >= 2 && combat.canUse('abjure_foes').ok) return { type: 'action', actionId: 'abjure_foes' };
   return null;
 }
 

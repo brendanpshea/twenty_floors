@@ -113,6 +113,11 @@ export function buildFromPreset(
     skills: presetSkills(preset, bg.skills, opts.classId ?? 'fighter'),
     choices: { ...preset.choices },
   };
+  // Default skills: Perception and Survival where the class offers them, else the first of the class list the background does not grant.
+  const cls = getClass(build.classId);
+  if (cls && !build.skills.every((s) => cls.skillChoices.from.includes(s) && !bg.skills.includes(s))) {
+    build.skills = cls.skillChoices.from.filter((s) => !bg.skills.includes(s)).slice(0, cls.skillChoices.count);
+  }
   const sp = getSpecies(build.speciesId);
   if (sp) for (const [k, v] of Object.entries(sp.info.defaultChoices ?? {})) build.choices[k] = v;
   if (bg.feat && bg.feat.choices.length > 0) {
@@ -673,6 +678,79 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
   }
 }
 
+/**
+ * Paladin class actions, from the pools and flags the class declares: Lay on Hands (self, and an adjacent ally), the Channel
+ * Divinity options (Sacred Weapon, Abjure Foes), Holy Nimbus. Also turns the Aura of Protection flag into its bonus
+ * (Charisma modifier, at least +1). combat.ts plays the effects (`layOnHands`, `sacredWeapon:N`, `abjureFoes:N`, `holyNimbus:N`).
+ */
+function addPaladinActions(pc: PlayerCharacter, abilities: AbilityScores, resources: Record<string, ResourcePool>, actions: ActionDef[]): void {
+  const cha = Math.max(1, abilityMod(abilities.cha));
+  if (resources['_auraProtection']) resources['_auraProtection'] = { name: 'Aura of Protection', current: cha, max: 0, refresh: 'longRest' };
+  if (resources['layOnHands']) {
+    const restoring = classOf(pc.build).flagsAt(pc.level).includes('restoringTouch');
+    const extra = restoring ? ' 5 points also end Blinded, Charmed, Frightened, Paralyzed, Stunned or Poisoned.' : ' 5 points also cure Poisoned.';
+    actions.push({
+      id: 'lay_on_hands',
+      name: 'Lay on Hands',
+      description: `Bonus action: heal yourself from the pool, up to what you are missing.${extra}`,
+      icon: 'heal',
+      cost: 'bonus',
+      targeting: { kind: 'self' },
+      effects: ['layOnHands'],
+    });
+    actions.push({
+      id: 'lay_on_hands_ally',
+      name: 'Lay on Hands (ally)',
+      description: 'Bonus action: heal an adjacent ally from the pool.',
+      icon: 'heal',
+      cost: 'bonus',
+      targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
+      effects: ['layOnHands'],
+      menu: 'more',
+    });
+  }
+  if (resources['channelDivinity']) {
+    actions.push({
+      id: 'sacred_weapon',
+      name: 'Sacred Weapon',
+      description: `Channel Divinity: +${cha} to your melee attack rolls for this fight.`,
+      icon: 'surge',
+      cost: 'free',
+      targeting: { kind: 'self' },
+      uses: { resource: 'channelDivinity', amount: 1 },
+      effects: [`sacredWeapon:${cha}`],
+    });
+    if (pc.level >= 9) {
+      const caster = casterFor('cha', abilities, pc.level);
+      actions.push({
+        id: 'abjure_foes',
+        name: 'Abjure Foes',
+        description: `Channel Divinity, action: up to ${cha} foes within 60 ft make a Wisdom save (DC ${caster.dc}) or are Frightened and slowed.`,
+        icon: 'surge',
+        cost: 'action',
+        targeting: { kind: 'self' },
+        save: { ability: 'wis', dc: caster.dc, halfOnSave: false },
+        uses: { resource: 'channelDivinity', amount: 1 },
+        effects: [`abjureFoes:${cha}`, 'magic'],
+        menu: 'more',
+      });
+    }
+  }
+  if (resources['holyNimbus']) {
+    const dmg = cha + proficiencyForLevel(pc.level);
+    actions.push({
+      id: 'holy_nimbus',
+      name: 'Holy Nimbus',
+      description: `Bonus action: for this fight, enemies starting a turn within 30 ft take ${dmg} radiant damage.`,
+      icon: 'surge',
+      cost: 'bonus',
+      targeting: { kind: 'self' },
+      uses: { resource: 'holyNimbus', amount: 1 },
+      effects: [`holyNimbus:${dmg}`],
+    });
+  }
+}
+
 export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): Creature {
   const cls = classOf(pc.build);
   const sp = speciesOf(pc.build);
@@ -744,6 +822,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       effects: ['actionSurge'],
     });
   }
+  addPaladinActions(pc, abilities, resources, actions);
   actions.push(...standardActions());
   const quick = quickSlotIds(pc);
   for (const stack of pc.inventory) {
