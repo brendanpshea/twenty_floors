@@ -218,7 +218,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
       },
     ],
     visual: { model: 'bugbear_warrior', tint: 0x6ac08a, scale: 1.1 },
-    themes: ['warrens'],
+    themes: ['warrens', 'hold'],
     role: 'elite',
     description: 'A silent hunter that grabs before you shout.',
   },

@@ -409,7 +409,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         applies: { condition: 'stunned', rounds: 1 },
       },
     ],
-    visual: { model: 'ogre', tint: 0xb8a850, scale: 1.2 },
+    visual: { model: 'frog', tint: 0x9a8a30, scale: 2.9 },
     themes: ['sewers', 'fungal'],
     role: 'boss',
     description: 'A bloated heap of tentacles and teeth.',
