@@ -645,6 +645,7 @@ export class Explore {
       this.resting = false;
     }
     this.ctx.hud();
+    await this.ctx.attuneStep();
   }
 
   /**
@@ -721,6 +722,7 @@ export class Explore {
       this.resting = false;
     }
     this.ctx.hud();
+    await this.ctx.attuneStep();
   }
 
   /** Use a consumable outside combat: a healing potion heals, a timed potion starts its effect for the next fights. */

@@ -246,6 +246,7 @@ export class FloorSession {
       areaCells: (actionId, point) => (this.combat?.combat ? this.combat.combat.areaCells(actionId, point) : []),
       finish: (o) => this.finish(o),
       applyGear: (intent) => this.applyGear(intent),
+      attuneStep: () => this.attuneStep(),
       rebuildPlayer: () => {
         const prev = this.state.player;
         this.state.player = this.makePlayer(this.state.pc, prev.pos);
@@ -643,14 +644,31 @@ export class FloorSession {
   /** The pack screen's model for the live hero (and companion). */
   private liveGearModel(notice?: string): GearModel {
     const companion = this.state.companion?.state;
-    const model = gearModel(this.currentCharacter(), companion);
-    model.canDrink = true;
+    const model = gearModel(this.currentCharacter(), companion, { resting: this.restAttune });
+    model.canDrink = !this.restAttune;
+    if (this.restAttune) model.restStep = true;
     if (this.state.companion) {
       const rt = this.state.companion;
       model.companion = { name: rt.creature.name, species: rt.def.name, dispersed: rt.dispersed, ...(rt.state.collar ? { collar: rt.state.collar } : {}) };
     }
     if (notice) model.notice = notice;
     return model;
+  }
+
+  /** True while the rest screen's attunement step is open: the only time the dungeon lets the hero attune or end attunement. */
+  private restAttune = false;
+
+  /** After a rest: the pack opens on attunement. Only when the hero owns something that needs it (the bot skips it). */
+  async attuneStep(): Promise<void> {
+    if (this.deps.options.autoplay || this.disposed || this.menuOpen) return;
+    const pc = this.currentCharacter();
+    if (!pc.inventory.some((s) => s.quantity > 0 && getItem(s.itemId)?.attunement) && (pc.attuned ?? []).length === 0) return;
+    this.restAttune = true;
+    try {
+      await this.openInventory();
+    } finally {
+      this.restAttune = false;
+    }
   }
 
   private async openInventory(): Promise<void> {
@@ -701,7 +719,7 @@ export class FloorSession {
     const rt = state.companion;
     const live = this.currentCharacter();
     if (rt && !rt.dispersed) rt.state = syncCompanion(rt.state, rt.creature);
-    const result = applyGearIntent(live, rt?.state, intent);
+    const result = applyGearIntent(live, rt?.state, intent, { resting: this.restAttune });
     if (result.refused) return result;
     state.pc = result.pc;
     this.ctx.rebuildPlayer();
@@ -717,7 +735,7 @@ export class FloorSession {
   /** Save a gear change: replay it on the floor's entry state (what a reload restores) and write the save. */
   private persistGear(intent: PackIntent): void {
     try {
-      const replay = applyGearIntent(this.entryCharacter, this.run.companion, intent);
+      const replay = applyGearIntent(this.entryCharacter, this.run.companion, intent, { resting: this.restAttune });
       if (!replay.refused) {
         this.entryCharacter = replay.pc;
         if (replay.companion) this.run.companion = replay.companion;

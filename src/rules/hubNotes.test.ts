@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ItemDef, PlayerCharacter } from '../core/types';
 import { addTimedEffect } from './passives';
-import { attuneItem, createCharacter, equipItem, longRest, syncFromCreature, toCreature, useConsumable } from './character';
+import { attuneItem as attuneItemRaw, createCharacter, equipItem as equipItemRaw, longRest, syncFromCreature, toCreature, useConsumable } from './character';
 import { createCombat } from './combat';
 import { hubAttunement, hubItemNotes, hubQuickSlots, timedView } from './hubNotes';
 import { instantiateMonster } from './monster';
@@ -9,6 +9,10 @@ import { resetItemCatalog, setItemCatalog } from './items';
 import { Rng } from '../core/rng';
 import { FIXTURE_ITEMS, makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 const ITEMS: ItemDef[] = [
   { id: 'cloak_x', name: 'Cloak X', kind: 'wondrous', description: '', cost: 100, slot: 'cloak', attunement: true, passives: [{ type: 'acBonus', amount: 1 }, { type: 'resistance', damageType: 'fire' }] },

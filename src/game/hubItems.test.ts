@@ -8,6 +8,8 @@ import { quickCharacter } from './quickBuild';
 import { parseSave, runFromSave, writeSave } from './save';
 import { makeHarness } from './testing/fakes';
 
+// Attunement happens at rests: these tests dress the hero as if at one.
+
 /** A hero carrying a wondrous item that needs attunement and a worn slot. */
 function heroWithWonder() {
   const pc = quickCharacter(10);
@@ -45,11 +47,12 @@ describe('the hub and magic items', () => {
     expect(m.itemNotes?.[id]?.inert).toBe(false);
     m = hub.handle({ type: 'unattune', itemId: id });
     expect(m.attunement?.used).toBe(0);
-    hub.handle({ type: 'attune', itemId: id });
+    m = hub.handle({ type: 'attune', itemId: id });
+    expect(m.attunement?.used).toBe(1);
     m = hub.handle({ type: 'unequip', itemId: id });
     expect(hub.pc.worn?.neck).toBeUndefined();
-    // Taking it off also ends the attunement.
-    expect(m.attunement?.used).toBe(0);
+    // Taking it off keeps the attunement (it still counts toward the limit).
+    expect(m.attunement?.used).toBe(1);
   });
 
   it('a rejected item action is reported and changes nothing', () => {

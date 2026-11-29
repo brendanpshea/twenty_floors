@@ -3,12 +3,16 @@ import { Rng } from '../core/rng';
 import type { ActionDef, Command, Creature, ItemDef, PlayerCharacter } from '../core/types';
 import { MAGIC_ITEMS } from '../data/magicItems';
 import { addTimedEffect, timedEffects } from './passives';
-import { createCharacter, equipItem, itemChargeKey, itemSpellActionId, longRest, syncFromCreature, toCreature, computeAc, attuneItem } from './character';
+import { createCharacter, equipItem as equipItemRaw, itemChargeKey, itemSpellActionId, longRest, syncFromCreature, toCreature, computeAc, attuneItem as attuneItemRaw } from './character';
 import { createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { getSpell } from './spells';
 import { makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 const casters = MAGIC_ITEMS.filter((i) => i.passives?.some((p) => p.type === 'castSpell'));
 

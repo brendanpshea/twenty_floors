@@ -1842,7 +1842,14 @@ export function canAttune(pc: PlayerCharacter, itemId: string): { ok: boolean; r
   return { ok: true };
 }
 
-export function attuneItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
+/** House rule: attunement changes only while resting (a short or long rest, or the hub). */
+export interface RestOpts {
+  resting?: boolean;
+}
+export const ATTUNE_REST_HINT = 'Attune during a rest.';
+
+export function attuneItem(pc: PlayerCharacter, itemId: string, opts: RestOpts = {}): PlayerCharacter {
+  if (!opts.resting) throw new Error(ATTUNE_REST_HINT);
   const can = canAttune(pc, itemId);
   if (!can.ok) throw new Error(can.reason);
   const next = clone(pc);
@@ -1850,14 +1857,15 @@ export function attuneItem(pc: PlayerCharacter, itemId: string): PlayerCharacter
   return next;
 }
 
-export function unattuneItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
+export function unattuneItem(pc: PlayerCharacter, itemId: string, opts: RestOpts = {}): PlayerCharacter {
+  if (!opts.resting) throw new Error(ATTUNE_REST_HINT);
   if (!attunedIds(pc).includes(itemId)) throw new Error('You are not attuned to that item');
   const next = clone(pc);
   next.attuned = attunedIds(pc).filter((id) => id !== itemId);
   return next;
 }
 
-/** Take a worn item off (it stays in the pack; its attunement ends). */
+/** Take a worn item off (it stays in the pack and stays attuned: it still counts toward the limit). */
 export function removeWorn(pc: PlayerCharacter, itemId: string): PlayerCharacter {
   const next = clone(pc);
   const worn = { ...(next.worn ?? {}) };
@@ -1870,11 +1878,10 @@ export function removeWorn(pc: PlayerCharacter, itemId: string): PlayerCharacter
   }
   if (!found) throw new Error('That item is not worn');
   next.worn = worn;
-  next.attuned = attunedIds(pc).filter((id) => id !== itemId);
   return next;
 }
 
-export function canEquip(pc: PlayerCharacter, itemId: string): { ok: boolean; reason?: string; unequips?: string } {
+export function canEquip(pc: PlayerCharacter, itemId: string, opts: RestOpts = {}): { ok: boolean; reason?: string; unequips?: string } {
   const item = getItem(itemId);
   if (!item) return { ok: false, reason: 'Unknown item' };
   if (!pc.inventory.some((s) => s.itemId === itemId && s.quantity > 0)) return { ok: false, reason: `You do not own ${item.name}` };
@@ -1887,7 +1894,8 @@ export function canEquip(pc: PlayerCharacter, itemId: string): { ok: boolean; re
     const there = pc.worn?.[key];
     if (there && there !== itemId) out.unequips = there;
     if (item.attunement && !attunedIds(pc).includes(itemId)) {
-      out.reason = attunedIds(pc).length < ATTUNEMENT_LIMIT ? `${item.name} will attune to you.` : `You are attuned to ${ATTUNEMENT_LIMIT} items already: ${item.name} will not work until you end one attunement.`;
+      if (!opts.resting) out.reason = 'Attune it at your next rest.';
+      else out.reason = attunedIds(pc).length < ATTUNEMENT_LIMIT ? `${item.name} will attune to you.` : `You are attuned to ${ATTUNEMENT_LIMIT} items already: ${item.name} will not work until you end one attunement.`;
     }
     return out;
   }
@@ -1899,7 +1907,8 @@ export function canEquip(pc: PlayerCharacter, itemId: string): { ok: boolean; re
   return out;
 }
 
-export function equipItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
+/** Put an item on. A worn item that needs attunement is attuned too only while resting (`opts.resting`). */
+export function equipItem(pc: PlayerCharacter, itemId: string, opts: RestOpts = {}): PlayerCharacter {
   const item = requireItem(itemId);
   if (!pc.inventory.some((s) => s.itemId === itemId && s.quantity > 0)) throw new Error(`You do not own ${item.name}`);
   if (item.kind === 'consumable') throw new Error(`${item.name} cannot be equipped`);
@@ -1913,9 +1922,8 @@ export function equipItem(pc: PlayerCharacter, itemId: string): PlayerCharacter 
     if (replaced === itemId) return next;
     worn[key] = itemId;
     next.worn = worn;
-    // The replaced item is no longer worn, so its attunement ends; a new item that needs attunement attunes when a slot is free.
-    if (replaced) next.attuned = attunedIds(next).filter((id) => id !== replaced);
-    if (item.attunement && canAttune(next, itemId).ok) next.attuned = [...attunedIds(next), itemId];
+    // The replaced item stays attuned (only a rest ends that); a new item that needs attunement attunes when resting with a slot free.
+    if (opts.resting && item.attunement && canAttune(next, itemId).ok) next.attuned = [...attunedIds(next), itemId];
     return next;
   }
   const plan = planEquip(next, item);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ActionDef, Creature, GameEvent, MonsterDef, PlayerCharacter } from '../core/types';
-import { attuneItem, canEquip, computeAc, equipItem, syncFromCreature, toCreature, useConsumable } from './character';
+import { attuneItem as attuneItemRaw, canEquip, computeAc, equipItem as equipItemRaw, syncFromCreature, toCreature, useConsumable } from './character';
 import { MONSTERS } from '../data/monsters';
 import { timedEffects } from './passives';
 import { createCombat } from './combat';
@@ -10,6 +10,10 @@ import { requireItem } from './items';
 import { ScriptedRng, mon } from './testing/fixtures';
 import { presetHero, withItems } from './testing/heroes';
 import { createOpenRoomNav } from './testing/openRoomNav';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 /** A hero holding the shield, attuned to it. */
 function bearer(shieldId: string, preset: 'defender' | 'great_weapon' = 'defender'): PlayerCharacter {

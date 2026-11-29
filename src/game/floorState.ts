@@ -135,6 +135,8 @@ export interface SessionCtx {
    * hit points and resources, and the change is saved. Returns what happened (a refusal comes back as `refused`).
    */
   applyGear(intent: PackIntent): GearResult;
+  /** The rest screen's attunement step: choose what to be attuned to (up to 3). Skipped when the hero has nothing to attune. */
+  attuneStep(): Promise<void>;
 }
 
 /** How much bigger an enlarged creature is drawn (the Enlarge spell: one size category up). */

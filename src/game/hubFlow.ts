@@ -167,7 +167,7 @@ export class HubFlow {
         case 'equipCollar':
         case 'removeCollar':
         case 'read': {
-          const done = applyGearIntent(this.pc, this.companion, intent);
+          const done = applyGearIntent(this.pc, this.companion, intent, { resting: true });
           if (done.refused) {
             this.audio.play('uiError');
             this.notify(done.notice ?? 'Cannot do that');
@@ -266,7 +266,7 @@ export class HubFlow {
       try {
         const owned = buyItem(this.pc, pick.item.id);
         if (!canEquip(owned, pick.item.id).ok) break;
-        this.pc = equipItem(owned, pick.item.id);
+        this.pc = equipItem(owned, pick.item.id, { resting: true });
         bought.push(pick.item.id);
       } catch {
         break;
@@ -282,8 +282,8 @@ export class HubFlow {
       if (!pick) break;
       try {
         let owned = buyItem(this.pc, pick.e.item.id);
-        if (canEquip(owned, pick.e.item.id).ok) owned = equipItem(owned, pick.e.item.id);
-        if (pick.e.item.attunement && canAttune(owned, pick.e.item.id).ok) owned = attuneItem(owned, pick.e.item.id);
+        if (canEquip(owned, pick.e.item.id).ok) owned = equipItem(owned, pick.e.item.id, { resting: true });
+        if (pick.e.item.attunement && canAttune(owned, pick.e.item.id).ok) owned = attuneItem(owned, pick.e.item.id, { resting: true });
         this.pc = owned;
         bought.push(pick.e.item.id);
       } catch {

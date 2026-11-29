@@ -759,3 +759,7 @@ under Git Bash.
 - **Two-Weapon Fighting buffs (HOUSE RULE, 29 Nov 2026)**: the style also gives +1 AC while a melee weapon is held in each
   hand (stacks with the Twin Blades feat) and makes the off-hand weapon's damage die one size larger (d4>d6>d8>d10). Floor
   fit after (12 runs, floors 5/8/11/14/17/20): Fighter d 33/50/75/50/50/83%, Ranger b 42/67/42/58/58/50%.
+
+## Attunement only at rests (house rule)
+
+Attuning and ending attunement happen only during a short or long rest (the rest screen opens the pack as "Rest: Attunement") or in the hub. `attuneItem`/`unattuneItem`/`equipItem`/`canEquip` take `{ resting: true }`; without it attune throws "Attune during a rest." and equip does not auto-attune ("Attune it at your next rest."). Taking an item off keeps it attuned. The dungeon pack disables the buttons outside a rest (`GearModel.attuneNow`); the bot skips the step; the balance harness passes `resting: true`.
