@@ -52,7 +52,7 @@ const KITS: StartingKit[] = [
       { itemId: 'shortsword', quantity: 1 },
       { itemId: 'longbow', quantity: 1 },
     ],
-    equipped: { armor: 'studded_leather', mainHand: 'scimitar', offHand: 'shortsword' },
+    equipped: { armor: 'studded_leather', mainHand: 'shortsword', offHand: 'scimitar' },
     masteredKinds: ['scimitar', 'shortsword'],
   },
 ];

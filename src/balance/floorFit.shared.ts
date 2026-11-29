@@ -5,6 +5,11 @@ import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TU
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 
+/** Kit a (and the hammer variant h) keeps the Defense style; every other kit takes its own natural style (b great weapon, c archery, d two-weapon fighting). */
+function ownStyle(kit: string): string | undefined {
+  return kit === 'a' || kit === 'h' ? 'defense' : undefined;
+}
+
 /** A hero at the floor's level in the design gear schedule, rested, with a Blink Dog of the right level from floor 4. */
 export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): { pc: PlayerCharacter; companion?: CompanionState } {
   // Kit 'h' (experiment): the Defender with a warhammer (Push mastery, 1d8 versatile like the longsword) and its mastery.
@@ -12,13 +17,16 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   const fitClass = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_CLASS'];
   const fitKit = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_KIT'];
   let pc = createCharacter(
-    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a') : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a') : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a') : fitKit ? heroBuild(fitKit, 'human', fitKit === 'c' ? undefined : 'defense') : heroBuild(kit === 'h' ? 'a' : kit, 'human', kit === 'c' ? undefined : 'defense'),
+    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a') : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a') : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a') : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), 'human', ownStyle(fitKit ?? kit)),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
   pc = applyRally(pc);
   // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
+  // FIT_MARK=off|smart|always (experiment): the Ranger's Hunter's Mark policy (it costs the bonus action, so a two-blade Ranger gives up its off-hand attack for it).
+  const fitMark = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_MARK'];
+  if (fitMark === 'off' || fitMark === 'smart' || fitMark === 'always') pc = { ...pc, riderPolicy: { ...(pc.riderPolicy ?? {}), mark: fitMark } };
   pc = scheduleGear(pc);
   // Stat tomes at the expected pace of real runs (src/rules/tomes.ts expectedTomesAt: 1 from floor 10, 2 from 15, 3 on 20), each of the ability the hero needs most.
   // FIT_NO_TOMES=1 measures without them.

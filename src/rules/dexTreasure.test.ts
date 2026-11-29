@@ -95,7 +95,7 @@ describe('Gloves of Dexterity (the Cat, the Lynx, the Panther)', () => {
   it('a finesse weapon takes the higher of the two modifiers', () => {
     const d = createCharacter(heroBuild('d', 'human'));
     const c = toCreature(dress(d, 'gloves_of_dexterity_23'), { x: 0, y: 0 });
-    expect(attackOf(c, 'atk_scimitar')).toBe(abilityMod(23) + c.proficiencyBonus + 0);
+    expect(attackOf(c, 'atk_shortsword')).toBe(abilityMod(23) + c.proficiencyBonus + 0);
   });
 });
 
@@ -490,15 +490,15 @@ describe('the gear schedule follows the build', () => {
     expect(requireItem('shield_plus2').attunement).toBeFalsy();
     for (const level of [5, 8, 13, 16]) expect(at(level).attuned.length).toBeLessThanOrEqual(3);
     // Two-weapon builds carry no shield.
-    expect(gear(kit('d', 8)).equipped.offHand).toBe('shortsword_plus1');
+    expect(gear(kit('d', 8)).equipped.offHand).toBe('scimitar_plus1');
   });
 
   it('a two-weapon hero gets the Scimitar of Speed in the off hand at 16 and the +N weapons before', () => {
-    expect(scheduledGearFor(kit('d', 15)).offHand).toBe('shortsword_plus3');
+    expect(scheduledGearFor(kit('d', 15)).offHand).toBe('scimitar_plus3');
     expect(scheduledGearFor(kit('d', 16)).offHand).toBe('scimitar_of_speed');
     const g = gear(kit('d', 16));
     expect(g.equipped.offHand).toBe('scimitar_of_speed');
-    expect(g.equipped.mainHand).toBe('scimitar_plus3');
+    expect(g.equipped.mainHand).toBe('shortsword_plus3');
     expect(g.attuned).toContain('scimitar_of_speed');
     expect(g.attuned.length).toBeLessThanOrEqual(3);
     expect(scheduledWorn(16, { dex: true, style: 'twoWeapon' })).toEqual(['cloak_of_protection', 'gloves_of_dexterity_23', 'scimitar_of_speed']);
