@@ -85,6 +85,25 @@ export function shoveTripAction(): ActionDef {
 
 export const isShove = (a: ActionDef): boolean => a.effects?.includes('shove') === true;
 
+/** Id of the companion's Rouse action. */
+export const ROUSE_ID = 'rouse';
+
+/**
+ * HOUSE RULE (Downed, not dead): a companion's action beside the downed hero. It feeds the hero a healing potion from its pack
+ * (the SRD lets a creature give one to another as an action); with no potion, the hero stands at 1 HP, once per fight.
+ */
+export function rouseAction(): ActionDef {
+  return {
+    id: ROUSE_ID,
+    name: 'Rouse',
+    description: 'Action: wake a downed friend next to you. Feeds them a healing potion if they carry one; otherwise they stand at 1 HP (once a fight).',
+    icon: 'heal',
+    cost: 'action',
+    targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
+    effects: ['rouse'],
+  };
+}
+
 export function standardActions(): ActionDef[] {
   return [dashAction(), disengageAction(), dodgeAction()];
 }

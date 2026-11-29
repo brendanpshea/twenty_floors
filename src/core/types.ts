@@ -581,6 +581,19 @@ export interface Creature {
   riders?: RiderState[];
   visual: VisualSpec;
   dead: boolean;
+  /**
+   * HOUSE RULE (Downed, not dead): the hero at 0 HP with a companion still in the fight is Unconscious, not dead, and rolls
+   * SRD death saving throws. Present only while down; a downed creature counts as alive (see `isAlive`).
+   */
+  downed?: DeathSaves;
+}
+
+/** SRD death saving throws of a downed creature: three successes make it stable, three failures kill it. */
+export interface DeathSaves {
+  successes: number;
+  failures: number;
+  /** Three successes: no more rolls; still unconscious at 0 HP. */
+  stable: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1722,6 +1735,8 @@ export interface HudModel {
     prepared?: { name: string; hint: string }[];
     /** Vanish: every enemy has lost track of the hero (the "Hidden" chip). */
     hidden?: boolean;
+    /** HOUSE RULE (Downed, not dead): the hero is down at 0 HP, with its death save counts ("Down" chip with pips; "Stable" when stable). */
+    down?: { successes: number; failures: number; stable: boolean };
     /** Passing effects from potions and the like: "Flying, 1 fight left". */
     timed?: { name: string; fightsLeft: number; detail?: string }[];
     /** How hurt the hero is (src/core/hpBand.ts); derived from hp/maxHp when absent. */

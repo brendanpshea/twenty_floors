@@ -401,6 +401,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Death Ward: the first time the creature would drop to 0 HP it drops to 1 instead. */
   /** Legendary creatures that have taken their legendary action since their own last turn. */
   const legendaryUsed = new Set<string>();
+  /** HOUSE RULE (Downed, not dead): the one rouse without a potion a fight allows (see `rouse`). */
+  let houseRouseUsed = false;
   const deathWard = new Set<string>(all.filter((c) => (c.resources['_deathWard']?.current ?? 0) > 0).map((c) => c.id));
   /** Polymorph: creature id -> the function that gives it back its own form. */
   const trueForm = new Map<string, () => void>();
@@ -984,8 +986,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         (trueForm.get(target.id) as () => void)();
       }
     }
+    const hpBefore = target.hp;
     target.hp = Math.max(0, target.hp - rest);
     let survived = false;
+    // A downed creature that takes no damage at all (resisted away, absorbed) is untouched.
+    if (target.downed && rest === 0) survived = true;
     if (target.hp === 0 && amount > 0 && target.traits.includes('undeadFortitude') && !crit && type !== 'radiant') {
       log(`${target.name}'s Undead Fortitude triggers.`);
       if (rollSave(target, 'con', 5 + amount)) {
@@ -1020,9 +1025,26 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       target.hp = 1;
       lastStand = true;
     }
+    // HOUSE RULE "Downed, not dead": the "drop to 1 instead" effects above come first. Otherwise the hero at 0 HP with a companion
+    // still in the fight falls Unconscious and rolls death saves (SRD); damage taken while down is a failed save (two for a critical
+    // hit, which includes any melee hit from within 5 ft), and damage of its maximum HP or more kills outright (SRD Instant Death).
+    let fellDown = false;
+    let saveFailures = 0;
+    if (target.hp === 0 && !survived && target.faction === 'player' && target.id === 'player' && rest - hpBefore < target.maxHp) {
+      if (target.downed) {
+        saveFailures = crit ? 2 : 1;
+        survived = true;
+      } else if (companionStands()) {
+        fellDown = true;
+        survived = true;
+      }
+    }
+    // Lifted above 0 by a "drop to 1" effect while down: back on its feet.
+    const upAgain = target.downed !== undefined && target.hp > 0;
     const e: GameEvent = { type: 'damage', targetId: target.id, amount, damageType: type, modifier, crit, hpAfter: target.hp };
     if (sourceId !== undefined) e.sourceId = sourceId;
     emit(e);
+    if (upAgain) getUp(target);
     if (lastStand) {
       feature(target, 'lastStand', 'Last Stand');
       log(`Last Stand! ${target.name} survives at 1 HP.`);
@@ -1033,17 +1055,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (seen) seen.add(type);
       else takenSinceTurn.set(target.id, new Set([type]));
     }
+    if (fellDown) {
+      goDown(target);
+      return;
+    }
+    if (saveFailures > 0) {
+      deathSaveFailures(target, saveFailures, 'hit');
+      return;
+    }
     if (target.hp === 0 && !survived) {
-      target.dead = true;
-      emit({ type: 'death', creatureId: target.id });
-      // A marked creature fell: the reticle goes, and the mark can move to a new creature on the hero's next attack.
-      for (const [hunter, m] of marks) {
-        if (m.targetId !== target.id || m.dead) continue;
-        m.dead = true;
-        emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
-      }
-      if (target.faction === 'ally') log(`${target.name} is dispersed.`);
-      endConcentration(target, 'dead');
+      fell(target);
       return;
     }
     if (amount > 0) {
@@ -1059,6 +1080,130 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
   }
 
+  /** A creature falls for good: dead (the hero) or dispersed (the companion). */
+  function fell(target: Creature): void {
+    target.dead = true;
+    target.hp = 0;
+    delete target.downed;
+    emit({ type: 'death', creatureId: target.id });
+    // A marked creature fell: the reticle goes, and the mark can move to a new creature on the hero's next attack.
+    for (const [hunter, m] of marks) {
+      if (m.targetId !== target.id || m.dead) continue;
+      m.dead = true;
+      emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
+    }
+    if (target.faction === 'ally') log(`${target.name} is dispersed.`);
+    endConcentration(target, 'dead');
+  }
+
+  /** A companion is still in the fight: alive and not turned to stone (the condition for the hero to fall Downed instead of dead). */
+  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && isAlive(o) && !hasCondition(o, 'petrified'));
+
+  /** HOUSE RULE (Downed, not dead): the hero falls Unconscious (incapacitated, prone: SRD Unconscious) at 0 HP. */
+  function goDown(t: Creature): void {
+    t.downed = { successes: 0, failures: 0, stable: false };
+    t.conditions = t.conditions.filter((x) => x.condition !== 'unconscious' && x.condition !== 'prone');
+    // (No conditionAdded events: the "Down" feature event and "falls!" line tell it.)
+    t.conditions.push(makeCondition('unconscious', null), makeCondition('prone', null));
+    endConcentration(t, 'unconscious');
+    feature(t, 'downed', 'Down');
+    log(`${t.name} falls!`);
+  }
+
+  /** The downed creature is conscious again (it stays Prone until its next turn). Counters reset. */
+  function getUp(t: Creature): void {
+    if (!t.downed) return;
+    delete t.downed;
+    t.conditions = t.conditions.filter((x) => !(x.condition === 'unconscious' && x.sourceId === undefined));
+    feature(t, 'getUp', 'Back on your feet');
+    log(t.id === 'player' ? 'You are back on your feet.' : `${t.name} is back on their feet.`);
+  }
+
+  /** Failed death saves (a failed roll, or damage while down). The third kills. */
+  function deathSaveFailures(t: Creature, n: number, why: 'roll' | 'hit'): void {
+    const ds = t.downed;
+    if (!ds) return;
+    ds.failures = Math.min(3, ds.failures + n);
+    ds.stable = false;
+    if (why === 'hit') {
+      feature(t, 'deathSaveFail', n === 1 ? 'Failed save' : 'Two failed saves', { amount: ds.failures });
+      log(`${t.name} takes a hit while down: ${n === 1 ? 'a failed save' : 'two failed saves'}.`);
+    }
+    if (ds.failures >= 3) {
+      log(`${t.name} dies.`);
+      fell(t);
+    }
+  }
+
+  /** SRD death saving throw at the start of the downed creature's turn: d20, no modifiers. Returns true when it got up (a natural 20). */
+  function deathSave(t: Creature): boolean {
+    const ds = t.downed;
+    if (!ds || ds.stable) return false;
+    const d20 = rng.die(20);
+    if (d20 === 20) {
+      log('Death save: 20! Up at 1 HP.');
+      feature(t, 'deathSavePass', 'Save: 20', { amount: d20 });
+      t.hp = 1;
+      emit({ type: 'heal', targetId: t.id, amount: 1, hpAfter: 1 });
+      getUp(t);
+      return true;
+    }
+    if (d20 === 1) {
+      log('Death save: 1, two failures.');
+      feature(t, 'deathSaveFail', 'Save: 1', { amount: d20 });
+      deathSaveFailures(t, 2, 'roll');
+    } else if (d20 >= 10) {
+      ds.successes += 1;
+      log(`Death save: ${d20}, success.`);
+      feature(t, 'deathSavePass', `Save: ${d20}`, { amount: d20 });
+      if (ds.successes >= 3) {
+        ds.stable = true;
+        feature(t, 'stable', 'Stable');
+        log(`${t.name} is stable.`);
+      }
+    } else {
+      log(`Death save: ${d20}, failure.`);
+      feature(t, 'deathSaveFail', `Save: ${d20}`, { amount: d20 });
+      deathSaveFailures(t, 1, 'roll');
+    }
+    return false;
+  }
+
+  /** The best healing potion the creature carries in its quick slots (what an ally can feed it): its drink action and pool. */
+  function potionOf(t: Creature): { action: ActionDef; pool: ResourcePool } | undefined {
+    let best: { action: ActionDef; pool: ResourcePool } | undefined;
+    for (const a of t.actions) {
+      if (!a.id.startsWith('drink_') || !a.heal || !a.uses) continue;
+      const pool = t.resources[a.uses.resource];
+      if (!pool || pool.current < a.uses.amount) continue;
+      if (!best || averageDice(a.heal) > averageDice(best.action.heal as string)) best = { action: a, pool };
+    }
+    return best;
+  }
+
+  /**
+   * HOUSE RULE (Downed, not dead): Rouse, the companion's action next to a downed hero. It feeds the hero its best healing potion
+   * (SRD: a creature can administer a potion to another as an action; the hero heals by the potion's dice and the potion is spent),
+   * else the hero gets up at 1 HP, but only once per fight without a potion.
+   */
+  function rouse(c: Creature, t: Creature): void {
+    if (!t.downed) return;
+    const potion = potionOf(t);
+    if (potion && !noHealing.has(t.id)) {
+      potion.pool.current -= potion.action.uses?.amount ?? 1;
+      feature(c, 'rouseFeed', 'Feeds a potion', { targetId: t.id });
+      log(`${c.name} feeds ${t.id === 'player' ? 'you' : t.name} a potion.`);
+      heal(t, potion.action.heal as string);
+      return;
+    }
+    houseRouseUsed = true;
+    t.hp = Math.max(t.hp, 1);
+    emit({ type: 'heal', targetId: t.id, amount: 1, hpAfter: t.hp });
+    feature(c, 'rouse', 'Rouses', { targetId: t.id });
+    log(`${c.name} rouses ${t.id === 'player' ? 'you' : t.name}.`);
+    getUp(t);
+  }
+
   function heal(target: Creature, dice: string): void {
     if (!isAlive(target)) return;
     if (noHealing.has(target.id)) {
@@ -1068,6 +1213,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const amount = Math.min(rollDice(rng, dice).total, target.maxHp - target.hp);
     target.hp += amount;
     emit({ type: 'heal', targetId: target.id, amount, hpAfter: target.hp });
+    // Any healing wakes a downed creature at that many HP (SRD) and clears its death saves.
+    if (target.downed && target.hp > 0) getUp(target);
   }
 
   /** Lay on Hands: heal the target from the pool (what it is missing, up to the pool); 5 more points end Poisoned, or with Restoring Touch a worse condition. */
@@ -1588,7 +1735,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // HOUSE RULE: Aid lasts the fight (it is 8 hours in the SRD, but no state outlives a combat here). Up to three allies in 30 ft.
       const bonus = 5 + parseInt(fxVal(a, 'aidBonus') ?? '0', 10);
       const group = all
-        .filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= 6)
+        .filter((o) => isAlive(o) && !o.downed && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= 6)
         .sort((x, y) => (x.id === tgt.id ? -1 : 0) - (y.id === tgt.id ? -1 : 0) || x.hp / x.maxHp - y.hp / y.maxHp)
         .slice(0, 3);
       for (const o of group) {
@@ -2488,6 +2635,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (isShove(def) && !canShoveSize(att.size, o.size)) return false;
         // Vanish: an enemy that lost track of the hero cannot target it.
         if (o.id === 'player' && att.faction === 'enemy' && lost.has(att.id)) return false;
+        // Rouse reaches only a downed friend.
+        if (def.effects?.includes('rouse') && !o.downed) return false;
+        // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
+        if (o.downed && !t.friendly && att.faction === 'enemy' && companionStands()) return false;
         return sideOk && inReach(att, def, o);
       })
       .map((o) => o.id);
@@ -2554,6 +2705,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
+    if (a.effects?.includes('rouse')) {
+      const downed = all.filter((o) => o.downed && isAlive(o) && isFriendlySide(o) === isFriendlySide(c));
+      if (downed.length === 0) return { ok: false, reason: 'No one is down' };
+      if (houseRouseUsed && !downed.some((o) => potionOf(o))) return { ok: false, reason: 'Nothing left to rouse with' };
+    }
     if (c.resources['_sacredWeapon'] && a.effects?.some((e) => e.startsWith('sacredWeapon:'))) return { ok: false, reason: 'Already blazing' };
     if (a.effects?.some((e) => e.startsWith('holyNimbus:')) && nimbus.has(c.id)) return { ok: false, reason: 'Already glowing' };
     if (a.slot && !precasting && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
@@ -2680,13 +2836,27 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // HOUSE RULE: a petrified creature stays petrified until the fight ends (there is no Greater Restoration in the game), so
     // it counts as out of the fight, on either side: a fight where the hero is dead or petrified is lost, and one where every
     // enemy is dead or petrified is won.
-    const friendly = all.some((c) => isAlive(c) && c.faction === 'player' && !hasCondition(c, 'petrified'));
     const enemy = all.some((c) => isAlive(c) && !isFriendlySide(c) && !hasCondition(c, 'petrified'));
+    // HOUSE RULE (Downed, not dead): a downed hero keeps the fight going while a companion stands; once nobody is left to help
+    // it (and the enemy still stands) the downed hero dies at once. A fight won with the hero down leaves it up at 1 HP.
+    const downedHero = all.find((c) => c.faction === 'player' && c.downed !== undefined && isAlive(c));
+    if (downedHero && enemy && !companionStands()) {
+      log(`${downedHero.name} is alone. Nobody is left to help.`);
+      fell(downedHero);
+    }
+    const friendly = all.some((c) => isAlive(c) && c.faction === 'player' && !hasCondition(c, 'petrified') && (c.downed === undefined || companionStands()));
     if (enemy && friendly) return false;
     over = true;
     winner = enemy ? 'enemy' : 'player';
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
     if (winner === 'player') {
+      // The hero left down when the last enemy fell gets up at 1 HP.
+      for (const c of all) {
+        if (c.downed === undefined || c.dead) continue;
+        c.hp = Math.max(c.hp, 1);
+        emit({ type: 'heal', targetId: c.id, amount: 1, hpAfter: c.hp });
+        getUp(c);
+      }
       // After a won fight the player's side is restored; petrified enemies count as defeated (they are dead to the game).
       for (const c of all) {
         if (!isAlive(c)) continue;
@@ -2807,7 +2977,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     // Champion: Survivor's Heroic Rally. Bloodied (half hit points or fewer) and still standing: regain 5 + CON.
-    if (hasFlag(c, 'heroicRally') && isAlive(c) && c.hp <= c.maxHp / 2) {
+    if (hasFlag(c, 'heroicRally') && isAlive(c) && !c.downed && c.hp <= c.maxHp / 2) {
       const before = c.hp;
       heal(c, String(Math.max(1, 5 + abilityMod(c.abilities.con))));
       if (c.hp > before) {
@@ -2839,6 +3009,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     for (const [id, sl] of [...slowed]) if (sl.by === c.id) slowed.delete(id);
     for (const [id, sl] of [...sapped]) if (sl.by === c.id) sapped.delete(id);
+    // HOUSE RULE (Downed, not dead): a downed hero rolls its death save instead of taking its turn (a natural 20 gets it up, to act).
+    let rose = false;
+    if (c.downed && isAlive(c)) {
+      rose = deathSave(c);
+      if (!rose) {
+        turn.movementLeft = 0;
+        return false;
+      }
+    }
     turn.movementLeft = speedOf(c);
     if (commanded.delete(c.id)) {
       // Command (Grovel): the creature falls prone and its turn ends.
@@ -2852,7 +3031,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     // HOUSE RULE: a prone creature stands automatically at the cost of half its speed.
     const prone = c.conditions.find((x) => x.condition === 'prone');
-    if (prone && !isIncapacitated(c)) {
+    // (A hero that has just woken on a natural 20 is still prone this turn.)
+    if (prone && !isIncapacitated(c) && !rose) {
       removeCondition(c, prone);
       // HOUSE RULE: standing up from Prone on ice costs all the remaining movement.
       turn.movementLeft = nav.hazardAt(c.pos) === 'ice' ? 0 : Math.max(0, turn.movementLeft - Math.floor(c.speed / 2));
@@ -3213,7 +3393,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           }
         }
       }
-      if (stopped || !isAlive(c)) break;
+      if (stopped || !isAlive(c) || c.downed) break;
       // Long Reach (feat): a creature that ENTERS the reach of a hero with the feat (and a reach weapon in hand) draws a Reaction attack.
       const entering: { h: Creature; oa: ActionDef }[] = [];
       for (const h of all) {
@@ -3236,7 +3416,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         emit({ type: 'actionUsed', creatureId: h.id, actionId: oa.id, name: label, targetId: c.id });
         resolveOn(h, oa, c, true, label);
       }
-      if (!isAlive(c)) break;
+      if (!isAlive(c) || c.downed) break;
       if (emanations.size > 0) {
         flush();
         emanationsOnStep(c, from, next);
@@ -3397,6 +3577,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${c.name} fades from sight.`);
     }
     if (fx.includes('layOnHands')) return layOnHands(c, a, targetId);
+    if (fx.includes('rouse')) {
+      const t = byId.get(targetId as string);
+      if (t) rouse(c, t);
+      return;
+    }
     const sacred = fxVal(a, 'sacredWeapon');
     if (sacred !== undefined) {
       c.resources['_sacredWeapon'] = { name: 'Sacred Weapon', current: parseInt(sacred, 10), max: 0, refresh: 'longRest' };
@@ -3784,7 +3969,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (command.type === 'move') {
         doMove(c, command.path);
       } else doAction(c, findAction(c, command.actionId) as ActionDef, command.targetId, command.point);
-      if (!checkOver() && !isAlive(c)) advance();
+      if (!checkOver() && (!isAlive(c) || (c.downed && c.id === turn.creatureId))) advance();
       return events;
     },
   };

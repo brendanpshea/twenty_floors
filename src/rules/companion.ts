@@ -17,7 +17,7 @@ import type {
 import { CELL_FEET, COMPANION_NAME_MAX } from '../core/types';
 import { COMPANIONS } from '../data/companions';
 import { parseCollarId } from '../data/magicItems';
-import { aggressiveAction, standardActions } from './actions';
+import { aggressiveAction, rouseAction, standardActions } from './actions';
 import { casterFor, getSpell, spellPoolKey, spellToAction, type Caster } from './spells';
 import { classFor, getClass, recallAt } from './classes';
 import { lowestSlot, spendSlot } from './slots';
@@ -330,7 +330,7 @@ export function createCompanion(def: CompanionDef, heroLevel: number, state?: Co
     if (spell.level >= 1) a.description = a.description.replace(' Once per long rest.', ` ${n} per long rest.`);
     actions.push(a);
   }
-  actions.push(...standardActions());
+  actions.push(...standardActions(), rouseAction());
   if (def.base.traits.includes('aggressive')) actions.push(aggressiveAction());
   // Battle Bond (the hero's feat): +1 to the companion's attack rolls (and +1 AC below).
   if (battleBond) {

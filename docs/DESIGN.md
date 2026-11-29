@@ -41,7 +41,14 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 - **Last Stand.** Once per floor, when damage would reduce the hero to 0 HP,
   the hero drops to 1 HP instead. This replaces death saves. It is a visible
   resource that refreshes on entering a floor, not on a short rest. Monsters
-  do not have it.
+  do not have it. Last Stand, Relentless Endurance and Death Ward come first.
+- **Downed, not dead.** With a companion in the fight, a hero at 0 HP (after
+  those) falls Unconscious instead of dying and rolls SRD death saves; damage
+  while down is a failed save, a critical hit two. Monsters turn on the
+  companion, which puts the hero first: it heals the hero, or walks over and
+  Rouses it (feeds it a healing potion, else the hero stands at 1 HP, once per
+  fight). The fight is lost when the hero dies or when the companion is gone
+  with the hero still down. Without a companion the hero dies at 0 HP.
 - Each floor has two rest sites, each good for one long rest. The hub is a long rest too.
 - Short rests follow the tabletop Hit Dice rules, limited to two between long rests.
 - A prone creature stands automatically at the start of its turn for half its

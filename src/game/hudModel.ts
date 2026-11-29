@@ -142,7 +142,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
       hpBand: hpBand(heroHp, player.maxHp),
       tempHp: player.tempHp,
       ac: player.ac,
-      conditions: conditionsOf(player),
+      conditions: conditionsOf(player).filter((c) => !(player.downed && c === 'unconscious')),
+      ...(player.downed ? { down: { successes: player.downed.successes, failures: player.downed.failures, stable: player.downed.stable } } : {}),
       resources: Object.entries(player.resources)
         .filter(([key]) => !isHiddenResource(key) && !isSlotKey(key))
         .map(([, p]) => ({ name: p.name, current: p.current, max: p.max })),

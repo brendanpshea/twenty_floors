@@ -253,7 +253,9 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const turn = combat.turn;
   const known = lastKnown(combat, c);
   // Vanish: a monster that lost track of the hero sees only the other hostile creatures (the companion).
-  let hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o) && !(known && o.id === 'player'));
+  // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
+  const sparing = c.faction === 'enemy' && combat.creatures().some((o) => o.faction === 'ally' && isAlive(o));
+  let hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o) && !(known && o.id === 'player') && !(sparing && o.downed));
   const occupiedByOther = (p: GridPos): boolean =>
     combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
   if (known) {

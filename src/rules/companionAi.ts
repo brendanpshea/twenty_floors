@@ -394,7 +394,7 @@ function reposition(ctx: Ctx, margin = 2): Command | null {
 /** Melee: attack an adjacent enemy, or walk to the best cell beside the most wanted one. */
 function engage(ctx: Ctx): Command | null {
   const { combat, c, enemies } = ctx;
-  const melee = c.actions.filter((a) => a.cost === 'action' && !isSpellAction(a) && a.targeting.kind === 'creature' && a.targeting.melee && combat.canUse(a.id).ok);
+  const melee = c.actions.filter((a) => a.cost === 'action' && !isSpellAction(a) && a.targeting.kind === 'creature' && a.targeting.melee && !a.targeting.friendly && combat.canUse(a.id).ok);
   if (melee.length === 0) return null;
   let bestHit: { a: ActionDef; t: Creature; v: number } | undefined;
   for (const a of melee) {
@@ -491,6 +491,80 @@ function guardMove(ctx: Ctx): Command | null {
   return reposition(ctx, 1);
 }
 
+// ----------------------------------------------------------------------- rescue
+
+/** Out of range only: the one reason a heal that is otherwise ready cannot be cast from here (see useCheck). */
+const OUT_OF_RANGE = 'No target in range';
+
+/**
+ * HOUSE RULE (Downed, not dead): the hero is down, so getting it up comes before everything else, in every stance:
+ * (a) a healing spell or feature that reaches the hero now (Healing Word, Cure Wounds, a mass heal); else
+ * (b) walk to a cell from which one will (a touch heal), or
+ * (c) walk next to the hero (Disengage first when that saves an opportunity attack and the bonus action is free) and Rouse it.
+ * Out of reach this turn, it moves as close as it can. Null when there is nothing to do for the hero.
+ */
+function rescuePlay(ctx: Ctx): Command | null {
+  const { combat, c, hero } = ctx;
+  if (!hero || !hero.downed || !isAlive(hero)) return null;
+  const turn = combat.turn;
+  const heals = c.actions
+    .filter((a) => isHeal(a) && a.targeting.kind !== 'self' && a.effects?.includes('rouse') !== true && !a.id.startsWith('drink_'))
+    .sort((x, y) => (x.slot?.level ?? 0) - (y.slot?.level ?? 0) || healAmount(y) - healAmount(x));
+
+  // (a) A heal that reaches now: the bonus action first (Healing Word), then the action.
+  for (const cost of ['bonus', 'action'] as const) {
+    if (cost === 'bonus' ? turn.bonusUsed : turn.actionUsed) continue;
+    for (const a of heals) {
+      if (a.cost !== cost || !combat.canUse(a.id).ok) continue;
+      if (a.targeting.kind === 'creature' && combat.validTargets(a.id).includes(hero.id)) return cmd(a, { targetId: hero.id });
+      if (a.targeting.kind === 'point') {
+        const point = a.targeting.range === 0 ? c.pos : hero.pos;
+        if (a.targeting.range > 0 && chebyshev(c.pos, point) > a.targeting.range) continue;
+        if (combat.areaCells(a.id, point).some((q) => q.x === hero.pos.x && q.y === hero.pos.y)) return cmd(a, { point });
+      }
+    }
+  }
+  if (turn.actionUsed) return null;
+
+  // (b) A touch heal needs a step first.
+  const walker = heals.find((a) => a.cost === 'action' && a.targeting.kind === 'creature' && combat.canUse(a.id).reason === OUT_OF_RANGE);
+  const rouseA = c.actions.find((a) => a.id === 'rouse');
+  const canRouse = !!rouseA && combat.canUse('rouse').ok;
+  if (walker && walker.targeting.kind === 'creature') {
+    const step = approach(ctx, walker.targeting.range);
+    if (step) return step;
+  }
+  // (c) Rouse, beside the hero.
+  if (!canRouse || !rouseA) return null;
+  if (chebyshev(c.pos, hero.pos) <= 1) return cmd(rouseA, { targetId: hero.id });
+  return approach(ctx, 1);
+}
+
+/** Walk to the nearest cell within `reach` of the hero, else as close as the move allows (Disengage first when it avoids a blow). */
+function approach(ctx: Ctx, reach: number): Command | null {
+  const { combat, c, hero, nav } = ctx;
+  if (!hero || combat.turn.movementLeft <= 0 || ctx.mem.moves >= MOVES_PER_TURN) return null;
+  const all = cells(ctx).filter((cell) => cell.cost > 0);
+  let goal: Cell | undefined;
+  for (const cell of all) if (chebyshev(cell.pos, hero.pos) <= reach && (!goal || cell.cost < goal.cost)) goal = cell;
+  if (!goal) {
+    const here = chebyshev(c.pos, hero.pos);
+    for (const cell of all) {
+      const d = chebyshev(cell.pos, hero.pos);
+      if (d < here && (!goal || d < chebyshev(goal.pos, hero.pos) || (d === chebyshev(goal.pos, hero.pos) && cell.cost < goal.cost))) goal = cell;
+    }
+  }
+  if (!goal) return null;
+  const path = nav.findPath(c.pos, goal.pos, { blocked: (p) => occupiedBy(combat, c, p), maxCost: combat.turn.movementLeft });
+  if (!path || path.length === 0) return null;
+  if (!combat.turn.bonusUsed && !hasCondition(c, 'disengaged') && combat.opportunityThreats(path).length > 0) {
+    const d = usable(ctx, 'cunning_disengage');
+    if (d) return cmd(d);
+  }
+  ctx.mem.moves += 1;
+  return { type: 'move', path };
+}
+
 // ------------------------------------------------------------------------ brain
 
 /** The next command for the active companion. Always executable; 'endTurn' when nothing useful is left. */
@@ -511,6 +585,10 @@ export function chooseCompanionCommand(combat: CombatApi, nav: NavGrid, stance: 
   const focus = focusTargetId !== undefined ? enemies.find((e) => e.id === focusTargetId) : undefined;
   const ctx: Ctx = { combat, nav, c, hero, enemies, stance, focus, role, hard: hardFight(enemies, hero), mem };
   const turn = combat.turn;
+
+  // 0. HOUSE RULE (Downed, not dead): the hero is down: get it up first, whatever the stance.
+  const rescue = rescuePlay(ctx);
+  if (rescue) return rescue;
 
   // 1. Bonus action: heals, a blink, a shield.
   if (!turn.bonusUsed) {

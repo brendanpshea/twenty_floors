@@ -64,6 +64,8 @@ const FEATURE_SOUND: Record<string, SfxId> = {
   concentrationStart: 'concentrationStart',
   concentrationEnd: 'concentrationBreak',
   ambush: 'crit',
+  rouseFeed: 'potion',
+  rouse: 'buff',
 };
 
 /** Target length of one enemy round, in ms, however many monsters are in view. */
@@ -82,6 +84,8 @@ export class Playback {
   private pendingBlink: string | null = null;
   /** The camera has left the hero to look at a far-off monster. */
   private camAway = false;
+  /** Creatures lying down at 0 HP, unconscious but not dead (HOUSE RULE: Downed, not dead). */
+  private readonly lyingDown = new Set<string>();
   /** Enemy-round pacing: set by beginEnemyRound, cleared by endEnemyRound. */
   private pace: { start: number; turnsLeft: number; cap: number } | null = null;
 
@@ -254,6 +258,37 @@ export class Playback {
   }
 
   /**
+   * HOUSE RULE (Downed, not dead): the hero falls and lies on the floor (the dead pose, but it stays on the board), each death save
+   * floats its roll, a stable hero says so, and getting up stands the figure again.
+   */
+  private async downedFeature(e: Extract<GameEvent, { type: 'feature' }>): Promise<void> {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    const seen = isEntityVisible(state, e.creatureId);
+    if (e.id === 'downed') {
+      this.lyingDown.add(e.creatureId);
+      if (seen) {
+        deps.audio.play(e.creatureId === 'player' ? 'deathHero' : 'deathMonster');
+        r.floatText(e.creatureId, e.label, 'damage');
+        await this.ctx.guard(r.playAnim(e.creatureId, 'death'), this.wait(1100, 0.3));
+      }
+      r.setEntityState(e.creatureId, { dead: true, selected: false });
+    } else if (e.id === 'getUp') {
+      this.lyingDown.delete(e.creatureId);
+      r.setEntityState(e.creatureId, { dead: false });
+      if (seen) {
+        deps.audio.play('buff');
+        r.floatText(e.creatureId, e.label, 'heal');
+      }
+    } else if (seen) {
+      if (e.id === 'stable') r.floatText(e.creatureId, e.label, 'info');
+      else r.floatText(e.creatureId, e.label, e.id === 'deathSavePass' ? 'heal' : 'damage');
+      if (e.id !== 'stable') await this.pause(450);
+    }
+    this.ctx.hud();
+  }
+
+  /**
    * The visible part of a spell beyond the cast animation: a volley of darts for Magic Missile, a beam or a bolt for a
    * save-or-damage spell on one creature, a flash across the cells of a cone or burst, a shimmer for a buff.
    */
@@ -399,6 +434,11 @@ export class Playback {
         if (act && isSpellAction(act)) this.ctx.say(`${this.nameOf(e.creatureId)} casts ${e.name}.`);
         this.spellActive = act !== undefined && isSpellAction(act);
         if (e.actionId === 'blink' || e.actionId === 'surge_step') this.pendingBlink = e.creatureId;
+        // Rouse: the companion bends over the fallen hero.
+        if (e.actionId === 'rouse' && isEntityVisible(state, e.creatureId)) {
+          const facing = e.targetId ? this.posOf(e.targetId) : undefined;
+          await this.ctx.guard(r.playAnim(e.creatureId, 'cast', facing ? { facing } : undefined), this.wait(700));
+        }
         if (act && isSpellAction(act) && isEntityVisible(state, e.creatureId)) {
           audio.play('spellCast');
           const facing = e.point ?? (e.targetId ? this.posOf(e.targetId) : undefined);
@@ -439,6 +479,10 @@ export class Playback {
       }
       case 'feature':
         if (e.id === 'bossAction') await this.pause(450);
+        if (e.id === 'downed' || e.id === 'getUp' || e.id === 'deathSavePass' || e.id === 'deathSaveFail' || e.id === 'stable') {
+          await this.downedFeature(e);
+          break;
+        }
         this.feature(e, ahead);
         break;
       case 'hazard':
@@ -626,6 +670,10 @@ export class Playback {
           r.setEntityState(e.creatureId, { dead: true, visible: false, selected: false });
           state.entityVisible.set(e.creatureId, false);
           audio.play(e.creatureId === 'player' ? 'deathHero' : e.creatureId === 'companion' ? 'companionDown' : 'deathMonster', { delay: 0.2 });
+        } else if (this.lyingDown.delete(e.creatureId)) {
+          // Already on the floor (it was down): no second fall.
+          r.setEntityState(e.creatureId, { dead: true, selected: false });
+          audio.play(e.creatureId === 'player' ? 'deathHero' : 'deathMonster');
         } else if (isEntityVisible(state, e.creatureId)) {
           audio.play(e.creatureId === 'player' ? 'deathHero' : e.creatureId === 'companion' ? 'companionDown' : 'deathMonster');
           await this.ctx.guard(r.playAnim(e.creatureId, 'death'), this.wait(1500, 0.3));

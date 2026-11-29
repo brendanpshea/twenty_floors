@@ -233,6 +233,11 @@ export class Hud {
   private readonly timedEl = h('div', 'tf-chips tf-timed');
   /** Vanish: "Hidden" while every enemy has lost track of the hero. */
   private readonly hiddenChip = h('span', 'tf-chip tf-chip--hidden');
+  /** HOUSE RULE (Downed, not dead): "Down" with the death save pips, or "Stable". */
+  private readonly downChip = h('div', 'tf-down');
+  private readonly downLabel = h('span', 'tf-down-label');
+  private readonly downPips = h('span', 'tf-down-pips');
+  private downDown = false;
   private timedKey = '';
   private playerEl: HTMLElement = document.createElement('div');
   private readonly suggestEl = h('div', 'tf-suggest');
@@ -434,7 +439,13 @@ export class Hud {
       title: 'Hidden',
       body: 'Hidden: end your turn out of sight to hide. Attacking reveals you.',
     }));
-    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.hiddenChip, this.timedEl, statRow);
+    this.downChip.append(this.downLabel, this.downPips);
+    this.downChip.hidden = true;
+    this.tip.attach(this.downChip, () => ({
+      title: 'Down',
+      body: 'You are unconscious at 0 HP. At the start of your turn roll a death save: 10 or more is a success, less a failure. Three successes: stable. Three failures: you die. Healing gets you up.',
+    }));
+    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.timedEl, statRow);
     player.append(acBadge, pMain);
     this.playerCondList = chipList(this.playerConds);
     this.resList = new KeyedList(
@@ -793,9 +804,10 @@ export class Hud {
     this.playerEl.classList.toggle('is-low', band === 'low' && p.hp > 0);
     setAttr(this.playerBar.el, 'aria-label', `Hit points ${p.hp} of ${p.maxHp}${band === 'low' ? ', low' : ''}`);
     // The red edge of the screen: soft while low, beating harder at a tenth or less.
-    const low = band === 'low' && p.hp > 0;
+    // (A downed hero keeps the edge at its hardest.)
+    const low = (band === 'low' && p.hp > 0) || !!p.down;
     this.vignette.classList.toggle('is-on', low);
-    this.vignette.classList.toggle('is-critical', low && hpCritical(p.hp, p.maxHp));
+    this.vignette.classList.toggle('is-critical', low && (!!p.down || hpCritical(p.hp, p.maxHp)));
     // Tell a screen reader when the band changes (not on the first model, not at 0 HP: the defeat says that).
     if (this.lastBand !== null && band !== this.lastBand && p.hp > 0) {
       setText(this.hpLive, `HP ${BAND_WORD[band]}: ${p.hp} of ${p.maxHp}`);
@@ -808,6 +820,7 @@ export class Hud {
     this.playerCondList.sync(p.conditions);
     this.playerConds.hidden = p.conditions.length === 0;
     this.hiddenChip.hidden = !p.hidden;
+    this.syncDown(p.down);
     const timed = p.timed ?? [];
     const prepared = p.prepared ?? [];
     const tkey = JSON.stringify([prepared, timed]);
@@ -918,11 +931,23 @@ export class Hud {
     setBar(this.moveBar, c.speed > 0 ? c.movementLeft / c.speed : 0);
 
     const turn = c.playerTurn;
-    setText(this.endLabel, turn ? 'End Turn' : 'Enemy turn…');
+    setText(this.endLabel, turn ? 'End Turn' : this.downDown ? 'You are down.' : 'Enemy turn…');
     this.endHint.hidden = !turn;
     this.endTurn.disabled = !turn;
     this.endTurn.classList.toggle('is-waiting', !turn);
     this.el.classList.toggle('is-enemy-turn', !turn);
+  }
+
+  /** The "Down" chip: a word and six pips (check marks for saved, crosses for failed). */
+  private syncDown(d: HudModel['player']['down']): void {
+    this.downChip.hidden = !d;
+    this.downDown = !!d;
+    this.playerEl.classList.toggle('is-down', !!d);
+    if (!d) return;
+    setText(this.downLabel, d.stable ? 'Stable' : 'Down');
+    const pips = (n: number, on: string): string => Array.from({ length: 3 }, (_, i) => (i < n ? on : '\u25cb')).join('');
+    setText(this.downPips, d.stable ? '' : `${pips(d.successes, '\u2713')} ${pips(d.failures, '\u2717')}`);
+    setAttr(this.downChip, 'aria-label', d.stable ? 'Stable' : `Down. Death saves: ${d.successes} saved, ${d.failures} failed`);
   }
 
   private syncTarget(m: HudModel): void {

@@ -1866,3 +1866,23 @@
   gap: 4px;
   opacity: 0.85;
 }
+
+/* Downed, not dead: the hero lies unconscious and rolls death saves. */
+.tf-down {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border: 1px solid rgba(214, 83, 83, 0.7);
+  border-radius: 999px;
+  background: rgba(120, 28, 28, 0.45);
+  color: #f2b8b8;
+  font-size: 0.8em;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  pointer-events: auto;
+}
+.tf-down-pips {
+  letter-spacing: 0.15em;
+  font-weight: 600;
+}
