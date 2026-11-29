@@ -62,8 +62,8 @@ export function scheduleGear(pc: PlayerCharacter): PlayerCharacter {
   let dressed: PlayerCharacter = { ...next, worn: {}, attuned: [] };
   for (const id of worn) {
     if (!dressed.inventory.some((s) => s.itemId === id)) dressed = { ...dressed, inventory: [...dressed.inventory, { itemId: id, quantity: 1 }] };
-    if (getItem(id)?.slot) dressed = equipItem(dressed, id);
-    if (getItem(id)?.attunement && canAttune(dressed, id).ok) dressed = attuneItem(dressed, id);
+    if (getItem(id)?.slot) dressed = equipItem(dressed, id, { resting: true });
+    if (getItem(id)?.attunement && canAttune(dressed, id).ok) dressed = attuneItem(dressed, id, { resting: true });
   }
   return dressed;
 }
@@ -114,7 +114,7 @@ export function shop(pc: PlayerCharacter, nextDepth: number, potionsOnly = false
       .sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9) || shopPrice(cur, b) - shopPrice(cur, a));
     const pick = options[0];
     if (!pick || !canEquip(buyItem(cur, pick.id), pick.id).ok) break;
-    cur = equipItem(buyItem(cur, pick.id), pick.id);
+    cur = equipItem(buyItem(cur, pick.id), pick.id, { resting: true });
   }
   while (potion && cur.gold >= shopPrice(cur, potion) && potions() < (potionsOnly ? MAX_POTIONS : 4)) cur = buyItem(cur, potion.id);
   return cur;

@@ -46,7 +46,7 @@ export function buildInventory(initial: GearModel, send: (intent: GearIntent) =>
     const gold = h('div', 'tf-gold');
     gold.setAttribute('aria-label', `${model.character.gold} gold`);
     gold.append(createIcon('coin', 'tf-icon tf-gold-icon'), h('span', 'tf-gold-num', String(model.character.gold)), h('span', 'tf-gold-label', 'gold'));
-    head.append(h('h1', 'tf-modal-title', 'Inventory'), gold);
+    head.append(h('h1', 'tf-modal-title', model.restStep ? 'Rest: Attunement' : 'Inventory'), gold);
     notice.textContent = model.notice ?? '';
     notice.hidden = !model.notice;
     rebuildPreserving(body, root, () => {

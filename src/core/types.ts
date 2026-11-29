@@ -1990,6 +1990,10 @@ export interface GearModel {
   tomes?: { ability: Ability; name: string; read: number; score: number }[];
   /** True in the dungeon: the pack offers "Drink" for potions. */
   canDrink?: boolean;
+  /** False in the dungeon outside a rest: attunement buttons are disabled ("Attune during a rest."). Absent means allowed (the hub). */
+  attuneNow?: boolean;
+  /** True on the rest screen's attunement step: the pack opens as "Attunement" with a line on choosing. */
+  restStep?: boolean;
   /** What the last change said (why something was refused, what an equip put away). */
   notice?: string;
 }

@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import type { CombatApi, Creature, GameEvent, ItemDef, MonsterDef, PlayerCharacter } from '../core/types';
 import { MAGIC_ITEMS, ORIGINAL_ITEM_IDS } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
-import { applyLevelUp, attuneItem, chestLoot, computeAc, createCharacter, effectiveAbilities, equipItem, ITEM_GATING, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
+import { applyLevelUp, attuneItem as attuneItemRaw, chestLoot, computeAc, createCharacter, effectiveAbilities, equipItem as equipItemRaw, ITEM_GATING, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
 import { createCombat } from './combat';
 import { gearBuildOf, scheduledGearFor, scheduledWornFor } from './gearBuild';
 import { GEAR_SCHEDULE, scheduledGear, scheduledWorn } from './gearSchedule';
@@ -17,6 +17,10 @@ import { ScriptedRng, mon } from './testing/fixtures';
 import { presetHero, withItems } from './testing/heroes';
 import { createOpenRoomNav } from './testing/openRoomNav';
 import { abilityMod } from './util';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 const levelTo = (pc: PlayerCharacter, level: number): PlayerCharacter => {
   let p = pc;

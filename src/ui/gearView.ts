@@ -184,6 +184,8 @@ export class GearView {
       const chip = h('span', `tf-attune-count${full ? ' is-full' : ''}`, `Attunement ${model.attunement.used} / ${model.attunement.limit}`);
       chip.title = 'Some magic items need attunement. You can attune to a few at once.';
       invHead.append(chip);
+      if (model.attuneNow === false) invHead.append(h('span', 'tf-hint', 'Attune during a rest.'));
+      else if (model.restStep) invHead.append(h('span', 'tf-hint', 'Rest: choose up to 3 items to attune to.'));
     }
     into.append(invHead);
     const wornCount = (id: string): number =>
@@ -238,7 +240,10 @@ export class GearView {
             ? button('tf-btn tf-btn--small', 'End attunement', () => intent({ type: 'unattune', itemId: st.itemId }), `End attunement with ${nameOf(st.itemId)}`)
             : button('tf-btn tf-btn--small tf-btn--accent', 'Attune', () => intent({ type: 'attune', itemId: st.itemId }), `Attune to ${nameOf(st.itemId)}`);
           at.dataset['key'] = `attune-${st.itemId}`;
-          if (!note.attuned && !note.canAttune) {
+          if (model.attuneNow === false) {
+            at.disabled = true;
+            info.append(h('span', 'tf-inv-reason', 'Attune during a rest.'));
+          } else if (!note.attuned && !note.canAttune) {
             at.disabled = true;
             info.append(h('span', 'tf-inv-reason', 'Attunement is full: end another first.'));
           }

@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ATTUNEMENT_LIMIT, type ItemDef, type PassiveEffect, type PlayerCharacter, type WornSlot } from '../core/types';
-import { attuneItem, attunementStatus, canAttune, canEquip, computeAc, createCharacter, equipItem, removeWorn, toCreature, unattuneItem } from './character';
+import { attuneItem as attuneItemRaw, attunementStatus, canAttune, canEquip, computeAc, createCharacter, equipItem as equipItemRaw, removeWorn, toCreature, unattuneItem as unattuneItemRaw } from './character';
 import { compareItem } from './compare';
 import { resetItemCatalog, setItemCatalog } from './items';
 import { FIXTURE_ITEMS, makeBuild } from './testing/fixtures';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const unattuneItem = (pc: Parameters<typeof unattuneItemRaw>[0], id: string) => unattuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 const worn = (id: string, slot: WornSlot | undefined, passives: PassiveEffect[], attunement = false): ItemDef => ({
   id,
@@ -74,10 +79,10 @@ describe('worn slots and attunement', () => {
     expect(freed.attuned).not.toContain('belt_a');
   });
 
-  it('removing a worn item ends its attunement', () => {
+  it('removing a worn item keeps its attunement', () => {
     const pc = removeWorn(equipItem(owner('cloak_a'), 'cloak_a'), 'cloak_a');
     expect(pc.worn?.cloak).toBeUndefined();
-    expect(pc.attuned).toEqual([]);
+    expect(pc.attuned).toEqual(['cloak_a']);
     expect(computeAc(pc)).toBe(computeAc(owner()));
   });
 

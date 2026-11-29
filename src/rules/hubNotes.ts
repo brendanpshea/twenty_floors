@@ -32,13 +32,13 @@ export function itemEffectLines(item: ItemDef): string[] {
  * What the pack screen needs for every item the hero owns, beyond the ItemDef (the UI shows it and never works it out):
  * effects, where it is worn, whether it can be put on (and why not), attunement, and a comparison with what is worn now.
  */
-export function hubItemNotes(pc: PlayerCharacter): Record<string, HubItemNote> {
+export function hubItemNotes(pc: PlayerCharacter, opts: { resting?: boolean } = { resting: true }): Record<string, HubItemNote> {
   const out: Record<string, HubItemNote> = {};
   const worn = Object.entries(pc.worn ?? {}) as [NonNullable<HubItemNote['wornIn']>, string][];
   for (const stack of pc.inventory) {
     const item = getItem(stack.itemId);
     if (!item || stack.quantity <= 0) continue;
-    const can = canEquip(pc, item.id);
+    const can = canEquip(pc, item.id, opts);
     const attuned = (pc.attuned ?? []).includes(item.id);
     const needs = item.attunement === true;
     const wornIn = worn.find(([, id]) => id === item.id)?.[0];

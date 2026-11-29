@@ -235,7 +235,7 @@ export function compareItem(pc: PlayerCharacter, itemId: string): ItemComparison
   const stack = owner.inventory.find((s) => s.itemId === itemId);
   if (stack) stack.quantity += 1;
   else owner.inventory.push({ itemId, quantity: 1 });
-  const after = equipItem(owner, itemId);
+  const after = equipItem(owner, itemId, { resting: true }); // compared as if attuned: the shop and the hub are rests
 
   // Items put away: whatever left a slot, except the slot the new item itself goes into.
   const newSlot = slots(after).find(([, id]) => id === itemId)?.[0];

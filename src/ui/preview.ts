@@ -448,7 +448,8 @@ const SCREENS: Record<string, Runner> = {
     refreshPack(m);
     const state = { current: m };
     const handle = hubHandler(state);
-    const toGear = (): GearModel => ({ ...state.current, canDrink: true, companion: { name: 'Ember', species: 'Pseudodragon', dispersed: false, ...(state.current.companionCollar ? { collar: state.current.companionCollar } : {}) } });
+    const atRest = params.get('attune') === 'rest'; // ?attune=rest: the rest screen's attunement step
+    const toGear = (): GearModel => ({ ...state.current, canDrink: !atRest, attuneNow: atRest, restStep: atRest, companion: { name: 'Ember', species: 'Pseudodragon', dispersed: false, ...(state.current.companionCollar ? { collar: state.current.companionCollar } : {}) } });
     void ui
       .showInventory(toGear(), (i) => {
         if (i.type === 'drink') {

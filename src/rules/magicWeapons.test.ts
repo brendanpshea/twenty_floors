@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import type { ActionDef, Creature, GameEvent, ItemDef, MonsterDef, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { paladinBuild } from '../balance/builds';
-import { ITEM_GATING, applyLevelUp, attuneItem, canAttune, chestLoot, createCharacter, equipItem, legendariesAt, legendaryShare, previewLevelUp, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
+import { ITEM_GATING, applyLevelUp, attuneItem as attuneItemRaw, canAttune, chestLoot, createCharacter, equipItem as equipItemRaw, legendariesAt, legendaryShare, previewLevelUp, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
 import { createCombat } from './combat';
 import { itemCatalog, requireItem } from './items';
 import { instantiateMonster } from './monster';
@@ -13,6 +13,10 @@ import { ScriptedRng } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
 import { presetHero, withItems } from './testing/heroes';
 import { flagPool } from './util';
+
+// Attunement happens at rests: these tests dress the hero as if at one.
+const attuneItem = (pc: Parameters<typeof attuneItemRaw>[0], id: string) => attuneItemRaw(pc, id, { resting: true });
+const equipItem = (pc: Parameters<typeof equipItemRaw>[0], id: string) => equipItemRaw(pc, id, { resting: true });
 
 const item = (id: string): ItemDef => requireItem(id);
 const arena = createOpenRoomNav(14, 9);
