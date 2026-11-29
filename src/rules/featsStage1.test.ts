@@ -401,7 +401,8 @@ describe('Twin Blades', () => {
     const pc = twin(plainPair);
     const actions: ActionDef[] = toCreature(pc, { x: 0, y: 0 }).actions;
     expect(actions.some((a) => a.id === 'offhand_rapier')).toBe(true);
-    expect(computeAc(pc)).toBe(computeAc(plainPair) + 1);
+    // +1 from Twin Blades and +1 from the Two-Weapon Fighting style house rule (kit d), since both hands now hold a pair.
+    expect(computeAc(pc)).toBe(computeAc(plainPair) + 2);
     // And it works in a fight: attack with the main hand, then the off hand.
     const { combat } = arena(pc, [foeAt('f0', 4, 4)]);
     combat.execute({ type: 'action', actionId: 'atk_longsword', targetId: 'f0' });

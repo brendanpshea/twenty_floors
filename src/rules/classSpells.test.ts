@@ -370,8 +370,9 @@ describe('the scripted hero buffs at the start of a hard fight', () => {
   });
 
   it('a Ranger casts Barkskin and a level 13 Ranger Conjure Woodland Beings (which takes the concentration Stoneskin would) in a hard fight', () => {
-    // Barkskin is for a hero under AC 17: the shield-carrying archer kit already has it, so the two-blade kit (no shield) is the one that casts it.
-    expect(cast(simulateOne(levelTo(createCharacter(rangerBuild('b')), 5), wolves(3), 2).events, 'spell_barkskin')).toBe(true);
+    // Barkskin is for a hero under AC 17: the shield-carrying archer kit already has it, and the two-blade kit now reaches it too
+    // (the Two-Weapon Fighting house rule gives +1 AC), so neither casts it at level 5.
+    expect(cast(simulateOne(levelTo(createCharacter(rangerBuild('b')), 5), wolves(3), 2).events, 'spell_barkskin')).toBe(false);
     // The archer kit keeps its distance: Conjure Animals (a pack on the enemies) rather than the ring round itself.
     expect(cast(simulateOne(ranger(13), wolves(3), 2).events, 'spell_conjure_animals')).toBe(true);
     expect(cast(simulateOne(levelTo(createCharacter(rangerBuild('b')), 13), wolves(3), 2).events, 'spell_conjure_woodland_beings')).toBe(true);
