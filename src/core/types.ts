@@ -908,6 +908,31 @@ export interface ChoiceSlot {
   group?: string;
   /** Only offered to heroes of this subclass (absent: every subclass). */
   subclass?: string;
+  /**
+   * An Ability Score Improvement slot that may also be a feat: the feats on offer. The ability scores are `options`; a feat is
+   * picked by storing `feat:<id>` under `key`, plus its follow-ups (`FeatOffer.abilityKey`, `FeatOffer.slots`).
+   */
+  feats?: FeatOffer[];
+}
+
+/** One feat on offer in an Ability Score Improvement slot (see `ChoiceSlot.feats`). */
+export interface FeatOffer {
+  id: string;
+  name: string;
+  /** One short line. */
+  summary: string;
+  /** The abilities the feat's +1 may go to (one or two). Unshakable: the saving throws still to learn. */
+  abilityOptions?: Ability[];
+  /** Key in `build.choices` that holds the ability pick. */
+  abilityKey?: string;
+  /** What the ability pick means when it is not only a +1 ("Save proficiency"). */
+  abilityLabel?: string;
+  /** The build's own pick. */
+  suggested?: boolean;
+  /** Why it cannot be taken now (a failed prerequisite); absent when it can. */
+  disabled?: string;
+  /** Follow-up choices (the Magic Initiate picks); their keys are stored like any other choice. */
+  slots?: ChoiceSlot[];
 }
 
 /** A feat granted at character creation (an SRD 5.2 origin feat). */
@@ -1248,6 +1273,8 @@ export const COMPANION_NAME_MAX = 20;
 export interface CompanionState {
   id: string;
   hp: number;
+  /** Temporary hit points (Rally): they last until the next long rest. Absent: none. */
+  tempHp?: number;
   resources: Record<string, ResourcePool>;
   stance: CompanionStance;
   /** The name the player gave it (sanitized; see sanitizeCompanionName). Absent: it goes by its species name. */
@@ -1867,7 +1894,7 @@ export interface HubModel {
   character: PlayerCharacter;
   /** Definitions for every item id in the character's inventory and equipment. */
   items: Record<string, ItemDef>;
-  characterSummary: { name: string; className: string; speciesName: string; ac: number };
+  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[] };
   /** Present when the character has a level to take. */
   levelUp?: LevelUpPreview;
   shop: HubShopEntry[];
@@ -1901,7 +1928,7 @@ export interface HubModel {
 export interface GearModel {
   character: PlayerCharacter;
   items: Record<string, ItemDef>;
-  characterSummary: { name: string; className: string; speciesName: string; ac: number };
+  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[] };
   itemNotes?: Record<string, HubItemNote>;
   attunement?: { used: number; limit: number };
   quickSlots?: ({ itemId: string; count: number } | null)[];

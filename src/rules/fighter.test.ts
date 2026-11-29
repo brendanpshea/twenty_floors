@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import type { ActionDef, CombatApi, Creature, GameEvent, ItemDef, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { FIGHTER_LEVELS } from '../data/fighter';
 import { abilityMod } from './util';
+import { hasFeat } from './feats';
 import { applyLevelUp, createCharacter, finalAbilities, previewLevelUp, suggestedLevelChoices, syncFromCreature, toCreature } from './character';
 import { attacksLeft, createCombat } from './combat';
 import { chooseCommand, runAiTurn, runTurnWith } from './ai';
@@ -82,7 +83,7 @@ describe('Fighter levels 1 to 20', () => {
   for (const [label, build] of presets) {
     it(`${label}: every level has the data table's proficiency, uses, hit points and choices`, () => {
       let pc = pcAt(1, build);
-      const hpPer = (p: PlayerCharacter): number => Math.max(1, 10 + abilityMod(finalAbilities(p.build).con) + 1);
+      const hpPer = (p: PlayerCharacter): number => Math.max(1, 10 + abilityMod(finalAbilities(p.build).con) + 1 + (hasFeat(p.build, 'enduring') ? 2 : 0));
       for (let level = 2; level <= 20; level++) {
         const preview = previewLevelUp(pc);
         expect(preview, `level ${level}`).not.toBeNull();
@@ -96,7 +97,8 @@ describe('Fighter levels 1 to 20', () => {
         expect(keys.includes('epicBoon')).toBe(level === 19);
         expect(keys.includes(`mastery${level}`)).toBe([4, 10, 16].includes(level));
         const picks = suggestedLevelChoices(pc);
-        expect(Object.keys(picks).sort()).toEqual(keys.sort());
+        // A feat pick also names its ability (`asi4_ability`).
+        expect(Object.keys(picks).filter((k) => !k.endsWith('_ability')).sort()).toEqual(keys.sort());
         const before = pc;
         pc = applyLevelUp(pc, picks);
         expect(pc.level).toBe(level);

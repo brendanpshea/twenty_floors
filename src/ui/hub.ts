@@ -1,4 +1,4 @@
-import type { ChoiceSlot, GearIntent, GearModel, HubIntent, HubModel } from '../core/types';
+import type { Ability, ChoiceSlot, FeatOffer, GearIntent, GearModel, HubIntent, HubModel } from '../core/types';
 import { COMPANION_NAME_MAX } from '../core/types';
 import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
@@ -13,6 +13,8 @@ export function buildHub(
   let model = initial;
   let picks: Record<string, string> = {};
   let pickFor = -1;
+  /** Which tab an ability score / feat slot shows (default: the one the current pick is on, else ability scores). */
+  const tabs: Record<string, 'asi' | 'feat'> = {};
   let finished = false;
   let showAll = false;
   const expanded = new Set<string>();
@@ -161,6 +163,156 @@ export function buildHub(
     return wrap;
   }
 
+  const abShort = (a: Ability): string => a.charAt(0).toUpperCase() + a.slice(1);
+  const FEAT_PREFIX = 'feat:';
+  const pickedFeat = (slot: ChoiceSlot): FeatOffer | undefined => (picks[slot.key]?.startsWith(FEAT_PREFIX) ? slot.feats?.find((f) => FEAT_PREFIX + f.id === picks[slot.key]) : undefined);
+
+  /** Take a feat: its ability (the first allowed) and sub-choices start filled, so the pick is complete at once. */
+  function chooseFeat(slot: ChoiceSlot, offer: FeatOffer): void {
+    clearFollowUps(slot);
+    picks[slot.key] = FEAT_PREFIX + offer.id;
+    if (offer.abilityKey && offer.abilityOptions?.[0]) picks[offer.abilityKey] = offer.abilityOptions[0];
+    for (const sub of offer.slots ?? []) {
+      const used = (offer.slots ?? []).filter((x) => x.group && x.group === sub.group && picks[x.key] !== undefined).map((x) => picks[x.key]);
+      const first = sub.options.find((o) => !used.includes(o.id)) ?? sub.options[0];
+      if (first) picks[sub.key] = first.id;
+    }
+    render();
+  }
+
+  /** Forget the follow-up picks of every feat in a slot (the player switched to another feat or to the ability scores). */
+  function clearFollowUps(slot: ChoiceSlot): void {
+    for (const f of slot.feats ?? []) {
+      if (f.abilityKey) delete picks[f.abilityKey];
+      for (const sub of f.slots ?? []) delete picks[sub.key];
+    }
+  }
+
+  /** Whether a slot is fully chosen: an option, or a feat with its ability and sub-choices. */
+  function slotDone(slot: ChoiceSlot): boolean {
+    if (picks[slot.key] === undefined) return false;
+    const feat = pickedFeat(slot);
+    if (!feat) return true;
+    if (feat.abilityKey && feat.abilityOptions && !feat.abilityOptions.includes(picks[feat.abilityKey] as Ability)) return false;
+    return (feat.slots ?? []).every((s) => picks[s.key] !== undefined);
+  }
+
+  /** The feats as compact cards: name, one line, a "+1 Dex" chip, "Suggested"; the follow-up choice shows inline under the chosen card. */
+  function featPicker(slot: ChoiceSlot): HTMLElement {
+    const g = h('div', 'tf-cards tf-cards--compact tf-feats');
+    g.setAttribute('role', 'radiogroup');
+    g.setAttribute('aria-label', 'Feats');
+    for (const o of slot.feats ?? []) {
+      const on = picks[slot.key] === FEAT_PREFIX + o.id;
+      const c = h('div', `tf-card tf-feat${on ? ' is-selected' : ''}${o.disabled ? ' is-taken' : ''}`);
+      c.setAttribute('role', 'radio');
+      c.setAttribute('aria-checked', String(on));
+      if (o.disabled) c.setAttribute('aria-disabled', 'true');
+      else c.tabIndex = 0;
+      c.dataset['key'] = `lu-${slot.key}-feat-${o.id}`;
+      const hd = h('div', 'tf-card-head');
+      const tick = h('span', 'tf-card-tick');
+      tick.append(createIcon('check'));
+      hd.append(h('span', 'tf-card-title', o.name), tick);
+      const chips = h('div', 'tf-feat-chips');
+      if (o.suggested) chips.append(h('span', 'tf-tag tf-feat-sug', 'Suggested'));
+      if (o.abilityOptions && !o.abilityLabel) chips.append(h('span', 'tf-chip tf-feat-plus', `+1 ${o.abilityOptions.map(abShort).join(' or ')}`));
+      const dsc = h('p', 'tf-card-desc');
+      dsc.append(termify(o.summary));
+      c.append(hd, dsc);
+      if (chips.childElementCount) c.append(chips);
+      if (o.disabled) c.append(h('div', 'tf-card-note', o.disabled));
+      if (on) {
+        // The small follow-up choices: which ability gets the +1 (or the save), and the sub-choices of the feat.
+        if (o.abilityKey && o.abilityOptions && (o.abilityOptions.length > 1 || o.abilityLabel)) {
+          const row = h('div', 'tf-feat-follow');
+          row.append(h('span', 'tf-feat-label', o.abilityLabel ?? '+1 to'));
+          for (const a of o.abilityOptions) {
+            const sel = picks[o.abilityKey] === a;
+            const b = h('button', `tf-chip tf-feat-pick${sel ? ' is-selected' : ''}`, o.abilityLabel ? `${abShort(a)} save, +1 ${abShort(a)}` : abShort(a));
+            b.type = 'button';
+            b.setAttribute('aria-pressed', String(sel));
+            b.dataset['key'] = `lu-${o.abilityKey}-${a}`;
+            const key = o.abilityKey;
+            b.addEventListener('click', (e) => {
+              e.stopPropagation();
+              picks[key] = a;
+              render();
+            });
+            row.append(b);
+          }
+          c.append(row);
+        }
+        for (const sub of o.slots ?? []) {
+          const row = h('label', 'tf-feat-follow');
+          row.append(h('span', 'tf-feat-label', sub.name));
+          const sel = h('select', 'tf-input tf-feat-select');
+          sel.dataset['key'] = `lu-${sub.key}`;
+          for (const opt of sub.options) {
+            const taken = sub.group && (o.slots ?? []).some((x) => x !== sub && x.group === sub.group && picks[x.key] === opt.id);
+            const el = h('option', undefined, opt.name);
+            el.value = opt.id;
+            if (taken) el.disabled = true;
+            if (picks[sub.key] === opt.id) el.selected = true;
+            sel.append(el);
+          }
+          sel.addEventListener('click', (e) => e.stopPropagation());
+          sel.addEventListener('change', () => {
+            picks[sub.key] = sel.value;
+            render();
+          });
+          row.append(sel);
+          c.append(row);
+        }
+      }
+      const pick = (): void => {
+        if (o.disabled || on) return;
+        chooseFeat(slot, o);
+      };
+      c.addEventListener('click', pick);
+      c.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          pick();
+        }
+      });
+      g.append(c);
+    }
+    return g;
+  }
+
+  /** An ability score / feat slot: two tabs, "Ability scores" (the picker) and "Feats". */
+  function asiOrFeatPicker(slot: ChoiceSlot, taken: Taken): HTMLElement {
+    const wrap = h('div', 'tf-asifeat');
+    const tab = tabs[slot.key] ?? (pickedFeat(slot) ? 'feat' : 'asi');
+    const bar = h('div', 'tf-tabs');
+    bar.setAttribute('role', 'tablist');
+    for (const [id, label] of [['asi', 'Ability scores'], ['feat', 'Feats']] as const) {
+      const b = h('button', `tf-tab${tab === id ? ' is-selected' : ''}`, label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(tab === id));
+      b.dataset['key'] = `lu-tab-${slot.key}-${id}`;
+      b.addEventListener('click', () => {
+        tabs[slot.key] = id;
+        render();
+      });
+      bar.append(b);
+    }
+    wrap.append(bar);
+    if (tab === 'feat') wrap.append(featPicker(slot));
+    else if (slot.options.length === 0) wrap.append(h('p', 'tf-hint', 'Every ability score is at 20. Take a feat.'));
+    else {
+      // Choosing an ability score drops a feat pick and its follow-ups (the picker below sets picks[slot.key] itself).
+      if (pickedFeat(slot)) {
+        clearFollowUps(slot);
+        delete picks[slot.key];
+      }
+      wrap.append(slot.options.length > 6 ? listPicker(slot, taken) : cardPicker(slot, taken));
+    }
+    return wrap;
+  }
+
   function levelUpSection(): HTMLElement | null {
     const lu = model.levelUp;
     if (!lu) return null;
@@ -197,15 +349,17 @@ export function buildHub(
     for (const slot of slots) {
       const grp = h('div', 'tf-lu-choice');
       const head = h('div', 'tf-lu-choice-head');
-      const chosen = slot.options.find((o) => o.id === picks[slot.key]);
+      const feat = pickedFeat(slot);
+      const chosen = feat ?? slot.options.find((o) => o.id === picks[slot.key]);
       head.append(h('h3', 'tf-sub-title', slot.name));
-      head.append(h('span', `tf-lu-status${chosen ? ' is-done' : ''}`, chosen ? chosen.name : 'Choose one'));
+      head.append(h('span', `tf-lu-status${chosen && slotDone(slot) ? ' is-done' : ''}`, chosen ? chosen.name : 'Choose one'));
       grp.append(head);
-      if (slot.options.length > 6) grp.append(listPicker(slot, taken));
+      if (slot.feats) grp.append(asiOrFeatPicker(slot, taken));
+      else if (slot.options.length > 6) grp.append(listPicker(slot, taken));
       else grp.append(cardPicker(slot, taken));
       s.body.append(grp);
     }
-    const missing = lu.choices.filter((c) => picks[c.key] === undefined);
+    const missing = lu.choices.filter((c) => !slotDone(c));
     const ready = missing.length === 0;
     const confirm = button('tf-btn tf-btn--primary', 'Confirm Level Up', () => {
       intent({ type: 'confirmLevelUp', choices: { ...picks } });

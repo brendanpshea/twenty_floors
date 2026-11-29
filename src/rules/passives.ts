@@ -1,5 +1,6 @@
 import type { Ability, AbilityScores, ItemDef, PassiveEffect, PlayerCharacter, TimedEffect, WornSlot } from '../core/types';
 import { ATTUNEMENT_LIMIT } from '../core/types';
+import { featPassivesOf } from './feats';
 import { getItem } from './items';
 
 /**
@@ -80,9 +81,13 @@ export function activePassives(pc: PlayerCharacter): ActivePassive[] {
 
 /** Passives that act on the hero itself (everything except the weapon-only ones). */
 export function creaturePassives(pc: PlayerCharacter): PassiveEffect[] {
-  return activePassives(pc)
-    .filter((a) => !WEAPON_ONLY.includes(a.passive.type) && a.passive.type !== 'castSpell')
-    .map((a) => a.passive);
+  return [
+    ...activePassives(pc)
+      .filter((a) => !WEAPON_ONLY.includes(a.passive.type) && a.passive.type !== 'castSpell')
+      .map((a) => a.passive),
+    // Feats give passives too (Fleetfoot's speed).
+    ...featPassivesOf(pc.build),
+  ];
 }
 
 /** The weapon-only passives of one weapon item, if it works for this hero. */

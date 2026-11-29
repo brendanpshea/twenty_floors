@@ -20,11 +20,14 @@ import {
   canAttune,
   canEquip,
   compareItem,
+  companionFeats,
+  applyRally,
   companionLongRest,
   companionOptions,
   equipCollar,
   removeCollar,
   computeAc,
+  featSummaries,
   equipItem,
   floorReward,
   getCreationOptions,
@@ -85,7 +88,7 @@ export class HubFlow {
   private restCompanion(): void {
     const c = this.companion;
     const def = c ? getCompanion(c.id) : undefined;
-    if (c && def) this.companion = companionLongRest(c, def, bondHeroLevel(this.pc));
+    if (c && def) this.companion = companionLongRest(c, def, bondHeroLevel(this.pc), companionFeats(this.pc));
   }
 
   get nextDepth(): number {
@@ -105,6 +108,7 @@ export class HubFlow {
         className: this.classNames.get(pc.build.classId) ?? pc.build.classId,
         speciesName: this.speciesNames.get(pc.build.speciesId) ?? pc.build.speciesId,
         ac: computeAc(pc),
+        feats: featSummaries(pc.build),
       },
       shop: shopStock(this.nextDepth, pc).map((item) => {
         const price = shopPrice(pc, item);
@@ -143,7 +147,7 @@ export class HubFlow {
       switch (intent.type) {
         case 'confirmLevelUp':
           if (!this.levelTaken && previewLevelUp(this.pc)) {
-            this.pc = applyLevelUp(this.pc, intent.choices);
+            this.pc = applyRally(applyLevelUp(this.pc, intent.choices));
             this.levelTaken = true;
             this.restCompanion();
             this.audio.play('levelUp');
@@ -178,6 +182,8 @@ export class HubFlow {
           if (this.companion?.id !== def.id) {
             // A swap arrives at full health, in the stance the player had chosen.
             const fresh = newCompanionState(def.id, this.nextBondLevel);
+            const rally = companionFeats(this.pc).rallyTemp;
+            if (rally > 0) fresh.tempHp = rally;
             if (this.companion) {
               fresh.stance = this.companion.stance;
               // The old companion's collar goes back to the hero's pack, not lost.
@@ -216,7 +222,7 @@ export class HubFlow {
    */
   settle(): PlayerCharacter {
     if (!this.levelTaken && previewLevelUp(this.pc)) {
-      this.pc = applyLevelUp(this.pc, defaultLevelChoices(this.pc));
+      this.pc = applyRally(applyLevelUp(this.pc, defaultLevelChoices(this.pc)));
       this.levelTaken = true;
       this.restCompanion();
     }

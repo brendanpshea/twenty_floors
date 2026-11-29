@@ -9,6 +9,7 @@ import type {
   BuildPreset,
   ChoiceSlot,
   CreationOptions,
+  FeatOffer,
   DamagePart,
   PassiveEffect,
   Creature,
@@ -41,6 +42,7 @@ import {
 } from './spells';
 import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
+import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
 import { describePassive } from './describe';
@@ -143,10 +145,14 @@ export function finalAbilities(build: CharacterBuild): AbilityScores {
   const out = { ...build.baseAbilities };
   for (const a of ABILITIES) out[a] += build.abilityIncreases[a] ?? 0;
   // Level-up choices: Ability Score Improvements ("asi4", "asi6", ...) in level order, then the Epic Boon.
-  const keys = Object.keys(build.choices ?? {})
-    .filter((k) => /^asi\d+$/.test(k))
-    .sort((x, y) => Number(x.slice(3)) - Number(y.slice(3)));
-  for (const k of keys) {
+  for (const k of asiKeys(build.choices)) {
+    // A feat pick (`feat:<id>`): its +1 goes to the ability stored beside it (cap 20, like an ASI).
+    const featId = featIdOf(build.choices[k]);
+    if (featId !== undefined) {
+      const ability = featBonusAbility({ key: k, level: Number(k.slice(3)), id: featId, ...(ABILITIES.includes(build.choices[`${k}_ability`] as Ability) ? { ability: build.choices[`${k}_ability`] as Ability } : {}) });
+      if (ability) out[ability] = Math.max(out[ability], Math.min(20, out[ability] + 1));
+      continue;
+    }
     for (const part of (build.choices[k] as string).split(',')) {
       const m = /^(str|dex|con|int|wis|cha)\+(\d)$/.exec(part);
       if (m) out[m[1] as Ability] = Math.max(out[m[1] as Ability], Math.min(20, out[m[1] as Ability] + Number(m[2])));
@@ -226,11 +232,13 @@ export function validateBuild(build: CharacterBuild): string[] {
     const subs = cls.subclasses ?? [];
     if (choices['subclass'] !== undefined && !subs.some((x) => x.id === choices['subclass'])) errors.push(`Invalid subclass: ${choices['subclass']}.`);
     for (const key of Object.keys(choices)) {
-      if (key !== 'masteries' && key !== 'subclass' && key !== ORIGIN_FEAT_KEY && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
+      if (key !== 'masteries' && key !== 'subclass' && key !== ORIGIN_FEAT_KEY && !isLevelPickKey(key, build) && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
         errors.push(`Unknown choice: ${key}.`);
       }
     }
   }
+  // Level-up picks: ability score improvements and feats (old saves with plain ASI values stay valid).
+  errors.push(...validateLevelPicks(build));
   // Species choices (Draconic Ancestry, Fiendish Legacy): optional (a saved build without one uses the default), but valid when present.
   if (species) {
     for (const slot of speciesSlots(species)) {
@@ -262,7 +270,8 @@ export function validateBuild(build: CharacterBuild): string[] {
 function hpPerLevel(build: CharacterBuild): number {
   const cls = classOf(build);
   const sp = speciesOf(build);
-  return Math.max(1, cls.hitDie + abilityMod(finalAbilities(build).con) + sp.hpPerLevel);
+  // Enduring: +2 hit points every level.
+  return Math.max(1, cls.hitDie + abilityMod(finalAbilities(build).con) + sp.hpPerLevel + (hasFeat(build, 'enduring') ? 2 : 0));
 }
 
 function characterResources(build: CharacterBuild, level: number): Record<string, ResourcePool> {
@@ -305,9 +314,9 @@ function addToStack(inv: ItemStack[], itemId: string, qty: number): void {
 
 // ------------------------------------------------------------------ equipment
 
-/** Fighting styles the hero has: the level-1 style and, from level 7 (Champion), a second one. */
+/** Fighting styles the hero has: the level-1 style, from level 7 (Champion) a second one, and styles taken as feats. */
 function fightingStyles(pc: PlayerCharacter): string[] {
-  return [pc.build.choices['fightingStyle'], pc.build.choices['fightingStyle2']].filter((s): s is string => typeof s === 'string');
+  return [pc.build.choices['fightingStyle'], pc.build.choices['fightingStyle2'], ...featStyles(pc.build)].filter((s): s is string => typeof s === 'string');
 }
 
 /** Ability scores with the worn and equipped item passives applied (Gauntlets of Ogre Power, Headband of Intellect...). */
@@ -329,6 +338,8 @@ export function computeAc(pc: PlayerCharacter): number {
   }
   const shield = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
   if (shield?.kind === 'shield') ac += (shield.shieldBonus ?? 2) + (shield.magicBonus ?? 0);
+  // Twin Blades: +1 AC while a weapon is wielded in each hand.
+  if (hasFeat(pc.build, 'twin_blades') && offhandPartner(pc)) ac += 1;
   // Barkskin: Armor Class cannot be lower than the spell's floor.
   const floor = creaturePassives(pc).reduce((n, p) => Math.max(n, p.type === 'minimumAc' ? p.ac : 0), 0);
   return Math.max(ac + passiveAcBonus(pc), floor);
@@ -511,12 +522,16 @@ function weaponAction(
 }
 
 const isLight = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && i.weapon.properties.includes('light');
+const oneHandedMelee = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && !i.weapon.properties.includes('twoHanded');
 
 /** The off-hand Light weapon that pairs with the main hand for two-weapon fighting, if any. */
 function offhandPartner(pc: PlayerCharacter): ItemDef | undefined {
   const main = pc.equipped.mainHand ? getItem(pc.equipped.mainHand) : undefined;
   const off = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
-  if (!main || !off || !isLight(main) || !isLight(off)) return undefined;
+  if (!main || !off) return undefined;
+  // Twin Blades: any one-handed melee weapon pairs with another; otherwise both must be Light.
+  const twin = hasFeat(pc.build, 'twin_blades') && oneHandedMelee(main) && oneHandedMelee(off);
+  if (!twin && !(isLight(main) && isLight(off))) return undefined;
   const owned = pc.inventory.find((s) => s.itemId === main.id)?.quantity ?? 1;
   return off.id === main.id && owned < 2 ? undefined : off;
 }
@@ -797,7 +812,9 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const actions: ActionDef[] = [...weaponActions(pc, abilities, pb)];
 
   const resources: Record<string, ResourcePool> = clone(pc.resources);
-  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id)]) resources['_' + f] = flagPool(f);
+  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build)]) resources['_' + f] = flagPool(f);
+  // Ironclad: in heavy armor, weapon damage taken drops by the proficiency bonus (the flag's value).
+  if (hasFeat(pc.build, 'ironclad') && (pc.equipped.armor ? getItem(pc.equipped.armor)?.armor?.category : undefined) === 'heavy') resources['_ironclad'] = { name: 'Ironclad', current: pb, max: 0, refresh: 'longRest' };
   if (pc.build.choices['epicBoon'] === 'combatProwess') resources['_combatProwess'] = flagPool('combatProwess');
   // Extra Attack: attacks per Attack action, and how many of each thrown weapon are carried (one throw per weapon per attack).
   const attacks = cls.attacksAt?.(pc.level) ?? 1;
@@ -1027,7 +1044,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     level: pc.level,
     abilities,
     proficiencyBonus: pb,
-    saveProficiencies: [...cls.saves],
+    saveProficiencies: [...new Set([...cls.saves, ...featSaves(pc.build)])],
     ac: computeAc(pc),
     maxHp: pc.maxHp + passiveMaxHp(pc),
     // Full health stays full when an item raises the maximum.
@@ -1119,8 +1136,16 @@ function levelSlots(pc: PlayerCharacter, to: number): ChoiceSlot[] {
   const out: ChoiceSlot[] = [];
   for (const slot of cls.levelChoices[to] ?? []) {
     let options = slot.options.map((o) => ({ ...o }));
-    if (slot.key.startsWith('asi')) options = options.filter((o) => asiUseful(abilities, o.id));
+    const isAsi = slot.key.startsWith('asi');
+    if (isAsi) options = options.filter((o) => asiUseful(abilities, o.id));
     if (slot.key === 'fightingStyle2') options = options.filter((o) => !fightingStyles(pc).includes(o.id));
+    if (isAsi) {
+      // An ASI level is "ability scores or a feat": the ability scores are the options, the feats come with their prerequisites checked.
+      const offers = featOffers(pc.build, slot.key);
+      const wanted = new Set(suggestedFeatIds(pc.build, offers));
+      out.push({ ...slot, name: 'Ability scores or a feat', options, feats: offers.map((o) => (wanted.has(o.id) ? { ...o, suggested: true } : o)) });
+      continue;
+    }
     out.push({ ...slot, options });
   }
   if ((cls.weaponMasteriesAt?.(to) ?? 0) > (cls.weaponMasteriesAt?.(pc.level) ?? 0)) {
@@ -1145,10 +1170,25 @@ export function previewLevelUp(pc: PlayerCharacter): LevelUpPreview | null {
   }
   const attacks = cls.attacksAt?.(to) ?? 1;
   const slots = levelSlots(pc, to);
-  if (slots.some((s) => s.key.startsWith('asi'))) feats.push('Hit points rise retroactively if the improvement raises your Constitution modifier.');
+  if (slots.some((s) => s.key.startsWith('asi'))) feats.push('Raise your ability scores or take a feat. Hit points rise retroactively if your Constitution modifier rises (or with Enduring).');
   if (cls.weaponMasteriesAt && cls.weaponMasteriesAt(to) > cls.weaponMasteriesAt(pc.level)) feats.push(`Weapon Mastery: you can now use ${cls.weaponMasteriesAt(to)} weapon kinds.`);
   if (attacks > (cls.attacksAt?.(pc.level) ?? 1)) feats.push(`Attack action: ${attacks} attacks.`);
   return { fromLevel: pc.level, toLevel: to, hpGain: hpPerLevel(pc.build), featureSummaries: feats, choices: slots };
+}
+
+/** Fill the follow-up choices of a suggested feat: the ability (the one that gains most, a useful save for Unshakable) and any sub-choices. */
+function followUps(pc: PlayerCharacter, offer: FeatOffer, out: Record<string, string>): void {
+  const ab = finalAbilities(pc.build);
+  if (offer.abilityKey && offer.abilityOptions && offer.abilityOptions.length > 0) {
+    const opts = offer.abilityOptions;
+    const save = getFeat(offer.id)?.chooseSave;
+    const best = save ? (['wis', 'con', 'dex', 'int', 'cha', 'str'] as Ability[]).find((a) => opts.includes(a)) : [...opts].filter((a) => ab[a] < 20).sort((a, b) => ab[b] - ab[a])[0];
+    out[offer.abilityKey] = best ?? (opts[0] as Ability);
+  }
+  for (const sub of offer.slots ?? []) {
+    const used = (offer.slots ?? []).filter((x) => x.group !== undefined && x.group === sub.group && out[x.key] !== undefined).map((x) => out[x.key]);
+    out[sub.key] = (sub.options.find((o) => !used.includes(o.id)) ?? (sub.options[0] as { id: string })).id;
+  }
 }
 
 /**
@@ -1170,6 +1210,14 @@ export function suggestedLevelChoices(pc: PlayerCharacter): Record<string, strin
     const has = (id: string): boolean => slot.options.some((o) => o.id === id);
     let pick: string | undefined;
     if (slot.key.startsWith('asi')) {
+      const offers = slot.feats ?? [];
+      const wishFeat = suggestedFeatIds(pc.build, offers)[0];
+      // The first feat slot takes the build's first feat; later slots raise the main ability to 20 first, then take the build's feats.
+      if (wishFeat !== undefined && (asiKeys(pc.build.choices).length === 0 || ab[primary] >= 20)) {
+        out[slot.key] = FEAT_PREFIX + wishFeat;
+        followUps(pc, offers.find((o) => o.id === wishFeat) as FeatOffer, out);
+        continue;
+      }
       // A Wizard Knight casts with Intelligence: after the weapon score, Intelligence comes before Constitution.
       const wizard = pc.build.choices['subclass'] === 'wizard_knight';
       const wish = wizard
@@ -1182,6 +1230,14 @@ export function suggestedLevelChoices(pc: PlayerCharacter): Record<string, strin
         `${primary === 'str' ? 'dex' : 'str'}+2`,
       ];
       pick = wish.find((id) => id !== '' && has(id));
+      if (pick === undefined && slot.options.length === 0) {
+        const any = offers.find((o) => !o.disabled);
+        if (any) {
+          out[slot.key] = FEAT_PREFIX + any.id;
+          followUps(pc, any, out);
+          continue;
+        }
+      }
     } else if (slot.key === 'fightingStyle2') {
       const main = pc.equipped.mainHand ? getItem(pc.equipped.mainHand) : undefined;
       const pref = main?.weapon?.properties.includes('twoHanded') ? ['greatWeaponFighting', 'defense'] : pc.equipped.ranged && !pc.equipped.mainHand ? ['archery', 'defense'] : ['defense', 'archery', 'twoWeaponFighting'];
@@ -1202,6 +1258,30 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   const conBefore = abilityMod(finalAbilities(pc.build).con);
   for (const slot of preview.choices) {
     const picked = choices[slot.key];
+    const featId = featIdOf(picked);
+    if (featId !== undefined) {
+      // A feat in an ability score slot: its prerequisite, the ability pick and any sub-choices are checked here.
+      const offer = slot.feats?.find((o) => o.id === featId);
+      if (!offer) throw new Error(`Invalid or missing choice: ${slot.name}`);
+      if (offer.disabled) throw new Error(`${offer.name}: ${offer.disabled}`);
+      next.build.choices[slot.key] = picked as string;
+      if (offer.abilityKey && offer.abilityOptions) {
+        const ability = choices[offer.abilityKey] ?? (offer.abilityOptions.length === 1 ? offer.abilityOptions[0] : undefined);
+        if (!ability || !offer.abilityOptions.includes(ability as Ability)) throw new Error(`Choose an ability for ${offer.name}.`);
+        next.build.choices[offer.abilityKey] = ability;
+      }
+      const seen = new Map<string, string[]>();
+      for (const sub of offer.slots ?? []) {
+        const v = choices[sub.key];
+        if (!v || !sub.options.some((o) => o.id === v)) throw new Error(`Invalid or missing choice: ${sub.name}`);
+        if (sub.group) {
+          if ((seen.get(sub.group) ?? []).includes(v)) throw new Error(`Choose different options for ${sub.name}.`);
+          seen.set(sub.group, [...(seen.get(sub.group) ?? []), v]);
+        }
+        next.build.choices[sub.key] = v;
+      }
+      continue;
+    }
     if (!picked || !slot.options.some((o) => o.id === picked)) throw new Error(`Invalid or missing choice: ${slot.name}`);
     next.build.choices[slot.key] = picked;
     if (slot.key.startsWith('mastery')) next.build.choices['masteries'] = [...masteredKinds(pc), picked].join(',');
@@ -1209,7 +1289,9 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   next.level = preview.toLevel;
   // A higher Constitution modifier counts for every level already taken (SRD), then the new level's hit points.
   const retro = (abilityMod(finalAbilities(next.build).con) - conBefore) * pc.level;
-  const gain = hpPerLevel(next.build) + Math.max(0, retro);
+  // Enduring is retroactive too: +2 for each level already taken.
+  const enduring = hasFeat(next.build, 'enduring') && !hasFeat(pc.build, 'enduring') ? 2 * pc.level : 0;
+  const gain = hpPerLevel(next.build) + Math.max(0, retro) + enduring;
   next.maxHp += gain;
   next.hp += gain;
   next.hitDiceLeft += 1;
@@ -1219,6 +1301,8 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
       ? { ...pool, current: Math.max(0, Math.min(pool.max, old.current + (pool.max - old.max))) }
       : { ...pool };
   }
+  // Magic Initiate taken as a feat: its level 1 spell comes with a use per long rest.
+  for (const [key, pool] of Object.entries(spellPools(next.build))) if (!next.resources[key]) next.resources[key] = { ...pool };
   for (const [key, pool] of Object.entries(speciesResources(speciesOf(next.build), next.level))) {
     const old = next.resources[key];
     next.resources[key] = old
@@ -1279,7 +1363,7 @@ export function takeShortRest(pc: PlayerCharacter, rng: Rng): { pc: PlayerCharac
       if (n) pool.current = Math.min(pool.max, pool.current + n);
     }
   }
-  return { pc: next, healed, hitDiceSpent: spent };
+  return { pc: withRally(next), healed, hitDiceSpent: spent };
 }
 
 /** Would a long rest do anything? */
@@ -1297,7 +1381,32 @@ export function longRest(pc: PlayerCharacter): PlayerCharacter {
   next.hp = next.maxHp;
   next.hitDiceLeft = next.level;
   for (const [key, pool] of Object.entries(next.resources)) if (key !== 'lastStand') pool.current = pool.max;
-  return next;
+  return withRally(next);
+}
+
+/** Rally: the temporary hit points a rest (and the start of a run) gives the hero and the companion: level + the better of Wisdom or Charisma modifier (at least 1). 0 without the feat. */
+export function rallyTempHp(pc: PlayerCharacter): number {
+  if (!hasFeat(pc.build, 'rally')) return 0;
+  const ab = effectiveAbilities(pc);
+  return Math.max(1, pc.level + Math.max(abilityMod(ab.wis), abilityMod(ab.cha)));
+}
+
+/** The hero after a rest, with Rally's temporary hit points (they do not stack: the higher amount stays). Mutates and returns `pc` (a copy the caller owns). */
+function withRally(pc: PlayerCharacter): PlayerCharacter {
+  const amount = rallyTempHp(pc);
+  if (amount <= 0) return pc;
+  pc.resources['_tempHp'] = { name: 'Temporary HP', current: Math.max(amount, pc.resources['_tempHp']?.current ?? 0), max: 0, refresh: 'longRest' };
+  return pc;
+}
+
+/** The hero with Rally's temporary hit points as after a rest (a copy). For a hero who took the feat at a level-up, and at the start of a run. */
+export function applyRally(pc: PlayerCharacter): PlayerCharacter {
+  return withRally(clone(pc));
+}
+
+/** What the hero's feats change for the companion's rests and fight: Battle Bond and Rally's temporary hit points. */
+export function companionFeats(pc: PlayerCharacter): { battleBond: boolean; rallyTemp: number } {
+  return { battleBond: hasFeat(pc.build, 'battle_bond'), rallyTemp: rallyTempHp(pc) };
 }
 
 /** Entering a floor restores Last Stand (once per floor, however many long rests). */
@@ -1546,9 +1655,11 @@ function planEquip(pc: PlayerCharacter, item: ItemDef): EquipPlan {
     const what = off.kind === 'shield' ? 'the shield' : 'the off-hand weapon';
     return { slot: 'mainHand', clears: ['offHand'], reason: `${item.name} needs both hands: ${what} is put away.` };
   }
-  const light = isLight(item);
+  // Twin Blades: any one-handed melee weapon pairs, not only a Light one.
+  const twin = hasFeat(pc.build, 'twin_blades') && oneHandedMelee(item);
+  const light = isLight(item) || twin;
   // A second Light weapon goes to the off hand for two-weapon fighting when the main hand holds a Light weapon and there is no shield.
-  if (light && isLight(main) && !off && (main?.id !== item.id || (pc.inventory.find((s) => s.itemId === item.id)?.quantity ?? 0) >= 2)) {
+  if (light && (isLight(main) || (twin && oneHandedMelee(main))) && !off && (main?.id !== item.id || (pc.inventory.find((s) => s.itemId === item.id)?.quantity ?? 0) >= 2)) {
     return { slot: 'offHand', clears: [], reason: `${item.name} goes in your off hand for two-weapon fighting.` };
   }
   // A new main-hand weapon that is not Light cannot pair with an off-hand weapon.

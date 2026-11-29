@@ -1,5 +1,5 @@
 import type { CompanionState, GridPos } from '../core/types';
-import { bondHeroLevel, companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, isDispersed, nextToHazard } from '../rules';
+import { bondHeroLevel, companionFeats, companionLongRest, companionNeedsRest, createCompanion, getCompanion, isChasmEdge, isChokepoint, isDispersed, nextToHazard } from '../rules';
 import { cellDistance } from './fog';
 import type { CompanionRuntime, FloorState } from './floorState';
 import { samePos } from './floorState';
@@ -45,21 +45,23 @@ export function makeCompanionRuntime(state: FloorState, saved: CompanionState | 
   if (!def) return null;
   const pos = companionSpot(state, state.player.pos) ?? { ...state.player.pos };
   const copy = JSON.parse(JSON.stringify(saved)) as CompanionState;
-  return { def, state: copy, creature: createCompanion(def, bondHeroLevel(state.pc), copy, pos), dispersed: isDispersed(copy) };
+  return { def, state: copy, creature: createCompanion(def, bondHeroLevel(state.pc), copy, pos, companionFeats(state.pc).battleBond), dispersed: isDispersed(copy) };
 }
 
 /** Rebuild the companion creature from its saved state (after a fight or a rest), keeping its cell. */
 export function rebuildCompanion(state: FloorState): void {
   const rt = state.companion;
   if (!rt) return;
-  rt.creature = createCompanion(rt.def, bondHeroLevel(state.pc), rt.state, rt.creature.pos);
+  rt.creature = createCompanion(rt.def, bondHeroLevel(state.pc), rt.state, rt.creature.pos, companionFeats(state.pc).battleBond);
   rt.dispersed = isDispersed(rt.state);
 }
 
 /** A short rest would heal the companion: it is here (not dispersed) and hurt. A short rest heals it to full. */
 export function companionWantsShortRest(state: FloorState): boolean {
   const rt = state.companion;
-  if (!rt || rt.dispersed) return false;
+  if (!rt) return false;
+  // Battle Bond: a short rest brings a dispersed companion back.
+  if (rt.dispersed) return companionFeats(state.pc).battleBond;
   return rt.creature.hp < rt.creature.maxHp;
 }
 
@@ -75,7 +77,7 @@ export function companionWantsLongRest(state: FloorState): boolean {
 /** The companion state after a long rest at the hero's current level. */
 export function longRested(state: FloorState): CompanionState | null {
   const rt = state.companion;
-  return rt ? companionLongRest(rt.state, rt.def, bondHeroLevel(state.pc)) : null;
+  return rt ? companionLongRest(rt.state, rt.def, bondHeroLevel(state.pc), companionFeats(state.pc)) : null;
 }
 
 /** A default companion for a headless run or a dev start: cycle by seed. */

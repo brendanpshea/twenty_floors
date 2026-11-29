@@ -99,7 +99,7 @@ describe('paladin class data', () => {
     }
     expect(previewLevelUp(pc)).toBeNull();
     expect(pc.build.choices['epicBoon']).toBe('combatProwess');
-    expect(Object.keys(pc.build.choices).filter((k) => k.startsWith('asi'))).toEqual(['asi4', 'asi8', 'asi12', 'asi16']);
+    expect(Object.keys(pc.build.choices).filter((k) => /^asi\d+$/.test(k))).toEqual(['asi4', 'asi8', 'asi12', 'asi16']);
     expect(slotCounts(pc.resources).map((s) => s.max)).toEqual([4, 3, 3, 3, 2]);
   });
 

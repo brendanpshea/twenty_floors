@@ -1,6 +1,7 @@
 import type { CombatBeginOptions, Creature, MonsterDef, PlayerCharacter, Skill } from '../core/types';
 import type { Rng } from '../core/rng';
 import { getBackground } from './backgrounds';
+import { hasFeat } from './feats';
 import { effectiveAbilities } from './character';
 import { classFor, hasClassFeature } from './classes';
 import type { RollMode } from './conditions';
@@ -86,9 +87,14 @@ export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.
     name,
     stealthBonus: abilityMod(ab.dex) + skillProficiency(pc, 'stealth'),
     stealthMode: armor?.stealthDisadvantage ? 'disadvantage' : 'normal',
-    passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception'),
+    passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc),
     ...(stalks(pc) ? { stalksBosses: true } : {}),
   };
+}
+
+/** Sharp Eyes (feat): +5 to passive Perception and passive Investigation. */
+function sharpEyes(pc: PlayerCharacter): number {
+  return hasFeat(pc.build, 'sharp_eyes') ? 5 : 0;
 }
 
 /** Whether the hero's class feature lets it surprise bosses (HOUSE RULE, Stalker). */
@@ -103,8 +109,8 @@ export function stalks(pc: PlayerCharacter): boolean {
  */
 export function heroTrapSense(pc: PlayerCharacter): { passive: number; skill: 'Perception' | 'Investigation' } {
   const ab = effectiveAbilities(pc);
-  const perception = 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception');
-  const investigation = 10 + abilityMod(ab.int) + skillProficiency(pc, 'investigation');
+  const perception = 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc);
+  const investigation = 10 + abilityMod(ab.int) + skillProficiency(pc, 'investigation') + sharpEyes(pc);
   return investigation > perception ? { passive: investigation, skill: 'Investigation' } : { passive: perception, skill: 'Perception' };
 }
 

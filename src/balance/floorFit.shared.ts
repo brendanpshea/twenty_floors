@@ -1,7 +1,7 @@
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
-import { addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
+import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar } from '../rules';
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 
@@ -16,6 +16,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
+  pc = applyRally(pc);
   // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
   pc = enterFloor(scheduleGear(pc));
@@ -26,7 +27,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   const potion = depth > 1 && !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_POTIONS'] ? bestPotion(shopStock(depth, pc)) : undefined;
   if (potion) pc = { ...pc, inventory: [...pc.inventory.filter((s) => !s.itemId.startsWith('potion')), { itemId: potion.id, quantity: 4 }] };
   if (pc.level < COMPANION_JOIN_LEVEL) return { pc };
-  return { pc, companion: withScheduledCollar(companionLongRest({ id: companionId, hp: 1, resources: {}, stance: 'close' }, requireCompanion(companionId), bondHeroLevel(pc)), depth) };
+  return { pc, companion: withScheduledCollar(companionLongRest({ id: companionId, hp: 1, resources: {}, stance: 'close' }, requireCompanion(companionId), bondHeroLevel(pc), companionFeats(pc)), depth) };
 }
 
 /** The Defender's kit with a warhammer in the main hand and Push among the mastered kinds (a Hammer-and-shield variant). */
