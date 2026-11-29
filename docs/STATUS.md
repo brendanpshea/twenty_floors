@@ -818,3 +818,15 @@ easier per fight: `depthScale` `[1, 1, 1, 0.6, 0.62, 0.74, 0.9, 0.85, 0.82, 1.12
 and floor 3 rooms smaller (`combatFactorByDepth[2]` 0.47) so its boss stays the dangerous fight. Quick passes (12 runs a
 floor, shield Fighter, Paladin, Ranger archer, Wizard Knight): floors 4-18 and 20 average about 60-80%; floors 15 and 19
 about 85%. Wizard Knight is the weakest on floors 5-6 (about 40%); Ranger archer the strongest on floor 5 (100%).
+
+## Floor surface variety (29 November 2026)
+
+Floors looked alike because every tile got the same detail recipe. `src/render/floorWear.ts` (pure, seeded by `plan.seed`, no three.js) now adds three things, all in the existing merged chunk geometry and configured per theme by `FloorDetail.wear` in `themeLooks.ts`:
+
+- **Wear fields** (per-cell maps, computed once per floor): `worn` (door-to-door routes inside each room via a small shortest-path search, whole corridors), `edge` (distance to walls, corners a little more), `damp` (distance to water, plus optional ambient patches), `soot` (distance to lights and brazier/torch/forge/campfire props). They tint floor vertices by bilinear sampling, so the stain is smooth across tile boundaries and costs no triangles. They also bias cracking (`crackMultiplier`: fewer cracks on worn cells, more at edges) and grime depth/strength at wall feet. Weights are per theme (ice: low soot, frost-tinted damp; sewers: strong damp; crypt: strong edge; foundry/hell: strong soot).
+- **One macro feature per room** (chance per theme, some rooms none): fissure, roots, dried channel, glow vein (glow themes), frost crack, drag trail. A single random walk (plus a few forks) in cell units that stays on the room's floor cells, away from doors and their neighbours, carpet and heavy props, drawn as one chain of tapering strips (the drag trail is a soft multiplied decal). Each segment is attributed to the cell under its midpoint, so fog of war reveals it tile by tile.
+- **Tile layouts per room**: classic slabs, running bond (world-aligned courses so joints carry across tiles), irregular flags (joint endpoints hashed per tile edge so joints continue into the neighbour), radial (spokes through the room centre and ring segments), border course (different tone along walls) and cave `plates`. Picked per room by theme weights, leaning away from a neighbouring room's layout. Implemented as cut lines over the same square (`tileCuts`, `splitPoly`, `chordOf`).
+
+`?quality=low` (`buildFloor(..., { rich: false })`, passed from `Renderer3D.loadFloor`) drops the macro features and layouts; the wear tint and crack bias stay (they add no geometry). The setting is read when a floor is built, so changing quality mid-floor shows the extras from the next floor.
+
+Triangles per floor (floor meshes, rich vs before): +5% to +20% across warrens, crypt, depths, sewers, fungal, hold, library, foundry, ice, ruin, hell, lair at seeds 1 and 2 (worst: depths seed 1, +19.8%). Tests: `src/render/floorWear.test.ts`.

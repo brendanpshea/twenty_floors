@@ -19,6 +19,8 @@ import { Bake } from './bake';
 import type { Fow } from './fow';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
+import type { MacroFeature, SlabLayout } from './floorWear';
+import { chordOf, computeWearFields, crackMultiplier, pickLayouts, planMacros, resolveWear, sampleField, splitPoly, tileCuts } from './floorWear';
 
 export const WALL_HEIGHT = 1.6;
 /** Warrens walls are lower and flatter so tunnels stay readable. */
@@ -122,7 +124,13 @@ const LAVA_FRAG_BODY = `{
   diffuseColor.rgb *= lv;
 }`;
 
-export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBuild {
+export interface FloorBuildOptions {
+  /** Room-scale extras that cost triangles (macro features, slab layouts). Off on 'low' quality. Default true. */
+  rich?: boolean;
+}
+
+export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: FloorBuildOptions = {}): FloorBuild {
+  const rich = opts.rich !== false;
   const W = plan.width;
   const H = plan.height;
   const { kinds, elevation } = plan;
@@ -234,6 +242,9 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
   const vc: V = new Float32Array(6);
   const vd: V = new Float32Array(6);
 
+  /** While set, floor vertices are multiplied by the wear tint at their position (smooth across tile boundaries). */
+  let tintFn: ((x: number, z: number, o: Float32Array) => void) | null = null;
+  const TM = new Float32Array(3);
   const setV = (v: V, x: number, y: number, z: number, alb: number[], shade: number): void => {
     bake.sample(x, z, S);
     v[0] = x;
@@ -242,6 +253,12 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
     v[3] = alb[0]! * S[0]! * shade;
     v[4] = alb[1]! * S[1]! * shade;
     v[5] = alb[2]! * S[2]! * shade;
+    if (tintFn) {
+      tintFn(x, z, TM);
+      v[3] = v[3]! * TM[0]!;
+      v[4] = v[4]! * TM[1]!;
+      v[5] = v[5]! * TM[2]!;
+    }
   };
 
   let curBase = -999;
@@ -632,6 +649,58 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
     return false;
   };
 
+  // ---- wear fields, layouts, macro features (floorWear.ts) ----
+  const wear = detail ? resolveWear(detail.wear, detail.slabs) : null;
+  const fields = detail && wear ? computeWearFields(plan, wear) : null;
+  const layouts: SlabLayout[] = detail && wear && rich ? pickLayouts(plan, wear) : [];
+  const unit = (c: number[]): number[] => {
+    const m = Math.max(c[0]!, c[1]!, c[2]!, 1e-4);
+    return [c[0]! / m, c[1]! / m, c[2]! / m];
+  };
+  const dampHue = wear ? unit(rgbOf(wear.dampColor)) : WHITE;
+  const sootHue = wear ? unit(rgbOf(wear.sootColor)) : WHITE;
+  const wearTint = (x: number, z: number, o: Float32Array): void => {
+    const f = fields!;
+    const wr = wear!;
+    const wn = clamp(sampleField(f.worn, W, H, x, z) * wr.worn, 0, 1);
+    const en = clamp(sampleField(f.edge, W, H, x, z) * wr.edge, 0, 1);
+    const dn = clamp(sampleField(f.damp, W, H, x, z) * wr.damp, 0, 1);
+    const sn = clamp(sampleField(f.soot, W, H, x, z) * wr.soot, 0, 1);
+    const lift = 1 + 0.12 * wn;
+    const ek = 0.3 * en;
+    const dk = 0.6 * dn;
+    const sk = 0.62 * sn;
+    for (let c = 0; c < 3; c++) {
+      let m = lift;
+      m *= 1 + (grimeMul[c]! - 1) * ek;
+      m *= 1 + (dampHue[c]! * 0.82 - 1) * dk;
+      m *= 1 + (sootHue[c]! * 0.6 - 1) * sk;
+      o[c] = m;
+    }
+  };
+  const cryptCarpetAt = (cx: number, cy: number): boolean => {
+    if (look.id !== 'crypt') return false;
+    const r = plan.roomIds[cy * W + cx]!;
+    const room = r >= 0 ? plan.rooms[r] : undefined;
+    if (!room) return false;
+    const bw = room.bounds.x1 - room.bounds.x0 + 1;
+    const bh = room.bounds.y1 - room.bounds.y0 + 1;
+    if (!(Math.min(bw, bh) >= 7 && Math.max(bw, bh) >= 9)) return false;
+    const along = bw >= bh;
+    const mid = along ? (room.bounds.y0 + room.bounds.y1) / 2 : (room.bounds.x0 + room.bounds.x1) / 2;
+    const c = along ? cy : cx;
+    const lo = along ? room.bounds.x0 + 1 : room.bounds.y0 + 1;
+    const hi = along ? room.bounds.x1 - 1 : room.bounds.y1 - 1;
+    const pos = along ? cx : cy;
+    return Math.abs(c - mid) <= 0.51 && pos >= lo && pos <= hi;
+  };
+  const layoutAt = (idx: number): SlabLayout => {
+    const r = plan.roomIds[idx]!;
+    const l = r >= 0 ? layouts[r] : undefined;
+    if (l === undefined || (l === 'classic' && !detail!.slabs)) return detail!.slabs ? 'classic' : 'plain';
+    return l;
+  };
+
   /** A flat strip from (ax, az) to (bx, bz), `w0` wide at the start tapering to `w1`, at height y. */
   const strip = (buf: Buf, idx: number, ax: number, az: number, bx: number, bz: number, w0: number, w1: number, y: number, col: number[], shade = 1, raw = false): void => {
     const dx = bx - ax;
@@ -689,6 +758,100 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
         strip(buf, idx, xm, zm, x1, zm, 0.022, 0.022, jy, joint);
       }
       strip(buf, idx, xm, z0, xm, z1, 0.022, 0.022, jy, joint);
+    }
+  };
+
+  /** Running bond: courses of bricks aligned to the world, so rows and joints carry on across tiles. */
+  const bondTile = (buf: Buf, idx: number, cx: number, cy: number, x0: number, z0: number, x1: number, z1: number, y: number, alb: number[], alongX: boolean): void => {
+    const COURSE = CELL / 2;
+    const BRICK = CELL * 0.75;
+    const u0 = alongX ? x0 : z0;
+    const u1 = alongX ? x1 : z1;
+    const v0 = alongX ? z0 : x0;
+    const v1 = alongX ? z1 : x1;
+    const put = (v: V, u: number, vv: number, c: number[]): void => (alongX ? setV(v, u, y, vv, c, 1) : setV(v, vv, y, u, c, 1));
+    const joint = jointC ? mix3(scale3(alb, 0.7), jointC, 0.6) : scale3(alb, 0.48);
+    const jy = y + 0.003;
+    const line = (ua: number, va_: number, ub: number, vb_: number): void => {
+      if (alongX) strip(buf, idx, ua, va_, ub, vb_, 0.02, 0.02, jy, joint);
+      else strip(buf, idx, va_, ua, vb_, ub, 0.02, 0.02, jy, joint);
+    };
+    for (let j = Math.floor(v0 / COURSE); j * COURSE < v1 - 0.05; j++) {
+      const va0 = Math.max(v0, j * COURSE);
+      const va1 = Math.min(v1, (j + 1) * COURSE);
+      if (va1 - va0 < 0.05) continue;
+      if (va0 > v0 + 0.05) line(u0, va0, u1, va0);
+      const off = j & 1 ? BRICK / 2 : 0;
+      for (let k = Math.floor((u0 - off) / BRICK); k * BRICK + off < u1 - 0.05; k++) {
+        const ua0 = Math.max(u0, k * BRICK + off);
+        const ua1 = Math.min(u1, (k + 1) * BRICK + off);
+        if (ua1 - ua0 < 0.05) continue;
+        const c = scale3(alb, 0.93 + 0.14 * hash2(k + (alongX ? 0 : 977), j, 68));
+        put(va, ua0, va0, c);
+        put(vb, ua1, va0, c);
+        put(vc, ua1, va1, c);
+        put(vd, ua0, va1, c);
+        quad(buf, va, vb, vc, vd, idx, 0, 1, 0);
+        if (ua0 > u0 + 0.05) line(ua0, va0, ua0, va1);
+      }
+    }
+  };
+
+  /** A tile split by straight cuts (flags, radial spokes and rings, border course, cave plates), with a joint along each. */
+  const cutTile = (buf: Buf, idx: number, cx: number, cy: number, x0: number, z0: number, x1: number, z1: number, y: number, alb: number[], lay: SlabLayout): void => {
+    const rid = plan.roomIds[idx]!;
+    const room = rid >= 0 ? plan.rooms[rid] : undefined;
+    const sides = [0, 1, 2, 3].map((d) => kindAt(cx + DIRS[d]![0], cy + DIRS[d]![1]) === CellKind.Wall);
+    if (lay === 'border' && !sides.some(Boolean)) {
+      slabs(buf, idx, cx, cy, x0, z0, x1, z1, y, alb);
+      return;
+    }
+    const cuts = tileCuts(lay, plan.seed, cx, cy, x0, z0, x1, z1, room ? { cx: room.center.x, cy: room.center.y } : undefined, sides);
+    let pieces: { poly: [number, number][]; mul: number }[] = [{ poly: [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], mul: 1 }];
+    for (const c of cuts) {
+      const next: typeof pieces = [];
+      for (const pc of pieces) {
+        const [a, b] = splitPoly(pc.poly, c.px, c.pz, c.dx, c.dz);
+        const area = (q: [number, number][]): number => {
+          let s2 = 0;
+          for (let i = 0; i < q.length; i++) s2 += q[i]![0] * q[(i + 1) % q.length]![1] - q[(i + 1) % q.length]![0] * q[i]![1];
+          return Math.abs(s2) / 2;
+        };
+        if (area(a) < 0.02 || area(b) < 0.02) {
+          next.push(pc);
+          continue;
+        }
+        const sideOf = (q: [number, number][], rx: number, rz: number): boolean => {
+          let sx = 0;
+          let sz = 0;
+          for (const p of q) {
+            sx += p[0];
+            sz += p[1];
+          }
+          const s0 = c.dx * (rz - c.pz) - c.dz * (rx - c.px);
+          return (c.dx * (sz / q.length - c.pz) - c.dz * (sx / q.length - c.px)) * s0 > 0;
+        };
+        const ma = c.ref && c.mul ? (sideOf(a, c.ref[0], c.ref[1]) ? c.mul : 1) : 1;
+        const mb = c.ref && c.mul ? (sideOf(b, c.ref[0], c.ref[1]) ? c.mul : 1) : 1;
+        next.push({ poly: a, mul: pc.mul * ma }, { poly: b, mul: pc.mul * mb });
+      }
+      pieces = next;
+    }
+    const plates = lay === 'plates';
+    pieces.forEach((pc, k) => {
+      const c = scale3(alb, pc.mul * (plates ? 0.86 + 0.28 * hash2(cx * 5 + k, cy, 69) : 0.94 + 0.12 * hash2(cx * 5 + k, cy, 69)));
+      const q = pc.poly;
+      for (let i = 1; i + 1 < q.length; i++) {
+        setV(va, q[0]![0], y, q[0]![1], c, 1);
+        setV(vb, q[i]![0], y, q[i]![1], c, 1);
+        setV(vc, q[i + 1]![0], y, q[i + 1]![1], c, 1);
+        tri(buf, va, vb, vc, idx, 0, 1, 0);
+      }
+    });
+    const joint = jointC ? mix3(scale3(alb, 0.7), jointC, 0.6) : scale3(alb, plates ? 0.55 : 0.48);
+    for (const c of cuts) {
+      const ch = chordOf(c.px, c.pz, c.dx, c.dz, x0, z0, x1, z1);
+      if (ch) strip(buf, idx, ch[0][0], ch[0][1], ch[1][0], ch[1][1], plates ? 0.03 : 0.022, plates ? 0.03 : 0.022, y + 0.003, joint);
     }
   };
 
@@ -767,15 +930,15 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
   };
 
   /** Grime along the foot of a wall on side d: the `grime` multiplier at the wall, fading to nothing `depth` in. */
-  const grimeEdge = (idx: number, d: number, x0: number, z0: number, x1: number, z1: number, y: number, depth: number): void => {
+  const grimeEdge = (idx: number, d: number, x0: number, z0: number, x1: number, z1: number, y: number, depth: number, gmul: number[] = grimeMul): void => {
     const yy = y + 0.006;
     let ax: number, az: number, bx: number, bz: number, ix: number, iz: number;
     if (d === 0) { ax = x0; az = z0; bx = x1; bz = z0; ix = 0; iz = depth; }
     else if (d === 1) { ax = x1; az = z0; bx = x1; bz = z1; ix = -depth; iz = 0; }
     else if (d === 2) { ax = x1; az = z1; bx = x0; bz = z1; ix = 0; iz = -depth; }
     else { ax = x0; az = z1; bx = x0; bz = z0; ix = depth; iz = 0; }
-    setM(va, ax, yy, az, grimeMul);
-    setM(vb, bx, yy, bz, grimeMul);
+    setM(va, ax, yy, az, gmul);
+    setM(vb, bx, yy, bz, gmul);
     setM(vc, bx + ix, yy, bz + iz, WHITE);
     setM(vd, ax + ix, yy, az + iz, WHITE);
     quad(decalBuf, va, vb, vc, vd, idx, 0, 1, 0);
@@ -894,6 +1057,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
       }
 
       // Floor, Door, Water
+      tintFn = fields ? wearTint : null;
       const g = surface(cx, cy);
       minElev = Math.min(minElev, g);
       let alb: number[];
@@ -927,30 +1091,14 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
         } else {
           alb = scale3(mix3(fA, fB, hA), 0.88 + 0.24 * hB);
           // With floor detail, damage gathers where it makes sense: by walls and around heavy things.
-          const crackChance = detail ? (0.035 + (nearWall ? 0.14 : 0) + (heavyNear(cx, cy) ? 0.16 : 0)) * (detail.crackRate ?? 1) : 0.07;
+          const crackChance = detail ? (0.035 + (nearWall ? 0.14 : 0) + (heavyNear(cx, cy) ? 0.16 : 0)) * (detail.crackRate ?? 1) * (fields ? crackMultiplier(fields, idx, wear!) : 1) : 0.07;
           cracked = hash2(cx, cy, 51) < crackChance;
           if (cracked && !detail) alb = scale3(alb, 0.72);
           if (hash2(cx, cy, 52) < 0.06) off = (hash2(cx, cy, 53) - 0.5) * 0.05;
-          if (look.id === 'crypt') {
-            const r = plan.roomIds[idx]!;
-            const room = r >= 0 ? plan.rooms[r] : undefined;
-            if (room) {
-              const bw = room.bounds.x1 - room.bounds.x0 + 1;
-              const bh = room.bounds.y1 - room.bounds.y0 + 1;
-              if (Math.min(bw, bh) >= 7 && Math.max(bw, bh) >= 9) {
-                const along = bw >= bh;
-                const mid = along ? (room.bounds.y0 + room.bounds.y1) / 2 : (room.bounds.x0 + room.bounds.x1) / 2;
-                const c = along ? cy : cx;
-                const lo = along ? room.bounds.x0 + 1 : room.bounds.y0 + 1;
-                const hi = along ? room.bounds.x1 - 1 : room.bounds.y1 - 1;
-                const pos = along ? cx : cy;
-                if (Math.abs(c - mid) <= 0.51 && pos >= lo && pos <= hi) {
-                  alb = scale3(mix3(carpetC, alb, 0.22), 0.85 + 0.25 * hB);
-                  cracked = false;
-                  carpet = true;
-                }
-              }
-            }
+          if (cryptCarpetAt(cx, cy)) {
+            alb = scale3(mix3(carpetC, alb, 0.22), 0.85 + 0.25 * hB);
+            cracked = false;
+            carpet = true;
           }
         }
         if (k === CellKind.Door) alb = mix3(alb, woodC, 0.65);
@@ -966,7 +1114,10 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
       const groove = scale3(alb, look.groove);
       const yi = g + 0.04 + off;
       const plainStone = !!detail && k === CellKind.Floor && !isBridge && !carpet;
-      if (plainStone && detail.slabs) slabs(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb);
+      const lay: SlabLayout = !plainStone ? 'plain' : !rich ? (detail.slabs ? 'classic' : 'plain') : layoutAt(idx);
+      if (plainStone && lay === 'bond') bondTile(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, hash2(plan.roomIds[idx]!, plan.seed, 5) < 0.5);
+      else if (plainStone && (lay === 'flag' || lay === 'plates' || lay === 'radial' || lay === 'border')) cutTile(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, lay);
+      else if (plainStone && detail.slabs) slabs(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb);
       else {
         setV(va, x0 + INSET, yi, z0 + INSET, alb, 1);
         setV(vb, x1 - INSET, yi, z0 + INSET, alb, 1);
@@ -977,9 +1128,13 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
       if (k !== CellKind.Water) topY[idx] = yi;
       if (detail && k !== CellKind.Water && !isBridge) {
         let wallDir = -1;
+        // Worn routes keep their wall edges cleaner; edge-heavy themes let grime creep further in.
+        const wornHere = fields ? clamp(fields.worn[idx]! * wear!.worn, 0, 1) : 0;
+        const gk = (wear ? 0.7 + 0.45 * wear.edge : 1) * (1 - 0.5 * wornHere);
+        const gm = mix3(WHITE, grimeMul, 1 - 0.45 * wornHere);
         for (let d = 0; d < 4; d++) {
           if (kindAt(cx + DIRS[d]![0], cy + DIRS[d]![1]) !== CellKind.Wall) continue;
-          grimeEdge(idx, d, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, detail.grimeDepth);
+          grimeEdge(idx, d, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, detail.grimeDepth * gk, gm);
           if (wallDir < 0 || hash2(cx, cy, 80 + d) < 0.5) wallDir = d;
         }
         if (cracked && plainStone) organicCrack(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, wallDir);
@@ -1076,6 +1231,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
         if (!bands) continue;
         side(buf, idx, [o0[0], g, o0[1]], [o1[0], g, o1[1]], o0, o1, bot, bot, bands, mix3(alb, stoneC, 0.35), DIRS[d]![0], DIRS[d]![1], 0.1);
       }
+      tintFn = null;
       if (k === CellKind.Door) {
         const open = (dx: number, dy: number): boolean => isWalkKind(kindAt(cx + dx, cy + dy));
         const alongX = open(-1, 0) && open(1, 0);
@@ -1137,6 +1293,94 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow): FloorBui
       }
     }
   }
+
+  // Macro features: one continuous room-scale shape per room that has one (fissure, roots, dried channel, glow vein,
+  // frost crack, drag trail), drawn as chains of strips that cross tile boundaries.
+  const macros: MacroFeature[] = detail && wear && rich ? planMacros(plan, wear, (cx, cy) => heavyAt[cy * W + cx] === 1 || cryptCarpetAt(cx, cy)) : [];
+  const drawMacro = (f: MacroFeature): void => {
+    const fm = mix3(fA, fB, 0.5);
+    const topAt = (px: number, pz: number): number => {
+      const cx = Math.floor(px / CELL);
+      const cy = Math.floor(pz / CELL);
+      let m = NaN;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const x = cx + dx;
+        const yy = cy + dy;
+        if (x < 0 || yy < 0 || x >= W || yy >= H) continue;
+        const t = topY[yy * W + x]!;
+        if (t === t && !(m >= t)) m = t;
+      }
+      return m;
+    };
+    const wood = rgbOf(0x4a3624);
+    const woodHi = rgbOf(0x6b4f34);
+    const core = f.kind === 'roots' ? mix3(fm, wood, 0.8) : f.kind === 'channel' ? scale3(fm, 0.5) : mix3(fm, crackC, 0.85);
+    const rimCol = f.kind === 'roots' ? mix3(fm, woodHi, 0.5) : f.kind === 'channel' ? scale3(fm, 1.25) : mix3(fm, rimC, 0.5);
+    const chain = (pts: [number, number][], w0: number, taper: number, depth: number): void => {
+      const n = pts.length - 1;
+      let side = 1;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const t1 = (i + 1) / n;
+        const wA = w0 * (f.kind === 'channel' ? 1 - 0.25 * t : Math.max(0.12, 1 - taper * t));
+        const wB = w0 * (f.kind === 'channel' ? 1 - 0.25 * t1 : Math.max(0.12, 1 - taper * t1));
+        const px = pts[i]![0] * CELL;
+        const pz = pts[i]![1] * CELL;
+        const nx = pts[i + 1]![0] * CELL;
+        const nz = pts[i + 1]![1] * CELL;
+        const mx = (px + nx) / 2;
+        const mz = (pz + nz) / 2;
+        const ci = Math.floor(mz / CELL) * W + Math.floor(mx / CELL);
+        const ty = topAt(mx, mz);
+        if (ty !== ty || !(kinds[ci] === CellKind.Floor)) continue;
+        const y = ty + 0.006 + depth * 0.0004;
+        const cbuf = chunkOf(Math.floor(mx / CELL), Math.floor(mz / CELL));
+        const l = Math.hypot(nx - px, nz - pz) || 1;
+        const bx = px - ((nx - px) / l) * wA * 0.9;
+        const bz = pz - ((nz - pz) / l) * wA * 0.9;
+        if (f.kind === 'drag') {
+          // A soft trail: darkest on the line, fading to nothing at its sides (multiplied, so it takes the floor's tone).
+          const ux = -(nz - pz) / l;
+          const uz = (nx - px) / l;
+          const mid = mix3(WHITE, grimeMul, 0.85);
+          const ww = [wA * (0.8 + 0.4 * hash2(i, ci, 12)), wB * (0.8 + 0.4 * hash2(i + 1, ci, 12))];
+          for (const sd of [1, -1]) {
+            setM(va, bx, y, bz, mid);
+            setM(vb, nx, y, nz, mid);
+            setM(vc, nx + ux * ww[1]! * sd, y, nz + uz * ww[1]! * sd, WHITE);
+            setM(vd, bx + ux * ww[0]! * sd, y, bz + uz * ww[0]! * sd, WHITE);
+            quad(decalBuf, va, vb, vc, vd, ci, 0, 1, 0);
+          }
+          continue;
+        }
+        if (f.kind === 'vein' && crackGlowC) {
+          strip(cbuf, ci, bx, bz, nx, nz, wA * 1.7, wB * 1.7, y, core);
+          strip(glowBuf, ci, bx, bz, nx, nz, wA * 0.85, wB * 0.85, y + 0.004, crackGlowC, 1, true);
+          continue;
+        }
+        if (f.kind === 'channel') {
+          for (const sd of [1, -1]) {
+            const ox = (-(nz - pz) / l) * (wA + 0.03) * sd;
+            const oz = ((nx - px) / l) * (wA + 0.03) * sd;
+            strip(cbuf, ci, px + ox, pz + oz, nx + ox, nz + oz, 0.03, 0.03, y - 0.002, rimCol);
+          }
+        } else if (f.kind !== 'roots' && wA > 0.018 && hash2(i, ci, 13) < 0.8) {
+          if (hash2(i, ci, 14) < 0.3) side = -side;
+          const off = wA + 0.014 + 0.012 * hash2(i, ci, 15);
+          const ox = (-(nz - pz) / l) * off * side;
+          const oz = ((nx - px) / l) * off * side;
+          strip(cbuf, ci, px + ox, pz + oz, nx + ox * 0.8, nz + oz * 0.8, 0.012, 0.005, y - 0.002, rimCol);
+        }
+        strip(cbuf, ci, bx, bz, nx, nz, wA, wB, y, f.kind === 'frost' ? mix3(fm, crackC, 0.9) : core);
+      }
+    };
+    const taper = f.kind === 'channel' ? 0 : f.kind === 'drag' ? 0.5 : 0.85;
+    chain(f.main, f.width, taper, 0);
+    f.branches.forEach((b, k) => chain(b, f.width * 0.6, 0.9, 1 + k));
+  };
+  tintFn = fields ? wearTint : null;
+  for (const f of macros) drawMacro(f);
+  tintFn = null;
 
   // Contact shadows under props, and dust spread under rubble (floor detail only).
   if (detail) {

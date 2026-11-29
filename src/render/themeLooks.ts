@@ -1,4 +1,5 @@
 import type { ThemeId } from '../core/types';
+import type { WearLook } from './floorWear';
 
 /** Everything that makes a theme look like itself. Colours are 0xRRGGBB. */
 /**
@@ -23,6 +24,8 @@ export interface FloorDetail {
   joint?: number;
   /** Multiplies how many tiles crack (default 1). */
   crackRate?: number;
+  /** Wear fields, macro features and slab layouts for this theme (see floorWear.ts). */
+  wear?: WearLook;
 }
 
 export interface ThemeLook {
@@ -112,7 +115,7 @@ export interface ThemeLook {
 export const LOOKS: Record<ThemeId, ThemeLook> = {
   warrens: {
     id: 'warrens',
-    detail: { slabs: false, crack: 0x2a1a0e, rim: 0xc8a47a, grime: 0x9a8068, grimeDepth: 1.0, shadow: 0x6e5844, crackRate: 0.45 },
+    detail: { slabs: false, crack: 0x2a1a0e, rim: 0xc8a47a, grime: 0x9a8068, grimeDepth: 1.0, shadow: 0x6e5844, crackRate: 0.45, wear: { worn: 1.1, edge: 0.8, damp: 0.7, ambientDamp: 0.3, dampColor: 0x8a8a62, soot: 0.6, macro: 0.55, macroKinds: { roots: 3, channel: 2, fissure: 1 }, layouts: { plain: 3, plates: 1 } } },
     wallStyle: 'rough',
     floorA: 0x8e6c4c,
     floorB: 0xb28a62,
@@ -148,7 +151,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   crypt: {
     id: 'crypt',
-    detail: { slabs: true, crack: 0x161b24, rim: 0xc9d3e2, grime: 0x8a93a8, grimeDepth: 0.95, shadow: 0x5f677c },
+    detail: { slabs: true, crack: 0x161b24, rim: 0xc9d3e2, grime: 0x8a93a8, grimeDepth: 0.95, shadow: 0x5f677c, wear: { worn: 1, edge: 1.4, damp: 0.3, soot: 0.8, macro: 0.55, macroKinds: { fissure: 3, roots: 1, drag: 1 } } },
     wallStyle: 'dressed',
     floorA: 0x8a94a2,
     floorB: 0x9ca6b4,
@@ -184,7 +187,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   sewers: {
     id: 'sewers',
-    detail: { slabs: true, crack: 0x1c1e12, rim: 0xb8b494, grime: 0x7c8466, grimeDepth: 1.05, shadow: 0x5c6048, joint: 0x36521f },
+    detail: { slabs: true, crack: 0x1c1e12, rim: 0xb8b494, grime: 0x7c8466, grimeDepth: 1.05, shadow: 0x5c6048, joint: 0x36521f, wear: { worn: 0.8, edge: 0.9, damp: 1.6, ambientDamp: 0.4, dampColor: 0x769a50, soot: 0.2, macro: 0.6, macroKinds: { channel: 3, roots: 1, fissure: 1 }, layouts: { classic: 3, bond: 3, flag: 1, border: 2 } } },
     highlight: 'green',
     wallStyle: 'dressed',
     floorA: 0x7c7a62,
@@ -221,7 +224,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   fungal: {
     id: 'fungal',
-    detail: { slabs: false, crack: 0x1a1830, rim: 0xb0acd0, grime: 0x8a88a8, grimeDepth: 0.95, shadow: 0x5a5878, crackRate: 0.6, glow: 0x237a68 },
+    detail: { slabs: false, crack: 0x1a1830, rim: 0xb0acd0, grime: 0x8a88a8, grimeDepth: 0.95, shadow: 0x5a5878, crackRate: 0.6, glow: 0x237a68, wear: { worn: 0.9, edge: 0.7, damp: 1.1, ambientDamp: 0.35, dampColor: 0x6aa58f, soot: 0.1, macro: 0.6, macroKinds: { vein: 3, roots: 2, channel: 1 }, layouts: { plain: 2, plates: 1 } } },
     highlight: 'cool',
     wallStyle: 'rough',
     floorA: 0x6e6c8c,
@@ -258,7 +261,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   hold: {
     id: 'hold',
-    detail: { slabs: true, crack: 0x22180e, rim: 0xd2bc98, grime: 0x92806a, grimeDepth: 0.9, shadow: 0x66584a, crackRate: 0.8 },
+    detail: { slabs: true, crack: 0x22180e, rim: 0xd2bc98, grime: 0x92806a, grimeDepth: 0.9, shadow: 0x66584a, crackRate: 0.8, wear: { worn: 1.3, edge: 0.8, damp: 0.2, soot: 0.9, macro: 0.4, macroKinds: { drag: 3, fissure: 1 }, layouts: { classic: 2, bond: 3, flag: 1, border: 3 } } },
     wallStyle: 'dressed',
     floorA: 0x847058,
     floorB: 0x9c8668,
@@ -294,7 +297,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   library: {
     id: 'library',
-    detail: { slabs: true, crack: 0x1a1d26, rim: 0xd0d4de, grime: 0x9a9caa, grimeDepth: 0.85, shadow: 0x666a7c, crackRate: 0.5 },
+    detail: { slabs: true, crack: 0x1a1d26, rim: 0xd0d4de, grime: 0x9a9caa, grimeDepth: 0.85, shadow: 0x666a7c, crackRate: 0.5, wear: { worn: 1.2, edge: 0.8, damp: 0.1, soot: 0.5, macro: 0.3, macroKinds: { drag: 2, fissure: 1 }, layouts: { classic: 3, bond: 2, border: 3, flag: 1, radial: 1 } } },
     highlight: 'cool',
     wallStyle: 'dressed',
     floorA: 0x8c8f9c,
@@ -331,7 +334,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   depths: {
     id: 'depths',
-    detail: { slabs: false, crack: 0x12141a, rim: 0x9aa0ad, grime: 0x7c8296, grimeDepth: 1.0, shadow: 0x585d6e, crackRate: 0.7 },
+    detail: { slabs: false, crack: 0x12141a, rim: 0x9aa0ad, grime: 0x7c8296, grimeDepth: 1.0, shadow: 0x585d6e, crackRate: 0.7, wear: { worn: 0.9, edge: 1.0, damp: 1.0, ambientDamp: 0.3, dampColor: 0x7e9488, soot: 0.3, macro: 0.55, macroKinds: { fissure: 2, channel: 2, roots: 1 }, layouts: { plain: 2, plates: 2 } } },
     wallStyle: 'jagged',
     floorA: 0x6d727d,
     floorB: 0x7b808c,
@@ -367,7 +370,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   foundry: {
     id: 'foundry',
-    detail: { slabs: true, crack: 0x1a1410, rim: 0x3a2e28, grime: 0x786860, grimeDepth: 0.9, shadow: 0x584c48, glow: 0xff8226, crackRate: 0.7 },
+    detail: { slabs: true, crack: 0x1a1410, rim: 0x3a2e28, grime: 0x786860, grimeDepth: 0.9, shadow: 0x584c48, glow: 0xff8226, crackRate: 0.7, wear: { worn: 1, edge: 0.9, damp: 0, soot: 1.6, sootColor: 0x433c38, macro: 0.55, macroKinds: { vein: 3, fissure: 1, drag: 1 }, layouts: { classic: 2, bond: 2, flag: 2, radial: 1, border: 1 } } },
     highlight: 'warm',
     wallStyle: 'jagged',
     floorA: 0x62636e,
@@ -405,7 +408,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   ice: {
     id: 'ice',
-    detail: { slabs: true, crack: 0x6f98c4, rim: 0xffffff, grime: 0xa2bce0, grimeDepth: 0.9, shadow: 0x8098bc, joint: 0xe4f2ff },
+    detail: { slabs: true, crack: 0x6f98c4, rim: 0xffffff, grime: 0xa2bce0, grimeDepth: 0.9, shadow: 0x8098bc, joint: 0xe4f2ff, wear: { worn: 0.6, edge: 0.6, damp: 0.7, dampColor: 0xb4d0ff, soot: 0.15, macro: 0.55, macroKinds: { frost: 4, fissure: 1 }, layouts: { flag: 3, classic: 2, bond: 1, border: 1 } } },
     highlight: 'cool',
     wallStyle: 'jagged',
     floorA: 0xc4d8ea,
@@ -444,7 +447,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   ruin: {
     id: 'ruin',
-    detail: { slabs: true, crack: 0x1c2118, rim: 0xc8cfb4, grime: 0x9e987e, grimeDepth: 0.95, shadow: 0x646b5a, crackRate: 1.5 },
+    detail: { slabs: true, crack: 0x1c2118, rim: 0xc8cfb4, grime: 0x9e987e, grimeDepth: 0.95, shadow: 0x646b5a, crackRate: 1.5, wear: { worn: 1, edge: 1.0, damp: 0.9, ambientDamp: 0.25, dampColor: 0x84a05a, soot: 0.3, macro: 0.6, macroKinds: { roots: 3, fissure: 2, channel: 1 }, layouts: { classic: 2, flag: 3, bond: 1, border: 2, radial: 1 } } },
     highlight: 'cool',
     wallStyle: 'dressed',
     floorA: 0x838e78,
@@ -482,7 +485,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   hell: {
     id: 'hell',
-    detail: { slabs: true, crack: 0x1a0806, rim: 0x4a1a10, grime: 0x7a5048, grimeDepth: 0.9, shadow: 0x5a3a36, glow: 0xff5a1f, crackRate: 1.4 },
+    detail: { slabs: true, crack: 0x1a0806, rim: 0x4a1a10, grime: 0x7a5048, grimeDepth: 0.9, shadow: 0x5a3a36, glow: 0xff5a1f, crackRate: 1.4, wear: { worn: 0.6, edge: 1.0, damp: 0, soot: 1.4, sootColor: 0x4a3430, macro: 0.65, macroKinds: { vein: 4, fissure: 1, drag: 1 }, layouts: { classic: 2, flag: 3, bond: 1, radial: 2, border: 1 } } },
     highlight: 'warm',
     wallStyle: 'dressed',
     floorA: 0x7a3c34,
@@ -520,7 +523,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   lair: {
     id: 'lair',
-    detail: { slabs: false, crack: 0x110b07, rim: 0x86766a, grime: 0x5e4a40, grimeDepth: 1.05, shadow: 0x4c4038, crackRate: 1.1 },
+    detail: { slabs: false, crack: 0x110b07, rim: 0x86766a, grime: 0x5e4a40, grimeDepth: 1.05, shadow: 0x4c4038, crackRate: 1.1, wear: { worn: 1.3, edge: 1.2, damp: 0.5, soot: 0.4, macro: 0.5, macroKinds: { drag: 3, roots: 1, fissure: 1 }, layouts: { plain: 2, plates: 1 } } },
     highlight: 'warm',
     wallStyle: 'jagged',
     floorA: 0x4e4743,
@@ -558,7 +561,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   forest: {
     id: 'forest',
-    detail: { slabs: false, crack: 0x2a2416, rim: 0xb8b08a, grime: 0x8e906a, grimeDepth: 0.9, shadow: 0x6a7056, crackRate: 0 },
+    detail: { slabs: false, crack: 0x2a2416, rim: 0xb8b08a, grime: 0x8e906a, grimeDepth: 0.9, shadow: 0x6a7056, crackRate: 0, wear: { worn: 1.5, edge: 0.5, damp: 0.5, ambientDamp: 0.3, dampColor: 0x7c9c60, soot: 0.1, macro: 0.35, macroKinds: { roots: 1 }, layouts: { plain: 1 } } },
     highlight: 'green',
     wallStyle: 'foliage',
     foliage: { hMin: 0.85, hMax: 1.25, trunk: 0x3e2e1e, greens: [0x1a301a, 0x2a4624, 0x3c5c30] },
@@ -597,7 +600,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   marsh: {
     id: 'marsh',
-    detail: { slabs: false, crack: 0x1e1c12, rim: 0x9a9470, grime: 0x6c6450, grimeDepth: 1.0, shadow: 0x585a44, crackRate: 0 },
+    detail: { slabs: false, crack: 0x1e1c12, rim: 0x9a9470, grime: 0x6c6450, grimeDepth: 1.0, shadow: 0x585a44, crackRate: 0, wear: { worn: 0.8, edge: 0.6, damp: 1.6, ambientDamp: 0.4, dampColor: 0x6e8c50, soot: 0.1, macro: 0.35, macroKinds: { roots: 1, channel: 1 }, layouts: { plain: 1 } } },
     highlight: 'green',
     wallStyle: 'foliage',
     foliage: { hMin: 0.9, hMax: 1.4, trunk: 0x3a361e, greens: [0x484e26, 0x6a7236, 0x8c9250], lumpy: 2.0 },
@@ -636,7 +639,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   peaks: {
     id: 'peaks',
-    detail: { slabs: false, crack: 0x343a48, rim: 0xe2e8f2, grime: 0xa4acbc, grimeDepth: 0.8, shadow: 0x707a90, crackRate: 0.35 },
+    detail: { slabs: false, crack: 0x343a48, rim: 0xe2e8f2, grime: 0xa4acbc, grimeDepth: 0.8, shadow: 0x707a90, crackRate: 0.35, wear: { worn: 1, edge: 0.6, damp: 0.3, dampColor: 0xc0d4f0, soot: 0.1, macro: 0.25, macroKinds: { frost: 1, drag: 1 }, layouts: { plain: 1 } } },
     highlight: 'cool',
     wallStyle: 'jagged',
     sky: true,

@@ -321,7 +321,7 @@ class RendererImpl implements RendererWithDebug {
     const fow = new Fow(plan.width, plan.height);
     this.fow = fow;
     this.fowActive = false;
-    const floor = buildFloor(plan, look, fow);
+    const floor = buildFloor(plan, look, fow, { rich: this.quality !== 'low' });
     this.floor = floor;
     this.scene.add(floor.group);
     this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup);
