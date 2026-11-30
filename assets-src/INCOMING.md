@@ -25,3 +25,20 @@ Not found on poly.pizza as animated models: worm, lizard, dinosaur (only the
 Quaternius Dino T. rex already in use), bat (the one in use, hNO9XvjlKa).
 Already-fetched sources used by main (dragon 3rUm1cN3yp, dragonevo LlwD0QNUPj,
 yeti S1E7idPFhe, giant-ish Big arm KaVJET0WHx) are listed in tools/assets/README.md.
+
+## Dungeon prop packs (CC0, Kay Lousberg / KayKit; no credit required, we credit anyway)
+
+- `assets-src/kk_kaykit_dungeon_remastered/` — KayKit Dungeon Remastered 1.0,
+  https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0 (gltf folder,
+  shared texture, LICENSE.txt, contents.png overview). Clear upgrades over our
+  hand-built props: barrel_*, keg*, box_*/crates_stacked (crate), banner_* (banner),
+  candle*/candle_triple (candles), torch_mounted/torch_lit (torch), rubble_* (rubble),
+  table_*/chair/stool/bed_* (camp/barracks vignettes), shelf_*/shelves (library),
+  coin_stack_* (gold_pile), trunk_* , bottle_*, plate*, sword_shield* (weapon_rack),
+  keyring_hanging, pillar*/column, floor_tile_big_spikes (spikes), chest/chest_gold.
+  Same art family and atlas style as the KayKit heroes we already ship.
+- `assets-src/kk_kaykit_halloween_bits/` — KayKit Halloween Bits 1.0 (CC0): crypt
+  dressing: coffin*, grave*/gravestone/gravemarker*, skull*/skull_candle (skull_pile),
+  bone_*/ribcage (bones), shrine*/plaque_candles (shrine vignettes), lantern_*,
+  tree_dead_* (gnarled_tree), arch/fence*, crypt, post_skull. Skip pumpkins and pines.
+- Skipped: KayKit Furniture Bits (modern home furniture; only rugs/book_set might fit).
