@@ -81,7 +81,7 @@ export { getClass, stylePreset, styleKitCandidates, subclassOf, castingAbilityFo
 export { ORIGIN_FEATS, ORIGIN_FEAT_KEY, buildOriginFeat, getOriginFeat } from './backgrounds';
 export { FEATS, OFFERED_FEATS, FEAT_PREFIX, SUGGESTED_FEATS, buildKind, featPicks, featSummaries, getFeat, hasFeat } from './feats';
 export { HALF_CASTER_SLOTS, THIRD_CASTER_SLOTS } from '../data/spellSlots';
-export { createCombat, attacksLeft, combatDepth, pushPreview, ELEVATION_ATTACK_BONUS, BREAK_FREE_ID, BREAK_FREE_DC, type CombatOptions, type PushPreview } from './combat';
+export { createCombat, GROUP_INITIATIVE_MIN, attacksLeft, combatDepth, pushPreview, ELEVATION_ATTACK_BONUS, BREAK_FREE_ID, BREAK_FREE_DC, type CombatOptions, type PushPreview } from './combat';
 export { SHOVE_PUSH_ID, SHOVE_TRIP_ID } from './actions';
 export { resolveStealth, stalks, heroVanishStealth, heroStealthProfile, heroTrapSense, foeStealthProfile, heroSkills, NO_STEALTH, SCOUT, scoutExtra, scoutLine, type StealthHero, type StealthFoe, type StealthResult } from './stealth';
 export { tacticOf, inferTactic, creatureTactic, isFlexible, flexibleAlternative } from './tactics';
@@ -173,3 +173,5 @@ export { computeAreaCells } from './combat';
 export * from './perks';
 export { PREP_PREFIX, prepId, parsePrepId, canPrepare, prepOptions, prepareSpell, preparedNames, preparedPlanner, smartPrep, autoPrepare, type PrepEntry, type PrepOption, type PrepareResult } from './prepare';
 export { ARROW_RULE, usesBow, floorArrow, arrowFor, type ArrowDrop } from './arrows';
+
+export { SWARM_TUNING, swarmMultiplier, hitChanceAgainst, expectedHeroAc, swarmCandidates, pickSwarm, extraSwarmCells, type SwarmTuning } from './swarm';

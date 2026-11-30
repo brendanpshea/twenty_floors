@@ -1786,6 +1786,8 @@ export interface HudInitiativeEntry {
   surprised?: boolean;
   /** The hero's free Ambush turn (acting alone, before Initiative order): its tile is tagged. */
   ambush?: boolean;
+  /** A swarm shown as one tile: how many of its creatures are still standing. */
+  count?: number;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */

@@ -1336,6 +1336,24 @@
 .tf-init-list {
   position: relative;
 }
+.tf-tile-count {
+  position: absolute;
+  top: -6px;
+  left: -6px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--tf-faction);
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+}
+.tf-tile-count[hidden] {
+  display: none;
+}
 .tf-tile-letter[data-len='3'] {
   font-size: 1em;
 }

@@ -5,10 +5,13 @@ import { flagPool } from './util';
 import { THEME_TUNING, type ThemeTuning } from './encounterTable';
 import { templatesFor, type EncounterTemplate } from './encounterTemplates';
 import { instantiateMonster } from './monster';
+import { SWARM_TUNING, extraSwarmCells, pickSwarm, swarmBudget, swarmCandidates } from './swarm';
 
 export interface PlacedMonster {
   creature: Creature;
   roomId: number;
+  /** Part of a swarm room's crowd (src/rules/swarm.ts). */
+  swarm?: boolean;
 }
 
 export interface EncounterTuning {
@@ -453,6 +456,9 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
   const out: PlacedMonster[] = [];
   // Per-floor variety: how many ordinary rooms of this floor already hold each kind.
   const used = new Map<string, number>();
+  // HOUSE RULE swarm rooms (src/rules/swarm.ts): the weak kinds the floor may field as a crowd, and how many rooms already are one.
+  const swarmKinds = SWARM_TUNING.enabled && plan.depth >= SWARM_TUNING.fromDepth ? swarmCandidates(eligible, regular, plan.depth) : [];
+  let swarmRooms = 0;
 
   const roomIds = [...new Set(plan.spawns.map((s) => s.roomId))].sort((a, b) => a - b);
   for (const roomId of roomIds) {
@@ -461,6 +467,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     const monsterSlots = rng.shuffle(plan.spawns.filter((s) => s.roomId === roomId && s.role === 'monster'));
     const bossSlots = plan.spawns.filter((s) => s.roomId === roomId && s.role === 'boss');
     const placements: { def: MonsterDef; slot: SpawnSlot; boss?: boolean }[] = [];
+    let swarmRoom = false;
 
     let bossDef: MonsterDef | undefined;
     if (room.role === 'boss' || bossSlots.length > 0) {
@@ -502,9 +509,27 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     } else if (monsterSlots.length > 0 && regular.length > 0) {
       const budget = roomBudget(plan.depth, room.role, room.distanceFromEntrance, plan.theme);
       if (budget > 0) {
-        const group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget, plan.depth, rng, { theme: plan.theme, used });
+        let group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget, plan.depth, rng, { theme: plan.theme, used });
+        let slots = monsterSlots;
+        // The usual group is always rolled (so the floor's other rooms are the same with swarms on or off); a swarm replaces it. Own dice throughout.
+        if (room.role === 'combat' && swarmKinds.length > 0 && swarmRooms < SWARM_TUNING.maxPerFloor) {
+          const dice = rng.fork(`swarm:${roomId}`);
+          if (dice.chance(SWARM_TUNING.chance)) {
+            const extra = extraSwarmCells(plan, roomId, monsterSlots, SWARM_TUNING.maxCount - monsterSlots.length);
+            // A crowd needs room to stand: at most one member for every two free cells of the room.
+            const roomCells = plan.roomIds.reduce((n, id) => n + (id === roomId ? 1 : 0), 0);
+            const limit = Math.min(monsterSlots.length + extra.length, Math.floor(roomCells / 2));
+            const swarm = pickSwarm(swarmKinds, plan.theme, swarmBudget(plan.depth, budget), limit, t.monsterWeight, dice);
+            if (swarm.length > 0) {
+              group = swarm;
+              slots = [...monsterSlots, ...extra];
+              swarmRooms++;
+              swarmRoom = true;
+            }
+          }
+        }
         for (const id of new Set(group.map((m) => m.id))) used.set(id, (used.get(id) ?? 0) + 1);
-        const groupSlots = assignSlots(group, monsterSlots);
+        const groupSlots = assignSlots(group, slots);
         group.forEach((def, i) => placements.push({ def, slot: groupSlots[i] as SpawnSlot }));
       }
     }
@@ -528,7 +553,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         seen.set(p.def.id, k + 1);
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;
       }
-      out.push({ creature, roomId });
+      out.push(swarmRoom ? { creature, roomId, swarm: true } : { creature, roomId });
     });
   }
   return out;
