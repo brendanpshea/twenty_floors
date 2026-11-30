@@ -23,6 +23,7 @@ import { Effects } from './effects';
 import { setChestDetail } from './standins';
 import { FloatText } from './floatText';
 import { buildFloor } from './floorBuilder';
+import type { DecalId } from '../core/decals';
 import type { FloorBuild } from './floorBuilder';
 import { Fow, timeUniform } from './fow';
 import { Highlights } from './highlights';
@@ -91,6 +92,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly fxGroup = new Group();
   private readonly propsGroup = new Group();
   private floor: FloorBuild | null = null;
+  private blood = true;
   private props: PropField | null = null;
   private fow: Fow | null = null;
   private fowActive = false;
@@ -333,6 +335,7 @@ class RendererImpl implements RendererWithDebug {
     this.fowActive = false;
     const floor = buildFloor(plan, look, fow, { rich: this.quality !== 'low' });
     this.floor = floor;
+    floor.decals?.setBlood(this.blood);
     this.scene.add(floor.group);
     this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
     this.markers.build(plan, (x, y) => this.groundAt(x, y));
@@ -479,7 +482,33 @@ class RendererImpl implements RendererWithDebug {
   }
 
   playEffect(effect: VisualEffect): Promise<void> {
+    this.scorch(effect);
     return this.effects.play(effect);
+  }
+
+  /** A fire area (a burst, a cone, a breath, Fireball) leaves one scorch mark near its middle. */
+  private scorch(effect: VisualEffect): void {
+    const decals = this.floor?.decals;
+    if (!decals) return;
+    const fire = effect.kind === 'area' ? effect.element === 'fire' : effect.kind === 'spell' ? effect.element === 'fire' || effect.id === 'fireball' : false;
+    const cells = effect.kind === 'area' || effect.kind === 'spell' ? effect.cells : undefined;
+    if (!fire || !cells || cells.length < 2) return;
+    const mx = cells.reduce((a, c) => a + c.x, 0) / cells.length;
+    const my = cells.reduce((a, c) => a + c.y, 0) / cells.length;
+    let best = cells[0]!;
+    for (const c of cells) if (Math.hypot(c.x - mx, c.y - my) < Math.hypot(best.x - mx, best.y - my)) best = c;
+    decals.add('scorch_blast', best);
+  }
+
+  /** Leaves a decal on a cell (what a creature that died there leaves). No-op on the low tier or where it does not fit. */
+  addDecal(id: DecalId, cell: GridPos): void {
+    this.floor?.decals?.add(id, cell);
+  }
+
+  /** The "Blood: off" setting: hides the blood decals. */
+  setBlood(on: boolean): void {
+    this.blood = on;
+    this.floor?.decals?.setBlood(on);
   }
 
   /** Show or update a trap marker (spotted or sprung traps only; the game never shows a hidden one). */

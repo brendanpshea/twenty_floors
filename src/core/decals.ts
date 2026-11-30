@@ -1,0 +1,99 @@
+/**
+ * Floor decals: painted stains and marks lying flat on the floor (blood, scorch, slime, moss, frost, claw marks, a spell circle,
+ * spilled coins). Like rugs they are not props: no model, they never block anything. The textures are
+ * public/assets/decals/*.webp (transparent, longest side 256 px, the owner's grid of 30 November 2026). Placement is
+ * src/gen/decals.ts (plus dressEncounters in gen/dress.ts), drawing is src/render/decals.ts (one atlas, one mesh, one draw call).
+ *
+ * Static decals are part of the FloorPlan (deterministic by seed). Death and spell-scorch decals are made during a fight
+ * by the renderer, kept at most DECAL_TUNING.deathCap per floor (the oldest goes first), and are NOT stored in the resume snapshot.
+ */
+import type { CreatureType, ThemeId } from './types';
+
+export type DecalId = 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill';
+
+export interface DecalDef {
+  id: DecalId;
+  file: string;
+  /** Pixel size of the file. */
+  w: number;
+  h: number;
+  /** Length of the long side in cells: [smallest, largest]. */
+  size: readonly [number, number];
+  /** Brightness of the texture before the baked light (the paintings are brighter than the stone round them). */
+  dim: number;
+  /** Counts as blood: hidden by the "Blood: off" setting. */
+  blood?: boolean;
+}
+
+export const DECALS: readonly DecalDef[] = [
+  { id: 'blood_pool', file: 'blood_pool.webp', w: 256, h: 223, size: [0.9, 1.25], dim: 0.8, blood: true },
+  { id: 'blood_smear', file: 'blood_smear.webp', w: 256, h: 252, size: [1.2, 1.7], dim: 0.8, blood: true },
+  { id: 'scorch_blast', file: 'scorch_blast.webp', w: 256, h: 252, size: [1.5, 2.1], dim: 0.85 },
+  { id: 'ember_burn', file: 'ember_burn.webp', w: 256, h: 254, size: [1.1, 1.5], dim: 0.85 },
+  { id: 'slime_toxic', file: 'slime_toxic.webp', w: 256, h: 234, size: [1, 1.3], dim: 0.8 },
+  { id: 'slime_trail', file: 'slime_trail.webp', w: 253, h: 256, size: [1.3, 1.8], dim: 0.8 },
+  { id: 'ichor_splat', file: 'ichor_splat.webp', w: 256, h: 250, size: [1, 1.4], dim: 0.8, blood: true },
+  { id: 'frost_patch', file: 'frost_patch.webp', w: 256, h: 255, size: [1.5, 2.2], dim: 0.9 },
+  { id: 'moss_patch', file: 'moss_patch.webp', w: 256, h: 244, size: [1.3, 2], dim: 0.8 },
+  { id: 'claw_marks', file: 'claw_marks.webp', w: 227, h: 256, size: [0.9, 1.2], dim: 0.8 },
+  { id: 'arcane_circle', file: 'arcane_circle.webp', w: 252, h: 256, size: [2.2, 3], dim: 0.9 },
+  { id: 'coin_spill', file: 'coin_spill.webp', w: 256, h: 239, size: [0.9, 1.3], dim: 0.9 },
+];
+
+export const decalById = (id: string): DecalDef | undefined => DECALS.find((d) => d.id === id);
+
+/** One decal as placed: centre in cell units (cell x covers [x, x + 1)), long side `s` cells, a rotation in radians, a tone 0..1. */
+export interface PlacedDecal {
+  id: DecalId;
+  x: number;
+  y: number;
+  s: number;
+  rot: number;
+  tone: number;
+}
+
+export const DECAL_TUNING = {
+  /** Master switch: off, no floor has static decals. */
+  enabled: true,
+  /** Most static decals on one floor (the encounter dressing's included). */
+  maxStatic: 36,
+  /** Chance that an eligible room gets moss, frost, an arcane circle or a coin spill. */
+  roomChance: 0.45,
+  /** Death and spell decals kept per floor; the oldest is removed first. */
+  deathCap: 40,
+} as const;
+
+/** Decals pre-loaded into the atlas on the middle and high tiers, for the fight (the low tier makes none). */
+export const DEATH_DECAL_IDS: readonly DecalId[] = ['blood_pool', 'ichor_splat', 'slime_toxic', 'scorch_blast'];
+
+/**
+ * The decal a dying creature leaves: blood for living flesh, ichor for things from elsewhere, slime for oozes, nothing for
+ * the undead, constructs, elementals, plants and celestials.
+ */
+export function deathDecalFor(type: CreatureType | undefined): DecalId | null {
+  switch (type) {
+    case 'beast':
+    case 'humanoid':
+    case 'giant':
+    case 'dragon':
+    case 'fey':
+      return 'blood_pool';
+    case 'fiend':
+    case 'aberration':
+    case 'monstrosity':
+      return 'ichor_splat';
+    case 'ooze':
+      return 'slime_toxic';
+    default:
+      return null;
+  }
+}
+
+/** Themes whose rooms may grow moss: wet, overgrown or ruined places. */
+export const MOSS_THEMES: readonly ThemeId[] = ['sewers', 'marsh', 'fungal', 'forest', 'ruin'];
+
+/** Extent [x, y] in cells of a decal whose long side is `s` cells. */
+export function decalExtent(def: Pick<DecalDef, 'w' | 'h'>, s: number): [number, number] {
+  const m = Math.max(def.w, def.h);
+  return [(s * def.w) / m, (s * def.h) / m];
+}

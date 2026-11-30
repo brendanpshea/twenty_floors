@@ -17,6 +17,7 @@ import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import { Bake } from './bake';
 import { buildRugs, type RugMesh } from './rugs';
+import { buildDecals, type DecalMesh } from './decals';
 import type { Fow } from './fow';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
@@ -43,6 +44,8 @@ export interface FloorBuild {
   bake: Bake;
   /** The floor's rugs: one mesh, one draw call (null when it has none). */
   rugs: RugMesh | null;
+  /** The floor's painted decals (static ones from the plan, fight ones added later): one mesh, one draw call (null when it has none). */
+  decals: DecalMesh | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
   wallBase: Float32Array;
   dispose(): void;
@@ -1471,6 +1474,12 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     group.add(rugs.mesh);
     disposables.push(rugs);
   }
+  // Decals: above the rugs, same layers otherwise.
+  const decals = buildDecals(plan, fow, bake, topH, { rich });
+  if (decals) {
+    group.add(decals.mesh);
+    disposables.push(decals);
+  }
 
   if (decalBuf.pos.length) {
     // Grime and contact shadows: multiplied onto the floor (white = no change). No fog-of-war patch: the floor under
@@ -1602,6 +1611,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     topH,
     bake,
     rugs,
+    decals,
     wallBase,
     dispose() {
       for (const d of disposables) d.dispose();

@@ -11,6 +11,7 @@
 
 import type { FloorHazards, PlacedHazard } from './hazards';
 import type { LairInfo } from './lair';
+import type { PlacedDecal } from './decals';
 import type { PlacedRug } from './rugs';
 
 // ---------------------------------------------------------------------------
@@ -161,6 +162,8 @@ export interface FloorPlan {
    * movement or sight. Absent on floors without any.
    */
   rugs?: PlacedRug[];
+  /** Floor decals (src/core/decals.ts, placed by src/gen/decals.ts and dressEncounters): painted stains and marks on the floor. Pure decoration. */
+  decals?: PlacedDecal[];
   /**
    * The final floor (floor 20, theme lair): the dragon's colour and the stages (src/core/lair.ts). Set by the generator; absent on every
    * other floor.
@@ -1882,6 +1885,10 @@ export interface Renderer3D {
   removeHazard?(id: string): void;
   /** One-shot hazard effects: a vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
   hazardEffect?(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts?: { element?: string }): Promise<void>;
+  /** Leave a floor decal on a cell (a dead creature's blood, ichor or slime). Optional: fakes and the low tier do nothing. */
+  addDecal?(id: import('./decals').DecalId, cell: GridPos): void;
+  /** The Blood setting: false hides the blood decals. */
+  setBlood?(on: boolean): void;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -2335,6 +2342,8 @@ export interface GameUi {
     speed?: AnimationSpeed;
     /** Companion chatter; the menu shows the row when given. */
     chatter?: ChatterMode;
+    /** Blood decals on or off; the menu shows the row when given. */
+    blood?: boolean;
     /** Music settings (volume, per-place pieces, own MIDI files); the menu shows a Music page when given. */
     music?: import('../audio/music/controller').MusicPanelApi | null;
   }): Promise<MenuResult>;
@@ -2441,5 +2450,6 @@ export type MenuResult =
   | { type: 'help'; mode: HelpMode }
   | { type: 'speed'; speed: AnimationSpeed }
   | { type: 'chatter'; mode: ChatterMode }
+  | { type: 'blood'; on: boolean }
   | { type: 'howToPlay' }
   | { type: 'abandon' };

@@ -1,5 +1,6 @@
 import { placeHazards } from './hazards';
 import { placeRugs } from './rugs';
+import { placeDecals } from './decals';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
@@ -164,6 +165,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // Floor rugs (flat decoration, last: they read the props, landmark and hazards and move nothing).
   const rugs = placeRugs(plan, rng.fork('rugs'));
   if (rugs.length) plan.rugs = rugs;
+  // Floor decals (the old flat scorch and slime props become decals here; stains may lie over rugs).
+  placeDecals(plan, rng.fork('decals'));
+  if (plan.decals && plan.decals.length === 0) delete plan.decals;
   return plan;
 }
 

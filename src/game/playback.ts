@@ -1,3 +1,4 @@
+import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
 import { CellKind } from '../core/types';
@@ -888,6 +889,12 @@ export class Playback {
           r.setEntityState(e.creatureId, { dead: true, selected: false });
         } else {
           r.setEntityState(e.creatureId, { dead: true });
+        }
+        // What the body leaves on the floor (blood, ichor, slime; nothing for the undead, constructs and elementals).
+        if (!state.fallen.has(e.creatureId)) {
+          const mon = state.monsters.find((m) => m.creature.id === e.creatureId);
+          const decal = mon ? deathDecalFor(mon.def?.type) : null;
+          if (mon && decal) r.addDecal?.(decal, mon.creature.pos);
         }
         this.ctx.hud();
         break;

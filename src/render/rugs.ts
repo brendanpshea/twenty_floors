@@ -41,7 +41,7 @@ const pow2 = (n: number): number => {
 };
 
 /** Shelf-packs the rugs' images (scaled by `scale`, `PAD` pixels round each) into a power-of-two atlas, no wider than 2048. */
-export function layoutAtlas(defs: readonly Pick<RugDef, 'id' | 'w' | 'h'>[], scale: number): AtlasLayout {
+export function layoutAtlas(defs: readonly { id: string; w: number; h: number }[], scale: number): AtlasLayout {
   const items = defs.map((d) => ({ id: d.id, w: Math.max(1, Math.round(d.w * scale)), h: Math.max(1, Math.round(d.h * scale)) })).sort((a, b) => b.h - a.h || a.id.localeCompare(b.id));
   const widest = items.reduce((m, i) => Math.max(m, i.w + 2 * PAD), 1);
   for (let width = Math.max(64, pow2(widest)); width <= 2048; width *= 2) {
@@ -67,17 +67,18 @@ export function layoutAtlas(defs: readonly Pick<RugDef, 'id' | 'w' | 'h'>[], sca
 }
 
 const images = new Map<string, Promise<HTMLImageElement | null>>();
-function loadImage(file: string): Promise<HTMLImageElement | null> {
-  let p = images.get(file);
+export function loadImage(file: string, dir = 'rugs'): Promise<HTMLImageElement | null> {
+  const key = `${dir}/${file}`;
+  let p = images.get(key);
   if (!p) {
     p = new Promise((resolve) => {
       if (typeof document === 'undefined' || typeof Image === 'undefined') return resolve(null);
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = new URL(`assets/rugs/${file}`, document.baseURI).href;
+      img.src = new URL(`assets/${dir}/${file}`, document.baseURI).href;
     });
-    images.set(file, p);
+    images.set(key, p);
   }
   return p;
 }
