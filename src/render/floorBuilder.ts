@@ -16,6 +16,7 @@ import type { WebGLProgramParametersWithUniforms } from 'three';
 import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import { Bake } from './bake';
+import { buildRugs, type RugMesh } from './rugs';
 import type { Fow } from './fow';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
@@ -40,6 +41,8 @@ export interface FloorBuild {
   /** Height of the pickable surface per cell (NaN where none). */
   topH: Float32Array;
   bake: Bake;
+  /** The floor's rugs: one mesh, one draw call (null when it has none). */
+  rugs: RugMesh | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
   wallBase: Float32Array;
   dispose(): void;
@@ -1462,6 +1465,13 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     solids.push(m);
   }
 
+  // Rugs: above the floor tiles, cracks and wear tint, under the grime and contact shadows (renderOrder 1) and the props.
+  const rugs = buildRugs(plan, fow, bake, topH, { rich });
+  if (rugs) {
+    group.add(rugs.mesh);
+    disposables.push(rugs);
+  }
+
   if (decalBuf.pos.length) {
     // Grime and contact shadows: multiplied onto the floor (white = no change). No fog-of-war patch: the floor under
     // them is already dimmed or hidden, and multiplying keeps it so.
@@ -1591,6 +1601,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     groundY,
     topH,
     bake,
+    rugs,
     wallBase,
     dispose() {
       for (const d of disposables) d.dispose();

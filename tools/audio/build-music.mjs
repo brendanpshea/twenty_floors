@@ -6,6 +6,8 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import pkg from '@tonejs/midi';
+const { Midi } = pkg;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SRC = path.join(ROOT, 'assets-src/music');
@@ -160,13 +162,43 @@ fluid('choir', 'choir_aahs-mp3', 48, 84, 4, 22050, 2.4, 40, { loop: { a: 0.8, x:
   instrument('drums', 24000, 'drums', samples);
 }
 
-// ---- MIDI: every .mid in the source folder
+// ---- MIDI: every .mid in the source folder, plus the finished hand-built pieces listed in BUILT.
+// assets-src/music/midi_built also holds PARTIAL transcriptions (see its MIDI_BUILT.md): only the ids named here ship.
+const BUILT = ['satie_gnossienne_1'];
 fs.mkdirSync(path.join(OUT, 'midi'), { recursive: true });
 const midiDir = path.join(SRC, 'midi');
-for (const f of fs.existsSync(midiDir) ? fs.readdirSync(midiDir).sort() : []) {
+const builtDir = path.join(SRC, 'midi_built');
+const midiSources = [
+  ...(fs.existsSync(midiDir) ? fs.readdirSync(midiDir).sort().map((f) => path.join(midiDir, f)) : []),
+  ...BUILT.map((id) => path.join(builtDir, `${id}.mid`)).filter((f) => fs.existsSync(f)),
+];
+for (const src of midiSources) {
+  const f = path.basename(src);
   if (!/\.mid$/i.test(f)) continue;
-  fs.copyFileSync(path.join(midiDir, f), path.join(OUT, 'midi', f));
-  manifest.midi.push({ id: f.replace(/\.mid$/i, ''), file: `midi/${f}`, bytes: fs.statSync(path.join(midiDir, f)).size });
+  fs.copyFileSync(src, path.join(OUT, 'midi', f));
+  manifest.midi.push({ id: f.replace(/\.mid$/i, ''), file: `midi/${f}`, bytes: fs.statSync(src).size });
+}
+
+// ---- Defeat sting: the opening of Chopin's Funeral March (Op. 35, III), bars 1-8 of our own transcription (the file is
+// partial, bars 13-30 are missing, so only the opening is used), ended with one held B-flat minor chord.
+{
+  const src = path.join(builtDir, 'chopin_funeral_march_op35.mid');
+  if (fs.existsSync(src)) {
+    const BARS = 8;
+    const midi = new Midi(fs.readFileSync(src));
+    const barTicks = midi.header.ppq * 4;
+    const end = BARS * barTicks;
+    for (const tr of midi.tracks) {
+      tr.notes = tr.notes.filter((n) => n.ticks < end);
+      for (const n of tr.notes) n.durationTicks = Math.min(n.durationTicks, end - n.ticks);
+      tr.controlChanges = {};
+      // closing chord, held two bars: left hand Bb1 F2 Bb2 F3, right hand Bb3 Db4 F4
+      for (const m of tr.channel === 1 ? [34, 41, 46, 53] : [58, 61, 65]) tr.addNote({ midi: m, ticks: end, durationTicks: barTicks * 2, velocity: 0.34 });
+    }
+    const bytes = Buffer.from(midi.toArray());
+    fs.writeFileSync(path.join(OUT, 'midi', 'chopin_funeral_march_sting.mid'), bytes);
+    manifest.midi.push({ id: 'chopin_funeral_march_sting', file: 'midi/chopin_funeral_march_sting.mid', bytes: bytes.length });
+  }
 }
 
 fs.writeFileSync(path.join(OUT, 'manifest.json'), JSON.stringify(manifest));

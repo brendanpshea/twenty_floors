@@ -11,6 +11,7 @@
 
 import type { FloorHazards, PlacedHazard } from './hazards';
 import type { LairInfo } from './lair';
+import type { PlacedRug } from './rugs';
 
 // ---------------------------------------------------------------------------
 // Grid and world
@@ -155,6 +156,11 @@ export interface FloorPlan {
    * collapse and thin ice. Absent on floors that have none (floors 1-9, themes without them, or the switch off).
    */
   hazards?: PlacedHazard[];
+  /**
+   * Floor rugs (src/core/rugs.ts, placed by src/gen/rugs.ts): flat textured cut-outs on level floor. Pure decoration: they never block
+   * movement or sight. Absent on floors without any.
+   */
+  rugs?: PlacedRug[];
   /**
    * The final floor (floor 20, theme lair): the dragon's colour and the stages (src/core/lair.ts). Set by the generator; absent on every
    * other floor.

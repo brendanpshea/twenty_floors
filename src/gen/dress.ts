@@ -3,6 +3,7 @@ import type { FloorPlan, GridPos, MonsterDef, PropPlacement, RoomRole, ThemeId }
 import { LANDMARKS, THEME_DRESS, VIGNETTES, type Anchor, type Purpose, type Vignette } from './dressData';
 import { Grid, K, NEI4, NEI8, isWalkKind } from './grid';
 import type { PropLayer, RoomInfo } from './layout';
+import { rugFootprint } from './rugs';
 import { PROP_OBSTACLE } from './obstacles';
 import { PROP_BLOCKING, propAllowed } from './validate';
 
@@ -675,6 +676,8 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
   for (const s of plan.spawns) taken[s.pos.y * w + s.pos.x] = 1;
   // Where the monsters really stand (a swarm room's crowd fills cells beyond the formation's slots).
   for (const m of monsters) if (m.pos) taken[m.pos.y * w + m.pos.x] = 1;
+  // Flat decals (husks, slime, scorch) would lie in a rug's plane: keep them off the rugs.
+  for (const r of plan.rugs ?? []) for (const i of rugFootprint(plan, r)) taken[i] = 1;
   for (const p of [plan.entrance, plan.exit, ...plan.restSpots]) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx;

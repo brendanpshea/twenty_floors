@@ -22,6 +22,7 @@ export const PIECES: readonly PieceDef[] = [
   { id: 'satie_gymnopedie_1', title: 'Gymnopédie No. 1', composer: 'Erik Satie', humanize: true },
   { id: 'satie_gymnopedie_2', title: 'Gymnopédie No. 2', composer: 'Erik Satie', humanize: true },
   { id: 'satie_gymnopedie_3', title: 'Gymnopédie No. 3', composer: 'Erik Satie', humanize: true },
+  { id: 'satie_gnossienne_1', title: 'Gnossienne No. 1', composer: 'Erik Satie', humanize: true },
   { id: 'chopin_prelude_op28_no4', title: 'Prelude Op. 28 No. 4', composer: 'Frédéric Chopin', humanize: true },
   { id: 'chopin_prelude_op28_no6', title: 'Prelude Op. 28 No. 6', composer: 'Frédéric Chopin', humanize: true },
   { id: 'chopin_prelude_op28_no15', title: 'Prelude Op. 28 No. 15', composer: 'Frédéric Chopin', humanize: true },
@@ -41,11 +42,11 @@ export const SLOTS: readonly Slot[] = [
 /** Default playlists. Empty = no piece for this place yet (ambience and the combat layer only). */
 export const ASSIGNMENT: Record<Slot, readonly string[]> = {
   hub: ['satie_gymnopedie_1'],
-  crypt: ['chopin_prelude_op28_no4', 'chopin_prelude_op28_no6'],
+  crypt: ['chopin_prelude_op28_no4', 'chopin_prelude_op28_no6', 'satie_gnossienne_1'],
   fungal: ['satie_gymnopedie_3'],
   marsh: ['satie_gymnopedie_3'],
-  depths: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20'],
-  sewers: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20'],
+  depths: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20', 'satie_gnossienne_1'],
+  sewers: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20', 'satie_gnossienne_1'],
   library: ['bach_wtc1_prelude_c_minor_bwv847', 'schumann_kinderszenen_traumerei'],
   ice: ['chopin_prelude_op28_no15'],
   ruin: ['chopin_prelude_op28_no20'],

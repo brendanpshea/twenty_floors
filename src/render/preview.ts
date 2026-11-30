@@ -291,6 +291,21 @@ async function setup(): Promise<void> {
       }
     }
   }
+  if (params.get('herorug') === '1') {
+    // `herorug=1&at=rug|bossrug|landmark`: stand the hero on the rug's near end, for scale.
+    const lmc = plan.props.find((p) => p.type.startsWith('lm_'))?.pos;
+    const bossId = plan.rooms.find((r) => r.role === 'boss')?.id;
+    const rs = plan.rugs ?? [];
+    const at = params.get('at');
+    const rug = at === 'bossrug' ? rs.find((r) => plan.roomIds[Math.floor(r.y) * plan.width + Math.floor(r.x)] === bossId) : at === 'landmark' && lmc ? rs.find((r) => Math.abs(r.x - (lmc.x + 0.5)) <= r.ex / 2 && Math.abs(r.y - (lmc.y + 0.5)) <= r.ey / 2) : rs[Number(params.get('rugN') ?? 0)];
+    if (rug) {
+      const c = { x: Math.floor(rug.x + rug.ex / 2 - 0.5), y: Math.floor(rug.y + rug.ey / 2 - 0.5) };
+      if (walkable(c.x, c.y) && !plan.props.some((p) => p.pos.x === c.x && p.pos.y === c.y)) {
+        heroCell = c;
+        renderer.placeEntity('hero', heroCell);
+      }
+    }
+  }
   if (!noMon) plan.restSpots.forEach((c, i) => renderer.spawnEntity(`rest${i}`, { model: 'rest_site' }, c, { faction: 'ally', size: 'small' }));
   if (params.get('spent') === '1') plan.restSpots.forEach((_, i) => renderer.setEntityState(`rest${i}`, { dead: true }));
   const chestCell = params.get('gallery') === '1' || bestiary ? { x: 1, y: 1 } : pick(2, 3);
@@ -564,6 +579,11 @@ function applyOrbit(): void {
     const best = [...per.entries()].sort((a, b) => b[1] - a[1])[0];
     propRoom = best ? plan.rooms[best[0]]?.center : undefined;
   }
+  // `at=rug`: the first floor rug; `at=bossrug`: the boss hall's rug (`rugN=<index>` picks another one).
+  const rugs = plan.rugs ?? [];
+  const bossRug = rugs.find((r) => plan.roomIds[Math.floor(r.y) * plan.width + Math.floor(r.x)] === bossRoom?.id);
+  const rugAt = at === 'bossrug' ? bossRug : at === 'rug' ? rugs[Number(params.get('rugN') ?? 0)] : undefined;
+  if (rugAt) propRoom = { x: Math.floor(rugAt.x), y: Math.floor(rugAt.y) };
   const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
   const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : null);
   const hero = plan.entrance;

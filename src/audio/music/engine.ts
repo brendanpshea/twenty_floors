@@ -13,6 +13,9 @@ import { ScorePlayer, type Timer } from './player';
 import { Sampler, type Bank } from './sampler';
 import type { InstrumentId, MusicManifest, QualityTier, Score } from './types';
 
+/** Defeat sting: the opening of Chopin's Funeral March, relative to the music base URL. */
+export const DEFEAT_STING_FILE = 'midi/chopin_funeral_march_sting.mid';
+
 export const TIER_LIMITS: Record<QualityTier, { budgetMB: number; voices: number; reverb: 'convolver' | 'off'; reverbSeconds: number; releaseSamples: boolean; softFilter: boolean; fetchConcurrency: number }> = {
   low: { budgetMB: 6, voices: 24, reverb: 'off', reverbSeconds: 0, releaseSamples: false, softFilter: false, fetchConcurrency: 2 },
   medium: { budgetMB: 21, voices: 40, reverb: 'convolver', reverbSeconds: 1.5, releaseSamples: true, softFilter: true, fetchConcurrency: 4 },
@@ -314,7 +317,16 @@ export class MusicEngine {
     return this.startScore(prepareScore(combatLayer(seed), { enabled: false, seed }), { loop: true, fade, gain: 0.85, voices: this.env.tier === 'low' ? 10 : 16, send: 0.12 });
   }
 
-  startSting(kind: 'victory' | 'defeat', onEnd: () => void): Promise<Layer | null> {
+  async startSting(kind: 'victory' | 'defeat', onEnd: () => void): Promise<Layer | null> {
+    if (kind === 'defeat') {
+      // The opening of Chopin's Funeral March (built by tools/audio/build-music.mjs); the generated sting is the fallback.
+      try {
+        const raw = await this.loadScore({ kind: 'url', file: DEFEAT_STING_FILE });
+        if (raw.notes.length > 8) return await this.startScore(prepareScore(raw, { enabled: true, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd });
+      } catch {
+        /* file missing or unreadable: fall through to the generated sting */
+      }
+    }
     const s = kind === 'victory' ? victorySting() : defeatSting();
     return this.startScore(prepareScore(s, { enabled: false, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd });
   }

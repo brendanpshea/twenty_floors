@@ -1,3 +1,4 @@
+import { validateRugs } from './rugs';
 import type { FloorPlan, GridPos } from '../core/types';
 import { CellKind } from '../core/types';
 import { MAX_GRID, NEI4, NEI8, isWalkKind } from './grid';
@@ -424,6 +425,8 @@ export function validateFloor(plan: FloorPlan): string[] {
       }
     }
   }
+
+  for (const m of validateRugs(plan)) fail(m);
 
   // Props and lights.
   const propAt = new Map<string, boolean>();
