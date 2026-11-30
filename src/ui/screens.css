@@ -2461,3 +2461,50 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Hub: apothecary and smith ---------- */
+
+.tf-merchant .tf-tabs {
+  margin-top: 0;
+}
+.tf-curio {
+  margin-left: 4px;
+  color: var(--tf-teal-hi);
+  border-color: var(--tf-teal-lo);
+}
+.tf-smith-row.is-locked {
+  opacity: 0.72;
+}
+.tf-smith-row.is-locked .tf-inv-name {
+  color: var(--tf-dim);
+}
+.tf-smith-reason {
+  font-size: 0.8em;
+  color: var(--tf-amber);
+}
+.tf-smith-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: -2px 0 2px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--tf-amber);
+  border-radius: 6px;
+  background: rgba(72, 55, 26, 0.35);
+}
+.tf-smith-confirm-title {
+  color: var(--tf-text);
+}
+.tf-smith-confirm-line {
+  font-size: 0.85em;
+  color: var(--tf-dim);
+}
+.tf-smith-confirm-btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+.tf-merchant .tf-sub-title {
+  margin: 10px 0 2px;
+}

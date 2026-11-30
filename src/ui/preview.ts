@@ -2,7 +2,7 @@
 import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, UiIntent } from '../core/types';
 import { createUi } from './index';
 import { getCreationOptions } from '../rules';
-import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
+import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
 
 const rootEl = document.getElementById('ui-root');
@@ -137,6 +137,34 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
           const stack = ch.inventory.find((s) => s.itemId === i.itemId);
           if (stack) stack.quantity += 1;
           else ch.inventory.push({ itemId: i.itemId, quantity: 1 });
+        }
+        break;
+      }
+      case 'smithUpgrade': {
+        // A rough stand-in for the rules: pay, swap the item for its upgrade (named by the entry), drop the entry.
+        const e = m.smith?.entries.find((x) => x.itemId === i.itemId && x.step === i.step && x.slot === i.slot);
+        if (e && e.ok && m.smith) {
+          ch.gold -= e.price;
+          m.items[e.to] = { ...(m.items[e.itemId] as ItemDef), id: e.to, name: e.toName };
+          const stack = ch.inventory.find((s) => s.itemId === e.itemId);
+          if (stack) stack.itemId = e.to;
+          if (e.slot) ch.equipped[e.slot] = e.to;
+          m.smith.entries = m.smith.entries.filter((x) => x.key !== e.key);
+          for (const x of m.smith.entries) {
+            x.ok = ch.gold >= x.price && m.smith.level >= x.needLevel;
+            if (x.ok) delete x.reason;
+            else x.reason = m.smith.level < x.needLevel ? `Needs level ${x.needLevel}` : 'Not enough gold';
+          }
+        }
+        break;
+      }
+      case 'sell': {
+        const e = m.smith?.sell.find((x) => x.itemId === i.itemId);
+        if (e && m.smith && (!e.inUse || i.confirm)) {
+          ch.gold += e.price;
+          ch.inventory = ch.inventory.filter((s) => s.itemId !== i.itemId);
+          for (const k of Object.keys(ch.equipped) as (keyof typeof ch.equipped)[]) if (ch.equipped[k] === i.itemId) delete ch.equipped[k];
+          m.smith.sell = m.smith.sell.filter((x) => x.itemId !== i.itemId);
         }
         break;
       }
@@ -388,6 +416,11 @@ const SCREENS: Record<string, Runner> = {
   hub: () => {
     ui.hideHud();
     const state = { current: withComparisons(makeHubModel()) };
+    void ui.showHub(structuredClone(state.current), hubHandler(state)).then(() => say('hub -> descended'));
+  },
+  'hub-smith': () => {
+    ui.hideHud();
+    const state = { current: makeSmithHubModel() };
     void ui.showHub(structuredClone(state.current), hubHandler(state)).then(() => say('hub -> descended'));
   },
   'hub-levelup': () => {

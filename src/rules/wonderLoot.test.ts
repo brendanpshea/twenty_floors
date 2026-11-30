@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
-import { ITEM_GATING, chestLoot, floorReward, isWonder, shopStock, wondersAt } from './character';
+import { ITEM_GATING, chestLoot, curioFor, floorReward, isWonder, shopStock, wondersAt } from './character';
+import { isPlainBonus } from './plainGear';
 import { getItem, itemCatalog } from './items';
 import { presetHero } from './testing/heroes';
 
@@ -25,13 +26,16 @@ describe('magic items in the real catalog, shops and chests', () => {
     for (const d of [4, 9, 15, 20]) expect(rarities(d).has('legendary')).toBe(false);
   });
 
-  it('shops sell plain gear and consumables, never permanent magic, and keep the shelf short', () => {
+  it('the apothecary sells potions, oils, arrows and one curio, and keeps the shelf short', () => {
     for (const preset of ['defender', 'great_weapon', 'archer'] as const) {
       for (const d of [1, 4, 9, 15, 20]) {
         const pc = presetHero(preset, d);
         const stock = shopStock(d, pc);
-        expect(stock.some((i) => isWonder(i) || i.magicBonus), `${preset} ${d}`).toBe(false);
-        for (const i of stock) expect(i.kind === 'consumable' || i.rarity === undefined || i.rarity === 'common', i.id).toBe(true);
+        // Potions and oils, and the one curio: no gear, no plain +N, nothing legendary.
+        const curio = curioFor(d, 0);
+        expect(stock.filter((i) => i.kind !== 'consumable' && !i.slayingArrow).every((i) => i.id === curio?.id), `${preset} ${d}`).toBe(true);
+        expect(stock.some((i) => i.kind === 'weapon' && i.id !== curio?.id || i.kind === 'armor' && i.id !== curio?.id || i.kind === 'shield'), `${preset} ${d}`).toBe(false);
+        expect(stock.some((i) => i.rarity === 'legendary' || isPlainBonus(i)), `${preset} ${d}`).toBe(false);
         expect(stock.length, `${preset} ${d}`).toBeLessThanOrEqual(ITEM_GATING.shopMaxItems);
         const potions = stock.filter((i) => i.kind === 'consumable');
         expect(potions.filter((i) => i.consumable?.effect === 'heal').length).toBeLessThanOrEqual(ITEM_GATING.shopPotionKinds);
@@ -45,22 +49,6 @@ describe('magic items in the real catalog, shops and chests', () => {
         expect(others.filter((i) => i.id.startsWith('potion_of_giant_strength')).length).toBeLessThanOrEqual(1);
         expect(shopStock(d, pc).map((i) => i.id)).toEqual(stock.map((i) => i.id));
       }
-    }
-  });
-
-  it('with shopScheduledMagic on the shop adds the +N version of what the hero carries, and nothing else magic', () => {
-    ITEM_GATING.shopScheduledMagic = true;
-    try {
-      for (const d of [5, 10, 16]) {
-        const pc = presetHero('defender', d);
-        const magic = shopStock(d, pc).filter((i) => i.magicBonus);
-        expect(magic.length).toBeGreaterThan(0);
-        expect(shopStock(d, pc).some(isWonder)).toBe(false);
-        const carried = Object.values(pc.equipped).map((id) => getItem(id as string)?.baseId ?? id);
-        for (const i of magic) expect(carried.includes(i.baseId as string) || i.kind === 'armor', i.id).toBe(true);
-      }
-    } finally {
-      ITEM_GATING.shopScheduledMagic = false;
     }
   });
 

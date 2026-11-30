@@ -7,6 +7,7 @@ import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
 import { getItem } from './items';
 import { attunedIds, canAttuneTo } from './passives';
+import { isPlainBonus } from './plainGear';
 import { abilityMod } from './util';
 
 /**
@@ -41,6 +42,11 @@ export const LOOT_FIT = {
   runedWrongStyle: 0.3,
   /** Runed armor (174 pieces): each counts for this share, times its base's weight (armorLootWeight: light armor common, heavy rare). */
   runedArmorShare: 0.06,
+  /**
+   * Plain +N gear (a +1 longsword, a +2 shield) counts for this share: the smith makes it for gold, so chests favour what only chests
+   * give (runed gear, wondrous items, rings, collars, tomes). A found +1 shield is still possible.
+   */
+  plainShare: 0.25,
 };
 
 /** The spell list a hero's class draws runes from: druid for the Ranger, cleric for the Paladin, wizard for the Fighter (either subclass) and anything else. */
@@ -166,6 +172,9 @@ export function lootFit(pc: PlayerCharacter, item: ItemDef, companion?: Companio
   if (item.kind === 'shield' && cmp?.verdict === 'sidegrade' && (item.passives ?? []).some((p) => p.type === 'spellWard' || p.type === 'rangedAcBonus')) {
     w = Math.max(w, LOOT_FIT.enchantedFloor);
   }
+
+  // Plain +N gear: upgrades are for the smith to sell, not for chests to push.
+  if (isPlainBonus(item)) w *= f.plainShare;
 
   if (item.kind === 'wondrous' && !owned) {
     const effects = item.passives ?? [];

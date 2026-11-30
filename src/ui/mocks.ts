@@ -753,3 +753,58 @@ export function refreshPack(m: HubModel): HubModel {
   });
   return m;
 }
+
+// ---------------------------------------------------------------------------
+// Hub: the apothecary and the smith
+// ---------------------------------------------------------------------------
+
+/** A level 9 hero at the hub with 2500 gold: upgrades that are ready, short of gold, short of level, a magic item, and things to sell. */
+export function makeSmithHubModel(): HubModel {
+  const m = makeHubModel();
+  delete m.levelUp;
+  m.nextDepth = 10;
+  const ch = m.character;
+  ch.level = 9;
+  ch.gold = 2500;
+  const defs: ItemDef[] = [
+    item({ id: 'longsword_plus1', name: 'Longsword +1', kind: 'weapon', description: 'A finely balanced blade. +1 to attack and damage rolls.', cost: 315, magicBonus: 1, baseId: 'longsword', rarity: 'uncommon', weapon: { category: 'martial', melee: true, damage: { dice: '1d8', type: 'slashing' }, versatileDice: '1d10', properties: ['versatile'] } }),
+    item({ id: 'studded_leather_plus1', name: 'Studded Leather +1', kind: 'armor', description: 'Tough leather reinforced with rivets. +1 to Armor Class.', cost: 345, magicBonus: 1, baseId: 'studded_leather', rarity: 'rare', armor: { category: 'light', baseAc: 12 } }),
+    item({ id: 'runed_shortsword_guiding_bolt', name: 'Runed Shortsword of Guiding Bolt', kind: 'weapon', description: 'A rune glows in the blade.', cost: 400, rarity: 'uncommon', weapon: { category: 'martial', melee: true, damage: { dice: '1d6', type: 'piercing' }, properties: ['finesse', 'light'] } }),
+    item({ id: 'ring_of_protection', name: 'Ring of Protection', kind: 'wondrous', description: '+1 to AC and saving throws.', cost: 1500, rarity: 'rare', slot: 'ring', attunement: true }),
+    item({ id: 'potion_greater_healing', name: 'Potion of Greater Healing', kind: 'consumable', description: 'A deep red draught.', cost: 150, consumable: { effect: 'heal', dice: '4d4+4' } }),
+    item({ id: 'cloak_of_protection', name: 'Cloak of Protection', kind: 'wondrous', description: '+1 to AC and saving throws.', cost: 400, rarity: 'uncommon', slot: 'cloak', attunement: true }),
+  ];
+  for (const d of defs) m.items[d.id] = d;
+  ch.inventory = [
+    { itemId: 'longsword_plus1', quantity: 1 },
+    { itemId: 'shield', quantity: 1 },
+    { itemId: 'chain_mail', quantity: 1 },
+    { itemId: 'studded_leather_plus1', quantity: 1 },
+    { itemId: 'runed_shortsword_guiding_bolt', quantity: 1 },
+    { itemId: 'ring_of_protection', quantity: 1 },
+    { itemId: 'potion_healing', quantity: 2 },
+  ];
+  ch.equipped = { mainHand: 'longsword_plus1', offHand: 'shield', armor: 'chain_mail' };
+  m.shop = [
+    { item: m.items['potion_healing'] as ItemDef, price: 50, affordable: true },
+    { item: m.items['potion_greater_healing'] as ItemDef, price: 150, affordable: true },
+    { item: m.items['cloak_of_protection'] as ItemDef, price: 400, affordable: true, curio: true },
+  ];
+  m.smith = {
+    level: 9,
+    entries: [
+      { key: 'armor:chain_mail:tier', itemId: 'chain_mail', name: 'Chain Mail', step: 'tier', to: 'splint', toName: 'Splint', slot: 'armor', price: 125, needLevel: 3, ok: true, change: 'AC 16 → 17' },
+      { key: 'armor:chain_mail:bonus', itemId: 'chain_mail', name: 'Chain Mail', step: 'bonus', to: 'chain_mail_plus1', toName: 'Chain Mail +1', slot: 'armor', price: 1500, needLevel: 5, ok: true, change: 'AC 16 → 17' },
+      { key: 'mainHand:longsword_plus1:bonus', itemId: 'longsword_plus1', name: 'Longsword +1', step: 'bonus', to: 'longsword_plus2', toName: 'Longsword +2', slot: 'mainHand', price: 3000, needLevel: 9, ok: false, reason: 'Not enough gold', change: '+1 → +2 to attack and damage' },
+      { key: 'offHand:shield:bonus', itemId: 'shield', name: 'Shield', step: 'bonus', to: 'shield_plus1', toName: 'Shield +1', slot: 'offHand', price: 700, needLevel: 8, ok: true, change: 'AC 16 → 17' },
+      { key: 'pack:studded_leather_plus1:bonus', itemId: 'studded_leather_plus1', name: 'Studded Leather +1', step: 'bonus', to: 'studded_leather_plus2', toName: 'Studded Leather +2', price: 4000, needLevel: 10, ok: false, reason: 'Needs level 10', change: 'AC 15 → 16 if worn' },
+    ],
+    notes: [{ itemId: 'runed_shortsword_guiding_bolt', name: 'Runed Shortsword of Guiding Bolt', reason: 'Magic item: cannot be changed' }],
+    sell: [
+      { itemId: 'runed_shortsword_guiding_bolt', name: 'Runed Shortsword of Guiding Bolt', price: 200, count: 1, spare: 1, inUse: false },
+      { itemId: 'studded_leather_plus1', name: 'Studded Leather +1', price: 172, count: 1, spare: 1, inUse: false },
+      { itemId: 'longsword_plus1', name: 'Longsword +1', price: 157, count: 1, spare: 0, inUse: true },
+    ],
+  };
+  return m;
+}

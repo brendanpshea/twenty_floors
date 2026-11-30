@@ -25,7 +25,7 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 | Camera | Orbit/zoom/pan, top-down three-quarter view. Never first-person. |
 | Rules | SRD 5.2, bent where solo play needs it (see "Solo balance"). |
 | Death | Restart the current floor from its entrance. The run's save is written on floor entry; a mid-floor snapshot (see "Saves") lets a reload pick a live floor up where it was, never a lost fight. |
-| Progression | Clear the floor (defeat its boss) to unlock the stairs. The hub between floors gives the level-up, a shop and a full rest. |
+| Progression | Clear the floor (defeat its boss) to unlock the stairs. The hub between floors gives the level-up, an apothecary (potions, one curio), a smith (upgrades the gear you own, for gold) and a full rest. |
 | Characters | A real creation engine (species, class, background, abilities), with a small content set to start. |
 | Art | Stylized low-poly. Procedural geometry for architecture, free open glTF models for creatures. |
 | Asset licences | CC0 and CC-BY (any version) are both acceptable. Free assets only: no purchased or commissioned packs for now. Creature variety comes from recolouring and kit parts on the rigs we have (see `docs/research/kitbash-findings.md`). |
@@ -90,8 +90,14 @@ filled from the starting kit.
 Magic weapons, armor and shields (+1 to +3) add their bonus to attack and
 damage or to Armor Class. They do not appear on floors 1 to 3; +1 items enter
 chests from floor 4, +2 from about floor 9, +3 from about floor 15 (the
-higher tiers in boss chests only). Shops sell no permanent magic: plain gear,
-potions and oils only.
+higher tiers in boss chests only). Upgrades should be found, not earned:
+the apothecary sells potions, oils, special arrows and one rotating curio (a
+single magic item, never legendary, never plain +N gear), never weapons, armor
+or shields. The smith upgrades the PLAIN gear a hero already owns for gold, at the
+gear schedule's levels (armor tier, then +1 to +3; items with magic of their own
+cannot be changed), and buys spares at half value. Chests lean toward what the
+smith cannot make (runed gear, wondrous items, rings, collars, tomes) and
+only occasionally give a plain +N item. See docs/STATUS.md for gates and prices.
 
 ## Making it a thinking game
 
@@ -155,10 +161,11 @@ Decided with the owner; the engine work is not built yet.
   explain themselves on tap. A "How to play" page lives in the pause menu.
 - **Resting asks first.** The confirmation says what the rest would restore
   and what it costs, and warns when little would be gained.
-- **The shop compares.** Every weapon, armor and shield is shown against what
-  the hero has equipped, using the hero's real build: before and after
-  numbers, a verdict (upgrade, trade-off, sidegrade, not for your build) and
-  what would be put away.
+- **The smith previews.** An upgrade shows the old and new item, its price,
+  the change in Armor Class or to attack and damage, and the gold left, and
+  waits for a confirmation (tap, or Enter; Esc cancels). A grey line says why
+  not: "Needs level 10", "Not enough gold", "Magic item: cannot be changed".
+  The hub is one panel with two tabs, Apothecary and Smith.
 - **Animation speed** is a setting (normal, fast, skip enemy animations).
 
 ## Companions

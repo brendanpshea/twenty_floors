@@ -4,10 +4,10 @@ import { getItem } from './items';
 
 /**
  * The design gear schedule: what a hero of each level is assumed to carry (the balance floor fit gives it for free) and what
- * the shop must therefore always have on offer. Heavy armor climbs chain mail, splint at 3, plate at 5, and medium armor
+ * the smith's gates must therefore follow (rules/smith.ts reads `heavy`, `medium` and the +N lists below). Heavy armor climbs chain mail, splint at 3, plate at 5, and medium armor
  * scale mail, breastplate at 3, half plate at 5; +1 armor from 5, +2 from 10, +3 from 16; +1 weapons from 4, +2 from 9,
- * +3 from 15; a +1 shield from 8 and +2 from 13; worn magic items from 5 (`worn`). The balance harness plays it as `scheduleGear`, the shop stocks it
- * (`shopStock`), and the economy test checks that the gold of the floors covers it.
+ * +3 from 15; a +1 shield from 8 and +2 from 13; worn magic items from 5 (`worn`). The balance harness plays it as `scheduleGear` (FIT_SMITH=1 plays the gold-bought version instead),
+ * the smith opens each step at its level and sells it for gold, and the economy test checks that the gold of the floors reaches it in about two slots of three.
  */
 export const GEAR_SCHEDULE = {
   heavy: { base: ['chain_mail', 'splint', 'plate'], from: [1, 3, 5] },

@@ -4,8 +4,6 @@ import {
   bestPotion,
   buyItem,
   shopPrice,
-  canEquip,
-  compareItem,
   companionFeats,
   applyRally,
   companionLongRest,
@@ -21,6 +19,7 @@ import {
   previewLevelUp,
   requireCompanion,
   shopStock,
+  smithAutoBuy,
   suggestedLevelChoices,
   scheduledGearFor,
   scheduledWornFor,
@@ -40,6 +39,11 @@ import { simulateFloor, type FloorOptions } from './floor';
 const MAX_POTIONS = 6;
 const MAX_ATTEMPTS = 8;
 
+/** FIT_SMITH=1: the harness hero buys smith upgrades with the gold it would have, instead of getting the schedule's plain gear for free. */
+export function fitSmith(): boolean {
+  return !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SMITH'];
+}
+
 /**
  * Gear by hero level, adapted from the quick model (`fighterAt` in model.ts), for the real engine: chain mail, then splint
  * at level 3 and plate at 5 (heavy armor wearers only); +1 armor from 5, +2 from 10, +3 from 16; +1 weapons from 4,
@@ -48,9 +52,11 @@ const MAX_ATTEMPTS = 8;
  * a Dexterity build wears Gloves of Dexterity where a Strength build wears giant belts, a bow hero Bracers of Archery from 5 and a
  * two-weapon hero the Scimitar of Speed from 16 (see GEAR_SCHEDULE). The sword-and-shield Fighter is as before.
  */
-export function scheduleGear(pc: PlayerCharacter): PlayerCharacter {
+export function scheduleGear(pc: PlayerCharacter, smith = fitSmith()): PlayerCharacter {
   const next: PlayerCharacter = { ...pc, equipped: { ...pc.equipped }, inventory: pc.inventory.map((s) => ({ ...s })) };
-  const want = scheduledGearFor(pc);
+  // FIT_SMITH: the plain gear (armor tier, +N) is what the smith's gold bought (withSmithGear), not the schedule's; only the treasure
+  // of the schedule stays (worn magic items and, for a two-weapon hero from level 16, the Scimitar of Speed, which chests give).
+  const want = smith ? (scheduledGearFor(pc).offHand === 'scimitar_of_speed' ? { offHand: 'scimitar_of_speed' } : {}) : scheduledGearFor(pc);
   for (const [slot, id] of Object.entries(want) as [keyof typeof want, string][]) {
     if (!getItem(id)) continue;
     if (!next.inventory.some((s) => s.itemId === id)) next.inventory.push({ itemId: id, quantity: 1 });
@@ -85,7 +91,8 @@ export function hubVisit(pc: PlayerCharacter, clearedDepth: number, opts: { shop
   let cur = longRest({ ...pc, gold: pc.gold + floorReward(clearedDepth) });
   if (previewLevelUp(cur)) cur = applyRally(applyLevelUp(cur, suggestedLevelChoices(cur)));
   if (opts.gear === 'schedule') cur = scheduleGear(cur);
-  if (opts.shop !== false) cur = shop(cur, clearedDepth + 1, opts.gear === 'schedule');
+  // FIT_SMITH: the schedule's plain gear is bought, not given: the hub shops as the real one does (potions, then the smith).
+  if (opts.shop !== false) cur = shop(cur, clearedDepth + 1, opts.gear === 'schedule' && !fitSmith());
   return enterFloor(cur);
 }
 
@@ -94,27 +101,17 @@ function potionTotal(pc: PlayerCharacter): number {
 }
 
 /**
- * The real hub's autoShop, played by the scripted hero: two potions first, then the best affordable upgrade (armor before
- * weapons before shields, the dearest first, as HubFlow.autoShop does), then potions with what is left.
+ * The real hub's autoShop, played by the scripted hero: two potions first, then the smith's best affordable upgrade (armor before
+ * weapons before the shield, as HubFlow.autoShop does), then potions with what is left. Gear is not on sale in the apothecary.
  */
 export function shop(pc: PlayerCharacter, nextDepth: number, potionsOnly = false): PlayerCharacter {
   let cur = pc;
-  const stock = shopStock(nextDepth, pc);
-  const potion = bestPotion(stock);
+  const potion = bestPotion(shopStock(nextDepth, pc));
   const potions = (): number => cur.inventory.filter((x) => getItem(x.itemId)?.consumable).reduce((n, x) => n + x.quantity, 0);
-  const rank: Record<string, number> = { armor: 0, weapon: 1, shield: 2 };
-  for (let guard = 0; guard < 40 && !potionsOnly; guard++) {
-    if (potion && potions() < 2 && cur.gold >= shopPrice(cur, potion)) {
-      cur = buyItem(cur, potion.id);
-      continue;
-    }
+  if (!potionsOnly) {
+    while (potion && potions() < 2 && cur.gold >= shopPrice(cur, potion)) cur = buyItem(cur, potion.id);
     const reserve = potion ? Math.max(0, 2 - potions()) * shopPrice(cur, potion) : 0;
-    const options = shopStock(nextDepth, cur)
-      .filter((i) => i.kind !== 'consumable' && shopPrice(cur, i) <= cur.gold - reserve && compareItem(cur, i.id)?.verdict === 'upgrade')
-      .sort((a, b) => (rank[a.kind] ?? 9) - (rank[b.kind] ?? 9) || shopPrice(cur, b) - shopPrice(cur, a));
-    const pick = options[0];
-    if (!pick || !canEquip(buyItem(cur, pick.id), pick.id).ok) break;
-    cur = equipItem(buyItem(cur, pick.id), pick.id, { resting: true });
+    cur = smithAutoBuy(cur, reserve).pc;
   }
   while (potion && cur.gold >= shopPrice(cur, potion) && potions() < (potionsOnly ? MAX_POTIONS : 4)) cur = buyItem(cur, potion.id);
   return cur;

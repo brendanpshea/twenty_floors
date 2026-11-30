@@ -36,7 +36,7 @@ describe('lootFit: how well a find suits the hero', () => {
   it('something already owned is nearly worthless', () => {
     const pc = equipItem(withItems(presetHero('defender'), 'longsword_plus1'), 'longsword_plus1');
     expect(lootFit(pc, item('longsword_plus1'))).toBeLessThan(0.2);
-    expect(lootFit(presetHero('defender'), item('longsword_plus1'))).toBeGreaterThan(10);
+    expect(lootFit(presetHero('defender'), item('longsword_plus1'))).toBeGreaterThan(5);
   });
 
   it('a worn item counts only for what it does for this hero', () => {

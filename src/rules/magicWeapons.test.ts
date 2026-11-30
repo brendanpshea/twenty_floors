@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import type { ActionDef, Creature, GameEvent, ItemDef, MonsterDef, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { paladinBuild } from '../balance/builds';
-import { ITEM_GATING, applyLevelUp, attuneItem as attuneItemRaw, canAttune, chestLoot, createCharacter, equipItem as equipItemRaw, legendariesAt, legendaryShare, previewLevelUp, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
+import { ITEM_GATING, applyLevelUp, attuneItem as attuneItemRaw, canAttune, chestLoot, createCharacter, curioFor, equipItem as equipItemRaw, legendariesAt, legendaryShare, previewLevelUp, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
 import { createCombat } from './combat';
 import { itemCatalog, requireItem } from './items';
 import { instantiateMonster } from './monster';
@@ -119,7 +119,7 @@ describe('SRD numbers of the new magic weapons', () => {
       expect(i.cost, i.id).toBeGreaterThan(requireItem(i.baseId as string).cost);
     }
     for (const preset of ['defender', 'great_weapon', 'archer'] as const) {
-      for (const d of [4, 9, 15, 20, 25]) expect(shopStock(d, presetHero(preset, d)).some((i) => ids.some((w) => w.id === i.id)), `${preset} ${d}`).toBe(false);
+      for (const d of [4, 9, 15, 20, 25]) expect(shopStock(d, presetHero(preset, d)).some((i) => i.id !== curioFor(d, 0)?.id && ids.some((w) => w.id === i.id)), `${preset} ${d}`).toBe(false);
     }
   });
 });
