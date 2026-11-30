@@ -5,6 +5,7 @@ import { button, clamp, h } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
 import { controlsSections } from '../input/keymap';
+import { inputText } from '../input/device';
 
 // ---------------------------------------------------------------------------
 // Help choice
@@ -232,7 +233,7 @@ export function buildHowTo(onBack: () => void, backLabel = 'Back', toControls = 
     for (const k of s.icons) icons.append(diagramIcon(k));
     const txt = h('div', 'tf-howto-text');
     const p = h('p');
-    p.append(termify(s.text));
+    p.append(termify(inputText(s.text)));
     txt.append(h('h2', 'tf-panel-title', s.title), p);
     sec.append(icons, txt);
     body.append(sec);

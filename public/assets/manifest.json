@@ -392,6 +392,21 @@
         "dodge": "Dodge_Backward"
       }
     },
+    "hero_rogue_bow": {
+      "url": "assets/models/hero_rogue_bow.glb",
+      "scale": 0.8219,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "Dualwield_Melee_Attack_Slice",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Ranged_Bow_Release",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
     "rogue_brown": {
       "url": "assets/models/rogue_brown.glb",
       "scale": 0.8219,
@@ -915,7 +930,7 @@
         "hit": "Hit_A",
         "death": "Death_A",
         "cast": "Spellcast_Shoot",
-        "shoot": "Throw",
+        "shoot": "Ranged_Bow_Release",
         "block": "Block",
         "dodge": "Dodge_Backward"
       }

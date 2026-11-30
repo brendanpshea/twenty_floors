@@ -4,6 +4,7 @@ import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
 import { GearView, iconForItem, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
+import { inputText } from '../input/device';
 
 export function buildHub(
   initial: HubModel,
@@ -383,7 +384,7 @@ export function buildHub(
         'tf-hint',
         co.chosenId === null
           ? 'Pick a companion. It fights beside you and can be swapped at any hub.'
-          : 'Tap another card to swap. It joins next floor.',
+          : inputText('Tap another card to swap. It joins next floor.'),
       ),
     );
     const chosen = co.options.find((c) => c.id === co.chosenId);

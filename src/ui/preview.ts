@@ -3,6 +3,7 @@ import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, U
 import { createUi } from './index';
 import { getCreationOptions } from '../rules';
 import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, withCompanion } from './mocks';
+import { inputText } from '../input/device';
 
 const rootEl = document.getElementById('ui-root');
 if (!rootEl) throw new Error('#ui-root missing');
@@ -503,7 +504,7 @@ const SCREENS: Record<string, Runner> = {
     const anchor = a.startsWith('action:') ? { actionId: a.slice(7) } : (a as 'actionBar');
     window.setTimeout(() => {
       ui.showHint(
-        { id: 'demo', title: 'Tip', text: 'Armor Class is how hard you are to hit. Tap an action to choose it, then tap an enemy.', anchor },
+        { id: 'demo', title: 'Tip', text: inputText('Armor Class is how hard you are to hit. Tap an action to choose it, then tap an enemy.'), anchor },
         (r) => say(`hint -> ${r}`),
       );
     }, 250);

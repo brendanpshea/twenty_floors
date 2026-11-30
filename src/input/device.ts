@@ -23,6 +23,17 @@ export function tapWord(): string {
   return usesPointer() ? 'Click' : 'Tap';
 }
 
+/**
+ * Player-facing text written for touch ("Tap a tile", "two taps") in the wording of the device in use: a mouse or keyboard
+ * player reads "Click". Text that already names both ("Tap or click the floor") becomes the one that fits. Touch text is returned as is.
+ */
+export function inputText(text: string): string {
+  if (!usesPointer()) return text;
+  return text
+    .replace(/\b(T|t)ap or click\b/g, (_m, c: string) => (c === 'T' ? 'Click' : 'click'))
+    .replace(/\b(T|t)ap(s|ping)?\b/g, (_m, c: string, suf: string | undefined) => `${c === 'T' ? 'C' : 'c'}lick${suf === 'ping' ? 'ing' : (suf ?? '')}`);
+}
+
 /** How to back out of aiming, in the wording of the device in use. */
 export function cancelHow(): string {
   return usesPointer() ? 'Right-click or press Esc to cancel.' : 'Tap empty floor or press Esc to cancel.';

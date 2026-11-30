@@ -1255,7 +1255,7 @@
   "scale": 1.931,
   "height": 2.8,
   "variantOf": "ogre_smooth",
-  "bytes": 161584
+  "bytes": 151632
  },
  "fiend_glabrezu": {
   "anim": {
@@ -1268,7 +1268,7 @@
   "scale": 1.931,
   "height": 2.8,
   "variantOf": "ogre_smooth",
-  "bytes": 161584
+  "bytes": 151632
  },
  "fiend_nalfeshnee": {
   "anim": {
@@ -1281,7 +1281,7 @@
   "scale": 1.931,
   "height": 2.8,
   "variantOf": "ogre_smooth",
-  "bytes": 161588
+  "bytes": 151636
  },
  "fiend_efreeti": {
   "anim": {
@@ -1294,7 +1294,7 @@
   "scale": 1.931,
   "height": 2.8,
   "variantOf": "ogre_smooth",
-  "bytes": 154708
+  "bytes": 144748
  },
  "fiend_erinyes": {
   "anim": {
@@ -1311,7 +1311,7 @@
   "scale": 0.7347,
   "height": 1.8,
   "variantOf": "hero_knight",
-  "bytes": 270720
+  "bytes": 260764
  },
  "fiend_bone": {
   "anim": {
@@ -1328,7 +1328,7 @@
   "scale": 0.6977,
   "height": 1.8,
   "variantOf": "skeleton_warrior",
-  "bytes": 302748
+  "bytes": 292748
  },
  "fiend_ice": {
   "anim": {
@@ -1345,7 +1345,7 @@
   "scale": 0.6977,
   "height": 1.8,
   "variantOf": "skeleton_warrior",
-  "bytes": 302852
+  "bytes": 292848
  },
  "fiend_chain": {
   "anim": {
@@ -1362,7 +1362,7 @@
   "scale": 0.6977,
   "height": 1.8,
   "variantOf": "skeleton_warrior",
-  "bytes": 273420
+  "bytes": 263420
  },
  "giant_hill": {
   "anim": {
@@ -1863,7 +1863,7 @@
   "scale": 1.931,
   "height": 2.8,
   "variantOf": "ogre_smooth",
-  "bytes": 163628
+  "bytes": 153664
  },
  "fiend_vrock": {
   "anim": {
@@ -2390,7 +2390,7 @@
   "scale": 0.0131,
   "height": 1.2,
   "variantOf": "lionB",
-  "bytes": 83084
+  "bytes": 73128
  },
  "beast_lamia": {
   "anim": {
@@ -2462,14 +2462,14 @@
    "hit": "Hit_A",
    "death": "Death_A",
    "cast": "Spellcast_Shoot",
-   "shoot": "Throw",
+   "shoot": "Ranged_Bow_Release",
    "block": "Block",
    "dodge": "Dodge_Backward"
   },
   "scale": 0.8219,
   "height": 1.8,
   "variantOf": "hero_rogue",
-  "bytes": 257440
+  "bytes": 272276
  },
  "fiend_marilith": {
   "anim": {
@@ -2507,5 +2507,22 @@
    "attack": "Action"
   },
   "bytes": 35512
+ },
+ "hero_rogue_bow": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "Dualwield_Melee_Attack_Slice",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Ranged_Bow_Release",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.8219,
+  "height": 1.8,
+  "variantOf": "hero_rogue",
+  "bytes": 362308
  }
 }

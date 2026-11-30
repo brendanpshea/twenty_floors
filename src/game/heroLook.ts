@@ -28,6 +28,12 @@ export function heroBody(pc: Pick<PlayerCharacter, 'equipped'>): HeroBody {
   return 'hero_knight';
 }
 
+/** True when the ranged slot holds a bow (not a crossbow): the archer is drawn with a bow in the off hand (model hero_rogue_bow, same rig as hero_rogue). */
+export function hasBow(pc: Pick<PlayerCharacter, 'equipped'>): boolean {
+  const it = pc.equipped.ranged ? getItem(pc.equipped.ranged) : undefined;
+  return !!it?.weapon && /bow$/i.test(it.id) && !/crossbow/i.test(it.id);
+}
+
 // Palette matched to the models' skin and trim.
 const HORN = 0x2a1a22;
 const BONE = 0xe8dcc0;
@@ -93,7 +99,7 @@ const FALLBACK: SpeciesLook = { height: 1, width: 1 };
 export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroLook {
   const sp = SPECIES_LOOK[pc.build.speciesId] ?? FALLBACK;
   return {
-    model: heroBody(pc),
+    model: hasBow(pc) ? 'hero_rogue_bow' : heroBody(pc),
     scale: sp.height,
     widthScale: sp.width / sp.height,
     ...(sp.headTint !== undefined ? { headTint: sp.headTint } : {}),

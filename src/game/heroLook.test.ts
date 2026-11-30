@@ -8,6 +8,15 @@ const GREAT = { armor: 'chain_mail', mainHand: 'greatsword' };
 const ARCHER = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'shield', ranged: 'longbow' };
 const TWO_BLADES = { armor: 'scale_mail', mainHand: 'shortsword', offHand: 'scimitar' };
 
+describe('hero bow', () => {
+  it('a bow in the ranged slot shows the bow model; a crossbow or no ranged weapon keeps the plain body', () => {
+    expect(heroLook(pc('human', ARCHER)).model).toBe('hero_rogue_bow');
+    expect(heroLook(pc('human', { mainHand: 'longsword', ranged: 'shortbow' })).model).toBe('hero_rogue_bow');
+    expect(heroLook(pc('human', { mainHand: 'shortsword', offHand: 'shield', ranged: 'light_crossbow' })).model).toBe('hero_rogue');
+    expect(heroLook(pc('human', DEFENDER)).model).toBe('hero_knight');
+  });
+});
+
 describe('hero body by build', () => {
   it('maps the three fighter presets to their bodies', () => {
     expect(heroBody(pc('human', DEFENDER))).toBe('hero_knight');
@@ -15,7 +24,7 @@ describe('hero body by build', () => {
     expect(heroBody(pc('human', ARCHER))).toBe('hero_rogue');
     expect(heroBody(pc('human', TWO_BLADES))).toBe('hero_rogue');
     expect(presetEquipment('fighter', 'great_weapon')).toMatchObject(GREAT);
-    expect(previewVisual('human', 'fighter', 'archer').model).toBe('hero_rogue');
+    expect(previewVisual('human', 'fighter', 'archer').model).toBe('hero_rogue_bow');   // the archer carries a bow (same rig as hero_rogue)
   });
   it('follows gear changes', () => {
     expect(heroBody(pc('human', { mainHand: 'longsword' }))).toBe('hero_knight');

@@ -25,6 +25,7 @@ import { buildExplainerCard } from './explainer';
 import { buildTutorial } from './tutorial';
 import { hourglass, padlock } from './glyphs';
 import { btn, fmtTime, h, reducedMotion } from './util';
+import { inputText } from '../../input/device';
 
 export interface PuzzleRewards {
   gold: string;
@@ -303,7 +304,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     hintBtn.textContent = '';
     hintBtn.append(h('span', 'tf-pz-bt', 'Hint'), h('span', 'tf-pz-bs', hintCostText()));
     hintBtn.setAttribute('aria-label', `Hint, costs a grade: ${hintCostText()}`);
-    resetBtn.textContent = state.kind === 'tumblers' ? 'Clear row' : resetArmed ? 'Sure? Tap again' : 'Reset';
+    resetBtn.textContent = state.kind === 'tumblers' ? 'Clear row' : resetArmed ? inputText('Sure? Tap again') : 'Reset';
     resetBtn.classList.toggle('is-armed', resetArmed);
   }
   const rank = (g: Grade): number => ({ gold: 0, silver: 1, bronze: 2, none: 3 })[g];
