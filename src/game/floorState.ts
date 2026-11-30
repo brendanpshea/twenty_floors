@@ -3,6 +3,7 @@ import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, C
 import { MONSTERS } from '../data/monsters';
 import type { PrepEntry, TrapInstance } from '../rules';
 import type { GameDeps } from './deps';
+import type { HazardVisuals } from './hazards';
 import type { GearResult, PackIntent } from './gear';
 import type { FloorOutcome } from './deps';
 
@@ -89,6 +90,8 @@ export interface FloorState {
   help: HelpMode;
   /** Feature ids that took effect this floor (for hints: 'lastStand'). */
   noticed: Set<string>;
+  /** What the renderer shows of the floor hazards (vents glowing, tiles collapsed): see src/game/hazards.ts. */
+  hazardVis: HazardVisuals;
   /** Creatures that are down in a pit or lava right now: out of sight until they climb out (or for good). */
   fallen: Set<string>;
   /**
@@ -205,7 +208,15 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
-    (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y));
+    (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y)) ||
+    spottedHazardAt(state, p);
+}
+
+/** A cracked tile or patch of thin ice the hero has noticed: paths go around it (the floor stays connected without stepping on a hazard). */
+function spottedHazardAt(state: FloorState, p: GridPos): boolean {
+  const hz = state.nav.hazards;
+  const h = hz?.at(p);
+  return h !== undefined && h.kind !== 'vent' && hz !== undefined && hz.spotted.has(h.id);
 }
 
 /** Push an entity's visibility to the renderer only when it changed. */

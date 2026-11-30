@@ -442,7 +442,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       if (tactic) t.tactic = tactic;
       if (selectedActionId) {
         // pushPreview may name hazards beyond fall and lava (water, ice, fire, spikes), with or without damage.
-        const push = pushPreview(combat, selectedActionId, target.id) as { hazard: Hazard; damage?: string } | null;
+        const push = pushPreview(combat, selectedActionId, target.id) as { hazard: Hazard | 'thinIce'; damage?: string } | null;
         if (push) {
           const into = { hazard: push.hazard } as NonNullable<NonNullable<HudModel['target']>['pushInto']>;
           if (push.damage) into.damage = push.damage;

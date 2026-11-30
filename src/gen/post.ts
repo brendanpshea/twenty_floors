@@ -1,3 +1,4 @@
+import { placeHazards } from './hazards';
 import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
 import { GenFail, Grid, K, NEI8, isWalkKind } from './grid';
@@ -148,6 +149,8 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
     const id = g.room[g.idx(p.x, p.y)] as number;
     return id >= 0 ? purposeLight(req.theme, plan.rooms[id]?.purpose) : null;
   });
+  // The deep floors' hazards (vents, cracked tiles, thin ice): their own rng stream, after everything else is placed.
+  placeHazards(plan);
   return plan;
 }
 

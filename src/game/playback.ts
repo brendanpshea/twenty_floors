@@ -7,6 +7,7 @@ import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
 import { cellDistance } from './fog';
 import { showTrap } from './traps';
+import { syncHazards } from './hazards';
 import { CONDITION_STATUS, monsterSpellFx, spellFxOf, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
@@ -199,6 +200,10 @@ export class Playback {
         }
         case 'hazard':
           state.fallen.add(e.creatureId);
+          break;
+        case 'hazardFx':
+          this.hazardState(e);
+          syncHazards(this.ctx);
           break;
         case 'trap': {
           const trap = state.traps.find((t) => t.id === e.trapId);
@@ -420,6 +425,49 @@ export class Playback {
   }
 
   /** Into a pit or lava: the cry, the thud (or hiss), and the creature drops out of sight. */
+  /** What a floor-hazard event changes in the picture of the floor (shared by the live playback and the silent replay). */
+  private hazardState(e: Extract<GameEvent, { type: 'hazardFx' }>): void {
+    const vis = this.ctx.state.hazardVis;
+    if (e.fx === 'ventPrime') vis.primed = new Set(e.ids);
+    else if (e.fx === 'ventErupt') for (const id of e.ids) vis.primed.delete(id);
+    else if (e.fx === 'collapse' || e.fx === 'iceBreak') for (const id of e.ids) vis.gone.add(id);
+  }
+
+  /** Vents glowing, erupting, a tile dropping away, ice breaking: the effect plays where the hero can see it. */
+  private async hazardFx(e: Extract<GameEvent, { type: 'hazardFx' }>): Promise<void> {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    const cells = e.cells && e.cells.length > 0 ? e.cells : e.at ? [e.at] : [];
+    const seen = cells.some((p) => isSeen(state, p));
+    if (e.fx === 'ventPrime') {
+      this.hazardState(e);
+      syncHazards(this.ctx);
+      return;
+    }
+    // The eruption's own picture first (the glow ends), then the effect.
+    {
+      if (e.fx === 'ventErupt') this.hazardState(e);
+      if (seen && typeof r.hazardEffect === 'function') {
+        const vent = e.fx === 'ventErupt' ? this.ventElement(e.ids[0]) : undefined;
+        deps.audio.play(e.fx === 'ventErupt' ? (vent === 'cold' ? 'coldHit' : 'fireHit') : e.fx === 'collapse' ? 'thunderHit' : 'coldHit');
+        if (e.at && cellDistance(e.at, state.player.pos) > CAMERA_STAY_RANGE) {
+          r.focusCamera(e.at);
+          this.camAway = true;
+        }
+        const label = e.fx === 'ventErupt' ? (vent === 'cold' ? 'Frost!' : 'Eruption!') : e.fx === 'collapse' ? 'Collapse!' : 'Crack!';
+        if (e.at) r.floatText(e.at, label, 'damage');
+        await this.ctx.guard(r.hazardEffect(e.fx, cells, vent ? { element: vent } : {}), 900);
+      }
+      if (e.fx !== 'ventErupt') this.hazardState(e);
+      syncHazards(this.ctx);
+    }
+  }
+
+  private ventElement(id: string | undefined): 'fire' | 'cold' | undefined {
+    const h = id ? this.ctx.state.nav.hazards?.list.find((x) => x.id === id) : undefined;
+    return h?.element;
+  }
+
   private async hazard(e: Extract<GameEvent, { type: 'hazard' }>): Promise<void> {
     const { state, deps } = this.ctx;
     const r = deps.renderer;
@@ -591,6 +639,9 @@ export class Playback {
         break;
       case 'hazard':
         await this.hazard(e);
+        break;
+      case 'hazardFx':
+        await this.hazardFx(e);
         break;
       case 'trap': {
         // A trap went off: its marker shows it sprung, and the hit is felt.

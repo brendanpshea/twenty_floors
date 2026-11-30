@@ -57,6 +57,8 @@ export interface FloorBase {
   restUsed: number[];
   /** [index, spotted|checked<<1|spent<<2|sprung<<3, charges] for traps that changed. */
   traps: [number, number, number][];
+  /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
+  hazards?: [number, number][];
   /** Fog of war, one bit per cell, base64. */
   seen: string;
   shortRestsLeft: number;
@@ -182,6 +184,7 @@ export function planHash(plan: FloorPlan, monsters: readonly Creature[], traps: 
     (plan.restSpots ?? []).map((p) => `${p.x},${p.y}`).join(';'),
     monsters.map((m) => `${m.id}:${m.defId}@${m.pos.x},${m.pos.y}:${m.maxHp}`).join(';'),
     traps.map((t) => `${t.id}:${t.kind}@${t.pos.x},${t.pos.y}`).join(';'),
+    (plan.hazards ?? []).map((h) => `${h.kind}@${h.pos.x},${h.pos.y}`).join(';'),
   ];
   return hashString(parts.join('|'));
 }

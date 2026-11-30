@@ -12,6 +12,7 @@ import type {
   Renderer3D,
   Size,
   TrapView,
+  HazardView,
   VisualEffect,
   VisualSpec,
 } from '../core/types';
@@ -28,6 +29,7 @@ import { Highlights } from './highlights';
 import { Lighting } from './lighting';
 import { Markers } from './markers';
 import { TrapMarkers } from './traps';
+import { HazardMarkers } from './hazards';
 import { ModelCache } from './modelCache';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
 import { Picker } from './picking';
@@ -84,6 +86,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly highlights: Highlights;
   private readonly markers = new Markers();
   private readonly trapMarkers = new TrapMarkers();
+  private readonly hazardMarkers = new HazardMarkers();
   private readonly entityGroup = new Group();
   private readonly fxGroup = new Group();
   private readonly propsGroup = new Group();
@@ -144,7 +147,7 @@ class RendererImpl implements RendererWithDebug {
     this.lighting = new Lighting(this.scene);
     this.offPropModels = onPropModelsReady(() => this.rebuildProps());
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
-    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group);
+    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
       groundAt: (x, y) => this.groundAt(x, y),
@@ -312,6 +315,7 @@ class RendererImpl implements RendererWithDebug {
     const warm = this.models.preload(['hero_knight', 'hero_barbarian', 'hero_rogue', 'hero_rogue_bow', 'chest'], 2000);
     this.disposeFloor();
     this.trapMarkers.clear();
+    this.hazardMarkers.clear();
     const look = LOOKS[plan.theme] ?? LOOKS.crypt;
     this.plan = plan;
     this.look = look;
@@ -487,11 +491,26 @@ class RendererImpl implements RendererWithDebug {
     this.trapMarkers.remove(id);
   }
 
+  /** Show or update a floor hazard (src/core/hazards.ts): a vent, a noticed cracked tile or thin ice, or what a collapse or break left. */
+  setHazard(id: string, cell: GridPos, view: HazardView): void {
+    this.hazardMarkers.set(id, cell, view, this.groundAt(cell.x, cell.y));
+  }
+
+  removeHazard(id: string): void {
+    this.hazardMarkers.remove(id);
+  }
+
+  /** A vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
+  hazardEffect(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: 'fire' | 'cold' } = {}): Promise<void> {
+    return this.hazardMarkers.effect(fx, cells, opts, (x, y) => this.groundAt(x, y));
+  }
+
   setAnimationSpeed(speed: AnimationSpeed): void {
     this.animSpeed = speed;
     const k = speed === 'skip' ? 5 : speed === 'fast' ? 2 : 1;
     this.entities.setSpeed(k);
     this.effects.setSpeed(k);
+    this.hazardMarkers.setSpeed(k);
     this.floatSpeed = k;
   }
 
@@ -540,6 +559,7 @@ class RendererImpl implements RendererWithDebug {
     this.effects.dispose();
     this.markers.dispose();
     this.trapMarkers.dispose();
+    this.hazardMarkers.dispose();
     this.lighting.dispose();
     this.models.dispose();
     this.gl.dispose();
@@ -651,6 +671,7 @@ class RendererImpl implements RendererWithDebug {
     this.highlights.update(this.time);
     this.markers.update(this.time);
     this.trapMarkers.update(this.time);
+    this.hazardMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
     this.gl.render(this.scene, this.rig.camera);
   };

@@ -2,6 +2,7 @@ import type { CombatApi, CompanionStance, GameEvent, NavGrid } from '../core/typ
 import { runAiTurn, runTurnWith } from './ai';
 import { heroLastTarget, runCompanionTurn } from './companionAi';
 import { playerPolicy, type PolicyFn } from './sim';
+import { evacuate, hazardNav } from './hazardView';
 
 /**
  * Plays whole turns for a hero, a companion and monsters in one combat: the scripted hero policy for 'player', the
@@ -33,13 +34,26 @@ export function createPartyDriver(stance: CompanionStance = 'close', policy: Pol
     },
     playTurn(combat, nav) {
       let events: GameEvent[];
-      if (combat.activeId === 'player') {
-        events = runTurnWith(combat, (c) => policy(c, nav));
-        driver.noteHeroEvents(events);
-      } else if (combat.activeId === 'companion') {
-        events = runCompanionTurn(combat, nav, driver.stance, driver.focusTargetId);
-      } else {
-        events = runAiTurn(combat, nav);
+      // Floor hazards: this turn is played by an AI or the bot, which keeps off a vent about to erupt, thin ice and tiles that would
+      // give way, and knows only the hazards its side has noticed (src/rules/hazardView.ts).
+      const hazards = nav.hazards !== undefined;
+      const who = combat.creature(combat.activeId);
+      const view = hazards && who ? hazardNav(nav, who) : nav;
+      if (hazards) combat.safeReach = true;
+      try {
+        // Standing where a vent is about to erupt: step out first.
+        const out = hazards ? evacuate(combat, view) : null;
+        const first = out ? combat.execute(out) : [];
+        if (combat.activeId === 'player') {
+          events = [...first, ...runTurnWith(combat, (c) => policy(c, view))];
+          driver.noteHeroEvents(events);
+        } else if (combat.activeId === 'companion') {
+          events = [...first, ...runCompanionTurn(combat, view, driver.stance, driver.focusTargetId)];
+        } else {
+          events = [...first, ...runAiTurn(combat, view)];
+        }
+      } finally {
+        if (hazards) combat.safeReach = false;
       }
       return events;
     },

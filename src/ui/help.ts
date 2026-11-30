@@ -162,6 +162,11 @@ const SECTIONS: Section[] = [
     text: 'Shove enemies off edges. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand.',
   },
   {
+    icons: ['fire', 'shove'],
+    title: 'Deep floors',
+    text: 'From floor 10, vents glow the round before they erupt: step off them. Cracked floor and thin ice are spotted like traps; shoved or heavy creatures break through.',
+  },
+  {
     icons: ['role-healer', 'stance-focus'],
     title: 'Companion',
     text: 'From floor 2 an ally fights beside you. Set its stance: Close, Back or Focus.',

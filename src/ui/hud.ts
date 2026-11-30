@@ -1000,7 +1000,9 @@ export class Hud {
           ? `Shove \u2192 falls: ${push.damage}`
           : push.hazard === 'lava'
             ? `Shove \u2192 lava: ${push.damage}`
-            : `Shove \u2192 ${push.hazard}`;
+            : push.hazard === 'thinIce'
+              ? `Shove \u2192 thin ice: ${push.damage} cold`
+              : `Shove \u2192 ${push.hazard}`;
       setText(this.pushText, text);
     }
     const hit = friendly ? undefined : t.hitChance;

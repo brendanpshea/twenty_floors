@@ -88,6 +88,7 @@ export { createCombat, GROUP_INITIATIVE_MIN, attacksLeft, combatDepth, pushPrevi
 export { SHOVE_PUSH_ID, SHOVE_TRIP_ID } from './actions';
 export { resolveStealth, stalks, heroVanishStealth, heroStealthProfile, heroTrapSense, foeStealthProfile, heroSkills, NO_STEALTH, SCOUT, scoutExtra, scoutLine, type StealthHero, type StealthFoe, type StealthResult } from './stealth';
 export { tacticOf, inferTactic, creatureTactic, isFlexible, flexibleAlternative } from './tactics';
+export { hazardNav, trimMove, evacuate } from './hazardView';
 export { TERRAIN_TUNING, flightPath, fallDice, planPush, pushValue, slamDice, obstacleOf, climbOutCell, coverFor, canShoveSize, exposedToPush, nextToHazard, type PushPlan } from './terrain';
 export { instantiateMonster } from './monster';
 export {

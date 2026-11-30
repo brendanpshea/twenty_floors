@@ -29,6 +29,7 @@ import type { MonsterState, SessionCtx } from './floorState';
 import { blockedAt, isEntityVisible, samePos } from './floorState';
 import { companionSpot, rebuildCompanion } from './party';
 import { navFor, trapInfoAt } from './traps';
+import { hazardInfoAt } from './hazards';
 import { Prefs } from './prefs';
 import type { Playback } from './playback';
 import { fightFingerprint } from './resume';
@@ -603,7 +604,7 @@ export class CombatController {
     }
     const cell = pick.cell;
     if (!cell) return;
-    const trapInfo = trapInfoAt(this.ctx.state, cell);
+    const trapInfo = trapInfoAt(this.ctx.state, cell) ?? hazardInfoAt(this.ctx.state, cell);
     if (trapInfo) {
       this.ctx.prompt(trapInfo, 3500);
       return;

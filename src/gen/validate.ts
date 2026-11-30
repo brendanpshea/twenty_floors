@@ -2,6 +2,7 @@ import type { FloorPlan, GridPos } from '../core/types';
 import { CellKind } from '../core/types';
 import { MAX_GRID, NEI4, NEI8, isWalkKind } from './grid';
 import { LIGHT_TYPES } from './layout';
+import { stillConnected } from './hazards';
 import { buildCost, createNavGrid, floodReach } from './nav';
 import { restSetProblems } from './rest';
 import { entryDoorways, roomThresholds } from './roomview';
@@ -456,5 +457,40 @@ export function validateFloor(plan: FloorPlan): string[] {
     if (!atRest && propAt.get(`${l.pos.x},${l.pos.y}`) !== true) fail(`light at ${l.pos.x},${l.pos.y} has no light-giving prop`);
   }
   for (const e of restSetProblems(plan)) fail(e);
+  for (const e of hazardProblems(plan)) fail(e);
+  return errs;
+}
+
+/**
+ * Floor hazards (src/core/hazards.ts): each on a plain Floor cell with no prop, never in the entrance room or on a door, the stairs,
+ * the entrance, a rest spot, a chest or a formation slot, and the floor stays connected with every hazard cell closed (so the exit,
+ * the rest spots and every room can be reached without stepping on a vent, a cracked tile or thin ice, even after every tile collapses).
+ */
+export function hazardProblems(plan: FloorPlan): string[] {
+  const errs: string[] = [];
+  const hz = plan.hazards;
+  if (!hz || hz.length === 0) return errs;
+  const { width: w } = plan;
+  const propCells = new Set(plan.props.map((p) => p.pos.y * w + p.pos.x));
+  const seen = new Set<number>();
+  const entranceRoom = plan.rooms.find((r) => r.role === 'entrance')?.id;
+  for (const h of hz) {
+    const i = h.pos.y * w + h.pos.x;
+    const here = `${h.kind} at ${h.pos.x},${h.pos.y}`;
+    if (h.pos.x < 0 || h.pos.y < 0 || h.pos.x >= w || h.pos.y >= plan.height) {
+      errs.push(`${here} out of bounds`);
+      continue;
+    }
+    if (seen.has(i)) errs.push(`${here} twice`);
+    seen.add(i);
+    if (plan.kinds[i] !== CellKind.Floor) errs.push(`${here} not on a floor cell`);
+    if (propCells.has(i)) errs.push(`${here} on a prop`);
+    if (plan.roomIds[i] === entranceRoom) errs.push(`${here} in the entrance room`);
+    const same = (p: GridPos): boolean => p.x === h.pos.x && p.y === h.pos.y;
+    if (same(plan.entrance) || same(plan.exit)) errs.push(`${here} on the entrance or the stairs`);
+    if (plan.restSpots.some(same)) errs.push(`${here} on a rest spot`);
+    if (plan.spawns.some((s) => same(s.pos))) errs.push(`${here} on a spawn slot or chest`);
+  }
+  if (!stillConnected(plan, hz.map((h) => h.pos))) errs.push('a hazard cell cuts the floor in two');
   return errs;
 }

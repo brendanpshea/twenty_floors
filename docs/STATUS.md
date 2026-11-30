@@ -1,6 +1,6 @@
 # Status and handoff
 
-Last updated 27 November 2026. A snapshot for whoever picks the work up next,
+Last updated 30 November 2026. A snapshot for whoever picks the work up next,
 in a new session or on another machine. `docs/DESIGN.md` has the design and
 its decisions; this file only says where things stand.
 
@@ -32,6 +32,61 @@ https://brendanpshea.github.io/twenty_floors/ on every push to `main`
 Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
+
+## Floor hazards for floors 10+ (30 November 2026)
+
+First slice of terrain that bites back on the deep floors, all HOUSE RULES and
+all in one table (`HAZARD_TUNING`, `src/core/hazards.ts`). Rules, numbers and
+placement are in `docs/DESIGN.md` ("Floor hazards"). In short:
+
+- **Erupting vents** (foundry and hell, 3-6 a floor): glow the round before,
+  erupt at the start of every 2nd or 3rd round (staggered) in a fight, Dex save
+  DC 13 + depth/4, depth/2 d6 fire, half on a save, on the vent and the 8 cells
+  around it.
+- **Collapsing floor** (ruin 4-10, depths 3-6): cracked tiles give way under a
+  Large creature or anything shoved onto them (or when thunder hits them) and
+  become chasm cells: a fall of up to 20d6. Hidden until passive Perception or
+  Investigation reaches 12 + depth/3.
+- **Thin ice** (ice 6-14 in 2-4 patches): anyone who stops on it breaks through:
+  Restrained in freezing water, depth/4 d6 cold each turn, climb out with a
+  Strength check (DC 12 + depth/4) or be pulled out by an ally (Pull Out action).
+- Off by default on floors 1-9 and on themes without an entry (library, marsh
+  and frost vents are in the table with zero counts). `HAZARD_TUNING.enabled =
+  false` leaves every floor as it was.
+- Monsters know every hazard and avoid ending on them; the hero side (bot,
+  companion) knows only what was noticed; shoves onto cracks, ice and glowing
+  vents are valued by the AIs and the expert bot. Fights are replayed
+  deterministically; the snapshot keeps what was noticed and what is gone.
+- Code: `src/core/hazards.ts` (table, numbers, state), `src/gen/hazards.ts`
+  (placement) and `validate.ts` (`hazardProblems`), `nav.hazards` and
+  `nav.convertCell` (`src/gen/nav.ts`), rules in `src/rules/combat.ts` (vent
+  rounds, collapse, ice, thunder, Pull Out) and `src/rules/hazardView.ts`
+  (knowledge, evacuation, move trimming), glue in `src/game/hazards.ts` and
+  `playback.ts`, rendering in `src/render/hazards.ts`.
+- Tests: `src/rules/hazards.test.ts`, `src/gen/hazards.test.ts`,
+  `src/game/hazards.test.ts`. Balance: `HAZFIT=1 FIT_CLASS=... npx vitest run
+  src/balance/hazardFit.test.ts` (hazards on vs off per floor, with the
+  interaction counters).
+
+Balance (expert bot, `measureFloor` at the shipped `depthScale`, 24 runs a floor
+per build, fighter / paladin / ranger / wizard-knight kit a, same seeds on and
+off). Clears of 96 runs a floor (4 builds), hazards off to on:
+
+| Floor | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | all |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Theme | library | foundry | foundry | ice | ice | ruin | ruin | hell | hell | |
+| Off | 70 | 67 | 66 | 60 | 72 | 74 | 58 | 64 | 84 | 615 |
+| On | 70 | 66 | 67 | 58 | 74 | 74 | 57 | 66 | 82 | 614 |
+
+Per build, all nine floors: fighter -0.5 points, paladin +0.5, ranger +1.9,
+wizard-knight -2.3. The bot and the monsters do use them (all builds, floors
+12-19, 768 floors with hazards): 541 creatures caught in an eruption, 77 tiles
+collapsed (29 falls), 156 ice breaks (110 climbs out), 291 shoves onto a
+cracked tile, thin ice or a glowing vent (59 of them by monsters). No tuning of
+`depthScale` or of the hazards was needed. Not done: Athletics proficiency for
+the ice climb (creatures carry no skills, it is a plain Strength check), frost
+vents for the ice floors (one table line away), rotten boards for the marsh
+(the table has the entry at zero), hazards in the hub or on floors 1-9.
 
 ## Resume after a reload: mid-floor snapshot (30 November 2026)
 

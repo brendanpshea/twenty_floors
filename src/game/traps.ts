@@ -99,7 +99,7 @@ export function trapInfoAt(state: FloorState, p: GridPos): string | null {
 // ------------------------------------------------------- out of a fight
 
 /** Damage the way the fight engine deals it (resistance, temporary hit points, Last Stand), without an engine. */
-function plainDamage(c: Creature, raw: number, type: DamageType, events: GameEvent[], spare: boolean): void {
+export function plainDamage(c: Creature, raw: number, type: DamageType, events: GameEvent[], spare: boolean): void {
   if (!(c.hp > 0) || c.dead) return;
   let amount = raw;
   let modifier: 'none' | 'resisted' | 'vulnerable' | 'immune' = 'none';

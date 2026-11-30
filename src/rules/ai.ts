@@ -5,6 +5,7 @@ import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
 import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
+import { trimMove } from './hazardView';
 import { areHostile, chebyshev, isAlive } from './util';
 
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
@@ -458,7 +459,12 @@ function retreatCell(
  * execute until the turn passes; a hard cap forces endTurn.
  */
 export function runAiTurn(combat: CombatApi, nav: NavGrid): GameEvent[] {
-  return runTurnWith(combat, (cb) => chooseCommand(cb, nav));
+  return runTurnWith(combat, (cb) => {
+    // A monster that broke through thin ice (and was shoved there) climbs out first.
+    const me = cb.creature(cb.activeId);
+    if (me?.conditions.some((x) => x.condition === 'restrained' && x.sourceId === 'thin_ice') && cb.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
+    return chooseCommand(cb, nav);
+  });
 }
 
 export function runTurnWith(combat: CombatApi, choose: (c: CombatApi) => Command): GameEvent[] {
@@ -469,6 +475,8 @@ export function runTurnWith(combat: CombatApi, choose: (c: CombatApi) => Command
   const turnPassed = (): boolean => combat.isOver || combat.activeId !== startId || combat.round !== startRound;
   for (let i = 0; i < MAX_AI_STEPS && !turnPassed(); i++) {
     let cmd = choose(combat);
+    // Floor hazards: a move chosen under `safeReach` never ends on a vent about to erupt, thin ice or a tile that would give way.
+    if (combat.safeReach) cmd = trimMove(combat, cmd);
     try {
       events.push(...combat.execute(cmd));
     } catch {

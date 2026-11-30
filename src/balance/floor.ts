@@ -3,6 +3,7 @@ import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroTrapSense, heroVanishStealth } from '../rules/stealth';
 import { trapDef } from '../data/traps';
 import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
+import { HAZARD_TUNING, noticeDc } from '../core/hazards';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import { themeForDepth } from '../core/themes';
 import type { Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
@@ -234,7 +235,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const sideChance = opts.sideRoomChance ?? 0.5;
   const cached = floorFor(runSeed, depth, opts.theme);
   const plan = cached.plan;
-  const nav = cached.nav;
+  // A floor with hazards gets its own nav grid (collapsed tiles and broken ice live there); the hero notices what its passive score reaches.
+  const nav = plan.hazards ? createNavGrid(plan) : cached.nav;
+  currentNav = nav;
+  if (nav.hazards) {
+    const dc = noticeDc(depth);
+    const passive = heroTrapSense(pc).passive;
+    for (const h of nav.hazards.list) if (h.kind !== 'vent' && passive >= dc) nav.hazards.spotted.add(h.id);
+  }
   const placed = buildEncounters(plan, MONSTERS, new Rng(hashSeed(floorSeed(runSeed, depth), 'encounters')));
   const rng = new Rng(hashSeed(floorSeed(runSeed, depth), `dice:${opts.attempt ?? 0}`));
   const byRoom = (id: number): PlacedMonster[] => placed.filter((m) => m.roomId === id);
@@ -516,7 +524,18 @@ function companionHpMax(def: ReturnType<typeof requireCompanion>, heroLevel: num
   return companionMaxHp(def, companionLevel(heroLevel));
 }
 
+/** What the floor hazards did, summed over the floors simulated since the last reset (the balance scripts read and clear it). */
+export const HAZARD_STATS = { floors: 0, withHazards: 0, eruptions: 0, eruptionHits: 0, collapses: 0, collapseFalls: 0, iceBreaks: 0, shoves: 0, monsterShoves: 0, climbOuts: 0 };
+
+let currentNav: NavGrid | undefined;
+
 function finishWith(result: FloorResult, cur: PlayerCharacter, startPotions: number, found: number, party?: Party): FloorResult {
+  HAZARD_STATS.floors += 1;
+  const hs = currentNav?.hazards?.stats;
+  if (hs) {
+    HAZARD_STATS.withHazards += 1;
+    for (const k of Object.keys(hs) as (keyof typeof hs)[]) if (k in HAZARD_STATS) (HAZARD_STATS as Record<string, number>)[k] = ((HAZARD_STATS as Record<string, number>)[k] ?? 0) + hs[k];
+  }
   result.pc = cur;
   if (party) result.companion = party.state;
   result.potionsUsed = Math.max(0, startPotions + found - potionCount(cur));
@@ -525,7 +544,7 @@ function finishWith(result: FloorResult, cur: PlayerCharacter, startPotions: num
 
 const floorCache = new Map<string, { plan: FloorPlan; nav: NavGrid }>();
 function floorFor(runSeed: number, depth: number, theme?: ThemeId): { plan: FloorPlan; nav: NavGrid } {
-  const key = `${runSeed}:${depth}:${theme ?? ''}`;
+  const key = `${runSeed}:${depth}:${theme ?? ''}:${HAZARD_TUNING.enabled ? 'h' : ''}`;
   let hit = floorCache.get(key);
   if (!hit) {
     if (floorCache.size > 400) floorCache.clear();
