@@ -950,3 +950,23 @@ Still open: mammoth, hydra and roper stay on tinted ogres; marilith, vrock, quad
 
 The quality tier now picks itself when the player has not chosen one. `src/game/quality.ts`: `pickQuality(hints)` (device memory, cores, touch + small screen caps at medium, software renderer gives low), `QualityProbe` (frame-time window, fake-clock friendly) and `QualityController` (manual / url / auto, saves the automatic result under `twenty-floors.quality-auto`). `src/render/deviceHints.ts` reads the browser hints; `Renderer3D.onFrame` (optional) feeds frame times; `Game` arms the probe after the first floor enters (`FloorSession.probeBusy` pauses it during fights, menus and puzzles). The pause menu has Auto / Low / Medium / High ("Auto (Medium)" shows the tier in use); picking a level turns auto off and saves it as before. Live on a step: pixel ratio, shadows, lights, particles; from the next floor: rich floor geometry; MSAA only at start-up. Rules and numbers are in docs/DESIGN.md "Automatic quality tier". Tests: `src/game/quality.test.ts`. Not verified on real devices; thresholds (24 / 55 fps, 45 skipped frames) are first guesses.
 
+**Incoming creature pass (29 Nov 2026; Quaternius CC0, Google Data Arts Team CC-BY 3.0).** Sources are `assets-src/pp_*` (git-ignored), built by
+`tools/assets` (`build-models.mjs` bases, `variants-pp.mjs` recolours; see the README section "Incoming creature batch"). Lazy-loaded per floor like
+all models; textures at most 128 px, every file 40-100 KB.
+- Bears: `bear_brown` (brown_bear), `bear_polar` (polar_bear), `bear_owl` (owlbear); croc: `croc_green` (crocodile, giant_crocodile), `croc_grey`
+  (bulette), `croc_basilisk` (basilisk). CC-BY Google models: morph targets, no skeleton, one run cycle shipped as `walk` only (no idle clip: the pose
+  rests; attack is the procedural lunge, death the topple). Credit rows in `CREDITS.md`.
+- Demons: `fiend_glabrezu2`, `fiend_efreeti2`, `fiend_oni` (ground demon, palette recolours), `fiend_vrock` (winged, flying rig). The old kit-bashed
+  `fiend_glabrezu` / `fiend_efreeti` files are no longer used by monsters.
+- `wolf_dire` (dire_wolf, death_dog, werewolf with tints), `wolf_worg`, `wolf_winter`, `wolf_hell`; `snake_teal/gold/blue/ice/violet` (spirit naga,
+  guardian naga, behir, remorhaz, purple worm); `roper_stone` (roper: a single tentacle); `squid_dark` (darkmantle), `squid_aboleth` (aboleth);
+  `ape_dark` (giant_ape); `wyrmling_red/black/white`; `horseB` (hippogriff stand-in: a horse without wings).
+- Second/third batch: `eagle_brown` (giant_eagle, roc; Google morph, CC-BY), `lion_tawny` (saber_toothed_tiger) and `tiger_orange` (tiger) (Google morph,
+  CC-BY; they stand in the run pose), `hydra_green` (hydra, Quaternius apatosaurus), `beast_mammoth` and `beast_gorgon` (triceratops stand-ins).
+  Tried and dropped: the Google vulture (a tiny dark blob; birb_grey stays) and Quaternius cactoro (comes with a sombrero; mushking stays for the shambling mound).
+  Not looked at (no monster fits or no time): wasp, armabee, skeletons, king, slimes, zombiehalf, raptor, stegosaurus, goleling, glub, tribal, orcEnemy, ninja.
+- Checked and not shipped: pp_giant (voxel giant, no better than the six kit-bashed giants), the shark and anglerfish (no monster is aquatic-bodied),
+  deer, stag, horseA and white horse (no monster; 1 MB each), yetiA (same family as the shipped yeti).
+- Still on ill-fitting bodies: marilith, incubus (rogue), centaur trooper (knight), werebears and weretiger (barbarian),
+  hezrou (frog), otyugh (frog), chimera (dragon), manticore, lamia (wolf).
+

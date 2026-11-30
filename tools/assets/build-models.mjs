@@ -5,7 +5,7 @@ import {EXTMeshoptCompression,KHRMeshQuantization,ALL_EXTENSIONS} from '@gltf-tr
 import {mergeDocuments,prune,dedup,resample,quantize,reorder,weld,textureCompress} from '@gltf-transform/functions';
 import {MeshoptEncoder,MeshoptDecoder} from 'meshoptimizer';
 import sharp from 'sharp';
-import {shrinkTextures} from './kb.mjs';
+import {shrinkTextures,restBox} from './kb.mjs';
 await MeshoptEncoder.ready; await MeshoptDecoder.ready;
 import {SRC,BASE,MODELS,TOOLS} from './paths.mjs';
 const A=SRC+'kaykit_adv/repo/addons/kaykit_character_pack_adventures/';
@@ -67,6 +67,34 @@ Object.assign(M,{
  dragon:{src:Q('dragon'),height:1.8,anim:fly(),pref:CA},
  dragonevo:{base:true,src:Q('dragonevo'),height:2.2,anim:fly(),pref:CA},
 });
+// --- 29 Nov 2026 incoming batch (assets-src/pp_*, see assets-src/INCOMING.md and CREDITS.md). Google Data Arts Team bears and croc are CC-BY 3.0.
+// Morph-target models (bears, croc) have no skeleton and ONE run cycle: it is the walk clip; there is no idle clip, so the game holds the rest pose
+// (the entity code treats a missing clip as 'procedural': lunge for attack, topple for death).
+const EA='EnemyArmature|EnemyArmature|EnemyArmature|',AA='AnimalArmature|AnimalArmature|AnimalArmature|';
+const en=(a={})=>({idle:'Idle',walk:'Walk',attack:'Attack',hit:'HitRecieve',death:'Death',...a});
+Object.assign(M,{
+ bearBrownB:{base:true,src:Q('bear_brown'),height:1.3,anim:{walk:'bearBrown_B'}},
+ bearBlackB:{base:true,src:Q('bear_black'),height:1.3,anim:{walk:'bearRun_B'}},
+ crocB:{base:true,src:Q('croc'),height:0.27,anim:{walk:'gator_runB'}},
+ demonA:{base:true,src:Q('demonA'),height:1.8,anim:fly({attack:'Punch'}),pref:CA},
+ demonB:{base:true,src:Q('demonB'),height:2.0,anim:en(),pref:EA},
+ giant_pp:{base:true,src:Q('giant'),height:3.2,anim:en(),pref:EA},
+ yetiB:{base:true,src:Q('yetiB'),height:2.2,anim:en(),pref:EA},
+ tentacle:{base:true,src:Q('tentacle'),height:2.0,anim:{idle:'Tentacle_Idle',walk:'Tentacle_Idle',attack:'Tentacle_Attack',hit:'Tentacle_Poke'},pref:'TentacleArmature|TentacleArmature|TentacleArmature|',textureMax:128},
+ squidle:{base:true,src:Q('squidle'),height:1.4,anim:fly(),pref:CA},
+ horseB:{src:Q('horseB'),height:1.9,anim:{idle:'Idle',walk:'Walk',attack:'Headbutt',death:'Death'},pref:AA,textureMax:128},
+ wolf2:{base:true,src:Q('wolf2'),height:1.0,anim:{idle:'Idle',walk:'Walk',attack:'Headbutt',death:'Death'},pref:AA,textureMax:128},
+ dragon_small:{base:true,src:Q('dragon_small'),height:1.2,anim:{idle:'Dragon_Flying',walk:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',death:'Dragon_Death'},pref:'DragonArmature|'},
+});
+// --- second and third incoming batches (30 Nov 2026): Google morph-target birds and cat (CC-BY), Quaternius dinosaurs and cactoro (CC0)
+Object.assign(M,{
+ eagleB:{base:true,src:Q('eagle'),height:1.0,anim:{idle:'eagle_flyA',walk:'eagle_flyA'}},
+ lionB:{base:true,src:Q('mountainlion'),height:1.2,anim:{walk:'mountainlionRun_A'}},
+ apatosaurus:{base:true,src:Q('apatosaurus'),height:0.8,anim:{idle:'Apatosaurus_Idle',walk:'Apatosaurus_Walk',attack:'Apatosaurus_Attack',death:'Stegosaurus_Death'},pref:'Armature|'},
+ triceratops:{base:true,src:Q('triceratops'),height:1.4,anim:{idle:'Triceratops_Idle',walk:'Triceratops_Walk',attack:'Triceratops_Attack',death:'Triceratops_Death'},pref:'Armature|'},
+});
+for(const k of ['eagleB','lionB','apatosaurus','triceratops'])M[k].measure=true;
+for(const k of ['bearBrownB','bearBlackB','crocB','demonA','demonB','giant_pp','yetiB','tentacle','squidle','horseB','wolf2','dragon_small'])M[k].measure=true;
 const only=process.argv.slice(2);
 const meta={};
 for(const [name,c] of Object.entries(M)){
@@ -88,21 +116,23 @@ for(const [name,c] of Object.entries(M)){
   const want=new Map(); for(const [k,v] of Object.entries(c.anim)) want.set((c.pref||'')+v,v);
   const used={};
   for(const an of root.listAnimations()){
-    const nm=an.getName();
+    // some exporters append '|<armature>' to a clip name (truncated): accept key + '|...' as the same clip
+    let nm=an.getName(); if(!want.has(nm)){const k=[...want.keys()].find(k=>nm.startsWith(k+'|')); if(k)nm=k;}
     if(want.has(nm)&&!used[nm]){const sc=(c.timescale||{})[want.get(nm)];if(sc){for(const a of new Set(an.listSamplers().map(sm=>sm.getInput()))){a.setArray(a.getArray().map(x=>x*sc));}}an.setName(want.get(nm)); used[nm]=1;} else {an.listChannels().forEach(x=>x.dispose());an.listSamplers().forEach(x=>x.dispose());an.dispose();}
   }
   for(const [k,v] of Object.entries(c.anim)) if(!used[(c.pref||'')+v]) throw new Error(name+': missing clip '+v);
   // drop animation channels on nodes that are neither skin joints nor their ancestors (Blender IK/control helpers): they cost bytes and move nothing
   {const keep=new Set();for(const sk of root.listSkins())for(const j of sk.listJoints()){let n=j;while(n){keep.add(n);n=n.getParentNode();}}
    if(keep.size)for(const an of root.listAnimations())for(const ch of an.listChannels())if(!keep.has(ch.getTargetNode()))ch.dispose();}
-  const b=getBounds(scene); const h=b.max[1]-b.min[1];
+  const b=getBounds(scene); let h=b.max[1]-b.min[1];
+  if(c.measure){const rb=restBox(doc);h=rb.h;console.log(name,'rest box h',rb.h.toFixed(3),'minY',rb.minY.toFixed(3),'len',rb.len.toFixed(3),'wid',rb.wid.toFixed(3));}
   const prev=fs.existsSync(TOOLS+'meta.json')?JSON.parse(fs.readFileSync(TOOLS+'meta.json','utf8'))[name]:null;
   const scale=prev&&prev.rawHeight?prev.scale:+(c.height/h).toFixed(4);
   if(c.textureMax)await shrinkTextures(doc,c.textureMax);
   for(const sk of root.listSkins()) sk.setSkeleton(null);
   await doc.transform(prune(),dedup(),resample(),weld());
   // drop animation channels that never move their node (constant at the rest transform): scale tracks and most translation tracks; saves a lot of accessor/JSON overhead
-  for(const an of root.listAnimations())for(const ch of an.listChannels()){const nd=ch.getTargetNode(),p=ch.getTargetPath();if(!nd)continue;
+  for(const an of root.listAnimations())for(const ch of an.listChannels()){const nd=ch.getTargetNode(),p=ch.getTargetPath();if(!nd||p==='weights')continue;
     const rest=p==='translation'?nd.getTranslation():p==='scale'?nd.getScale():nd.getRotation();const out=ch.getSampler().getOutput(),w=out.getElementSize(),oa=out.getArray();
     let moves=false;for(let i=0;i<oa.length&&!moves;i++)if(Math.abs(oa[i]-rest[i%w])>2e-4)moves=true;
     if(!moves){const sm=ch.getSampler();ch.dispose();if(!sm.listParents().some(x=>x.propertyType==='AnimationChannel'))sm.dispose();}}

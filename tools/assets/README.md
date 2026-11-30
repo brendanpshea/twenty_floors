@@ -104,3 +104,21 @@ node manifest.mjs && node validate.mjs
 - `calib.mjs` uses a cheap Box3 that is wrong for skinned models whose armature carries a scale (all Quaternius "CharacterArmature" files); `calib2.mjs` (viewer logs `H2`, a per-vertex box) is right for them. Rendering a model in the viewer prints both `h` and `H2`; trust `H2`.
 - Flying-only models (dragons, mephits) map `Flying_Idle` to idle and `Fast_Flying` to walk. The Quaternius Pig (voxel look) and the Goleling were rejected and are not shipped.
 - Quality checks: `viewer/` renders (use `cam=iso&pitch=50`), `previewshot.mjs` (renderer preview page) and `gamesweep.mjs` (loads several real floors and shoots each wanted monster id) need `npx vite --port 5192` and `PORT=5192`.
+
+## Incoming creature batch (29 Nov 2026)
+
+Sources (`node fetch.mjs name:id`; fetch log lines with creator and licence are kept in `assets-src/fetch_log_2026-11-29.txt`):
+
+```
+cd tools/assets
+node fetch.mjs bear_brown:Coppphok4P bear_black:aWX3f5Oj9J croc:152velOiyX demonA:Mo2ky6vkf8 demonB:IkB63XOPvr yetiB:xtMYEVzyw0 tentacle:BR1vpIvvvv squidle:54QyRcsogk horseB:D3hAeqeDBE wolf2:XU7oNeKShV dragon_small:VBvzjFIYws eagle:Ug45M2A4Vv mountainlion:MKOuVluVBe snake:x9x0viZs8V
+node build-models.mjs eagleB lionB apatosaurus triceratops bearBrownB bearBlackB crocB demonA demonB yetiB tentacle squidle horseB wolf2 dragon_small   # bases -> assets-src/base (horseB ships directly)
+node build-variants.mjs eagle_brown lion_tawny tiger_orange hydra_green beast_mammoth beast_gorgon fiend_glabrezu2 fiend_efreeti2 fiend_oni fiend_vrock ape_dark wolf_dire wolf_worg wolf_winter wolf_hell roper_stone squid_dark squid_aboleth wyrmling_red wyrmling_black wyrmling_white snake_violet snake_blue snake_ice snake_teal snake_gold bear_brown bear_polar bear_owl croc_green croc_grey croc_basilisk
+node manifest.mjs
+```
+
+- The Google Data Arts Team bears and alligator (**CC-BY 3.0, credit required**, see `CREDITS.md`) are morph-target models without a skeleton and with one run cycle. It is shipped as the `walk` clip; there is no `idle` clip (the model rests in its first pose when standing) and the game does its procedural lunge for attacks and topple for death. `variants.mjs` entries use `vcolor: [[fromLinearRGB, toLinearRGB], ...]` to recolour their vertex colours.
+- `variants-pp.mjs` holds the variants of this batch: palette swaps for the Quaternius 32 px palette atlases (`recolor` rules), material colours for the rest. Textures are at most 128 px.
+- `build-models.mjs` entries flagged `measure:true` take their scale from a per-vertex rest-pose box (`restBox` in `kb.mjs`), no viewer needed.
+- Clip names that carry an extra `|<armature>` suffix (tentacle) are matched by prefix.
+- apatosaurus and triceratops come from the Quaternius dinosaur bundle (listed in `assets-src/poly_pizza_bundles.txt`, not fetched with `fetch.mjs`).
