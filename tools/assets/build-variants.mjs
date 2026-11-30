@@ -41,7 +41,7 @@ for(const v of variants){
     const srcDoc=await load(sources[a.src]);
     let aim=a.aim;
     if(aim&&aim.fromForearm){const f=aim.fromForearm,h=worldPos(doc,f.hand),e=worldPos(doc,f.elbow);const d=[h[0]-e[0],h[1]-e[1],h[2]-e[2]];const n=Math.hypot(...d);aim=[d[0]/n*f.k,d[1]/n*f.k+0.15,d[2]/n*f.k+1];}
-    mount(doc,srcDoc,a.part,a.anchor,a.bone,{P:a.at,s:a.s??1,rot:a.rot,aim,twist:a.twist,name:a.name||undefined});
+    mount(doc,srcDoc,a.part,a.anchor,a.bone,{P:a.at,s:a.s??1,rot:a.rot,aim,twist:a.twist,name:a.name||undefined,local:a.local});
   }
   if(v.recolorLast)await doRecolor();
   if(v.materialsAfter)setMaterialColors(doc,v.materialsAfter);   // after the attaches: colours of the mounted parts' materials

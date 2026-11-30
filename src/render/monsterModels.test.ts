@@ -63,6 +63,9 @@ describe('monster models', () => {
       boneBodies: ['skeleton', 'minotaur_skeleton', 'bone_devil', 'ice_devil', 'chain_devil'],
       bears: ['brown_bear', 'polar_bear', 'owlbear'],
       nagas: ['spirit_naga', 'guardian_naga', 'behir', 'remorhaz', 'purple_worm'],
+      // HOUSE RULE high-tier humanoids and undead (src/data/monsters/elites.ts): twelve kit-bashes, none shares a body with another or with the older skeleton and knight monsters
+      eliteTier: ['blackguard', 'grave_champion', 'battle_mage', 'arena_champion', 'dread_captain', 'nightblade', 'wight_lord', 'dragonsworn_knight', 'bone_colossus', 'warlord', 'banshee_queen', 'death_knight'],
+      skeletonsAndKnights: ['skeleton', 'wight', 'mummy_lord', 'lich', 'vampire', 'erinyes', 'shield_guardian', 'grave_champion', 'wight_lord', 'dread_captain', 'bone_colossus', 'death_knight', 'blackguard', 'dragonsworn_knight', 'warlord', 'banshee_queen', 'ghost'],
       dragonColours: ['young_red_dragon', 'young_white_dragon', 'young_silver_dragon', 'young_gold_dragon', 'young_brass_dragon', 'young_bronze_dragon', 'young_copper_dragon', 'young_green_dragon', 'young_blue_dragon', 'young_black_dragon'],
     };
     for (const [name, ids] of Object.entries(groups)) {

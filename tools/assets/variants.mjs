@@ -148,3 +148,7 @@ kitVariants({rules,mats,rc,variants});
 // incoming 29-30 Nov 2026 creatures (Quaternius / Google Data Arts Team): see variants-pp.mjs
 import {ppVariants} from "./variants-pp.mjs";
 ppVariants({rules,mats,variants});
+
+// high-tier humanoids and undead (src/data/monsters/elites.ts): see variants-elite.mjs
+import {eliteVariants} from './variants-elite.mjs';
+eliteVariants({rules,mats,rc,variants,sources});

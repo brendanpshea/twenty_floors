@@ -2541,5 +2541,205 @@
   "height": 1.8,
   "variantOf": "skeleton_warrior",
   "bytes": 300532
+ },
+ "knight_dragonsworn": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7347,
+  "height": 1.8,
+  "variantOf": "hero_knight",
+  "bytes": 280048
+ },
+ "skel_colossus": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 301996
+ },
+ "knight_warlord": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7347,
+  "height": 1.8,
+  "variantOf": "hero_knight",
+  "bytes": 245656
+ },
+ "ghost_queen": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.5882,
+  "height": 1.8,
+  "variantOf": "ghost",
+  "bytes": 71836
+ },
+ "knight_death": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 275596
+ },
+ "knight_black": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7347,
+  "height": 1.8,
+  "variantOf": "hero_knight",
+  "bytes": 258512
+ },
+ "skel_champion": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 297844
+ },
+ "mage_battle": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Long",
+   "shoot": "Spellcast_Shoot",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6354,
+  "height": 1.9,
+  "variantOf": "hero_mage",
+  "bytes": 243672
+ },
+ "barb_gladiator": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "2H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7563,
+  "height": 1.8,
+  "variantOf": "hero_barbarian",
+  "bytes": 277520
+ },
+ "skel_captain": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.786,
+  "height": 1.8,
+  "variantOf": "skeleton_rogue",
+  "bytes": 261144
+ },
+ "rogue_shade": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "Dualwield_Melee_Attack_Slice",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7995,
+  "height": 1.8,
+  "variantOf": "hooded_black",
+  "bytes": 227184
+ },
+ "skel_lord": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "Spellcast_Shoot",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Raise",
+   "shoot": "Spellcast_Shoot",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.687,
+  "height": 1.8,
+  "variantOf": "skeleton_mage",
+  "bytes": 247452
  }
 }

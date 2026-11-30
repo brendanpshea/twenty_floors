@@ -11,6 +11,8 @@ import { ICE_MONSTERS } from './monsters/ice';
 import { LAIR_MONSTERS } from './monsters/lair';
 import { DEEP_DRAGONS } from './monsters/deepDragons';
 import { DEEP_REGULARS } from './monsters/deepRegulars';
+import { ELITE_MONSTERS } from './monsters/elites';
+import { ELITE_TEMPLATE_TUNING, buildEliteVariants } from './monsters/eliteTemplate';
 import { OUTDOOR_MONSTERS } from './monsters/outdoor';
 import { RUIN_MONSTERS } from './monsters/ruin';
 import { TOUGH_CRYPT } from './monsters/toughCrypt';
@@ -3579,6 +3581,8 @@ const BASE_MONSTERS: MonsterDef[] = [
   ...DEEP_DRAGONS,
   ...DEEP_REGULARS,
   ...CASTER_MONSTERS,
+  // HOUSE RULE: original high-tier humanoids and undead for floors 8-20 (src/data/monsters/elites.ts).
+  ...ELITE_MONSTERS,
 ];
 
 /**
@@ -3599,7 +3603,10 @@ export const MAGIC_ACTION_NAMES: ReadonlySet<string> = new Set([
   'Spirit Guardians', 'Thunderwave', 'Vitriolic Sphere', 'Wall of Fire', 'Faerie Fire',
 ]);
 
-export const MONSTERS: MonsterDef[] = BASE_MONSTERS.map((m) => ({
+const TAGGED_MONSTERS: MonsterDef[] = BASE_MONSTERS.map((m) => ({
   ...m,
   actions: m.actions.map((a) => (MAGIC_ACTION_NAMES.has(a.name) && !a.effects?.includes('magic') ? { ...a, effects: [...(a.effects ?? []), 'magic'] } : a)),
 }));
+
+/** The bestiary. HOUSE RULE elite templates (Veteran, Champion, Dread variants, src/data/monsters/eliteTemplate.ts) are added only when ELITE_TEMPLATE_TUNING.enabled is on; they are off by default. */
+export const MONSTERS: MonsterDef[] = ELITE_TEMPLATE_TUNING.enabled ? [...TAGGED_MONSTERS, ...buildEliteVariants(TAGGED_MONSTERS)] : TAGGED_MONSTERS;

@@ -3,6 +3,7 @@ import { Rng } from '../core/rng';
 import { planRunThemes } from '../core/themes';
 import type { FloorPlan, SpawnSlot, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import { ELITE_MONSTERS } from '../data/monsters/elites';
 import { ENCOUNTER_TUNING, buildEncounters } from './encounters';
 import { makePlan } from './testing/fixtures';
 
@@ -61,6 +62,14 @@ describe('bestiary reachability', () => {
   it('every monster appears somewhere, except the declared exceptions', () => {
     const missing = MONSTERS.filter((m) => !seen.has(m.id) && !(m.id in NEVER_APPEARS)).map((m) => m.id);
     expect(missing).toEqual([]);
+  });
+
+  it('the high-tier humanoids and undead (HOUSE RULE) all turn up, on the late floors they were made for', () => {
+    for (const m of ELITE_MONSTERS) {
+      expect(seen.has(m.id), `${m.id} never appears`).toBe(true);
+      const depth = Number((seen.get(m.id) as string).split('@')[1]);
+      expect(depth, `${m.id} first seen at floor ${depth}`).toBeGreaterThanOrEqual(Math.max(1, Math.floor(m.cr * 0.6)));
+    }
   });
 
   it('the exception list holds only monsters that really never appear', () => {
