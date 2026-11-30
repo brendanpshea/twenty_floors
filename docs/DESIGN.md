@@ -63,6 +63,14 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 - Encounters are budgeted for one hero: one to four monsters per combat room
   (about 1.8, 2.2 and 2.5 on average on floors 1 to 3), with at most one
   monster above the hero's level in CR.
+- **Swarm rooms (house rule).** Now and then (about one combat room in six
+  from floor 2, never the boss room, at most two a floor) a room holds a crowd
+  of 5 to 10 weak monsters of one family instead: a rat swarm, a skeleton
+  rank, a goblin war band, a cultist mob, an imp flock. They are far below the
+  floor's usual CR but able to hit the hero, and cost about what a normal room
+  costs after the SRD crowd multiplier (x2 for 3-6, x2.5 for 7-10). Identical
+  monsters in a crowd of four or more share one Initiative count (SRD) and show
+  as one tile in the initiative strip. Tuning: `SWARM_TUNING`.
 - A fight starts when the hero steps into a room with living monsters, or
   comes within 7 cells of walking distance of one with line of sight. All
   living monsters of that room join.

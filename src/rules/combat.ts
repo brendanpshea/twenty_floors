@@ -175,6 +175,8 @@ export function elevationAttackBonus(nav: NavGrid, attacker: GridPos, target: Gr
 export const BREAK_FREE_DC = 12;
 export const BREAK_FREE_ID = 'break_free';
 
+/** Four or more enemies of one kind share a single Initiative roll (SRD 5.2.1 "Group Initiative"-style grouping), so a swarm acts as one block. */
+export const GROUP_INITIATIVE_MIN = 4;
 const MAX_SKIPPED_TURNS = 100;
 /** Weapon Mastery: Slow takes 10 ft (2 cells) off the target's speed. */
 const SLOW_CELLS = 2;
@@ -4063,18 +4065,30 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Already invisible (Greater Invisibility): no second veil.
         if (!hasFlag(hero, 'unseen')) feature(hero, 'unseen', 'Unseen', {});
       }
+      // SRD: identical monsters may share one Initiative count. A crowd (GROUP_INITIATIVE_MIN or more of a kind) rolls once, so it acts together.
+      const crowd = new Map<string, number>();
+      for (const c of all) if (c.faction === 'enemy' && c.defId) crowd.set(c.defId, (crowd.get(c.defId) ?? 0) + 1);
+      const shared = new Map<string, { d20: number; first: number }>();
       const rolled = all.map((c, i) => {
-        const adv = hasFlag(c, 'initAdv');
-        const dis = surprised.includes(c.id);
-        const r = rollD20(adv === dis ? 'normal' : adv ? 'advantage' : 'disadvantage', c);
+        const key = c.faction === 'enemy' && c.defId && (crowd.get(c.defId) ?? 0) >= GROUP_INITIATIVE_MIN ? c.defId : undefined;
+        const prior = key ? shared.get(key) : undefined;
+        let d20: number;
+        if (prior) d20 = prior.d20;
+        else {
+          const adv = hasFlag(c, 'initAdv');
+          const dis = surprised.includes(c.id);
+          d20 = rollD20(adv === dis ? 'normal' : adv ? 'advantage' : 'disadvantage', c).d20;
+          if (key) shared.set(key, { d20, first: i });
+        }
         // Alert: add the proficiency bonus to initiative.
-        return { c, i, total: r.d20 + abilityMod(c.abilities.dex) + (hasFlag(c, 'alert') ? c.proficiencyBonus : 0) };
+        return { c, i, g: key ? (shared.get(key) as { first: number }).first : i, total: d20 + abilityMod(c.abilities.dex) + (hasFlag(c, 'alert') ? c.proficiencyBonus : 0) };
       });
       rolled.sort(
         (a, b) =>
           b.total - a.total ||
           Number(b.c.id === 'player') - Number(a.c.id === 'player') ||
           b.c.abilities.dex - a.c.abilities.dex ||
+          a.g - b.g ||
           a.i - b.i,
       );
       for (const r of rolled) order.push(r.c.id);

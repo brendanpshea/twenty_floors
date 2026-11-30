@@ -101,6 +101,7 @@ interface TileItem extends ChipItem {
   el: HTMLButtonElement;
   letter: HTMLElement;
   glyph: HTMLElement;
+  count: HTMLElement;
   bar: Bar;
   entry: HudInitiativeEntry;
 }
@@ -1077,11 +1078,13 @@ export class Hud {
     const glyph = h('span', 'tf-tile-glyph');
     glyph.hidden = true;
     const bar = makeBar('tf-bar--mini');
-    el.append(letter, glyph, bar.el);
-    const item: TileItem = { el, letter, glyph, bar, entry: e };
+    const count = h('span', 'tf-tile-count');
+    count.hidden = true;
+    el.append(letter, glyph, count, bar.el);
+    const item: TileItem = { el, letter, glyph, count, bar, entry: e };
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
-      title: item.entry.name,
+      title: item.entry.count ? `${item.entry.name} \u00d7${item.entry.count}` : item.entry.name,
       sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}`,
     }));
     return item;
@@ -1097,9 +1100,11 @@ export class Hud {
     item.letter.dataset['len'] = String(label.length);
     item.letter.hidden = !!comp;
     item.glyph.hidden = !comp;
+    item.count.hidden = !e.count;
+    setText(item.count, e.count ? `\u00d7${e.count}` : '');
     if (comp) swapIcon(item.glyph, `role-${comp.role}`);
     setBar(item.bar, e.dead ? 0 : e.hpFraction, e.dead ? 'ok' : hpBandOf(e.hpFraction), e.faction !== 'enemy');
-    setAttr(item.el, 'aria-label', `${e.name}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}`);
+    setAttr(item.el, 'aria-label', `${e.name}${e.count ? ` x${e.count}` : ''}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}`);
     setAttr(item.el, 'data-name', e.name);
     setAttr(item.el, 'aria-current', e.active ? 'true' : null);
   }

@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
-import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudModel } from '../core/types';
-import { bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudInitiativeEntry, HudModel } from '../core/types';
+import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -50,6 +50,47 @@ export interface HudInputs {
   busy: boolean;
   /** Guided mode shows the adviser's suggestion; standard never does. */
   help?: HelpMode;
+}
+
+/**
+ * A swarm shares one Initiative count (GROUP_INITIATIVE_MIN or more of a kind), so its tiles sit side by side: show the run as one
+ * tile ("Giant Rat x6", the living ones, health as their average) instead of ten portraits. Tapping it selects the first of them.
+ */
+function collapseCrowds(combat: CombatApi, entries: HudInitiativeEntry[]): HudInitiativeEntry[] {
+  const kinds = new Map<string, number>();
+  for (const c of combat.creatures()) if (c.faction === 'enemy') kinds.set(c.defId, (kinds.get(c.defId) ?? 0) + 1);
+  const defOf = (e: HudInitiativeEntry): string | undefined => {
+    const c = combat.creature(e.id);
+    return c && c.faction === 'enemy' && (kinds.get(c.defId) ?? 0) >= GROUP_INITIATIVE_MIN ? c.defId : undefined;
+  };
+  const out: HudInitiativeEntry[] = [];
+  let i = 0;
+  while (i < entries.length) {
+    const e = entries[i] as HudInitiativeEntry;
+    const def = defOf(e);
+    let j = i + 1;
+    if (def) while (j < entries.length && defOf(entries[j] as HudInitiativeEntry) === def) j++;
+    const run = entries.slice(i, j);
+    const alive = run.filter((x) => !x.dead);
+    if (!def || alive.length < 2) {
+      out.push(...run);
+    } else {
+      const first = alive[0] as HudInitiativeEntry;
+      const active = alive.find((x) => x.active);
+      out.push({
+        ...first,
+        id: first.id,
+        name: monsterDef(def)?.name ?? first.name,
+        hpFraction: alive.reduce((n, x) => n + x.hpFraction, 0) / alive.length,
+        active: !!active,
+        count: alive.length,
+        ...(alive.some((x) => x.surprised) ? { surprised: true } : {}),
+      });
+      out.push(...run.filter((x) => x.dead));
+    }
+    i = j;
+  }
+  return out;
 }
 
 function conditionsOf(c: Creature): Condition[] {
@@ -217,7 +258,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       actionAvailable: playerTurn && (!combat.turn.actionUsed || attacksLeft(combat) > 0),
       bonusAvailable: playerTurn && !combat.turn.bonusUsed,
       // Before the fight has begun the engine has rolled no order yet: show everyone who is in it.
-      initiative: (combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id)).flatMap((id) => {
+      initiative: collapseCrowds(combat, (combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id)).flatMap((id) => {
         const c = combat.creature(id);
         if (!c) return [];
         const dead = state.shownDead.has(id);
@@ -237,7 +278,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             ...(combat.round <= 1 && combat.surprised.includes(id) && !dead ? { surprised: true } : {}),
           },
         ];
-      }),
+      })),
     };
     const perAction = player.resources['_attacks']?.current ?? 1;
     // Action unused with an enemy next to the hero: End Turn hints at Dodge.

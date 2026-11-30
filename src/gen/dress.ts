@@ -673,6 +673,8 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
   const taken = new Uint8Array(w * h);
   for (const p of plan.props) taken[p.pos.y * w + p.pos.x] = 1;
   for (const s of plan.spawns) taken[s.pos.y * w + s.pos.x] = 1;
+  // Where the monsters really stand (a swarm room's crowd fills cells beyond the formation's slots).
+  for (const m of monsters) if (m.pos) taken[m.pos.y * w + m.pos.x] = 1;
   for (const p of [plan.entrance, plan.exit, ...plan.restSpots]) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
       const x = p.x + dx;
