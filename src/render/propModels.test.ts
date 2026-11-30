@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { BoxGeometry, Group, MeshLambertMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry as BG, Group, MeshLambertMaterial } from 'three';
 import type { BufferGeometry } from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { FloorPlan, ThemeId } from '../core/types';
@@ -7,13 +7,13 @@ import { generateFloor } from '../gen';
 import { PROP_BLOCKING } from '../gen/validate';
 import { Bake } from './bake';
 import { Fow } from './fow';
-import { MODEL_PROPS, PACK_IDS, activeVariants, injectPropPack, propModelsReady, resetPropModels, variantGeometry } from './propModels';
+import { MODEL_PROPS, PACK_IDS, activeVariants, injectPropPack, packsFor, propModelsReady, resetPropModels, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
 import { PROP_TYPES, buildProps } from './props';
 import { LOOKS } from './themeLooks';
 
 const THEMES = Object.keys(LOOKS) as ThemeId[];
-const manifest = JSON.parse(fs.readFileSync('public/assets/props/manifest.json', 'utf8')) as { packs: Record<string, { url: string; bytes: number; models: string[] }> };
+const manifest = JSON.parse(fs.readFileSync('public/assets/props/manifest.json', 'utf8')) as { packs: Record<string, { url: string; bytes: number; models: string[]; tris: Record<string, number> }> };
 
 /** Plan of a generated floor with exactly one prop of every type, laid out on its floor cells. */
 function planWithEveryProp(theme: ThemeId): FloorPlan {
@@ -112,5 +112,50 @@ describe('buildProps', () => {
     const banner = variantGeometry({ pack: 'kk_dungeon', node: 'banner_white', s: 1, wall: 0.93, y: 0.5 })!;
     expect(banner.boundingBox!.min.z).toBeCloseTo(-0.93);
     expect(banner.boundingBox!.min.y).toBeCloseTo(0.5);
+  });
+});
+
+/** Stand-ins with the shipped models' real triangle counts (read from the manifest). */
+function realisticPack(id: PackId): Map<string, BufferGeometry> {
+  const nodes = new Map<string, BufferGeometry>();
+  for (const [name, tris] of Object.entries(manifest.packs[id]!.tris)) {
+    const g = new BG();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(tris * 9), 3));
+    nodes.set(name, g);
+  }
+  return nodes;
+}
+
+describe('tablet tier', () => {
+  const DEPTH: Record<string, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9 };
+
+  it('a floor fetches only the packs its props use, none at low', () => {
+    const plan = generateFloor({ seed: 7, depth: 2, theme: 'crypt' });
+    const types = plan.props.map((p) => p.type);
+    expect(packsFor(types, 'low', 'crypt')).toEqual([]);
+    const med = packsFor(types, 'medium', 'crypt');
+    expect(med.length).toBeGreaterThan(0);
+    expect(med.length).toBeLessThan(PACK_IDS.length);
+    expect(med).not.toContain('kn_castle');
+    expect(med).not.toContain('kk_forest');
+    expect(packsFor(types, 'high', 'crypt').length).toBeGreaterThanOrEqual(med.length);
+  });
+
+  it('medium and low keep every theme under about 70k prop triangles, medium no heavier than high', () => {
+    for (const id of PACK_IDS) injectPropPack(id, realisticPack(id));
+    for (const theme of THEMES) {
+      const plan = generateFloor({ seed: 7, depth: DEPTH[theme]!, theme });
+      const look = LOOKS[theme];
+      const tris = (q: 'low' | 'medium' | 'high'): number => {
+        const f = buildProps(plan, look, new Fow(plan.width, plan.height), new Bake(plan, look), new Float32Array(plan.width * plan.height), new Group(), q);
+        const t = f.stats.tris;
+        f.dispose();
+        return t;
+      };
+      const med = tris('medium');
+      expect(med, `${theme} medium`).toBeLessThan(70000);
+      expect(tris('low'), `${theme} low`).toBeLessThan(70000);
+      expect(med, `${theme} medium vs high`).toBeLessThanOrEqual(tris('high'));
+    }
   });
 });

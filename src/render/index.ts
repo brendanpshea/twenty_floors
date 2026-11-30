@@ -33,7 +33,7 @@ import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
 import { Picker } from './picking';
 import type { PickOut } from './picking';
 import { buildProps } from './props';
-import { loadPropModels, onPropModelsReady, propModelsReady } from './propModels';
+import { loadPropModels, onPropModelsReady, packsFor, packsReady } from './propModels';
 import type { PropField } from './props';
 import { LOOKS } from './themeLooks';
 import type { ThemeLook } from './themeLooks';
@@ -354,12 +354,15 @@ class RendererImpl implements RendererWithDebug {
   }
 
   /** Props cost of the current floor (preview and tests). */
-  propStats(): { meshes: number; instances: number; tris: number } | null {
+  propStats(): PropField['stats'] | null {
     return this.props?.stats ?? null;
   }
 
   private fetchPropModels(): void {
-    if (this.quality !== 'low' && !this.disposed && !propModelsReady()) void loadPropModels();
+    if (this.quality === 'low' || this.disposed || !this.plan || !this.look) return;
+    // Only the packs this floor's props use (its theme's), not every pack.
+    const need = packsFor(this.plan.props.map((p) => p.type), this.quality, this.look.id);
+    if (!packsReady(need)) void loadPropModels('', need);
   }
 
   /** Rebuild the prop meshes of the current floor (prop models arrived, or the quality tier changed). */

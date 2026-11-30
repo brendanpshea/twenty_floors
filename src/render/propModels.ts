@@ -32,6 +32,10 @@ export interface ModelVariant {
   dz?: number;
   /** Only used at `high` quality (more variety, heavier pieces). */
   high?: boolean;
+  /** Only used at `medium` (a lighter stand-in for pieces that are heavy in bulk, such as bookcases); `high` uses the full ones. */
+  med?: boolean;
+  /** Brightness multiplier on the instance colour (pale stone from a dark atlas). */
+  boost?: number;
   /** Only used on floors of these themes (the type's other variants cover the rest). */
   themes?: ThemeId[];
 }
@@ -63,7 +67,8 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   bunk: { variants: [D('bed_frame', 0.6, { ry: 0 }), D('bed_floor', 0.6, { high: true })] },
   gold_pile: { variants: [D('coin_stack_large', 1.0), D('coin_stack_medium', 1.2, { high: true })], keepGlow: true },
   skull_pile: { variants: [H('skull_heap', 0.5)] },
-  bones: { variants: [H('bone_scatter', 0.5)] },
+  // the baked scatter is 700 tris a piece and hell holds dozens: medium keeps the 120-triangle procedural bones
+  bones: { variants: [H('bone_scatter', 0.5, { high: true })] },
   // Kenney Survival Kit and Graveyard Kit (gaps the KayKit packs leave: camp gear, anvil, urns, altar, obelisk)
   bedroll: { variants: [K('kn_survival', 'bedroll', 3.0)] },
   campfire: { variants: [K('kn_survival', 'campfire-pit', 3.3)], keepGlow: true },
@@ -78,7 +83,8 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   lantern: { variants: [H('lantern_standing', 1.4)] },
 
   // Richer dressing (Quaternius Fantasy Props MegaKit, KayKit Resource Bits, KayKit Forest, a Quaternius dungeon wall mount)
-  bookshelf: { variants: [Q('Bookcase_2', 0.8), Q('Cabinet', 0.95, { high: true })] },
+  // a library holds up to ~90 of them: medium draws a 255-triangle copy, high the 550 and 900-triangle ones
+  bookshelf: { variants: [Q('Bookcase_2_lo', 0.8, { med: true }), Q('Bookcase_2', 0.8, { high: true }), Q('Cabinet', 0.95, { high: true })] },
   book_pile: { variants: [Q('Book_Stack_1', 1.6), Q('Book_Stack_2', 1.6), Q('BookGroup_Small_1', 1.5, { high: true }), Q('BookGroup_Small_2', 1.5, { high: true }), Q('BookGroup_Small_3', 1.5, { high: true })] },
   weapon_rack: { variants: [Q('WeaponStand', 0.85, { wall: 0.93 })] },
   cauldron: { variants: [Q('Cauldron', 1.1)] },
@@ -104,13 +110,13 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
 
   // Landmarks (one per floor, see src/gen/dress.ts)
   lm_tent: { variants: [K('kn_survival', 'camp_tent', 3.2)] },
-  lm_mausoleum: { variants: [H('crypt', 0.34)] },
-  lm_obelisk: { variants: [K('kn_graveyard', 'obelisk_ring', 1.5)] },
-  lm_fountain: { variants: [K('kn_town', 'fountain-round-detail', 1.6), K('kn_town', 'fountain-square', 1.6, { high: true })] },
+  lm_mausoleum: { variants: [K('kn_graveyard', 'mausoleum', 1.6)] },
+  lm_obelisk: { variants: [K('kn_graveyard', 'obelisk_ring', 1.5, { boost: 1.4 })] },
+  lm_fountain: { variants: [K('kn_town', 'fountain-round-detail', 1.6, { boost: 1.5 }), K('kn_town', 'fountain-square', 1.6, { high: true })] },
   lm_siege: { variants: [K('kn_castle', 'siege-catapult', 1.9), K('kn_castle', 'siege-trebuchet', 1.8), K('kn_castle', 'siege-ballista', 2.0, { high: true })] },
   lm_reading: { variants: [Q('reading_nook', 0.9)] },
   lm_works: { variants: [Q('works', 1.1)], keepGlow: true },
-  lm_statue: { variants: [P('horse_monument', 0.85)] },
+  lm_statue: { variants: [P('horse_monument', 0.7, { boost: 3 })] },
   lm_cauldron: { variants: [Q('cauldron_fire', 0.9)], keepGlow: true },
   lm_hoard: { variants: [{ pack: 'kk_dungeon', node: 'hoard', s: 0.6 }] },
   lm_great_tree: { variants: [F('Tree_1_A_Color1', 1.1), F('Tree_4_C_Color1', 0.5)] },
@@ -120,21 +126,21 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
 
 /** Per-theme multiplier on the models' colours (they are warm wood and cool grey stone); 0xffffff leaves them alone. */
 export const MODEL_TINT: Record<ThemeId, number> = {
-  warrens: 0xffffff,
-  crypt: 0xc8cce0,
-  sewers: 0xa8c0b0,
-  fungal: 0xa8c4b8,
+  warrens: 0xeedcc4,
+  crypt: 0xd4d8e4,
+  sewers: 0xb4c2ac,
+  fungal: 0xb4c0c8,
   hold: 0xf0e2cc,
-  library: 0xf4e4cc,
-  depths: 0xb0b4d0,
+  library: 0xe8dcc8,
+  depths: 0xc4c8dc,
   foundry: 0xe8c0a0,
   ice: 0xd0e2ff,
-  ruin: 0xd4d8c4,
-  hell: 0xe89080,
-  lair: 0xf0d0b0,
-  forest: 0xd0e0b8,
-  marsh: 0xc0d0b0,
-  peaks: 0xd8dcec,
+  ruin: 0xc2cdc0,
+  hell: 0xd8a090,
+  lair: 0xe0c8aa,
+  forest: 0xc0d0aa,
+  marsh: 0xbccaa8,
+  peaks: 0xdfe3f0,
 };
 
 /** Banner cloth colours per theme (the model is cream; instance colour does the dyeing). */
@@ -170,14 +176,36 @@ export function setPropModelsEnabled(on: boolean): void {
 }
 
 const listeners = new Set<() => void>();
-let loading: Promise<boolean> | null = null;
+const packLoads = new Map<PackId, Promise<boolean>>();
+let manifestLoad: Promise<Record<string, { url: string }>> | null = null;
 
-/** True once both packs are available (loaded or injected). */
+/** True once every pack is available (loaded or injected). */
 export function propModelsReady(): boolean {
   return PACK_IDS.every((id) => packs.has(id));
 }
 
-/** Called once when the packs become ready. Returns an unsubscribe function. */
+/** True once these packs are available. */
+export function packsReady(ids: Iterable<PackId>): boolean {
+  for (const id of ids) if (!packs.has(id)) return false;
+  return true;
+}
+
+/**
+ * The packs a floor needs: those of the model variants usable at this quality and theme for the prop types the floor
+ * actually holds (`types`). A floor fetches only these, not all of them.
+ */
+export function packsFor(types: Iterable<string>, quality: QualityLevel, theme?: ThemeId): PackId[] {
+  if (quality === 'low' || !enabled) return [];
+  const out = new Set<PackId>();
+  for (const t of new Set(types)) {
+    const mp = MODEL_PROPS[t];
+    if (!mp) continue;
+    for (const v of mp.variants) if ((quality === 'high' ? !v.med : !v.high) && (!theme || !v.themes || v.themes.includes(theme))) out.add(v.pack);
+  }
+  return [...out];
+}
+
+/** Called each time a batch of packs has become available. Returns an unsubscribe function. */
 export function onPropModelsReady(cb: () => void): () => void {
   listeners.add(cb);
   return () => listeners.delete(cb);
@@ -193,55 +221,61 @@ export function injectPropPack(id: PackId, nodes: Map<string, BufferGeometry>, t
 export function resetPropModels(): void {
   packs.clear();
   variantCache.clear();
-  loading = null;
+  packLoads.clear();
+  manifestLoad = null;
 }
 
-/** Fetch the props manifest and both pack files. Resolves true when all loaded; false on any failure (stand-ins stay). */
-export function loadPropModels(base = ''): Promise<boolean> {
-  if (propModelsReady()) return Promise.resolve(true);
-  if (loading) return loading;
-  loading = (async () => {
-    try {
-      if (typeof fetch !== 'function' || typeof document === 'undefined') return false;
-      const rel = (p: string): string => new URL(base + p, document.baseURI).href;
-      const res = await fetch(rel('assets/props/manifest.json'));
-      if (!res.ok) return false;
-      const man = (await res.json()) as { packs: Record<string, { url: string }> };
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(MeshoptDecoder);
-      await Promise.all(
-        PACK_IDS.map(async (id) => {
-          const entry = man.packs[id];
-          if (!entry) throw new Error(`props manifest has no ${id}`);
-          const gltf = await loader.loadAsync(rel(entry.url));
-          const nodes = new Map<string, BufferGeometry>();
-          let texture: Texture | null = null;
-          gltf.scene.updateMatrixWorld(true);
-          for (const child of gltf.scene.children) {
-            let mesh: Mesh | null = null;
-            child.traverse((o) => {
-              if (!mesh && (o as Mesh).isMesh) mesh = o as Mesh;
-            });
-            if (!mesh) continue;
-            const m: Mesh = mesh;
-            nodes.set(child.name, floatGeometry(m.geometry, m.matrixWorld));
-            const mat = m.material as { map?: Texture | null };
-            if (!texture && mat.map) texture = mat.map;
-          }
-          if (texture) texture.colorSpace = SRGBColorSpace;
-          packs.set(id, { nodes, texture });
-        }),
-      );
-      variantCache.clear();
-      for (const l of [...listeners]) l();
-      return true;
-    } catch (err) {
-      console.warn('[render] prop models failed to load; procedural props stay', err);
-      loading = null;
-      return false;
+/** Fetch the props manifest and the named pack files (default: all). Resolves true when all of them are loaded; false on any failure (stand-ins stay). */
+export function loadPropModels(base = '', ids: readonly PackId[] = PACK_IDS): Promise<boolean> {
+  if (packsReady(ids)) return Promise.resolve(true);
+  if (typeof fetch !== 'function' || typeof document === 'undefined') return Promise.resolve(false);
+  const rel = (p: string): string => new URL(base + p, document.baseURI).href;
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  manifestLoad ??= fetch(rel('assets/props/manifest.json')).then(async (res) => {
+    if (!res.ok) throw new Error(`props manifest ${res.status}`);
+    return ((await res.json()) as { packs: Record<string, { url: string }> }).packs;
+  });
+  const manifest = manifestLoad;
+  const one = (id: PackId): Promise<boolean> => {
+    let p = packLoads.get(id);
+    if (!p) {
+      p = (async () => {
+        const entry = (await manifest)[id];
+        if (!entry) throw new Error(`props manifest has no ${id}`);
+        const gltf = await loader.loadAsync(rel(entry.url));
+        const nodes = new Map<string, BufferGeometry>();
+        let texture: Texture | null = null;
+        gltf.scene.updateMatrixWorld(true);
+        for (const child of gltf.scene.children) {
+          let mesh: Mesh | null = null;
+          child.traverse((o) => {
+            if (!mesh && (o as Mesh).isMesh) mesh = o as Mesh;
+          });
+          if (!mesh) continue;
+          const m: Mesh = mesh;
+          nodes.set(child.name, floatGeometry(m.geometry, m.matrixWorld));
+          const mat = m.material as { map?: Texture | null };
+          if (!texture && mat.map) texture = mat.map;
+        }
+        if (texture) texture.colorSpace = SRGBColorSpace;
+        packs.set(id, { nodes, texture });
+        return true;
+      })().catch((err) => {
+        console.warn(`[render] prop pack ${id} failed to load; procedural props stay`, err);
+        packLoads.delete(id);
+        manifestLoad = null;
+        return false;
+      });
+      packLoads.set(id, p);
     }
-  })();
-  return loading;
+    return p;
+  };
+  return Promise.all(ids.map(one)).then((r) => {
+    variantCache.clear();
+    for (const l of [...listeners]) l();
+    return r.every(Boolean);
+  });
 }
 
 /** Plain float position/normal/uv copy of a (possibly quantized) geometry, with `m` applied. */
@@ -299,7 +333,7 @@ export function activeVariants(type: string, quality: QualityLevel, theme?: Them
   if (quality === 'low' || !enabled) return [];
   const mp = MODEL_PROPS[type];
   if (!mp) return [];
-  return mp.variants.filter((v) => (quality === 'high' || !v.high) && (!theme || !v.themes || v.themes.includes(theme)) && packs.get(v.pack)?.nodes.has(v.node));
+  return mp.variants.filter((v) => (quality === 'high' ? !v.med : !v.high) && (!theme || !v.themes || v.themes.includes(theme)) && packs.get(v.pack)?.nodes.has(v.node));
 }
 
 const _c = new Color();

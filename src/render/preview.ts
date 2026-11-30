@@ -238,6 +238,30 @@ async function setup(): Promise<void> {
     heroCell = { ...c };
     renderer.placeEntity('hero', c);
   }
+  if (params.get('herolm') === '1') {
+    // `herolm=1&at=landmark`: stand the hero two cells from the floor's landmark (a free cell, toward the camera).
+    const lmc = plan.props.find((p) => p.type.startsWith('lm_'))?.pos;
+    if (lmc) {
+      let best: GridPos | null = null;
+      let bestS = -Infinity;
+      for (let dy = -3; dy <= 3; dy++) {
+        for (let dx = -3; dx <= 3; dx++) {
+          const c = { x: lmc.x + dx, y: lmc.y + dy };
+          const d = Math.max(Math.abs(dx), Math.abs(dy));
+          if (d < 2 || !walkable(c.x, c.y) || plan.props.some((p) => p.pos.x === c.x && p.pos.y === c.y)) continue;
+          const score = -d * 2 + (dx + dy) * 0.3;
+          if (score > bestS) {
+            bestS = score;
+            best = c;
+          }
+        }
+      }
+      if (best) {
+        heroCell = best;
+        renderer.placeEntity('hero', heroCell);
+      }
+    }
+  }
   if (!noMon) plan.restSpots.forEach((c, i) => renderer.spawnEntity(`rest${i}`, { model: 'rest_site' }, c, { faction: 'ally', size: 'small' }));
   if (params.get('spent') === '1') plan.restSpots.forEach((_, i) => renderer.setEntityState(`rest${i}`, { dead: true }));
   const chestCell = params.get('gallery') === '1' || bestiary ? { x: 1, y: 1 } : pick(2, 3);

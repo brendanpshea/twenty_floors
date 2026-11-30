@@ -25,11 +25,34 @@
         "trunk_large_B",
         "trunk_medium_A",
         "hoard"
-      ]
+      ],
+      "tris": {
+        "barrel_large": 561,
+        "barrel_small": 207,
+        "barrel_small_stack": 1149,
+        "keg": 807,
+        "keg_decorated": 2058,
+        "box_large": 188,
+        "box_small_decorated": 928,
+        "crates_stacked": 1331,
+        "banner_white": 97,
+        "banner_patternA_white": 110,
+        "banner_thin_white": 83,
+        "table_medium": 256,
+        "table_medium_tablecloth": 270,
+        "bed_frame": 304,
+        "bed_floor": 232,
+        "coin_stack_large": 836,
+        "coin_stack_medium": 484,
+        "trunk_large_A": 204,
+        "trunk_large_B": 204,
+        "trunk_medium_A": 148,
+        "hoard": 4518
+      }
     },
     "kk_halloween": {
       "url": "assets/props/kk_halloween.glb",
-      "bytes": 126768,
+      "bytes": 90452,
       "models": [
         "coffin",
         "coffin_decorated",
@@ -37,11 +60,21 @@
         "grave_A",
         "grave_B",
         "lantern_standing",
-        "crypt",
         "tree_dead_large_decorated",
         "skull_heap",
         "bone_scatter"
-      ]
+      ],
+      "tris": {
+        "coffin": 316,
+        "coffin_decorated": 1032,
+        "gravestone": 271,
+        "grave_A": 323,
+        "grave_B": 190,
+        "lantern_standing": 264,
+        "tree_dead_large_decorated": 748,
+        "skull_heap": 672,
+        "bone_scatter": 738
+      }
     },
     "kn_survival": {
       "url": "assets/props/kn_survival.glb",
@@ -51,18 +84,33 @@
         "campfire-pit",
         "workbench-anvil",
         "camp_tent"
-      ]
+      ],
+      "tris": {
+        "bedroll": 144,
+        "campfire-pit": 305,
+        "workbench-anvil": 298,
+        "camp_tent": 1133
+      }
     },
     "kn_graveyard": {
       "url": "assets/props/kn_graveyard.glb",
-      "bytes": 39224,
+      "bytes": 62808,
       "models": [
         "urn-round",
         "urn-square",
         "altar-stone",
         "pillar-obelisk",
+        "mausoleum",
         "obelisk_ring"
-      ]
+      ],
+      "tris": {
+        "urn-round": 230,
+        "urn-square": 218,
+        "altar-stone": 166,
+        "pillar-obelisk": 76,
+        "mausoleum": 1424,
+        "obelisk_ring": 728
+      }
     },
     "kn_castle": {
       "url": "assets/props/kn_castle.glb",
@@ -71,7 +119,12 @@
         "siege-catapult",
         "siege-ballista",
         "siege-trebuchet"
-      ]
+      ],
+      "tris": {
+        "siege-catapult": 928,
+        "siege-ballista": 676,
+        "siege-trebuchet": 1504
+      }
     },
     "kn_town": {
       "url": "assets/props/kn_town.glb",
@@ -79,7 +132,11 @@
       "models": [
         "fountain-round-detail",
         "fountain-square"
-      ]
+      ],
+      "tris": {
+        "fountain-round-detail": 1628,
+        "fountain-square": 270
+      }
     },
     "kk_forest": {
       "url": "assets/props/kk_forest.glb",
@@ -99,7 +156,23 @@
         "Rock_3_R_Color1",
         "Rock_3_A_Color1",
         "cairn"
-      ]
+      ],
+      "tris": {
+        "Tree_1_A_Color1": 530,
+        "Tree_2_A_Color1": 336,
+        "Tree_3_A_Color1": 978,
+        "Tree_4_A_Color1": 404,
+        "Tree_4_C_Color1": 982,
+        "Tree_Bare_1_A_Color1": 324,
+        "Tree_Bare_2_A_Color1": 404,
+        "Bush_2_A_Color1": 44,
+        "Bush_3_A_Color1": 208,
+        "Bush_4_A_Color1": 44,
+        "Rock_1_K_Color1": 529,
+        "Rock_3_R_Color1": 320,
+        "Rock_3_A_Color1": 84,
+        "cairn": 1029
+      }
     },
     "kk_resource": {
       "url": "assets/props/kk_resource.glb",
@@ -114,11 +187,22 @@
         "Wood_Planks_Stack_Medium",
         "Wood_Planks_Stack_Small",
         "Wood_Log_Stack"
-      ]
+      ],
+      "tris": {
+        "Iron_Bars_Stack_Large": 1536,
+        "Iron_Bars_Stack_Medium": 452,
+        "Copper_Bars_Stack_Large": 1536,
+        "Gold_Bars_Stack_Small": 324,
+        "Pallet_Wood_Covered_A": 366,
+        "Pallet_Wood_Covered_B": 366,
+        "Wood_Planks_Stack_Medium": 672,
+        "Wood_Planks_Stack_Small": 248,
+        "Wood_Log_Stack": 2416
+      }
     },
     "q_fantasy": {
       "url": "assets/props/q_fantasy.glb",
-      "bytes": 477972,
+      "bytes": 494740,
       "models": [
         "Bookcase_2",
         "Cabinet",
@@ -135,10 +219,32 @@
         "Vase_2",
         "Vase_4",
         "Barrel_Holder",
+        "Bookcase_2_lo",
         "reading_nook",
         "works",
         "cauldron_fire"
-      ]
+      ],
+      "tris": {
+        "Bookcase_2": 548,
+        "Cabinet": 898,
+        "WeaponStand": 832,
+        "Cauldron": 808,
+        "Cage_Small": 1868,
+        "Workbench": 684,
+        "Book_Stack_1": 208,
+        "Book_Stack_2": 222,
+        "BookGroup_Small_1": 104,
+        "BookGroup_Small_2": 104,
+        "BookGroup_Small_3": 130,
+        "Table_Large": 492,
+        "Vase_2": 298,
+        "Vase_4": 298,
+        "Barrel_Holder": 1644,
+        "Bookcase_2_lo": 255,
+        "reading_nook": 2684,
+        "works": 5568,
+        "cauldron_fire": 6178
+      }
     },
     "pp_qd": {
       "url": "assets/props/pp_qd.glb",
@@ -146,7 +252,11 @@
       "models": [
         "sword_mount",
         "horse_monument"
-      ]
+      ],
+      "tris": {
+        "sword_mount": 2314,
+        "horse_monument": 3679
+      }
     }
   }
 }

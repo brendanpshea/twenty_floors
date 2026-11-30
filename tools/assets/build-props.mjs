@@ -47,10 +47,11 @@ const PACKS={
     spread:2.8,
   },
   kk_halloween:{
-    simplify:{coffin_decorated:0.5,crypt:0.7,tree_dead_large_decorated:0.5,skull:0.6},
+    simplify:{coffin_decorated:0.5,tree_dead_large_decorated:0.5,skull:0.3,ribcage:0.1,bone_A:0.4,bone_B:0.4,bone_C:0.4},
+    simplifyErr:{ribcage:0.4,skull:0.2,bone_A:0.2,bone_B:0.2,bone_C:0.2},
     dir:SRC+'kk_kaykit_halloween_bits/gltf/',
     texture:SRC+'kk_kaykit_halloween_bits/textures/halloweenbits_texture.png',
-    models:['coffin','coffin_decorated','gravestone','grave_A','grave_B','lantern_standing','crypt','tree_dead_large_decorated'],
+    models:['coffin','coffin_decorated','gravestone','grave_A','grave_B','lantern_standing','tree_dead_large_decorated'],
     composites:{
       skull_heap:[['skull',1,-0.3,0,0.1,0.4],['skull',0.95,0.32,0,-0.12,-0.6],['skull',0.85,0.05,0,-0.42,2.6],['skull',0.9,0.02,0.62,-0.05,0.1],['bone_C',1,0.05,0.12,0.5,0.3],['bone_A',1,-0.5,0.12,-0.45,-0.9]],
       bone_scatter:[['ribcage',1,-0.3,0.4,0.1,0.5],['bone_C',1,0.35,0.14,-0.15,0.5],['bone_A',1,0.2,0.14,0.45,-0.3],['bone_B',1,-0.35,0.1,-0.45,1.2],['skull',0.6,0.5,0.0,0.3,0.8]],
@@ -71,6 +72,7 @@ const PACKS={
     texture:SRC+'kenney_graveyard-kit/Textures/colormap.png',
     models:['urn-round','urn-square','altar-stone','pillar-obelisk'],
     composites:{
+      mausoleum:[['crypt-large',1,0,0,0,0],['crypt-large-roof',1,0,1.0,0,0],['crypt-large-door',1,0,0,1.2,0],['pillar-small',1,-0.55,0,1.35,0],['pillar-small',1,0.55,0,1.35,0]],
       obelisk_ring:[['pillar-obelisk',2.2,0,0,0,0],['pillar-small',1.3,0.65,0,0.15,0.5],['pillar-small',1.1,-0.6,0,0.3,1.4],['pillar-small',1.2,-0.1,0,-0.65,2.6],['rocks',1.6,0.1,0,0.55,0.3]],
     },
     spread:1,
@@ -111,10 +113,13 @@ const PACKS={
   },
   // atlas:true packs: the models carry their own 256 px colour maps and plain material colours; they are stacked into one atlas.
   q_fantasy:{
-    simplify:{Bookcase_2:0.35,Cabinet:0.35,WeaponStand:0.4,Cauldron:0.4,Cage_Small:0.2,Workbench:0.5,Barrel_Holder:0.3,Table_Large:0.5,Vase_2:0.5,Vase_4:0.5,Anvil_Log:0.35,Chain_Coil:0.12,CandleStick_Triple:0.3,BookStand:0.4,Book_Stack_2:0.5},
+    simplify:{Bookcase_2:0.17,Cabinet:0.2,WeaponStand:0.4,Cauldron:0.4,Cage_Small:0.2,Workbench:0.5,Barrel_Holder:0.3,Table_Large:0.5,Vase_2:0.5,Vase_4:0.5,Anvil_Log:0.35,Chain_Coil:0.12,CandleStick_Triple:0.3,BookStand:0.4,Book_Stack_2:0.5},
+    simplifyErr:{Bookcase_2:0.3,Cabinet:0.3},
+    // medium-tier low-detail copies (propModels.ts, `med` variants)
+    lods:{Bookcase_2_lo:['Bookcase_2',0.07,1.0,false]},
     dir:SRC+'quaternius_megakits/q_fantasy_props/',
     atlas:true,
-    models:['Bookcase_2','Cabinet','WeaponStand','Cauldron','Cage_Small','Workbench','Book_Stack_1','Book_Stack_2','BookGroup_Small_1','BookGroup_Small_2','BookGroup_Small_3','Table_Large','Vase_2','Vase_4','Barrel_Holder'],
+    models:['Bookcase_2','Cabinet','WeaponStand','Cauldron','Cage_Small','Workbench','Book_Stack_1','Book_Stack_2','BookGroup_Small_1','BookGroup_Small_2','BookGroup_Small_3','Table_Large','Vase_2','Vase_4','Barrel_Holder','Bookcase_2_lo'],
     composites:{
       reading_nook:[['Bookcase_2',1,-0.75,0,0,0],['Bookcase_2',1,0.75,0,0,0],['Bookcase_2',1,0,0,-0.8,1.5708],['BookStand',1,0,0,0.55,3.1416],['Book_Stack_1',1,0.5,0,0.75,0.5],['Book_Stack_2',1,-0.5,0,0.7,2.2]],
       works:[['Anvil_Log',1.1,-0.35,0,0.2,0.6],['Workbench',0.9,0.15,0,-0.62,0],['Cauldron',1.0,0.62,0,0.45,0.4],['Barrel_Holder',0.9,-0.75,0,-0.5,0.2],['Whetstone',1,0.2,0,0.25,0]],
@@ -147,7 +152,7 @@ async function buildPack(id,pack){
   const doc=new Document();
   const buf=doc.createBuffer();
   const scene=doc.createScene(id);
-  const names=[];
+  const names=[],trisOf={};
   const cache={};
   // atlas bookkeeping: materials seen (textures by hash, plain colours)
   const texImgs=[],texIdx=new Map(),colList=[],colIdx=new Map();
@@ -160,7 +165,8 @@ async function buildPack(id,pack){
   };
   const geo=async name=>{
     if(cache[name])return cache[name];
-    const file=find(pack.dir,name,pack);
+    const lod=pack.lods?.[name];   // low-detail copy of another model: [source, share of triangles, error, lock borders]
+    const file=find(pack.dir,lod?lod[0]:name,pack);
     if(!file)throw new Error(`${id}: missing source model ${name}`);
     const src=await io.read(file);
     const pos=[],nor=[],uv=[],idx=[],mk=[];
@@ -185,11 +191,25 @@ async function buildPack(id,pack){
         if(I)for(let i=0;i<I.getCount();i++)idx.push(base+I.getScalar(i));else for(let i=0;i<P.getCount();i++)idx.push(base+i);
       }
     }
-    const ratio=pack.simplify?.[name];
+    if(pack.atlas){
+      // Tiling UVs (outside 0..1): move each triangle by whole texture repeats into 0..1 (its vertices are duplicated when
+      // they differ), instead of clamping every vertex to the edge of the texture, which smears the edge pixels over the model.
+      const ni=[];
+      for(let t=0;t<idx.length;t+=3){
+        const tri=[idx[t],idx[t+1],idx[t+2]];
+        if(!tri.every(i=>mk[i].t!==undefined)){ni.push(...tri);continue;}
+        const us=tri.map(i=>uv[i*2]),vs=tri.map(i=>uv[i*2+1]);
+        const cu=Math.floor((us[0]+us[1]+us[2])/3),cv=Math.floor((vs[0]+vs[1]+vs[2])/3);
+        if(!cu&&!cv){ni.push(...tri);continue;}
+        for(const i of tri){const n=pos.length/3;pos.push(pos[i*3],pos[i*3+1],pos[i*3+2]);nor.push(nor[i*3],nor[i*3+1],nor[i*3+2]);uv.push(uv[i*2]-cu,uv[i*2+1]-cv);mk.push(mk[i]);ni.push(n);}
+      }
+      idx.length=0;for(const i of ni)idx.push(i);
+    }
+    const ratio=lod?lod[1]:pack.simplify?.[name];
     if(ratio&&idx.length>60){
       // keep that share of the triangles (vertices stay, so UVs and normals are untouched; unwelded seams are locked)
       const target=Math.max(36,Math.floor(idx.length*ratio/3)*3);
-      const [out]=MeshoptSimplifier.simplify(new Uint32Array(idx),new Float32Array(pos),3,target,0.08,['LockBorder']);
+      const [out]=MeshoptSimplifier.simplify(new Uint32Array(idx),new Float32Array(pos),3,target,lod?lod[2]:pack.simplifyErr?.[name]??0.08,lod&&!lod[3]?[]:['LockBorder']);
       console.log(`  simplify ${id}/${name}: ${idx.length/3} -> ${out.length/3} tris`);
       idx.length=0;for(const i of out)idx.push(i);
       // drop the vertices no triangle uses any more
@@ -244,7 +264,7 @@ async function buildPack(id,pack){
       .setAttribute('POSITION',acc('VEC3',pos,Float32Array)).setAttribute('NORMAL',acc('VEC3',nor,Float32Array)).setAttribute('TEXCOORD_0',acc('VEC2',uv,Float32Array))
       .setIndices(acc('SCALAR',idx,idx.length>65535?Uint32Array:Uint16Array));
     const node=doc.createNode(name).setMesh(doc.createMesh(name).addPrimitive(prim));
-    scene.addChild(node);names.push(name);
+    scene.addChild(node);names.push(name);trisOf[name]=idx.length/3;
   }
   for(const [k,g] of Object.entries(cache))if(g.bad)console.warn(`${id}: ${k}: ${g.bad} vertices with UVs outside 0..1 (clamped into the atlas)`);
   await doc.transform(prune(),dedup(),quantize({quantizePosition:14,quantizeTexcoord:12,quantizeNormal:10}));
@@ -255,7 +275,7 @@ async function buildPack(id,pack){
   const bytes=fs.statSync(out).size;
   let tris=0;for(const m of doc.getRoot().listMeshes())for(const p of m.listPrimitives())tris+=p.getIndices().getCount()/3;
   console.log(id,(bytes/1024).toFixed(0)+'KB',names.length,'models',Math.round(tris),'tris','atlas',atlas.H?`256x${atlas.H}`:'256x256',(atlas.png.length/1024).toFixed(0)+'KB png');
-  return {url:`assets/props/${id}.glb`,bytes,models:names};
+  return {url:`assets/props/${id}.glb`,bytes,models:names,tris:trisOf};
 }
 
 const only=process.argv.slice(2);

@@ -409,7 +409,7 @@ const BUILDERS: Record<string, Builder> = {
         let i = sh * 7 + (side > 0 ? 3 : 0);
         while (x < x1 - 0.12) {
           const hv = (i * 37 + 11) % 17;
-          const w = 0.14 + (hv % 4) * 0.055;
+          const w = (0.14 + (hv % 4) * 0.055) * 1.7; // fewer, wider books (a library holds dozens of these)
           if (x + w > x1 - 0.03) break;
           i++;
           if (hv === 5 || hv === 11) {
@@ -667,9 +667,9 @@ const BUILDERS: Record<string, Builder> = {
     g.cyl(0.07, 0.09, 0.5, 6, p.iron, { x: -0.35, y: 0.25, z: -0.75 });
     g.cyl(0.16, 0.16, 0.05, 6, p.iron, { x: -0.35, y: 0.5, z: -0.75, rx: Math.PI / 2 });
     g.box(0.3, 0.05, 0.3, p.iron, { x: -0.35, y: 0.03, z: -0.75, shade: 0.8 });
-    for (let i = 0; i < 16; i++) {
-      const y = 0.45 - i * 0.22;
-      g.box(0.07, 0.2, 0.05, p.iron, { x: -0.35, y, z: -1.08 - Math.min(i, 4) * 0.01, ry: (i % 2) * 1.57, shade: 0.85 + 0.1 * (i % 2) });
+    for (let i = 0; i < 10; i++) {
+      const y = 0.45 - i * 0.35;
+      g.box(0.07, 0.32, 0.05, p.iron, { x: -0.35, y, z: -1.08 - Math.min(i, 4) * 0.01, ry: (i % 2) * 1.57, shade: 0.85 + 0.1 * (i % 2) });
     }
     g.box(0.3, 0.05, 0.05, p.iron, { x: -0.35, y: 0.55, z: -0.92, rx: 0.4 });
     for (let i = 0; i < 6; i++) g.box(0.07, 0.05, 0.12, p.iron, { x: -0.2 + i * 0.12, y: 0.04, z: -0.6 + Math.sin(i) * 0.12, ry: i, shade: 0.9 });
@@ -874,8 +874,8 @@ const BUILDERS: Record<string, Builder> = {
         glow.box(len, 0.012, w, 0xffffff, { x: Math.cos(a) * r, z: -Math.sin(a) * r, y, ry: a + Math.PI / 2, shade: sh });
       }
     };
-    ring(0.84, 0.07, 28, 0.03, 1.0);
-    ring(0.6, 0.045, 20, 0.03, 0.9);
+    ring(0.84, 0.07, 18, 0.03, 1.0);
+    ring(0.6, 0.045, 12, 0.03, 0.9);
     // six-pointed star: two triangles inscribed in the inner ring
     const R = 0.6;
     for (let t = 0; t < 2; t++) {
@@ -1181,8 +1181,54 @@ export interface PropField {
   group: Group | null;
   meshes: InstancedMesh[];
   /** Draw-call and triangle cost of this floor's props (one draw call per mesh; shadows draw them again). */
-  stats: { meshes: number; instances: number; tris: number };
+  stats: { meshes: number; instances: number; tris: number; groups: { label: string; count: number; tris: number }[] };
   dispose(): void;
+}
+
+/** Soft cap on a floor's prop triangles per tier (the 2 GB tablet tier is `medium`); `high` is uncapped. */
+export const PROP_TRI_CAP: Partial<Record<QualityLevel, number>> = { low: 60000, medium: 60000 };
+
+/**
+ * Non-blocking floor clutter, least important first. When a floor's props cost more than the cap, instances of these
+ * types are left out (in this order, a deterministic share of each type) until it fits. Blocking props, lights, hazards,
+ * chests, rest sites and landmarks are never dropped.
+ */
+export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'rug'];
+
+const geoTris = (g: BufferGeometry | null | undefined): number => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
+
+function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) => ReturnType<Builder>, look: ThemeLook, quality: QualityLevel, cap: number): void {
+  const per = new Map<string, number>();
+  let total = 0;
+  for (const [type, list] of byType) {
+    const built = builtOf(type);
+    const variants = activeVariants(type, quality, look.id);
+    const keepGlow = MODEL_PROPS[type]?.keepGlow;
+    let c = 0;
+    if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
+    else {
+      for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0);
+      c /= variants.length;
+    }
+    per.set(type, c);
+    total += c * list.length;
+  }
+  for (const type of PROP_DROP_ORDER) {
+    if (total <= cap) return;
+    const list = byType.get(type);
+    if (!list) continue;
+    const c = per.get(type)!;
+    const order = list.map((p, i) => ({ i, h: hash2(p.pos.x, p.pos.y, 47) })).sort((a, b) => a.h - b.h);
+    const drop = new Set<number>();
+    for (const o of order) {
+      if (total <= cap) break;
+      drop.add(o.i);
+      total -= c;
+    }
+    const kept = list.filter((_, i) => !drop.has(i));
+    if (kept.length) byType.set(type, kept);
+    else byType.delete(type);
+  }
 }
 
 const _o = new Object3D();
@@ -1206,6 +1252,18 @@ export function buildProps(
     let arr = byType.get(key);
     if (!arr) byType.set(key, (arr = []));
     arr.push(p);
+  }
+
+  const builtCache = new Map<string, ReturnType<Builder>>();
+  const builtOf = (type: string): ReturnType<Builder> => {
+    let b = builtCache.get(type);
+    if (!b) builtCache.set(type, (b = (BUILDERS[type] ?? ROCK)(look)));
+    return b;
+  };
+  const cap = PROP_TRI_CAP[quality];
+  if (cap) {
+    capProps(byType, builtOf, look, quality, cap);
+    for (const [t, b] of builtCache) if (!byType.has(t)) (b.lit?.dispose(), b.glow?.dispose());
   }
 
   const litMat = new MeshLambertMaterial({ vertexColors: true });
@@ -1258,17 +1316,17 @@ export function buildProps(
   const tmpTint: [number, number, number] = [1, 1, 1];
 
   for (const [type, list] of byType) {
-    const built = (BUILDERS[type] ?? ROCK)(look);
+    const built = builtOf(type);
     const variants = activeVariants(type, quality, look.id);
     const mp = MODEL_PROPS[type];
     // Which model variant each placement uses (stable per cell); no variants: one procedural group.
-    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null }[] = [];
-    if (variants.length === 0) groups.push({ items: list, model: null, pack: null });
+    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number }[] = [];
+    if (variants.length === 0) groups.push({ items: list, model: null, pack: null, label: type, boost: 1 });
     else {
       const per: PropPlacement[][] = variants.map(() => []);
       for (const p of list) per[Math.min(variants.length - 1, Math.floor(hash2(p.pos.x, p.pos.y, 44) * variants.length))]!.push(p);
       variants.forEach((v, vi) => {
-        if (per[vi]!.length) groups.push({ items: per[vi]!, model: variantGeometry(v), pack: v.pack });
+        if (per[vi]!.length) groups.push({ items: per[vi]!, model: variantGeometry(v), pack: v.pack, label: `${type}:${v.node}`, boost: v.boost ?? 1 });
       });
     }
     for (const grp of groups) {
@@ -1307,7 +1365,7 @@ export function buildProps(
         if (isModel) {
           const cols = mp?.banner ? BANNER_COLORS[look.id] : undefined;
           tintRgb(look.id, cols ? cols[Math.floor(hash2(p.pos.x, p.pos.y, 45) * cols.length) % cols.length]! : null, tmpTint);
-          _col.setRGB(_S[0]! * tmpTint[0], _S[1]! * tmpTint[1], _S[2]! * tmpTint[2], 'srgb-linear');
+          _col.setRGB(_S[0]! * tmpTint[0] * grp.boost, _S[1]! * tmpTint[1] * grp.boost, _S[2]! * tmpTint[2] * grp.boost, 'srgb-linear');
         } else _col.setRGB(_S[0]!, _S[1]!, _S[2]!, 'srgb-linear');
         lit.setColorAt(i, _col);
       }
@@ -1328,6 +1386,7 @@ export function buildProps(
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) (m.instanceColor as InstancedBufferAttribute).needsUpdate = true;
       m.frustumCulled = false;
+      m.userData.label = m === lit ? grp.label : `${type}+glow`;
       m.castShadow = m === lit && type !== 'cobweb';
       m.receiveShadow = m === lit;
       parent.add(m);
@@ -1336,10 +1395,12 @@ export function buildProps(
     }
   }
 
-  const stats = { meshes: meshes.length, instances: 0, tris: 0 };
+  const stats: PropField['stats'] = { meshes: meshes.length, instances: 0, tris: 0, groups: [] };
   for (const m of meshes) {
     stats.instances += m.count;
-    stats.tris += m.count * ((m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3);
+    const t = m.count * ((m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3);
+    stats.tris += t;
+    stats.groups.push({ label: (m.userData.label as string | undefined) ?? '?', count: m.count, tris: Math.round(t) });
   }
   return {
     group: null,

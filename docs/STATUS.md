@@ -1013,3 +1013,34 @@ Shift+WASD); Dodge is X (D is a step); C is inventory, stance is B or G.
 Not done: key rebinding screen (the table supports it); the hub/shop screens
 and the other lock kinds rely on their existing keyboard handling and were not
 re-driven in a browser (see the report in the commit).
+
+## Tablet tier for props, landmarks and tints (30 November 2026)
+
+- **Per-floor triangle cap.** Prop triangles per floor at seed 7 were up to 113k (library) and 161k (hell) at medium. Causes, by triangles times instances: hell `bone_scatter` (2074 each, 36 of them) and `skull_heap` (1232 each), library bookcases (91 at 750), hell chains and sigils (procedural, 336 and 732 each). Fixes: the baked bone scatter and skull heap are simplified (ribcage, skull, bones, `simplifyErr` in `build-props.mjs`) and the scatter is `high` only (medium keeps the 116-triangle procedural bones); a `med` variant flag and a 255-triangle `Bookcase_2_lo` (a `lods` entry in the pack build) for medium, high keeps the 550 and 900 triangle bookcases; leaner procedural bookshelf, chain and sigil; and `PROP_TRI_CAP` (60k, low and medium) in `props.ts`: when a floor exceeds it, instances of non-blocking clutter are left out in `PROP_DROP_ORDER` (bones, skull piles, book piles, pots, sacks, planks, rubble, candles, cobwebs, chains, sigils, vines, mushrooms, drifts, reeds, bushes, rugs), a deterministic share of each type. Blocking props, torches, lanterns, hazards, chests, rest sites and landmarks are never dropped. High is uncapped.
+- **Per-theme pack loading** is in: `packsFor(types, quality, theme)` lists the packs a floor's prop types need, `Renderer3D.fetchPropModels` loads only those (`loadPropModels(base, ids)`, one fetch per pack, manifest fetched once) and rebuilds props when a batch arrives. Low loads nothing.
+- **Prop triangles per floor, before to after (seed 7, all themes):** see the table below. Draw-call groups (instanced meshes) changed by at most 3 (hold 32 to 29 at medium). `window.__renderer.propStats()` now also returns `groups` (label, count, triangles per mesh).
+- **Landmarks.** Crypt: the KayKit crypt read as a chest; replaced by a Kenney graveyard composite (`mausoleum`: crypt-large, roof, door, two pillars). Ruin horse monument: new `boost` field on `ModelVariant` (instance colour multiplier) lifts the dark atlas to pale stone, scale 0.85 to 0.7. Sewers fountain and depths obelisk ring get a small boost. Preview: `herolm=1&at=landmark` puts the hero near the landmark.
+- **Tints** retuned for crypt, sewers, fungal, depths, library, ruin, hell, lair, forest, marsh, peaks and warrens (less orange wood and trunks, cooler stone). Judged on a few dense-room shots per theme, not a full sweep.
+- **UV bleed (`q_fantasy`).** Tiling UVs outside 0..1 were clamped per vertex; the pack build now shifts each triangle by whole repeats first (vertices duplicated). Remaining out-of-range vertices (triangles straddling a repeat; cage 496, book stack 128) are still clamped.
+- Still weak: warrens tent (reads as camp clutter), depths obelisk ring (blue blob), marsh dead tree (thin), ruin horse (dark against its pale plinth), hero not always in frame in the landmark shots.
+
+Prop triangles, before > after (instances and draw groups at medium):
+
+| theme | low before>after | medium before>after (instances, draw groups) | high before>after |
+|---|---|---|---|
+| warrens | 21k > 21k | 73k > 26k (182>182i, 21>21m) | 77k > 44k |
+| crypt | 29k > 29k | 78k > 33k (183>183i, 17>17m) | 78k > 45k |
+| depths | 26k > 23k | 64k > 24k (176>176i, 10>10m) | 64k > 35k |
+| sewers | 34k > 34k | 71k > 52k (257>257i, 22>22m) | 85k > 72k |
+| fungal | 46k > 46k | 78k > 47k (260>260i, 15>15m) | 78k > 57k |
+| hold | 37k > 37k | 67k > 56k (246>225i, 32>29m) | 86k > 81k |
+| library | 102k > 60k | 113k > 59k (304>283i, 18>17m) | 121k > 108k |
+| foundry | 42k > 39k | 60k > 57k (198>196i, 19>17m) | 60k > 58k |
+| ice | 22k > 22k | 65k > 22k (224>224i, 15>15m) | 65k > 35k |
+| ruin | 40k > 40k | 48k > 43k (224>224i, 29>29m) | 48k > 43k |
+| hell | 69k > 59k | 160k > 59k (306>258i, 19>18m) | 160k > 94k |
+| lair | 42k > 42k | 103k > 41k (168>168i, 13>13m) | 98k > 55k |
+| forest | 46k > 46k | 64k > 41k (249>249i, 17>17m) | 63k > 47k |
+| marsh | 44k > 44k | 62k > 42k (224>224i, 16>16m) | 62k > 47k |
+| peaks | 21k > 21k | 52k > 31k (173>173i, 19>19m) | 49k > 34k |
+
