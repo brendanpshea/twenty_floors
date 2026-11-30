@@ -4,6 +4,8 @@ import { LANDMARKS, THEME_DRESS, VIGNETTES, type Anchor, type Purpose, type Vign
 import { Grid, K, NEI4, NEI8, isWalkKind } from './grid';
 import type { PropLayer, RoomInfo } from './layout';
 import { rugFootprint } from './rugs';
+import { decalContext, tryAddDecal } from './decals';
+import type { DecalId } from '../core/decals';
 import { PROP_OBSTACLE } from './obstacles';
 import { PROP_BLOCKING, propAllowed } from './validate';
 
@@ -668,7 +670,7 @@ const MAX_ENCOUNTER_PROPS = 5;
  * entrance, the exit, rest spots, doorways and every spawn slot, so nothing about the fight or the floor's rules changes.
  * Deterministic for a given plan and monster list. Returns the number of props added.
  */
-export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: number; def?: Pick<MonsterDef, 'id' | 'type' | 'immunities'>; pos?: GridPos }>): number {
+export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: number; def?: Pick<MonsterDef, 'id' | 'type' | 'immunities'> & { tactic?: string }; pos?: GridPos }>): number {
   const { width: w, height: h } = plan;
   const rng = new Rng(hashSeed(plan.seed, `encdress:${plan.depth}`));
   const taken = new Uint8Array(w * h);
@@ -676,7 +678,9 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
   for (const s of plan.spawns) taken[s.pos.y * w + s.pos.x] = 1;
   // Where the monsters really stand (a swarm room's crowd fills cells beyond the formation's slots).
   for (const m of monsters) if (m.pos) taken[m.pos.y * w + m.pos.x] = 1;
-  // Flat decals (husks, slime, scorch) would lie in a rug's plane: keep them off the rugs.
+  // Husks would lie in a rug's plane: keep them off the rugs (the painted decals may lie over one).
+  const dctx = decalContext(plan);
+  const decal = (id: DecalId, i: number, rg: Rng, s?: number): boolean => tryAddDecal(plan, dctx, id, (i % w) + 0.5 + (rg.next() - 0.5) * 0.5, ((i / w) | 0) + 0.5 + (rg.next() - 0.5) * 0.5, rg, s !== undefined ? { s } : {});
   for (const r of plan.rugs ?? []) for (const i of rugFootprint(plan, r)) taken[i] = 1;
   for (const p of [plan.entrance, plan.exit, ...plan.restSpots]) {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
@@ -713,6 +717,9 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
       const f = m.def ? familyOf(m.def) : null;
       if (f) counts.set(f, (counts.get(f) ?? 0) + 1);
     }
+    // A spell circle under a controller that holds the back of the room (one per room, half the time).
+    const ctl = list.find((m) => m.def?.tactic === 'controller' && m.pos);
+    if (ctl?.pos && new Rng(hashSeed(plan.seed, `arc:${plan.depth}:${roomId}`)).chance(0.5) && tryAddDecal(plan, dctx, 'arcane_circle', ctl.pos.x + 0.5, ctl.pos.y + 0.5, new Rng(hashSeed(plan.seed, `arcr:${plan.depth}:${roomId}`)), { s: 2.2 })) total++;
     let fam: MonsterFamily | null = null;
     for (const f of FAMILY_ORDER) if ((counts.get(f) ?? 0) > (fam ? (counts.get(fam) ?? 0) : 0)) fam = f;
     if (!fam) continue;
@@ -743,18 +750,30 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
           if (free(j, roomId) && walls(j % w, (j / w) | 0) >= 1 && put(n === 1 ? 'skull_pile' : 'bones', j, rr.int(0, 3))) n++;
         }
       }
+      // Claw marks on the floor by the wall nearest the pack, and a blood smear near where it waits.
+      for (const i of wallCells.slice(0, 2)) if (decal('claw_marks', i, rr)) n++;
+      const near = cells.slice().sort((a, b) => distTo(a) - distTo(b)).slice(0, 6);
+      for (const i of rr.shuffle(near)) if (decal('blood_smear', i, rr)) {
+        n++;
+        break;
+      }
     } else if (fam === 'fire') {
       // Scorched floor along the walls near where the fire creatures wait.
       const byWall = wallCells.filter((i) => distTo(i) <= 3).sort((a, b) => distTo(a) - distTo(b));
-      for (const i of byWall.slice(0, 3)) if (put('scorch', i, rr.int(0, 3))) n++;
+      for (const i of byWall.slice(0, 2)) if (decal('ember_burn', i, rr)) n++;
+      for (const i of rr.shuffle(cells.filter((c) => distTo(c) >= 1 && distTo(c) <= 2))) if (decal('scorch_blast', i, rr)) {
+        n++;
+        break;
+      }
     } else {
       // Ooze: a trail from beside the monster toward the nearest wall.
       const start = rr.shuffle(cells.filter((i) => distTo(i) === 1))[0];
       if (start !== undefined) {
         let c = start;
         for (let step = 0; step < 5 && n < MAX_ENCOUNTER_PROPS; step++) {
-          if (!put('slime', c, rr.int(0, 3))) break;
-          n++;
+          // A toxic pool where the ooze waits, then the trail it leaves (the trail's long decals sit every other cell).
+          if (step % 2 === 0 && decal(step === 0 ? 'slime_toxic' : 'slime_trail', c, rr)) n++;
+          taken[c] = 1;
           let best = -1;
           let bs = -Infinity;
           for (const [dx, dy] of NEI4) {

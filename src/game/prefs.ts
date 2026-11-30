@@ -50,6 +50,15 @@ export class Prefs {
     this.write('chatter', mode);
   }
 
+  /** Blood and gore decals (on by default). */
+  blood(): boolean {
+    return this.read('blood') !== '0';
+  }
+
+  setBlood(on: boolean): void {
+    this.write('blood', on ? '1' : '0');
+  }
+
   private seen(): Set<string> {
     try {
       const raw = this.read('hints');

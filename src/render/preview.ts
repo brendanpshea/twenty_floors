@@ -4,6 +4,7 @@ import { planRunThemes, themeForDepth } from '../core/themes';
 import { MONSTERS } from '../data/monsters';
 import { generateFloorReport } from '../gen/generate';
 import { dressEncounters } from '../gen/dress';
+import { deathDecalFor } from '../core/decals';
 import { buildEncounters } from '../rules/encounters';
 import { Rng } from '../core/rng';
 import { Draft, autoLights, makeFixture } from './fixtures';
@@ -289,6 +290,38 @@ async function setup(): Promise<void> {
         heroCell = best;
         renderer.placeEntity('hero', heroCell);
       }
+    }
+  }
+  if (params.get('herodecal') === '1') {
+    // `herodecal=1&at=decal&decalId=...`: stand the hero one cell beside that decal, for scale.
+    const want = params.get('decalId');
+    const d = (plan.decals ?? []).filter((x) => !want || x.id === want)[Number(params.get('decalN') ?? 0)];
+    if (d) {
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1]] as const) {
+        const c = { x: Math.floor(d.x) + dx, y: Math.floor(d.y) + dy };
+        if (walkable(c.x, c.y) && !plan.props.some((p) => p.pos.x === c.x && p.pos.y === c.y)) {
+          heroCell = c;
+          renderer.placeEntity('hero', heroCell);
+          break;
+        }
+      }
+    }
+  }
+  if (params.get('fight') === '1' && params.get('enc') === '2') {
+    // `fight=1&enc=2`: the aftermath, as the game leaves it: every monster of the floor's rooms near the hero dies where it stands
+    // (the death decal by creature type), and a Fireball lands in the middle of the first group.
+    const defs = new Map(MONSTERS.map((m) => [m.id, m]));
+    for (const p of encPlaced) {
+      const d = defs.get(p.creature.defId);
+      const id = deathDecalFor(d?.type);
+      if (id) renderer.addDecal?.(id, p.creature.pos);
+      renderer.setEntityState(p.creature.id, { dead: true });
+    }
+    const g0 = encPlaced[0]?.creature.pos;
+    if (g0) {
+      const cells: GridPos[] = [];
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= 5) cells.push({ x: g0.x + dx, y: g0.y + dy });
+      void renderer.playEffect({ kind: 'area', origin: g0, cells, element: 'fire' });
     }
   }
   if (params.get('herorug') === '1') {
@@ -584,6 +617,13 @@ function applyOrbit(): void {
   const bossRug = rugs.find((r) => plan.roomIds[Math.floor(r.y) * plan.width + Math.floor(r.x)] === bossRoom?.id);
   const rugAt = at === 'bossrug' ? bossRug : at === 'rug' ? rugs[Number(params.get('rugN') ?? 0)] : undefined;
   if (rugAt) propRoom = { x: Math.floor(rugAt.x), y: Math.floor(rugAt.y) };
+  // `at=decal`: the first floor decal (`decalId=moss_patch` picks a sort, `decalN=<index>` the nth of it).
+  if (at === 'decal') {
+    const want = params.get('decalId');
+    const ds = (plan.decals ?? []).filter((d) => !want || d.id === want);
+    const d = ds[Number(params.get('decalN') ?? 0)];
+    if (d) propRoom = { x: Math.floor(d.x), y: Math.floor(d.y) };
+  }
   const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
   const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : null);
   const hero = plan.entrance;

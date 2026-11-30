@@ -284,6 +284,7 @@ export class FloorSession {
     }
 
     await renderer.loadFloor(plan);
+    renderer.setBlood?.(this.prefs.blood());
     this.applySpeed(state.speed);
     // Warm the model cache (bounded) so entities show real models on the first frame, before the veil drops.
     const warm = (renderer as { preloadModels?: (keys: string[], timeoutMs?: number) => Promise<void> }).preloadModels;
@@ -1132,6 +1133,7 @@ export class FloorSession {
           help: this.state.help,
           speed: this.state.speed,
           chatter: this.prefs.chatter(),
+          blood: this.prefs.blood(),
         });
         if (result.type === 'quality') {
           if (result.level === 'auto') quality.setAuto();
@@ -1146,6 +1148,10 @@ export class FloorSession {
           continue;
         } else if (result.type === 'chatter') {
           this.prefs.setChatter(result.mode);
+          continue;
+        } else if (result.type === 'blood') {
+          this.prefs.setBlood(result.on);
+          this.deps.renderer.setBlood?.(result.on);
           continue;
         } else if (result.type === 'howToPlay') {
           await this.deps.ui.showHowToPlay();

@@ -158,23 +158,29 @@ describe('encounter dressing', () => {
   });
 
   it('dresses rooms after their monsters with flat props, deterministically, and the floor stays valid', () => {
-    const cases: Array<[ThemeId, ReturnType<typeof fam>, string[]]> = [
-      ['warrens', fam('giant_spider', 'beast'), ['cobweb', 'husk']],
-      ['sewers', fam('gray_ooze', 'ooze'), ['slime']],
-      ['foundry', fam('magma_mephit', 'elemental', ['fire']), ['scorch']],
-      ['warrens', fam('giant_rat', 'beast'), ['bones', 'skull_pile']],
+    const cases: Array<[ThemeId, ReturnType<typeof fam>, string[], string[]]> = [
+      ['warrens', fam('giant_spider', 'beast'), ['cobweb', 'husk'], []],
+      ['sewers', fam('gray_ooze', 'ooze'), [], ['slime_toxic', 'slime_trail']],
+      ['foundry', fam('magma_mephit', 'elemental', ['fire']), [], ['ember_burn', 'scorch_blast']],
+      ['warrens', fam('giant_rat', 'beast'), ['bones', 'skull_pile'], ['claw_marks', 'blood_smear']],
     ];
-    for (const [theme, def, types] of cases) {
-      const make = (): { plan: FloorPlan; added: number } => {
+    for (const [theme, def, types, decals] of cases) {
+      const make = (): { plan: FloorPlan; added: number; props0: number; decals0: number } => {
         const plan = generateFloorReport({ seed: 5, depth: 3, theme }).plan;
         const monsters = plan.spawns.filter((s) => s.role !== 'chest').map((s) => ({ roomId: s.roomId, def, pos: s.pos }));
-        return { plan, added: dressEncounters(plan, monsters) };
+        const props0 = plan.props.length;
+        const decals0 = plan.decals?.length ?? 0;
+        return { plan, props0, decals0, added: dressEncounters(plan, monsters) };
       };
       const a = make();
       const b = make();
       expect(a.added, theme).toBeGreaterThan(0);
       expect(a.plan.props).toEqual(b.plan.props);
-      const added = a.plan.props.slice(a.plan.props.length - a.added);
+      expect(a.plan.decals).toEqual(b.plan.decals);
+      const added = a.plan.props.slice(a.props0);
+      const newDecals = (a.plan.decals ?? []).slice(a.decals0);
+      expect(added.length + newDecals.length, theme).toBe(a.added);
+      for (const d of newDecals) expect(decals, `${theme}: ${d.id}`).toContain(d.id);
       for (const p of added) {
         expect(types, `${theme}: ${p.type}`).toContain(p.type);
         expect(p.blocking).toBe(false);
