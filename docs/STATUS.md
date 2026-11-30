@@ -33,6 +33,42 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## Resume after a reload: mid-floor snapshot (30 November 2026)
+
+Minimising the game on Android restarted the floor: Android discards a
+backgrounded tab and reloads it, and the slot save only held the run as it
+entered the floor (nothing listened for the page being hidden; a lost WebGL
+context was already handled without a restart). Each slot now also has a
+mid-floor snapshot, `twenty-floors.resume.<n>` (`src/game/resume.ts`, design
+in `docs/DESIGN.md`, "Saves"):
+
+- The floor is regenerated from its seed and checked by hash; the snapshot
+  holds only what changed (hero, companion and monsters as diffs against
+  fresh ones, chests, rest sites, traps, fog bits, counters the rng forks
+  on, the attempt, log tail). A few kB.
+- Fights are replayed: the floor as the fight began plus the player's
+  commands, rerun through the deterministic engine without animation,
+  checked against a fingerprint. A reload lands on the hero's turn as it
+  stood. A replay that does not match restarts the fight, or loses it if the
+  hero was down. Commands are written unthrottled.
+- Written on `visibilitychange` hidden and `pagehide` (`src/main.ts`), after
+  every fight command, and when things settle (at most every 2 s). Not
+  written by the bot.
+- A page loaded with a usable snapshot skips the title and resumes
+  ("Resumed"). Removed on clear, death (before the death screen), abandon
+  and slot delete; replaced on a fresh floor entry. Dev starts never resume.
+- Tests: `src/game/resume.test.ts` (round trips mid-exploration and
+  mid-fight with the same next rolls, fallback on a damaged or mismatched
+  snapshot, a lost fight stays lost, old saves, removal on clear and death,
+  auto-resume). Checked in Chromium (swiftshader) with Playwright: walk,
+  open a chest, hide, reload; four rounds of a fight, reload; WebGL context
+  lost and restored.
+
+Not stored (cosmetic): entity facing, some status marks on a replayed fight
+(conditions are re-marked, other spell glows are not), the one-time low-HP
+prompts. Still as before: a reload in the hub restarts the cleared floor
+from its entry (the run save is written at the next floor's entry).
+
 ## Set dressing: composed rooms, room purposes (29 November 2026)
 
 Rooms were dressed cell by cell with the same recipe all over a floor. A

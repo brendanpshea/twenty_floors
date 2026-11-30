@@ -2,7 +2,7 @@ import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, Pla
 import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
 import { THEMES } from '../core/themes';
 import { getClass } from '../rules/classes';
-import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, slotKey } from './deps';
+import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey } from './deps';
 import { runThemes } from './runPlan';
 import type { RunState, StorageLike } from './deps';
 
@@ -14,7 +14,7 @@ function finite(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
-function validCharacter(c: unknown): c is PlayerCharacter {
+export function validCharacter(c: unknown): c is PlayerCharacter {
   if (!isRecord(c)) return false;
   const b = c['build'];
   if (!isRecord(b) || typeof b['name'] !== 'string' || typeof b['classId'] !== 'string' || typeof b['speciesId'] !== 'string') {
@@ -104,7 +104,13 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   }
 }
 
+/** Delete a slot: its save and its mid-floor snapshot. */
 export function deleteSave(storage: StorageLike, slot: SaveSlot): void {
+  try {
+    storage.remove(resumeKey(slot));
+  } catch {
+    /* ignore */
+  }
   try {
     storage.remove(slotKey(slot));
   } catch {

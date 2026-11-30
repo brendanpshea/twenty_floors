@@ -132,6 +132,12 @@ function start(): void {
   });
   window.addEventListener('keyup', (e) => game.handleKeyUp(e));
   window.addEventListener('blur', () => game.releaseKeys());
+  // Android discards a backgrounded tab and reloads it on return: being hidden (or unloaded) is the last reliable moment to
+  // write the mid-floor snapshot, so the floor resumes where it was (src/game/resume.ts).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') game.saveNow();
+  });
+  window.addEventListener('pagehide', () => game.saveNow());
   if (import.meta.env.DEV) (window as unknown as { __tf: unknown }).__tf = { game, renderer, ui, audio };
   game.boot().catch((err) => {
     console.error('Game crashed', err);

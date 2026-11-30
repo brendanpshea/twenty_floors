@@ -104,5 +104,9 @@ export const SAVE_SLOTS: readonly SaveSlot[] = [1, 2, 3];
 export function slotKey(slot: SaveSlot): string {
   return `twenty-floors.save.${slot}`;
 }
+/** The mid-floor snapshot of a slot (src/game/resume.ts): where a reload picks the floor up again. */
+export function resumeKey(slot: SaveSlot): string {
+  return `twenty-floors.resume.${slot}`;
+}
 export const QUALITY_KEY = 'twenty-floors.quality';
 export const SHORT_RESTS_PER_FLOOR = SHORT_RESTS_PER_LONG_REST;

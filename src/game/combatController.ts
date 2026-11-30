@@ -1,5 +1,5 @@
 import { cancelHow, onInputChange, tapWord, usesPointer } from '../input/device';
-import type { ActionDef, CellHighlight, CombatApi, Command, CompanionStance, GameEvent, GridPos, PickResult } from '../core/types';
+import type { ActionDef, CellHighlight, CombatApi, CombatBeginOptions, Command, CompanionStance, GameEvent, GridPos, PickResult, RiderPolicy } from '../core/types';
 import {
   SHOVE_PUSH_ID,
   SHOVE_TRIP_ID,
@@ -30,6 +30,8 @@ import { companionSpot, rebuildCompanion } from './party';
 import { navFor, trapInfoAt } from './traps';
 import { Prefs } from './prefs';
 import type { Playback } from './playback';
+import { fightFingerprint } from './resume';
+import type { FightOp, FightRecord } from './resume';
 
 type Mode = 'move' | 'target' | 'point';
 
@@ -57,6 +59,15 @@ export class CombatController {
   private readonly alerted = new Set<string>();
   /** Plays the companion's and the monsters' turns (the stance can change mid-fight). */
   private driver: PartyDriver | null = null;
+  /**
+   * The fight in progress as the mid-floor snapshot stores it (src/game/resume.ts): who joined, and every command the
+   * player gave since. Null between fights.
+   */
+  record: FightRecord | null = null;
+  /** Called as a fight begins, before anything about the floor changes (the session snapshots the floor then). */
+  beforeBegin: ((monsterIds: string[]) => void) | null = null;
+  /** Called after each player command is executed (before it plays): the session writes the snapshot. */
+  afterCommand: (() => void) | null = null;
   /** The prompt to show while aiming, so it can come back after an area warning. */
   private pointPrompt: string | null = null;
   private areaWarning = '';
@@ -90,16 +101,42 @@ export class CombatController {
 
   /** Start a fight. Resolves when it is the player's first turn (or the fight is already over). */
   async begin(monsters: MonsterState[]): Promise<void> {
-    const { state, deps } = this.ctx;
-    state.mode = 'combat';
-    state.targetId = null;
-    this.mode = 'move';
-    this.selectedActionId = null;
+    const { deps } = this.ctx;
+    this.beforeBegin?.(monsters.map((m) => m.creature.id));
+    this.record = { monsters: monsters.map((m) => m.creature.id), ops: [] };
     this.busy = true;
     this.ctx.prompt(undefined);
     deps.renderer.setHighlights([]);
     deps.ui.banner('Combat!');
     this.ctx.say('Combat begins.');
+    const { combat, beginOptions, boss } = this.setupFight(monsters);
+    // The fight is on: snapshot it now (a reload during the intro rebuilds it, it does not undo it).
+    this.afterCommand?.();
+    try {
+      await deps.delay(PAUSE.intro);
+      if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
+      await this.playback.play(combat.begin(beginOptions));
+      // Ambush (house rule): the hero's free turn comes first.
+      if (combat.ambushTurn) deps.ui.banner('Ambush! Pick a target.');
+      await this.advance();
+    } catch (err) {
+      this.fail(err);
+    } finally {
+      this.busy = false;
+      this.afterGate();
+    }
+  }
+
+  /**
+   * Everything about starting a fight that changes the game (no sound, no pauses): the companion's place, the rolls for
+   * stealth and surprise, prepared spells, the engine. Shared by a fight as it begins and one rebuilt after a reload.
+   */
+  private setupFight(monsters: MonsterState[]): { combat: CombatApi; beginOptions: CombatBeginOptions; boss: MonsterState | undefined } {
+    const { state } = this.ctx;
+    state.mode = 'combat';
+    state.targetId = null;
+    this.mode = 'move';
+    this.selectedActionId = null;
     // A dispersed companion is away until a long rest: not placed, not in the initiative.
     const comp = state.companion && !state.companion.dispersed ? state.companion : null;
     if (comp) this.placeCompanion();
@@ -126,29 +163,114 @@ export class CombatController {
     }
     state.shownActive = null;
     const boss = monsters.find((m) => m.creature.resources['_boss'] !== undefined);
+    const beginOptions: CombatBeginOptions = {
+      surprised: contest.surprised,
+      heroUnseen: contest.heroUnseen,
+      ...(contest.heroUnseen ? { ambush: true } : {}),
+      ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
+      notes: contest.lines,
+      // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
+      ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
+    };
+    return { combat, beginOptions, boss };
+  }
+
+  // ------------------------------------------------------------- resume
+
+  /** What the snapshot keeps of the controller between fights: fights begun (each forks the rng) and monsters that know the hero. */
+  memory(): { fightNo: number; alerted: string[] } {
+    return { fightNo: this.fightNo, alerted: [...this.alerted] };
+  }
+
+  restoreMemory(m: { fightNo: number; alerted: string[] }): void {
+    this.fightNo = Math.max(0, Math.floor(m.fightNo));
+    this.alerted.clear();
+    for (const id of m.alerted) this.alerted.add(id);
+  }
+
+  /** A stance or rider change while a fight is on: kept in the record, in order with the commands. */
+  noteOp(op: FightOp): void {
+    if (this.combat && this.record) this.record.ops.push(op);
+  }
+
+  /** The hero is down or dead. */
+  get heroDown(): boolean {
+    const p = this.ctx.state.player;
+    return p.dead || p.hp <= 0 || p.downed !== undefined;
+  }
+
+  /**
+   * Rebuild a fight after a reload: begin it as it began (the floor was restored to that moment) and replay the player's
+   * commands, and the turns of everyone else in between, with no animation. The engine is deterministic, so this is the
+   * same fight, roll for roll. False when the replay does not match the fingerprint taken when the snapshot was written,
+   * or fails. On success the fight stands where the snapshot left it; `continueResumed` then hands it to the player.
+   */
+  resume(monsters: MonsterState[], record: FightRecord, apply: { stance(s: CompanionStance): void; rider(id: string, policy: RiderPolicy): void }): boolean {
+    const { state } = this.ctx;
+    this.record = { monsters: [...record.monsters], ops: [] };
+    const { combat, beginOptions } = this.setupFight(monsters);
+    const driver = this.driver ?? createPartyDriver('close');
+    const others = (): void => {
+      for (let guard = 0; guard < 400 && !combat.isOver && combat.activeId !== 'player'; guard++) {
+        this.playback.applySilently(driver.playTurn(combat, navFor(state, combat.creature(combat.activeId))));
+      }
+    };
+    const check = record.check;
+    const matches = (n: number): void => {
+      if (check && check.n === n && fightFingerprint(combat) !== check.h) throw new Error(`The fight replay went another way after ${n} commands`);
+    };
     try {
-      await deps.delay(PAUSE.intro);
-      if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
-      await this.playback.play(
-        combat.begin({
-          surprised: contest.surprised,
-          heroUnseen: contest.heroUnseen,
-          ...(contest.heroUnseen ? { ambush: true } : {}),
-          ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
-          notes: contest.lines,
-          // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
-          ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
-        }),
-      );
-      // Ambush (house rule): the hero's free turn comes first.
-      if (combat.ambushTurn) deps.ui.banner('Ambush! Pick a target.');
-      await this.advance();
+      this.playback.applySilently(combat.begin(beginOptions));
+      others();
+      record.ops.forEach((op, i) => {
+        matches(i);
+        this.record?.ops.push(op);
+        if ('c' in op) {
+          if (combat.isOver) throw new Error('A command after the end of the fight');
+          const events = combat.execute(op.c);
+          driver.noteHeroEvents(events);
+          this.playback.applySilently(events);
+          if (!combat.isOver && combat.activeId !== 'player') others();
+        } else if ('stance' in op) {
+          apply.stance(op.stance);
+          driver.stance = op.stance;
+        } else {
+          apply.rider(op.rider, op.policy);
+        }
+      });
+      matches(record.ops.length);
+    } catch (err) {
+      console.warn('Could not rebuild the fight', err);
+      return false;
+    }
+    for (const c of combat.creatures()) {
+      state.shownHp.set(c.id, Math.max(0, c.hp));
+      if (c.dead) state.shownDead.add(c.id);
+    }
+    state.shownActive = combat.activeId;
+    return true;
+  }
+
+  /** After `resume`: the hero's turn as it stood, or the end of the fight (victory, or the death flow). */
+  async continueResumed(): Promise<void> {
+    const combat = this.combat;
+    if (!combat) return;
+    this.busy = true;
+    try {
+      if (combat.isOver) await this.finishCombat();
+      else if (combat.activeId === 'player') this.beginPlayerTurn();
+      else await this.advance();
     } catch (err) {
       this.fail(err);
     } finally {
       this.busy = false;
       this.afterGate();
     }
+  }
+
+  /** Stop listening for input-device changes (a session thrown away before it was played). */
+  detach(): void {
+    this.offInput();
   }
 
   /** Whether this monster has been in a fight with the hero already (it is no longer unaware). */
@@ -281,6 +403,7 @@ export class CombatController {
     const comp = state.companion;
     const won = combat.winner === 'player' && state.player.hp > 0;
     this.combat = null;
+    this.record = null;
     state.shownHp.clear();
     state.shownDead.clear();
     state.shownActive = null;
@@ -340,6 +463,8 @@ export class CombatController {
   /** After the gate opens again: refresh highlights, HUD, auto end-of-turn. */
   private afterGate(): void {
     if (this.combat && !this.combat.isOver && this.combat.activeId === 'player') {
+      // A quiet moment (the hero's turn, nothing playing): fingerprint the fight, so a replay after a reload can be checked.
+      if (this.record) this.record.check = { n: this.record.ops.length, h: fightFingerprint(this.combat) };
       if (this.reach.size === 0 && this.mode === 'move') this.refreshReach();
       else this.renderHighlights();
       this.scheduleAutoEnd();
@@ -356,6 +481,10 @@ export class CombatController {
     let events;
     try {
       events = combat.execute(cmd);
+      // Kept for the mid-floor snapshot before anything plays: a reload during the animation replays it, it is never undone.
+      this.record?.ops.push({ c: JSON.parse(JSON.stringify(cmd)) as Command });
+      // Written at once, not throttled: a page killed during the blow must not wake up before it.
+      this.afterCommand?.();
     } catch (err) {
       this.fail(err);
       this.mode = 'move';
