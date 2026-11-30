@@ -73,6 +73,10 @@ const BASE_DENSITY = 0.15;
 const MAX_BUDGET = 22;
 /** Smallest room (floor cells) that gets the landmark. */
 const LANDMARK_MIN_CELLS = 24;
+/** Smallest room for the compact landmark. */
+const LANDMARK_MIN_CELLS_SMALL = 12;
+/** Drawing scale of the landmark by size tier (full, compact, micro). */
+export const LANDMARK_SCALE = [1, 0.7, 0.55] as const;
 /** Purposes that suit a room's formation (see formations.ts). */
 const FORMATION_PURPOSE: Record<string, string[]> = { camp: ['camp', 'barracks', 'mess'], den: ['den', 'nest', 'hoard'], lair: ['den', 'nest', 'hoard'] };
 const FIRES = new Set(['campfire', 'ashes', 'forge', 'brazier']);
@@ -177,26 +181,45 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
   // The landmark: the largest room with a clear spot (a second-largest one now and then, so it is not always the same room).
   const lmType = LANDMARKS[env.theme];
   const entranceExit = [plan.entrance, plan.exit];
-  const landmarkSpot = (r: RoomInfo, route: Set<number>, rr: Rng): number | null => {
+  /**
+   * A spot for the landmark in room r, by size tier. Tier 0 (full size) needs a clear 3x3 of one level, the model spreads
+   * over it. Tier 1 (compact, scale LANDMARK_SCALE[1]) needs the cell and its four neighbours clear; walls may touch its
+   * diagonals. Tier 2 (micro) needs only its own cell, with no blocking prop
+   * round it. Tier 3 is a micro landmark in the boss hall, three cells from every slot and the exit. Every tier stays off the walk routes (tier 0 and 1 also off their 4-neighbours), clear of the doorways, and
+   * away from spawn slots, chests, rest spots, the entrance and the exit; PropLayer.can() still refuses a cell whose
+   * ring it would cut.
+   */
+  const landmarkSpot = (r: RoomInfo, route: Set<number>, rr: Rng, tier: number): number | null => {
     const centre = r.center.y * w + r.center.x;
     let best = -1;
     let bestScore = -Infinity;
+    const clr = tier === 3 ? 3 : tier === 0 ? 2 : 1;
     for (const i of r.cells) {
       const x = i % w;
       const y = (i / w) | 0;
-      if (g.kinds[i] !== K.Floor || route.has(i) || spawnAt.has(i) || env.props.reserved[i] || (env.edge[i] as number) < 2 || (env.doorDist[i] as number) < 2) continue;
-      if (near(i, plan.restSpots, 2) || near(i, chests, 2) || near(i, slots, 2) || near(i, entranceExit, 2)) continue;
+      if (g.kinds[i] !== K.Floor || route.has(i) || spawnAt.has(i) || (env.edge[i] as number) < (tier === 0 ? 2 : 1) || (env.doorDist[i] as number) < 2) continue;
+      if (env.props.reserved[i]) continue;
+      if (near(i, plan.restSpots, clr) || near(i, chests, clr) || near(i, slots, clr) || near(i, entranceExit, clr)) continue;
       let clear = true;
       for (let dy = -1; dy <= 1 && clear; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           const j = i + dy * w + dx;
+          const diag = dx !== 0 && dy !== 0;
+          if (tier >= 2 || (tier === 1 && diag)) {
+            if (env.props.occ[j] === 2 || (tier === 1 && route.has(j))) {
+              clear = false;
+              break;
+            }
+            continue;
+          }
           if (g.kinds[j] !== K.Floor || g.room[j] !== r.id || env.props.occ[j] === 2 || env.props.keepFree[j] || g.elev[j] !== g.elev[i] || route.has(j)) {
             clear = false;
             break;
           }
         }
       }
-      if (!clear || !env.props.can(x, y, true)) continue;
+      if (!clear) continue;
+      if (!env.props.can(x, y, true)) continue;
       let far = 9;
       for (const c of route) far = Math.min(far, cheb(c, i, w));
       const score = Math.min(far, 4) * 0.8 - cheb(i, centre, w) * 0.5 + rr.next() * 1.2;
@@ -207,23 +230,32 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
     }
     return best < 0 ? null : best;
   };
-  let lm: { room: number; cell: number } | null = null;
+  let lm: { room: number; cell: number; tier: number } | null = null;
   if (lmType && propAllowed(env.theme, lmType)) {
     const lr = rng.fork('landmark');
     const cands = infos
       .filter((r) => r.role !== 'boss' && r.role !== 'passage')
       .map((r) => ({ r, n: r.cells.filter((i) => g.kinds[i] === K.Floor).length }))
-      .filter((c) => c.n >= LANDMARK_MIN_CELLS)
       .sort((a, b) => b.n - a.n || a.r.id - b.r.id);
-    if (cands.length > 1 && lr.chance(0.3)) cands.splice(0, 2, cands[1] as (typeof cands)[number], cands[0] as (typeof cands)[number]);
-    for (const c of cands) {
-      const cell = landmarkSpot(c.r, roomRoute(env, c.r), lr.fork(`r${c.r.id}`));
-      if (cell !== null) {
-        lm = { room: c.r.id, cell };
-        break;
+    // The big rooms, in the order the full-size landmark tries them (the first two swapped now and then); the compact
+    // and micro variants then also try the smaller rooms.
+    const big = cands.filter((c) => c.n >= LANDMARK_MIN_CELLS);
+    if (big.length > 1 && lr.chance(0.3)) big.splice(0, 2, big[1] as (typeof big)[number], big[0] as (typeof big)[number]);
+    const smaller = [...big, ...cands.filter((c) => c.n < LANDMARK_MIN_CELLS && c.n >= LANDMARK_MIN_CELLS_SMALL)];
+    // Full size first, anywhere on the floor; only then the compact and micro variants.
+    // Last resort, tier 3: a micro landmark in the boss hall, three cells from every slot and the exit.
+    const bossCands = infos.filter((r) => r.role === 'boss').map((r) => ({ r, n: r.cells.filter((i) => g.kinds[i] === K.Floor).length }));
+    for (let tier = 0; tier <= 3 && !lm; tier++) {
+      for (const c of tier === 3 ? bossCands : tier === 0 ? big : smaller) {
+        const cell = landmarkSpot(c.r, roomRoute(env, c.r), lr.fork(tier === 0 ? `r${c.r.id}` : `r${c.r.id}t${tier}`), tier);
+        if (cell !== null) {
+          lm = { room: c.r.id, cell, tier };
+          break;
+        }
       }
     }
   }
+
 
   const out: RoomDress[] = [];
   for (const r of infos) {
@@ -277,6 +309,7 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
       const y = (lm.cell / w) | 0;
       if (env.props.place(lmType, x, y, rr.int(0, 3), true)) {
         rec.landmark = lmType;
+        if (lm.tier > 0) (env.props.list[env.props.list.length - 1] as PropPlacement).scale = LANDMARK_SCALE[Math.min(lm.tier, 2)] as number;
         anchors.push(lm.cell);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) env.props.keepFree[lm.cell + dy * w + dx] = 1;
       }

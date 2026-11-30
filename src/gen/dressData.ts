@@ -128,7 +128,7 @@ export const VIGNETTES: Record<string, Vignette> = {
     scatter: { t: ['rubble'], n: [1, 2], r: 2 },
   },
   tombs: {
-    anchor: 'wall',
+    anchor: 'corner',
     pieces: [{ t: 'coffin', rot: 'along', alt: 'bones' }, { t: 'gravestone', a: 2, rot: 'out', alt: 'rubble' }, { t: 'lantern', a: -1, p: 0.6 }, { t: 'candles', o: 1, a: 1, p: 0.5 }, { t: 'coffin', a: 4, rot: 'along', p: 0.6, alt: 'bones' }, { t: 'urn', a: 3, o: 1, p: 0.5, alt: 'candles' }, { t: 'cobweb', a: -1, o: 0, p: 0.4 }, { t: 'sword_mount', a: 2, p: 0.35 }],
   },
   graves: {
@@ -274,7 +274,7 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
     mirror: false,
   },
   crypt: {
-    purposes: [P.ossuary(1.2), P.shrine(1.1), { id: 'tomb', w: 1, v: ['webs', 'collapse', 'tombs', 'graves'], density: 0.8, light: L(0x8aa0c8, 0.85) }, { id: 'reliquary', w: 0.7, v: ['skulls', 'shrine'], density: 1.1, light: L(0xffd890, 1.05), roles: NOFIGHT }],
+    purposes: [P.ossuary(1.2), P.shrine(1.1), { id: 'tomb', w: 1, v: ['tombs', 'graves', 'webs', 'collapse'], density: 0.8, light: L(0x8aa0c8, 0.85) }, { id: 'reliquary', w: 0.7, v: ['skulls', 'shrine'], density: 1.1, light: L(0xffd890, 1.05), roles: NOFIGHT }],
     touch: ['cobweb', 'rubble'],
     mirror: true,
   },

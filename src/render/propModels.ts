@@ -109,18 +109,18 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   boulder: { variants: [F('Rock_1_K_Color1', 0.42), F('Rock_3_R_Color1', 0.32), F('Rock_3_A_Color1', 1.6, { high: true })] },
 
   // Landmarks (one per floor, see src/gen/dress.ts)
-  lm_tent: { variants: [K('kn_survival', 'camp_tent', 3.2)] },
+  lm_tent: { variants: [K('kn_survival', 'war_tent', 1)], keepGlow: true },
   lm_mausoleum: { variants: [K('kn_graveyard', 'mausoleum', 1.6)] },
-  lm_obelisk: { variants: [K('kn_graveyard', 'obelisk_ring', 1.5, { boost: 1.4 })] },
+  lm_obelisk: { variants: [K('kn_graveyard', 'monolith', 1.25, { boost: 0.55 })], keepGlow: true },
   lm_fountain: { variants: [K('kn_town', 'fountain-round-detail', 1.6, { boost: 1.5 }), K('kn_town', 'fountain-square', 1.6, { high: true })] },
   lm_siege: { variants: [K('kn_castle', 'siege-catapult', 1.9), K('kn_castle', 'siege-trebuchet', 1.8), K('kn_castle', 'siege-ballista', 2.0, { high: true })] },
-  lm_reading: { variants: [Q('reading_nook', 0.9)] },
-  lm_works: { variants: [Q('works', 1.1)], keepGlow: true },
-  lm_statue: { variants: [P('horse_monument', 0.7, { boost: 3 })] },
+  lm_reading: { variants: [Q('rotunda', 1)], keepGlow: true },
+  lm_works: { variants: [Q('foundry_works', 1)], keepGlow: true },
+  lm_statue: { variants: [P('statue_plinth', 1.2, { boost: 1.3 })] },
   lm_cauldron: { variants: [Q('cauldron_fire', 0.9)], keepGlow: true },
   lm_hoard: { variants: [{ pack: 'kk_dungeon', node: 'hoard', s: 0.6 }] },
-  lm_great_tree: { variants: [F('Tree_1_A_Color1', 1.1), F('Tree_4_C_Color1', 0.5)] },
-  lm_dead_tree: { variants: [H('tree_dead_large_decorated', 0.85)] },
+  lm_great_tree: { variants: [F('stone_ring', 1)] },
+  lm_dead_tree: { variants: [H('fen_tree', 1, { boost: 1.8 })], keepGlow: true },
   lm_cairn: { variants: [F('cairn', 0.75)] },
 };
 
