@@ -1,11 +1,14 @@
 import { Color, InstancedBufferAttribute, InstancedMesh, MeshBasicMaterial, MeshLambertMaterial, Object3D } from 'three';
+import type { Texture } from 'three';
 import type { BufferGeometry, Group } from 'three';
 import { CellKind } from '../core/types';
-import type { FloorPlan, PropPlacement } from '../core/types';
+import type { FloorPlan, PropPlacement, QualityLevel } from '../core/types';
 import type { Bake } from './bake';
 import type { Fow } from './fow';
 import { GeoBuilder } from './gb';
 import type { ThemeLook } from './themeLooks';
+import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
+import type { PackId } from './propModels';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1103,6 +1106,60 @@ Object.assign(BUILDERS, {
     g.box(0.18, 0.05, 0.4, p.woodDark, { x: -0.45, y: 0.025, z: -0.45, ry: -0.5 });
     return { lit: g.build(), glow: null };
   },
+  // Lying cask: a barrel on its side on two wooden chocks, about 1.0 long.
+  keg: (look) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    g.cyl(0.38, 0.38, 0.9, 10, p.wood, { y: 0.5, rx: Math.PI / 2 });
+    g.cyl(0.44, 0.44, 0.45, 10, p.wood, { y: 0.5, rx: Math.PI / 2, shade: 1.05 });
+    for (const z of [-0.3, 0.3]) g.cyl(0.45, 0.45, 0.06, 10, p.iron, { y: 0.5, z, rx: Math.PI / 2 });
+    for (const z of [-0.3, 0.3]) g.box(0.5, 0.12, 0.1, p.woodDark, { y: 0.06, z });
+    return { lit: g.build(), glow: null };
+  },
+  // Small iron-banded chest (a lidded trunk, not the lootable one), about 0.9 wide.
+  trunk: (look) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    g.box(0.9, 0.42, 0.62, p.wood, { y: 0.21 });
+    g.cyl(0.31, 0.31, 0.9, 8, p.wood, { y: 0.42, rz: Math.PI / 2, sy: 0.7, shade: 1.05 });
+    for (const x of [-0.3, 0.3]) g.box(0.07, 0.6, 0.66, p.iron, { x, y: 0.3 });
+    g.box(0.1, 0.12, 0.05, p.iron, { y: 0.36, z: 0.33, shade: 1.3 });
+    return { lit: g.build(), glow: null };
+  },
+  // Closed coffin lying in the cell, head to -z, about 0.9 x 1.9.
+  coffin: (look) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    g.box(0.9, 0.5, 1.7, p.woodDark, { y: 0.25 });
+    g.box(0.7, 0.5, 0.4, p.woodDark, { y: 0.25, z: -0.95, shade: 0.95 }); // wide shoulder end
+    g.box(0.72, 0.05, 1.6, p.wood, { y: 0.52, shade: 1.1 }); // lid
+    g.box(0.1, 0.05, 1.0, p.iron, { y: 0.56, shade: 1.2 });
+    g.box(0.5, 0.05, 0.1, p.iron, { y: 0.56, z: -0.3, shade: 1.2 });
+    return { lit: g.build(), glow: null };
+  },
+  // Upright headstone with a rounded top and a worn plinth, about 0.9 wide and 1.3 tall.
+  gravestone: (look) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    g.box(1.0, 0.14, 0.5, p.stoneDark, { y: 0.07 });
+    g.box(0.78, 0.9, 0.22, p.stone, { y: 0.6 });
+    g.cyl(0.39, 0.39, 0.22, 8, p.stone, { y: 1.05, rx: Math.PI / 2, shade: 1.05 });
+    g.box(0.07, 0.4, 0.04, p.stoneDark, { y: 0.8, z: 0.12 });
+    g.box(0.3, 0.07, 0.04, p.stoneDark, { y: 0.88, z: 0.12 });
+    return { lit: g.build(), glow: null };
+  },
+  // Little standing lantern, 0.6 tall (lit glass, no light source of its own).
+  lantern: (look) => {
+    const p = look.prop;
+    const g = new GeoBuilder();
+    const glow = new GeoBuilder();
+    g.box(0.34, 0.06, 0.34, p.iron, { y: 0.03 });
+    g.box(0.38, 0.06, 0.38, p.iron, { y: 0.52 });
+    for (const [x, z] of [[-0.15, -0.15], [0.15, -0.15], [-0.15, 0.15], [0.15, 0.15]] as const) g.box(0.04, 0.46, 0.04, p.iron, { x, z, y: 0.28 });
+    g.cyl(0.04, 0.12, 0.14, 4, p.iron, { y: 0.62 });
+    glow.box(0.22, 0.34, 0.22, 0xffffff, { y: 0.27 });
+    return { lit: g.build(), glow: glow.build(), glowKind: 'flame' };
+  },
 } satisfies Record<string, Builder>);
 
 /** Every prop type with its own builder (anything else draws as a rock). */
@@ -1121,6 +1178,8 @@ const SCALE_JITTER = new Set(['standing_stone', 'reeds', 'boulder', 'gnarled_tre
 export interface PropField {
   group: Group | null;
   meshes: InstancedMesh[];
+  /** Draw-call and triangle cost of this floor's props (one draw call per mesh; shadows draw them again). */
+  stats: { meshes: number; instances: number; tris: number };
   dispose(): void;
 }
 
@@ -1136,6 +1195,7 @@ export function buildProps(
   bake: Bake,
   groundY: Float32Array,
   parent: Group,
+  quality: QualityLevel = 'medium',
 ): PropField {
   const byType = new Map<string, PropPlacement[]>();
   for (const p of plan.props) {
@@ -1182,15 +1242,45 @@ export function buildProps(
   const geos: BufferGeometry[] = [];
   const meshes: InstancedMesh[] = [];
 
+  const texMats = new Map<PackId, MeshLambertMaterial>();
+  const modelMat = (pack: PackId): MeshLambertMaterial => {
+    let m = texMats.get(pack);
+    if (!m) {
+      // Textured KayKit models: the atlas gives the colour, the instance colour carries the baked light and the theme tint.
+      m = new MeshLambertMaterial({ map: packTexture(pack) as Texture | null });
+      fow.patch(m, { instanced: true, occludeProps: true });
+      texMats.set(pack, m);
+    }
+    return m;
+  };
+  const tmpTint: [number, number, number] = [1, 1, 1];
+
   for (const [type, list] of byType) {
     const built = (BUILDERS[type] ?? ROCK)(look);
-    const n = list.length;
-    const lit = built.lit ? new InstancedMesh(built.lit, litMat, n) : null;
-    const glow = built.glow ? new InstancedMesh(built.glow, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
+    const variants = activeVariants(type, quality);
+    const mp = MODEL_PROPS[type];
+    // Which model variant each placement uses (stable per cell); no variants: one procedural group.
+    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null }[] = [];
+    if (variants.length === 0) groups.push({ items: list, model: null, pack: null });
+    else {
+      const per: PropPlacement[][] = variants.map(() => []);
+      for (const p of list) per[Math.min(variants.length - 1, Math.floor(hash2(p.pos.x, p.pos.y, 44) * variants.length))]!.push(p);
+      variants.forEach((v, vi) => {
+        if (per[vi]!.length) groups.push({ items: per[vi]!, model: variantGeometry(v), pack: v.pack });
+      });
+    }
+    for (const grp of groups) {
+    const items = grp.items;
+    const n = items.length;
+    const isModel = !!grp.model;
+    const litGeo = isModel ? grp.model! : built.lit;
+    const glowGeo = isModel && !mp?.keepGlow ? null : built.glow;
+    const lit = litGeo ? new InstancedMesh(litGeo, isModel ? modelMat(grp.pack!) : litMat, n) : null;
+    const glow = glowGeo ? new InstancedMesh(glowGeo, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
     if (built.lit) geos.push(built.lit);
     if (built.glow) geos.push(built.glow);
     const wallMounted = type === 'torch' || type === 'pipe' || type === 'banner' || type === 'vines' || type === 'weapon_rack' || type === 'lectern';
-    list.forEach((p, i) => {
+    items.forEach((p, i) => {
       const gi = p.pos.y * plan.width + p.pos.x;
       let gy = groundY[gi]!;
       if (gy !== gy) gy = (plan.elevation[gi] ?? 0) * 1;
@@ -1212,7 +1302,11 @@ export function buildProps(
       glow?.setMatrixAt(i, _o.matrix);
       if (lit) {
         bake.sample(_o.position.x, _o.position.z, _S);
-        _col.setRGB(_S[0]!, _S[1]!, _S[2]!, 'srgb-linear');
+        if (isModel) {
+          const cols = mp?.banner ? BANNER_COLORS[look.id] : undefined;
+          tintRgb(look.id, cols ? cols[Math.floor(hash2(p.pos.x, p.pos.y, 45) * cols.length) % cols.length]! : null, tmpTint);
+          _col.setRGB(_S[0]! * tmpTint[0], _S[1]! * tmpTint[1], _S[2]! * tmpTint[2], 'srgb-linear');
+        } else _col.setRGB(_S[0]!, _S[1]!, _S[2]!, 'srgb-linear');
         lit.setColorAt(i, _col);
       }
       if (glow) {
@@ -1237,11 +1331,18 @@ export function buildProps(
       parent.add(m);
       meshes.push(m);
     }
+    }
   }
 
+  const stats = { meshes: meshes.length, instances: 0, tris: 0 };
+  for (const m of meshes) {
+    stats.instances += m.count;
+    stats.tris += m.count * ((m.geometry.index ? m.geometry.index.count : m.geometry.getAttribute('position').count) / 3);
+  }
   return {
     group: null,
     meshes,
+    stats,
     dispose() {
       for (const m of meshes) {
         parent.remove(m);
@@ -1251,6 +1352,7 @@ export function buildProps(
       litMat.dispose();
       flameMat.dispose();
       steadyMat.dispose();
+      for (const m of texMats.values()) m.dispose();
     },
   };
 }

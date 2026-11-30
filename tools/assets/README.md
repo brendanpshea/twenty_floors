@@ -122,3 +122,20 @@ node manifest.mjs
 - `build-models.mjs` entries flagged `measure:true` take their scale from a per-vertex rest-pose box (`restBox` in `kb.mjs`), no viewer needed.
 - Clip names that carry an extra `|<armature>` suffix (tentacle) are matched by prefix.
 - apatosaurus and triceratops come from the Quaternius dinosaur bundle (listed in `assets-src/poly_pizza_bundles.txt`, not fetched with `fetch.mjs`).
+
+## Prop packs (KayKit Dungeon Remastered and Halloween Bits, Kenney Survival and Graveyard kits)
+
+Sources (CC0): Kenney kits `assets-src/kenney_survival-kit/` and `kenney_graveyard-kit/` (kenney.nl), and, from Kay Lousberg / KayKit: `assets-src/kk_kaykit_dungeon_remastered/` and `assets-src/kk_kaykit_halloween_bits/` (see `assets-src/INCOMING.md`; the user pushes them on the `assets/incoming` branch, `assets-src/` stays git-ignored).
+
+```
+cd tools/assets
+node build-props.mjs      # -> public/assets/props/kk_dungeon.glb, kk_halloween.glb, manifest.json
+node tips.mjs kk_dungeon <model> [n]   # highest vertices of a shipped model (to place flame glows by hand)
+node szk.mjs <folder in assets-src> <model...>   # native size of source models (to pick scales)
+```
+
+- `build-props.mjs` has the model list per pack at the top. Each pack becomes ONE glb with one node per model (world transforms baked, several mesh parts merged), one shared material and one 256 px nearest-neighbour palette PNG atlas, quantized and meshopt-compressed. `composites:` bakes several source models into one (the skull heap and bone scatter), so a prop is still one instanced mesh.
+- Native pack units are about twice the game's; the per-variant scale, yaw, wall offset and the `high`-only variants live in `src/render/propModels.ts` (`MODEL_PROPS`), not in the files, so tuning needs no rebuild. Add a model to the pack list here AND a variant there; `src/render/propModels.test.ts` checks that every variant has a node in a shipped file.
+- Per-theme colour: `MODEL_TINT` multiplies the instance colour (the same attribute that carries the baked light); banners are cream cloth dyed per instance from `BANNER_COLORS`.
+- The game never blocks on these files: procedural props (`props.ts`) draw first, the packs load after the floor is playable and the props are rebuilt once. `quality=low` never loads them (procedural props only); medium uses the base variants, high adds the `high: true` ones.
+- Preview: `dev/render-preview.html?...&propmodels=0` draws every prop procedurally at any quality (A/B shots); `window.__renderer.propStats()` gives the draw calls (meshes), instances and triangles of the floor's props.

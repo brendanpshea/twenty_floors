@@ -1,0 +1,63 @@
+{
+  "packs": {
+    "kk_dungeon": {
+      "url": "assets/props/kk_dungeon.glb",
+      "bytes": 253368,
+      "models": [
+        "barrel_large",
+        "barrel_small",
+        "barrel_small_stack",
+        "keg",
+        "keg_decorated",
+        "box_large",
+        "box_small_decorated",
+        "crates_stacked",
+        "banner_white",
+        "banner_patternA_white",
+        "banner_thin_white",
+        "table_medium",
+        "table_medium_tablecloth",
+        "bed_frame",
+        "bed_floor",
+        "coin_stack_large",
+        "coin_stack_medium",
+        "trunk_large_A",
+        "trunk_large_B",
+        "trunk_medium_A"
+      ]
+    },
+    "kk_halloween": {
+      "url": "assets/props/kk_halloween.glb",
+      "bytes": 115844,
+      "models": [
+        "coffin",
+        "coffin_decorated",
+        "gravestone",
+        "grave_A",
+        "grave_B",
+        "lantern_standing",
+        "skull_heap",
+        "bone_scatter"
+      ]
+    },
+    "kn_survival": {
+      "url": "assets/props/kn_survival.glb",
+      "bytes": 20544,
+      "models": [
+        "bedroll",
+        "campfire-pit",
+        "workbench-anvil"
+      ]
+    },
+    "kn_graveyard": {
+      "url": "assets/props/kn_graveyard.glb",
+      "bytes": 23628,
+      "models": [
+        "urn-round",
+        "urn-square",
+        "altar-stone",
+        "pillar-obelisk"
+      ]
+    }
+  }
+}

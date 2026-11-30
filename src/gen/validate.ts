@@ -69,11 +69,17 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   husk: false,
   planks: false,
   rug: false,
+  // KayKit-backed furniture (src/render/propModels.ts); procedural stand-ins in props.ts
+  keg: true,
+  trunk: true,
+  coffin: true,
+  gravestone: true,
+  lantern: false,
 };
 
 const THEME_PROPS: Record<string, string[]> = {
   warrens: ['stalagmite', 'mushrooms', 'campfire'],
-  crypt: ['sarcophagus', 'brazier', 'statue', 'urn', 'cobweb'],
+  crypt: ['sarcophagus', 'brazier', 'statue', 'urn', 'cobweb', 'coffin', 'gravestone'],
   depths: ['crystal', 'broken_pillar', 'chain'],
   sewers: ['grate', 'pipe', 'mushrooms', 'brazier', 'cobweb'],
   fungal: ['giant_mushroom', 'mushrooms', 'stalagmite', 'cobweb'],
@@ -86,9 +92,9 @@ const THEME_PROPS: Record<string, string[]> = {
   peaks: ['boulder', 'standing_stone', 'gnarled_tree', 'snow_drift', 'crystal', 'campfire'],
   hell: ['altar', 'iron_bars', 'sigil', 'chain', 'brazier', 'statue', 'broken_pillar'],
   lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier'],
-  ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire'],
+  ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire', 'gravestone'],
 };
-const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug'];
+const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug', 'keg', 'trunk', 'lantern'];
 
 /** Whether a floor of this theme may hold a prop of this type. */
 export function propAllowed(theme: string, type: string): boolean {
