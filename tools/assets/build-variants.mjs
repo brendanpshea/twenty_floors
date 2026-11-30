@@ -18,6 +18,17 @@ for(const v of variants){
   const baseFile=fs.existsSync(BASE+v.base+'.glb')?BASE+v.base+'.glb':MODELS+v.base+'.glb';
   const doc=await load(baseFile);
   for(const n of v.remove||[])find(doc,n).dispose();
+  // morph-target animals have one run cycle (one-hot weights per keyframe): idleFrame k adds an 'idle' clip that holds keyframe k (a standing pose)
+  if(v.idleFrame!==undefined){
+    const run=doc.getRoot().listAnimations()[0],rch=run.listChannels()[0],nT=rch.getSampler().getOutput().getCount()/rch.getSampler().getInput().getCount();
+    const buf=doc.getRoot().listBuffers()[0];
+    const inp=doc.createAccessor().setArray(new Float32Array([0,1])).setType('SCALAR').setBuffer(buf);
+    const w=new Float32Array(2*nT);w[v.idleFrame]=1;w[nT+v.idleFrame]=1;
+    const outA=doc.createAccessor().setArray(w).setType('SCALAR').setBuffer(buf);
+    const sm=doc.createAnimationSampler().setInput(inp).setOutput(outA).setInterpolation('LINEAR');
+    const ch=doc.createAnimationChannel().setTargetNode(rch.getTargetNode()).setTargetPath('weights').setSampler(sm);
+    doc.createAnimation('idle').addSampler(sm).addChannel(ch);
+  }
   if(v.materials)setMaterialColors(doc,v.materials);
   // vertex-colour models (the Google morph-target animals): vcolor [[fromLinearRGB,toLinearRGB],...], nearest within 0.02
   if(v.vcolor)for(const m of doc.getRoot().listMeshes())for(const p of m.listPrimitives()){
@@ -36,6 +47,6 @@ for(const v of variants){
   if(v.materialsAfter)setMaterialColors(doc,v.materialsAfter);   // after the attaches: colours of the mounted parts' materials
   if(v.textureMax)await shrinkTextures(doc,v.textureMax);
   const bytes=await save(doc,v.name,outDir);
-  meta[v.name]={...(meta[v.name]||{}),anim:baseMeta.anim,scale:+(baseMeta.scale*(v.scaleMul||1)).toFixed(4),height:baseMeta.height,variantOf:v.base,bytes};
+  meta[v.name]={...(meta[v.name]||{}),anim:v.idleFrame!==undefined?{idle:'idle',...baseMeta.anim}:baseMeta.anim,scale:+(baseMeta.scale*(v.scaleMul||1)).toFixed(4),height:baseMeta.height,variantOf:v.base,bytes};
 }
 if(!process.env.VARIANT_OUT)fs.writeFileSync(metaFile,JSON.stringify(meta,null,1));

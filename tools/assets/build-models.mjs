@@ -59,8 +59,6 @@ Object.assign(M,{
  bluedemon:{src:Q('bluedemon2'),height:1.7,anim:std(),pref:CA},
  birb:{base:true,src:Q('birb'),height:1.5,anim:bite(),pref:CA},
  hywirl:{base:true,src:Q('hywirl'),height:1.0,anim:fly(),pref:CA},
- dino:{src:Q('dino2'),height:1.5,anim:std(),pref:CA},
- yeti:{src:Q('yeti'),height:2.2,anim:bite(),pref:CA},
  cat:{src:Q('cat'),height:0.9,anim:bite(),pref:CA},
  bull:{src:Q('bull'),height:1.6,anim:{idle:'Idle',walk:'Walk',attack:'Attack_Headbutt',hit:'Idle_HitReact_Left',death:'Death'},pref:'AnimalArmature|'},
  witch:{base:true,src:Q('witch'),height:1.8,anim:{idle:'Idle',walk:'Walk',attack:'Punch_Right',hit:'HitRecieve',death:'Death'},pref:CA,textureMax:512},
@@ -77,9 +75,6 @@ Object.assign(M,{
  bearBlackB:{base:true,src:Q('bear_black'),height:1.3,anim:{walk:'bearRun_B'}},
  crocB:{base:true,src:Q('croc'),height:0.27,anim:{walk:'gator_runB'}},
  demonA:{base:true,src:Q('demonA'),height:1.8,anim:fly({attack:'Punch'}),pref:CA},
- demonB:{base:true,src:Q('demonB'),height:2.0,anim:en(),pref:EA},
- giant_pp:{base:true,src:Q('giant'),height:3.2,anim:en(),pref:EA},
- yetiB:{base:true,src:Q('yetiB'),height:2.2,anim:en(),pref:EA},
  tentacle:{base:true,src:Q('tentacle'),height:2.0,anim:{idle:'Tentacle_Idle',walk:'Tentacle_Idle',attack:'Tentacle_Attack',hit:'Tentacle_Poke'},pref:'TentacleArmature|TentacleArmature|TentacleArmature|',textureMax:128},
  squidle:{base:true,src:Q('squidle'),height:1.4,anim:fly(),pref:CA},
  horseB:{src:Q('horseB'),height:1.9,anim:{idle:'Idle',walk:'Walk',attack:'Headbutt',death:'Death'},pref:AA,textureMax:128},
@@ -93,8 +88,16 @@ Object.assign(M,{
  apatosaurus:{base:true,src:Q('apatosaurus'),height:0.8,anim:{idle:'Apatosaurus_Idle',walk:'Apatosaurus_Walk',attack:'Apatosaurus_Attack',death:'Stegosaurus_Death'},pref:'Armature|'},
  triceratops:{base:true,src:Q('triceratops'),height:1.4,anim:{idle:'Triceratops_Idle',walk:'Triceratops_Walk',attack:'Triceratops_Attack',death:'Triceratops_Death'},pref:'Armature|'},
 });
-for(const k of ['eagleB','lionB','apatosaurus','triceratops'])M[k].measure=true;
-for(const k of ['bearBrownB','bearBlackB','crocB','demonA','demonB','giant_pp','yetiB','tentacle','squidle','horseB','wolf2','dragon_small'])M[k].measure=true;
+// --- 30 Nov 2026 third pass: sources nobody had looked at (Quaternius CC0 unless noted), built as bases; variants-pp.mjs ships the ones monsters use
+const WA='WaspArmature|';
+Object.assign(M,{
+ wasp:{base:true,src:Q('wasp'),height:0.9,anim:{idle:'Wasp_Flying',walk:'Wasp_Flying',attack:'Wasp_Attack',death:'Wasp_Death'},pref:WA},
+ monkroose:{base:true,src:Q('monkroose'),height:1.6,anim:std(),pref:CA},
+ ninja:{base:true,src:Q('ninja'),height:1.8,anim:std({attack:'Weapon'}),pref:CA},
+ raptor:{base:true,src:Q('raptor'),height:1.2,anim:{idle:'Velociraptor_Idle',walk:'Velociraptor_Walk',attack:'Velociraptor_Attack',death:'Velociraptor_Death'},pref:'Armature|'},
+});
+for(const k of ['eagleB','lionB','apatosaurus','triceratops','wasp','monkroose','ninja','raptor'])M[k].measure=true;
+for(const k of ['bearBrownB','bearBlackB','crocB','demonA','tentacle','squidle','horseB','wolf2','dragon_small'])M[k].measure=true;
 const only=process.argv.slice(2);
 const meta={};
 for(const [name,c] of Object.entries(M)){

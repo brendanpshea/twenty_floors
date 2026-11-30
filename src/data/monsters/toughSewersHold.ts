@@ -952,7 +952,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         effects: ['disengage'],
       },
     ],
-    visual: { model: 'hooded_black', scale: 1.05 },
+    visual: { model: 'assassin_ninja', scale: 1.05 },
     themes: ['hold'],
     role: 'boss',
     description: 'A hooded killer with poisoned steel.',

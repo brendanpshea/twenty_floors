@@ -34,6 +34,7 @@ export function kitVariants({rules,mats,rc,variants}){
     ogreRed:{sh:358,ss:1.1,sv:0.85,ph:0,ps:0.3,pv:0.45},
     ogreGlabrezu:{sh:15,ss:0.95,sv:0.75,ph:0,ps:0.3,pv:0.5},
     ogreEfreeti:{sh:22,ss:1.2,sv:1.5,ph:48,ps:2,pv:2.3},
+    ogreOni:{sh:218,ss:1.0,sv:1.0,ph:0,ps:0.5,pv:0.9},
     ogreNalfeshnee:{sh:300,ss:0.35,sv:0.9,ph:330,ps:0.5,pv:0.6},
   };
   for(const [k,v] of Object.entries(OGRE))rules[k]=ogreRule(v);
@@ -43,20 +44,23 @@ export function kitVariants({rules,mats,rc,variants}){
     skelBone:skelRule({bh:40,bs:0.7,bv:0.9}),
   });
 
+  // rogue palette (teal/blue clothes, hue 130-190) to violet: the incubus
+  rules.rogueViolet=(r,g,b)=>{const [h,s,v]=rgb2hsv(r,g,b);return(h>130&&h<190&&s>0.3)?hsv2rgb(285,s,v*0.8):null;};
   // ---- parts ----
   const wingsOgre=(s,at=[0,1.12,-0.2])=>({src:'dragonWings',part:'Dragon_Wings',anchor:'anchor',bone:'Torso',at,s,name:'F_Wings'});
   const hornsOgre=(s,off=[0,0.27,0.08])=>({src:'dragonHorns',part:'Dragon_Horns',anchor:'anchor',bone:'Head',at:{bone:'Head',offset:off},s,name:'F_Horns'});
   const wingsKK=(s,at=[0,1.3,-0.25])=>({src:'dragonWings',part:'Dragon_Wings',anchor:'anchor',bone:'chest',at,s,name:'F_Wings'});
   const hornsKK=(s,off=[0,0.76,0.04])=>({src:'dragonHorns',part:'Dragon_Horns',anchor:'anchor',bone:'head',at:{bone:'head',offset:off},s,name:'F_Horns'});
-  const weaponOgre=(src,part,s)=>({src:src,part,anchor:'handslot.r',bone:'LowerArm.R',at:{bone:'Middle1.R'},s,aim:{fromForearm:{hand:'Middle1.R',elbow:'LowerArm.R',k:0.7}}});
+  const weaponOgre=(src,part,s,anchor='handslot.r')=>({src:src,part,anchor,bone:'LowerArm.R',at:{bone:'Middle1.R'},s,aim:{fromForearm:{hand:'Middle1.R',elbow:'LowerArm.R',k:0.7}}});
   const og=(name,rule,attach=[],extra={})=>({name,base:'ogre_smooth',recolor:rc(rule),textureMax:256,attach,...extra});
 
   variants.push(
     // winged / horned fiends
     og('fiend_pit','ogreRed',[wingsOgre(0.5),hornsOgre(0.3)],{materialsAfter:mats({Wing_Membrane:0x7a1010,Wing_Bone:0x2a0808,Horn:0x1c1410})}),
-    og('fiend_glabrezu','ogreGlabrezu',[hornsOgre(0.36)],{materialsAfter:mats({Horn:0x2a1c14})}),
+    og('fiend_glabrezu','ogreGlabrezu',[wingsOgre(0.42),hornsOgre(0.7,[0,0.4,0.0])],{materialsAfter:mats({Wing_Membrane:0x4a2a44,Wing_Bone:0x1a1018,Horn:0xd8cdb8})}),
+    og('fiend_oni','ogreOni',[hornsOgre(0.65,[0,0.4,0.0]),weaponOgre('wHammerC','hammer_C',1.1,'origin')],{materialsAfter:mats({Horn:0xeee8d0})}),
     og('fiend_nalfeshnee','ogreNalfeshnee',[wingsOgre(0.32),hornsOgre(0.26)],{materialsAfter:mats({Wing_Membrane:0x5a3a5a,Wing_Bone:0x2a1a2a,Horn:0x2a2420})}),
-    og('fiend_efreeti','ogreEfreeti',[hornsOgre(0.3),weaponOgre('knight','1H_Sword',1.0)],{recolorLast:false,materialsAfter:mats({Horn:0x3a2410})}),
+    og('fiend_efreeti','ogreEfreeti',[hornsOgre(0.65,[0,0.4,0.0]),weaponOgre('wSwordC','sword_C',1.3,'origin')],{recolorLast:false,materialsAfter:mats({Horn:0xe8dcc0})}),
     {name:'fiend_erinyes',base:'hero_knight',textureMax:256,recolor:rc('knightDark'),
      attach:[wingsKK(0.85),hornsKK(0.36,[0,1.0,0.04])],materialsAfter:mats({Wing_Membrane:0x5a1020,Wing_Bone:0x200810,Horn:0x201818})},
     {name:'fiend_bone',base:'skeleton_warrior',textureMax:256,remove:['Skeleton_Warrior_Helmet'],recolor:rc('skelBone'),
@@ -65,7 +69,10 @@ export function kitVariants({rules,mats,rc,variants}){
      attach:[wingsKK(0.85),hornsKK(0.38)],materialsAfter:mats({Wing_Membrane:0x9cd8f0,Wing_Bone:0x3a6e9a,Horn:0x2a5a8a})},
     {name:'fiend_chain',base:'skeleton_warrior',textureMax:256,remove:['Skeleton_Warrior_Helmet'],recolor:rc('skelChain'),
      attach:[hornsKK(0.4)],materialsAfter:mats({Horn:0x181414})},
-    // giants and golems on the ogre body
+    // incubus: the rogue in violet with bat wings and small horns; marilith: the dark knight's torso on a serpent tail instead of legs
+    {name:'fiend_incubus',base:'hero_rogue',textureMax:256,recolor:rc('rogueViolet'),
+     attach:[wingsKK(0.7,[0,1.3,-0.2]),hornsKK(0.26,[0,0.98,0.04])],materialsAfter:mats({Wing_Membrane:0x5a2a78,Wing_Bone:0x1c0c28,Horn:0x2a1a30})},
+  // giants and golems on the ogre body
     og('giant_hill','ogreHill',[{src:'barbarian',part:'Barbarian_Hat',anchor:'head',bone:'Head',at:{bone:'Head',offset:[0,0.16,0.0]},s:0.5},weaponOgre('barbarian','1H_Axe',1.2)]),
     og('giant_stone','ogreStone',[weaponOgre('knight','2H_Sword',0.9)]),
     og('giant_frost','ogreFrost',[{src:'skelWarrior',part:'Skeleton_Warrior_Helmet',anchor:'head',bone:'Head',at:{bone:'Head',offset:[0,0.14,0.04]},s:0.5},weaponOgre('barbarian','2H_Axe',0.9)]),

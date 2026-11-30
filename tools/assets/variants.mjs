@@ -21,8 +21,11 @@ import {KA,KS,SRC,MODELS,rgb2hsv,hsv2rgb} from './kb.mjs';
 export const sources={
   knight:KA+'Knight.glb', barbarian:KA+'Barbarian.glb', rogue:KA+'Rogue.glb', mage:KA+'Mage.glb',
   skelWarrior:KS+'Skeleton_Warrior.glb',
+  // KayKit Fantasy Weapons Bits (CC0, assets-src/kki_fantasy-weapons-bits): static props, used with anchor 'origin'
+  wSwordC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/sword_C.gltf',
+  wHammerC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/hammer_C.gltf',
   // static parts cut out of shipped models by build-parts.mjs (anchor node 'anchor'): dragon wings/horns/tail, a spare ogre head
-  dragonWings:SRC+'parts/dragon_wings.glb', dragonHorns:SRC+'parts/dragon_horns.glb', dragonTail:SRC+'parts/dragon_tail.glb', ogreHead:SRC+'parts/ogre_head.glb',
+  snakeBody:SRC+'parts/snake_body.glb', dragonWings:SRC+'parts/dragon_wings.glb', dragonHorns:SRC+'parts/dragon_horns.glb', dragonTail:SRC+'parts/dragon_tail.glb', ogreHead:SRC+'parts/ogre_head.glb',
   skelWarriorBuilt:MODELS+'skeleton_warrior.glb',   // output of build-models.mjs: has the pack's curved Skeleton_Blade already on a hand slot skelMinion:KS+'Skeleton_Minion.glb',
 };
 
@@ -129,7 +132,6 @@ variants.push(
   {name:'gargoyle_stone',base:'bluedemon',materials:mats({BlueDemon_Main:0x8a8f98,BlueDemon_Secondary:0x5a5e66})},
   {name:'birb_gold',base:'birb',materials:mats({Birb_Main:0xc9902c,Birb_Secondary:0xf2e2b0,Birb_Beak:0xe0b030})},
   {name:'birb_grey',base:'birb',materials:mats({Birb_Main:0x6a6670,Birb_Secondary:0xb0a8b0,Birb_Beak:0x8a7a60})},
-  {name:'birb_crimson',base:'birb',materials:mats({Birb_Main:0x8a2420,Birb_Secondary:0x3a1a1a,Birb_Beak:0xd8c070})},
 );
 
 // giants, golems, winged fiends and dragon colours: see variants-kit.mjs

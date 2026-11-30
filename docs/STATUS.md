@@ -956,19 +956,17 @@ all models; textures at most 128 px, every file 40-100 KB.
 - Bears: `bear_brown` (brown_bear), `bear_polar` (polar_bear), `bear_owl` (owlbear); croc: `croc_green` (crocodile, giant_crocodile), `croc_grey`
   (bulette), `croc_basilisk` (basilisk). CC-BY Google models: morph targets, no skeleton, one run cycle shipped as `walk` only (no idle clip: the pose
   rests; attack is the procedural lunge, death the topple). Credit rows in `CREDITS.md`.
-- Demons: `fiend_glabrezu2`, `fiend_efreeti2`, `fiend_oni` (ground demon, palette recolours), `fiend_vrock` (winged, flying rig). The old kit-bashed
-  `fiend_glabrezu` / `fiend_efreeti` files are no longer used by monsters.
+- Demons: `fiend_vrock` (winged, flying rig). The voxel-style pp_demonB recolours (`fiend_glabrezu2`, `fiend_efreeti2`) were removed (see the third pass below).
 - `wolf_dire` (dire_wolf, death_dog, werewolf with tints), `wolf_worg`, `wolf_winter`, `wolf_hell`; `snake_teal/gold/blue/ice/violet` (spirit naga,
   guardian naga, behir, remorhaz, purple worm); `roper_stone` (roper: a single tentacle); `squid_dark` (darkmantle), `squid_aboleth` (aboleth);
-  `ape_dark` (giant_ape); `wyrmling_red/black/white`; `horseB` (hippogriff stand-in: a horse without wings).
+  `wyrmling_red/black/white`; `horseB` (hippogriff stand-in: a horse without wings).
 - Second/third batch: `eagle_brown` (giant_eagle, roc; Google morph, CC-BY), `lion_tawny` (saber_toothed_tiger) and `tiger_orange` (tiger) (Google morph,
-  CC-BY; they stand in the run pose), `hydra_green` (hydra, Quaternius apatosaurus), `beast_mammoth` and `beast_gorgon` (triceratops stand-ins).
+  CC-BY; since the third pass they rest on a standing keyframe), `hydra_green` (hydra, Quaternius apatosaurus, long-necked sauropod at scale 2.2), `beast_mammoth` (triceratops).
   Tried and dropped: the Google vulture (a tiny dark blob; birb_grey stays) and Quaternius cactoro (comes with a sombrero; mushking stays for the shambling mound).
   Not looked at (no monster fits or no time): wasp, armabee, skeletons, king, slimes, zombiehalf, raptor, stegosaurus, goleling, glub, tribal, orcEnemy, ninja.
-- Checked and not shipped: pp_giant (voxel giant, no better than the six kit-bashed giants), the shark and anglerfish (no monster is aquatic-bodied),
+- Checked and not shipped: pp_giant (voxel giant), the shark and anglerfish (no monster is aquatic-bodied),
   deer, stag, horseA and white horse (no monster; 1 MB each), yetiA (same family as the shipped yeti).
-- Still on ill-fitting bodies: marilith, incubus (rogue), centaur trooper (knight), werebears and weretiger (barbarian),
-  hezrou (frog), otyugh (frog), chimera (dragon), manticore, lamia (wolf).
+- Still on ill-fitting bodies: marilith (rogue; a serpent tail kit-bash was tried and looked like a cape), centaur trooper (knight), werebears, weretiger and wereboar (barbarian/rogue), hezrou and otyugh (frog: the toad body suits them better than anything incoming).
 
 
 ## KayKit prop models (30 November 2026)
@@ -984,3 +982,14 @@ Procedural props are replaced by KayKit Dungeon Remastered and Halloween Bits mo
 - **Size**: `kk_dungeon.glb` 247 KB, `kk_halloween.glb` 113 KB, `kn_survival.glb` 20 KB, `kn_graveyard.glb` 23 KB, manifest 1 KB (about 405 KB total, one 256 px atlas each; nothing added to the initial download, loaded lazily at medium/high).
 - **Cost per floor** (props only, preview seed 7 depth 4, procedural to model at high): meshes (draw calls, shadows draw them again) crypt 15 to 14, hold 27 to 34, library 16 to 15, sewers 18 to 19, foundry 17 to 16; triangles crypt 30k to 67k, hold 34k to 66k, library 75k to 83k, sewers 33k to 71k, foundry 38k to 41k. Low is the procedural column (no change from before).
 - Preview: `propmodels=0` (A/B), `gallery=1&only=models` (the swapped types, each four times), `window.__renderer.propStats()`. Tests: `src/render/propModels.test.ts`.
+
+## Creature third pass (30 November 2026)
+
+- **Rule: no voxel-style models.** `tools/assets/variants-pp.mjs` lost the pp_demonB recolours and the yetiB ape; `monsterModels.test.ts` fails if `fiend_glabrezu2`, `fiend_efreeti2`, `ape_dark`, `pp_giant` or demonB/yetiB bodies come back.
+- **Demons back on the kit-bash:** `efreeti` (`fiend_efreeti`, scimitar), `glabrezu` (`fiend_glabrezu`, small wings) and `oni` (new `fiend_oni`: blue Big arm body, spiked club); all three have large ivory horns (0.65 to 0.7 of the dragon horns, set on the crown of the head).
+- **Cats:** the Google lion mesh (`lion_tawny` saber-toothed tiger x1.4, `tiger_orange` x1.25) has an `idle` clip holding keyframe 11 of its run cycle (legs under the body) instead of resting mid-leap; `beast_manticore` (rust, bat wings), `beast_chimera` (gold, red wings and horns), `beast_lamia` (violet) are recolours of the same mesh. Bears and crocodiles keep their first pose (an ordinary walking or sprawling stance).
+- **Other swaps:** `giant_ape` -> `ape_giant` (Quaternius monkroose in brown), `assassin` -> `assassin_ninja`, `stirge` -> `wasp_stirge`, `salamander` -> `raptor_salamander` (replaces the T. rex `dino`, now deleted), `gorgon` -> `beast_gorgon` (the bull in steel; the mammoth keeps the triceratops, the gorgon no longer shares it), `incubus` -> `fiend_incubus`. Unused files `yeti`, `birb_crimson`, `dino` removed.
+- **Skipped:** marilith (a snake-tail kit-bash read as a cape), centaur (needs a rig merge), werebear/weretiger/wereboar (no beast-headed humanoid), hezrou and otyugh (frog bodies are the best fit), mammoth (stays on the triceratops).
+- **KayKit animation library** (`tools/assets/add-clips.mjs`): same bone names as our heroes, straight clip copy. `hero_barbarian` attacks with `2H_Melee_Attack_Chop` (two-handed builds, see `heroBody`), `hero_rogue` shoots with `Ranged_Bow_Release` (archers); dual-wield slice stays the rogue's melee. Each adds about 28 KB. No game code changed (the manifest names the clip per slot). Not done: a bow-less archer pose reads as drawing an invisible bow; casting and block clips need a per-class body, which the game does not have.
+- **OpenGameArt batch:** headless Blender via `pip install bpy` works (see `tools/assets/README.md`), but only the minotaur, chained demon and vampire bat have animations and they are thin realistic bodies; nothing shipped.
+- Sheets: scratchpad `c2_1` (fiends), `c2_2` (cats, gorgon, mammoth, hydra), `c2_3` (ape, assassin, stirge, salamander), `c2_h2`/`c2_h3` (hero attack and shoot frames).

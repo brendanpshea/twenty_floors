@@ -26,7 +26,7 @@ export function decompose(m){const t=vec3.create(),r=quat.create(),s=vec3.create
 export function mount(doc,srcDoc,partName,srcAnchorName,boneName,{P,s=1,rot=[0,0,0],aim=null,twist=0,name,keepAnims=false}){
   if(P&&!Array.isArray(P)){const b=worldPos(doc,P.bone);P=[b[0]+(P.offset?.[0]||0),b[1]+(P.offset?.[1]||0),b[2]+(P.offset?.[2]||0)];}
   const part=find(srcDoc,partName),W=M(part);
-  const A=vec3.create();mat4.getTranslation(A,M(find(srcDoc,srcAnchorName)));
+  const A=vec3.create();if(srcAnchorName!=='origin')mat4.getTranslation(A,M(find(srcDoc,srcAnchorName)));
   const mp=mergeDocuments(doc,srcDoc);
   const np=mp.get(part);
   // remove merged scenes / animations (only keep the part)

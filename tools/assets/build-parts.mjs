@@ -84,3 +84,5 @@ await cutPart({srcFile:D,meshNode:'Dragon',jointRe:/^Body[2-4]$/,anchorJoints:['
 // a spare ogre head (second head of the ettin)
 await cutPart({srcFile:MODELS+'ogre_smooth.glb',meshNode:'Zombie_Arm',jointRe:/^(Head|Eyelid\.[LR])$/,anchorJoints:['Neck'],
   prims:{Atlas:'Atlas'},out:'ogre_head',partName:'Ogre_Head'});
+// the serpent body without its head (Quaternius snake): a trailing tail for kit-bashed serpent-bodied creatures (marilith)
+await cutPart({srcFile:MODELS+'snake.glb',meshNode:'Snake',jointRe:/^(Root|Body|Chest|Tail\d?)$/,anchorJoints:['Chest'],prims:{DarkGreen:'Snake_Main',LightGreen:'Snake_Belly'},out:'snake_body',partName:'Snake_Body'});

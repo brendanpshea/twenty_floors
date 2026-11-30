@@ -495,7 +495,7 @@ export const TOUGH_WARRENS: MonsterDef[] = [
         effects: ['magic'],
       },
     ],
-    visual: { model: 'fiend_oni', scale: 1.3 },
+    visual: { model: 'fiend_oni', scale: 1.15 },
     themes: ['warrens', 'hold'],
     role: 'boss',
     description: 'A blue-skinned ogre-mage who feeds on fear.',
