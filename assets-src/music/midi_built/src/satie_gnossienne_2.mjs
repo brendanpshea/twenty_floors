@@ -1,67 +1,92 @@
 // Erik Satie, Gnossienne No. 2 (1890), "Avec etonnement" / "Ne sortez pas" / "Dans une grande bonte".
-// Transcribed from the printed score: assets-src/music_scores/commons_Gnossiennes_1-6.pdf, PDF page 4 onward
-// (Les Editions Outremontaises, 2006). No key signature (C major / A minor as printed), 4/4 (C) throughout.
-// Pitch convention: a bare letter is a natural; every accidental is written explicitly, and accidentals carry
-// to the end of the bar as printed.
-// Triplet brackets: a bracket of three eighths sounds 1 beat (1/3 each). A bracket of quarter/dotted values is
-// written as the sounding values of the printed notes at 2/3 of their nominal value, the last note absorbing the
-// rest so the bracket fills 2 beats.
-// Bars 3, 7 and 10 print 3 1/2 beats in the treble (dotted quarter group of 2 beats, then 8th rest and quarter rest);
-// the bass is 4 beats there, so the treble is kept as printed and re-synchronised to the bass bar start (UNSURE).
-// Dynamics: p at bar 1 (no other dynamic printed in bars 1-12; hairpins not modelled).
+// Transcribed from the printed score: assets-src/music_scores/commons_Gnossiennes_1-6.pdf, PDF pages 4-5
+// (Les Editions Outremontaises, 2006). No key signature, 4/4 (C) throughout, 32 bars, final bar with fermata.
+// Pitch convention: every accidental is written explicitly; accidentals carry to the end of the bar as printed
+// (so a Bb or Ab printed once in a bar stays flat for the later B/A of that bar).
+// Triplet brackets: a bracket over 8th+quarter sounds 1 beat (1/3 + 2/3); the tied note that follows is merged
+// into one long note. Bars 3,7,10,17,21,24,31: 8th+quarter (1 beat) tied to a dotted quarter (1.5), 8th rest, quarter rest.
+// Bars 12,20,26: 8th, quarter tied to half tied to quarter, 8th = 1/3 + 10/3 + 1/3.
+// Bars 13-14: A4 whole tied to half tied to quarter (7 beats), then quarter rest.
+// Dynamics: p at bar 1, pp at bar 32 (hairpins not modelled). No repeats printed.
 import { Score } from '../../../../tools/music/midi.mjs';
 
-// Each entry: treble string, bass string, bass pedal (whole bar, sustained).
+const T1 = 'd5:1/3 e5:5/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3';
+const T2 = 'bb4:1/3 c5:5/3 a4:1/3 bb4:1/3 a4:1/3 bb4:1/3 a4:1/3 bb4:1/3';
+const L1 = 'r:1 bb3+d4+g4:1 a3+c4+f4:2';
+const L3 = 'r:1 g3+b3+e4:2 g3+b3+e4:1';
+const L4 = 'r:1 f3+a3+c4:1 g3+b3+e4:2';
+const L7 = 'r:1 f3+ab3+d4:2 f3+ab3+d4:1';
+const L13 = 'r:1 a3+c#4+e4:2 a3+c#4+e4:1';
+const L16 = 'r:1 a#3+c#4+f#4:2 a#3+c#4+f#4:1';
+const L17 = 'r:1 a3+c4+f4:2 a3+c4+f4:1';
+const L21 = 'r:1 a3+d4+f4:2 a3+d4+f4:1';
+const L22 = 'r:1 g3+c4+eb4:1 a3+d4+f4:2';
+const T3 = 'g4:1/3 b4:13/6 r:0.5 r:1';
+const T7 = 'ab4:1/3 f4:13/6 r:0.5 r:1';
+const T9 = 'r:1/3 f4:1/3 g4:1/3 ab4:1/3 bb4:1/3 ab4:1/3 g4:1/3 f4:1/3 g4:1/3 ab4:1/3 bb4:1/3 ab4:1/3';
+const T10 = 'b4:1/3 b4:13/6 r:0.5 r:1';
+const T11 = 'r:1/3 f4:1/3 g4:1/3 ab4:1/3 bb4:1/3 c5:1/3 d5:1/3 c5:1/3 bb4:1/3 ab4:1/3 bb4:1/3 ab4:1/3';
+const T12 = 'b4:1/3 b4:10/3 b4:1/3';
+const T15 = 'r:1/3 e5:1/3 d#5:1/3 c#5:1/3 d#5:1/3 e5:1/3 f#5:1/3 g#5:1/3 f#5:1/3 e5:1/3 d#5:1/3 c#5:1/3';
+const T16 = 'a#4:1/3 c#5:1/3 a#4:3 b4:1/3';
+const T17 = 'c5:1/3 c5:13/6 r:0.5 r:1';
+const T20 = 'c5:1/3 c5:10/3 c5:1/3';
+const T21 = 'a4:1/3 a4:13/6 r:0.5 r:1';
+
+// rh, lh (bass chords, laid from bar start), ped (bass whole note), len (beats the treble line occupies).
 const BARS = {
-  // 1: treble D5 8th, E5 quarter tied to E5 quarter (bracket of 3 = 2 beats); then triplet 8ths C5 D5 C5, D5 C5 D5.
-  1:  { rh: 'd5:1/3 e5:5/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3', lh: 'r:1 bb3+d4+g4:1 b3+d4+f4:2', ped: 'g2' },
-  // 2: treble Bb4 8th, C5 quarter tied to C5 quarter; triplets A4 B4 A4, B4 A4 B4. Bass as bar 1.
-  2:  { rh: 'bb4:1/3 c5:5/3 a4:1/3 b4:1/3 a4:1/3 b4:1/3 a4:1/3 b4:1/3', lh: 'r:1 bb3+d4+g4:1 b3+d4+f4:2', ped: 'g2' },
-  // 3: treble G4 8th, B-natural quarter tied to B-natural dotted quarter (bracket = 2 beats); then 8th rest + quarter rest.
-  //    Treble sums to 3.5 beats as printed (UNSURE). Bass: rest, chord (half), chord (quarter) (chord 3 UNSURE).
-  3:  { rh: 'g4:1/3 b4:5/3 r:0.5 r:1', lh: 'r:1 g3+c4+e4:2 g3+c4+e4:1', ped: 'g2', short: 3.5 },
-  // 4: treble whole rest. Bass: rest, F3 A3 C4 (quarter), A3 C4 E4 (half). Pedal E2.
-  4:  { rh: 'r:4', lh: 'r:1 f3+a3+c4:1 a3+c4+e4:2', ped: 'e2' },
-  // 5: treble as bar 1. Bass as bar 1.
-  5:  { rh: 'd5:1/3 e5:5/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3 c5:1/3 d5:1/3', lh: 'r:1 bb3+d4+g4:1 b3+d4+f4:2', ped: 'g2' },
-  // 6: treble as bar 2. Bass: rest, Bb3 D4 G4 (quarter), A3 C4 E4 (half).
-  6:  { rh: 'bb4:1/3 c5:5/3 a4:1/3 b4:1/3 a4:1/3 b4:1/3 a4:1/3 b4:1/3', lh: 'r:1 bb3+d4+g4:1 a3+c4+e4:2', ped: 'g2' },
-  // 7: treble Ab4 8th, F4 quarter tied to F4 dotted quarter (bracket = 2 beats); 8th rest + quarter rest (3.5 beats as printed, UNSURE).
-  //    Bass: rest, G3 Bb3 D4 (half), G3 B3 D4 (quarter). Pedal E2 (UNSURE).
-  7:  { rh: 'ab4:1/3 f4:5/3 r:0.5 r:1', lh: 'r:1 g3+bb3+d4:2 g3+b3+d4:1', ped: 'e2', short: 3.5 },
-  // 8: treble whole rest. Bass: rest, F3 A3 C4 (quarter), Gb3 C4 E4 (half, flat on G3 UNSURE). Pedal D2 (UNSURE).
-  8:  { rh: 'r:4', lh: 'r:1 f3+a3+c4:1 gb3+c4+e4:2', ped: 'd2' },
-  // 9: treble rest 8th + F4 G4 (triplet, bracket = 1 beat); Ab4 Bb4 Ab4 (Ab carries to end of bar); G4 F4 G4; A4 B4 A4.
-  //    Bass: rest, Gb3 C4 E4 (half), G3 B3 E4 (quarter, UNSURE). Pedal D2.
-  9:  { rh: 'r:1/3 f4:1/3 g4:1/3 ab4:1/3 bb4:1/3 ab4:1/3 g4:1/3 f4:1/3 g4:1/3 a4:1/3 b4:1/3 a4:1/3', lh: 'r:1 gb3+c4+e4:2 g3+b3+e4:1', ped: 'd2' },
-  // 10: treble B-natural 8th, B-natural quarter tied to B-natural dotted quarter; 8th rest + quarter rest (3.5 as printed, UNSURE).
-  //     Bass: rest, A3 C4 E4 (half, UNSURE), G3 C4 E4 (quarter, UNSURE). Pedal E2.
-  10: { rh: 'b4:1/3 b4:5/3 r:0.5 r:1', lh: 'r:1 a3+c4+e4:2 g3+c4+e4:1', ped: 'e2', short: 3.5 },
-  // 11: treble rest 8th + F4 G4 (bracket = 1 beat); Ab4 Bb4 C5; D5 C5 B4; A4 B4 A4.
-  //     Bass: rest, G3 Bb3 D4 (half), G3 B3 D4 (quarter). Pedal D2 (UNSURE).
-  11: { rh: 'r:1/3 f4:1/3 g4:1/3 ab4:1/3 bb4:1/3 c5:1/3 d5:1/3 c5:1/3 b4:1/3 a4:1/3 b4:1/3 a4:1/3', lh: 'r:1 g3+bb3+d4:2 g3+b3+d4:1', ped: 'd2' },
-  // 12: treble all B-natural: 8th, quarter tied through half to quarter, 8th (fitted to 4 beats; UNSURE rhythm).
-  //     Bass: rest, A3 C4 E4 (half, natural on C4 UNSURE), G3 C4 E4 (quarter, UNSURE). Pedal E2.
-  12: { rh: 'b4:0.4 b4:3.2 b4:0.4', lh: 'r:1 a3+c4+e4:2 g3+c4+e4:1', ped: 'e2' },
+  1:  { rh: T1,  lh: L1,  ped: 'g2' },   // ok
+  2:  { rh: T2,  lh: L1,  ped: 'g2' },   // ok
+  3:  { rh: T3,  lh: L3,  ped: 'e2' },   // ok
+  4:  { rh: 'r:4', lh: L4, ped: 'e2' },   // ok
+  5:  { rh: T1,  lh: L1,  ped: 'g2' },   // ok
+  6:  { rh: T2,  lh: L1,  ped: 'g2' },   // ok
+  7:  { rh: T7,  lh: L7,  ped: 'd2' },   // ok
+  8:  { rh: 'r:4', lh: 'r:1 e3+g3+b3:1 f3+ab3+d4:2', ped: 'd2' }, // ok
+  9:  { rh: T9,  lh: L7,  ped: 'd2' },   // ok
+  10: { rh: T10, lh: L3,  ped: 'e2' },   // ok
+  11: { rh: T11, lh: L7,  ped: 'd2' },   // ok
+  12: { rh: T12, lh: L3,  ped: 'e2' },   // ok
+  13: { rh: 'a4:7', lh: L13, ped: 'a2', len: 7 }, // ok (A4 tied through bar 14)
+  14: { rh: 'r:3 r:1', lh: 'r:1 g3+b3+d4:1 a3+c#4+e4:2', ped: 'a2' }, // ok
+  15: { rh: T15, lh: L13, ped: 'a2' },   // ok
+  16: { rh: T16, lh: L16, ped: 'f#2' },  // ok
+  17: { rh: T17, lh: L17, ped: 'f2' },   // ok
+  18: { rh: T15, lh: L13, ped: 'a2' },   // ok
+  19: { rh: T16, lh: L16, ped: 'f#2' },  // ok
+  20: { rh: T20, lh: L17, ped: 'f2' },   // ok
+  21: { rh: T21, lh: L21, ped: 'd2' },   // ok
+  22: { rh: 'r:4', lh: L22, ped: 'd2' }, // ok
+  23: { rh: T9,  lh: L7,  ped: 'd2' },   // ok
+  24: { rh: T10, lh: L3,  ped: 'e2' },   // ok
+  25: { rh: T11, lh: L7,  ped: 'd2' },   // ok
+  26: { rh: T12, lh: L3,  ped: 'e2' },   // ok
+  27: { rh: 'a4:4', lh: L13, ped: 'a2' }, // ok
+  28: { rh: 'e5:3 r:1', lh: 'r:1 g3+c4+e4:2 g3+c4+e4:1', ped: 'c3' }, // ok
+  29: { rh: T1,  lh: L1,  ped: 'g2' },   // ok
+  30: { rh: T2,  lh: L1,  ped: 'g2' },   // ok
+  31: { rh: T3,  lh: L3,  ped: 'e2' },   // ok
+  32: { rh: 'r:4', lh: L4, ped: 'e2' },  // ok (pp, fermata)
 };
 
-// Playing order with repeats written out (no repeat signs seen in bars 1-12).
-const ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+const ORDER = Array.from({ length: 32 }, (_, i) => i + 1);
+const DYN = { 1: 48, 32: 35 };
 
-const VEL = 48;
 const s = new Score({ title: 'Gnossienne No. 2', composer: 'Erik Satie', bpm: 66, timeSig: [4, 4] });
 const rh = s.track('Right hand');
 const lh = s.track('Left hand');
 
+let vel = 48;
 let t0 = 0;
 for (const n of ORDER) {
   const b = BARS[n];
-  rh.at(t0).notes(b.rh, VEL);
+  if (DYN[n]) vel = DYN[n];
+  rh.at(t0).notes(b.rh, vel);
   const got = rh.cursor - t0;
-  const want = b.short ?? 4;
+  const want = b.len ?? 4;
   if (Math.abs(got - want) > 1e-6) throw new Error(`bar ${n}: treble sums to ${got}, expected ${want}`);
-  lh.at(t0).notes(`${b.lh} |`, VEL - 6);
-  lh.put(t0, b.ped, 3.8, VEL - 14);
+  lh.at(t0).notes(`${b.lh} |`, vel - 6);
+  lh.put(t0, b.ped, 3.8, vel - 14);
   t0 += 4;
 }
 

@@ -17,3 +17,9 @@ march bars 1-12 | march bars 13-30 (the dense f/ff section, 3 systems at top of 
 ## NOT done
 - March bars 13-30 (first statement, and the same material in the return, including the fermata ending). The texture is three-voice RH chords over arpeggios with grace notes, trills and clef changes; at the zoom needed each bar takes several views and I could not get reliable pitches in the effort available. Rather than invent them, these bars are omitted, so the MIDI jumps from march bar 12 to the trio, and ends after the return's bar 12.
 - Not transcribed: the final bars of the return (last chord with fermata).
+
+## Session 2 (OMR correction attempt, bars 13-30)
+- OMR draft built: assets-src/music/midi_built/omr/chopin_funeral_march_op35_omr.mjs (from p11.mvt2.mxl, p12.mxl, p13.mxl). Quality is poor: 82 bars, most bars have voices that do not add up, bar numbering starts at the wrong place (draft bar 1 is the movement start, draft bars 13-30 do not line up with the march's bars 13-30 by content), and many chords are mis-spelt. It was not used as a source for the notes.
+- Score: march bars 13-30 are the first system at the top of PDF page 12 (printed p.13, the f/ff section with grace notes and trills), continuing onto the following systems. The page number "13" printed at top right is NOT a bar number.
+- Not inserted: no bars 13-30 were added to src/chopin_funeral_march_op35.mjs. The dense three-layer chords, grace notes and trills of this section could not be read to a verified standard at the zoom available, so nothing was written with a "// ok" mark. The src file is unchanged from session 1.
+- Remaining work: transcribe march bars 13-30 bar by bar from high-zoom slices of PDF page 12 (system 1 first; the slice renders were at 600 dpi, 4 horizontal slices per system), then insert before the trio (beat 48) and in the return (after the return's bar 12, beat 288), ending with the fermata chord.
