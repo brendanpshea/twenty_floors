@@ -8,12 +8,13 @@ consulted. Each piece's source script is in src/; the agents' working notes (wit
 per-bar doubts) are in notes/. Rebuild a piece with `node src/<name>.mjs` from the
 repository root of this branch.
 
-Only the first row is a finished piece. The rest are PARTIAL and only useful as a
+Rows marked COMPLETE are finished pieces. The rest are PARTIAL and only useful as a
 starting point for a later pass.
 
 | file | piece | score used | done | confidence |
 |---|---|---|---|---|
 | satie_gnossienne_1 | Satie, Gnossienne No. 1 | Wikimedia Commons "Gnossiennes 1-6.pdf" (CC BY 3.0, Pierre Gouin / Les Editions Outremontaises: credit them) | COMPLETE, 48 bars, repeats written out | high; the coordinator checked bars 1-9 against the page and fixed one key-signature slip (bass B-flat). Open question: the print has a repeat start at bar 28 with no end sign; played once |
+| satie_gnossienne_3 | Satie, Gnossienne No. 3 | same Commons PDF as No. 1 (CC BY 3.0, Pierre Gouin) | COMPLETE, 54 bars (Audiveris OMR draft corrected by a Sonnet agent) | high; coordinator spot-checked bars 6-11 against the page |
 | chopin_funeral_march_op35 | Chopin, Sonata No. 2 Op. 35, III. Marche funebre | Breitkopf & Hartel scan, Internet Archive imslp-sonata-no2-op35-chopin-frdric (public domain) | march bars 1-12, the whole D-flat trio (24 bars, repeats played), return bars 1-12; MISSING march bars 13-30 in both places, so it jumps from bar 12 to the trio | bars 1-10 high, 11-12 low, trio mostly high/medium (bar 7 weakest) |
 | satie_gnossienne_2 | Satie, Gnossienne No. 2 | same Commons PDF as No. 1 | bars 1-12 of about 25 | treble medium, bass chords low |
 | liszt_mephisto_waltz_1 | Liszt, Mephisto Waltz No. 1 S.514 | Sibley Library scan (d'Albert ed.), Internet Archive imslp-waltz-no1-s514-liszt-franz | bars 1-14 of several hundred | low for chords and grace notes |

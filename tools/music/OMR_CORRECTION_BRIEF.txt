@@ -19,3 +19,11 @@ Your job:
 Rules: transcribe only what is printed. Never invent music from memory. If a bar is genuinely illegible even at 500 dpi, keep the OMR reading, mark it "// UNSURE", and move on. Persist: you have plenty of time and budget; finish the whole piece. Do not open any other MIDI, LilyPond, MusicXML or MuseScore file besides your draft.
 
 Report: write C:\Github\tf_incoming\assets-src\music\midi_built\notes\<file>.md: title, score (PDF + pages), bars in the piece, bars verified ("// ok"), bars UNSURE (list), what you could not finish. Reply with the same plus the midi.mjs summary line.
+
+BUILDING YOUR DRAFT (step 0, before step 1):
+The OMR results for each score are in
+  C:\Users\brend\AppData\Local\Temp\claude\ed28f4e92ceaf85d\eb1b69a6-0427-4931-b1dc-43af9ea3329f\scratchpad\omr\<pdf stem>\out\
+as pNN.mxl (or pNN.mvt1.mxl / pNN.mvt2.mxl when a page holds the end of one piece and the start of the next; mvt1 is the upper part of the page). The page images Audiveris read are ...\omr\<pdf stem>\pNN.png (you can also crop/zoom those).
+First find which pages hold your piece (render a few strips of candidate pages and look for the title). Then build the draft from exactly those page files, in order:
+  "C:\Users\brend\AppData\Local\Temp\claude\ed28f4e92ceaf85d\eb1b69a6-0427-4931-b1dc-43af9ea3329f\scratchpad\venv\Scripts\python.exe" C:\Github\tf_incoming\tools\music\mxl2mjs.py C:\Github\tf_incoming\assets-src\music\midi_built\omr\<file>.mjs "<title>" "<composer>" <bpm> <first.mxl> <second.mxl> ...
+That writes the DRAFT; then continue with step 1. If a page of your piece has no .mxl (OMR failed), transcribe that page's bars by hand from the strips.
