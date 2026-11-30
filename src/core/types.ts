@@ -787,6 +787,10 @@ export type PassiveEffect =
   | { type: 'defender'; amount: number }
   /** On a weapon: once a long rest, a failed save (or a missed attack against a boss or elite) is rerolled (Luck Blade). */
   | { type: 'bladeLuck' }
+  /** Ring of Evasion: a failed Dexterity save succeeds instead, spending a charge and the reaction (automatic). `charges` is the maximum; a long rest gives back 1d3. */
+  | { type: 'evasion'; charges: number }
+  /** Ring of Regeneration (HOUSE RULE translation: 10 minutes = one fight): after each fight won, regain these dice of hit points (needs 1 hit point left). */
+  | { type: 'fightRegen'; dice: Dice }
   /** On a weapon: extra damage when it is thrown and hits; `versusExtra` are further dice against `versus` creatures (Dwarven Thrower: 1d8 force, 2d8 against Giants). */
   | { type: 'thrownDamage'; dice: Dice; damageType: DamageType; versus?: CreatureType[]; versusExtra?: Dice }
   /** On a weapon: once a long rest the first hit (against a boss or elite while one stands) forces a save or deals extra damage and Poisons (Dagger of Venom). */

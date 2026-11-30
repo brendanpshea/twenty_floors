@@ -958,6 +958,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'saveRoll', creatureId: c.id, ability, d20: again.d20, bonus, total: again.d20 + bonus, dc, success: ok });
       return ok;
     }
+    // Ring of Evasion: a failed Dexterity save succeeds instead, for a charge and the reaction.
+    const ev = c.resources['charge:evasion'];
+    if (ability === 'dex' && ev && ev.current > 0 && !noReaction(c) && (applies !== undefined || (opts.heavy ?? 0) >= Math.max(8, c.maxHp * 0.08))) {
+      ev.current -= 1;
+      reactionUsed.add(c.id);
+      feature(c, 'evasion', 'Ring of Evasion', { amount: ev.current });
+      log(`${c.name}'s Ring of Evasion turns the failed save into a success (${ev.current} charge${ev.current === 1 ? '' : 's'} left).`);
+      return true;
+    }
     // Legendary Resistance: the creature chooses to succeed instead. It keeps its uses for saves that matter: any that
     // would put a condition on it, or cost it a tenth of its hit points or more.
     const lr = c.resources['legendaryResistance'];

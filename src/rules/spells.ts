@@ -9,6 +9,7 @@ import type {
   ResourcePool,
   SpellDef,
 } from '../core/types';
+import { ITEM_ONLY_SPELLS } from '../data/itemSpells';
 import { SPELLS } from '../data/spells';
 import { withModifier } from './dice';
 import { abilityMod, proficiencyForLevel } from './util';
@@ -114,7 +115,7 @@ export const OUT_OF_COMBAT_ONLY_SPELLS: ReadonlySet<string> = new Set(['prayer_o
 export const HIDDEN_FROM_CREATION: ReadonlySet<string> = new Set(['mage_armor', 'blade_ward', 'armor_of_agathys']);
 
 export function getSpell(id: string): SpellDef | undefined {
-  return SPELLS.find((s) => s.id === id);
+  return SPELLS.find((s) => s.id === id) ?? ITEM_ONLY_SPELLS.find((s) => s.id === id);
 }
 
 /** Spells a Magic Initiate of this list may pick at this level, implemented and offered only. */

@@ -189,6 +189,8 @@ export const PASSIVE_FLAGS = {
   magicResistance: '_magicResistance',
   /** Holy Avenger: the wielder's aura of advantage on saves against magic (read through auraHolders). */
   holyAura: '_holyAura',
+  /** Ring of Evasion: the charges left (a `charge:` pool, which outlives the fight; a long rest gives 1d3 back). */
+  evasion: 'charge:evasion',
   /** Luck Blade: the one reroll a long rest (a `charge:` pool, which outlives the fight until the next long rest). */
   bladeLuck: 'charge:bladeLuck',
   /** Defender: pool whose current value is the bonus that can move to Armor Class; `defenderGuard` is what is moved now. */

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ITEMS } from './items';
 import { SPELLS } from './spells';
+import { ITEM_ONLY_SPELLS } from './itemSpells';
 import { MONSTERS } from './monsters';
 import { MAGIC_FAMILIES, MAGIC_ITEMS, ORIGINAL_ITEM_IDS, BANE_TYPES, RARITY_PRICE, FAMILY_FACTOR } from './magicItems';
 import type { Ability, Condition, CreatureType, DamageType, ItemRarity, PassiveEffect, WornSlot } from '../core/types';
@@ -64,6 +65,10 @@ const EXPECTED_COUNTS: Record<string, number> = {
   mace_of_disruption: 1,
   ring_of_feather_falling: 1,
   ring_of_water_walking: 1,
+  ring_of_evasion: 1,
+  ring_of_regeneration: 1,
+  ring_of_warmth: 1,
+  ring_of_shooting_stars: 1,
   boots_of_the_winterlands: 1,
   ring_of_free_action: 1,
   cloak_of_arachnida: 1,
@@ -115,7 +120,7 @@ const SRD_NAMES = [
   'Shield of the Cavalier', 'Arrow-Catching Shield', 'Spellguard Shield', 'Animated Shield', 'Shield of Missile Attraction',
   'Brooch of Shielding', 'Periapt of Wound Closure', 'Scarab of Protection',
   'Stone of Good Luck (Luckstone)', 'Dragon Slayer', 'Giant Slayer', 'Vicious Weapon', 'Weapon of Warning', 'Flame Tongue',
-  'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking',
+  'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking', 'Ring of Evasion', 'Ring of Regeneration', 'Ring of Warmth', 'Ring of Shooting Stars',
   'Boots of the Winterlands', 'Ring of Free Action', 'Cloak of Arachnida', 'Wand of Magic Missiles', 'Wand of Fireballs',
   'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost',
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
@@ -126,7 +131,7 @@ const SRD_NAMES = [
 ];
 
 const byId = new Map(MAGIC_ITEMS.map((i) => [i.id, i] as const));
-const spellIds = new Set(SPELLS.map((s) => s.id));
+const spellIds = new Set([...SPELLS, ...ITEM_ONLY_SPELLS].map((s) => s.id));
 const mundane = new Map(ITEMS.map((i) => [i.id, i] as const));
 
 function checkPassive(id: string, p: PassiveEffect): void {
@@ -284,6 +289,12 @@ function checkPassive(id: string, p: PassiveEffect): void {
     case 'runedSpell':
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
       expect(p.lists.length, id).toBeGreaterThan(0);
+      break;
+    case 'evasion':
+      expect(p.charges, id).toBeGreaterThan(0);
+      break;
+    case 'fightRegen':
+      expect(p.dice, id).toMatch(/^\d+d\d+$/);
       break;
     case 'castSpell':
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);

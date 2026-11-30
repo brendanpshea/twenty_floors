@@ -138,6 +138,9 @@ export const SPELL_FX: Readonly<Record<string, SpellFx>> = {
   death_ward_save: { travel: 'none', impact: 'column', element: 'holy', tint: GOLD, big: true },
   /** An attacker who hit Armor of Agathys in melee: a cold burst from the wearer. */
   armor_of_agathys_hit: { travel: 'dart', impact: 'frost', element: 'cold', tint: ICE },
+  // ---- Ring of Shooting Stars
+  shooting_stars: { travel: 'sky', impact: 'burst', element: 'fire', big: true },
+  ball_lightning: { travel: 'lob', impact: 'zap', element: 'lightning', big: true },
 };
 
 /** The ids a runed weapon's spells and a runed armor's buffs play (the data modules list them; a test checks each is in SPELL_FX). */

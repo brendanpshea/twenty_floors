@@ -47,6 +47,9 @@ export const RARITY_PRICE: Readonly<Record<Exclude<ItemRarity, 'common'>, number
 export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   ring_of_water_walking: 0.5, // situational
   ring_of_feather_falling: 0.5, // situational
+  ring_of_warmth: 0.5, // cold resistance alone
+  ring_of_evasion: 0.75, // three charges
+  ring_of_shooting_stars: 0.75, // charged
   circlet_of_blasting: 0.5, // one casting a rest
   scarab_of_protection: 0.5, // only the +1 AC of three properties is kept
   boots_of_the_winterlands: 0.75,
@@ -1538,6 +1541,70 @@ function build(): MagicFamily[] {
         attunement: true,
         passives: [{ type: 'ignoreHazard', hazard: 'fall' }],
         description: 'Falls cause no damage.',
+      }),
+    ]),
+  );
+  // Rings from the SRD that mean something here (Evasion, Regeneration, Warmth, Shooting Stars).
+  // Ring of Mind Shielding (thoughts, lies, alignment: nothing in a dungeon crawl) and Ring of Jumping (no jumping in the engine) are left out.
+  families.push(
+    fam('ring_of_evasion', 'Ring of Evasion', [
+      wondrous({
+        id: 'ring_of_evasion',
+        name: 'Ring of Evasion',
+        family: 'ring_of_evasion',
+        slot: 'ring',
+        rarity: 'rare',
+        attunement: true,
+        passives: [{ type: 'evasion', charges: 3 }],
+        description: 'Three charges. A failed Dexterity save that matters becomes a success (your reaction). 1d3 charges return after a long rest.',
+      }),
+    ]),
+  );
+  // HOUSE RULE translation: the SRD's 1d6 hit points every 10 minutes is 1d6 after each fight won (a fight is ten minutes, DESIGN.md).
+  families.push(
+    fam('ring_of_regeneration', 'Ring of Regeneration', [
+      wondrous({
+        id: 'ring_of_regeneration',
+        name: 'Ring of Regeneration',
+        family: 'ring_of_regeneration',
+        slot: 'ring',
+        rarity: 'veryRare',
+        attunement: true,
+        passives: [{ type: 'fightRegen', dice: '1d6' }],
+        description: 'Regain 1d6 hit points after every fight you win (ten minutes pass in a fight).',
+      }),
+    ]),
+  );
+  families.push(
+    fam('ring_of_warmth', 'Ring of Warmth', [
+      wondrous({
+        id: 'ring_of_warmth',
+        name: 'Ring of Warmth',
+        family: 'ring_of_warmth',
+        slot: 'ring',
+        rarity: 'uncommon',
+        attunement: true,
+        passives: [{ type: 'resistance', damageType: 'cold' }],
+        description: 'Half damage from cold.',
+      }),
+    ]),
+  );
+  // HOUSE RULE: the SRD ring shares six charges between its powers; here each power has its own charges (Faerie Fire 2, Shooting Stars 3, Ball Lightning 1) back after a long rest. Light and Dancing Lights are left out.
+  families.push(
+    fam('ring_of_shooting_stars', 'Ring of Shooting Stars', [
+      wondrous({
+        id: 'ring_of_shooting_stars',
+        name: 'Ring of Shooting Stars',
+        family: 'ring_of_shooting_stars',
+        slot: 'ring',
+        rarity: 'veryRare',
+        attunement: true,
+        passives: [
+          { type: 'castSpell', spellId: 'faerie_fire', charges: 2, saveDc: 15 },
+          { type: 'castSpell', spellId: 'shooting_stars', charges: 3, saveDc: 15 },
+          { type: 'castSpell', spellId: 'ball_lightning', charges: 1, saveDc: 15 },
+        ],
+        description: 'Casts Faerie Fire (2), Shooting Stars (3, 5d4 fire) and Ball Lightning (1, 4d12 lightning), DC 15, back after a long rest.',
       }),
     ]),
   );
