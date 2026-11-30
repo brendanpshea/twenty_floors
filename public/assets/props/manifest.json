@@ -52,7 +52,7 @@
     },
     "kk_halloween": {
       "url": "assets/props/kk_halloween.glb",
-      "bytes": 90452,
+      "bytes": 107900,
       "models": [
         "coffin",
         "coffin_decorated",
@@ -60,7 +60,7 @@
         "grave_A",
         "grave_B",
         "lantern_standing",
-        "tree_dead_large_decorated",
+        "fen_tree",
         "skull_heap",
         "bone_scatter"
       ],
@@ -71,37 +71,37 @@
         "grave_A": 323,
         "grave_B": 190,
         "lantern_standing": 264,
-        "tree_dead_large_decorated": 748,
+        "fen_tree": 2164,
         "skull_heap": 672,
         "bone_scatter": 738
       }
     },
     "kn_survival": {
       "url": "assets/props/kn_survival.glb",
-      "bytes": 39548,
+      "bytes": 37412,
       "models": [
         "bedroll",
         "campfire-pit",
         "workbench-anvil",
-        "camp_tent"
+        "war_tent"
       ],
       "tris": {
         "bedroll": 144,
         "campfire-pit": 305,
         "workbench-anvil": 298,
-        "camp_tent": 1133
+        "war_tent": 1029
       }
     },
     "kn_graveyard": {
       "url": "assets/props/kn_graveyard.glb",
-      "bytes": 62808,
+      "bytes": 60008,
       "models": [
         "urn-round",
         "urn-square",
         "altar-stone",
         "pillar-obelisk",
         "mausoleum",
-        "obelisk_ring"
+        "monolith"
       ],
       "tris": {
         "urn-round": 230,
@@ -109,7 +109,7 @@
         "altar-stone": 166,
         "pillar-obelisk": 76,
         "mausoleum": 1424,
-        "obelisk_ring": 728
+        "monolith": 626
       }
     },
     "kn_castle": {
@@ -140,13 +140,12 @@
     },
     "kk_forest": {
       "url": "assets/props/kk_forest.glb",
-      "bytes": 97840,
+      "bytes": 128504,
       "models": [
         "Tree_1_A_Color1",
         "Tree_2_A_Color1",
         "Tree_3_A_Color1",
         "Tree_4_A_Color1",
-        "Tree_4_C_Color1",
         "Tree_Bare_1_A_Color1",
         "Tree_Bare_2_A_Color1",
         "Bush_2_A_Color1",
@@ -155,6 +154,7 @@
         "Rock_1_K_Color1",
         "Rock_3_R_Color1",
         "Rock_3_A_Color1",
+        "stone_ring",
         "cairn"
       ],
       "tris": {
@@ -162,7 +162,6 @@
         "Tree_2_A_Color1": 336,
         "Tree_3_A_Color1": 978,
         "Tree_4_A_Color1": 404,
-        "Tree_4_C_Color1": 982,
         "Tree_Bare_1_A_Color1": 324,
         "Tree_Bare_2_A_Color1": 404,
         "Bush_2_A_Color1": 44,
@@ -171,6 +170,7 @@
         "Rock_1_K_Color1": 529,
         "Rock_3_R_Color1": 320,
         "Rock_3_A_Color1": 84,
+        "stone_ring": 2645,
         "cairn": 1029
       }
     },
@@ -202,7 +202,7 @@
     },
     "q_fantasy": {
       "url": "assets/props/q_fantasy.glb",
-      "bytes": 494740,
+      "bytes": 525040,
       "models": [
         "Bookcase_2",
         "Cabinet",
@@ -220,8 +220,8 @@
         "Vase_4",
         "Barrel_Holder",
         "Bookcase_2_lo",
-        "reading_nook",
-        "works",
+        "foundry_works",
+        "rotunda",
         "cauldron_fire"
       ],
       "tris": {
@@ -241,21 +241,21 @@
         "Vase_4": 298,
         "Barrel_Holder": 1644,
         "Bookcase_2_lo": 255,
-        "reading_nook": 2684,
-        "works": 5568,
+        "foundry_works": 5032,
+        "rotunda": 4876,
         "cauldron_fire": 6178
       }
     },
     "pp_qd": {
       "url": "assets/props/pp_qd.glb",
-      "bytes": 76424,
+      "bytes": 93288,
       "models": [
         "sword_mount",
-        "horse_monument"
+        "statue_plinth"
       ],
       "tris": {
         "sword_mount": 2314,
-        "horse_monument": 3679
+        "statue_plinth": 5135
       }
     }
   }

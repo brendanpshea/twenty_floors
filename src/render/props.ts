@@ -17,6 +17,8 @@ interface PropGeo {
   glow: BufferGeometry | null;
   /** How the glow part is tinted and animated. */
   glowKind?: 'flame' | 'steady';
+  /** Procedural lit parts drawn on top of a model variant (a landmark's trunk, totems, banners); the stand-in itself is `lit`. */
+  accent?: BufferGeometry | null;
 }
 
 type Builder = (look: ThemeLook) => PropGeo;
@@ -1207,7 +1209,7 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
     let c = 0;
     if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
     else {
-      for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0);
+      for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0) + geoTris(built.accent ?? null);
       c /= variants.length;
     }
     per.set(type, c);
@@ -1337,6 +1339,8 @@ export function buildProps(
     const glowGeo = isModel && !mp?.keepGlow ? null : built.glow;
     const lit = litGeo ? new InstancedMesh(litGeo, isModel ? modelMat(grp.pack!) : litMat, n) : null;
     const glow = glowGeo ? new InstancedMesh(glowGeo, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
+    const accent = isModel && built.accent ? new InstancedMesh(built.accent, litMat, n) : null;
+    if (built.accent) geos.push(built.accent);
     if (built.lit) geos.push(built.lit);
     if (built.glow) geos.push(built.glow);
     const wallMounted = type === 'torch' || type === 'pipe' || type === 'banner' || type === 'vines' || type === 'weapon_rack' || type === 'lectern' || type === 'sword_mount';
@@ -1355,11 +1359,12 @@ export function buildProps(
       else if (type === 'chain') yaw = -edgeOf(p.pos.x, p.pos.y, CellKind.Chasm, q) * (Math.PI / 2);
       if (JITTER_YAW.has(type)) yaw += (h1 - 0.5) * 0.6;
       _o.rotation.set(0, yaw, 0);
-      const s = SCALE_JITTER.has(type) ? 0.88 + h2 * 0.28 : 1;
+      const s = (SCALE_JITTER.has(type) ? 0.88 + h2 * 0.28 : 1) * (p.scale ?? 1);
       _o.scale.set(s, s * (SCALE_JITTER.has(type) ? 0.9 + h1 * 0.25 : 1), s);
       _o.updateMatrix();
       lit?.setMatrixAt(i, _o.matrix);
       glow?.setMatrixAt(i, _o.matrix);
+      accent?.setMatrixAt(i, _o.matrix);
       if (lit) {
         bake.sample(_o.position.x, _o.position.z, _S);
         if (isModel) {
@@ -1368,6 +1373,10 @@ export function buildProps(
           _col.setRGB(_S[0]! * tmpTint[0] * grp.boost, _S[1]! * tmpTint[1] * grp.boost, _S[2]! * tmpTint[2] * grp.boost, 'srgb-linear');
         } else _col.setRGB(_S[0]!, _S[1]!, _S[2]!, 'srgb-linear');
         lit.setColorAt(i, _col);
+        if (accent) {
+          _col.setRGB(_S[0]!, _S[1]!, _S[2]!, 'srgb-linear');
+          accent.setColorAt(i, _col);
+        }
       }
       if (glow) {
         const idx = Math.floor(h1 * 1000);
@@ -1381,14 +1390,14 @@ export function buildProps(
         glow.setColorAt(i, _col);
       }
     });
-    for (const m of [lit, glow]) {
+    for (const m of [lit, glow, accent]) {
       if (!m) continue;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) (m.instanceColor as InstancedBufferAttribute).needsUpdate = true;
       m.frustumCulled = false;
-      m.userData.label = m === lit ? grp.label : `${type}+glow`;
-      m.castShadow = m === lit && type !== 'cobweb';
-      m.receiveShadow = m === lit;
+      m.userData.label = m === lit ? grp.label : m === accent ? `${type}+accent` : `${type}+glow`;
+      m.castShadow = (m === lit || m === accent) && type !== 'cobweb';
+      m.receiveShadow = m === lit || m === accent;
       parent.add(m);
       meshes.push(m);
     }

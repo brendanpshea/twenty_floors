@@ -51,8 +51,10 @@ const PACKS={
     simplifyErr:{ribcage:0.4,skull:0.2,bone_A:0.2,bone_B:0.2,bone_C:0.2},
     dir:SRC+'kk_kaykit_halloween_bits/gltf/',
     texture:SRC+'kk_kaykit_halloween_bits/textures/halloweenbits_texture.png',
-    models:['coffin','coffin_decorated','gravestone','grave_A','grave_B','lantern_standing','tree_dead_large_decorated'],
+    models:['coffin','coffin_decorated','gravestone','grave_A','grave_B','lantern_standing'],
     composites:{
+      // Landmark (game units): a great dead tree with lanterns hanging from it
+      fen_tree:[['tree_dead_large_decorated',1.25,0,0,0,0],['lantern_hanging',1.1,-1.0,3.3,0.5,0],['lantern_hanging',0.9,0.9,4.4,-0.2,1],['lantern_hanging',1.0,-0.4,5.2,0.6,2]],
       skull_heap:[['skull',1,-0.3,0,0.1,0.4],['skull',0.95,0.32,0,-0.12,-0.6],['skull',0.85,0.05,0,-0.42,2.6],['skull',0.9,0.02,0.62,-0.05,0.1],['bone_C',1,0.05,0.12,0.5,0.3],['bone_A',1,-0.5,0.12,-0.45,-0.9]],
       bone_scatter:[['ribcage',1,-0.3,0.4,0.1,0.5],['bone_C',1,0.35,0.14,-0.15,0.5],['bone_A',1,0.2,0.14,0.45,-0.3],['bone_B',1,-0.35,0.1,-0.45,1.2],['skull',0.6,0.5,0.0,0.3,0.8]],
     },
@@ -63,7 +65,8 @@ const PACKS={
     texture:SRC+'kenney_survival-kit/Textures/colormap.png',
     models:['bedroll','campfire-pit','workbench-anvil'],
     composites:{
-      camp_tent:[['tent-canvas',1,0,0,0,0],['bedroll',1,0.62,0,0.34,0.4],['campfire-pit',1,-0.5,0,0.58,0],['barrel',1,-0.5,0,-0.22,0],['box',1,0.58,0,-0.28,0.5]],
+      // Landmark (game units): fire pit, stores and a sign (the tents and totem are procedural, see propsLandmarks.ts)
+      war_tent:[['campfire-pit',7,1.6,0,-0.6,0],['barrel',3.2,2.5,0,-1.4,0],['box',3,2.9,0,-0.3,0.5],['bedroll',3.6,-0.4,0,2.2,1.4],['signpost',4,-2.6,0,-1.8,0.4]],
     },
     spread:1,
   },
@@ -73,7 +76,8 @@ const PACKS={
     models:['urn-round','urn-square','altar-stone','pillar-obelisk'],
     composites:{
       mausoleum:[['crypt-large',1,0,0,0,0],['crypt-large-roof',1,0,1.0,0,0],['crypt-large-door',1,0,0,1.2,0],['pillar-small',1,-0.55,0,1.35,0],['pillar-small',1,0.55,0,1.35,0]],
-      obelisk_ring:[['pillar-obelisk',2.2,0,0,0,0],['pillar-small',1.3,0.65,0,0.15,0.5],['pillar-small',1.1,-0.6,0,0.3,1.4],['pillar-small',1.2,-0.1,0,-0.65,2.6],['rocks',1.6,0.1,0,0.55,0.3]],
+      // Landmark (game units): a tall monolith on a stone base between four short pillars
+      monolith:[['altar-stone',3.0,0,0,0,0],['pillar-obelisk',3.6,0,1.45,0,0.4],['pillar-small',2.6,-2.1,0,-1.5,0],['pillar-small',2.0,2.1,0,-1.3,0],['pillar-small',2.3,-2.0,0,1.7,0],['pillar-small',1.7,2.1,0,1.6,0]],
     },
     spread:1,
   },
@@ -95,11 +99,13 @@ const PACKS={
     dir:SRC+FOREST+'Assets/gltf/',
     texture:SRC+FOREST+'Textures/forest_texture.png',
     models:[
-      'Tree_1_A_Color1','Tree_2_A_Color1','Tree_3_A_Color1','Tree_4_A_Color1','Tree_4_C_Color1','Tree_Bare_1_A_Color1','Tree_Bare_2_A_Color1',
+      'Tree_1_A_Color1','Tree_2_A_Color1','Tree_3_A_Color1','Tree_4_A_Color1','Tree_Bare_1_A_Color1','Tree_Bare_2_A_Color1',
       'Bush_2_A_Color1','Bush_3_A_Color1','Bush_4_A_Color1',
       'Rock_1_K_Color1','Rock_3_R_Color1','Rock_3_A_Color1',
     ],
     composites:{
+      // Landmark (game units): standing stones in a ring (the tree is procedural, see propsLandmarks.ts)
+      stone_ring:[['Rock_1_K_Color1',0.62,0.74,0,2.39,0.00],['Rock_1_K_Color1',0.72,2.50,0,0.04,1.70],['Rock_1_K_Color1',0.82,0.81,0,-2.37,3.40],['Rock_1_K_Color1',0.62,-2.00,0,-1.50,5.10],['Rock_1_K_Color1',0.72,-2.04,0,1.44,6.80]],
       cairn:[['Rock_1_K_Color1',1,0,0,0,0.3],['Rock_3_R_Color1',0.55,0.8,0,0.5,1.2],['Rock_3_A_Color1',1.4,-0.7,0,0.3,2.0],['Rock_1_A_Color1',1.5,-0.2,0,-0.9,0.4],['Rock_1_A_Color1',1.1,0.6,0,-0.7,2.2]],
     },
     spread:1,
@@ -121,21 +127,25 @@ const PACKS={
     atlas:true,
     models:['Bookcase_2','Cabinet','WeaponStand','Cauldron','Cage_Small','Workbench','Book_Stack_1','Book_Stack_2','BookGroup_Small_1','BookGroup_Small_2','BookGroup_Small_3','Table_Large','Vase_2','Vase_4','Barrel_Holder','Bookcase_2_lo'],
     composites:{
-      reading_nook:[['Bookcase_2',1,-0.75,0,0,0],['Bookcase_2',1,0.75,0,0,0],['Bookcase_2',1,0,0,-0.8,1.5708],['BookStand',1,0,0,0.55,3.1416],['Book_Stack_1',1,0.5,0,0.75,0.5],['Book_Stack_2',1,-0.5,0,0.7,2.2]],
-      works:[['Anvil_Log',1.1,-0.35,0,0.2,0.6],['Workbench',0.9,0.15,0,-0.62,0],['Cauldron',1.0,0.62,0,0.45,0.4],['Barrel_Holder',0.9,-0.75,0,-0.5,0.2],['Whetstone',1,0.2,0,0.25,0]],
+      // Landmark (game units): the stores round the foundry's furnace (the furnace itself is procedural, see propsLandmarks.ts)
+      foundry_works:[['Anvil_Log',1.5,-1.7,0,1.5,0.6],['Barrel_Holder',1.2,2.0,0,-1.2,0.2],['Chain_Coil',1.6,0.6,0,2.3,0.3],['Workbench',1.0,2.0,0,1.3,1.4]],
+      // Landmark (game units): a ring of tall bookcases round a reading stand, open toward the camera
+      rotunda:[['Bookcase_2',1.15,2.24,0,0.54,-1.8062],['Bookcase_2',1.15,1.96,0,-1.20,-1.0208],['Bookcase_2',1.15,0.54,0,-2.24,-0.2354],['Bookcase_2',1.15,-1.20,0,-1.96,0.5500],['Bookcase_2',1.15,-2.24,0,-0.54,1.3354],['Bookcase_2',1.15,-1.96,0,1.20,2.1208],['Bookcase_2',1.15,-0.54,0,2.24,2.9062],['BookStand',1.6,0,0,0,3.1416],['Book_Stack_1',1.6,0.9,0,0.4,0.5],['Book_Stack_2',1.6,-0.8,0,0.5,2.2]],
       cauldron_fire:[['Cauldron',1.9,0,0,0,0],['Chain_Coil',1.2,0.1,0,0.95,0.3],['Chain_Coil',1.0,-0.8,0,-0.5,1.4],['CandleStick_Triple',2.0,0.9,0,-0.5,0],['Cage_Small',1.0,-0.95,0,0.5,0.6]],
     },
     spread:1,
   },
   pp_qd:{
-    simplify:{sword_mount:0.25,horse:0.5,pedestal2:0.4},
+    simplify:{sword_mount:0.25,horse:0.5,pedestal2:0.4,column:0.5,column2:0.6,bricks:0.5},
+    flat:{horse:[214,208,192],bricks:[158,154,140],column:[186,182,166],column2:[186,182,166]},
     dir:SRC,
     atlas:true,
     center:true,
     models:['sword_mount'],
-    files:{sword_mount:'pp_qd_sword_mount/qd_sword_mount',horse:'pp_qd_horse_statue/qd_horse_statue',pedestal2:'pp_qd_pedestal2/qd_pedestal2',pedestal:'pp_qd_pedestal/qd_pedestal'},
+    files:{sword_mount:'pp_qd_sword_mount/qd_sword_mount',horse:'pp_qd_horse_statue/qd_horse_statue',pedestal2:'pp_qd_pedestal2/qd_pedestal2',pedestal:'pp_qd_pedestal/qd_pedestal',column:'pp_qd_column/qd_column',column2:'pp_qd_column2/qd_column2',bricks:'pp_qd_bricks/qd_bricks'},
     composites:{
-      horse_monument:[['pedestal2',1,0,0,0,0],['horse',0.55,0,2.15,0,0]],
+      // Landmark (game units): a pale horse on a stepped plinth between two broken columns
+      statue_plinth:[['bricks',2.3,0,0,0,0],['pedestal2',0.62,0,1.0,0,0],['horse',0.52,0,2.4,0,0],['column',0.5,-2.2,0,0.3,0],['column2',0.4,2.2,0,-0.7,1]],
     },
     spread:1,
   },
@@ -190,6 +200,12 @@ async function buildPack(id,pack){
         const I=prim.getIndices();
         if(I)for(let i=0;i<I.getCount();i++)idx.push(base+I.getScalar(i));else for(let i=0;i<P.getCount();i++)idx.push(base+i);
       }
+    }
+    if(pack.flat?.[name]){
+      // one plain colour for the whole model (a dark atlas turned into pale stone)
+      const c=pack.flat[name],k=c.join(',');
+      if(!colIdx.has(k)){colIdx.set(k,colList.length);colList.push(c);}
+      for(let i=0;i<mk.length;i++)mk[i]={c:colIdx.get(k)};
     }
     if(pack.atlas){
       // Tiling UVs (outside 0..1): move each triangle by whole texture repeats into 0..1 (its vertices are duplicated when

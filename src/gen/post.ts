@@ -530,13 +530,21 @@ const LIGHT_DEFS: Record<string, { color: number; intensity: [number, number]; r
   crystal: { color: 0x55d8ff, intensity: [1, 1.4], radius: [5, 6.5] },
   candles: { color: 0xffc070, intensity: [0.6, 0.8], radius: [3, 3.8] },
   ashes: { color: 0xff6a28, intensity: [0.5, 0.7], radius: [3, 3.5] },
+  // Landmarks that glow (one per floor, so at most one extra light)
+  lm_tent: { color: 0xff7a2a, intensity: [1.2, 1.5], radius: [6, 7] },
+  lm_obelisk: { color: 0x55d8ff, intensity: [1.3, 1.6], radius: [6.5, 7.5] },
+  lm_reading: { color: 0xffd890, intensity: [1, 1.3], radius: [5.5, 6.5] },
+  lm_works: { color: 0xff7a2a, intensity: [1.5, 1.8], radius: [6.5, 7.5] },
+  lm_ice_spire: { color: 0x66ccff, intensity: [1.4, 1.7], radius: [6.5, 7.5] },
+  lm_dead_tree: { color: 0x7affb0, intensity: [1, 1.3], radius: [5.5, 6.5] },
+  lm_great_tree: { color: 0xc8ff90, intensity: [0.9, 1.2], radius: [5.5, 6.5] },
 };
 
 function buildLights(props: PropLayer, rng: Rng, restSpots: GridPos[], path: number[], exit: GridPos, bias: (p: GridPos) => { color: number; gain: number } | null): LightPlacement[] {
   const w = props.g.w;
   const cands = props.list.filter((p) => LIGHT_TYPES.has(p.type));
   const nearExit = (p: GridPos): boolean => Math.max(Math.abs(p.x - exit.x), Math.abs(p.y - exit.y)) <= 3;
-  const major = cands.filter((p) => p.type === 'campfire' || p.type === 'brazier' || p.type === 'crystal' || nearExit(p.pos));
+  const major = cands.filter((p) => p.type === 'campfire' || p.type === 'brazier' || p.type === 'crystal' || p.type.startsWith('lm_') || nearExit(p.pos));
   const minor = cands.filter((p) => !major.includes(p));
   const selected: typeof cands = [];
   const cap = 24 - restSpots.length;

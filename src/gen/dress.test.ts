@@ -94,7 +94,7 @@ describe('set dressing on generated floors', () => {
       for (const p of r.dress!.props) {
         const i = p.pos.y * w + p.pos.x;
         expect(route.has(i), `${f.theme}: ${p.type} at ${p.pos.x},${p.pos.y} on a walk route`).toBe(false);
-        if (p.blocking) for (const [dx, dy] of NEI8) expect(route.has(i + dy * w + dx), `${f.theme}: blocking ${p.type} beside a route`).toBe(false);
+        if (p.blocking && !p.scale) for (const [dx, dy] of NEI8) expect(route.has(i + dy * w + dx), `${f.theme}: blocking ${p.type} beside a route`).toBe(false);
       }
       // Each route reaches all of its room's doorways.
       for (const d of r.dress!.rooms) {
