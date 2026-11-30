@@ -288,15 +288,17 @@ export function buildMenu(
             (sp) => ({ type: 'speed', speed: sp }),
           )
         : null;
-    const how = button('tf-btn', 'How to play', openHowTo);
+    const how = button('tf-btn', 'How to play', () => openHowTo(false));
     how.dataset['key'] = 'howto';
+    const controls = button('tf-btn', 'Controls', () => openHowTo(true));
+    controls.dataset['key'] = 'controls';
     const abandon = button('tf-btn tf-btn--danger', 'Abandon run', confirm);
     abandon.dataset['key'] = 'abandon';
     box.append(resume, gfx);
     if (sound) box.append(sound);
     if (help) box.append(help);
     if (speed) box.append(speed);
-    box.append(how, abandon);
+    box.append(how, controls, abandon);
     resume.focus({ preventScroll: true });
   };
 
@@ -304,14 +306,18 @@ export function buildMenu(
    * "How to play" opens inside the menu (no round trip through the game) and
    * returns to the menu on Back, so the menu's promise stays pending.
    */
-  function openHowTo(): void {
+  function openHowTo(toControls: boolean): void {
     root.classList.add('is-howto');
     root.replaceChildren(
-      buildHowTo(() => {
-        root.classList.remove('is-howto');
-        root.replaceChildren(box);
-        main();
-      }),
+      buildHowTo(
+        () => {
+          root.classList.remove('is-howto');
+          root.replaceChildren(box);
+          main();
+        },
+        'Back',
+        toControls,
+      ),
     );
   }
 

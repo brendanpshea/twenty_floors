@@ -274,3 +274,33 @@ Goal: runs well on a standard 2 GB tablet, better on a 16 GB desktop. Logic in `
 - Tests live beside the code as `*.test.ts`. `npm test` runs them, `npm run typecheck` type-checks.
 - Rules content uses only material in SRD 5.2 (CC-BY-4.0). No non-SRD monsters, spells or names.
 - Every third-party asset is listed in `CREDITS.md` with its license and source.
+
+## Controls: touch, mouse and keyboard
+
+One game, three ways to play. Touch is unchanged. The keyboard map lives in
+one table, `src/input/keymap.ts`; the HUD, the camera and the Controls list in
+How to play (also the pause menu's Controls button, or H) are all read from it.
+Saved rebinds can later be applied with `setOverrides`.
+
+**Mouse.** Left click walks, attacks or uses what is clicked. Hovering shows
+the path and its cost, an enemy's card, and tooltips (with the key). Right
+click cancels aiming or clears the target; the canvas has no context menu.
+Left or middle drag slides the camera, right drag turns and tilts it, the
+wheel zooms. The cursor is a hand over things a click uses, a crosshair when
+aiming, not-allowed over an invalid target or an unreachable tile.
+
+**Keyboard.** W A S D or arrows step one tile, relative to the camera (turned
+to the nearest quarter, so W is straight ahead); two keys make a diagonal; the
+numpad moves all eight ways; holding repeats. Shift+WASD slides the camera;
+Q/E turn it, +/- zoom, Home centres on the hero. 1 to 9 and 0 press the
+action-bar slots, Shift+1..4 the first four potions. Tab and Shift+Tab cycle
+targets (only those the aimed action can hit, when aiming). Space or Enter
+uses the aimed action, otherwise ends the turn (same confirm rules as the
+button). Esc: cancel aiming, then close a hint, then the pause menu. F uses
+what is next to the hero or walks to the nearest chest or campfire; R rests;
+I or C inventory; M the More menu; X Dodge; B or G companion stance; H or ?
+help. In menus the arrow keys move focus, Tab also works, Enter activates and
+Esc backs out. Keys are ignored in text fields and with Ctrl, Alt or Meta held.
+
+The last-used input (`<html data-input>`) decides hints: key badges and
+"Space to use it" hints show for mouse and keyboard players, never for touch.

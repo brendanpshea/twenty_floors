@@ -15,6 +15,7 @@ import {
 } from './dom';
 import { attachTerm, lookup, setTermText, termSpan } from './glossary';
 import { createIcon, swapIcon } from './icons';
+import { QUICK_ACTIONS, SLOT_ACTIONS, actionFor, isTypingTarget, keyLabel } from '../input/keymap';
 import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } from './actionBar';
 import type { Tooltip, TipContent } from './tooltip';
 
@@ -260,6 +261,8 @@ export class Hud {
 
   // bottom centre
   private readonly promptEl = h('div', 'tf-prompt');
+  /** Keyboard players only (CSS): what the keys do while an action is being aimed. */
+  private readonly keyHintEl = h('div', 'tf-keyhint');
   private readonly turnRes = h('div', 'tf-turnres');
   private readonly pipAction = h('div', 'tf-tpip tf-tpip--action');
   private readonly pipBonus = h('div', 'tf-tpip tf-tpip--bonus');
@@ -333,13 +336,14 @@ export class Hud {
     menu.setAttribute('aria-label', 'Menu');
     menu.append(createIcon('menu'));
     menu.addEventListener('click', () => this.emit({ type: 'openMenu' }));
+    this.tip.attach(menu, () => ({ title: 'Menu', key: 'Esc', body: 'Pause, settings, how to play and controls.' }));
     this.bagBtn.type = 'button';
     this.bagBtn.setAttribute('aria-label', 'Inventory');
     this.bagBtn.dataset['key'] = 'bag';
     this.bagBtn.append(createIcon('bag'));
     this.bagBtn.addEventListener('click', () => this.openBag());
     this.tip.attach(this.bagBtn, () => ({
-      title: 'Inventory (I)',
+      title: `Inventory (${keyLabel('inventory')})`,
       body: 'Gear, potions, quick slots, companion collar.',
       warn: this.bagBlocked() ? 'Not during a fight' : undefined,
     }));
@@ -493,7 +497,7 @@ export class Hud {
     this.suggestEl.hidden = true;
     this.suggestEl.append(createIcon('bulb', 'tf-icon tf-suggest-icon'), this.suggestText);
     this.riderEl.hidden = true;
-    bc.append(this.suggestEl, this.promptEl, this.turnRes, this.riderEl, this.actionsEl);
+    bc.append(this.suggestEl, this.promptEl, this.keyHintEl, this.turnRes, this.riderEl, this.actionsEl);
     const updateHint = (): void => {
       const a = this.actionsEl;
       a.classList.toggle('can-left', a.scrollLeft > 4);
@@ -515,7 +519,8 @@ export class Hud {
     this.endTurn.addEventListener('click', () => this.emit({ type: 'endTurn' }));
     this.tip.attach(this.endTurn, () => {
       const text = dodgeHintText(this.model?.combat?.dodgeHint, this.moreActions);
-      return text ? { title: text } : null;
+      if (text) return { title: text };
+      return { title: 'End Turn', key: keyLabel('confirm'), body: 'Pass to the enemies. Unused movement and actions are lost.' };
     });
     // Long rest: appears only next to a usable rest site, above the (always present) short rest button.
     this.restBtn.type = 'button';
@@ -776,6 +781,9 @@ export class Hud {
     const prompt = m.prompt ?? '';
     setText(this.promptEl, prompt);
     this.promptEl.classList.toggle('is-open', prompt !== '');
+    const aiming = m.mode === 'combat' && m.actions.some((a) => a.selected);
+    this.keyHintEl.classList.toggle('is-open', aiming);
+    if (aiming) setText(this.keyHintEl, `${keyLabel('confirm')} to use it, ${keyLabel('targetNext')} for the next target, Esc to cancel`);
 
     // Rest controls (exploring only): short rest always present; long rest only beside a usable site.
     setText(this.sitesNum, String(m.restSitesLeft));
@@ -1148,7 +1156,8 @@ export class Hud {
 
   private updateAction(item: ActionItem, a: HudAction, index: number): void {
     item.action = a;
-    setText(item.hotkey, index < 9 ? String(index + 1) : '');
+    const slotAction = SLOT_ACTIONS[index];
+    setText(item.hotkey, slotAction ? keyLabel(slotAction) : '');
     swapIcon(item.icon, a.icon);
     setText(item.name, a.name);
     if (item.costKind !== a.cost) {
@@ -1172,8 +1181,11 @@ export class Hud {
   }
 
   private actionTip(a: HudAction): TipContent {
+    const slot = this.actionItems().findIndex((it) => it.action.id === a.id);
+    const slotAction = slot >= 0 ? SLOT_ACTIONS[slot] : undefined;
     return {
       title: a.name,
+      key: slotAction ? keyLabel(slotAction) : a.id === 'dodge' ? DODGE_KEY : undefined,
       cost: a.cost,
       sub: a.usesLeft !== undefined ? `${a.usesLeft} use${a.usesLeft === 1 ? '' : 's'} left` : undefined,
       body: a.description,
@@ -1330,70 +1342,78 @@ export class Hud {
 
   private onKey(e: KeyboardEvent): void {
     if (!this.visible || !this.isActive() || !this.model) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target;
-    const typing =
-      t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
-    if (typing) return;
-
-    if (e.key === 'Escape') {
-      if (!this.morePop.hidden) {
-        this.closeMore(true);
-        e.preventDefault();
-        return;
-      }
-      this.tip.hide();
-      this.emit({ type: 'cancel' });
+    if (isTypingTarget(e.target)) return;
+    // Esc closes the More menu; with it shut, Esc is the game's (aim, hint, pause menu).
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !this.morePop.hidden) {
+      this.closeMore(true);
       e.preventDefault();
       return;
     }
     if (e.repeat) return;
-    if ((e.key === 'c' || e.key === 'C') && this.model.companion) {
-      const order = STANCES.map((s) => s.id);
-      const next = order[(order.indexOf(this.model.companion.stance) + 1) % order.length];
-      if (next) this.emit({ type: 'setStance', stance: next });
-      e.preventDefault();
-      return;
-    }
-    if (e.key === 'm' || e.key === 'M') {
-      if (this.moreActions.length > 0) {
-        if (this.morePop.hidden) this.openMore(true);
-        else this.closeMore(true);
-        e.preventDefault();
-      }
-      return;
-    }
-    if (e.key === 'd' || e.key === 'D') {
-      const dodge = this.moreActions.find((a) => a.id === 'dodge');
-      if (dodge) {
-        this.activateMore('dodge');
-        e.preventDefault();
-      }
-      return;
-    }
-    if (e.key === 'i' || e.key === 'I') {
-      this.openBag();
-      e.preventDefault();
-      return;
-    }
-    if (e.key >= '1' && e.key <= '9') {
-      const item = [...this.actionsEl.children][Number(e.key) - 1];
-      const found = this.findActionByEl(item);
+    // Keys pressed inside the More menu navigate it.
+    if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
+    const action = actionFor(e);
+    if (action === null) return;
+    const slot = SLOT_ACTIONS.indexOf(action);
+    if (slot >= 0) {
+      const found = this.actionItems()[slot];
       if (found) {
         this.activate(found);
         e.preventDefault();
       }
       return;
     }
-    if (e.key === ' ' || e.key === 'Enter') {
-      // A focused button handles Space/Enter itself.
-      if (t instanceof HTMLButtonElement || t instanceof HTMLAnchorElement) return;
-      const c = this.model.combat;
-      if (this.model.mode === 'combat' && c?.playerTurn) {
-        this.emit({ type: 'endTurn' });
+    const quick = QUICK_ACTIONS.indexOf(action);
+    if (quick >= 0) {
+      const potions = this.model.actions.filter((a) => (a.id.startsWith('drink_') || a.id.startsWith('use_')) && !MORE_ACTION_IDS.has(a.id));
+      const a = potions[quick];
+      const found = a ? this.actionItems().find((it) => it.action.id === a.id) : undefined;
+      if (found) {
+        this.activate(found);
         e.preventDefault();
       }
+      return;
     }
+    switch (action) {
+      case 'stance': {
+        if (!this.model.companion) return;
+        const order = STANCES.map((s) => s.id);
+        const next = order[(order.indexOf(this.model.companion.stance) + 1) % order.length];
+        if (next) this.emit({ type: 'setStance', stance: next });
+        e.preventDefault();
+        return;
+      }
+      case 'more':
+        if (this.moreActions.length > 0) {
+          if (this.morePop.hidden) this.openMore(true);
+          else this.closeMore(true);
+          e.preventDefault();
+        }
+        return;
+      case 'dodge':
+        if (this.moreActions.some((a) => a.id === 'dodge')) {
+          this.activateMore('dodge');
+          e.preventDefault();
+        }
+        return;
+      case 'inventory':
+      case 'character':
+        this.openBag();
+        e.preventDefault();
+        return;
+      default:
+        return;
+    }
+  }
+
+  /** The action-bar buttons in order (the More button is not one). */
+  private actionItems(): ActionItem[] {
+    const out: ActionItem[] = [];
+    for (const el of this.actionsEl.children) {
+      const f = this.findActionByEl(el);
+      if (f) out.push(f);
+    }
+    return out;
   }
 
   private findActionByEl(el: Element | undefined): ActionItem | undefined {

@@ -1,3 +1,4 @@
+import { tapWord, usesPointer } from '../input/device';
 import type { GameUi, HelpMode, HintRequest, HudModel } from '../core/types';
 import type { FloorState } from './floorState';
 import { samePos } from './floorState';
@@ -35,7 +36,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'move',
     kind: 'control',
-    text: () => 'Tap a tile to walk. Drag to look, pinch to zoom.',
+    text: () => (usesPointer() ? 'Click a tile or press W A S D to walk. Drag to look, scroll to zoom.' : 'Tap a tile to walk. Drag to look, pinch to zoom.'),
     anchor: 'center',
     when: (c) => exploring(c) && samePos(c.state.player.pos, c.state.plan.entrance),
     done: (c) => !samePos(c.state.player.pos, c.state.plan.entrance),
@@ -43,7 +44,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'enemyInView',
     kind: 'control',
-    text: () => 'Enemy in view. Tap it for details.',
+    text: () => `Enemy in view. ${tapWord()} it for details.`,
     anchor: 'center',
     when: (c) => exploring(c) && seenEnemy(c),
     done: (c) => c.state.targetId !== null || c.state.mode === 'combat',
@@ -75,7 +76,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'chest',
     kind: 'control',
-    text: () => 'A chest. Walk next to it to open.',
+    text: () => (usesPointer() ? 'A chest. Click it, or walk next to it and press F.' : 'A chest. Walk next to it to open.'),
     anchor: 'center',
     when: (c) => exploring(c) && c.state.chests.some((ch) => !ch.opened && c.state.entityVisible.get(ch.id) === true),
     done: (c) => c.state.chests.some((ch) => ch.opened) || c.state.mode === 'combat',

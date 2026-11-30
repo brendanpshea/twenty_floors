@@ -1000,3 +1000,16 @@ Procedural props are replaced by KayKit Dungeon Remastered and Halloween Bits mo
 - **KayKit animation library** (`tools/assets/add-clips.mjs`): same bone names as our heroes, straight clip copy. `hero_barbarian` attacks with `2H_Melee_Attack_Chop` (two-handed builds, see `heroBody`), `hero_rogue` shoots with `Ranged_Bow_Release` (archers); dual-wield slice stays the rogue's melee. Each adds about 28 KB. No game code changed (the manifest names the clip per slot). Not done: a bow-less archer pose reads as drawing an invisible bow; casting and block clips need a per-class body, which the game does not have.
 - **OpenGameArt batch:** headless Blender via `pip install bpy` works (see `tools/assets/README.md`), but only the minotaur, chained demon and vampire bat have animations and they are thin realistic bodies; nothing shipped.
 - Sheets: scratchpad `c2_1` (fiends), `c2_2` (cats, gorgon, mammoth, hydra), `c2_3` (ape, assassin, stirge, salamander), `c2_h2`/`c2_h3` (hero attack and shoot frames).
+
+## Keyboard and mouse (30 November 2026)
+
+The game is playable on a desktop with keyboard and mouse; touch is unchanged.
+Design is in `docs/DESIGN.md` ("Controls"). Code: `src/input/` (keymap table,
+input-device detection, held-key stepper), key routing in `FloorSession`
+(`handleKeyDown`, `stepScreen`, `escape`, `confirm`), keyboard steps and aiming
+in `Explore` and `CombatController`, arrow-key focus in `src/ui/focusNav.ts`.
+Changes to old behaviour: WASD/arrows now step the hero (the camera moved to
+Shift+WASD); Dodge is X (D is a step); C is inventory, stance is B or G.
+Not done: key rebinding screen (the table supports it); the hub/shop screens
+and the other lock kinds rely on their existing keyboard handling and were not
+re-driven in a browser (see the report in the commit).

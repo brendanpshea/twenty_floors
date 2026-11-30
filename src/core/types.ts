@@ -1718,6 +1718,12 @@ export interface Renderer3D {
   setQuality(level: QualityLevel): void;
   /** Called with every frame's time in ms (drives the automatic quality probe). Optional: headless fakes have no frames. */
   onFrame?(cb: (dtMs: number) => void): void;
+  /** Right click on the 3D view without a drag (mouse only). Optional: fakes have no mouse. */
+  onSecondary?(cb: () => void): void;
+  /** The camera's current yaw in radians (0 looks toward grid north); keyboard steps are camera-relative. */
+  cameraYaw?(): number;
+  /** The mouse cursor over the 3D view: a CSS cursor name, '' for the default. */
+  setCursor?(cursor: string): void;
   /** Play a one-shot effect; resolves when its main beat lands. Never rejects; unknown anchors resolve at once. */
   playEffect(effect: VisualEffect): Promise<void>;
   /** Scale the duration of entity animations, movement and effects ('fast' about 0.5x, 'skip' about 0.2x). */
@@ -2137,8 +2143,12 @@ export interface GameUi {
   showHint(hint: HintRequest, onClose?: (result: 'dismissed' | 'tipsOff') => void): void;
   /** Remove the hint with this id if it is showing (the player did the thing). */
   clearHint(id: string): void;
+  /** Close the hint callout that is showing, if any. Returns true when there was one. */
+  dismissHint?(): boolean;
+  /** True while a full-screen screen, a confirm dialog or a lock puzzle is up (keys then belong to it, not the floor). */
+  modalOpen?(): boolean;
   /** Open the "How to play" page (also reachable from the pause menu). */
-  showHowToPlay(): Promise<void>;
+  showHowToPlay(opts?: { controls?: boolean }): Promise<void>;
   /** The in-dungeon inventory (out of combat): `onIntent` applies each change and returns the updated model. Resolves when it is closed. */
   showInventory(model: GearModel, onIntent: (intent: GearIntent) => GearModel): Promise<void>;
   /**

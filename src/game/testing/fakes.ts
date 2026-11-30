@@ -40,6 +40,15 @@ export class FakeRenderer implements Renderer3D {
   floats: { text: string; style: string; at?: string }[] = [];
   pickCb: (p: PickResult) => void = () => undefined;
   hoverCb: (p: PickResult) => void = () => undefined;
+  /** The camera yaw keyboard steps are relative to, and the cursor the game asked for. */
+  yaw = 0;
+  cursor = '';
+  cameraYaw(): number {
+    return this.yaw;
+  }
+  setCursor(c: string): void {
+    this.cursor = c;
+  }
 
   private need(id: string, what: string): void {
     this.calls++;
@@ -245,7 +254,10 @@ export class FakeUi implements GameUi {
   setLoading(message: string | null): void {
     this.loading = message;
   }
+  /** How many times the pause menu was opened. */
+  menusShown = 0;
   async showMenu(): Promise<MenuResult> {
+    this.menusShown++;
     return this.script.menu?.shift() ?? { type: 'resume' };
   }
   /** Every model the in-dungeon inventory showed (the opening one, then one per change). */
@@ -271,7 +283,10 @@ export class FakeUi implements GameUi {
     this.hints.push(hint);
   }
   clearHint(): void {}
-  async showHowToPlay(): Promise<void> {}
+  howToCalls: ({ controls?: boolean } | undefined)[] = [];
+  async showHowToPlay(opts?: { controls?: boolean }): Promise<void> {
+    this.howToCalls.push(opts);
+  }
   /** Every lock puzzle that was put to the player. */
   puzzles: PuzzleRequest[] = [];
   async playPuzzle(req: PuzzleRequest): Promise<PuzzleResult> {

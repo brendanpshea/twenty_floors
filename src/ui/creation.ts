@@ -1079,12 +1079,34 @@ export function buildCreation(
     });
     updateChrome();
     updateLook();
+    focusStart();
+  }
+
+  /** Keyboard players start on the picked card (or the name field): the step never opens with focus nowhere. */
+  function focusStart(): void {
+    const a = document.activeElement;
+    if (a instanceof HTMLElement && a !== document.body && root.contains(a) && !a.closest('[hidden]') && !a.matches(':disabled')) return;
+    const el =
+      body.querySelector<HTMLElement>('[aria-checked="true"]:not([disabled])') ??
+      body.querySelector<HTMLElement>('input:not([disabled]), button:not([disabled])') ??
+      (next.disabled ? null : next);
+    el?.focus({ preventScroll: true });
   }
 
   root.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && (step > 0 || cancel)) {
       e.preventDefault();
       goBack();
+      return;
+    }
+    // Enter on the picked card (or with nothing focused) goes on to the next step.
+    if (e.key === 'Enter' && !e.defaultPrevented && !e.ctrlKey && !e.altKey && !e.metaKey && !next.disabled) {
+      const t = e.target;
+      const onPicked = t instanceof HTMLElement && body.contains(t) && t.getAttribute('aria-checked') === 'true';
+      if (onPicked || t === document.body || t === root) {
+        e.preventDefault();
+        goNext();
+      }
     }
   });
 
@@ -1095,6 +1117,7 @@ export function buildCreation(
     if (bg) pickBackground(bg.id);
   }
   refresh();
+  queueMicrotask(focusStart);
   void nameInput;
   return root;
 }

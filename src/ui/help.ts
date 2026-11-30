@@ -4,6 +4,7 @@ import type { HelpMode, HintRequest } from '../core/types';
 import { button, clamp, h } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
+import { controlsSections } from '../input/keymap';
 
 // ---------------------------------------------------------------------------
 // Help choice
@@ -117,7 +118,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['dash'],
     title: 'Moving',
-    text: 'Tap the floor to walk. Drag to turn, scroll or pinch to zoom.',
+    text: 'Tap or click the floor to walk, or step with W A S D. Drag to turn, scroll or pinch to zoom.',
   },
   {
     icons: ['cost-action', 'cost-bonus'],
@@ -198,7 +199,29 @@ const PRACTICE_NAME: Record<PuzzleKind, string> = {
   wards: 'Ward Lock',
 };
 
-export function buildHowTo(onBack: () => void, backLabel = 'Back'): HTMLElement {
+/** The Controls list, generated from the keymap (src/input/keymap.ts). */
+export function buildControls(): HTMLElement {
+  const sec = h('section', 'tf-panel tf-howto-sec tf-controls');
+  sec.setAttribute('aria-label', 'Controls');
+  const wrap = h('div', 'tf-howto-text');
+  wrap.append(h('h2', 'tf-panel-title', 'Controls'));
+  for (const g of controlsSections()) {
+    const block = h('div', 'tf-controls-group');
+    block.append(h('h3', 'tf-controls-title', g.title));
+    const dl = h('dl', 'tf-controls-list');
+    for (const r of g.rows) {
+      const dt = h('dt', 'tf-controls-keys');
+      dt.append(h('kbd', 'tf-kbd', r.keys));
+      dl.append(dt, h('dd', 'tf-controls-text', r.text));
+    }
+    block.append(dl);
+    wrap.append(block);
+  }
+  sec.append(wrap);
+  return sec;
+}
+
+export function buildHowTo(onBack: () => void, backLabel = 'Back', toControls = false): HTMLElement {
   const root = h('div', 'tf-howto');
   const head = h('header', 'tf-create-head');
   head.append(h('h1', 'tf-create-title', 'How to play'));
@@ -230,6 +253,8 @@ export function buildHowTo(onBack: () => void, backLabel = 'Back'): HTMLElement 
   licons.append(diagramIcon('coin'));
   locks.append(licons, ltxt);
   body.append(locks);
+  const controls = buildControls();
+  body.append(controls);
   const foot = h('footer', 'tf-create-foot');
   const back = button('tf-btn tf-btn--primary', backLabel, onBack);
   back.dataset['key'] = 'howto-back';
@@ -243,7 +268,10 @@ export function buildHowTo(onBack: () => void, backLabel = 'Back'): HTMLElement 
       onBack();
     }
   });
-  queueMicrotask(() => back.focus({ preventScroll: true }));
+  queueMicrotask(() => {
+    back.focus({ preventScroll: true });
+    if (toControls) controls.scrollIntoView({ block: 'start' });
+  });
   return root;
 }
 
@@ -283,10 +311,14 @@ export class HintManager {
     private readonly getAnchor: (a: Anchor) => HTMLElement | null,
     private readonly topBottom: () => number,
   ) {
-    document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && this.cur) this.close('dismissed');
-    });
     window.addEventListener('resize', () => this.place());
+  }
+
+  /** Esc: close the callout that is showing. Returns true when there was one. */
+  dismiss(): boolean {
+    if (!this.cur) return false;
+    this.close('dismissed');
+    return true;
   }
 
   get currentId(): string | null {

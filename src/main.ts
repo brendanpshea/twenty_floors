@@ -7,6 +7,8 @@ import type { ThemeId } from './core/types';
 import { createUi } from './ui';
 import { QualityController } from './game/quality';
 import { readDeviceHints } from './render/deviceHints';
+import { installInputDetection } from './input/device';
+import { isTypingTarget } from './input/keymap';
 
 function parseOptions(search: string): GameOptions {
   const q = new URLSearchParams(search);
@@ -120,13 +122,16 @@ function start(): void {
     options,
     quality,
   });
+  installInputDetection();
+  // The HUD and the screens see a key first (they preventDefault what they use); what is left goes to the floor.
   window.addEventListener('keydown', (e) => {
-    // Tab cycles targets in the game; keep the browser from moving focus.
-    const t = e.target;
-    const free = t === document.body || t instanceof HTMLCanvasElement || t instanceof HTMLButtonElement;
-    if (e.key === 'Tab' && free && game.session?.acceptsKeys) e.preventDefault();
-    game.handleKey(e.key, e.shiftKey);
+    if (e.defaultPrevented || isTypingTarget(e.target) || e.ctrlKey || e.altKey || e.metaKey) return;
+    // A key pressed inside a menu belongs to the menu (its Enter must press its focused item).
+    if (e.target instanceof Element && e.target.closest('[role="menu"], [role="dialog"], [role="alertdialog"]')) return;
+    if (game.handleKeyDown(e)) e.preventDefault();
   });
+  window.addEventListener('keyup', (e) => game.handleKeyUp(e));
+  window.addEventListener('blur', () => game.releaseKeys());
   if (import.meta.env.DEV) (window as unknown as { __tf: unknown }).__tf = { game, renderer, ui, audio };
   game.boot().catch((err) => {
     console.error('Game crashed', err);

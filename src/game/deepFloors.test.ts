@@ -191,17 +191,17 @@ describe('target cycling', () => {
     const st = s.state;
     const alive = st.monsters.length;
     expect(alive).toBeGreaterThan(2);
-    s.handleKey('Tab');
+    s.handleKeyDown({ key: 'Tab', code: 'Tab' });
     const first = st.targetId;
     expect(first).not.toBeNull();
-    s.handleKey('Tab');
+    s.handleKeyDown({ key: 'Tab', code: 'Tab' });
     const second = st.targetId;
     expect(second).not.toBe(first);
-    s.handleKey('Tab', true);
+    s.handleKeyDown({ key: 'Tab', code: 'Tab', shiftKey: true });
     expect(st.targetId).toBe(first);
     const seen = new Set<string | null>();
     for (let i = 0; i < alive; i++) {
-      s.handleKey('Tab');
+      s.handleKeyDown({ key: 'Tab', code: 'Tab' });
       seen.add(st.targetId);
     }
     expect(seen.size).toBe(alive);

@@ -491,6 +491,18 @@
   display: block;
 }
 
+/* Spoken only to keyboard players: html[data-input="keyboard"] */
+.tf-keyhint {
+  display: none;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  color: var(--tf-dim);
+  text-align: center;
+}
+:root[data-input='keyboard'] .tf-keyhint.is-open {
+  display: block;
+}
+
 /* Turn resources */
 .tf-turnres {
   display: none;
@@ -753,21 +765,35 @@
   color: var(--tf-dim);
   box-shadow: none;
 }
-/* Key hints only where a keyboard is likely */
+/* Key hints for mouse and keyboard players; touch players (html[data-input="touch"]) see none. */
 .tf-act-key,
-.tf-endturn-hint {
+.tf-endturn-hint,
+.tf-tip-key {
   display: none;
 }
-@media (hover: hover) and (pointer: fine) {
-  .tf-act-key {
-    display: block;
-  }
-  .tf-endturn-hint {
-    display: inline;
-  }
-  .tf-endturn-hint[hidden] {
-    display: none;
-  }
+:root:not([data-input='touch']) .tf-act-key {
+  display: block;
+}
+:root:not([data-input='touch']) .tf-endturn-hint {
+  display: inline;
+}
+:root:not([data-input='touch']) .tf-endturn-hint[hidden] {
+  display: none;
+}
+:root:not([data-input='touch']) .tf-tip-key {
+  display: inline-block;
+}
+.tf-tip-key {
+  margin-left: 8px;
+  padding: 0 6px;
+  border: 1px solid var(--tf-line-soft, #444);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 0.75em;
+  font-weight: 700;
+  color: var(--tf-dim, #aaa);
+  background: rgba(255, 255, 255, 0.05);
 }
 
 .tf-rest {

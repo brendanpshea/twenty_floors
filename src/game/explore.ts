@@ -44,7 +44,7 @@ import { PRAYER_ID } from './hudModel';
 import { describeLoot, gradeWords, lootFor, rewardWords, type TomeRoll } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
-import { adjacentRestSite, shortRestBlock } from './hudModel';
+import { adjacentRestSite, canLongRest, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
 import { liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
@@ -216,6 +216,101 @@ export class Explore {
       return;
     }
     await this.walkToCell(pick.cell);
+  }
+
+  // ---------------------------------------------------------- keyboard
+
+  /** True while the hero is mid-walk, resting or at a lock: nothing new can be started. */
+  get occupied(): boolean {
+    return this.walking || this.resting || this.puzzleOpen;
+  }
+
+  /**
+   * One keyboard step to the neighbouring cell. Chests, campfires, spotted traps and monsters in that cell are
+   * handled as a click on them would be; plain floor is walked onto only when it is a single step away (a diagonal
+   * past a corner does nothing). Walls and blocked cells are ignored quietly, so a held key does not nag.
+   */
+  async step(dx: number, dy: number): Promise<void> {
+    if (this.occupied) return;
+    const { state } = this.ctx;
+    const to = { x: state.player.pos.x + dx, y: state.player.pos.y + dy };
+    const special =
+      state.chests.some((c) => samePos(c.pos, to)) ||
+      state.restSites.some((r) => samePos(r.pos, to)) ||
+      livingMonsters(state).some((m) => samePos(m.creature.pos, to));
+    if (special) {
+      await this.tap({ cell: to, entityId: null });
+      return;
+    }
+    if (!state.nav.isWalkable(to) || blockedAt(state)(to)) return;
+    const trap = spottedTrapAt(state, to);
+    if (trap && !trap.spent) {
+      await this.approachTrap(trap.id);
+      return;
+    }
+    const path = state.nav.findPath(state.player.pos, to, { blocked: this.blockedFn() });
+    if (!path || path.length !== 1) return;
+    await this.walk({ cell: to });
+  }
+
+  /**
+   * The F key: use what is next to the hero (an unopened chest, an unused campfire, a spotted trap, the open stairs
+   * underfoot), else walk to the nearest chest or campfire the hero has seen.
+   */
+  async interact(): Promise<void> {
+    if (this.occupied) return;
+    const { state } = this.ctx;
+    const here = state.player.pos;
+    const chest = state.chests.find((c) => !c.opened && cellDistance(here, c.pos) <= 1);
+    if (chest) return this.openChest(chest.id);
+    const site = state.restSites.find((r) => !r.used && cellDistance(here, r.pos) <= 1);
+    if (site) return this.approachRest(site.id);
+    const trap = state.traps.find((t) => t.spotted && !t.spent && cellDistance(here, t.pos) <= 1);
+    if (trap) return this.disarm(trap.id);
+    if (samePos(here, state.plan.exit)) {
+      await this.takeStairs();
+      return;
+    }
+    // Nothing next to the hero: the nearest thing worth walking to.
+    let best: { id: string; kind: 'chest' | 'rest'; len: number } | null = null;
+    const consider = (id: string, kind: 'chest' | 'rest', pos: GridPos): void => {
+      if (!isSeen(state, pos)) return;
+      const a = this.approachCell(pos);
+      if (a && (!best || a.path.length < best.len)) best = { id, kind, len: a.path.length };
+    };
+    for (const c of state.chests) if (!c.opened) consider(c.id, 'chest', c.pos);
+    for (const r of state.restSites) if (!r.used) consider(r.id, 'rest', r.pos);
+    const pick = best as { id: string; kind: 'chest' | 'rest'; len: number } | null;
+    if (!pick) {
+      this.ctx.prompt('Nothing to use here.', 1800);
+      return;
+    }
+    if (pick.kind === 'chest') await this.approachChest(pick.id);
+    else await this.approachRest(pick.id);
+  }
+
+  /** The R key: a long rest at the campfire next to the hero, else a short rest. */
+  async rest(): Promise<void> {
+    if (this.occupied) return;
+    const { state } = this.ctx;
+    if (canLongRest(state, false)) await this.longRestHere();
+    else await this.shortRest();
+  }
+
+  /** The mouse cursor for what is under the pointer: a hand over things a click uses. */
+  cursorFor(pick: PickResult): string {
+    const { state } = this.ctx;
+    if (this.puzzleOpen) return '';
+    const cell = pick.cell;
+    if (pick.entityId === 'companion') return 'pointer';
+    if (pick.entityId === 'player') return samePos(state.player.pos, state.plan.exit) ? 'pointer' : '';
+    if (!cell) return '';
+    if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
+    if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
+    if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
+    const trap = spottedTrapAt(state, cell);
+    if (trap && !trap.spent) return 'pointer';
+    return '';
   }
 
   async walkToCell(cell: GridPos): Promise<void> {
