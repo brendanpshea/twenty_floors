@@ -1,0 +1,34 @@
+# Hand-built MIDI from public-domain scores (30 Nov 2026)
+
+Our own encodings of public-domain compositions, transcribed bar by bar from score
+scans by cheap sub-agents (Claude Haiku; the Funeral March by Claude Sonnet) using
+tools/music/midi.mjs (bar-checked note lists -> MIDI) and tools/music/strips.py
+(zoomed page strips). No existing MIDI, LilyPond, MusicXML or MuseScore encoding was
+consulted. Each piece's source script is in src/; the agents' working notes (with
+per-bar doubts) are in notes/. Rebuild a piece with `node src/<name>.mjs` from the
+repository root of this branch.
+
+Only the first row is a finished piece. The rest are PARTIAL and only useful as a
+starting point for a later pass.
+
+| file | piece | score used | done | confidence |
+|---|---|---|---|---|
+| satie_gnossienne_1 | Satie, Gnossienne No. 1 | Wikimedia Commons "Gnossiennes 1-6.pdf" (CC BY 3.0, Pierre Gouin / Les Editions Outremontaises: credit them) | COMPLETE, 48 bars, repeats written out | high; the coordinator checked bars 1-9 against the page and fixed one key-signature slip (bass B-flat). Open question: the print has a repeat start at bar 28 with no end sign; played once |
+| chopin_funeral_march_op35 | Chopin, Sonata No. 2 Op. 35, III. Marche funebre | Breitkopf & Hartel scan, Internet Archive imslp-sonata-no2-op35-chopin-frdric (public domain) | march bars 1-12, the whole D-flat trio (24 bars, repeats played), return bars 1-12; MISSING march bars 13-30 in both places, so it jumps from bar 12 to the trio | bars 1-10 high, 11-12 low, trio mostly high/medium (bar 7 weakest) |
+| satie_gnossienne_2 | Satie, Gnossienne No. 2 | same Commons PDF as No. 1 | bars 1-12 of about 25 | treble medium, bass chords low |
+| liszt_mephisto_waltz_1 | Liszt, Mephisto Waltz No. 1 S.514 | Sibley Library scan (d'Albert ed.), Internet Archive imslp-waltz-no1-s514-liszt-franz | bars 1-14 of several hundred | low for chords and grace notes |
+| mussorgsky_pictures_baba_yaga | Mussorgsky, Pictures: Baba Yaga | Wikimedia Commons "Mussorgsky Pictures Exhibition Piano Score.pdf" (public domain) | bars 1-7 of about 200 | low |
+| bach_goldberg_aria | Bach, Goldberg Aria | Wikimedia Commons "Goldberg Variations complete score.pdf" (CC0) | bars 1-4 of 32 | right hand high, bass low |
+| liszt_csardas_macabre | Liszt, Csardas macabre S.224 | Internet Archive imslp-macabre-s224-liszt-franz (public domain) | bars 1-3 | medium/low |
+| grieg_elegie_op47_no7 | Grieg, Lyric Pieces Op. 47 No. 7 Elegie | Bergen Public Library scan, Internet Archive BSG_4SCSUP5003_4NOR (public domain) | bars 1-2 | low |
+
+Not built (no attempt survived):
+- No usable score found: Debussy Voiles and La cathedrale engloutie (the "cathedrale" scan found was an orchestral arrangement); Liszt Nuages gris; Grieg Notturno Op. 54 No. 4 (only Grieg's handwritten orchestral manuscript); Scriabin Prelude Op. 11 No. 4; Alkan Le festin d'Esope (the Archive item stops at etude No. 7).
+- Score found but the agents could not read it reliably (0 bars): Chopin Preludes Op. 28 Nos. 2, 9, 16, 22, 24 (1839 edition, Jagiellonian Digital Library via the Internet Archive, jbc.bj.uj.edu.pl.NDIGMUZ094783: legible at 300 dpi); Schumann Waldszenen (1850 first edition, Internet Archive free-scores.com item); Mussorgsky Gnomus, Bydlo, Great Gate of Kiev; Satie Gnossienne No. 3.
+- IMSLP itself serves its PDFs behind a bot check and was not used directly.
+
+Earlier memory-based drafts (written without a score in the first round) were deleted.
+Lesson: cheap agents transcribe clean modern engravings well (Gnossienne No. 1) but give
+up on dense 19th-century engravings after a few bars, even at high zoom. Optical music
+recognition (e.g. Audiveris, which reads scans into MusicXML) or a stronger model would
+be the next step for the rest.
