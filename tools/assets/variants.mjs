@@ -23,6 +23,7 @@ export const sources={
   skelWarrior:KS+'Skeleton_Warrior.glb',
   // KayKit Fantasy Weapons Bits (CC0, assets-src/kki_fantasy-weapons-bits): static props, used with anchor 'origin'
   wSwordC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/sword_C.gltf',
+  wBowB:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/bow_B_withString.gltf',
   wHammerC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/hammer_C.gltf',
   // static parts cut out of shipped models by build-parts.mjs (anchor node 'anchor'): dragon wings/horns/tail, a spare ogre head
   snakeBody:SRC+'parts/snake_body.glb', dragonWings:SRC+'parts/dragon_wings.glb', dragonHorns:SRC+'parts/dragon_horns.glb', dragonTail:SRC+'parts/dragon_tail.glb', ogreHead:SRC+'parts/ogre_head.glb',
@@ -86,11 +87,15 @@ Object.assign(rules,{
   knightDark:(r,g,b)=>steelRule(v=>hsv2rgb(240,0.3,v*0.38))(r,g,b)||hueRule(340,380,0.5,{h:285,sMul:0.8,vMul:0.45})(r,g,b),
   knightGreenCape:hueRule(340,380,0.5,{h:150,sMul:0.8,vMul:0.6}),
 });
+const BOW_ROT=JSON.parse(process.env.BOW_ROT||'[0,0,0]');
 const ALL=[{nodes:'*'}];
 const rc=rule=>[{nodes:'*',rule}];
 variants.push(
   {name:'hooded_brown',base:'rogue_hooded',textureMax:256,recolor:rc('rogueBrown')},
   {name:'hooded_black',base:'rogue_hooded',textureMax:256,recolor:rc('rogueBlack')},
+  // the archer hero: the rogue with a bow in the off hand (its Ranged_Bow_Release clip draws it); the second knife is left off
+  {name:'hero_rogue_bow',base:'hero_rogue',textureMax:256,remove:['Knife_Offhand'],
+   attach:[{src:'wBowB',part:'bow_B_withString',anchor:'origin',bone:'handslot.l',at:{bone:'handslot.l'},s:1.4,rot:BOW_ROT}]},
   {name:'rogue_brown',base:'hero_rogue',textureMax:256,recolor:rc('rogueBrown')},
   {name:'rogue_navy',base:'hero_rogue',textureMax:256,recolor:rc('rogueNavy')},
   {name:'mage_cultist',base:'hero_mage',textureMax:256,recolor:rc('mageCult')},

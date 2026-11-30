@@ -1044,3 +1044,11 @@ Prop triangles, before > after (instances and draw groups at medium):
 | marsh | 44k > 44k | 62k > 42k (224>224i, 16>16m) | 62k > 47k |
 | peaks | 21k > 21k | 52k > 31k (173>173i, 19>19m) | 49k > 34k |
 
+## Horns, devils, archer bow, input wording (30 November 2026)
+
+- **Horn bases fixed.** The dragon's `Dragon_Horn` material also holds a grey knob under each horn (the horn floated above it) and two ear spikes. `build-parts.mjs` now drops both (`keepTri`) and stretches the lower part of each horn down (`xform`, `HORN_ROOT`) so the root sinks into the skull; the part keeps the two main horns and the two small nose tusks. Rebuilt `fiend_pit`, `fiend_glabrezu`, `fiend_oni`, `fiend_nalfeshnee`, `fiend_efreeti`, `fiend_erinyes`, `fiend_bone`, `fiend_ice`, `fiend_chain`, `fiend_incubus` and `beast_chimera` (needs `node build-models.mjs lionB` first for its base). Efreeti, glabrezu and oni horns are 0.5 of the dragon's, offset [0, 0.3, 0] on the Head bone; skeleton devils 0.5 at [0, 0.72, 0.04]. All horns are one colour per model (ivory on the ogre demons, dark on the others).
+- **Incubus** is the rogue body recoloured (near-black violet clothes, ashen mauve skin, dark hair), visual scale 1.3, wings 1.05 (was 0.7), ivory horns 0.42. Lamia left as is.
+- **Bone / ice / chain devils**: visual scale 2.0 / 2.1 / 1.8 (was 1.5 / 1.7 / 1.1). Sizes in the monster data are unchanged (chain devil stays Medium by its stat block); only the drawn size is bigger.
+- **Archer bow**: `hero_rogue_bow` = `hero_rogue` plus KayKit Fantasy Weapons Bits `bow_B_withString` on the left hand bone (second knife removed), 354 KB. `heroLook` returns it when the ranged slot holds a bow (`hasBow`: an item id ending in `bow`, not a crossbow); the shoot clip is the existing `Ranged_Bow_Release`. The bow is held vertically at the side; it does not animate a draw.
+- **Input wording.** `inputText()` in `src/input/device.ts` turns touch wording ("Tap", "taps") into "Click" for mouse and keyboard, and is applied to the puzzle explainers and tutorials, the help text, the hub companion hint, the gear aria labels and the puzzle buttons. The aiming prompts are built by function and re-shown when the player switches device mid-aim (`CombatController.aimPrompt`). Test: `src/input/device.test.ts`.
+

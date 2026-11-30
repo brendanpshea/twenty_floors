@@ -15,7 +15,7 @@ export const PARTS=SRC+'parts/';
  * spec: {srcFile, meshNode, jointRe (joints whose vertices are kept; null = all), prims: {sourceMaterial: newMaterialName},
  *        anchorJoints: [joint names, anchor = their mean position], out, partName}
  */
-async function cutPart({srcFile,meshNode,jointRe,anchorJoints,prims,out,partName,vDeg=0}){
+async function cutPart({srcFile,meshNode,jointRe,anchorJoints,prims,out,partName,vDeg=0,keepTri=null,xform=null}){
   const src=await load(srcFile);
   const node=src.getRoot().listNodes().find(n=>n.getName()===meshNode);
   const skin=node.getSkin(),joints=skin.listJoints(),ibm=skin.getInverseBindMatrices();
@@ -39,9 +39,12 @@ async function cutPart({srcFile,meshNode,jointRe,anchorJoints,prims,out,partName
     const use=v=>{if(!map.has(v)){map.set(v,P.length/3);bake(v,P,N);}return map.get(v);};
     for(let t=0;t<idx.getCount();t+=3){
       const a=idx.getScalar(t),b=idx.getScalar(t+1),c=idx.getScalar(t+2);
-      if(dom(a)&&dom(b)&&dom(c))I.push(use(a),use(b),use(c));
+      if(!(dom(a)&&dom(b)&&dom(c)))continue;
+      if(keepTri){const q=[a,b,c].map(v=>{const o=[];bake(v,o,[]);return o;});if(!keepTri([0,1,2].map(k=>(q[0][k]+q[1][k]+q[2][k])/3)))continue;}
+      I.push(use(a),use(b),use(c));
     }
     if(!I.length)continue;
+    if(xform)for(let i=0;i<P.length;i+=3){const o=xform([P[i],P[i+1],P[i+2]]);P[i]=o[0];P[i+1]=o[1];P[i+2]=o[2];}
     if(!mats[newName]){mats[newName]=doc.createMaterial(newName).setBaseColorFactor(p.getMaterial().getBaseColorFactor()).setRoughnessFactor(0.9).setMetallicFactor(0).setDoubleSided(true);
       const st=p.getMaterial().getBaseColorTexture();
       if(st)mats[newName].setBaseColorTexture(doc.createTexture(st.getName()).setImage(st.getImage()).setMimeType(st.getMimeType()));}
@@ -77,7 +80,13 @@ const D=MODELS+'dragon_red.glb';
 await cutPart({srcFile:D,meshNode:'Dragon',jointRe:/^Wing[1-4]\.[LR]$/,anchorJoints:['Wing1.L','Wing1.R'],
   prims:{Dragon_Main:'Wing_Membrane',Dragon_Secondary:'Wing_Bone'},out:'dragon_wings',partName:'Dragon_Wings',vDeg:50});
 // the two horns on the dragon's head
-await cutPart({srcFile:D,meshNode:'Dragon',jointRe:null,anchorJoints:['Head'],prims:{Dragon_Horn:'Horn'},out:'dragon_horns',partName:'Dragon_Horns'});
+// The dragon's horn material also holds a grey knob under each horn (the horn floats above it) and two ear spikes far out to the sides: both are
+// dropped here, and the lower part of each horn is stretched down by HORN_ROOT so the root can be sunk into a skull (the skin hides it).
+// What stays: the two main horns (|x| .3-.8, y>2.5) and the two small nose tusks (y<2.1, in front).
+const HORN_ROOT=0.5,HORN_Y0=2.58,HORN_Y1=2.58+0.2;
+await cutPart({srcFile:D,meshNode:'Dragon',jointRe:null,anchorJoints:['Head'],prims:{Dragon_Horn:'Horn'},out:'dragon_horns',partName:'Dragon_Horns',
+  keepTri:([x,y,z])=>Math.abs(x)<1.2&&!(y>2.1&&y<2.57&&Math.abs(x)<0.6),
+  xform:([x,y,z])=>(y>2.5&&Math.abs(x)<1&&y<HORN_Y1)?[x,y<HORN_Y0?y-HORN_ROOT:HORN_Y0-HORN_ROOT+(y-HORN_Y0)*((HORN_Y1-HORN_Y0+HORN_ROOT)/(HORN_Y1-HORN_Y0)),z]:[x,y,z]});
 // the dragon's tail (body segments 2-4)
 await cutPart({srcFile:D,meshNode:'Dragon',jointRe:/^Body[2-4]$/,anchorJoints:['Body1'],
   prims:{Dragon_Main:'Tail_Main',Dragon_Secondary:'Tail_Belly'},out:'dragon_tail',partName:'Dragon_Tail'});

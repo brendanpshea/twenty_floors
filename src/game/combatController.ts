@@ -1,4 +1,4 @@
-import { cancelHow, tapWord, usesPointer } from '../input/device';
+import { cancelHow, onInputChange, tapWord, usesPointer } from '../input/device';
 import type { ActionDef, CellHighlight, CombatApi, Command, CompanionStance, GameEvent, GridPos, PickResult } from '../core/types';
 import {
   SHOVE_PUSH_ID,
@@ -60,6 +60,14 @@ export class CombatController {
   /** The prompt to show while aiming, so it can come back after an area warning. */
   private pointPrompt: string | null = null;
   private areaWarning = '';
+  /** Builds the aiming prompt in the wording of the device in use; re-shown when the player switches between touch, mouse and keyboard mid-aim. */
+  private aimPrompt: (() => string) | null = null;
+  private readonly offInput = onInputChange(() => {
+    if (!this.aimPrompt || this.areaWarning !== '' || (this.mode !== 'target' && this.mode !== 'point')) return;
+    const text = this.aimPrompt();
+    if (this.mode === 'point') this.pointPrompt = text;
+    this.ctx.prompt(text);
+  });
 
   constructor(
     private readonly ctx: SessionCtx,
@@ -302,6 +310,7 @@ export class CombatController {
       state.restHintShown = true;
       this.ctx.prompt('Short rest anywhere safe, twice. Campfires fully heal, once each.', 9000);
     }
+    this.offInput();
     this.onEnded();
   }
 
@@ -368,7 +377,8 @@ export class CombatController {
       if (!this.ctx.deps.options.autoplay && cmd.type === 'action' && cmd.actionId === 'action_surge' && combat.availableActions().some((x) => x.id === 'surge_step') && combat.canUse('surge_step').ok) {
         this.mode = 'point';
         this.selectedActionId = 'surge_step';
-        this.pointPrompt = `Surge Step: ${tapWord().toLowerCase()} a cell within 30 ft to teleport, or press Esc to skip.`;
+        this.aimPrompt = () => `Surge Step: ${tapWord().toLowerCase()} a cell within 30 ft to teleport, or press Esc to skip.`;
+        this.pointPrompt = this.aimPrompt();
         this.areaWarning = '';
         this.ctx.prompt(this.pointPrompt);
         this.renderHighlights();
@@ -547,13 +557,15 @@ export class CombatController {
         this.mode = 'target';
         this.selectedActionId = actionId;
         this.setTargetable(valid);
-        this.ctx.prompt(`${a.name}: choose a target. ${cancelHow()}`);
+        this.aimPrompt = () => `${a.name}: choose a target. ${cancelHow()}`;
+        this.ctx.prompt(this.aimPrompt());
         break;
       }
       case 'point':
         this.mode = 'point';
         this.selectedActionId = actionId;
-        this.pointPrompt = `${a.name}: choose where to aim. ${cancelHow()}`;
+        this.aimPrompt = () => `${a.name}: choose where to aim. ${cancelHow()}`;
+        this.pointPrompt = this.aimPrompt();
         this.areaWarning = '';
         this.ctx.prompt(this.pointPrompt);
         break;

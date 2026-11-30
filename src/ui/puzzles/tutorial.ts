@@ -9,6 +9,7 @@ import type { PuzzleKind, PuzzleMove, PuzzleState, TutorialStep } from '../../pu
 import { createBoard } from './boards';
 import { glyph } from './glyphs';
 import { btn, h } from './util';
+import { inputText } from '../../input/device';
 
 export interface TutorialHandle {
   el: HTMLElement;
@@ -17,7 +18,8 @@ export interface TutorialHandle {
 }
 
 /** Coach text with `{sym:N}` drawn as the symbol itself. */
-function coachText(kind: PuzzleKind, text: string): DocumentFragment {
+function coachText(kind: PuzzleKind, raw: string): DocumentFragment {
+  const text = inputText(raw);
   const out = document.createDocumentFragment();
   let last = 0;
   for (const m of text.matchAll(/\{sym:(\d+)\}/g)) {

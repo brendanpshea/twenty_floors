@@ -12,6 +12,7 @@ import type {
 } from '../../puzzles/types';
 import { glyph, pipeTile, runeName, wardFlag, wardSprung } from './glyphs';
 import { btn, clearNode, h, reducedMotion } from './util';
+import { inputText } from '../../input/device';
 
 export interface BoardHost {
   dispatch(move: PuzzleMove): void;
@@ -584,9 +585,9 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
   const tools = h('div', 'tf-pz-tools-wards');
   const seg = h('div', 'tf-pz-seg');
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', 'Tap action');
-  const openBtn = btn('tf-pz-segbtn', 'Open', () => setMode('open'), 'Tap opens a tile');
-  const markBtn = btn('tf-pz-segbtn', 'Mark trap', () => setMode('mark'), 'Tap marks a trap');
+  seg.setAttribute('aria-label', inputText('Tap action'));
+  const openBtn = btn('tf-pz-segbtn', 'Open', () => setMode('open'), inputText('Tap opens a tile'));
+  const markBtn = btn('tf-pz-segbtn', 'Mark trap', () => setMode('mark'), inputText('Tap marks a trap'));
   openBtn.dataset.spot = 'act:open';
   markBtn.dataset.spot = 'act:mark';
   seg.append(openBtn, markBtn);

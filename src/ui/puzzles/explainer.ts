@@ -3,6 +3,7 @@ import { EXPLAINERS } from '../../puzzles/explain';
 import type { PuzzleKind } from '../../puzzles/types';
 import { glyph, pipeTile, wardFlag } from './glyphs';
 import { h } from './util';
+import { inputText } from '../../input/device';
 
 function xcell(content?: SVGElement | string, cls = ''): HTMLElement {
   const c = h('span', `tf-pz-xcell ${cls}`.trim());
@@ -45,7 +46,7 @@ function example(kind: PuzzleKind): HTMLElement {
       caption = 'A 1 with one unopened neighbour: that one is the trap.';
       break;
   }
-  box.append(row, h('p', 'tf-pz-xcap', caption));
+  box.append(row, h('p', 'tf-pz-xcap', inputText(caption)));
   return box;
 }
 
@@ -62,7 +63,7 @@ export function buildExplainerCard(kind: PuzzleKind, onDone: () => void, firstTi
   card.appendChild(h('h3', 'tf-pz-card-title', info.title));
   card.appendChild(example(kind));
   const list = h('ol', 'tf-pz-card-list');
-  for (const line of info.lines) list.appendChild(h('li', undefined, line));
+  for (const line of info.lines) list.appendChild(h('li', undefined, inputText(line)));
   card.appendChild(list);
   const go = h('button', 'tf-pz-btn tf-pz-btn--primary', firstTime ? 'Begin' : 'Got it');
   go.type = 'button';

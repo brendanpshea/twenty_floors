@@ -2,6 +2,7 @@ import type { GearIntent, GearModel, ItemDef } from '../core/types';
 import { button, h, prettifyId } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
+import { inputText } from '../input/device';
 
 /**
  * The hero's gear and pack, and the companion's collar: one rendering for the hub (between floors) and the
@@ -157,10 +158,10 @@ export class GearView {
         b.append(h('span', 'tf-qslot-num', String(i + 1)), ic);
         if (q) {
           b.append(h('span', 'tf-qslot-name', nameOf(q.itemId)), h('span', 'tf-qslot-count', `×${q.count}`));
-          b.setAttribute('aria-label', `Quick slot ${i + 1}: ${nameOf(q.itemId)}, ${q.count}. Tap to clear.`);
+          b.setAttribute('aria-label', inputText(`Quick slot ${i + 1}: ${nameOf(q.itemId)}, ${q.count}. Tap to clear.`));
         } else {
           b.append(h('span', 'tf-qslot-name is-empty', armed ? 'Pick below' : 'Empty'));
-          b.setAttribute('aria-label', `Quick slot ${i + 1}, empty. Tap, then choose an item below.`);
+          b.setAttribute('aria-label', inputText(`Quick slot ${i + 1}, empty. Tap, then choose an item below.`));
         }
         b.addEventListener('click', () => {
           if (q) {
