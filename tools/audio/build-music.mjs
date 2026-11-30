@@ -179,12 +179,12 @@ for (const src of midiSources) {
   manifest.midi.push({ id: f.replace(/\.mid$/i, ''), file: `midi/${f}`, bytes: fs.statSync(src).size });
 }
 
-// ---- Defeat sting: the opening of Chopin's Funeral March (Op. 35, III), bars 1-8 of our own transcription (the file is
+// ---- Defeat sting: the opening of Chopin's Funeral March (Op. 35, III), bars 1-2 of our own transcription (the file is
 // partial, bars 13-30 are missing, so only the opening is used), ended with one held B-flat minor chord.
 {
   const src = path.join(builtDir, 'chopin_funeral_march_op35.mid');
   if (fs.existsSync(src)) {
-    const BARS = 8;
+    const BARS = 2; // about 14 s at the piece's tempo with the closing chord (8 bars ran 43 s: too long for a sting)
     const midi = new Midi(fs.readFileSync(src));
     const barTicks = midi.header.ppq * 4;
     const end = BARS * barTicks;
@@ -192,8 +192,8 @@ for (const src of midiSources) {
       tr.notes = tr.notes.filter((n) => n.ticks < end);
       for (const n of tr.notes) n.durationTicks = Math.min(n.durationTicks, end - n.ticks);
       tr.controlChanges = {};
-      // closing chord, held two bars: left hand Bb1 F2 Bb2 F3, right hand Bb3 Db4 F4
-      for (const m of tr.channel === 1 ? [34, 41, 46, 53] : [58, 61, 65]) tr.addNote({ midi: m, ticks: end, durationTicks: barTicks * 2, velocity: 0.34 });
+      // closing chord, held one bar: left hand Bb1 F2 Bb2 F3, right hand Bb3 Db4 F4
+      for (const m of tr.channel === 1 ? [34, 41, 46, 53] : [58, 61, 65]) tr.addNote({ midi: m, ticks: end, durationTicks: barTicks, velocity: 0.34 });
     }
     const bytes = Buffer.from(midi.toArray());
     fs.writeFileSync(path.join(OUT, 'midi', 'chopin_funeral_march_sting.mid'), bytes);
