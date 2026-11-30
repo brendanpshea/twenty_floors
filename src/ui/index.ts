@@ -26,6 +26,7 @@ import { buildHub } from './hub';
 import { buildInventory } from './inventory';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { Tooltip } from './tooltip';
+import { enableArrowFocus } from './focusNav';
 
 /**
  * Build the DOM overlay inside `root` (the fixed, pointer-events:none #ui-root).
@@ -47,6 +48,10 @@ export function createUi(root: HTMLElement): GameUi {
   const loading = new LoadingVeil();
   ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
   root.append(ui);
+
+  // Arrow keys move focus between controls in screens and dialogs (Tab works as before).
+  enableArrowFocus(screenLayer);
+  enableArrowFocus(confirmLayer);
 
   // Block the browser's own gestures on our UI (pinch/double-tap zoom, text selection).
   ui.addEventListener('dblclick', (e) => e.preventDefault());
@@ -89,6 +94,14 @@ export function createUi(root: HTMLElement): GameUi {
     },
     true,
   );
+  // Esc with focus outside the open screen (a click on the dim area, say) still reaches the screen.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !screenOpen || confirmOpen || puzzleOpen) return;
+    const top = screenLayer.firstElementChild;
+    if (!top || top.contains(e.target as Node)) return;
+    e.preventDefault();
+    top.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+  });
   let cancelConfirm: (() => void) | null = null;
 
   /** Disarms the screen currently mounted (so late callbacks cannot fire). */
@@ -111,6 +124,11 @@ export function createUi(root: HTMLElement): GameUi {
     syncInert();
     el.classList.add('is-entering');
     requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove('is-entering')));
+    // Keys need a home: a screen that did not take focus itself gets its main button focused.
+    queueMicrotask(() => {
+      if (!el.isConnected || el.contains(document.activeElement)) return;
+      el.querySelector<HTMLElement>('.tf-btn--primary, button:not([disabled])')?.focus({ preventScroll: true });
+    });
   }
 
   function unmount(el: HTMLElement): void {
@@ -162,16 +180,20 @@ export function createUi(root: HTMLElement): GameUi {
 
     showHelpChoice: () => modal<HelpMode>((done) => buildHelpChoice(done)),
 
-    showHowToPlay: () =>
+    showHowToPlay: (opts) =>
       modal<void>((done) => {
         const r = h('div', 'tf-screen tf-screen--creation');
-        r.append(buildHowTo(() => done(), 'Done'));
+        r.append(buildHowTo(() => done(), 'Done', opts?.controls === true));
         return r;
       }),
 
     showHint: (hint, onClose) => hints.show(hint, onClose),
 
     clearHint: (id) => hints.clear(id),
+
+    dismissHint: () => hints.dismiss(),
+
+    modalOpen: () => screenOpen || confirmOpen || puzzleOpen,
 
     /** A small modal over the running game; it does not replace the current screen. */
     confirm: (q) =>

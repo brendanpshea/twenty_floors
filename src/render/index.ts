@@ -100,6 +100,7 @@ class RendererImpl implements RendererWithDebug {
   private floatSpeed = 1;
   private pickCb: ((p: PickResult) => void) | null = null;
   private hoverCb: ((p: PickResult) => void) | null = null;
+  private secondaryCb: (() => void) | null = null;
   private running = false;
   private raf = 0;
   private frameCb: ((dtMs: number) => void) | null = null;
@@ -169,6 +170,7 @@ class RendererImpl implements RendererWithDebug {
 
     this.rig.heightAt = (x, z) => this.heightAtWorld(x, z);
     this.rig.onTap = (cx, cy) => this.handleTap(cx, cy);
+    this.rig.onSecondary = () => this.secondaryCb?.();
     this.rig.onHover = (cx, cy, inside) => {
       this.hoverX = cx;
       this.hoverY = cy;
@@ -455,6 +457,18 @@ class RendererImpl implements RendererWithDebug {
 
   onHover(cb: (pick: PickResult) => void): void {
     this.hoverCb = cb;
+  }
+
+  onSecondary(cb: () => void): void {
+    this.secondaryCb = cb;
+  }
+
+  cameraYaw(): number {
+    return this.rig.viewYaw;
+  }
+
+  setCursor(cursor: string): void {
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
   }
 
   playEffect(effect: VisualEffect): Promise<void> {

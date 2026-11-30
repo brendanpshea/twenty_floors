@@ -4,6 +4,8 @@ import { GLOSSARY, findTerms, titleCase } from './glossary';
 
 export interface TipContent {
   title: string;
+  /** The keyboard key that does this, shown as a keycap (only to players using a keyboard). */
+  key?: string;
   /** Small line under the title, e.g. the action cost. */
   cost?: ActionCost;
   sub?: string;
@@ -140,6 +142,7 @@ export class Tooltip {
     clear(this.el);
     const head = h('div', 'tf-tip-head');
     head.append(h('span', 'tf-tip-title', c.title));
+    if (c.key) head.append(h('kbd', 'tf-tip-key', c.key));
     if (c.cost) {
       const tag = h('span', 'tf-tip-cost');
       tag.append(costMarker(c.cost), h('span', undefined, COST_LABEL[c.cost]));

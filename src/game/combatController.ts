@@ -1,3 +1,4 @@
+import { cancelHow, tapWord, usesPointer } from '../input/device';
 import type { ActionDef, CellHighlight, CombatApi, Command, CompanionStance, GameEvent, GridPos, PickResult } from '../core/types';
 import {
   SHOVE_PUSH_ID,
@@ -296,7 +297,7 @@ export class CombatController {
       this.ctx.say('Victory!');
     }
     deps.renderer.followEntity('player');
-    if (state.stairsOpen && samePos(state.player.pos, state.plan.exit)) this.ctx.prompt('On the stairs. Tap yourself to descend.', 6000);
+    if (state.stairsOpen && samePos(state.player.pos, state.plan.exit)) this.ctx.prompt(`On the stairs. ${tapWord()} yourself${usesPointer() ? ' or press F' : ''} to descend.`, 6000);
     if (state.depth === 1 && !state.restHintShown && state.player.hp < state.player.maxHp) {
       state.restHintShown = true;
       this.ctx.prompt('Short rest anywhere safe, twice. Campfires fully heal, once each.', 9000);
@@ -367,7 +368,7 @@ export class CombatController {
       if (!this.ctx.deps.options.autoplay && cmd.type === 'action' && cmd.actionId === 'action_surge' && combat.availableActions().some((x) => x.id === 'surge_step') && combat.canUse('surge_step').ok) {
         this.mode = 'point';
         this.selectedActionId = 'surge_step';
-        this.pointPrompt = 'Surge Step: tap a cell within 30 ft to teleport, or press Esc to skip.';
+        this.pointPrompt = `Surge Step: ${tapWord().toLowerCase()} a cell within 30 ft to teleport, or press Esc to skip.`;
         this.areaWarning = '';
         this.ctx.prompt(this.pointPrompt);
         this.renderHighlights();
@@ -409,7 +410,7 @@ export class CombatController {
         if (!sameCell(cell, this.hoverCell)) {
           this.hoverCell = { ...cell };
           this.renderHighlights();
-          this.ctx.prompt(`${a?.name ?? 'Spell'}: tap again to confirm.`, 2500);
+          this.ctx.prompt(`${a?.name ?? 'Spell'}: ${usesPointer() ? 'click again or press Space' : 'tap again'} to confirm.`, 2500);
           return;
         }
       } else if (cellDistance(this.ctx.state.player.pos, cell) > range) {
@@ -546,13 +547,13 @@ export class CombatController {
         this.mode = 'target';
         this.selectedActionId = actionId;
         this.setTargetable(valid);
-        this.ctx.prompt(`${a.name}: choose a target. Tap empty floor or press Esc to cancel.`);
+        this.ctx.prompt(`${a.name}: choose a target. ${cancelHow()}`);
         break;
       }
       case 'point':
         this.mode = 'point';
         this.selectedActionId = actionId;
-        this.pointPrompt = `${a.name}: choose where to aim. Tap empty floor or press Esc to cancel.`;
+        this.pointPrompt = `${a.name}: choose where to aim. ${cancelHow()}`;
         this.areaWarning = '';
         this.ctx.prompt(this.pointPrompt);
         break;
@@ -578,6 +579,120 @@ export class CombatController {
     this.renderHighlights();
     this.scheduleAutoEnd();
     this.ctx.hud();
+  }
+
+  // ------------------------------------------------------------ keyboard
+
+  /** True while the hero is choosing a target or a point for an action. */
+  get aiming(): boolean {
+    return this.selectedActionId !== null && (this.mode === 'target' || this.mode === 'point');
+  }
+
+  /**
+   * One keyboard step toward a neighbouring cell. A creature there is bumped (an attack, as a click on it would be);
+   * floor is walked onto only within this turn's movement, so a held key never turns into a Dash by accident.
+   */
+  async stepTo(cell: GridPos): Promise<void> {
+    if (!this.playerTurn || this.mode !== 'move') return;
+    const ent = this.creatureAtPick({ cell, entityId: null });
+    if (ent) {
+      await this.tap({ cell, entityId: ent });
+      return;
+    }
+    if (!this.ctx.state.nav.isWalkable(cell)) return;
+    if (!this.reach.has(key(cell))) {
+      this.ctx.prompt('No movement left.', 1400);
+      return;
+    }
+    await this.tap({ cell, entityId: null });
+  }
+
+  /** Aiming a point action from the keyboard: move the aim by one cell (it starts at the nearest enemy). */
+  aimStep(dx: number, dy: number): void {
+    if (!this.playerTurn || this.mode !== 'point') return;
+    const base = this.hoverCell ?? this.nearestEnemyCell() ?? this.ctx.state.player.pos;
+    this.aimAt({ x: base.x + dx, y: base.y + dy });
+  }
+
+  /** Put the aim of a point action on a cell. */
+  aimAt(cell: GridPos): void {
+    if (!this.playerTurn || this.mode !== 'point') return;
+    const plan = this.ctx.state.plan;
+    if (cell.x < 0 || cell.y < 0 || cell.x >= plan.width || cell.y >= plan.height) return;
+    this.hover({ cell, entityId: null });
+    this.hoverCell = { ...cell };
+    this.renderHighlights();
+  }
+
+  private nearestEnemyCell(): GridPos | null {
+    const combat = this.combat;
+    if (!combat) return null;
+    const me = this.ctx.state.player.pos;
+    let best: GridPos | null = null;
+    let bd = Infinity;
+    for (const c of combat.creatures()) {
+      if (c.faction !== 'enemy' || c.dead || c.hp <= 0 || !isEntityVisible(this.ctx.state, c.id)) continue;
+      const d = Math.max(Math.abs(c.pos.x - me.x), Math.abs(c.pos.y - me.y));
+      if (d < bd) {
+        bd = d;
+        best = c.pos;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Space or Enter while aiming: use the action on the selected target (the nearest one it can hit when none is
+   * selected) or at the aimed cell. Returns false when nothing is being aimed.
+   */
+  async confirmAim(): Promise<boolean> {
+    if (!this.playerTurn || !this.aiming || !this.combat) return false;
+    const state = this.ctx.state;
+    if (this.mode === 'target') {
+      let id = state.targetId && this.targetable.includes(state.targetId) ? state.targetId : null;
+      if (!id) {
+        const me = state.player.pos;
+        const dist = (t: string): number => {
+          const c = this.combat?.creature(t);
+          return c ? Math.max(Math.abs(c.pos.x - me.x), Math.abs(c.pos.y - me.y)) : Infinity;
+        };
+        id = [...this.targetable].sort((a, b) => dist(a) - dist(b))[0] ?? null;
+      }
+      const c = id ? this.combat.creature(id) : undefined;
+      if (!id || !c) return true;
+      state.targetId = id;
+      await this.tap({ cell: c.pos, entityId: id });
+      return true;
+    }
+    const cell = this.hoverCell ?? this.nearestEnemyCell();
+    if (!cell) {
+      this.ctx.prompt('Move the aim first (arrow keys or Tab).', 2000);
+      return true;
+    }
+    this.hoverCell = { ...cell };
+    await this.tap({ cell, entityId: null });
+    return true;
+  }
+
+  /** The mouse cursor over what is under the pointer. */
+  cursorFor(pick: PickResult): string {
+    if (!this.playerTurn || !this.combat) return '';
+    const ent = this.creatureAtPick(pick);
+    if (this.mode === 'target' && this.selectedActionId) {
+      if (ent) return this.targetable.includes(ent) ? 'crosshair' : 'not-allowed';
+      return '';
+    }
+    if (this.mode === 'point' && this.selectedActionId) {
+      if (!pick.cell) return 'not-allowed';
+      const a = this.combat.availableActions().find((x) => x.id === this.selectedActionId);
+      const range = a?.targeting.kind === 'point' ? a.targeting.range : 0;
+      return range === 0 || cellDistance(this.ctx.state.player.pos, pick.cell) <= range ? 'crosshair' : 'not-allowed';
+    }
+    if (ent) return ent === 'player' || ent === 'companion' ? '' : 'pointer';
+    const cell = pick.cell;
+    if (!cell || !this.ctx.state.nav.isWalkable(cell)) return '';
+    if (this.reach.has(key(cell))) return 'pointer';
+    return this.dashPlan(cell) ? 'pointer' : 'not-allowed';
   }
 
   /** The bot's turn: the scripted hero policy decides. Resolves when the command has played out. */

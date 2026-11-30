@@ -1,4 +1,5 @@
 import type { HudAction } from '../core/types';
+import { keyLabel } from '../input/keymap';
 
 /**
  * Generic actions that are rarely the right pick: they live in the "More" menu at the end of the action bar rather
@@ -18,9 +19,9 @@ export const MORE_ACTION_IDS: ReadonlySet<string> = new Set([
 ]);
 
 /** Keyboard shortcut for Dodge (the bar's numbers only count the buttons on the bar itself). */
-export const DODGE_KEY = 'D';
+export const DODGE_KEY = keyLabel('dodge');
 /** Keyboard shortcut that opens or closes the More menu. */
-export const MORE_KEY = 'M';
+export const MORE_KEY = keyLabel('more');
 
 export function splitBarActions(actions: readonly HudAction[]): { bar: HudAction[]; more: HudAction[] } {
   const bar: HudAction[] = [];

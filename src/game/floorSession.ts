@@ -1,4 +1,7 @@
 import { Rng, floorSeed } from '../core/rng';
+import { actionFor, isMoveAction, screenToGrid } from '../input/keymap';
+import type { KeyAction, KeyLike } from '../input/keymap';
+import { Stepper } from '../input/stepper';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, RiderPolicy, UiIntent } from '../core/types';
@@ -53,6 +56,8 @@ export class FloorSession {
   readonly hints: HintDirector;
   /** One-time low-HP prompts for the hero and the companion. */
   private readonly lowHp: LowHpWatch;
+  /** Held movement keys: one step per press, repeating while held. */
+  readonly stepper = new Stepper((right, up) => this.stepScreen(right, up));
 
   constructor(
     private readonly deps: GameDeps,
@@ -417,6 +422,7 @@ export class FloorSession {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.stepper.stop();
     const r = this.deps.renderer;
     r.setHighlights([]);
     r.followEntity(null);
@@ -442,7 +448,7 @@ export class FloorSession {
 
   private get inputBlocked(): boolean {
     // A lock puzzle holds the game still: no input reaches the floor while it is open.
-    return this.disposed || this.menuOpen || !this.entered || this.state.finished || this.explore?.puzzleOpen === true;
+    return this.disposed || this.menuOpen || !this.entered || this.state.finished || this.explore?.puzzleOpen === true || this.deps.ui.modalOpen?.() === true;
   }
 
   private safe(p: Promise<void>): void {
@@ -458,15 +464,153 @@ export class FloorSession {
   }
 
   handleHover(pick: PickResult): void {
-    if (this.inputBlocked) return;
+    if (this.inputBlocked) {
+      this.deps.renderer.setCursor?.('');
+      return;
+    }
     if (this.state.mode === 'combat') this.combat.hover(pick);
     else this.explore.hover(pick);
+    this.deps.renderer.setCursor?.(this.state.mode === 'combat' ? this.combat.cursorFor(pick) : this.explore.cursorFor(pick));
   }
 
-  handleKey(key: string, shift = false): void {
+  /** A right click on the floor view: let go of whatever is being aimed, or of the selected target. */
+  handleSecondary(): void {
     if (this.inputBlocked) return;
-    if (key === 'Escape') this.handleIntent({ type: 'cancel' });
-    else if (key === 'Tab') this.cycleTarget(shift ? -1 : 1);
+    if (this.state.mode === 'combat' && this.combat.selectedActionId) {
+      this.handleIntent({ type: 'cancel' });
+      return;
+    }
+    if (this.state.targetId !== null && !this.combat.busy) {
+      this.state.targetId = null;
+      this.pushHud();
+    }
+  }
+
+  /**
+   * A key went down. Returns true when it was a game key (the caller then stops the browser acting on it).
+   * Slots, the More menu, Dodge, the stance and the pack belong to the HUD, which answers them first.
+   */
+  handleKeyDown(e: KeyLike): boolean {
+    if (this.inputBlocked) return false;
+    const a = actionFor(e);
+    if (a === null) return false;
+    if (isMoveAction(a)) {
+      this.stepper.press(a);
+      return true;
+    }
+    if (!this.isGameAction(a)) return false;
+    if (!e.repeat) this.runKeyAction(a);
+    return true;
+  }
+
+  private isGameAction(a: KeyAction): boolean {
+    return a === 'cancel' || a === 'confirm' || a === 'targetNext' || a === 'targetPrev' || a === 'interact' || a === 'rest' || a === 'help' || a === 'camRecenter';
+  }
+
+  /** A key went up: stop repeating its step. */
+  handleKeyUp(e: KeyLike): void {
+    const a = actionFor({ key: e.key, code: e.code });
+    if (isMoveAction(a)) this.stepper.release(a);
+  }
+
+  /** The window lost focus: no key is held any more. */
+  releaseKeys(): void {
+    this.stepper.stop();
+  }
+
+  private runKeyAction(a: KeyAction): void {
+    switch (a) {
+      case 'cancel':
+        this.escape();
+        break;
+      case 'confirm':
+        this.safe(this.confirm());
+        break;
+      case 'targetNext':
+        this.cycleTarget(1);
+        break;
+      case 'targetPrev':
+        this.cycleTarget(-1);
+        break;
+      case 'interact':
+        if (this.state.mode === 'explore') this.safe(this.explore.interact());
+        break;
+      case 'rest':
+        if (this.state.mode === 'explore') this.safe(this.explore.rest());
+        break;
+      case 'help':
+        this.safe(this.openHowTo());
+        break;
+      case 'camRecenter':
+        this.recenterCamera();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Esc: let go of an aimed action, else close the hint callout, else open the pause menu. */
+  escape(): void {
+    if (this.inputBlocked) return;
+    if (this.state.mode === 'combat' && this.combat.selectedActionId) {
+      this.handleIntent({ type: 'cancel' });
+      return;
+    }
+    if (this.deps.ui.dismissHint?.()) return;
+    this.handleIntent({ type: 'openMenu' });
+  }
+
+  /** Space or Enter: use the aimed action, otherwise end the turn (asking first when the rules say to). */
+  async confirm(): Promise<void> {
+    if (this.state.mode !== 'combat') return;
+    if (this.combat.aiming) {
+      await this.combat.confirmAim();
+      return;
+    }
+    this.handleIntent({ type: 'endTurn' });
+  }
+
+  /** One step in a screen direction (right, up): turned into a grid step by the camera's yaw, then taken as a click would. */
+  async stepScreen(right: number, up: number): Promise<void> {
+    if (this.inputBlocked) {
+      // A panel or lock took over while a key was held: its keyup never reaches us, so stop repeating.
+      this.stepper.stop();
+      return;
+    }
+    const [dx, dy] = screenToGrid(right, up, this.deps.renderer.cameraYaw?.() ?? 0);
+    if (dx === 0 && dy === 0) return;
+    await this.stepGrid(dx, dy);
+  }
+
+  /** One step to a neighbouring cell, exploring or fighting. */
+  async stepGrid(dx: number, dy: number): Promise<void> {
+    if (this.inputBlocked) return;
+    const here = this.state.player.pos;
+    if (this.state.mode === 'combat') {
+      if (this.combat.mode === 'point') this.combat.aimStep(dx, dy);
+      else await this.combat.stepTo({ x: here.x + dx, y: here.y + dy });
+      return;
+    }
+    await this.explore.step(dx, dy);
+  }
+
+  /** Home: the camera back on the hero. */
+  recenterCamera(): void {
+    const r = this.deps.renderer;
+    r.focusCamera(this.state.player.pos);
+    if (this.state.mode === 'explore') r.followEntity('player');
+  }
+
+  /** H or ?: the how-to-play pages (which carry the Controls list). */
+  private async openHowTo(): Promise<void> {
+    if (this.menuOpen || this.combat.busy) return;
+    this.stepper.stop();
+    this.menuOpen = true;
+    try {
+      await this.deps.ui.showHowToPlay({ controls: true });
+    } finally {
+      this.menuOpen = false;
+    }
   }
 
   /**
@@ -486,6 +630,7 @@ export class FloorSession {
     const next = pool[(at + dir + pool.length) % pool.length] as Creature;
     state.targetId = next.id;
     if (state.mode === 'combat' && !this.combat.busy) this.deps.renderer.focusCamera(next.pos);
+    if (state.mode === 'combat' && this.combat.mode === 'point') this.combat.aimAt(next.pos);
     this.deps.audio.play('uiClick');
     this.pushHud();
   }
@@ -598,6 +743,7 @@ export class FloorSession {
   }
 
   private async openMenu(): Promise<void> {
+    this.stepper.stop();
     this.menuOpen = true;
     try {
       for (;;) {
@@ -680,6 +826,7 @@ export class FloorSession {
   }
 
   private async openInventory(): Promise<void> {
+    this.stepper.stop();
     this.menuOpen = true;
     try {
       this.hints.clear('inventory');

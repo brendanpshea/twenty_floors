@@ -1,3 +1,4 @@
+import type { KeyLike } from '../input/keymap';
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import type { CompanionState, SaveSlotView, TitleChoice } from '../core/types';
@@ -67,14 +68,24 @@ export class Game {
     const { renderer, ui, options, storage } = deps;
     renderer.onPick((p) => this.session?.handlePick(p));
     renderer.onHover((p) => this.session?.handleHover(p));
+    renderer.onSecondary?.(() => this.session?.handleSecondary());
     ui.onIntent((i) => this.session?.handleIntent(i));
     const quality = ensureQuality(deps);
     quality.isBusy = () => this.session?.probeBusy ?? true;
   }
 
-  /** Keyboard input (the shell forwards keys here). */
-  handleKey(key: string, shift = false): void {
-    this.session?.handleKey(key, shift);
+  /** A key went down (the shell forwards keys here). True when it was a game key. */
+  handleKeyDown(e: KeyLike): boolean {
+    return this.session?.handleKeyDown(e) ?? false;
+  }
+
+  handleKeyUp(e: KeyLike): void {
+    this.session?.handleKeyUp(e);
+  }
+
+  /** The window lost focus. */
+  releaseKeys(): void {
+    this.session?.releaseKeys();
   }
 
   stop(): void {

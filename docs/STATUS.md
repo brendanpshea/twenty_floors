@@ -984,3 +984,16 @@ Procedural props are replaced by KayKit Dungeon Remastered and Halloween Bits mo
 - **Size**: `kk_dungeon.glb` 247 KB, `kk_halloween.glb` 113 KB, `kn_survival.glb` 20 KB, `kn_graveyard.glb` 23 KB, manifest 1 KB (about 405 KB total, one 256 px atlas each; nothing added to the initial download, loaded lazily at medium/high).
 - **Cost per floor** (props only, preview seed 7 depth 4, procedural to model at high): meshes (draw calls, shadows draw them again) crypt 15 to 14, hold 27 to 34, library 16 to 15, sewers 18 to 19, foundry 17 to 16; triangles crypt 30k to 67k, hold 34k to 66k, library 75k to 83k, sewers 33k to 71k, foundry 38k to 41k. Low is the procedural column (no change from before).
 - Preview: `propmodels=0` (A/B), `gallery=1&only=models` (the swapped types, each four times), `window.__renderer.propStats()`. Tests: `src/render/propModels.test.ts`.
+
+## Keyboard and mouse (30 November 2026)
+
+The game is playable on a desktop with keyboard and mouse; touch is unchanged.
+Design is in `docs/DESIGN.md` ("Controls"). Code: `src/input/` (keymap table,
+input-device detection, held-key stepper), key routing in `FloorSession`
+(`handleKeyDown`, `stepScreen`, `escape`, `confirm`), keyboard steps and aiming
+in `Explore` and `CombatController`, arrow-key focus in `src/ui/focusNav.ts`.
+Changes to old behaviour: WASD/arrows now step the hero (the camera moved to
+Shift+WASD); Dodge is X (D is a step); C is inventory, stance is B or G.
+Not done: key rebinding screen (the table supports it); the hub/shop screens
+and the other lock kinds rely on their existing keyboard handling and were not
+re-driven in a browser (see the report in the commit).

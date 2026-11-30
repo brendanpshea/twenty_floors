@@ -173,7 +173,7 @@ describe('End Turn hint', () => {
     const hud = lastHud(f);
     expect(hud.combat?.dodgeHint).toBe(true);
     const text = dodgeHintText(hud.combat?.dodgeHint, splitBarActions(hud.actions).more);
-    expect(text).toBe('Action unused. Dodge: ⋯ More or D');
+    expect(text).toBe('Action unused. Dodge: ⋯ More or X');
     await f.s.combat.selectAction('dodge');
     expect(lastHud(f).combat?.dodgeHint).toBeFalsy();
   });

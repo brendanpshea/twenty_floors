@@ -1,4 +1,6 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
+import { CAMERA_HOLD, actionFor, isTypingTarget } from '../input/keymap';
+import type { KeyAction } from '../input/keymap';
 import { angleDiff, clamp } from './util';
 
 const PITCH_MIN = MathUtils.degToRad(35);
@@ -59,6 +61,8 @@ export class CameraRig {
   follow: ((out: Vector3) => boolean) | null = null;
   onTap: ((clientX: number, clientY: number) => void) | null = null;
   onHover: ((clientX: number, clientY: number, inside: boolean) => void) | null = null;
+  /** A right click that was not a drag. */
+  onSecondary: (() => void) | null = null;
 
   private ptrs = new Map<number, Ptr>();
   private gesture: Gesture = 'none';
@@ -67,7 +71,8 @@ export class CameraRig {
   private pinchAng = 0;
   private pinchX = 0;
   private pinchY = 0;
-  private keys = new Set<string>();
+  /** Camera keys held right now, by physical key (so Shift can be let go first). */
+  private keys = new Map<string, KeyAction>();
   private tmp = new Vector3();
   private shakeAmp = 0;
   private attached = false;
@@ -205,7 +210,8 @@ export class CameraRig {
     this.ptrs.set(e.pointerId, p);
     if (this.ptrs.size === 1) {
       this.tapCandidate = e.button === 0;
-      this.gesture = e.button === 0 ? 'pan' : 'rotate';
+      // Left and middle drags slide the camera; right drag turns it.
+      this.gesture = e.button === 0 || e.button === 1 ? 'pan' : 'rotate';
     } else {
       this.tapCandidate = false;
       this.beginMulti();
@@ -288,6 +294,7 @@ export class CameraRig {
     }
     if (this.ptrs.size === 0) {
       if (this.tapCandidate && !p.moved && p.button === 0 && this.onTap) this.onTap(e.clientX, e.clientY);
+      else if (!p.moved && p.button === 2 && p.type === 'mouse') this.onSecondary?.();
       this.tapCandidate = false;
       this.gesture = 'none';
     } else if (this.ptrs.size === 1) {
@@ -326,19 +333,13 @@ export class CameraRig {
     this.dist = clamp(this.dist * Math.exp(e.deltaY * unit * 0.0012), DIST_MIN, this.distMax);
   };
 
-  private typing(e: KeyboardEvent): boolean {
-    const t = e.target as HTMLElement | null;
-    if (!t) return false;
-    const tag = t.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
-  }
-
   private onKeyDown = (e: KeyboardEvent): void => {
-    if (e.ctrlKey || e.metaKey || e.altKey || this.typing(e)) return;
-    this.keys.add(e.key.toLowerCase());
+    if (isTypingTarget(e.target)) return;
+    const a = actionFor(e);
+    if (a && CAMERA_HOLD.has(a)) this.keys.set(e.code || e.key, a);
   };
   private onKeyUp = (e: KeyboardEvent): void => {
-    this.keys.delete(e.key.toLowerCase());
+    this.keys.delete(e.code || e.key);
   };
   private onBlur = (): void => {
     this.keys.clear();
@@ -364,14 +365,14 @@ export class CameraRig {
   // ---- per frame ---------------------------------------------------------
 
   update(dt: number): void {
-    const keys = this.keys;
-    if (keys.size > 0) {
+    if (this.keys.size > 0) {
+      const held = new Set(this.keys.values());
       let kx = 0;
       let kz = 0;
-      if (keys.has('a') || keys.has('arrowleft')) kx -= 1;
-      if (keys.has('d') || keys.has('arrowright')) kx += 1;
-      if (keys.has('w') || keys.has('arrowup')) kz += 1;
-      if (keys.has('s') || keys.has('arrowdown')) kz -= 1;
+      if (held.has('camPanLeft')) kx -= 1;
+      if (held.has('camPanRight')) kx += 1;
+      if (held.has('camPanUp')) kz += 1;
+      if (held.has('camPanDown')) kz -= 1;
       if (kx !== 0 || kz !== 0) {
         const sp = this.cDist * 0.9 * dt;
         const rx = Math.cos(this.cYaw);
@@ -383,10 +384,10 @@ export class CameraRig {
         this.clampTarget();
         this.follow = null;
       }
-      if (keys.has('q')) this.yaw += 1.7 * dt;
-      if (keys.has('e')) this.yaw -= 1.7 * dt;
-      if (keys.has('+') || keys.has('=')) this.dist = clamp(this.dist * Math.exp(-1.3 * dt), DIST_MIN, this.distMax);
-      if (keys.has('-') || keys.has('_')) this.dist = clamp(this.dist * Math.exp(1.3 * dt), DIST_MIN, this.distMax);
+      if (held.has('camLeft')) this.yaw += 1.7 * dt;
+      if (held.has('camRight')) this.yaw -= 1.7 * dt;
+      if (held.has('camZoomIn')) this.dist = clamp(this.dist * Math.exp(-1.3 * dt), DIST_MIN, this.distMax);
+      if (held.has('camZoomOut')) this.dist = clamp(this.dist * Math.exp(1.3 * dt), DIST_MIN, this.distMax);
     }
     if (this.follow && this.follow(this.tmp)) {
       this.target.x = this.tmp.x;
