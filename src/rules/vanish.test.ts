@@ -315,3 +315,44 @@ describe('Vanish: the hero bot', () => {
   });
 
 });
+
+describe('Vanish: Faerie Fire (outlined)', () => {
+  const walls = wall(8, [3, 4, 5, 6, 7]);
+  const glow: ActionDef = {
+    id: 'glow',
+    name: 'Glow',
+    description: '',
+    cost: 'action',
+    targeting: { kind: 'point', range: 30, area: { shape: 'sphere', size: 9 } },
+    save: { ability: 'dex', dc: 30, halfOnSave: false },
+    applies: { condition: 'outlined', rounds: 10 },
+  };
+
+  it('outlining a hidden hero reveals it, and clears the lost tracking', () => {
+    const s = start([hero(at(3, 5)), foe('orc', at(12, 5), { actions: [club, glow] })], arena({ walls }), { bonus: 30, mode: 'normal' });
+    s.rng.queue = [10];
+    s.combat.execute({ type: 'endTurn' });
+    expect(s.combat.heroHidden()).toBe(true);
+    expect(s.combat.activeId).toBe('orc');
+    s.rng.queue = [1];
+    s.combat.execute({ type: 'action', actionId: 'glow', point: at(10, 1) });
+    expect(s.h.conditions.some((c) => c.condition === 'outlined')).toBe(true);
+    expect(s.combat.heroHidden()).toBe(false);
+    expect(s.combat.lostTrack()).toEqual([]);
+  });
+
+  it('an outlined hero cannot hide again out of sight, until the light ends', () => {
+    const s = start([hero(at(3, 5)), foe('orc', at(12, 5))], arena({ walls }), { bonus: 30, mode: 'normal' });
+    s.h.conditions.push({ condition: 'outlined', rounds: 10 });
+    s.rng.queue = [20];
+    s.combat.execute({ type: 'endTurn' });
+    expect(s.combat.lostTrack()).toEqual([]);
+    expect(s.combat.heroHidden()).toBe(false);
+    expect(s.rng.queue).toEqual([20]);
+    s.h.conditions = [];
+    while (s.combat.activeId !== 'player') s.combat.execute({ type: 'endTurn' });
+    s.rng.queue = [20];
+    s.combat.execute({ type: 'endTurn' });
+    expect(s.combat.heroHidden()).toBe(true);
+  });
+});

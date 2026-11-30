@@ -1910,6 +1910,10 @@
   gap: 4px;
   opacity: 0.85;
 }
+/* display above would otherwise beat the hidden attribute: the chip showed even when the hero was in plain sight. */
+.tf-chip--hidden[hidden] {
+  display: none;
+}
 
 /* Downed, not dead: the hero lies unconscious and rolls death saves. */
 .tf-down {

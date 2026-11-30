@@ -311,6 +311,13 @@ const SCREENS: Record<string, Runner> = {
     hud.concentration = { spellName: 'Bless', roundsLeft: 8 };
     pushHud();
   },
+  // Faerie Fire on the hero: the Outlined chip, and no Hidden chip beside it.
+  'hud-outlined': () => {
+    hud = combatHud();
+    hud.player.conditions = ['outlined'];
+    delete hud.player.hidden;
+    pushHud();
+  },
   'hud-target-cover': () => {
     hud = combatHud();
     if (hud.target) hud.target = { ...hud.target, name: 'Goblin Archer', faction: 'enemy', cover: 2, tactic: 'archer', description: 'Keeps behind the pillar and picks its shots.' };

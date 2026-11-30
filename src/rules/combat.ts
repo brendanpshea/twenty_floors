@@ -1316,6 +1316,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function applyConditions(target: Creature, a: ActionDef, source: Creature): void {
     if (!a.applies) return;
     addCondition(target, a.applies, source);
+    // Faerie Fire shows a hidden hero: the light outlines it, so every enemy finds it again (and it cannot hide while it lasts).
+    if (target.id === 'player' && hasCondition(target, 'outlined')) {
+      revealHero(target, true);
+      revealOpener(target);
+    }
     const main = a.applies.condition;
     for (const e of a.alsoApplies ?? []) {
       // An endsWith entry needs the main condition on the target to hang from (it may have been immune).
@@ -2859,8 +2864,6 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (amount > 0 || !ok) dealDamage(t, amount, part.type, att.id, false);
       }
       if (!ok && isAlive(t) && a.applies) applyConditions(t, a, att);
-      // Faerie Fire shows a hidden hero: the light outlines it, so every enemy finds it again.
-      if (!ok && t.id === 'player' && a.applies?.condition === 'outlined') revealHero(t);
       if (!ok && push && isAlive(t)) pushTarget(att, t);
     }
   }
@@ -3034,8 +3037,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     else feature(hero, 'hiddenEnd', 'Spotted', {});
   }
   /** The hero's attack (or other hostile act) gives it away to every enemy, unless it is otherwise invisible. */
-  function revealHero(hero: Creature): void {
-    if (lost.size === 0 || hasFlag(hero, 'unseen')) return;
+  function revealHero(hero: Creature, force = false): void {
+    if (lost.size === 0 || (!force && hasFlag(hero, 'unseen'))) return;
     lost.clear();
     heroMark = { x: hero.pos.x, y: hero.pos.y };
     syncHidden();
@@ -3053,6 +3056,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function hideCheck(hero: Creature): void {
     const hs = options.heroStealth;
     if (!hs || !isAlive(hero) || opener.has(hero.id) || hasCondition(hero, 'petrified')) return;
+    // Faerie Fire: an outlined creature cannot hide, and there is nothing to hide behind.
+    if (hasCondition(hero, 'outlined')) return;
     const foes = livingFoes();
     if (foes.length === 0 || foes.some((e) => seesHero(e, hero))) return;
     const tracking = foes.filter((e) => !lost.has(e.id));

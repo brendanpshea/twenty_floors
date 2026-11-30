@@ -196,7 +196,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       ...(state.prepared.length > 0
         ? { prepared: state.prepared.map((p) => ({ name: preparedNames([p]), hint: 'Cast before the fight: takes effect when it starts, with no action. A rest drops it, with no refund.' })) }
         : {}),
-      ...(inCombat && combat.heroHidden() ? { hidden: true } : {}),
+      ...(inCombat && combat.heroHidden() && !player.conditions.some((c) => c.condition === 'outlined') ? { hidden: true } : {}),
     },
     actions: [],
     log: [...state.log],

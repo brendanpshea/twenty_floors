@@ -569,7 +569,7 @@ export function buildHub(
     const sorted = model.shop.map((e, i) => ({ e, i, r: shopRank(e) })).sort((a, b) => a.r - b.r || a.i - b.i);
     const hiddenCount = sorted.filter((x) => x.r >= 5).length;
     const shown = showAll ? sorted : sorted.filter((x) => x.r < 5);
-    const grid = h('div', 'tf-shop');
+    const grid = h('div', 'tf-shop tf-shop--cols');
     for (const { e } of shown) {
       const c = h('div', `tf-shop-item${e.affordable ? '' : ' is-unaffordable'}${rarityClass(e.item)}`);
       const ic = h('span', 'tf-inv-icon');
@@ -676,8 +676,11 @@ export function buildHub(
       return s.el;
     }
     s.body.append(h('p', 'tf-hint', `The smith upgrades gear you own, for gold. Your level: ${sm.level}. Magic items stay as found.`));
-    s.body.append(h('h3', 'tf-sub-title', 'Upgrades'));
-    if (sm.entries.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing to upgrade.'));
+    const cols = h('div', 'tf-smith-cols');
+    const ups = h('div', 'tf-smith-col');
+    const sells = h('div', 'tf-smith-col');
+    ups.append(h('h3', 'tf-sub-title', 'Upgrades'));
+    if (sm.entries.length === 0) ups.append(h('p', 'tf-hint', 'Nothing to upgrade.'));
     const list = h('div', 'tf-shop');
     for (const e of sm.entries) {
       const where = e.slot ? (GEAR_WHERE[e.slot] ?? '') : 'Pack';
@@ -709,20 +712,20 @@ export function buildHub(
         );
       }
     }
-    s.body.append(list);
+    ups.append(list);
     if (sm.notes.length > 0) {
-      s.body.append(h('h3', 'tf-sub-title', 'Not for the smith'));
+      ups.append(h('h3', 'tf-sub-title', 'Not for the smith'));
       const notes = h('div', 'tf-shop');
       for (const n of sm.notes) {
         const { row, info } = smithRow(n.name, n.itemId, [n.slot ? (GEAR_WHERE[n.slot] ?? '') : 'Pack'], 'is-locked');
         info.append(h('div', 'tf-smith-reason', n.reason));
         notes.append(row);
       }
-      s.body.append(notes);
+      ups.append(notes);
     }
-    s.body.append(h('h3', 'tf-sub-title', 'Sell to the smith'));
-    s.body.append(h('p', 'tf-hint', 'The smith pays half the value.'));
-    if (sm.sell.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing the smith would buy.'));
+    sells.append(h('h3', 'tf-sub-title', 'Sell to the smith'));
+    sells.append(h('p', 'tf-hint', 'The smith pays half the value.'));
+    if (sm.sell.length === 0) sells.append(h('p', 'tf-hint', 'Nothing the smith would buy.'));
     const sell = h('div', 'tf-shop');
     for (const e of sm.sell) {
       const { row } = smithRow(e.name, e.itemId, [e.inUse ? 'In use' : e.spare > 1 ? `${e.spare} spare` : 'Spare']);
@@ -745,7 +748,9 @@ export function buildHub(
         );
       }
     }
-    s.body.append(sell);
+    sells.append(sell);
+    cols.append(ups, sells);
+    s.body.append(cols);
     return s.el;
   }
 
@@ -819,8 +824,10 @@ export function buildHub(
       const right = h('div', 'tf-hub-col');
       const comp = companionSection();
       if (comp) right.append(comp);
-      right.append(merchantSection());
-      grid.append(left, right);
+      // The merchant gets the full width under the character and the companion, so a long list never leaves one side empty.
+      const shop = h('div', 'tf-hub-wide');
+      shop.append(merchantSection());
+      grid.append(left, right, shop);
       body.append(grid);
     });
     renderFoot();

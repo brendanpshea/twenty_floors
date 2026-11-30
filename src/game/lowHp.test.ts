@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GridPos, HudModel } from '../core/types';
 import { newCompanionState } from '../rules';
 import { FloorSession } from './floorSession';
+import { buildHudModel } from './hudModel';
 import { LOW_HP_TEXT, LowHpWatch } from './lowHp';
 import { quickCharacter } from './quickBuild';
 import { makeHarness, until } from './testing/fakes';
@@ -198,5 +199,20 @@ describe('LowHpWatch', () => {
     w.update(model('explore', 40, { comp: 4 }), st);
     w.update(model('explore', 40, { comp: 4 }), st);
     expect(out.prompts).toEqual([LOW_HP_TEXT.companionNearSite('Rex')]);
+  });
+});
+
+describe('the HUD model: Hidden and Outlined', () => {
+  it('never shows Hidden on an outlined hero (Faerie Fire), only on a hidden one', async () => {
+    const { h, s } = await enter(false);
+    await startFight(s, h);
+    const real = s.combat.combat as NonNullable<typeof s.combat.combat>;
+    const stub = new Proxy(real, { get: (t, k) => (k === 'heroHidden' ? () => true : Reflect.get(t, k)) });
+    const inp = { state: s.state, combat: stub, selectedActionId: null, busy: false };
+    expect(buildHudModel(inp).player.hidden).toBe(true);
+    s.state.player.conditions.push({ condition: 'outlined', rounds: 10 });
+    const m = buildHudModel(inp);
+    expect(m.player.hidden).toBeUndefined();
+    expect(JSON.stringify(m.player.conditions)).toMatch(/outlined/i);
   });
 });
