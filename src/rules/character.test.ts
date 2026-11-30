@@ -329,30 +329,18 @@ describe('hub helpers', () => {
     expect(floorReward(2)).toBeGreaterThan(floorReward(1));
   });
 
-  it('offers a curated, deterministic selection: potions, weapons, armor, a shield, nothing magic early', () => {
+  it('the apothecary offers a deterministic selection: potions and oils, no gear, no +N, at most one curio', () => {
     const s1 = shopStock(1);
     expect(shopStock(1).map((i) => i.id)).toEqual(s1.map((i) => i.id));
     expect(s1.some((i) => i.id === 'potion_healing')).toBe(true);
     expect(s1.some((i) => i.id === 'potion_greater_healing')).toBe(false);
     expect(shopStock(3).some((i) => i.id === 'potion_greater_healing')).toBe(true);
-    expect(s1.some((i) => i.kind === 'armor')).toBe(true);
-    expect(s1.some((i) => i.kind === 'shield')).toBe(true);
-    expect(s1.filter((i) => i.kind === 'weapon').length).toBeLessThanOrEqual(4);
-    for (const d of [1, 2, 3]) expect(shopStock(d).some((i) => i.magicBonus)).toBe(false);
-    for (let i = 1; i < s1.length; i++) expect(s1[i]!.cost).toBeGreaterThanOrEqual(s1[i - 1]!.cost);
-  });
-
-  it('sells no permanent magic; the scheduled +N gear only when that variant is on, by bonus at the gated depths', () => {
-    for (let d = 1; d <= 20; d++) expect(shopStock(d).some((i) => i.magicBonus || (i.rarity && i.kind !== 'consumable' && i.rarity !== 'common'))).toBe(false);
-    ITEM_GATING.shopScheduledMagic = true;
-    try {
-      expect(shopStock(4).some((i) => i.magicBonus === 1)).toBe(true);
-      expect(shopStock(8).some((i) => (i.magicBonus ?? 0) >= 2)).toBe(false);
-      expect(shopStock(9).some((i) => (i.magicBonus ?? 0) <= 2 && i.magicBonus)).toBe(true);
-      for (const d of [4, 5, 6, 7, 8]) expect(shopStock(d).every((i) => (i.magicBonus ?? 0) <= 1)).toBe(true);
-    } finally {
-      ITEM_GATING.shopScheduledMagic = false;
+    for (let d = 1; d <= 20; d++) {
+      const stock = shopStock(d, hero());
+      expect(stock.some((i) => i.kind === 'armor' || i.kind === 'shield' || i.kind === 'weapon'), `depth ${d}`).toBe(false);
+      expect(stock.some((i) => i.magicBonus), `depth ${d}`).toBe(false);
     }
+    for (let i = 1; i < s1.length; i++) expect(s1[i]!.cost).toBeGreaterThanOrEqual(s1[i - 1]!.cost);
   });
 
   it('buys items without mutating and refuses when poor', () => {

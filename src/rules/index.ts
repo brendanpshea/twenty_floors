@@ -21,6 +21,8 @@ export {
   shopStock,
   buyItem,
   shopPrice,
+  shopCost,
+  curioFor,
   perksOf,
   equipItem,
   canEquip,
@@ -175,3 +177,5 @@ export { PREP_PREFIX, prepId, parsePrepId, canPrepare, prepOptions, prepareSpell
 export { ARROW_RULE, usesBow, floorArrow, arrowFor, type ArrowDrop } from './arrows';
 
 export { SWARM_TUNING, swarmMultiplier, hitChanceAgainst, expectedHeroAc, swarmCandidates, pickSwarm, extraSwarmCells, type SwarmTuning } from './swarm';
+export { plainGearOf, isPlainBonus, plainGearId, type PlainGear } from './plainGear';
+export { SMITH, smithModel, smithUpgrade, smithAutoBuy, sellItem, sellEntries, sellPrice } from './smith';

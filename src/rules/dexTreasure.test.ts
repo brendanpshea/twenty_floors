@@ -5,7 +5,7 @@ import { Rng } from '../core/rng';
 import type { CombatApi, Creature, GameEvent, ItemDef, MonsterDef, PlayerCharacter } from '../core/types';
 import { MAGIC_ITEMS, ORIGINAL_ITEM_IDS } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
-import { applyLevelUp, attuneItem as attuneItemRaw, chestLoot, computeAc, createCharacter, effectiveAbilities, equipItem as equipItemRaw, ITEM_GATING, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
+import { applyLevelUp, attuneItem as attuneItemRaw, chestLoot, computeAc, createCharacter, curioFor, effectiveAbilities, equipItem as equipItemRaw, ITEM_GATING, shopStock, suggestedLevelChoices, toCreature, wondersAt } from './character';
 import { createCombat } from './combat';
 import { gearBuildOf, scheduledGearFor, scheduledWornFor } from './gearBuild';
 import { GEAR_SCHEDULE, scheduledGear, scheduledWorn } from './gearSchedule';
@@ -351,7 +351,8 @@ describe('chest pools and the shop', () => {
   it('are never in the shop, and not for the schedule either', () => {
     for (let depth = 1; depth <= 20; depth++) {
       for (const pc of [undefined, levelTo(createCharacter(heroBuild('d', 'human')), Math.min(20, depth)), levelTo(presetHero('archer'), Math.min(20, depth))]) {
-        const stock = shopStock(depth, pc).map((i) => i.id);
+        // (The apothecary's one curio per visit may be any non-legendary magic item: the draw is seeded, not these.)
+        const stock = shopStock(depth, pc).map((i) => i.id).filter((id) => id !== curioFor(depth, 0)?.id);
         for (const id of ids) expect(stock, `${id} at ${depth}`).not.toContain(id);
       }
     }

@@ -161,36 +161,82 @@ are plain upgrades rose from 32-39% to 82-86% for all three presets.
 Weights are in `LOOT_FIT`. The balance harness still draws evenly
 (`chestLoot` without `fit`); it only counts gold and potions from chests.
 
-## The shop sells plain gear and consumables; magic is chest treasure
+## Apothecary and smith: upgrades are found, not earned (30 November 2026)
 
-`shopStock` (`src/rules/character.ts`) stocks, for the hero at the counter:
-the two strongest healing potions unlocked, up to four other potions or
-oils of different kinds from floor 2 (bottled spells, see the potions
-section below, and Resistance, Giant Strength, Invulnerability, Speed,
-Flying, Oil of Slipperiness; by rarity unlocked, never legendary), a shield, up to two plain armors no weaker than the one
-worn, and up to three plain weapons. At most 12 items
-(`ITEM_GATING.shopMaxItems`). The shop sells no permanent magic at all.
-There are no spell scrolls in the game yet.
+The hub's shop is now two places (tabs on the hub screen: "Apothecary" and "Smith").
 
-Permanent magic comes from chests:
+**Apothecary** (`shopStock`, `src/rules/character.ts`): the two strongest healing
+potions unlocked, up to four other potions or oils (Resistance, Giant Strength,
+bottled spells...; by rarity unlocked, never legendary), for a bow hero from
+floor 5 two Arrows of Slaying (600 gold each, `ARROW_RULE.shopPrice`), and ONE
+rotating curio (`curioFor(depth, runSeed)`): a single magic item (wondrous item,
+runed or named weapon or armor), uncommon from floor 4, rare from 9, very rare
+from 15, never legendary, never plain +N gear, priced at list and at most four
+floor rewards, seeded by run and depth so a reload shows the same one. No
+standard weapons, armor or shields, no +N gear. There are no ammunition items
+(arrows are unlimited) and no scrolls in the game yet.
 
-- **Boss chests** are the source of the powerful items: 75% hold a magic
-  find at silver, every one at gold, about 37% at bronze
-  (`bossChestMagicChance`). The find is +N gear of the depth's tier
-  (weapons, shields and armor, named ones included) or a magic item of the
-  top rarity unlocked.
-- **Ordinary chests** keep their small chance of a lesser find: a +1 weapon
-  or shield, or a magic item below the top unlocked rarity.
-- Both lean toward the hero's build (previous section).
+**Smith** (`src/rules/smith.ts`): upgrades PLAIN gear the hero owns (a mundane
+weapon, armor or shield or its plain +N, `plainGearOf` in `plainGear.ts`); gear
+with magic of its own (runed, Flame Tongue, Elven Chain, Dwarven Plate, legendary
+weapons...) is listed as "Magic item: cannot be changed". Steps are one at a time,
+at the gear schedule's levels (read from `GEAR_SCHEDULE`):
 
-Open issue: the floor budgets were fitted with a hero who has the gear
-schedule's +N weapons, armor and shield on time (`gearSchedule.ts`), and
-who could buy it in the shop. Players now depend on boss chests for it and
-will often be a floor or more behind the schedule, so floors from 4 on may
-play harder than measured; and gold has less to be spent on.
-`ITEM_GATING.shopScheduledMagic = true` restores the scheduled +N gear in
-the shop (its tests still run with it on). The balance harness has not been
-re-fitted for this.
+| Step | Gate (hero level) | Price |
+|---|---|---|
+| Armor tier: heavy chain mail, splint, plate; medium scale mail, breastplate, half plate | 3, 5 (light: leather to studded leather 3) | SRD list price difference: splint 125, plate 1300; breastplate 350, half plate 350; studded 35. The armor's +N is kept |
+| Weapon +1 / +2 / +3 | 4 / 9 / 15 | 900 / 3000 / 7000 |
+| Armor +1 / +2 / +3 | 5 / 10 / 16 | 1500 / 4000 / 8000 |
+| Shield +1 / +2 / +3 | 8 / 13 / 18 (the schedule stops at +2) | 700 / 2200 / 5500 |
+
+Prices sit in the SRD rarity bands scaled to this game's gold (a +1 weapon or
+shield is uncommon, +2 rare, +3 very rare; +1 armor rare, +2 very rare, +3
+legendary), and Haggling applies. The arithmetic (`src/balance/smithEconomy.ts`):
+floor f pays `floorReward(f)` 250 + 125 f plus about one chest 75 + 51 f, so
+the hub before floor N has had 325 (N-1) + 88 (N-1) N gold (2031 before floor 4,
+3060 before 5, 8936 before 9, 17628 before 13, 25995 before 16), less one potion
+a floor (`potionSpend`) = 19545 spendable before floor 16. The whole heavy
+schedule costs 14925 (armor) + 10900 (weapon) + 2900 (shield) = 28725, about 1.5
+times that: spending everything keeps a hero on the schedule in about two slots of
+three at each gate (the armor and the weapon, the shield a step behind), and chest
+finds cover the rest. `economy.test.ts` checks it.
+
+Each upgrade is previewed (old, new, price, AC or attack change, gold left) and
+confirmed (Enter or tap; Esc cancels). **Selling**: any weapon, armor, shield or
+magic item sells for half its list value (spares at once; something worn, wielded
+or attuned only after a confirmation, and it is taken off). Potions, tomes and
+arrows are not bought. Upgrades and sales are hub intents (`smithUpgrade`, `sell`)
+saved at once with the hub save (not after the usual half-second pause), so a
+reload cannot repeat them.
+
+**Chests** lean the other way: `ITEM_GATING.chestWonderShare` 0.5 to 0.85 (of the
+magic finds, the share that are a wondrous item, runed or named gear) and
+`LOOT_FIT.plainShare` 0.25 (plain +N gear weighs a quarter). Measured for a defender
+(6000 chests each, at gold): plain +N gear was 51% of a boss chest's magic finds and
+50% of an ordinary chest's at floor 6; now 14% and 14%. A found +1 shield is still
+possible. Legendary rules are unchanged (boss chests from
+floor 11). Boss chests are still the source of the powerful items: 75% hold a
+magic find at silver (`bossChestMagicChance`).
+
+**Balance harness.** The default is as before: the hero gets the schedule for free
+(`scheduleGear`). `FIT_SMITH=1` instead gives it only the schedule's treasure (worn
+magic items, collar, tomes; the Scimitar of Speed) and the plain gear the smith
+would sell for all the gold it would have, spent greedily (armor, then the weapon it
+fights with, a bow for an archer, then other weapons, then the shield): `withSmithGear`
+in `smithEconomy.ts`, used by `arriveAt`; `hubVisit` and `shop` in `run.ts` buy at
+the smith too (the old shop test `shopDelivery.test.ts` is gone). Measured with
+`SMITH_FIT=1 FIT_CLASS=... FIT_KIT=a [FIT_SMITH=1] npx vitest run src/balance/smith_fit.test.ts`
+(12 runs per floor at each floor's tuned `depthScale`, floors 4, 6, 9, 12, 16, 19):
+
+| Class | Schedule (mean first-try clear %) | Smith | Difference |
+|---|---|---|---|
+| Fighter | 77.8 | 76.4 | -1.4 |
+| Paladin | 88.9 | 88.9 | 0 |
+| Ranger | 69.4 | 65.3 | -4.1 |
+| Wizard Knight | 59.7 | 61.1 | +1.4 |
+| Mean | 74.0 | 72.9 | -1.0 |
+
+Inside the noise of 12 runs, so prices and gates stay; `depthScale` is untouched.
 
 ## Buff and defense spells: one definition, for potions and for casters
 

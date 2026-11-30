@@ -50,7 +50,8 @@ import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
-import { scheduledGear } from './gearSchedule';
+import { ARROW_RULE, usesBow } from './arrows';
+import { plainGearOf } from './plainGear';
 import { PASSIVE_FLAGS, canAttuneTo, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
 import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, type SpeciesDef } from './species';
 import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
@@ -1550,7 +1551,7 @@ export function enterFloor(pc: PlayerCharacter): PlayerCharacter {
 
 /** Gold for clearing a floor. */
 /** Economy tuning (mutable for the balance harness). */
-// Re-tune: the real economy paid 30 to 60% of what the gear schedule costs at shop prices; scaled so cumulative gold covers it with 25% spare (src/balance/economy.test.ts).
+// Gold is for the smith's upgrades (SMITH in rules/smith.ts) and potions: cumulative gold covers about two of the three gear slots of the schedule (src/balance/economy.test.ts, smithEconomy.ts).
 export const ECONOMY = { rewardBase: 250, rewardPerDepth: 125 };
 
 export function floorReward(depth: number): number {
@@ -1564,20 +1565,11 @@ export function floorReward(depth: number): number {
 export const ITEM_GATING = {
   /** First depth at which a +N item may be in the shop. */
   shopMagicMinDepth: { 1: 4, 2: 9, 3: 15 } as Record<number, number>,
-  /** Random +N items per shop once unlocked. 0: magic beyond the gear schedule is found in chests, not bought. */
-  shopMagicSlots: 0,
   /** First depth at which a chest may hold a +1 weapon or shield, and the chance per chest. */
   chestMagicMinDepth: 4,
   chestMagicChance: 0.12,
   /** First depth at which the boss chest may hold a magic find (floor 3: the run's first magic item comes from its third boss). */
   bossChestMagicMinDepth: 3,
-  /** Mundane gear on sale: price cap = base + perDepth * depth, and slots. */
-  shopCostCapBase: 40,
-  shopCostCapPerDepth: 40,
-  weaponSlots: 3,
-  armorSlots: 2,
-  /** The shop sells plain gear and consumables, never permanent magic. True would add the +N version of what the hero carries when the gear schedule expects it. */
-  shopScheduledMagic: false,
   /** How many kinds of healing potion a shop sells (the strongest ones unlocked), and the most items on a hero's shelf. */
   shopPotionKinds: 2,
   /** Other potions and oils on the shelf (Resistance, Giant Strength, Speed...), each of a different family, from the rarities unlocked at the depth. */
@@ -1588,6 +1580,10 @@ export const ITEM_GATING = {
   /** The chance that a boss chest holds a magic find at silver (gold 1.5 times, bronze half), from the gated depth. Boss chests are where the powerful items are. */
   bossChestMagicChance: 0.75,
   shopMaxItems: 12,
+  /** The apothecary's rotating curio: one magic item per visit (never legendary, never plain +N gear), priced at list, at most this many times the floor reward. Seeded per run and depth. */
+  curioCostFactor: 4,
+  /** Weight of a weapon, armor or shield with its own magic (runed gear, hundreds of kinds) next to a wondrous item (weight 1) in the curio draw. */
+  curioGearWeight: 0.1,
   /** First depth that sells Greater Healing. */
   greaterPotionMinDepth: 3,
   /** First depth of each higher healing potion (sold when the catalog has it): a potion that heals 7 is no help to a hero of 100 hit points. */
@@ -1603,19 +1599,21 @@ export const ITEM_GATING = {
   legendaryShareBase: 0.05,
   legendarySharePerDepth: 0.05,
   legendaryShareCap: 0.5,
-  /** Magic items of their own per shop (0: chests only), and the price cap as a multiple of the floor reward at that depth. */
+  /** Extra magic items of their own per shop beyond the curio (a test and variant knob: 0), and the price cap as a multiple of the floor reward at that depth. */
   shopWonderSlots: 0,
   shopWonderCostFactor: 4,
-  /** Share of the magic finds of a chest that are one of these items instead of +N gear. */
-  chestWonderShare: 0.5,
+  /**
+   * Share of the magic finds of a chest that are one of the magic items of their own (wondrous items, runed gear, named weapons) instead of
+   * plain +N gear. Upgrades are found, not earned: plain +N gear is what the smith makes for gold, so chests lean away from it
+   * (a found +1 shield is still possible).
+   */
+  chestWonderShare: 0.85,
 };
 
 /** The strongest healing potion in a list (what a sensible buyer stocks up on). */
 export function bestPotion(items: readonly ItemDef[]): ItemDef | undefined {
   return items.filter((i) => i.consumable?.effect === 'heal' && i.cost > 0).sort((a, b) => averageDice((b.consumable as { dice: string }).dice) - averageDice((a.consumable as { dice: string }).dice))[0];
 }
-
-const isMundane = (i: ItemDef): boolean => !i.magicBonus && i.baseId === undefined && !i.companionOnly;
 
 /** Why the hero cannot put on an item that is the companion's (Collar of Protection). */
 export const COMPANION_ONLY_HINT = 'Worn by your companion \u2014 equip it in the Companion section';
@@ -1686,18 +1684,42 @@ function pickSome<T>(items: T[], n: number, rng: Rng): T[] {
   return rng.shuffle([...items]).slice(0, n);
 }
 
+/** What the apothecary asks for an item: its list price, and for a single-use Arrow of Slaying (which has none) ARROW_RULE.shopPrice. */
+export function shopCost(item: ItemDef): number {
+  return item.slayingArrow ? ARROW_RULE.shopPrice : item.cost;
+}
+
+/** Plain +N gear is what the smith makes (rules/smith.ts); it is not stock, curio or a favoured find. */
+const curioCandidate = (i: ItemDef, depth: number): boolean => {
+  if (i.companionOnly || i.tome || i.slayingArrow || shopCost(i) <= 0 || i.kind === 'consumable') return false;
+  if (!i.rarity || i.rarity === 'common' || i.rarity === 'legendary') return false;
+  const min = ITEM_GATING.wonderMinDepth[i.rarity];
+  return min !== undefined && depth >= min && !plainGearOf(i) && !i.attunementBy;
+};
+
 /**
- * Items on sale when about to enter `depth`: a curated, deterministic-per-depth
- * selection (potions, a few weapons, a few armor upgrades and a shield), plus
- * rare magic stock from the depths listed in ITEM_GATING.
+ * The apothecary's curio for a visit: one interesting magic item (a wondrous item, a runed or named weapon or armor), never legendary,
+ * never plain +N gear, of a rarity unlocked at `depth` and priced within ITEM_GATING.curioCostFactor floor rewards. Seeded by the run and
+ * the depth, so a reload shows the same item, and independent of the hero (an item the hero has bought simply stops being on the shelf).
+ * Items only a class or species can attune to are left out (they would be no curio for most).
  */
-export function shopStock(depth: number, pc?: PlayerCharacter): ItemDef[] {
+export function curioFor(depth: number, runSeed: number): ItemDef | undefined {
+  const cap = floorReward(depth) * ITEM_GATING.curioCostFactor;
+  const pool = [...itemCatalog()].filter((i) => curioCandidate(i, depth) && i.cost <= cap).sort((x, y) => x.id.localeCompare(y.id));
+  if (pool.length === 0) return undefined;
+  const rng = new Rng(hashSeed(runSeed, `curio:${depth}`));
+  return rng.weighted(pool, pool.map((i) => (i.kind === 'wondrous' ? 1 : ITEM_GATING.curioGearWeight)));
+}
+
+/**
+ * The apothecary: items on sale when about to enter `depth`, the hub's main shop. Potions (the strongest healing kinds and a few other
+ * potions and oils), for a bow hero from floor 5 two Arrows of Slaying, and ONE rotating curio (`curioFor`). No standard weapons, armor
+ * or shields and no +N gear: gear is found, or upgraded at the smith (rules/smith.ts). Deterministic per depth (and run, for the curio).
+ */
+export function shopStock(depth: number, pc?: PlayerCharacter, runSeed = 0): ItemDef[] {
   const g = ITEM_GATING;
   const rng = new Rng(hashSeed(depth, 'shop'));
-  const cap = g.shopCostCapBase + g.shopCostCapPerDepth * depth;
   const all = [...itemCatalog()].sort((x, y) => x.id.localeCompare(y.id));
-  const mundane = all.filter((i) => i.cost > 0 && isMundane(i) && i.cost <= cap);
-  // Each group in order of importance: when the shelf is full, the last groups give way first.
   const out: ItemDef[] = [];
   // Consumables: the strongest healing potions sold at this depth.
   out.push(...healingPotionsAt(depth).slice(-g.shopPotionKinds));
@@ -1705,47 +1727,18 @@ export function shopStock(depth: number, pc?: PlayerCharacter): ItemDef[] {
   const elixirs = elixirsAt(depth);
   const families = [...new Set(elixirs.map(elixirFamily))];
   for (const f of pickSome(families, g.shopElixirSlots, rng)) out.push(pickElixir(elixirs.filter((i) => elixirFamily(i) === f), f, rng));
-  // The scheduled gear for this level is always on offer (see gearSchedule.ts): with a hero, the upgrade of what it carries
-  // (and the plain armor of a new tier, as the cheaper step); without one, that of every starting kit.
-  const wanted = new Set<string>();
-  const level = pc?.level ?? depth;
-  const carried = pc ? [pc.equipped] : CLASSES.flatMap((c) => c.kits.map((k) => k.equipped));
-  for (const eq of carried) {
-    const have = Object.values(eq);
-    const haveKinds = have.map((id) => (id ? (getItem(id)?.baseId ?? id) : ''));
-    for (const id of Object.values(scheduledGear(level, eq))) {
-      if (have.includes(id)) continue;
-      const def = getItem(id);
-      if (def?.magicBonus && !g.shopScheduledMagic) {
-        if (def.baseId && !haveKinds.includes(def.baseId)) wanted.add(def.baseId);
-        continue;
-      }
-      wanted.add(id);
-      if (def?.baseId && !haveKinds.includes(def.baseId)) wanted.add(def.baseId);
-    }
+  // Special arrows: two types a bow hero may need (the boss's type is not known until the floor), from the floor chests may hold them.
+  if (pc && depth >= ARROW_RULE.minDepth && usesBow(pc)) {
+    const types = pickSome(all.filter((i) => i.slayingArrow), ARROW_RULE.shopKinds, new Rng(hashSeed(runSeed, `arrows:${depth}`)));
+    out.push(...types.sort((x, y) => x.id.localeCompare(y.id)));
   }
-  out.push(...all.filter((i) => wanted.has(i.id) && i.cost > 0));
-  // Plain gear: a shield, the best affordable armors (so upgrades exist at every tier) and a few weapons.
-  out.push(...mundane.filter((i) => i.kind === 'shield').slice(0, 1));
-  // (For a hero: no armor weaker than what it wears, and no weapon it already holds.)
-  const wornAc = pc?.equipped.armor ? (getItem(pc.equipped.armor)?.armor?.baseAc ?? 0) : 0;
-  const held = pc ? Object.values(pc.equipped).map((id) => (id ? (getItem(id)?.baseId ?? id) : '')) : [];
-  const armors = mundane.filter((i) => i.kind === 'armor' && (i.armor?.baseAc ?? 0) >= wornAc && !held.includes(i.id)).sort((x, y) => (y.armor?.baseAc ?? 0) - (x.armor?.baseAc ?? 0));
-  out.push(...armors.slice(0, g.armorSlots));
-  out.push(...pickSome(mundane.filter((i) => i.kind === 'weapon'), g.weaponSlots, rng).filter((i) => !held.includes(i.id)));
-  // Magic beyond the schedule is treasure, found in chests; these two are off (0 slots) unless a variant turns them on.
-  const magicOk = (i: ItemDef): boolean => {
-    const bonus = i.magicBonus ?? 0;
-    const min = g.shopMagicMinDepth[bonus];
-    return bonus > 0 && min !== undefined && depth >= min && i.cost > 0 && i.kind !== 'consumable';
-  };
-  if (g.shopMagicSlots > 0) out.push(...pickSome(all.filter(magicOk), g.shopMagicSlots, rng));
+  const curio = curioFor(depth, runSeed);
+  if (curio && !pc?.inventory.some((s) => s.itemId === curio.id && s.quantity > 0)) out.push(curio);
   const wonderCap = floorReward(depth) * g.shopWonderCostFactor;
   if (g.shopWonderSlots > 0) out.push(...pickSome(wondersAt(depth).filter((i) => !i.companionOnly && i.cost <= wonderCap), g.shopWonderSlots, rng));
   const unique = [...new Map(out.map((i) => [i.id, i])).values()];
-  // With no hero the schedule of every kit is listed, so the cap applies only to a hero's own shop.
   const kept = pc ? unique.slice(0, g.shopMaxItems) : unique;
-  return kept.sort((x, y) => x.cost - y.cost || x.name.localeCompare(y.name));
+  return kept.sort((x, y) => shopCost(x) - shopCost(y) || x.name.localeCompare(y.name));
 }
 
 /** The hero's Int and Cha rewards (lock time, haggling, Intimidation DC), from the effective abilities. */
@@ -1755,12 +1748,12 @@ export function perksOf(pc: PlayerCharacter): HeroPerks {
 
 /** What this hero pays for an item in the shop: the list price less the Haggling discount (src/rules/perks.ts). */
 export function shopPrice(pc: PlayerCharacter, item: ItemDef): number {
-  return discountedPrice(item.cost, perksOf(pc).haggle.discount);
+  return discountedPrice(shopCost(item), perksOf(pc).haggle.discount);
 }
 
 export function buyItem(pc: PlayerCharacter, itemId: string): PlayerCharacter {
   const item = requireItem(itemId);
-  if (item.cost <= 0) throw new Error(`${item.name} is not for sale`);
+  if (shopCost(item) <= 0) throw new Error(`${item.name} is not for sale`);
   const price = shopPrice(pc, item);
   if (pc.gold < price) throw new Error(`Not enough gold for ${item.name}`);
   const next = clone(pc);

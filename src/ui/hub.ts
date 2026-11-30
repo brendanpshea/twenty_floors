@@ -19,6 +19,10 @@ export function buildHub(
   let finished = false;
   let showAll = false;
   const expanded = new Set<string>();
+  /** The merchant panel's tab, and what is waiting for a Confirm (a smith upgrade by its key, a sale of something in use by its item id). */
+  let tab: 'apothecary' | 'smith' = 'apothecary';
+  let pendingUpgrade: string | null = null;
+  let pendingSell: string | null = null;
 
   const root = h('div', 'tf-screen tf-screen--hub');
   const frame = h('div', 'tf-hub');
@@ -552,7 +556,7 @@ export function buildHub(
   }
 
   function shopSection(): HTMLElement {
-    const s = section('Shop');
+    const s = section('Apothecary');
     if (model.haggle && model.haggle.percent > 0) {
       const chip = h('span', 'tf-chip tf-haggle', `Haggling: ${model.haggle.percent}% off`);
       chip.title = model.haggle.tooltip;
@@ -560,6 +564,7 @@ export function buildHub(
       chip.setAttribute('aria-label', `Haggling: ${model.haggle.percent}% off. ${model.haggle.tooltip}`);
       s.el.querySelector('.tf-panel-title')?.append(' ', chip);
     }
+    s.body.append(h('p', 'tf-hint', 'Potions, oils and arrows. Gear is found in the dungeon or upgraded at the smith.'));
     if (model.shop.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing for sale.'));
     const sorted = model.shop.map((e, i) => ({ e, i, r: shopRank(e) })).sort((a, b) => a.r - b.r || a.i - b.i);
     const hiddenCount = sorted.filter((x) => x.r >= 5).length;
@@ -570,7 +575,9 @@ export function buildHub(
       const ic = h('span', 'tf-inv-icon');
       ic.append(createIcon(iconForItem(e.item)));
       const info = h('div', 'tf-shop-info');
-      info.append(h('div', 'tf-inv-name', e.item.name));
+      const nameRow = h('div', 'tf-inv-name', e.item.name);
+      if (e.curio) nameRow.append(' ', h('span', 'tf-tag tf-curio', 'Curio'));
+      info.append(nameRow);
       const stat = itemStat(e.item);
       if (stat) info.append(h('div', 'tf-shop-stat', stat));
       info.append(h('div', 'tf-inv-desc', e.item.description));
@@ -604,6 +611,175 @@ export function buildHub(
     }
     return s.el;
   }
+
+  const GEAR_WHERE: Record<string, string> = { armor: 'Worn', mainHand: 'In hand', offHand: 'Off hand', ranged: 'Ranged' };
+
+  function closePending(): void {
+    pendingUpgrade = null;
+    pendingSell = null;
+  }
+
+  /** One line of the smith's list: icon, what it is, what it becomes, and (added by the caller) the action or why not. */
+  function smithRow(name: string, itemId: string, lines: string[], cls = ''): { row: HTMLElement; info: HTMLElement } {
+    const row = h('div', `tf-shop-item tf-smith-row ${cls}`.trim());
+    const ic = h('span', 'tf-inv-icon');
+    const def = model.items[itemId];
+    ic.append(createIcon(def ? iconForItem(def) : 'melee'));
+    const info = h('div', 'tf-shop-info');
+    info.append(h('div', 'tf-inv-name', name));
+    for (const l of lines) info.append(h('div', 'tf-shop-stat', l));
+    row.append(ic, info);
+    return { row, info };
+  }
+
+  function priceButton(label: string, price: number, aria: string, key: string, onClick: () => void, disabled = false): HTMLButtonElement {
+    const b = h('button', 'tf-btn tf-btn--small tf-buy');
+    b.type = 'button';
+    b.dataset['key'] = key;
+    b.setAttribute('aria-label', aria);
+    b.append(createIcon('coin', 'tf-icon tf-buy-icon'), h('span', undefined, `${label}${label ? ' ' : ''}${price}`));
+    b.disabled = disabled;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  /** The confirm step: what changes, what it costs, Confirm and Cancel (Esc cancels too). */
+  function confirmBox(title: string, lines: string[], confirmLabel: string, keyBase: string, onConfirm: () => void): HTMLElement {
+    const box = h('div', 'tf-smith-confirm');
+    box.setAttribute('role', 'group');
+    box.setAttribute('aria-label', title);
+    box.append(h('div', 'tf-smith-confirm-title', title));
+    for (const l of lines) box.append(h('div', 'tf-smith-confirm-line', l));
+    const row = h('div', 'tf-smith-confirm-btns');
+    const ok = h('button', 'tf-btn tf-btn--primary tf-btn--small', confirmLabel);
+    ok.type = 'button';
+    ok.dataset['key'] = `${keyBase}-confirm`;
+    ok.addEventListener('click', onConfirm);
+    const no = h('button', 'tf-btn tf-btn--small', 'Cancel');
+    no.type = 'button';
+    no.dataset['key'] = `${keyBase}-cancel`;
+    no.addEventListener('click', () => {
+      closePending();
+      render();
+    });
+    row.append(ok, no);
+    box.append(row);
+    queueMicrotask(() => ok.focus());
+    return box;
+  }
+
+  function smithSection(): HTMLElement {
+    const s = section('Smith');
+    const sm = model.smith;
+    if (!sm) {
+      s.body.append(h('p', 'tf-hint', 'The smith is away.'));
+      return s.el;
+    }
+    s.body.append(h('p', 'tf-hint', `The smith upgrades gear you own, for gold. Your level: ${sm.level}. Magic items stay as found.`));
+    s.body.append(h('h3', 'tf-sub-title', 'Upgrades'));
+    if (sm.entries.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing to upgrade.'));
+    const list = h('div', 'tf-shop');
+    for (const e of sm.entries) {
+      const where = e.slot ? (GEAR_WHERE[e.slot] ?? '') : 'Pack';
+      const what = e.step === 'tier' ? 'Better armor' : 'Enchant';
+      const { row, info } = smithRow(`${e.name} → ${e.toName}`, e.itemId, [`${where}. ${what}: ${e.change}`], e.ok ? '' : 'is-locked');
+      if (e.reason) info.append(h('div', 'tf-smith-reason', e.reason));
+      const act = priceButton(
+        '',
+        e.price,
+        `Upgrade ${e.name} to ${e.toName} for ${e.price} gold${e.reason ? `. ${e.reason}` : ''}`,
+        `smith-${e.key}`,
+        () => {
+          closePending();
+          pendingUpgrade = e.key;
+          render();
+        },
+        !e.ok,
+      );
+      if (e.listPrice !== undefined) act.title = `List price ${e.listPrice} gold, less Haggling`;
+      row.append(act);
+      list.append(row);
+      if (pendingUpgrade === e.key) {
+        const left = Math.round((model.character.gold - e.price) * 100) / 100;
+        list.append(
+          confirmBox(`Make ${e.name} into ${e.toName}?`, [e.change, `Cost ${e.price} gold. You have ${model.character.gold}; ${left} left.`], `Pay ${e.price}`, 'smith-up', () => {
+            closePending();
+            intent({ type: 'smithUpgrade', itemId: e.itemId, step: e.step, ...(e.slot ? { slot: e.slot } : {}) });
+          }),
+        );
+      }
+    }
+    s.body.append(list);
+    if (sm.notes.length > 0) {
+      s.body.append(h('h3', 'tf-sub-title', 'Not for the smith'));
+      const notes = h('div', 'tf-shop');
+      for (const n of sm.notes) {
+        const { row, info } = smithRow(n.name, n.itemId, [n.slot ? (GEAR_WHERE[n.slot] ?? '') : 'Pack'], 'is-locked');
+        info.append(h('div', 'tf-smith-reason', n.reason));
+        notes.append(row);
+      }
+      s.body.append(notes);
+    }
+    s.body.append(h('h3', 'tf-sub-title', 'Sell to the smith'));
+    s.body.append(h('p', 'tf-hint', 'The smith pays half the value.'));
+    if (sm.sell.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing the smith would buy.'));
+    const sell = h('div', 'tf-shop');
+    for (const e of sm.sell) {
+      const { row } = smithRow(e.name, e.itemId, [e.inUse ? 'In use' : e.spare > 1 ? `${e.spare} spare` : 'Spare']);
+      row.append(
+        priceButton('Sell', e.price, `Sell ${e.name} for ${e.price} gold`, `sell-${e.itemId}`, () => {
+          if (e.inUse) {
+            closePending();
+            pendingSell = e.itemId;
+            render();
+          } else intent({ type: 'sell', itemId: e.itemId });
+        }),
+      );
+      sell.append(row);
+      if (pendingSell === e.itemId) {
+        sell.append(
+          confirmBox(`Sell ${e.name} that you are using?`, ['It is taken off you.', `You get ${e.price} gold.`], `Sell for ${e.price}`, 'sell', () => {
+            closePending();
+            intent({ type: 'sell', itemId: e.itemId, confirm: true });
+          }),
+        );
+      }
+    }
+    s.body.append(sell);
+    return s.el;
+  }
+
+  /** The apothecary and the smith: one panel, two tabs. */
+  function merchantSection(): HTMLElement {
+    const wrap = h('div', 'tf-merchant');
+    const bar = h('div', 'tf-tabs');
+    bar.setAttribute('role', 'tablist');
+    for (const [id, label] of [['apothecary', 'Apothecary'], ['smith', 'Smith']] as const) {
+      const b = h('button', `tf-tab${tab === id ? ' is-selected' : ''}`, label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(tab === id));
+      b.dataset['key'] = `hub-tab-${id}`;
+      b.addEventListener('click', () => {
+        if (tab === id) return;
+        tab = id;
+        closePending();
+        render();
+      });
+      bar.append(b);
+    }
+    wrap.append(bar, tab === 'smith' ? smithSection() : shopSection());
+    return wrap;
+  }
+
+  // Esc cancels a smith confirmation (with none open, Esc goes on to the screen's own handling).
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || (pendingUpgrade === null && pendingSell === null)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    closePending();
+    render();
+  });
 
   function renderFoot(): void {
     clear(foot);
@@ -643,7 +819,7 @@ export function buildHub(
       const right = h('div', 'tf-hub-col');
       const comp = companionSection();
       if (comp) right.append(comp);
-      right.append(shopSection());
+      right.append(merchantSection());
       grid.append(left, right);
       body.append(grid);
     });

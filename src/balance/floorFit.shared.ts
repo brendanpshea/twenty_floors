@@ -4,6 +4,8 @@ import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
 import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar, expectedTomesAt, withReadTomes } from '../rules';
 import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
+import { fitSmith } from './run';
+import { withSmithGear } from './smithEconomy';
 import { ATTUNEMENT_LIMIT } from '../core/types';
 import { GEAR_SCHEDULE } from '../rules/gearSchedule';
 import { getItem } from '../rules/items';
@@ -30,6 +32,8 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_MARK=off|smart|always (experiment): the Ranger's Hunter's Mark policy (it costs the bonus action, so a two-blade Ranger gives up its off-hand attack for it).
   const fitMark = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_MARK'];
   if (fitMark === 'off' || fitMark === 'smart' || fitMark === 'always') pc = { ...pc, riderPolicy: { ...(pc.riderPolicy ?? {}), mark: fitMark } };
+  // FIT_SMITH=1: the plain gear is what the smith's gold bought on the way (withSmithGear); the schedule gives only its treasure.
+  if (fitSmith()) pc = withSmithGear(pc, depth);
   pc = scheduleGear(pc);
   // FIT_NO_SHIELD=1 (experiment): the harness hero carries no shield (an archer by the SRD two-handed bow rule).
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_SHIELD'] && pc.equipped.offHand && getItem(pc.equipped.offHand)?.kind === 'shield') pc = { ...pc, equipped: { ...pc.equipped, offHand: undefined } };

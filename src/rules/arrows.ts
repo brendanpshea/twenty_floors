@@ -16,6 +16,9 @@ export const ARROW_RULE = {
   /** Chance per floor, and on the last (milestone) floor. */
   chance: 0.4,
   milestoneChance: 0.6,
+  /** The apothecary sells this many types of Arrow of Slaying to a bow hero (from `minDepth`), each at `shopPrice` (the DMG's 600 gp for Ammunition of Slaying). */
+  shopKinds: 2,
+  shopPrice: 600,
 };
 
 /** Whether the hero shoots a bow: a longbow or shortbow (or a magic one) in the ranged slot or the main hand. */

@@ -1953,6 +1953,8 @@ export interface ItemComparison {
 
 export interface HubShopEntry {
   item: ItemDef;
+  /** The apothecary's one rotating curio of this visit (a single magic item, never legendary, never plain +N gear). */
+  curio?: boolean;
   /** What this hero pays (the list price less Haggling). */
   price: number;
   /** The undiscounted price, when Haggling lowered it. */
@@ -1960,6 +1962,61 @@ export interface HubShopEntry {
   affordable: boolean;
   /** Present for weapons, armor and shields. */
   compare?: ItemComparison;
+}
+
+/** A hand that holds gear: where a smith upgrade or a sale finds the item. */
+export type GearSlot = 'armor' | 'mainHand' | 'offHand' | 'ranged';
+
+/** One upgrade the smith can do to a piece of plain gear the hero owns (see rules/smith.ts). */
+export interface SmithEntry {
+  /** Stable key: where the item is (a slot, or the pack), what it is and which step. */
+  key: string;
+  itemId: string;
+  name: string;
+  /** 'tier': the next armor of the line (chain mail to splint), the +N kept; 'bonus': the next +N. */
+  step: 'tier' | 'bonus';
+  to: string;
+  toName: string;
+  /** The slot the item is worn or wielded in; absent for a spare in the pack. */
+  slot?: GearSlot;
+  /** What this hero pays (the list price less Haggling), and the list price when it differs. */
+  price: number;
+  listPrice?: number;
+  /** The hero level that opens this step. */
+  needLevel: number;
+  /** True when the hero can do it now; else `reason` says why ("Needs level 10", "Not enough gold"). */
+  ok: boolean;
+  reason?: string;
+  /** What it changes, e.g. "AC 16 \u2192 18" or "+1 \u2192 +2 to attack and damage". */
+  change: string;
+}
+
+/** Gear the smith cannot change (an item with magic of its own) or has nothing more to do for. */
+export interface SmithNote {
+  itemId: string;
+  name: string;
+  slot?: GearSlot;
+  reason: string;
+}
+
+/** An item the smith buys: half its list value. */
+export interface SellEntry {
+  itemId: string;
+  name: string;
+  price: number;
+  /** How many the hero owns, and how many of them are spare (in the pack, not worn or wielded). */
+  count: number;
+  spare: number;
+  /** True when selling it takes it off the hero (no spare copy): the screen asks to confirm. */
+  inUse: boolean;
+}
+
+/** The smith's side of the hub. */
+export interface SmithModel {
+  level: number;
+  entries: SmithEntry[];
+  notes: SmithNote[];
+  sell: SellEntry[];
 }
 
 /** What a rest would do, shown before the player commits to it. */
@@ -2001,6 +2058,8 @@ export interface HubModel {
   /** Present when the character has a level to take. */
   levelUp?: LevelUpPreview;
   shop: HubShopEntry[];
+  /** The smith: upgrades to the plain gear the hero owns, and what it buys. */
+  smith?: SmithModel;
   /** The hero's Haggling discount in percent (0 to 25) and the formula for its tooltip. */
   haggle?: { percent: number; tooltip: string };
   /**
@@ -2073,6 +2132,10 @@ export interface HubItemNote {
 export type HubIntent =
   | { type: 'confirmLevelUp'; choices: Record<string, string> }
   | { type: 'buy'; itemId: string }
+  /** The smith changes a piece of plain gear (`slot`: the one worn or wielded; absent: a spare in the pack). */
+  | { type: 'smithUpgrade'; itemId: string; step: 'tier' | 'bonus'; slot?: GearSlot }
+  /** Sell an item to the smith for half its value; `confirm` is needed to sell the last copy of something in use. */
+  | { type: 'sell'; itemId: string; confirm?: boolean }
   | { type: 'equip'; itemId: string }
   /** Take off a worn item (also ends its attunement). */
   | { type: 'unequip'; itemId: string }

@@ -4,7 +4,7 @@ import { MONSTERS } from '../data/monsters';
 import { MAGIC_ITEMS, ORIGINAL_ITEM_IDS } from '../data/magicItems';
 import { BOW_RUNE_SPELLS, RUNE_BASES, RUNE_BOW_BASES, runeBases, runeBonuses, runeItemRarity, RUNE_SPELLS, runePoolKey, runedId } from '../data/runedWeapons';
 import { Rng } from '../core/rng';
-import { buildFromPreset, createCharacter, enterFloor, longRest, syncFromCreature, takeShortRest, toCreature, wondersAt, shopStock, chestLoot } from './character';
+import { buildFromPreset, createCharacter, enterFloor, longRest, syncFromCreature, takeShortRest, toCreature, wondersAt, shopStock, chestLoot, curioFor } from './character';
 import { FIGHTER, PALADIN, RANGER } from './classes';
 import { createCombat } from './combat';
 import { getItem } from './items';
@@ -384,7 +384,7 @@ describe('runed weapon loot', () => {
     expect([...at(4)]).toEqual(['uncommon']);
     expect([...at(9)].sort()).toEqual(['rare', 'uncommon']);
     expect([...at(15)].sort()).toEqual(['rare', 'uncommon', 'veryRare']);
-    for (const d of [1, 4, 9, 15, 20]) expect(shopStock(d).some((i) => isRuned(i.id))).toBe(false);
+    for (const d of [1, 4, 9, 15, 20]) expect(shopStock(d).some((i) => isRuned(i.id) && i.id !== curioFor(d, 0)?.id)).toBe(false);
     let found = 0;
     for (let s = 0; s < 400; s++) found += chestLoot(15, new Rng(s), { boss: true }).items.filter((i) => isRuned(i.itemId)).length;
     expect(found).toBeGreaterThan(0);

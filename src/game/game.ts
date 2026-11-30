@@ -345,10 +345,10 @@ export class Game {
       else delete save.companion;
       writeSave(storage, save);
     };
-    const persist = (hub: HubFlow): void => {
+    const persist = (hub: HubFlow, now = false): void => {
       latest = hub;
       const wait = last + HUB_SAVE_THROTTLE_MS - clock();
-      if (wait <= 0) {
+      if (wait <= 0 || now) {
         write(hub);
         return;
       }

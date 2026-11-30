@@ -173,8 +173,8 @@ const SECTIONS: Section[] = [
   },
   {
     icons: ['up', 'coin'],
-    title: 'Levels and shop',
-    text: 'Clear a floor to level up. Spend gold in the shop between floors.',
+    title: 'Levels, apothecary and smith',
+    text: 'Clear a floor to level up. Between floors the apothecary sells potions and one curio; the smith upgrades the plain gear you own, for gold, and buys spares at half value. Better gear is mostly found in chests.',
   },
   {
     icons: ['eye'],

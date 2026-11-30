@@ -40,6 +40,11 @@ import {
   previewLevelUp,
   sanitizeCompanionName,
   shopStock,
+  curioFor,
+  smithModel,
+  smithUpgrade,
+  smithAutoBuy,
+  sellItem,
   bondHeroLevel,
   bondLevelAt,
 } from '../rules';
@@ -115,6 +120,7 @@ export class HubFlow {
   model(): HubModel {
     const pc = this.pc;
     const items = itemDefs(pc, this.companion);
+    const curio = curioFor(this.nextDepth, this.runSeed);
     const model: HubModel = {
       nextDepth: this.nextDepth,
       nextThemeName: THEMES[floorTheme(this.runSeed, this.nextDepth)].name,
@@ -127,9 +133,10 @@ export class HubFlow {
         ac: computeAc(pc),
         feats: featSummaries(pc.build),
       },
-      shop: shopStock(this.nextDepth, pc).map((item) => {
+      shop: shopStock(this.nextDepth, pc, this.runSeed).map((item) => {
         const price = shopPrice(pc, item);
         const entry: HubShopEntry = { item, price, affordable: pc.gold >= price };
+        if (item.id === curio?.id) entry.curio = true;
         if (price !== item.cost) entry.listPrice = item.cost;
         // Weapons, armor and shields come with a comparison against what the hero has on, for this hero's real build.
         if (item.kind === 'weapon' || item.kind === 'armor' || item.kind === 'shield') {
@@ -144,6 +151,7 @@ export class HubFlow {
         return entry;
       }),
     };
+    model.smith = smithModel(pc);
     const haggle = perksOf(pc).haggle;
     model.haggle = { percent: haggle.percent, tooltip: haggleTooltip(haggle) };
     model.itemNotes = hubItemNotes(pc);
@@ -175,6 +183,21 @@ export class HubFlow {
           this.pc = buyItem(this.pc, intent.itemId);
           this.audio.play('coins');
           break;
+        case 'smithUpgrade': {
+          const e = smithModel(this.pc).entries.find((x) => x.itemId === intent.itemId && x.step === intent.step && x.slot === intent.slot);
+          this.pc = smithUpgrade(this.pc, intent.itemId, intent.step, intent.slot);
+          if (e) this.notify(`The smith makes your ${e.toName} for ${e.price} gold.`);
+          this.audio.play('coins');
+          break;
+        }
+        case 'sell': {
+          const sold = getItem(intent.itemId)?.name ?? intent.itemId;
+          const before = this.pc.gold;
+          this.pc = sellItem(this.pc, intent.itemId, intent.confirm === true);
+          this.notify(`Sold ${sold} for ${Math.round((this.pc.gold - before) * 100) / 100} gold.`);
+          this.audio.play('coins');
+          break;
+        }
         case 'equip':
         case 'unequip':
         case 'attune':
@@ -265,7 +288,6 @@ export class HubFlow {
       const best = bestPotion(shop.map((e) => e.item));
       return best ? shop.find((e) => e.item.id === best.id) : undefined;
     };
-    const rank: Record<string, number> = { armor: 0, weapon: 1, shield: 2 };
     for (let guard = 0; guard < 40; guard++) {
       const p = potion();
       const reserve = p ? Math.max(0, 2 - potionCount()) * p.price : 0;
@@ -274,19 +296,11 @@ export class HubFlow {
         bought.push(p.item.id);
         continue;
       }
-      const options = this.model()
-        .shop.filter((e) => e.compare?.verdict === 'upgrade' && e.price <= this.pc.gold - reserve)
-        .sort((a, b) => (rank[a.item.kind] ?? 9) - (rank[b.item.kind] ?? 9) || b.price - a.price);
-      const pick = options[0];
-      if (!pick) break;
-      try {
-        const owned = buyItem(this.pc, pick.item.id);
-        if (!canEquip(owned, pick.item.id).ok) break;
-        this.pc = equipItem(owned, pick.item.id, { resting: true });
-        bought.push(pick.item.id);
-      } catch {
-        break;
-      }
+      // Gear is not on sale: the smith upgrades what is worn (armor, then weapons, then the shield), keeping the gold for two potions.
+      const done = smithAutoBuy(this.pc, reserve);
+      if (done.bought.length === 0) break;
+      this.pc = done.pc;
+      bought.push(...done.bought);
     }
     // With gold left: the best affordable wondrous item that is an upgrade, put on (and attuned when it needs it).
     for (let guard = 0; guard < 6; guard++) {
@@ -325,7 +339,7 @@ export async function runHub(
   runSeed: number,
   companion?: CompanionState,
   /** Save the hub as it stands (it is called as the hub opens and after each of the player's actions there). */
-  persist?: (hub: HubFlow) => void,
+  persist?: (hub: HubFlow, now?: boolean) => void,
   /** Reopen a hub saved on an earlier page load (nothing granted again). */
   resumed?: HubSave,
 ): Promise<{ pc: PlayerCharacter; companion?: CompanionState }> {
@@ -334,7 +348,8 @@ export async function runHub(
   if (!headless) {
     await ui.showHub(hub.model(), (intent) => {
       const model = hub.handle(intent);
-      if (intent.type !== 'descend') persist?.(hub);
+      // Gold changes hands for good: an upgrade, a sale or a purchase is written at once (not after the usual pause), so a reload cannot repeat it.
+      if (intent.type !== 'descend') persist?.(hub, intent.type === 'smithUpgrade' || intent.type === 'sell' || intent.type === 'buy');
       return model;
     });
   }
