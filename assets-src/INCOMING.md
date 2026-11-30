@@ -148,3 +148,39 @@ Downloaded with tools/assets/itchdl.mjs (free "Free" uploads). glTF parts only.
 - kki_rpg-tools-bits: anvil, grindstone, lantern, torch, maps, journals, rope, tools.
 - kki_resource-bits: gold/silver/iron/copper bars and nuggets, stone bricks, logs,
   planks, pallets, textiles (treasure piles, smithy and storeroom dressing).
+
+## Sixth batch: OpenGameArt (CC0 / CC-BY; dual-licensed GPL items are used under their CC-BY option)
+
+Licence note (30 Nov): the game is non-commercial, so CC-BY-NC sources are also
+acceptable from now on. QAL (new Quaternius) is still out: it forbids redistribution.
+CC-BY-SA-only and GPL-only items were skipped (GrubCrawler, Beetle Golem, goblin shamans).
+
+Formats: mostly .blend / .obj / .fbx / .7z, not glTF. No Blender or 7-Zip on this
+machine, so nothing was converted or looked at; the remote session needs Blender
+(blender -b file.blend --python-expr "import bpy; bpy.ops.export_scene.gltf(filepath='x.glb')")
+and 7-Zip for the .7z ones. Only treasure-chest-mimic ships .glb. The 50 Monsters pack
+is static OBJ (no rigs): usable for statues, stand-ins or rigging later.
+
+| folder | author | licence | files | status | page |
+|---|---|---|---|---|---|
+| oga_low-poly-bear | Mathilde_Lea | CC-BY 4.0 | bear_0.zip  | pushed | https://opengameart.org/content/low-poly-bear |
+| oga_crocodile | Micket | CC0 | croc2.zip  | pushed | https://opengameart.org/content/crocodile |
+| oga_crocodile-0 | br-n518 | CC0 | crocodile.7z crocodile_textures.xcf.7z  | pushed | https://opengameart.org/content/crocodile-0 |
+| oga_charging-minotaur | Danimal | CC-BY 3.0/CC-BY 4.0 | ChargerTaur.7z  | pushed | https://opengameart.org/content/charging-minotaur |
+| oga_demon | Grefuntor | CC-BY 3.0 | Demon_-_Blend.zip Demon_-_Obj.zip  | pushed | https://opengameart.org/content/demon |
+| oga_demon-0 | Mophs | CC-BY 3.0/GPL 3.0 | Demon.zip  | pushed | https://opengameart.org/content/demon-0 |
+| oga_elemental-golem | Grefuntor | CC-BY 3.0 | ElementalGolem_-_Blend_0.zip ElementalGolem_-_obj_0.zip  | pushed | https://opengameart.org/content/elemental-golem |
+| oga_mimic | Curlystraw | CC-BY 3.0 | mimic.blend  | pushed | https://opengameart.org/content/mimic |
+| oga_treasure-chest-mimic | Arrangemonk | CC-BY 4.0/CC0/OGA-BY 4.0 | treasure_chest_2.zip  | pushed | https://opengameart.org/content/treasure-chest-mimic |
+| oga_lich | davzone | CC-BY 3.0 | lich_knight_0.zip  | pushed | https://opengameart.org/content/lich |
+| oga_vampire-bat-animated | rubberduck | CC0 | animated_vampire_bat.zip  | pushed | https://opengameart.org/content/vampire-bat-animated |
+| oga_bone-golem | Mophs | CC-BY 3.0/GPL 3.0 | Bone_Club.zip Bone_Golem_Blend.zip Bone_Golem_OBJ.zip bone_golem_2021.blend  | pushed | https://opengameart.org/content/bone-golem |
+| oga_castle-golem | Mophs | CC-BY 3.0/GPL 3.0/OGA-BY 3.0 | Golem.zip  | pushed | https://opengameart.org/content/castle-golem |
+| oga_50-monsters-pack-3d | isaiah658 | CC0 | 50_monsters_pack_3d_version_1.0.zip  | pushed | https://opengameart.org/content/50-monsters-pack-3d |
+| oga_chained-demon | Mophs | CC-BY 3.0/GPL 3.0/OGA-BY 3.0 | Chained_Demon_0.zip  | pushed | https://opengameart.org/content/chained-demon |
+| oga_undead-male | TiZeta | CC-BY 3.0/GPL 2.1/GPL 3.0 | undead.zip  | pushed | https://opengameart.org/content/undead-male |
+| oga_skinny-troll | piacenti | CC-BY 3.0 | troll_game.zip  | NOT pushed (39 MB), fetch from page | https://opengameart.org/content/skinny-troll |
+| oga_troll-mauler | piacenti | CC-BY 3.0 | troll.blend  | NOT pushed (54 MB), fetch from page | https://opengameart.org/content/troll-mauler |
+| oga_earth-elemental-golem | piacenti | CC-BY 3.0 | earth_elemental_1.1.zip  | NOT pushed (48 MB), fetch from page | https://opengameart.org/content/earth-elemental-golem |
+| oga_antlion-demon | sunburn | CC-BY 3.0 | antlion_demon.7z  | NOT pushed (45 MB), fetch from page | https://opengameart.org/content/antlion-demon |
+| oga_imp | piacenti | CC-BY 3.0 | imp.blend  | NOT pushed (84 MB), fetch from page | https://opengameart.org/content/imp |
