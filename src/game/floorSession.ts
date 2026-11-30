@@ -4,10 +4,10 @@ import type { KeyAction, KeyLike } from '../input/keymap';
 import { Stepper } from '../input/stepper';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
-import type { AnimationSpeed, CompanionStance, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, RiderPolicy, UiIntent } from '../core/types';
+import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, dressEncounters, generateFloor } from '../gen';
-import { SCOUT, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
+import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
 import { AGGRO_RANGE, Explore } from './explore';
@@ -27,10 +27,28 @@ import { heroLook, heroVisual } from './heroLook';
 import { LowHpWatch } from './lowHp';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
-import { writeSave } from './save';
+import { validCharacter, writeSave } from './save';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
+import { RESUME_VERSION, applyCreatureDiff, applyTrapBits, creatureDiff, decodeSeen, encodeSeen, isEmptyDiff, planHash, trapBits, writeResume } from './resume';
+import type { FightRecord, FloorBase, FloorSnapshot } from './resume';
+import type { MonsterState } from './floorState';
 
-/** The player's model, whatever the species. */
+/** Log lines a snapshot keeps. */
+const RESUME_LOG_LINES = 30;
+/** At most one snapshot write per this many ms after ordinary events (hiding the page always writes). */
+export const RESUME_THROTTLE_MS = 2000;
+
+/** A fight in a snapshot could not be replayed: the floor is entered again with the fight starting over (or lost). */
+class FightReplayFailed extends Error {
+  constructor() {
+    super('The fight could not be replayed');
+  }
+}
+
+/** The companion creature as freshly built from its state (what the snapshot stores its changes against). */
+function freshCompanion(def: CompanionDef, cs: CompanionState, pc: PlayerCharacter, pos: GridPos): Creature {
+  return createCompanion(def, bondHeroLevel(pc), cs, { ...pos }, companionFeats(pc).battleBond);
+}
 
 /**
  * One visit to one floor: generates it, populates it, routes input to
@@ -58,11 +76,29 @@ export class FloorSession {
   private readonly lowHp: LowHpWatch;
   /** Held movement keys: one step per press, repeating while held. */
   readonly stepper = new Stepper((right, up) => this.stepScreen(right, up));
+  /** The floor was picked up from a mid-floor snapshot (src/game/resume.ts), not entered fresh. */
+  resumed = false;
+  /** Why a snapshot could not be used (shown as a short prompt), when it could not. */
+  resumeNote: string | null = null;
+  /** Size in characters of the last snapshot written. */
+  lastResumeSize = 0;
+  private lastResumeWrite = Number.NEGATIVE_INFINITY;
+  private resumePending = false;
+  /** The floor as the fight in progress began (a snapshot during a fight is this plus the fight's commands). */
+  private fightBase: FloorBase | null = null;
+  /** The monsters and the traps as generated, and the hash of the generated floor. */
+  private pristine: Creature[] = [];
+  private pristineTraps: string[] = [];
+  private planHash = '';
+  private readonly spawned = new Set<string>();
+  private pendingRestUsed: number[] = [];
 
   constructor(
     private readonly deps: GameDeps,
     private readonly run: RunState,
     private readonly attempt: number,
+    /** A mid-floor snapshot to pick the floor up from (a reload), if any. */
+    private readonly resume: FloorSnapshot | null = null,
   ) {
     this.outcome = new Promise<FloorOutcome>((resolve) => {
       this.resolveOutcome = resolve;
@@ -88,13 +124,51 @@ export class FloorSession {
 
   // -------------------------------------------------------------- entering
 
+  /**
+   * Enter the floor: fresh, or, with a mid-floor snapshot (src/game/resume.ts), where the snapshot left it. A snapshot
+   * that does not fit (another floor, damaged) is dropped and the floor starts from its entry, with a short note. A fight
+   * that cannot be replayed starts over from its beginning, unless the hero was already down in it: then it is lost.
+   */
   async enter(): Promise<void> {
+    const snap = this.resume;
+    if (snap) {
+      for (const fightFallback of [false, true]) {
+        try {
+          await this.enterWith(snap);
+          this.entryDone(snap, fightFallback);
+          this.resumed = true;
+          return;
+        } catch (err) {
+          this.clearEntered();
+          if (fightFallback || !(err instanceof FightReplayFailed)) {
+            console.warn('Could not resume the floor', err);
+            break;
+          }
+        }
+      }
+      this.resumeNote = 'Could not resume: the floor starts over.';
+    }
+    await this.enterWith(null);
+    this.entryDone(null, false);
+    if (this.resumeNote) this.setPrompt(this.resumeNote, 5000);
+  }
+
+  /** The floor is in play: the HUD, and a resumed fight picks up (or starts over). */
+  private entryDone(snap: FloorSnapshot | null, fightFallback: boolean): void {
+    this.entered = true;
+    this.ctx.hud();
+    if (snap?.fight) this.resumeFight(snap.fight, fightFallback);
+    else if (snap) this.setPrompt('Resumed.', 3000);
+  }
+
+  private async enterWith(snap: FloorSnapshot | null): Promise<void> {
     const { deps, run } = this;
     const { renderer, ui } = deps;
     const depth = run.depth;
     const theme = floorTheme(run.runSeed, depth, deps.options);
     const themeName = THEMES[theme].name;
     ui.setLoading(`Floor ${depth}: ${themeName}`);
+    if (snap && (snap.runSeed !== run.runSeed || snap.depth !== depth || !Number.isInteger(snap.attempt) || snap.attempt < 1)) throw new Error('The snapshot is of another floor');
 
     const seed = floorSeed(run.runSeed, depth);
     const plan = generateFloor({ seed, depth, theme });
@@ -105,8 +179,15 @@ export class FloorSession {
     dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: monsterDef(p.creature.defId), pos: p.creature.pos })));
     const pc = enterFloor(run.pc);
     this.entryCharacter = pc;
+    // The monsters as generated: what the snapshot stores each one's changes against.
+    this.pristine = placed.map((p) => JSON.parse(JSON.stringify(p.creature)) as Creature);
+    let livePc = pc;
+    if (snap) {
+      if (!validCharacter(snap.base.pc)) throw new Error('The snapshot hero is damaged');
+      livePc = JSON.parse(JSON.stringify(snap.base.pc)) as PlayerCharacter;
+    }
 
-    const player = this.makePlayer(pc, plan.entrance);
+    const player = this.makePlayer(livePc, plan.entrance);
     this.state = {
       runSeed: run.runSeed,
       depth,
@@ -114,7 +195,7 @@ export class FloorSession {
       plan,
       nav,
       floorRng,
-      pc,
+      pc: livePc,
       player,
       companion: null,
       help: this.helpLevel(),
@@ -157,13 +238,29 @@ export class FloorSession {
     };
     const state = this.state;
     state.stairsOpen = !state.monsters.some((m) => m.boss);
-    state.companion = makeCompanionRuntime(state, run.companion);
+    state.companion = makeCompanionRuntime(state, snap?.base.companion?.state ?? run.companion);
     if (state.revealAll) state.seen.fill(1);
+    this.planHash = planHash(plan, this.pristine, state.traps);
+    this.pristineTraps = state.traps.map((t) => `${trapBits(t)}:${t.charges}`);
+    if (snap) {
+      if (snap.plan !== this.planHash) throw new Error('The snapshot is of another floor (the floor generates differently now)');
+      this.applyBase(snap.base);
+    }
 
     this.ctx = this.makeCtx();
     const playback = (this.playback = new Playback(this.ctx));
     this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events) });
-    this.combat = new CombatController(this.ctx, playback, this.attempt, () => undefined);
+    this.combat = new CombatController(this.ctx, playback, this.attempt, () => this.requestResume());
+    this.combat.beforeBegin = () => {
+      this.fightBase = this.captureBase();
+    };
+    this.combat.afterCommand = () => {
+      if (this.entered) this.writeResumeNow();
+    };
+    if (snap) {
+      this.explore.restoreCounters(snap.base.counters);
+      this.combat.restoreMemory(snap.base.fights);
+    }
 
     await renderer.loadFloor(plan);
     this.applySpeed(state.speed);
@@ -180,36 +277,276 @@ export class FloorSession {
       }
     }
     const shown = shownVisual(state.player);
-    renderer.spawnEntity('player', shown.visual, state.player.pos, { faction: 'player', size: shown.size });
+    this.spawn('player', shown.visual, state.player.pos, { faction: 'player', size: shown.size });
     renderer.setEntityState('player', lookOf(state.player));
     state.entityVisible.set('player', true);
     if (state.companion) {
       const c = state.companion.creature;
-      renderer.spawnEntity('companion', c.visual, c.pos, { faction: 'ally', size: c.size });
+      this.spawn('companion', c.visual, c.pos, { faction: 'ally', size: c.size });
       // A dispersed companion is spawned hidden: a long rest on this floor brings it back.
       if (state.companion.dispersed) renderer.setEntityState('companion', { dead: true, visible: false });
       state.entityVisible.set('companion', !state.companion.dispersed);
     }
     for (const m of state.monsters) {
       const c = m.creature;
-      renderer.spawnEntity(c.id, c.visual, c.pos, { faction: c.faction, size: c.size });
+      this.spawn(c.id, c.visual, c.pos, { faction: c.faction, size: c.size });
       renderer.setEntityState(c.id, { visible: false, hpFraction: 1 });
       state.entityVisible.set(c.id, false);
     }
     for (const ch of state.chests) {
-      renderer.spawnEntity(ch.id, { model: 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
+      this.spawn(ch.id, { model: ch.boss ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
       renderer.setEntityState(ch.id, { visible: false });
       state.entityVisible.set(ch.id, false);
     }
     (plan.restSpots ?? []).forEach((pos) => this.addRestSite(pos));
+    if (snap) this.showRestored(snap.base);
     this.ctx.reveal();
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
     ui.setLoading(null);
-    ui.banner(`Floor ${depth}`, themeName);
-    this.ctx.say(`Floor ${depth}: ${themeName}. ${THEMES[theme].tagline}`);
-    this.entered = true;
+    ui.banner(`Floor ${depth}`, snap ? 'Resumed' : themeName);
+    if (!snap) this.ctx.say(`Floor ${depth}: ${themeName}. ${THEMES[theme].tagline}`);
+  }
+
+  // ---------------------------------------------------------- mid-floor snapshot
+
+  /** Spawn an entity as the floor is entered, remembering it (a snapshot that fails halfway takes them all back). */
+  private spawn(id: string, visual: Parameters<Renderer3D['spawnEntity']>[1], pos: GridPos, opts: Parameters<Renderer3D['spawnEntity']>[3]): void {
+    this.spawned.add(id);
+    this.deps.renderer.spawnEntity(id, visual, pos, opts);
+  }
+
+  /** Undo a half-done entry: everything spawned goes, ready to enter again. */
+  private clearEntered(): void {
+    const r = this.deps.renderer;
+    for (const id of this.spawned) r.removeEntity(id);
+    this.spawned.clear();
+    if (this.state && this.ctx) for (const t of this.state.traps) showTrap(this.ctx, t, true);
+    this.combat?.detach();
+    this.entered = false;
+    this.lastMask = new Uint8Array(0);
+    this.fightBase = null;
+  }
+
+  /** The floor as it is now (no fight in progress), as the snapshot stores it. */
+  captureBase(): FloorBase {
+    const st = this.state;
+    const pc = this.currentCharacter();
+    const base: FloorBase = {
+      pc: JSON.parse(JSON.stringify(pc)) as PlayerCharacter,
+      player: creatureDiff(this.makePlayer(pc, st.plan.entrance), st.player),
+      monsters: [],
+      opened: st.chests.filter((c) => c.opened).map((c) => c.id),
+      restUsed: st.restSites.flatMap((r, i) => (r.used ? [i] : [])),
+      traps: [],
+      seen: encodeSeen(st.seen),
+      shortRestsLeft: st.shortRestsLeft,
+      tomePity: st.tomePity,
+      stairsOpen: st.stairsOpen,
+      restSpotted: st.restSpotted,
+      restHintShown: st.restHintShown,
+      lastHitBy: st.lastHitBy,
+      puzzleKinds: [...st.puzzleKinds],
+      noticed: [...st.noticed],
+      scouted: [...st.scouted],
+      fallen: [...st.fallen],
+      prepared: JSON.parse(JSON.stringify(st.prepared)) as FloorBase['prepared'],
+      log: st.log.slice(-RESUME_LOG_LINES),
+      counters: this.explore.counters(),
+      fights: this.combat.memory(),
+    };
+    st.monsters.forEach((m, i) => {
+      const was = this.pristine[i];
+      if (!was) return;
+      const d = creatureDiff(was, m.creature);
+      if (!isEmptyDiff(d)) base.monsters.push([i, d]);
+    });
+    const boss = st.chests.find((c) => c.boss);
+    if (boss) base.bossChest = { x: boss.pos.x, y: boss.pos.y };
+    st.traps.forEach((t, i) => {
+      const was = this.pristineTraps[i];
+      if (was === undefined || was !== `${trapBits(t)}:${t.charges}`) base.traps.push([i, trapBits(t), t.charges]);
+    });
+    const rt = st.companion;
+    if (rt) {
+      const cs = JSON.parse(JSON.stringify(rt.state)) as CompanionState;
+      base.companion = { state: cs, diff: creatureDiff(freshCompanion(rt.def, cs, pc, st.plan.entrance), rt.creature), dispersed: rt.dispersed };
+    }
+    if (this.run.puzzleSkill) base.puzzleSkill = JSON.parse(JSON.stringify(this.run.puzzleSkill)) as PlayerSkill;
+    return base;
+  }
+
+  /** Put the changes of a snapshot onto the freshly generated floor (data only: entities are spawned after). */
+  private applyBase(base: FloorBase): void {
+    const st = this.state;
+    for (const [i, d] of base.monsters) {
+      const m = st.monsters[i];
+      if (!m) throw new Error(`The snapshot has a monster ${i} the floor does not`);
+      applyCreatureDiff(m.creature, d);
+    }
+    applyCreatureDiff(st.player, base.player);
+    const rt = st.companion;
+    if (base.companion && rt) {
+      rt.creature = freshCompanion(rt.def, rt.state, st.pc, st.plan.entrance);
+      applyCreatureDiff(rt.creature, base.companion.diff);
+      rt.dispersed = base.companion.dispersed === true;
+    }
+    if (base.bossChest) st.chests.push({ id: 'chest_boss', pos: { x: base.bossChest.x, y: base.bossChest.y }, opened: false, boss: true });
+    for (const id of base.opened) {
+      const c = st.chests.find((x) => x.id === id);
+      if (!c) throw new Error(`The snapshot has a chest ${id} the floor does not`);
+      c.opened = true;
+    }
+    for (const [i, bits, charges] of base.traps) {
+      const t = st.traps[i];
+      if (!t) throw new Error(`The snapshot has a trap ${i} the floor does not`);
+      applyTrapBits(t, bits, charges);
+    }
+    if (!st.revealAll) st.seen = decodeSeen(base.seen, st.plan.width * st.plan.height);
+    const n = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
+    st.shortRestsLeft = n(base.shortRestsLeft, st.shortRestsLeft);
+    st.tomePity = n(base.tomePity, st.tomePity);
+    st.stairsOpen = base.stairsOpen === true || st.stairsOpen;
+    st.restSpotted = base.restSpotted === true;
+    st.restHintShown = base.restHintShown === true;
+    st.lastHitBy = typeof base.lastHitBy === 'string' ? base.lastHitBy : '';
+    st.puzzleKinds = Array.isArray(base.puzzleKinds) ? [...base.puzzleKinds] : [];
+    st.noticed = new Set(base.noticed ?? []);
+    st.scouted = new Set(base.scouted ?? []);
+    st.fallen = new Set(base.fallen ?? []);
+    st.prepared = Array.isArray(base.prepared) ? (JSON.parse(JSON.stringify(base.prepared)) as FloorBase['prepared']) : [];
+    st.log = Array.isArray(base.log) ? base.log.filter((l) => typeof l === 'string') : [];
+    if (base.puzzleSkill) this.run.puzzleSkill = JSON.parse(JSON.stringify(base.puzzleSkill)) as PlayerSkill;
+    this.pendingRestUsed = Array.isArray(base.restUsed) ? base.restUsed : [];
+  }
+
+  /** The look of a restored floor: the fallen, opened chests, cold campfires, spotted traps, wounds. */
+  private showRestored(base: FloorBase): void {
+    const st = this.state;
+    const r = this.deps.renderer;
+    for (const i of this.pendingRestUsed) {
+      const site = st.restSites[i];
+      if (!site) throw new Error(`The snapshot has a rest site ${i} the floor does not`);
+      site.used = true;
+      r.setEntityState(site.id, { dead: true });
+    }
+    this.pendingRestUsed = [];
+    for (const c of st.chests) if (c.opened) r.setEntityState(c.id, { dead: true });
+    for (const t of st.traps) showTrap(this.ctx, t);
+    for (const m of st.monsters) {
+      const c = m.creature;
+      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0 });
+      else if (c.hp < c.maxHp) r.setEntityState(c.id, { hpFraction: c.hp / c.maxHp });
+    }
+    r.setEntityState('player', { hpFraction: st.player.maxHp > 0 ? st.player.hp / st.player.maxHp : 1 });
+    if (st.companion && !st.companion.dispersed) r.setEntityState('companion', { hpFraction: st.companion.creature.hp / Math.max(1, st.companion.creature.maxHp) });
+    this.ctx.say(base.log.length > 0 ? 'Resumed where you left off.' : 'Resumed.');
+  }
+
+  /**
+   * The fight of a snapshot: replayed to where it stood (see CombatController.resume). If the replay fails, it starts
+   * over from its beginning (the floor is already back at that moment), unless the hero was down in it: a reload must
+   * not buy a lost fight a second chance, so that fight is lost.
+   */
+  private resumeFight(fight: FightRecord, fallback: boolean): void {
+    const st = this.state;
+    const monsters = fight.monsters.map((id) => st.monsters.find((m) => m.creature.id === id));
+    if (monsters.some((m) => m === undefined)) throw new Error('The snapshot fight has a monster the floor does not');
+    const joined = monsters as MonsterState[];
+    if (!fallback) {
+      const ok = this.combat.resume(joined, fight, {
+        stance: (s) => {
+          if (st.companion) st.companion.state.stance = s;
+        },
+        rider: (id, policy) => {
+          const rider = st.player.riders?.find((x) => x.def.id === id);
+          if (rider) rider.policy = policy;
+          st.pc = withRiderPolicy(st.pc, id, policy);
+        },
+      });
+      if (!ok) throw new FightReplayFailed();
+      this.fightBase = this.resume?.base ?? null;
+      this.syncFighters();
+      this.deps.audio.setCombat(true);
+      this.setPrompt('Resumed.', 3000);
+      this.safe(this.combat.continueResumed());
+      return;
+    }
+    if (fight.down) {
+      this.ctx.say('The fight could not be restored, and the hero had fallen in it.');
+      this.finish({ type: 'dead', killedBy: st.lastHitBy || 'the dungeon' });
+      return;
+    }
+    this.setPrompt('Resumed: the fight starts over.', 4000);
+    this.safe(this.combat.begin(joined));
+  }
+
+  /** After a replayed fight: every fighter where the engine has it, wounded, fallen or gone. */
+  private syncFighters(): void {
+    const st = this.state;
+    const r = this.deps.renderer;
+    for (const c of this.combat.combat?.creatures() ?? []) {
+      const id = c.id;
+      r.placeEntity(id, c.pos);
+      if (id === 'companion' && st.companion?.dispersed) {
+        r.setEntityState('companion', { dead: true, visible: false });
+        st.entityVisible.set('companion', false);
+        continue;
+      }
+      if (c.dead) r.setEntityState(id, { dead: true, hpFraction: 0 });
+      else r.setEntityState(id, { hpFraction: c.maxHp > 0 ? Math.max(0, c.hp) / c.maxHp : 0 });
+      if (st.fallen.has(id)) {
+        r.setEntityState(id, { visible: false });
+        st.entityVisible.set(id, false);
+      }
+    }
+    this.ctx.reveal();
     this.ctx.hud();
+  }
+
+  /** The snapshot of the floor as it is now; null when there is nothing to resume (not entered, finished, a fight just starting). */
+  snapshot(): FloorSnapshot | null {
+    if (!this.entered || this.disposed || !this.state || this.state.finished) return null;
+    const st = this.state;
+    const record = this.combat.record;
+    const fighting = st.mode === 'combat' || this.combat.combat !== null;
+    const base = fighting ? (record ? this.fightBase : null) : this.captureBase();
+    if (!base) return null;
+    const snap: FloorSnapshot = { v: RESUME_VERSION, runSeed: st.runSeed, depth: st.depth, attempt: this.attempt, plan: this.planHash, savedAt: new Date().toISOString(), base };
+    if (fighting && record) {
+      snap.fight = { monsters: [...record.monsters], ops: record.ops.slice(), down: this.combat.heroDown };
+      if (record.check) snap.fight.check = { ...record.check };
+    }
+    return snap;
+  }
+
+  /** Write the snapshot now (the page is being hidden or closed). Returns its size in characters (0: nothing written). */
+  writeResumeNow(): number {
+    if (this.deps.options.autoplay) return 0;
+    const snap = this.snapshot();
+    if (!snap) return 0;
+    this.lastResumeWrite = this.clock();
+    this.lastResumeSize = writeResume(this.deps.storage, this.run.slot, snap);
+    return this.lastResumeSize;
+  }
+
+  /** Write the snapshot after something happened, at most every RESUME_THROTTLE_MS (a late write catches up). */
+  requestResume(): void {
+    if (this.deps.options.autoplay || this.disposed || this.resumePending || !this.entered) return;
+    const wait = this.lastResumeWrite + RESUME_THROTTLE_MS - this.clock();
+    if (wait <= 0) {
+      this.writeResumeNow();
+      return;
+    }
+    this.resumePending = true;
+    void this.deps.delay(wait).then(() => {
+      this.resumePending = false;
+      if (!this.disposed && !this.finished) this.writeResumeNow();
+    });
+  }
+
+  private clock(): number {
+    return this.deps.now ? this.deps.now() : Date.now();
   }
 
   /** Place a rest site entity on a cell (the generator's spots, or a test's). */
@@ -217,7 +554,7 @@ export class FloorSession {
     const state = this.state;
     const id = `rest_${state.restSites.length}`;
     state.restSites.push({ id, pos: { ...pos }, used: false });
-    this.deps.renderer.spawnEntity(id, { model: 'rest_site' }, pos, { faction: 'ally', size: 'small' });
+    this.spawn(id, { model: 'rest_site' }, pos, { faction: 'ally', size: 'small' });
     this.deps.renderer.setEntityState(id, { visible: false });
     state.entityVisible.set(id, false);
   }
@@ -285,6 +622,8 @@ export class FloorSession {
     this.deps.ui.setHud(model);
     this.updateHints(model, busy);
     if (this.entered) this.lowHp.update(model, this.state);
+    // A quiet moment after something happened: keep the mid-floor snapshot fresh (throttled).
+    if (this.entered && !busy && !this.state.finished) this.requestResume();
   }
 
   /** Tell the renderer (when it can) and the playback pacing how fast animations play. */
@@ -700,6 +1039,7 @@ export class FloorSession {
     if (!rt || rt.state.stance === stance) return;
     rt.state.stance = stance;
     this.combat.setStance(stance);
+    this.combat.noteOp({ stance });
     this.deps.audio.play('stanceChange');
     if (this.run.companion) {
       this.run.companion = { ...this.run.companion, stance };
@@ -714,6 +1054,7 @@ export class FloorSession {
     const rider = state.player.riders?.find((r) => r.def.id === riderId);
     if (!rider || rider.policy === policy) return;
     rider.policy = policy;
+    this.combat.noteOp({ rider: riderId, policy });
     state.pc = withRiderPolicy(state.pc, riderId, policy);
     this.entryCharacter = withRiderPolicy(this.entryCharacter, riderId, policy);
     this.run.pc = withRiderPolicy(this.run.pc, riderId, policy);

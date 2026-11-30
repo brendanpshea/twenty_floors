@@ -1,7 +1,7 @@
 import type { GameAudio } from '../audio';
 import { THEMES } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState, HubIntent, HubShopEntry, HubModel, ItemDef, PlayerCharacter, GameUi } from '../core/types';
+import type { CompanionState, HubIntent, HubSave, HubShopEntry, HubModel, ItemDef, PlayerCharacter, GameUi } from '../core/types';
 import {
   applyLevelUp,
   attuneItem,
@@ -65,11 +65,27 @@ export class HubFlow {
     private readonly notify: (text: string) => void = () => undefined,
     /** The companion that travelled with the hero, if any. */
     companion?: CompanionState,
+    /**
+     * Reopened from a hub save (a reload in the hub): `character` and `companion` are the hub's as saved, the rest and
+     * the floor's gold were granted when the hub first opened and are NOT granted again.
+     */
+    resumed?: HubSave,
   ) {
+    if (resumed) {
+      this.pc = migrateEquipment(JSON.parse(JSON.stringify(character)) as PlayerCharacter);
+      this.levelTaken = resumed.levelTaken;
+      if (companion && getCompanion(companion.id)) this.companion = JSON.parse(JSON.stringify(companion)) as CompanionState;
+      return;
+    }
     this.pc = { ...longRest(migrateEquipment(character)) };
     this.pc.gold = Math.round((this.pc.gold + floorReward(cleared)) * 100) / 100;
     if (companion && getCompanion(companion.id)) this.companion = { ...companion };
     this.restCompanion();
+  }
+
+  /** What a hub save holds besides the hero and the companion. */
+  get saveState(): HubSave {
+    return { cleared: this.cleared, levelTaken: this.levelTaken };
   }
 
   /** The travelling companion: rested at every hub visit, sized for the hero's level. */
@@ -308,9 +324,20 @@ export async function runHub(
   headless: boolean,
   runSeed: number,
   companion?: CompanionState,
+  /** Save the hub as it stands (it is called as the hub opens and after each of the player's actions there). */
+  persist?: (hub: HubFlow) => void,
+  /** Reopen a hub saved on an earlier page load (nothing granted again). */
+  resumed?: HubSave,
 ): Promise<{ pc: PlayerCharacter; companion?: CompanionState }> {
-  const hub = new HubFlow(character, clearedDepth, audio, runSeed, (text) => ui.banner('Hub', text), companion);
-  if (!headless) await ui.showHub(hub.model(), (intent) => hub.handle(intent));
+  const hub = new HubFlow(character, clearedDepth, audio, runSeed, (text) => ui.banner('Hub', text), companion, resumed);
+  persist?.(hub);
+  if (!headless) {
+    await ui.showHub(hub.model(), (intent) => {
+      const model = hub.handle(intent);
+      if (intent.type !== 'descend') persist?.(hub);
+      return model;
+    });
+  }
   let pc = hub.settle();
   if (headless) {
     hub.autoShop();

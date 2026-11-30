@@ -110,6 +110,20 @@ export class Explore {
     private readonly hooks: ExploreHooks,
   ) {}
 
+  /** The counters the floor's random streams fork on (one fork per use): what the mid-floor snapshot keeps of exploring. */
+  counters(): { itemUses: number; shortRests: number; disarms: number; spellCasts: number; prayers: number } {
+    return { itemUses: this.itemUses, shortRests: this.shortRests, disarms: this.disarms, spellCasts: this.spellCasts, prayers: this.prayers };
+  }
+
+  restoreCounters(c: { itemUses: number; shortRests: number; disarms: number; spellCasts: number; prayers: number }): void {
+    const n = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0);
+    this.itemUses = n(c.itemUses);
+    this.shortRests = n(c.shortRests);
+    this.disarms = n(c.disarms);
+    this.spellCasts = n(c.spellCasts);
+    this.prayers = n(c.prayers);
+  }
+
   /** Monsters that join a fight if one starts at the player's current cell, else null. */
   combatTrigger(at?: GridPos): MonsterState[] | null {
     const { state, deps } = this.ctx;

@@ -69,7 +69,8 @@ async function playRun(seed: number, tough = false): Promise<Outcome> {
   const saves: SaveGame[] = [];
   const orig = h.storage.set.bind(h.storage);
   h.storage.set = (k, v) => {
-    if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
+    // Floor-entry saves only (the hub saves itself too, for a reload there).
+    if (k === slotKey(1) && !(JSON.parse(v) as SaveGame).hub) saves.push(JSON.parse(v) as SaveGame);
     orig(k, v);
   };
   const game: Game = new Game(h.deps);
@@ -173,7 +174,7 @@ describe('how a run ends', () => {
       const saves: SaveGame[] = [];
       const orig = h.storage.set.bind(h.storage);
       h.storage.set = (k, v) => {
-        if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
+        if (k === slotKey(1) && !(JSON.parse(v) as SaveGame).hub) saves.push(JSON.parse(v) as SaveGame);
         orig(k, v);
       };
       const pc = quickCharacter(1);

@@ -1,21 +1,27 @@
 import type { KeyLike } from '../input/keymap';
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState, SaveSlotView, TitleChoice } from '../core/types';
+import type { CompanionState, PlayerCharacter, SaveSlot, SaveSlotView, TitleChoice } from '../core/types';
 import { bondHeroLevel, createCharacter, getCompanion, getCreationOptions, migrateEquipment, newCompanionState } from '../rules';
 import { defaultCompanionId } from './party';
 import { Prefs } from './prefs';
 import { runBot } from './autoplay';
 import type { BotResult } from './autoplay';
 import type { GameDeps, RunState } from './deps';
-import { SHORT_RESTS_PER_FLOOR } from './deps';
+import { SAVE_SLOTS, SHORT_RESTS_PER_FLOOR } from './deps';
 import { FloorSession } from './floorSession';
 import { runHub } from './hubFlow';
+import type { HubFlow } from './hubFlow';
+
+/** At most one hub save per this many ms after the player's actions there (hiding the page always writes). */
+const HUB_SAVE_THROTTLE_MS = 500;
 import { quickCharacter } from './quickBuild';
 import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
 import { ensureQuality } from './quality';
 import { deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
+import { deleteResume, loadResume } from './resume';
+import type { FloorSnapshot } from './resume';
 
 /** The dev companion: the ?companion= one (or by seed, from level 4), in the ?stance= stance. */
 function devCompanion(o: GameDeps['options'], level: number, bondLevel: number, seed: number): CompanionState | undefined {
@@ -88,8 +94,36 @@ export class Game {
     this.session?.releaseKeys();
   }
 
+  /** The page is being hidden or closed (Android may discard it): write the mid-floor snapshot now. */
+  saveNow(): void {
+    try {
+      this.session?.writeResumeNow();
+      this.hubSaveNow?.();
+    } catch (err) {
+      console.warn('Could not write the floor snapshot', err);
+    }
+  }
+
   stop(): void {
     this.stopped = true;
+  }
+
+  /** The slot to go straight back into on load: one in the hub, or with a usable mid-floor snapshot (the newest, if several). */
+  private resumableSlot(): SaveSlot | null {
+    let best: { slot: SaveSlot; at: string } | null = null;
+    for (const slot of SAVE_SLOTS) {
+      const save = loadSave(this.deps.storage, slot);
+      if (!save) continue;
+      let at: string | null = null;
+      if (save.hub) at = save.savedAt ?? '';
+      else {
+        const snap = loadResume(this.deps.storage, slot);
+        if (snap && snap.runSeed === save.runSeed && snap.depth === save.depth) at = typeof snap.savedAt === 'string' ? snap.savedAt : '';
+      }
+      if (at === null) continue;
+      if (!best || at > best.at) best = { slot, at };
+    }
+    return best?.slot ?? null;
   }
 
   /** Title screen loop. Dev shortcuts (?depth=, ?autoplay=) skip straight into a run. */
@@ -113,12 +147,17 @@ export class Game {
         ...(companion ? { companion } : {}),
       });
     }
+    // A floor left in the middle (the page was dropped in the background, or reloaded) goes straight back in, past the title.
+    let auto = isDevStart(options) ? null : this.resumableSlot();
     while (!this.stopped) {
       this.deps.audio.setAmbience(null);
-      const choice = await ui.showTitle({
-        slots: describeSlots(storage),
-        confirmAction: (c) => this.confirmSlotAction(c),
-      });
+      const choice: TitleChoice = auto
+        ? { action: 'continue', slot: auto }
+        : await ui.showTitle({
+            slots: describeSlots(storage),
+            confirmAction: (c) => this.confirmSlotAction(c),
+          });
+      auto = null;
       if (this.stopped) return;
       const slot = choice.slot;
       if (choice.action === 'delete') {
@@ -127,10 +166,15 @@ export class Game {
         continue;
       }
       let run: RunState;
+      let resume: FloorSnapshot | null = null;
       if (choice.action === 'continue') {
         const save = loadSave(storage, slot);
         if (!save) continue;
         run = runFromSave(save, slot);
+        // A mid-floor snapshot of this slot picks the floor up where it was (a phone that dropped the page, a reload).
+        const snap = loadResume(storage, slot);
+        if (snap && snap.runSeed === save.runSeed && snap.depth === save.depth) resume = snap;
+        else if (snap) deleteResume(storage, slot);
         // An older save has no help level: use the device's.
         const saved = new Prefs(storage).help();
         if (!run.help && saved) run.help = saved;
@@ -160,7 +204,7 @@ export class Game {
           help,
         };
       }
-      await this.playRun(run);
+      await this.playRun(run, resume);
     }
   }
 
@@ -190,13 +234,22 @@ export class Game {
   }
 
   /** Play floors from `start` until the run ends. */
-  async playRun(start: RunState): Promise<RunEnd> {
+  async playRun(start: RunState, startResume: FloorSnapshot | null = null): Promise<RunEnd> {
     const { ui, storage, options } = this.deps;
     let run = start;
+    let resume = startResume;
+    // Saved in the hub (a reload there): back into the hub as it stood, then on to the next floor.
+    if (run.hub) {
+      resume = null;
+      run = await this.visitHub(run, true);
+    }
     for (;;) {
       if (this.stopped) return 'quit';
       this.session?.dispose();
-      const session = new FloorSession(this.deps, run, ++this.attempts);
+      // A snapshot (a reload in the middle of the floor) is used once, by the first floor of the run it was loaded with.
+      if (resume) this.attempts = Math.max(this.attempts, resume.attempt - 1);
+      const session = new FloorSession(this.deps, run, ++this.attempts, resume);
+      resume = null;
       this.session = session;
       try {
         await session.enter();
@@ -207,6 +260,8 @@ export class Game {
         return 'quit';
       }
       this.deps.quality?.startProbe();
+      // A floor entered fresh makes any older snapshot of the slot stale.
+      if (!session.resumed) deleteResume(storage, run.slot);
       writeSave(storage, { ...run, pc: session.entryCharacter, shortRestsLeft: SHORT_RESTS_PER_FLOOR });
       if (options.autoplay) {
         this.botDone = runBot(session, { pause: (ms) => this.deps.delay(ms) }).catch((err) => {
@@ -225,6 +280,8 @@ export class Game {
         return 'quit';
       }
       if (outcome.type === 'dead') {
+        // A dead hero is never resumed: the snapshot goes before the death screen (a reload there starts the floor over, as Retry does).
+        deleteResume(storage, run.slot);
         const choice = await ui.showDeath({ depth: run.depth, killedBy: outcome.killedBy });
         session.dispose();
         if (choice === 'quit') {
@@ -239,16 +296,84 @@ export class Game {
         if (skill) run.puzzleSkill = skill;
         continue;
       }
-      // Floor cleared.
+      // Floor cleared: the hub save replaces the floor's snapshot.
+      deleteResume(storage, run.slot);
       session.dispose();
       if (run.depth >= lastFloor(options)) {
         await ui.showVictory({ floorsCleared: run.depth });
         deleteSave(storage, run.slot);
         return 'victory';
       }
-      const left = await runHub(ui, this.deps.audio, outcome.pc, run.depth, options.autoplay === true && options.headless === true, run.runSeed, outcome.companion ?? run.companion);
-      run = { slot: run.slot, runSeed: run.runSeed, depth: run.depth + 1, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR, ...(run.help ? { help: run.help } : {}), ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}), ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}) };
-      if (left.companion) run.companion = left.companion;
+      // The hub, saved as it opens (the floor's rewards are granted there, once) and after each action in it: a reload
+      // comes back to this hub, as it stood, and never to the cleared floor.
+      const next: RunState = {
+        slot: run.slot,
+        runSeed: run.runSeed,
+        depth: run.depth + 1,
+        pc: outcome.pc,
+        shortRestsLeft: SHORT_RESTS_PER_FLOOR,
+        hub: { cleared: run.depth, levelTaken: false },
+        ...(run.help ? { help: run.help } : {}),
+        ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}),
+        ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}),
+      };
+      const travelling = outcome.companion ?? run.companion;
+      if (travelling) next.companion = travelling;
+      run = await this.visitHub(next, false);
     }
+  }
+
+  /** Writes the hub save at once (the page is being hidden), while a hub is open. */
+  private hubSaveNow: (() => void) | null = null;
+
+  /**
+   * The hub between floors, from a run whose `hub` says which floor was cleared. `resumed`: reopened from a hub save
+   * (nothing is granted again). The hub is saved, throttled, after each action. Returns the run for the next floor.
+   */
+  private async visitHub(next: RunState, resumed: boolean): Promise<RunState> {
+    const { ui, storage, options } = this.deps;
+    const at = next.hub ?? { cleared: next.depth - 1, levelTaken: false };
+    const clock = (): number => (this.deps.now ? this.deps.now() : Date.now());
+    let open = true;
+    let pending = false;
+    let last = Number.NEGATIVE_INFINITY;
+    let latest: HubFlow | null = null;
+    const write = (hub: HubFlow): void => {
+      last = clock();
+      const save: RunState = { ...next, pc: hub.pc, hub: hub.saveState };
+      if (hub.companion) save.companion = hub.companion;
+      else delete save.companion;
+      writeSave(storage, save);
+    };
+    const persist = (hub: HubFlow): void => {
+      latest = hub;
+      const wait = last + HUB_SAVE_THROTTLE_MS - clock();
+      if (wait <= 0) {
+        write(hub);
+        return;
+      }
+      if (pending) return;
+      pending = true;
+      void this.deps.delay(wait).then(() => {
+        pending = false;
+        if (open && latest) write(latest);
+      });
+    };
+    this.hubSaveNow = () => {
+      if (open && latest) write(latest);
+    };
+    let left: { pc: PlayerCharacter; companion?: CompanionState };
+    try {
+      left = await runHub(ui, this.deps.audio, next.pc, at.cleared, options.autoplay === true && options.headless === true, next.runSeed, next.companion, persist, resumed ? at : undefined);
+    } finally {
+      open = false;
+      this.hubSaveNow = null;
+    }
+    const run: RunState = { slot: next.slot, runSeed: next.runSeed, depth: next.depth, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR };
+    if (next.help) run.help = next.help;
+    if (next.puzzleSkill) run.puzzleSkill = next.puzzleSkill;
+    if (next.tomePity) run.tomePity = next.tomePity;
+    if (left.companion) run.companion = left.companion;
+    return run;
   }
 }

@@ -168,6 +168,63 @@ export class Playback {
 
   private nameOf = (id: string): string => creatureById(this.ctx.state, id)?.name ?? id;
 
+  /**
+   * A fight rebuilt after a reload (CombatController.resume): the events change the floor the way `play` would (the log,
+   * fog and traps spotted on the hero's moves, creatures in a pit, the companion dispersing, who last hit the hero), with
+   * no animation, sound or pause. Whatever `play` does to the game state must happen here too, or the replay drifts.
+   */
+  applySilently(events: readonly GameEvent[]): void {
+    const { state } = this.ctx;
+    for (const e of events) {
+      const line = logLine(e, this.nameOf);
+      if (line) this.ctx.say(line);
+      switch (e.type) {
+        case 'turnStart':
+          this.pendingBlink = null;
+          state.shownActive = e.creatureId;
+          break;
+        case 'actionUsed':
+          if (e.actionId === 'blink' || e.actionId === 'surge_step') this.pendingBlink = e.creatureId;
+          break;
+        case 'move': {
+          if (e.path.length === 0) break;
+          if (this.pendingBlink === e.creatureId && e.path.length === 1) {
+            // A teleport: the live playback does not reveal from the far cell.
+            this.pendingBlink = null;
+            break;
+          }
+          state.fallen.delete(e.creatureId);
+          if (e.creatureId === 'player') this.ctx.reveal();
+          break;
+        }
+        case 'hazard':
+          state.fallen.add(e.creatureId);
+          break;
+        case 'trap': {
+          const trap = state.traps.find((t) => t.id === e.trapId);
+          if (trap) showTrap(this.ctx, trap);
+          if (e.creatureId === 'player') state.lastHitBy = e.name;
+          break;
+        }
+        case 'damage':
+          state.shownHp.set(e.targetId, Math.max(0, e.hpAfter));
+          if (e.targetId === 'player' && e.sourceId) state.lastHitBy = this.nameOf(e.sourceId);
+          break;
+        case 'conditionAdded':
+        case 'conditionRemoved':
+          if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, e.type === 'conditionAdded');
+          break;
+        case 'death':
+          this.clearStatuses(e.creatureId);
+          if (e.creatureId === 'companion' && state.companion) state.companion.dispersed = true;
+          state.shownDead.add(e.creatureId);
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
   async play(events: readonly GameEvent[]): Promise<void> {
     for (let i = 0; i < events.length; i++) {
       const e = events[i] as GameEvent;

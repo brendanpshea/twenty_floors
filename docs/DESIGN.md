@@ -24,7 +24,7 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 | Exploration | Free tap-to-move on the same grid. Entering a room with monsters starts initiative. |
 | Camera | Orbit/zoom/pan, top-down three-quarter view. Never first-person. |
 | Rules | SRD 5.2, bent where solo play needs it (see "Solo balance"). |
-| Death | Restart the current floor from its entrance. The game auto-saves only on floor entry. |
+| Death | Restart the current floor from its entrance. The run's save is written on floor entry; a mid-floor snapshot (see "Saves") lets a reload pick a live floor up where it was, never a lost fight. |
 | Progression | Clear the floor (defeat its boss) to unlock the stairs. The hub between floors gives the level-up, a shop and a full rest. |
 | Characters | A real creation engine (species, class, background, abilities), with a small content set to start. |
 | Art | Stylized low-poly. Procedural geometry for architecture, free open glTF models for creatures. |
@@ -243,6 +243,73 @@ and every plan must pass the same validation: entrance reaches exit on foot,
 every room is reachable, spawn slots are walkable.
 
 A floor is fully determined by `(runSeed, depth)`.
+
+## Saves
+
+Three slots, each two localStorage keys:
+
+- `twenty-floors.save.<n>`: the run (`SaveGame`, version 1): hero and
+  companion as they entered the current floor, depth, run seed, help level,
+  puzzle rating, tome pity. Written on floor entry and on gear, stance and
+  help changes. Death's Retry restarts the floor from it.
+- `twenty-floors.resume.<n>`: the mid-floor snapshot (`src/game/resume.ts`,
+  its own version, 1). Android drops a backgrounded tab and reloads it on
+  return, so without it a minimised game restarted its floor.
+
+The snapshot does not store the floor: the plan, monsters and traps are
+generated again from `(runSeed, depth, attempt)` and checked against a hash
+taken when it was written. It stores what changed since entry: the hero
+(character plus a diff of the creature's top-level fields against a freshly
+built one), the companion the same way, each changed monster as a diff,
+opened chests and the boss hoard, used rest sites, trap flags and charges,
+the fog (one bit per cell, base64), rests left, tome pity, stairs, prepared
+spells, the log tail, and the counters every random stream forks on. All
+floor randomness is `floorRng.fork(label)` with a counter in the label, so
+those counters plus the attempt number are the complete rng state: what
+happens after a resume rolls exactly as it would have.
+
+A fight is stored as the floor at the moment it began plus the player's
+commands since (and stance or rider changes). The engine is deterministic,
+so a resume begins the same fight and replays the commands, and the turns
+in between, without animation: it lands on the hero's turn as it stood (or
+after the command just given, if the page went during its animation), roll
+for roll. Each command is written at once, unthrottled, so a reload can
+never land before a blow already struck. A fingerprint of the fight (round,
+turn, every fighter's hit points, cell and conditions) taken at each quiet
+hero turn checks the replay. If it does not match, the fight starts over
+from its beginning, unless the hero was down in the snapshot: then the
+fight is lost and the death flow runs.
+
+When: on `visibilitychange` to hidden and `pagehide`, at once after each
+fight command and as a fight begins, and otherwise after things settle
+(the HUD refreshed with nothing playing), at most every 2 s. A snapshot is
+a few kB (2.5 kB on floor 1 with a chest opened and a fight four rounds
+in), well under the localStorage budget.
+
+On load, a slot with a usable snapshot goes straight back into the floor,
+past the title (the newest, if several), with "Resumed"; Continue on the
+title does the same. A snapshot of another run or depth, a changed floor
+generator, or damaged data falls back to the floor entry with a short note.
+Dev starts (`?depth=` and the other start parameters) never resume. The
+snapshot goes when the floor is cleared (the hub save takes over), when the
+hero dies (before the death screen), on abandon and when the slot is deleted
+or overwritten by a new floor entry.
+
+The hub saves itself too: as it opens, the slot save becomes a hub save
+(`hub: { cleared, levelTaken }`, `depth` the next floor, `character` and
+`companion` the hub's, with the cleared floor's long rest and gold already
+granted), rewritten after each hub action (level-up, purchase, gear and
+attunement, quick slots, tome, companion choice and name; throttled to
+500 ms, and at once when the page is hidden). A page loaded on a hub save
+goes straight back into that hub (past the title): the cleared floor is not
+replayed and its rewards are not granted again (`HubFlow` reopened with
+`resumed`). A level-up dialog left half-filled starts over; one confirmed is
+not offered again. Leaving the hub writes the next floor's entry save as
+before, which drops the hub fields.
+
+A lost WebGL context (common when a phone backgrounds a tab) is not a
+reload: the renderer stops drawing until the context is restored and then
+carries on; nothing in the game restarts.
 
 ## Performance budget
 
