@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng';
 import { LAIR_TUNING, lairMiniBossFor, lairSpec, type DragonColour } from '../core/lair';
-import type { FloorPlan, MonsterDef, SpawnSlot } from '../core/types';
+import type { ActionDef, FloorPlan, MonsterDef, SpawnSlot } from '../core/types';
 import { koboldId } from '../data/monsters/lairKobolds';
 import type { PlacedMonster } from './encounters';
 import { instantiateMonster } from './monster';
@@ -23,16 +23,21 @@ export const LAIR_ENCOUNTERS = {
   groupCr: 3,
   /** Multiplier on the floor's room budget for every group (fine tuning). */
   budgetFactor: 1,
+  /** The approach rooms (not the antechamber, not the dragon's): the war bands are this much of the budget, and at most this many bodies. The dragon is the wall, the approach the road to it. */
+  approachFactor: 0.55,
+  approachMax: 5,
   /** The dragon's room also holds its worshippers: these kobolds (a Wyrmcaller and a Dragonblessed Kobold) stand beside the brood. */
   retinue: {
-    red: ['wyrmcaller', 'dragonblessed'],
-    blue: ['wyrmcaller', 'dragonblessed', 'dragonblessed'],
-    green: ['wyrmcaller', 'dragonblessed', 'dragonblessed'],
-    black: ['wyrmcaller', 'dragonblessed', 'dragonblessed'],
-    white: ['wyrmcaller', 'dragonblessed', 'dragonblessed', 'scalewarden'],
+    red: ['wyrmcaller', 'trapwright', 'trapwright'],
+    blue: ['wyrmcaller', 'trapwright', 'trapwright'],
+    green: ['wyrmcaller', 'trapwright', 'trapwright'],
+    black: ['wyrmcaller', 'trapwright', 'trapwright'],
+    white: ['wyrmcaller', 'trapwright', 'trapwright'],
   } as Record<DragonColour, ('wyrmcaller' | 'dragonblessed' | 'scalewarden' | 'trapwright')[]>,
   /** Share of the room's budget the antechamber's kobolds may cost beside the mini-boss. */
-  anteSupport: 0.45,
+  anteSupport: 0.3,
+  /** At most this many creatures with the mini-boss. */
+  anteMax: 4,
   /** Ordinary rooms: the weights of the kinds of room, by room role. */
   recipes: {
     combat: { warband: 3, swarm: 2, blessed: 2, elite: 2 },
@@ -134,11 +139,11 @@ export function buildLairEncounters(plan: FloorPlan, monsters: MonsterDef[], rng
       brood.forEach((def, i) => placements.push({ def, slot: slots[i] as SpawnSlot }));
     } else if (room.id === info.antechamber) {
       const support = budgets.room('combat', room.distanceFromEntrance) * LAIR_ENCOUNTERS.budgetFactor * LAIR_ENCOUNTERS.anteSupport;
-      const group = [mini, ...grow([wyr, scale, scale], [scale, trap, scale], support, 5)];
+      const group = [mini, ...grow([wyr, scale, scale], [scale, trap, scale], support, LAIR_ENCOUNTERS.anteMax)];
       const slots = takeSlots(group, monsterSlots);
       group.forEach((def, i) => placements.push({ def, slot: slots[i] as SpawnSlot }));
     } else if (room.role === 'combat' || room.role === 'treasure' || room.role === 'passage') {
-      const budget = budgets.room(room.role, room.distanceFromEntrance) * LAIR_ENCOUNTERS.budgetFactor;
+      const budget = budgets.room(room.role, room.distanceFromEntrance) * LAIR_ENCOUNTERS.budgetFactor * LAIR_ENCOUNTERS.approachFactor;
       const w = LAIR_ENCOUNTERS.recipes[room.role];
       const names = (Object.keys(w) as Recipe[]).filter((k) => w[k] > 0 && (k !== 'swarm' || swarms < LAIR_ENCOUNTERS.maxSwarms) && (k !== 'elite' || lone.length > 0));
       let recipe = rng.weighted(names, names.map((k) => w[k]));
@@ -149,9 +154,9 @@ export function buildLairEncounters(plan: FloorPlan, monsters: MonsterDef[], rng
         if (fits.length > 0) group = [rng.weighted(fits, fits.map((m) => Math.max(0.2, m.xp / (rb * 2.2))))];
         else recipe = 'blessed';
       }
-      if (recipe === 'warband') group = grow([wyr, scale, scale, trap], [scale, scale, trap], rb, LAIR_ENCOUNTERS.groupMax);
-      else if (recipe === 'swarm') group = grow([wyr, scale, scale, scale, trap], [scale, scale, trap], rb, LAIR_ENCOUNTERS.groupMax);
-      else if (recipe === 'blessed') group = grow([blessed, wyr, scale, scale], [scale, trap, scale, blessed], rb, LAIR_ENCOUNTERS.groupMax);
+      if (recipe === 'warband') group = grow([wyr, scale, scale, trap], [scale, scale, trap], rb, LAIR_ENCOUNTERS.approachMax);
+      else if (recipe === 'swarm') group = grow([wyr, scale, scale, scale, trap], [scale, scale, trap], rb, LAIR_ENCOUNTERS.approachMax);
+      else if (recipe === 'blessed') group = grow([blessed, wyr, scale, scale], [scale, trap, scale, blessed], rb, LAIR_ENCOUNTERS.approachMax);
       if (recipe === 'swarm' && group.length >= LAIR_ENCOUNTERS.swarmMin) swarms++;
       else if (recipe === 'swarm') recipe = 'warband';
       const swarmRoom = recipe === 'swarm';
@@ -178,7 +183,29 @@ export function buildLairEncounters(plan: FloorPlan, monsters: MonsterDef[], rng
     const seen = new Map<string, number>();
     placements.forEach((p, n) => {
       const creature = instantiateMonster(p.def, `m_${roomId}_${n}`, p.slot.pos);
-      if (p.boss) creature.resources['_boss'] = flagPool('boss');
+      creature.resources['_lair'] = flagPool('lair');
+      if (p.boss) {
+        creature.resources['_boss'] = flagPool('boss');
+        creature.maxHp = Math.round(creature.maxHp * LAIR_TUNING.adultHpFactor);
+        creature.hp = creature.maxHp;
+        // HOUSE RULE: every lair dragon has Frightful Presence as a legendary option (a Wisdom save: the Fighter's weak one, while a Paladin's Aura of Courage turns it).
+        const leg = creature.legendary;
+        if (leg) {
+          const dc = LAIR_TUNING.presence.dc;
+          const fear: ActionDef = {
+            id: 'frightful_presence',
+            name: 'Frightful Presence',
+            description: 'Casts Fear. A wave of dread washes over everything ahead.',
+            icon: 'special',
+            cost: 'action',
+            targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: LAIR_TUNING.presence.size } },
+            save: { ability: 'wis', dc, halfOnSave: false },
+            applies: { condition: 'frightened', rounds: 10, saveEnds: { ability: 'wis', dc } },
+          };
+          leg.actions = [...(leg.actions ?? []).filter((a) => a.id !== 'frightful_presence'), fear];
+          if (!leg.options.some((o) => o.use === 'frightful_presence')) leg.options.push({ name: 'Frightful Presence', description: 'The dragon casts Fear.', use: 'frightful_presence' });
+        }
+      }
       if ((totals.get(p.def.id) ?? 0) > 1) {
         const k = seen.get(p.def.id) ?? 0;
         seen.set(p.def.id, k + 1);

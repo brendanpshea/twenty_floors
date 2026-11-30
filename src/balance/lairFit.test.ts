@@ -36,9 +36,11 @@ describe('lair fit', () => {
     const stance = expertStance(companionId, pc);
     for (let i = 0; i < runs; i++) {
       const runSeed = seed0 + i;
-      const colour = depth === 20 ? generateFloor({ seed: floorSeed(runSeed, depth), depth, theme: 'lair' }).lair?.colour : undefined;
+      const lair = depth === 20 ? generateFloor({ seed: floorSeed(runSeed, depth), depth, theme: 'lair' }).lair : undefined;
+      const colour = lair?.colour;
       const r = simulateFloor(pc, { runSeed, depth, policy: expertPolicy, ...(companion ? { companion: { id: companionId, stance, state: companion } } : {}) });
-      const row = { depth, runSeed, colour, cleared: r.cleared, killer: r.death?.killer, role: r.death?.role, last: r.cleared ? undefined : [...new Set(r.log[r.log.length - 1]?.monsters ?? [])].join('+'), fights: r.fightsWon, boss: r.log.some((l) => l.role === 'boss') };
+      const where = r.cleared || !r.death ? undefined : lair && r.death.roomId === lair.bossRoom ? 'dragon' : lair && r.death.roomId === lair.antechamber ? 'ante' : 'approach';
+      const row = { depth, where, runSeed, colour, cleared: r.cleared, killer: r.death?.killer, role: r.death?.role, last: r.cleared ? undefined : [...new Set(r.log[r.log.length - 1]?.monsters ?? [])].join('+'), fights: r.fightsWon, boss: r.log.some((l) => l.role === 'boss') };
       (nodeFs as unknown as { appendFileSync(f: string, d: string): void }).appendFileSync(out, JSON.stringify(row) + '\n');
     }
   }

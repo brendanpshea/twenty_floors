@@ -68,8 +68,14 @@ export const LAIR_TUNING = {
   firstRound: 2,
   /** The brood: young dragons of the adult's colour fighting beside it (one or two, by the floor's dice). */
   brood: [1, 2] as [number, number],
+  /** HOUSE RULE: the adult dragon in its own lair has this many times its printed hit points. */
+  adultHpFactor: 1.15,
+  /** HOUSE RULE: in the lair the dragon takes `extra` more legendary actions a round (the SRD has three, the game normally one), weighs a condition as `conditionValue` points of damage (a Wisdom-save Command or Fear beats a Rend) and aims at the hero before the companion. */
+  legendary: { extra: 1, conditionValue: 40 },
+  /** HOUSE RULE: Frightful Presence as a legendary option of every lair dragon (a cone of `size` cells, Wisdom save). */
+  presence: { dc: 21, size: 8 },
   /** Common effects of every colour. */
-  stalactite: { count: 4, radius: 0, dice: '6d10', element: 'bludgeoning', dc: 20, label: 'falling stalactite' } as StrikeSpec,
+  stalactite: { count: 5, radius: 1, dice: '8d10', element: 'bludgeoning', dc: 20, label: 'falling stalactite' } as StrikeSpec,
   tremor: { chance: 0.22, fromRound: 3, dc: 20 },
   /** Cells of an effect are drawn on a hero-side creature's own cell with this chance, otherwise within `scatter` cells of it (inside the room). */
   aimChance: 0.7,
@@ -95,7 +101,7 @@ export const LAIR_TUNING = {
       element: 'lightning',
       look: { floorTint: 0xe8d8a8, wallTint: 0xe0c890, light: 0x8fb4ff, fog: 0x2a2418, label: 'desert ruin' },
       cracks: { count: [6, 9], label: 'sinking sand' },
-      strike: { count: 3, radius: 1, dice: '8d10', element: 'lightning', dc: 20, label: 'lightning strike' },
+      strike: { count: 2, radius: 1, dice: '6d10', element: 'lightning', dc: 20, label: 'lightning strike' },
       blurb: 'Lightning strikes marked cells, and the dune sand gives way under weight.',
     },
     green: {

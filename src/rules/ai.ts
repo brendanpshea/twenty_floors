@@ -178,7 +178,9 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
     const recharge = a.recharge !== undefined;
     const melee = isMeleeOption(c, a);
     if (a.targeting.kind === 'point') {
-      const candidates: GridPos[] = a.targeting.range === 0 ? [c.pos] : [...hostiles.map((h) => h.pos), ...(lastKnown(combat, c) ? [lastKnown(combat, c) as GridPos] : [])];
+      // A cone or line from the creature itself is aimed at an enemy (the generic AI used to aim it at its own cell, where it catches no one); lair creatures only.
+      const aimed = a.targeting.range === 0 && a.targeting.area.shape !== 'sphere' && c.resources['_lair'] !== undefined;
+      const candidates: GridPos[] = aimed ? hostiles.map((h) => h.pos) : a.targeting.range === 0 ? [c.pos] : [...hostiles.map((h) => h.pos), ...(lastKnown(combat, c) ? [lastKnown(combat, c) as GridPos] : [])];
       let best: Choice | undefined;
       for (const p of candidates) {
         if (!pointOk(nav, c, a, p)) continue;

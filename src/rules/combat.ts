@@ -423,7 +423,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const blinkAdv = new Set<string>();
   /** Death Ward: the first time the creature would drop to 0 HP it drops to 1 instead. */
   /** Legendary creatures that have taken their legendary action since their own last turn. */
-  const legendaryUsed = new Set<string>();
+  const legendaryUsed = new Map<string, number>();
   /** HOUSE RULE (Downed, not dead): the one rouse without a potion a fight allows (see `rouse`). */
   let houseRouseUsed = false;
   const deathWard = new Set<string>(all.filter((c) => (c.resources['_deathWard']?.current ?? 0) > 0).map((c) => c.id));
@@ -3757,7 +3757,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    */
   function legendaryAct(c: Creature): boolean {
     const leg = c.legendary;
-    if (!leg || !isAlive(c) || isIncapacitated(c) || legendaryUsed.has(c.id)) return false;
+    // HOUSE RULE (lair): in its own lair a dragon takes `extra` more legendary actions a round, weighs a condition higher, and aims at the hero.
+    const inLair = LAIR_TUNING.enabled && lair !== undefined && c.resources['_lair'] !== undefined;
+    const perRound = 1 + (inLair ? LAIR_TUNING.legendary.extra : 0);
+    if (!leg || !isAlive(c) || isIncapacitated(c) || (legendaryUsed.get(c.id) ?? 0) >= perRound) return false;
+    const conditionValue = inLair ? LAIR_TUNING.legendary.conditionValue : LEGENDARY.conditionValue;
     type Plan = { name: string; a: ActionDef; value: number; target?: Creature; cells?: GridPos[]; origin?: GridPos };
     let best: Plan | undefined;
     const worth = (a: ActionDef, targets: Creature[]): number => {
@@ -3766,7 +3770,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       for (const t of targets) {
         v += dmg;
         const conds = [a.applies, ...(a.alsoApplies ?? [])].filter((x): x is NonNullable<ActionDef['applies']> => !!x);
-        for (const k of conds) if (!t.conditionImmunities.includes(k.condition) && !hasCondition(t, k.condition)) v += LEGENDARY.conditionValue;
+        for (const k of conds) if (!t.conditionImmunities.includes(k.condition) && !hasCondition(t, k.condition)) v += conditionValue;
       }
       return v;
     };
@@ -3778,12 +3782,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const t = a.targeting;
       let plan: Plan | undefined;
       if (t.kind === 'creature') {
-        const tgt = targetsFor(c, a).map((id) => byId.get(id) as Creature).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0];
+        const tgt = targetsFor(c, a).map((id) => byId.get(id) as Creature).sort((x, y) => (inLair ? Number(y.id === 'player') - Number(x.id === 'player') : 0) || x.hp / x.maxHp - y.hp / y.maxHp)[0];
         if (tgt) plan = { name: opt.name, a, value: worth(a, [tgt]), target: tgt };
       } else if (t.kind === 'point') {
         // An area: centred on the creature itself, or on the enemy that puts most enemies (and fewest friends) inside it.
         const foes = all.filter((o) => isAlive(o) && areHostile(c, o));
-        const origins = t.range === 0 ? [c.pos] : foes.filter((o) => chebyshev(c.pos, o.pos) <= t.range).map((o) => o.pos);
+        // A cone or line from the dragon itself is aimed at a foe (in the lair; elsewhere it keeps its own cell and so never fires).
+        const aimedAtFoe = inLair && t.range === 0 && t.area.shape !== 'sphere';
+        const origins = aimedAtFoe ? foes.map((o) => o.pos) : t.range === 0 ? [c.pos] : foes.filter((o) => chebyshev(c.pos, o.pos) <= t.range).map((o) => o.pos);
         for (const origin of origins) {
           const cells = computeAreaCells(nav, c.pos, origin, t.range, t.area);
           const inside = (o: Creature): boolean => cells.some((p) => p.x === o.pos.x && p.y === o.pos.y);
@@ -3791,13 +3797,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           const friends = all.filter((o) => o !== c && isAlive(o) && !areHostile(c, o) && inside(o)).length;
           if (caught.length === 0 || friends >= caught.length) continue;
           const value = worth(a, caught);
-          if (!plan || value > plan.value) plan = { name: opt.name, a, value, cells, origin: t.range === 0 ? c.pos : origin };
+          if (!plan || value > plan.value) plan = { name: opt.name, a, value, cells, origin: t.range === 0 && !aimedAtFoe ? c.pos : origin };
         }
       }
       if (plan && plan.value > 0 && (!best || plan.value > best.value)) best = plan;
     }
     if (!best) return false;
-    legendaryUsed.add(c.id);
+    legendaryUsed.set(c.id, (legendaryUsed.get(c.id) ?? 0) + 1);
     const ev: GameEvent = { type: 'actionUsed', creatureId: c.id, actionId: best.a.id, name: `Legendary action: ${best.name}` };
     if (best.target) ev.targetId = best.target.id;
     if (best.origin) ev.point = best.origin;

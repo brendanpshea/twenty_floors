@@ -47,7 +47,7 @@ export function evacuate(combat: CombatApi, nav: NavGrid): Command | null {
     if (!best || score < best.score) best = { pos: cell.pos, score };
   }
   if (!best) return null;
-  const taken = (p: { x: number; y: number }): boolean => combat.creatures().some((o) => o.id !== me.id && !o.dead && o.hp > 0 && o.pos.x === p.x && o.pos.y === p.y);
+  const taken = (p: { x: number; y: number }): boolean => combat.creatures().some((o) => o.id !== me.id && !o.dead && (o.hp > 0 || o.downed !== undefined) && o.pos.x === p.x && o.pos.y === p.y);
   const path = nav.findPath(me.pos, best.pos, { blocked: taken, maxCost: combat.turn.movementLeft });
   return path && path.length > 0 ? { type: 'move', path } : null;
 }

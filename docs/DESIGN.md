@@ -326,7 +326,7 @@ Floor 20 is the real end of stage 1: a harder, varied, colour-matched lair. One 
   swamp, white glacier (ice water). The chasms are lava only for red; white has an ice-sheet water hazard.
 - **Stages.** Approach rooms (kobold war bands, caster screens and swarms, now and then a lone elite), the antechamber (the boss room's
   neighbour on the main path: a colour-matched mini-boss and its kobolds), then the dragon's room: the adult, one or two young dragons of
-  its colour (no fleeing, no flying: none of them flies in our data) and its worshippers (a Wyrmcaller and Dragonblessed Kobolds, by colour).
+  its colour (no fleeing, no flying: none of them flies in our data) and its worshippers (a Wyrmcaller and two Trapwrights). The dragon is the wall: the approach is lightened (`approachFactor`, `approachMax`, `anteSupport`, `anteMax`) and in the dragon room, HOUSE RULES: the breath cones of the lair creatures are aimed at the hero (the generic AI never fired a cone from the creature's own cell), the adult takes two legendary actions a round (instead of one), weighs a condition (Command, Frightful Presence) heavily and aims at the hero first, has Frightful Presence as a legendary option in every colour (Wisdom DC 21: the Fighter's weak save, while the Paladin's Aura of Courage turns it), and has 1.15 times its hit points. All in `LAIR_TUNING` and `LAIR_ENCOUNTERS`.
   Mini-bosses (CR 9 to 15): red efreeti or fire giant; blue djinni or storm giant; green treant or guardian naga; black aboleth or behir;
   white remorhaz or ice devil. Built by `src/rules/lairEncounters.ts` (own dice, same seed, same floor).
 - **Strength floor of floor 20.** A lone creature is CR 8 or more; a member of a group CR 3 or more and able to hit the hero (the swarm
@@ -352,7 +352,7 @@ Floor 20 is the real end of stage 1: a harder, varied, colour-matched lair. One 
 - **House kobolds** (`src/data/monsters/lairKobolds.ts`, original names and stats, scaled to a level 20 hero, in the five colours; the
   colour sets the element of their magic and their tint): Kobold Scalewarden (CR 7, shield, Pack Tactics and the Shield Wall trait: allies
   next to it have half cover against attackers more than one cell away), Kobold Wyrmcaller (CR 8, controller: Faerie Fire, Bless on its
-  allies, two wyrmfire bolts, a small colour breath), Kobold Trapwright (CR 7, acid, fire and sticky tar pots) and the Dragonblessed Kobold
+  allies, two wyrmfire bolts, Dread Word (a Wisdom save that frightens), a small colour breath), Kobold Trapwright (CR 7, acid, fire and sticky tar pots) and the Dragonblessed Kobold
   (CR 10 elite, claw, claw and bite plus the colour breath). Models are the goblin bodies tinted in the colour with horns and goggles
   kit-bashed on (`VisualSpec.parts`); no new assets.
 - **Bosses as elites** (`ENCOUNTER_TUNING.bossElites`, all floors): a boss-role monster may stand in an ordinary room as an elite on

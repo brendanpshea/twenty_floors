@@ -8,7 +8,7 @@ import { DRAGON_COLOURS, lairSpec, type DragonColour } from '../../core/lair';
  * only the floor-20 lair builder (src/rules/lairEncounters.ts) places them, and only in numbers with support, never alone.
  *
  *  - Kobold Scalewarden (CR 7): the front line. Shield and spear, Pack Tactics, and the Shield Wall: allies next to it have half cover.
- *  - Kobold Wyrmcaller (CR 8): the support caster (controller). Faerie Fire, Bless on its allies, a wyrmfire bolt and a small breath of its colour.
+ *  - Kobold Wyrmcaller (CR 8): the support caster (controller). Faerie Fire, Dread Word (a Wisdom save that frightens), Bless on its allies, a wyrmfire bolt and a small breath of its colour.
  *  - Kobold Trapwright (CR 7): throws pots of acid, fire and sticky tar from behind the line.
  *  - Dragonblessed Kobold (CR 10): an elite, touched by the dragon's blood. Multiattack and the colour breath.
  *
@@ -151,6 +151,18 @@ function make(kind: Kind, c: DragonColour): MonsterDef {
             targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
             uses: { resource: 'Wyrmcall', amount: 1 },
             effects: ['bless', 'magic'],
+          },
+          {
+            id: 'dread_word',
+            name: 'Dread Word',
+            description: 'A word of the dragon\'s tongue that turns a foe\'s nerve to water: frightened (Wisdom save ends).',
+            icon: 'spell',
+            cost: 'action',
+            targeting: { kind: 'creature', melee: false, range: 12 },
+            recharge: 5,
+            save: { ability: 'wis', dc: 19, halfOnSave: false },
+            applies: { condition: 'frightened', rounds: 10, saveEnds: { ability: 'wis', dc: 19 } },
+            effects: ['magic'],
           },
           {
             id: 'wyrm_breath',
