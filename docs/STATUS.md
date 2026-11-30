@@ -76,6 +76,19 @@ and re-measure per colour with more seeds (a few percent differences between col
 
 **Floors 15 to 19 with bosses as elites (16 runs per build and floor, seeds 5000 and 6000, vs the same floors with the rule off):** floors 15 / 16 / 17 / 18 / 19: 68 / 70 / 51 / 65 / 84% with the rule, 63 / 68 / 45 / 64 / 85% without (128 runs each); all five floors 67.5% against 65.2% (+2 points). The first pass let hell borrow too: floor 19 fell from 85% to 65%, so hell borrows none.
 
+## Music (30 November 2026)
+
+An all-MIDI soundtrack is in (design in `docs/DESIGN.md`, "Music"; assets by `tools/audio/build-music.mjs`; audition at `/dev/music-preview.html`). Download 2.4 MB of samples and MIDI, all lazy; nothing is added to the initial bundle (the engine and the MIDI parser are two small lazy chunks of 16 and 32 kB). Decoded memory: low 5.4 MB, medium and high 17.8 MB.
+
+Assignment now: hub Satie 1; crypt Chopin 4 and 6; fungal and marsh Satie 3; depths and sewers Satie 2 and Chopin 20; library Bach C minor prelude and Träumerei; ice Chopin 15; ruins Chopin 20; warrens and peaks Grieg Mountain King; forest Glückes genug. Boss is Grieg and the finale is Chopin 4: both are placeholders. Nothing was auditioned by ear while building this: the piece-to-place choices and the mix levels (`DEFAULT_LEVELS` in `sampler.ts`, per-piece `gain` in `pieces.ts`) are for the user to judge on the preview page.
+
+Music gaps (pieces still wanted):
+- No piece yet: foundry, hell, lair, hold (ambience and the combat layer only), and real boss and finale pieces. The user is writing MIDI files for these; adding one is data only (see DESIGN).
+- Not downloaded, suggested by the sources note: Mussorgsky Night on Bald Mountain (CC BY 3.0 on Mutopia), Liszt Consolations 1, 3, 4 (CC BY 3.0), Grieg Aase's Death and March of the Dwarfs, Chopin Prelude Op. 28 No. 7 and Ballade No. 4, Scriabin Op. 11 No. 1, Schumann Kinderszenen 1 to 4 and 6 (Nos. 2 to 4 and 6 CC BY 3.0).
+- Share-alike on Mutopia, so not used: Satie Gnossiennes, Chopin Preludes 2, 9, 16, 22, 24, Bach Goldberg, Debussy Préludes, Mussorgsky Pictures.
+- The FluidR3 author line in CREDITS.md is unverified.
+- Mono samples, no stereo image beyond the reverb; MP3 encoder padding is not trimmed offline (browsers read the LAME tag), so the loop seams of the sustained instruments rely on that: listen for clicks on organ or strings held for a long time.
+
 ## Floor hazards for floors 10+ (30 November 2026)
 
 First slice of terrain that bites back on the deep floors, all HOUSE RULES and

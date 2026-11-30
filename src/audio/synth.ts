@@ -7,6 +7,8 @@ export interface Graph {
   sfx: GainNode;
   /** Ambience bus. */
   amb: GainNode;
+  /** Music bus (the lazily loaded music engine plugs in here). */
+  music: GainNode;
   /** Send into the room reverb. */
   reverbIn: GainNode;
   /** Final stage; its gain is the user volume/mute. */
@@ -58,6 +60,7 @@ export function createImpulse(ctx: BaseAudioContext, seconds: number, rng: Rng =
 export function buildGraph(ctx: BaseAudioContext, destination: AudioNode, reverbSeconds = 2.4): Graph {
   const sfx = ctx.createGain();
   const amb = ctx.createGain();
+  const music = ctx.createGain();
   const reverbIn = ctx.createGain();
   const conv = ctx.createConvolver();
   conv.buffer = createImpulse(ctx, reverbSeconds);
@@ -76,13 +79,14 @@ export function buildGraph(ctx: BaseAudioContext, destination: AudioNode, reverb
 
   sfx.connect(comp);
   amb.connect(comp);
+  music.connect(comp);
   reverbIn.connect(conv);
   conv.connect(ret);
   ret.connect(comp);
   comp.connect(trim);
   trim.connect(master);
   master.connect(destination);
-  return { sfx, amb, reverbIn, master };
+  return { sfx, amb, music, reverbIn, master };
 }
 
 function shapeEnvelope(p: AudioParam, t: number, l: Layer, level: number): void {

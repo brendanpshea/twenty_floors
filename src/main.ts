@@ -108,7 +108,7 @@ function start(): void {
   const renderer = createRenderer(canvas, { quality: quality.level });
   quality.attach(renderer);
   const ui = createUi(root);
-  const audio = createAudio({ storage });
+  const audio = createAudio({ storage, tier: () => quality.level });
   const unlock = (): void => audio.unlock();
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);

@@ -1,4 +1,4 @@
-import type { ThemeId } from '../core/types';
+import type { QualityLevel, ThemeId } from '../core/types';
 import { Ambience } from './ambience';
 import { scheduleSfx } from './engine';
 import {
@@ -12,6 +12,9 @@ import {
   finiteOr,
   type KeyValueStorage,
 } from './helpers';
+import type { MusicEngine } from './music/engine';
+import { MusicController, type MusicPanelApi } from './music/controller';
+import type { Moment } from './music/director';
 import { RECIPES } from './recipes';
 import { buildGraph, createNoiseBuffer, type Graph } from './synth';
 import type { PlayOptions, SfxId } from './types';
@@ -27,6 +30,13 @@ export interface GameAudio {
   setAmbience(theme: ThemeId | null): void;
   /** Slightly raises tension in the ambience during fights. */
   setCombat(active: boolean): void;
+  /**
+   * Music moment hook: 'boss' and 'finale' switch to their own piece, 'victory' and 'defeat' play a short sting,
+   * 'explore' returns to the theme's playlist. Themes and fights are driven by setAmbience / setCombat.
+   */
+  setMoment(moment: Moment): void;
+  /** The music settings panel's data and callbacks; null before the first user gesture or when audio is unavailable. */
+  musicPanel(): MusicPanelApi | null;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
   /** 0..1 master volume. */
@@ -43,7 +53,15 @@ function contextCtor(): CtxCtor | null {
   return g.AudioContext ?? g.webkitAudioContext ?? null;
 }
 
-export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio {
+export interface AudioOptions {
+  storage?: KeyValueStorage;
+  /** Current graphics tier; picks music memory budget, voice cap and the music default (off on low). */
+  tier?: () => QualityLevel;
+  /** URL of public/assets/music/ (trailing slash). */
+  musicBase?: string;
+}
+
+export function createAudio(opts: AudioOptions = {}): GameAudio {
   const storage = opts.storage;
   const prefs = loadPrefs(storage);
   let muted = prefs.muted;
@@ -53,7 +71,9 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
   let graph: Graph | null = null;
   let noise: AudioBuffer | null = null;
   let ambience: Ambience | null = null;
+  let music: MusicController | null = null;
   let wantTheme: ThemeId | null = null;
+  let wantMoment: Moment = 'explore';
   let combat = false;
   let disposed = false;
   let failed = false;
@@ -99,6 +119,45 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
     }
   };
 
+  const startMusic = () => {
+    if (!ctx || !graph || music) return;
+    const c = ctx;
+    const g = graph;
+    try {
+      const base = opts.musicBase ?? `${(import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './'}assets/music/`;
+      music = new MusicController({
+        now: () => c.currentTime,
+        tier: () => opts.tier?.() ?? 'medium',
+        ...(storage ? { storage } : {}),
+        makeEngine: async ({ tier, volume, pianoSet }) => {
+          const { MusicEngine: Engine } = await import('./music/engine');
+          const e: MusicEngine = new Engine({ ctx: c, out: g.music, tier, baseUrl: base, volume, pianoSet });
+          return e;
+        },
+        ambienceDuck: (on) => {
+          try {
+            g.amb.gain.setTargetAtTime(on ? 0.5 : 1, c.currentTime, 1.5);
+          } catch {
+            /* ignore */
+          }
+        },
+        sfxVolume: (v) => {
+          try {
+            g.sfx.gain.setTargetAtTime(volumeToGain(v), c.currentTime, 0.03);
+          } catch {
+            /* ignore */
+          }
+        },
+      });
+      music.setTheme(wantTheme);
+      music.setCombat(combat);
+      if (wantMoment !== 'explore') music.setMoment(wantMoment);
+      music.start();
+    } catch {
+      music = null; // music is optional: the game carries on with ambience only
+    }
+  };
+
   const api: GameAudio = {
     unlock() {
       if (disposed || failed) return;
@@ -115,6 +174,7 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
           graph.master.gain.value = masterGain();
           if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
           syncAmbience();
+          startMusic();
         }
         if (ctx.state !== 'running' && !(typeof document !== 'undefined' && document.hidden)) {
           void ctx.resume().catch(() => undefined);
@@ -137,6 +197,7 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
         const dur = recipeDuration(recipe) + recipe.timeJitter + 0.05;
         if (!voices.tryAcquire(t0, t0 + dur, recipe.prio)) return;
         lastPlayed.set(id, t0);
+        if (recipe.prio >= 2) music?.duckForSfx();
         scheduleSfx(ctx, graph, noise, id, t0, rng, {
           volume: o.volume,
           pan: o.pan,
@@ -150,12 +211,21 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
     setAmbience(theme) {
       wantTheme = theme;
       syncAmbience();
+      music?.setTheme(theme);
     },
 
     setCombat(active) {
       combat = active;
       ambience?.setCombat(active);
+      music?.setCombat(active);
     },
+
+    setMoment(m) {
+      wantMoment = m;
+      music?.setMoment(m);
+    },
+
+    musicPanel: () => music?.panel() ?? null,
 
     setMuted(m) {
       muted = !!m;
@@ -175,6 +245,8 @@ export function createAudio(opts: { storage?: KeyValueStorage } = {}): GameAudio
       disposed = true;
       try {
         ambience?.dispose();
+        music?.dispose();
+        music = null;
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
         void ctx?.close().catch(() => undefined);
       } catch {

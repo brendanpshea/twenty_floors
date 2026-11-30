@@ -117,6 +117,7 @@ export class CombatController {
     try {
       await deps.delay(PAUSE.intro);
       if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
+      if (boss) deps.audio.setMoment(this.ctx.state.depth >= 20 ? 'finale' : 'boss'); // music hook
       await this.playback.play(combat.begin(beginOptions));
       // Ambush (house rule): the hero's free turn comes first.
       if (combat.ambushTurn) deps.ui.banner('Ambush! Pick a target.');

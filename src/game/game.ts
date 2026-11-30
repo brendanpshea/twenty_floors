@@ -361,6 +361,7 @@ export class Game {
         // The run is over: the slot's tally goes up and its save goes away BEFORE the screen (a reload there lands on the title,
         // never inside a finished run); a new run starts from a clean slot.
         const wins = addVictory(storage, run.slot);
+        this.deps.audio.setMoment('victory'); // music hook
         deleteSave(storage, run.slot);
         const colour = dragonColour ? lairSpec(dragonColour).name : undefined;
         const choice = await ui.showVictory({ floorsCleared: run.depth, summary: victorySummary(outcome.pc, outcome.companion ?? run.companion, stats, run.depth, colour, wins) });

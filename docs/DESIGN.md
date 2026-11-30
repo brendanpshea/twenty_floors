@@ -440,6 +440,19 @@ A lost WebGL context (common when a phone backgrounds a tab) is not a
 reload: the renderer stops drawing until the context is restored and then
 carries on; nothing in the game restarts.
 
+## Music
+
+An all-MIDI soundtrack: MIDI files (Public Domain, Mutopia) played through small sample sets, on native Web Audio nodes only, so it costs scheduling work and nothing per sample. Everything is lazy-loaded after the floor is playable; any failure (network, decode, storage) ends in silence and the synthesised ambience carries on. Code: `src/audio/music/`.
+
+- **Assets** (`tools/audio/build-music.mjs`, see `tools/assets/README.md`): Salamander piano (30 notes, two velocity layers, mono 32 kHz MP3, about 0.9 MB), VCSL harp, organ, timpani and kit, FluidR3 subsets for strings, horn, flute, choir and a lighter piano. Manifest: `public/assets/music/manifest.json`. Samples are decoded at their own rate through an `OfflineAudioContext` (decoding in the main context would resample to 48 kHz and cost 1.5x the memory).
+- **Memory by tier** (decoded, measured on the preview page): low 5.4 MB (piano soft layer on every second note, timpani, kit; no strings, no reverb, no release samples, 24 voices), medium and high 17.8 MB (both piano layers, key-release samples, timpani, kit, string ensemble; budget 21 MB, so a harp or organ in a custom file loads only if it fits; reverb on; 40 / 48 voices). An instrument that does not fit is skipped and its notes play on the nearest loaded one.
+- **Engine**: `sampler.ts` (one source + gain envelope per note, playbackRate between sampled notes, velocity chooses layer and gain, a lowpass for soft notes, sustain pedal, release samples for the piano, loop points baked into the sustained instruments, voice cap with oldest-note stealing), `player.ts` (lookahead timer: notes are scheduled 0.7 s ahead on the audio clock, so frame rate never moves them), one shared convolver reverb, `humanize.ts` (seeded timing and velocity variation, chord-top emphasis, slow phrase swell; automatic pedal at bar lines when the bass changes for piano files without CC64; on by default for the shipped pieces).
+- **Director** (`director.ts`, pure, tested with a fake backend): a piece, then 60 to 120 s of ambience only, then the next; no immediate repeats; a new place stops a piece that belongs elsewhere. A fight ducks the piece and fades in a generated layer (timpani, kit and low strings, 92 to 108 bpm, minor, `generated.ts`); boss and finale play their own piece on repeat without the layer; victory and defeat cut to a short generated sting. The music lowers the ambience while it plays and dips briefly under loud effects.
+- **Data**: `pieces.ts` holds the piece list and the playlist per place (`ASSIGNMENT`). A new piece is data only: drop the .mid into `assets-src/music/midi/`, run the build script, add a row and list it under its places, add a CREDITS line.
+- **Hooks into the game flow** (all one-liners on `GameAudio`): `setAmbience(theme)` and `setCombat(on)` also drive the music; `setMoment('boss' | 'finale' | 'explore' | 'victory' | 'defeat')` is called from `combatController.ts` (boss at the start of a fight, finale at depth 20), `playback.ts` (end of a fight) and `game.ts` (before the victory screen).
+- **Settings** (pause menu, Music): on/off, music volume, sound effect volume, humanize, a piece (or Default / Shuffle all) per place, and the player's own .mid files (up to 12, 512 KB each, kept in IndexedDB in this browser only, never uploaded; each can join the shuffle or be assigned to a place). Music is on by default for medium and high graphics quality and off on low.
+- **Audition**: `dev/music-preview.html` (play any piece, pick the tier, the piano set, humanize and reverb; live voice count, scheduler timing and decoded memory).
+
 ## Performance budget
 
 Target: 30+ fps on an entry-level laptop or tablet with integrated graphics.

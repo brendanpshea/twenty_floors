@@ -597,6 +597,7 @@ export class Playback {
         break;
       case 'combatEnd':
         audio.setCombat(false);
+        audio.setMoment(e.winner === 'player' ? 'explore' : 'defeat'); // music hook
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
         // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
         for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
