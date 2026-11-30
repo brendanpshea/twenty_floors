@@ -101,3 +101,18 @@ export async function shrinkTextures(doc,max){
 // set base colour factors (linear RGB 0..1) of named materials
 export function setMaterialColors(doc,map){const seen=new Set();for(const m of doc.getRoot().listMaterials()){const c=map[m.getName()];if(c){m.setBaseColorFactor([...c,1]);seen.add(m.getName());}}
   for(const k of Object.keys(map))if(!seen.has(k))throw new Error('no material '+k);}
+
+// Rest-pose height of a document with a per-vertex box (skin matrices applied; getBounds() is wrong for skinned models whose armature is scaled).
+// Returns {h,minY,maxY,len,wid}: h = maxY-minY, len = z extent, wid = x extent.
+export function restBox(doc){
+  const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];const v=vec3.create();
+  for(const n of doc.getRoot().listNodes()){const mesh=n.getMesh();if(!mesh)continue;const skin=n.getSkin();
+    let SM=null;if(skin){const ibm=skin.getInverseBindMatrices();SM=skin.listJoints().map((j,i)=>mat4.multiply(mat4.create(),j.getWorldMatrix(),ibm.getElement(i,new Array(16))));}
+    const W=n.getWorldMatrix();
+    for(const p of mesh.listPrimitives()){const pos=p.getAttribute('POSITION'),J=p.getAttribute('JOINTS_0'),Wt=p.getAttribute('WEIGHTS_0');
+      for(let i=0;i<pos.getCount();i++){pos.getElement(i,v);const o=[0,0,0];
+        if(SM&&J){const j=J.getElement(i,[0,0,0,0]),w=Wt.getElement(i,[0,0,0,0]);for(let k=0;k<4;k++){if(!w[k])continue;const t=vec3.transformMat4(vec3.create(),v,SM[j[k]]);for(let c=0;c<3;c++)o[c]+=t[c]*w[k];}}
+        else{const t=vec3.transformMat4(vec3.create(),v,W);o[0]=t[0];o[1]=t[1];o[2]=t[2];}
+        for(let c=0;c<3;c++){mn[c]=Math.min(mn[c],o[c]);mx[c]=Math.max(mx[c],o[c]);}}}}
+  return {h:mx[1]-mn[1],minY:mn[1],maxY:mx[1],len:mx[2]-mn[2],wid:mx[0]-mn[0]};
+}

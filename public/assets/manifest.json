@@ -375,6 +375,16 @@
         "death": "Death"
       }
     },
+    "horseB": {
+      "url": "assets/models/horseB.glb",
+      "scale": 0.6417,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Headbutt",
+        "death": "Death"
+      }
+    },
     "hooded_brown": {
       "url": "assets/models/hooded_brown.glb",
       "scale": 0.7995,
@@ -1092,6 +1102,305 @@
         "attack": "Headbutt",
         "hit": "HitReact",
         "death": "Death"
+      }
+    },
+    "fiend_glabrezu2": {
+      "url": "assets/models/fiend_glabrezu2.glb",
+      "scale": 0.7426,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
+    "fiend_efreeti2": {
+      "url": "assets/models/fiend_efreeti2.glb",
+      "scale": 0.7426,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
+    "fiend_oni": {
+      "url": "assets/models/fiend_oni.glb",
+      "scale": 0.7426,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
+    "fiend_vrock": {
+      "url": "assets/models/fiend_vrock.glb",
+      "scale": 0.7454,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "ape_dark": {
+      "url": "assets/models/ape_dark.glb",
+      "scale": 0.7069,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
+    "wolf_dire": {
+      "url": "assets/models/wolf_dire.glb",
+      "scale": 0.5631,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Headbutt",
+        "death": "Death"
+      }
+    },
+    "wolf_worg": {
+      "url": "assets/models/wolf_worg.glb",
+      "scale": 0.5631,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Headbutt",
+        "death": "Death"
+      }
+    },
+    "wolf_winter": {
+      "url": "assets/models/wolf_winter.glb",
+      "scale": 0.5631,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Headbutt",
+        "death": "Death"
+      }
+    },
+    "wolf_hell": {
+      "url": "assets/models/wolf_hell.glb",
+      "scale": 0.5631,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Headbutt",
+        "death": "Death"
+      }
+    },
+    "roper_stone": {
+      "url": "assets/models/roper_stone.glb",
+      "scale": 0.1276,
+      "animations": {
+        "idle": "Tentacle_Idle",
+        "walk": "Tentacle_Idle",
+        "attack": "Tentacle_Attack",
+        "hit": "Tentacle_Poke"
+      }
+    },
+    "squid_dark": {
+      "url": "assets/models/squid_dark.glb",
+      "scale": 0.5775,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "squid_aboleth": {
+      "url": "assets/models/squid_aboleth.glb",
+      "scale": 0.5775,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "wyrmling_red": {
+      "url": "assets/models/wyrmling_red.glb",
+      "scale": 0.339,
+      "animations": {
+        "idle": "Dragon_Flying",
+        "walk": "Dragon_Flying",
+        "attack": "Dragon_Attack",
+        "hit": "Dragon_Hit",
+        "death": "Dragon_Death"
+      }
+    },
+    "wyrmling_black": {
+      "url": "assets/models/wyrmling_black.glb",
+      "scale": 0.339,
+      "animations": {
+        "idle": "Dragon_Flying",
+        "walk": "Dragon_Flying",
+        "attack": "Dragon_Attack",
+        "hit": "Dragon_Hit",
+        "death": "Dragon_Death"
+      }
+    },
+    "wyrmling_white": {
+      "url": "assets/models/wyrmling_white.glb",
+      "scale": 0.339,
+      "animations": {
+        "idle": "Dragon_Flying",
+        "walk": "Dragon_Flying",
+        "attack": "Dragon_Attack",
+        "hit": "Dragon_Hit",
+        "death": "Dragon_Death"
+      }
+    },
+    "snake_violet": {
+      "url": "assets/models/snake_violet.glb",
+      "scale": 0.1619,
+      "animations": {
+        "idle": "Snake_Idle",
+        "walk": "Snake_Walk",
+        "attack": "Snake_Attack"
+      }
+    },
+    "snake_blue": {
+      "url": "assets/models/snake_blue.glb",
+      "scale": 0.1619,
+      "animations": {
+        "idle": "Snake_Idle",
+        "walk": "Snake_Walk",
+        "attack": "Snake_Attack"
+      }
+    },
+    "snake_ice": {
+      "url": "assets/models/snake_ice.glb",
+      "scale": 0.1619,
+      "animations": {
+        "idle": "Snake_Idle",
+        "walk": "Snake_Walk",
+        "attack": "Snake_Attack"
+      }
+    },
+    "snake_teal": {
+      "url": "assets/models/snake_teal.glb",
+      "scale": 0.1619,
+      "animations": {
+        "idle": "Snake_Idle",
+        "walk": "Snake_Walk",
+        "attack": "Snake_Attack"
+      }
+    },
+    "snake_gold": {
+      "url": "assets/models/snake_gold.glb",
+      "scale": 0.1619,
+      "animations": {
+        "idle": "Snake_Idle",
+        "walk": "Snake_Walk",
+        "attack": "Snake_Attack"
+      }
+    },
+    "bear_brown": {
+      "url": "assets/models/bear_brown.glb",
+      "scale": 0.0081,
+      "animations": {
+        "walk": "bearBrown_B"
+      }
+    },
+    "bear_polar": {
+      "url": "assets/models/bear_polar.glb",
+      "scale": 0.0081,
+      "animations": {
+        "walk": "bearBrown_B"
+      }
+    },
+    "bear_owl": {
+      "url": "assets/models/bear_owl.glb",
+      "scale": 0.0081,
+      "animations": {
+        "walk": "bearRun_B"
+      }
+    },
+    "croc_green": {
+      "url": "assets/models/croc_green.glb",
+      "scale": 0.0036,
+      "animations": {
+        "walk": "gator_runB"
+      }
+    },
+    "croc_grey": {
+      "url": "assets/models/croc_grey.glb",
+      "scale": 0.0036,
+      "animations": {
+        "walk": "gator_runB"
+      }
+    },
+    "croc_basilisk": {
+      "url": "assets/models/croc_basilisk.glb",
+      "scale": 0.0036,
+      "animations": {
+        "walk": "gator_runB"
+      }
+    },
+    "eagle_brown": {
+      "url": "assets/models/eagle_brown.glb",
+      "scale": 0.0106,
+      "animations": {
+        "idle": "eagle_flyA",
+        "walk": "eagle_flyA"
+      }
+    },
+    "lion_tawny": {
+      "url": "assets/models/lion_tawny.glb",
+      "scale": 0.0131,
+      "animations": {
+        "walk": "mountainlionRun_A"
+      }
+    },
+    "tiger_orange": {
+      "url": "assets/models/tiger_orange.glb",
+      "scale": 0.0131,
+      "animations": {
+        "walk": "mountainlionRun_A"
+      }
+    },
+    "hydra_green": {
+      "url": "assets/models/hydra_green.glb",
+      "scale": 0.0727,
+      "animations": {
+        "idle": "Apatosaurus_Idle",
+        "walk": "Apatosaurus_Walk",
+        "attack": "Apatosaurus_Attack",
+        "death": "Stegosaurus_Death"
+      }
+    },
+    "beast_mammoth": {
+      "url": "assets/models/beast_mammoth.glb",
+      "scale": 0.1578,
+      "animations": {
+        "idle": "Triceratops_Idle",
+        "walk": "Triceratops_Walk",
+        "attack": "Triceratops_Attack",
+        "death": "Triceratops_Death"
+      }
+    },
+    "beast_gorgon": {
+      "url": "assets/models/beast_gorgon.glb",
+      "scale": 0.1578,
+      "animations": {
+        "idle": "Triceratops_Idle",
+        "walk": "Triceratops_Walk",
+        "attack": "Triceratops_Attack",
+        "death": "Triceratops_Death"
       }
     }
   }

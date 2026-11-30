@@ -135,3 +135,7 @@ variants.push(
 // giants, golems, winged fiends and dragon colours: see variants-kit.mjs
 import {kitVariants} from './variants-kit.mjs';
 kitVariants({rules,mats,rc,variants});
+
+// incoming 29-30 Nov 2026 creatures (Quaternius / Google Data Arts Team): see variants-pp.mjs
+import {ppVariants} from "./variants-pp.mjs";
+ppVariants({rules,mats,variants});

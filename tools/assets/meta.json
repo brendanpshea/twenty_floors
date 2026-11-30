@@ -1558,5 +1558,624 @@
   "height": 2.2,
   "variantOf": "dragon_red",
   "bytes": 121960
+ },
+ "bear_brown": {
+  "height": 1.3,
+  "scale": 0.0081,
+  "anim": {
+   "walk": "bearBrown_B"
+  },
+  "bytes": 66940,
+  "variantOf": "bearBrownB"
+ },
+ "bear_black": {
+  "height": 1.3,
+  "scale": 0.0081,
+  "anim": {
+   "walk": "bearRun_B"
+  },
+  "bytes": 66892
+ },
+ "croc": {
+  "height": 0.27,
+  "scale": 0.0036,
+  "anim": {
+   "walk": "gator_runB"
+  },
+  "bytes": 84980
+ },
+ "demonA": {
+  "height": 1.8,
+  "scale": 0.7454,
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "bytes": 95860
+ },
+ "demonB": {
+  "height": 2,
+  "scale": 0.7426,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "bytes": 45452
+ },
+ "giant_pp": {
+  "height": 3.2,
+  "scale": 0.8238,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "bytes": 48988
+ },
+ "yetiB": {
+  "height": 2.2,
+  "scale": 0.7069,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "bytes": 45676
+ },
+ "tentacle": {
+  "height": 2,
+  "scale": 0.1276,
+  "anim": {
+   "idle": "Tentacle_Idle",
+   "walk": "Tentacle_Idle",
+   "attack": "Tentacle_Attack",
+   "hit": "Tentacle_Poke"
+  },
+  "bytes": 71868
+ },
+ "squidle": {
+  "height": 1.4,
+  "scale": 0.5775,
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "bytes": 91808
+ },
+ "horseB": {
+  "height": 1.9,
+  "scale": 0.6417,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "bytes": 39588
+ },
+ "wolf2": {
+  "height": 1,
+  "scale": 0.5631,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "bytes": 39360
+ },
+ "dragon_small": {
+  "height": 1.2,
+  "scale": 0.339,
+  "anim": {
+   "idle": "Dragon_Flying",
+   "walk": "Dragon_Flying",
+   "attack": "Dragon_Attack",
+   "hit": "Dragon_Hit",
+   "death": "Dragon_Death"
+  },
+  "bytes": 89680
+ },
+ "bearBrownB": {
+  "height": 1.3,
+  "scale": 0.0081,
+  "anim": {
+   "walk": "bearBrown_B"
+  },
+  "bytes": 66940
+ },
+ "bearBlackB": {
+  "height": 1.3,
+  "scale": 0.0081,
+  "anim": {
+   "walk": "bearRun_B"
+  },
+  "bytes": 66892
+ },
+ "crocB": {
+  "height": 0.27,
+  "scale": 0.0036,
+  "anim": {
+   "walk": "gator_runB"
+  },
+  "bytes": 84980
+ },
+ "wyrmling_red": {
+  "anim": {
+   "idle": "Dragon_Flying",
+   "walk": "Dragon_Flying",
+   "attack": "Dragon_Attack",
+   "hit": "Dragon_Hit",
+   "death": "Dragon_Death"
+  },
+  "scale": 0.339,
+  "height": 1.2,
+  "variantOf": "dragon_small",
+  "bytes": 91620
+ },
+ "wyrmling_black": {
+  "anim": {
+   "idle": "Dragon_Flying",
+   "walk": "Dragon_Flying",
+   "attack": "Dragon_Attack",
+   "hit": "Dragon_Hit",
+   "death": "Dragon_Death"
+  },
+  "scale": 0.339,
+  "height": 1.2,
+  "variantOf": "dragon_small",
+  "bytes": 91624
+ },
+ "wyrmling_white": {
+  "anim": {
+   "idle": "Dragon_Flying",
+   "walk": "Dragon_Flying",
+   "attack": "Dragon_Attack",
+   "hit": "Dragon_Hit",
+   "death": "Dragon_Death"
+  },
+  "scale": 0.339,
+  "height": 1.2,
+  "variantOf": "dragon_small",
+  "bytes": 91600
+ },
+ "snake_violet": {
+  "anim": {
+   "idle": "Snake_Idle",
+   "walk": "Snake_Walk",
+   "attack": "Snake_Attack"
+  },
+  "scale": 0.1619,
+  "height": 0.5,
+  "variantOf": "snake",
+  "bytes": 62348
+ },
+ "snake_blue": {
+  "anim": {
+   "idle": "Snake_Idle",
+   "walk": "Snake_Walk",
+   "attack": "Snake_Attack"
+  },
+  "scale": 0.1619,
+  "height": 0.5,
+  "variantOf": "snake",
+  "bytes": 62348
+ },
+ "snake_ice": {
+  "anim": {
+   "idle": "Snake_Idle",
+   "walk": "Snake_Walk",
+   "attack": "Snake_Attack"
+  },
+  "scale": 0.1619,
+  "height": 0.5,
+  "variantOf": "snake",
+  "bytes": 62328
+ },
+ "snake_teal": {
+  "anim": {
+   "idle": "Snake_Idle",
+   "walk": "Snake_Walk",
+   "attack": "Snake_Attack"
+  },
+  "scale": 0.1619,
+  "height": 0.5,
+  "variantOf": "snake",
+  "bytes": 62348
+ },
+ "snake_gold": {
+  "anim": {
+   "idle": "Snake_Idle",
+   "walk": "Snake_Walk",
+   "attack": "Snake_Attack"
+  },
+  "scale": 0.1619,
+  "height": 0.5,
+  "variantOf": "snake",
+  "bytes": 62348
+ },
+ "bear_polar": {
+  "anim": {
+   "walk": "bearBrown_B"
+  },
+  "scale": 0.0081,
+  "height": 1.3,
+  "variantOf": "bearBrownB",
+  "bytes": 66944
+ },
+ "bear_owl": {
+  "anim": {
+   "walk": "bearRun_B"
+  },
+  "scale": 0.0081,
+  "height": 1.3,
+  "variantOf": "bearBlackB",
+  "bytes": 66876
+ },
+ "croc_green": {
+  "anim": {
+   "walk": "gator_runB"
+  },
+  "scale": 0.0036,
+  "height": 0.27,
+  "variantOf": "crocB",
+  "bytes": 84980
+ },
+ "croc_grey": {
+  "anim": {
+   "walk": "gator_runB"
+  },
+  "scale": 0.0036,
+  "height": 0.27,
+  "variantOf": "crocB",
+  "bytes": 84980
+ },
+ "croc_basilisk": {
+  "anim": {
+   "walk": "gator_runB"
+  },
+  "scale": 0.0036,
+  "height": 0.27,
+  "variantOf": "crocB",
+  "bytes": 84980
+ },
+ "fiend_glabrezu2": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.7426,
+  "height": 2,
+  "variantOf": "demonB",
+  "bytes": 44744
+ },
+ "fiend_efreeti2": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.7426,
+  "height": 2,
+  "variantOf": "demonB",
+  "bytes": 44744
+ },
+ "fiend_oni": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.7426,
+  "height": 2,
+  "variantOf": "demonB",
+  "bytes": 44732
+ },
+ "fiend_vrock": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.7454,
+  "height": 1.8,
+  "variantOf": "demonA",
+  "bytes": 98344
+ },
+ "fiend_balor": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.7454,
+  "height": 1.8,
+  "variantOf": "demonA",
+  "bytes": 98344
+ },
+ "ape_dark": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.7069,
+  "height": 2.2,
+  "variantOf": "yetiB",
+  "bytes": 44940
+ },
+ "ape_shaggy": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.7069,
+  "height": 2.2,
+  "variantOf": "yetiB",
+  "bytes": 44944
+ },
+ "wolf_dire": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "scale": 0.5631,
+  "height": 1,
+  "variantOf": "wolf2",
+  "bytes": 41044
+ },
+ "wolf_worg": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "scale": 0.5631,
+  "height": 1,
+  "variantOf": "wolf2",
+  "bytes": 41044
+ },
+ "wolf_winter": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "scale": 0.5631,
+  "height": 1,
+  "variantOf": "wolf2",
+  "bytes": 41048
+ },
+ "wolf_hell": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Headbutt",
+   "death": "Death"
+  },
+  "scale": 0.5631,
+  "height": 1,
+  "variantOf": "wolf2",
+  "bytes": 41036
+ },
+ "roper_stone": {
+  "anim": {
+   "idle": "Tentacle_Idle",
+   "walk": "Tentacle_Idle",
+   "attack": "Tentacle_Attack",
+   "hit": "Tentacle_Poke"
+  },
+  "scale": 0.1276,
+  "height": 2,
+  "variantOf": "tentacle",
+  "bytes": 75640
+ },
+ "squid_dark": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.5775,
+  "height": 1.4,
+  "variantOf": "squidle",
+  "bytes": 96328
+ },
+ "squid_aboleth": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.5775,
+  "height": 1.4,
+  "variantOf": "squidle",
+  "bytes": 96328
+ },
+ "eagleB": {
+  "height": 1,
+  "scale": 0.0106,
+  "anim": {
+   "idle": "eagle_flyA",
+   "walk": "eagle_flyA"
+  },
+  "bytes": 50616
+ },
+ "vultureB": {
+  "height": 1,
+  "scale": 0.0062,
+  "anim": {
+   "idle": "vulture_A",
+   "walk": "vulture_A"
+  },
+  "bytes": 51620
+ },
+ "lionB": {
+  "height": 1.2,
+  "scale": 0.0131,
+  "anim": {
+   "walk": "mountainlionRun_A"
+  },
+  "bytes": 37932
+ },
+ "apatosaurus": {
+  "height": 3,
+  "scale": 0.0727,
+  "anim": {
+   "idle": "Apatosaurus_Idle",
+   "walk": "Apatosaurus_Walk",
+   "attack": "Apatosaurus_Attack",
+   "death": "Stegosaurus_Death"
+  },
+  "bytes": 100160
+ },
+ "triceratops": {
+  "height": 1.8,
+  "scale": 0.1578,
+  "anim": {
+   "idle": "Triceratops_Idle",
+   "walk": "Triceratops_Walk",
+   "attack": "Triceratops_Attack",
+   "death": "Triceratops_Death"
+  },
+  "bytes": 95080
+ },
+ "cactoro": {
+  "height": 1.7,
+  "scale": 0.4434,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death",
+   "dodge": "Duck"
+  },
+  "bytes": 107292
+ },
+ "eagle_brown": {
+  "anim": {
+   "idle": "eagle_flyA",
+   "walk": "eagle_flyA"
+  },
+  "scale": 0.0106,
+  "height": 1,
+  "variantOf": "eagleB",
+  "bytes": 50616
+ },
+ "vulture_dark": {
+  "anim": {
+   "idle": "vulture_A",
+   "walk": "vulture_A"
+  },
+  "scale": 0.0062,
+  "height": 1,
+  "variantOf": "vultureB",
+  "bytes": 51604
+ },
+ "lion_tawny": {
+  "anim": {
+   "walk": "mountainlionRun_A"
+  },
+  "scale": 0.0131,
+  "height": 1.2,
+  "variantOf": "lionB",
+  "bytes": 37932
+ },
+ "tiger_orange": {
+  "anim": {
+   "walk": "mountainlionRun_A"
+  },
+  "scale": 0.0131,
+  "height": 1.2,
+  "variantOf": "lionB",
+  "bytes": 37932
+ },
+ "hydra_green": {
+  "anim": {
+   "idle": "Apatosaurus_Idle",
+   "walk": "Apatosaurus_Walk",
+   "attack": "Apatosaurus_Attack",
+   "death": "Stegosaurus_Death"
+  },
+  "scale": 0.0727,
+  "height": 3,
+  "variantOf": "apatosaurus",
+  "bytes": 104884
+ },
+ "beast_mammoth": {
+  "anim": {
+   "idle": "Triceratops_Idle",
+   "walk": "Triceratops_Walk",
+   "attack": "Triceratops_Attack",
+   "death": "Triceratops_Death"
+  },
+  "scale": 0.1578,
+  "height": 1.8,
+  "variantOf": "triceratops",
+  "bytes": 99064
+ },
+ "beast_gorgon": {
+  "anim": {
+   "idle": "Triceratops_Idle",
+   "walk": "Triceratops_Walk",
+   "attack": "Triceratops_Attack",
+   "death": "Triceratops_Death"
+  },
+  "scale": 0.1578,
+  "height": 1.8,
+  "variantOf": "triceratops",
+  "bytes": 99056
+ },
+ "plant_mound": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death",
+   "dodge": "Duck"
+  },
+  "scale": 0.4434,
+  "height": 1.7,
+  "variantOf": "cactoro",
+  "bytes": 111356
  }
 }
