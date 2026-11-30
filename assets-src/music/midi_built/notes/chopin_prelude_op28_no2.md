@@ -1,11 +1,5 @@
-# Chopin, Prelude Op. 28 No. 2 in A minor (OMR correction, partial)
-
-- Score: chopin_op28_complete_jbc.pdf, PDF page 3 (1839 JBC edition; page header "No. 2", Lento, C time).
-- Bars in piece: 22 (OMR draft from p03.mxl; time 2/2 as encoded, bars are 4 beats in the draft).
-- Bars verified ("// ok"): 0.
-- Bars UNSURE: all 22. The draft's bar contents still carry CHECK flags; the zoomed strips were not
-  legible enough to confirm pitches, durations or voice counts bar by bar.
-- Not finished: transcription of every bar, dynamics, pedal, tempo/meter corrections, bar renumbering.
-  The draft's tempo (66 bpm) and key (none) are taken from the OMR output and are unverified.
-- Build: `node assets-src/music/midi_built/src/chopin_prelude_op28_no2.mjs` runs; midi.mjs summary:
-  chopin_prelude_op28_no2.mid: 3 tracks [Prelude in A minor, Op. 28 No. 2, Right hand, Left hand], 317 notes, range 28-72, 87.9 beats, tempos 66
+# Chopin, Prelude in A minor, Op. 28 No. 2 (Lento)
+Score: chopin_op28_complete_jbc.pdf, PDF page 3. 23 bars (4/4 cut time, no key signature). Source: src/chopin_prelude_op28_no2.mjs.
+Verified ("// ok"): all 23 bars, read system by system from 400-750 dpi crops (OMR draft kept only where it matched; many dropped notes, rests, accidentals and double sharps fixed).
+UNSURE: none. Simplifications: ties written as overflowing long notes; grace notes 1/8 beat from the next note; final arpeggiated chord (bar 23) played as a block; the trill/ornament is not present in this prelude. Pedal only added for bars 18-19 (the only Ped. marks that are sparse); tempo 56 -> 52 (slentando, bar 17) -> 46 (sostenuto, bar 21).
+Summary: 342 notes, 91.8 beats.
