@@ -9,6 +9,8 @@
  * missing something, report it; the contract owner updates it for everyone.
  */
 
+import type { FloorHazards, PlacedHazard } from './hazards';
+
 // ---------------------------------------------------------------------------
 // Grid and world
 // ---------------------------------------------------------------------------
@@ -147,6 +149,11 @@ export interface FloorPlan {
    * occupied); the hero rests from an adjacent cell.
    */
   restSpots: GridPos[];
+  /**
+   * Floor hazards of the deep floors (src/core/hazards.ts, placed by src/gen/hazards.ts): erupting vents, cracked tiles that
+   * collapse and thin ice. Absent on floors that have none (floors 1-9, themes without them, or the switch off).
+   */
+  hazards?: PlacedHazard[];
 }
 
 /**
@@ -243,6 +250,13 @@ export interface NavGrid {
     budget: number,
     opts?: { blocked?: (p: GridPos) => boolean },
   ): ReachableCell[];
+  /** The floor's hazards in play (vents, cracked tiles, thin ice), when it has any. */
+  hazards?: FloorHazards;
+  /**
+   * Turn a cell into an open chasm (a collapsed tile) or open water (broken ice) on THIS grid only: the plan is untouched.
+   * Only grids made by `createNavGrid` have it.
+   */
+  convertCell?(p: GridPos, to: 'chasm' | 'water' | 'plain'): void;
 }
 
 export interface ReachableCell {
@@ -1455,6 +1469,13 @@ export type GameEvent =
    * back out onto.
    */
   | { type: 'hazard'; creatureId: string; hazard: Hazard; at: GridPos; sourceId?: string }
+  /**
+   * Floor hazards at work (src/core/hazards.ts). 'ventPrime': these vents glow, they erupt at the start of the next round.
+   * 'ventErupt': a vent erupted (`cells` are the cells it hit; saves and damage follow as ordinary events). 'collapse': the cracked tile
+   * at `at` gave way and is a chasm now (a fall event follows for whoever stood on it). 'iceBreak': thin ice broke under `creatureId`
+   * (the cell is open water now).
+   */
+  | { type: 'hazardFx'; fx: 'ventPrime' | 'ventErupt' | 'collapse' | 'iceBreak'; ids: string[]; at?: GridPos; cells?: GridPos[]; creatureId?: string }
   /** A trap went off under a creature (see src/rules/traps.ts). `cells` are the cells its effect covered; `spent` when it will not go off again. */
   | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
@@ -1540,6 +1561,14 @@ export interface CombatApi {
   readonly heroStealth: { bonus: number; mode: 'normal' | 'advantage' | 'disadvantage' } | undefined;
   /** Cells the active creature can still walk to this turn (includes its own cell at cost 0). */
   reachable(): ReachableCell[];
+  /**
+   * Floor hazards (src/core/hazards.ts): set by the drivers that play a turn for the AI or the bot. While true, `reachable()` leaves out
+   * cells the active creature should not end a move on (a vent about to erupt, thin ice, a cracked tile under a Large creature, and for
+   * the hero's side only those it has noticed). The human's reach (the UI) never sets it.
+   */
+  safeReach?: boolean;
+  /** True when the active creature should not end a move on this cell (see `safeReach`); the drivers trim moves that would. */
+  unsafeCell?(p: GridPos): boolean;
   /**
    * Every action the active creature has right now: its `actions` plus any
    * generated on the fly (e.g. Break Free while restrained). Includes actions
@@ -1676,6 +1705,18 @@ export interface PickResult {
 export type QualityLevel = 'low' | 'medium' | 'high';
 
 /** The 3D view. Implemented in src/render. Knows nothing about rules. */
+/** How a floor hazard is drawn (see Renderer3D.setHazard). */
+export interface HazardView {
+  kind: 'vent' | 'crack' | 'thinIce';
+  /** Vents: what it breathes, and whether it glows (it erupts at the start of the next round). */
+  element?: 'fire' | 'cold';
+  primed?: boolean;
+  /** A collapsed tile (a dark pit) or broken ice (open water). */
+  gone?: boolean;
+  /** The hazard's name ("steam vent", "brimstone vent"), which tints the breath. */
+  label?: string;
+}
+
 /** How a trap is drawn: its kind and damage type pick the shape and tint; `sprung` shows it after it went off. */
 export interface TrapView {
   kind: string;
@@ -1753,6 +1794,15 @@ export interface Renderer3D {
   setTrap?(id: string, cell: GridPos, view: TrapView): void;
   /** Remove a trap marker (disarmed). */
   removeTrap?(id: string): void;
+  /**
+   * Show (or update) a floor hazard on a cell: a vent (idle or glowing), a cracked tile or thin ice the hero has noticed, or the
+   * look of a tile that has collapsed or ice that has broken (`gone`). Optional: fakes and older renderers may lack it.
+   */
+  setHazard?(id: string, cell: GridPos, view: HazardView): void;
+  /** Take a hazard marker away. */
+  removeHazard?(id: string): void;
+  /** One-shot hazard effects: a vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
+  hazardEffect?(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts?: { element?: 'fire' | 'cold' }): Promise<void>;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -1888,7 +1938,7 @@ export interface HudModel {
      * With a push selected: what the target would be shoved into. `damage` is
      * given for a fall, lava, fire or spikes; `prone` for water.
      */
-    pushInto?: { hazard: Hazard | 'fire' | 'spikes'; damage?: Dice; prone?: boolean };
+    pushInto?: { hazard: Hazard | 'fire' | 'spikes' | 'thinIce'; damage?: Dice; prone?: boolean };
     /** How it fights, once the hero has seen it act or stands close enough to judge. */
     tactic?: MonsterTactic;
     /** 0..1 hit chance with the selected action, if one is selected. */

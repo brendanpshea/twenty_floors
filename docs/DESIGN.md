@@ -272,6 +272,48 @@ every room is reachable, spawn slots are walkable.
 
 A floor is fully determined by `(runSeed, depth)`.
 
+### Floor hazards (floors 10+, HOUSE RULES)
+
+Three hazards for the deep floors, all in one tuning table (`HAZARD_TUNING` in
+`src/core/hazards.ts`; the switch `HAZARD_TUNING.enabled` turns every one off and
+leaves the floors exactly as they were). They are placed at the end of
+`finalize()` (`src/gen/hazards.ts`) from their own rng stream, so a seed always
+gives the same hazards and nothing else on the floor moves. They live on the plan
+(`plan.hazards`); what happens to them (noticed, collapsed, broken) lives in
+`FloorHazards`, attached to the nav grid (`nav.hazards`), which also turns a
+collapsed tile into a chasm cell and broken ice into water on that grid only.
+
+Placement, for all three: plain Floor cells with no prop; never in the entrance
+room, on a door, on or next to the stairs, the entrance, a rest spot or a chest,
+nor on a formation slot (vents also keep their blast off every slot and door);
+and the validator (`hazardProblems`) requires the floor to stay connected with
+every hazard cell closed, so nobody is ever forced onto one, even after every tile
+has collapsed. Floors shallower than 10 never get any; a randomized run that puts
+`hold`, `peaks`, `lair` or `library` (no entry, or counts of zero) on a deep floor
+has none either.
+
+| Hazard | Themes (cells per floor) | Rule |
+|---|---|---|
+| Erupting vents | foundry, hell (3-6; steam / brimstone, fire) | A vent glows during the round BEFORE it erupts (everyone sees it, no check). It erupts at the start of rounds r >= 2 with (r + phase) mod period = 0, period 2 or 3 with a stagger per vent, only in a fight (outside one it only puffs). Everything on the vent's cell and the 8 around it makes a Dexterity save, DC 13 + floor(depth / 4), and takes floor(depth / 2)d6 fire (cold for a frost vent), half on a save. One damage roll per eruption. |
+| Collapsing floor | ruin (4-10), depths (3-6) | A cracked tile gives way when a Large or bigger creature ends a move on it, when any creature is shoved or pushed onto it, or when thunder damage hits it (or its area). It becomes a chasm for the rest of the floor; whoever stood on it falls (the chasm's 2d6 per depth, up to 20d6) and climbs out on a free cell that is not another fragile one. Hidden unless the hero's passive Perception or Investigation reaches 12 + floor(depth / 3) when the tile is within 4 cells in sight (one test per tile); a noticed tile shows cracks and the hero's paths go around it. Monsters know every tile. |
+| Thin ice | ice (6-14 in 2-4 patches), marsh as rotten boards (off) | A creature that ends a move on it, or is shoved onto it, breaks through: the tile becomes open water (difficult terrain), the creature is Restrained in freezing water, takes floor(depth / 4)d6 cold at the start of each of its turns (resistance halves it), and climbs out with Break Free (Strength check, DC 12 + floor(depth / 4); it is pulled to the nearest solid cell) or when an ally next to it uses Pull Out (an action, no check). Noticed like a cracked tile. Fliers and hovering creatures never trigger any of it. Out of a fight the hero wades out at once and takes one dose of cold (never taken to 0 from full). |
+
+What the creatures know (`src/rules/hazardView.ts`): the nav grid a creature plans
+on hides what it has not noticed (monsters know all; the hero, the bot and the
+companion only the tiles and ice that were noticed). `combat.safeReach` makes
+`reachable()` leave out cells a creature should not end on (a vent about to erupt,
+thin ice, a cracked tile under a Large creature), the party driver trims AI moves
+that would end there, and a creature standing in a glowing vent's blast steps out
+first. Shoves are valued by `planPush`/`pushValue` (`plan.fragile`, `plan.vent`), so
+monsters shove the hero onto cracks, ice and glowing vents they know about, and the
+expert bot does the same with the ones it has noticed.
+
+Rendering (`src/render/hazards.ts`): idle grate with puffs, glowing zone and rim
+the round before, eruption column; pale cracked flagstone and glassy cracked ice
+only once noticed (and seen through the fog); a tile that shudders and drops, then
+a dark ragged pit; ice shards and a splash, then open water. A snapshot stores
+what was noticed and what is gone (`FloorBase.hazards`).
+
 ## Saves
 
 Three slots, each two localStorage keys:

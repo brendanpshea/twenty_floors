@@ -1,4 +1,5 @@
-import type { Creature, GridPos, Hazard, NavGrid, Size } from '../core/types';
+import type { Creature, DamageType, GridPos, Hazard, NavGrid, Size } from '../core/types';
+import { iceColdDice, ventDice } from '../core/hazards';
 import { isAlive } from './util';
 
 /**
@@ -102,6 +103,10 @@ export interface PushPlan {
   obstacle?: { kind: ObstacleKind; at: GridPos };
   /** True when the creature ends in a shallow-water cell (HOUSE RULE: knocked Prone). */
   water?: boolean;
+  /** Set when the creature ends on a cracked tile (it collapses: a fall) or on thin ice (it breaks through). Floor hazards, src/core/hazards.ts. */
+  fragile?: { kind: 'crack' | 'thinIce'; at: GridPos };
+  /** Set when the creature ends within a vent that is glowing: it erupts at the start of the next round. */
+  vent?: { at: GridPos; element: 'fire' | 'cold' };
 }
 
 /**
@@ -110,6 +115,21 @@ export interface PushPlan {
  * one more cell the same way when that cell is free (possibly into a hazard). Pure: nothing is moved.
  */
 export function planPush(nav: NavGrid, occupied: (p: GridPos) => boolean, from: GridPos, dx: number, dy: number, cells: number, opts: { ignore?: ReadonlySet<string> } = {}): PushPlan {
+  const plan = planPushCore(nav, occupied, from, dx, dy, cells, opts);
+  const hz = nav.hazards;
+  if (!hz || plan.path.length === 0 || plan.hazard || plan.obstacle) return plan;
+  // Floor hazards: where the creature comes to rest decides. (A hovering or flying creature carries `ignore` 'fall'.)
+  const last = plan.path[plan.path.length - 1] as GridPos;
+  const ign = opts.ignore;
+  const kind = hz.fragileAt(last);
+  if (kind === 'crack' && !ign?.has('fall')) plan.fragile = { kind, at: pos(last) };
+  else if (kind === 'thinIce' && !ign?.has('water') && !ign?.has('fall')) plan.fragile = { kind, at: pos(last) };
+  const threat = hz.threatAt(last);
+  if (threat && !ign?.has('fall')) plan.vent = { at: pos(threat.pos), element: threat.element ?? 'fire' };
+  return plan;
+}
+
+function planPushCore(nav: NavGrid, occupied: (p: GridPos) => boolean, from: GridPos, dx: number, dy: number, cells: number, opts: { ignore?: ReadonlySet<string> } = {}): PushPlan {
   const ign = opts.ignore;
   const path: GridPos[] = [];
   let cur = pos(from);
@@ -156,7 +176,7 @@ export function planPush(nav: NavGrid, occupied: (p: GridPos) => boolean, from: 
  * depths), water's Prone (more with allies next to the target), a kill bonus. `resist` gives the target's damage multiplier
  * (0 for an immune creature: a fire-immune devil gains nothing from lava). Shared by the AIs. 0 when nothing happens.
  */
-export function pushValue(plan: PushPlan, depth: number, targetHp: number, alliesAdjacent: number, resist: (type: 'bludgeoning' | 'fire' | 'piercing') => number = () => 1, extras: { minion?: boolean; turnValue?: number } = {}): number {
+export function pushValue(plan: PushPlan, depth: number, targetHp: number, alliesAdjacent: number, resist: (type: DamageType) => number = () => 1, extras: { minion?: boolean; turnValue?: number } = {}): number {
   const KILL = 20;
   if (plan.hazard) {
     // Experiment variants: a minion is removed outright; a fall that takes the victim's next turn is worth that turn's damage.
@@ -170,6 +190,20 @@ export function pushValue(plan: PushPlan, depth: number, targetHp: number, allie
     const dmg = slamDice(depth) * 3.5 * resist(plan.obstacle.kind === 'fire' ? 'fire' : 'piercing');
     return dmg + (targetHp <= dmg ? KILL : 0);
   }
+  if (plan.fragile) {
+    // A cracked tile gives way: a fall (the chasm's dice). Thin ice: freezing water, Restrained, two turns of cold at least.
+    if (plan.fragile.kind === 'crack') {
+      const fall = fallDice(depth, 'fall') * 3.5 * resist('bludgeoning');
+      return fall + 3 + (targetHp <= fall ? KILL : 0);
+    }
+    const cold = iceColdDice(depth) * 3.5 * resist('cold') * 2;
+    return cold + 4 + (targetHp <= cold ? KILL : 0);
+  }
+  if (plan.vent) {
+    // The eruption comes at the start of the next round; a Dexterity save halves it.
+    const hit = ventDice(depth) * 3.5 * 0.7 * resist(plan.vent.element === 'cold' ? 'cold' : 'fire');
+    return hit + (targetHp <= hit ? KILL : 0);
+  }
   if (plan.water) return 1.5 + 2 * alliesAdjacent;
   return 0;
 }
@@ -178,14 +212,19 @@ export function pushValue(plan: PushPlan, depth: number, targetHp: number, allie
  * Where a creature that went into a hazard cell climbs out: the nearest free walkable, non-hazard cell to the
  * hazard cell; ties go to the cell closest to where the creature was pushed from (so the cell itself, when free).
  */
-export function climbOutCell(nav: NavGrid, occupied: (p: GridPos) => boolean, hazardCell: GridPos, pushedFrom: GridPos): GridPos | null {
+export function climbOutCell(nav: NavGrid, occupied: (p: GridPos) => boolean, hazardCell: GridPos, pushedFrom: GridPos, avoid?: (p: GridPos) => boolean): GridPos | null {
+  const found = climbOut(nav, occupied, hazardCell, pushedFrom, avoid);
+  return found ?? (avoid ? climbOut(nav, occupied, hazardCell, pushedFrom) : null);
+}
+
+function climbOut(nav: NavGrid, occupied: (p: GridPos) => boolean, hazardCell: GridPos, pushedFrom: GridPos, avoid?: (p: GridPos) => boolean): GridPos | null {
   for (let r = 1; r <= 8; r++) {
     let best: { p: GridPos; d: number } | undefined;
     for (let y = hazardCell.y - r; y <= hazardCell.y + r; y++) {
       for (let x = hazardCell.x - r; x <= hazardCell.x + r; x++) {
         if (Math.max(Math.abs(x - hazardCell.x), Math.abs(y - hazardCell.y)) !== r) continue;
         const p = { x, y };
-        if (!nav.inBounds(p) || !nav.isWalkable(p) || isDeadly(nav.hazardAt(p)) || occupied(p)) continue;
+        if (!nav.inBounds(p) || !nav.isWalkable(p) || isDeadly(nav.hazardAt(p)) || occupied(p) || avoid?.(p)) continue;
         const d = (x - pushedFrom.x) ** 2 + (y - pushedFrom.y) ** 2;
         if (!best || d < best.d) best = { p, d };
       }
@@ -207,7 +246,7 @@ export function pushDirections(nav: NavGrid, p: GridPos): { dx: number; dy: numb
     for (let dx = -1; dx <= 1; dx++) {
       if (dx === 0 && dy === 0) continue;
       const n = { x: p.x + dx, y: p.y + dy };
-      if (nav.inBounds(n) && (isDeadly(nav.hazardAt(n)) || obstacleOf(nav, n) !== null) && cornerOk(nav, p, dx, dy)) out.push({ dx, dy });
+      if (nav.inBounds(n) && (isDeadly(nav.hazardAt(n)) || obstacleOf(nav, n) !== null || nav.hazards?.fragileAt(n)) && cornerOk(nav, p, dx, dy)) out.push({ dx, dy });
     }
   }
   return out;

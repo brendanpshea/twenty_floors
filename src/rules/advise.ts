@@ -86,6 +86,8 @@ function hazardWords(h: string): { into: string; result: (dmg?: string) => strin
       return { into: 'the spikes', result: (d) => `it would be impaled${d ? ` for ${d}` : ''}` };
     case 'water':
       return { into: 'the water', result: () => 'it would be knocked prone' };
+    case 'thinIce':
+      return { into: 'the thin ice', result: (d) => `it would break through, Restrained in freezing water${d ? ` (${d} cold a turn)` : ''}` };
     default:
       return { into: 'the ice', result: () => 'it would slide further' };
   }

@@ -44,13 +44,14 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
-import { SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, shovePushAction, shoveTripAction } from './actions';
+import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
 import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
 import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
+import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -98,6 +99,7 @@ export function pushPreview(combat: CombatApi, actionId: string, targetId: strin
   const d = combatDepth(combat);
   if (plan.hazard) return { hazard: plan.hazard.kind, damage: `${fallDice(d, plan.hazard.kind === 'fall' ? 'fall' : 'lava')}d6` };
   if (plan.obstacle) return { hazard: plan.obstacle.kind, damage: `${slamDice(d)}d6` };
+  if (plan.fragile) return plan.fragile.kind === 'crack' ? { hazard: 'fall', damage: `${fallDice(d, 'fall')}d6` } : { hazard: 'thinIce', damage: `${iceColdDice(d)}d6` };
   if (plan.water) return { hazard: 'water', prone: true };
   if (plan.slid) return { hazard: 'ice' };
   return null;
@@ -106,7 +108,7 @@ export function pushPreview(combat: CombatApi, actionId: string, targetId: strin
 /** What a push would do to its target; see `pushPreview`. */
 export interface PushPreview {
   /** 'fall' and 'lava': into the drop or the fire; 'fire' and 'spikes': slammed against it; 'water': knocked Prone; 'ice': slides one more cell. */
-  hazard: 'fall' | 'lava' | 'water' | 'ice' | 'fire' | 'spikes';
+  hazard: 'fall' | 'lava' | 'water' | 'ice' | 'fire' | 'spikes' | 'thinIce';
   /** Damage dice, when it hurts ("3d6": 1d6 per depth for fall and lava, 1d6 per two depths for fire and spikes). */
   damage?: string;
   /** True when the target ends Prone (water). */
@@ -207,6 +209,7 @@ export function findAction(c: Creature, id: string): ActionDef | undefined {
   const own = c.actions.find((a) => a.id === id);
   if (own) return own;
   if (id === BREAK_FREE_ID && canBreakFree(c)) return breakFreeAction();
+  if (id === PULL_OUT_ID) return pullOutAction();
   if (id === SHOVE_PUSH_ID) return shoveFor(c, shovePushAction());
   if (id === SHOVE_TRIP_ID) return shoveFor(c, shoveTripAction());
   return undefined;
@@ -563,6 +566,137 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function triggerTrap(c: Creature, t: TrapInstance, heading: GridPos): void {
     const out = springTrap(t, c, trapIO, heading);
     if (out.endsMove && c.id === turn.creatureId) turn.movementLeft = 0;
+  }
+
+  // ------------------------------------------------------------------ floor hazards (src/core/hazards.ts)
+
+  /** The floor's vents, cracked tiles and thin ice, when it has any (they ride on the nav grid). */
+  const hz = nav.hazards;
+  /** Creatures in the freezing water of broken thin ice -> the cell that broke. */
+  const icy = new Map<string, GridPos>();
+  const airborne = (c: Creature): boolean => hasFlag(c, 'flying') || hasFlag(c, 'hover');
+  const sameCell = (a: GridPos, b: GridPos): boolean => a.x === b.x && a.y === b.y;
+
+  /** A vent erupts: everything on it and next to it makes a Dexterity save, half damage on a success (fire or cold by the vent). */
+  function eruptVent(v: PlacedHazard): void {
+    if (!hz) return;
+    const cells = hz.zone(v);
+    const type: DamageType = v.element === 'cold' ? 'cold' : 'fire';
+    hz.stats.eruptions += 1;
+    emit({ type: 'hazardFx', fx: 'ventErupt', ids: [v.id], at: { x: v.pos.x, y: v.pos.y }, cells: cells.map((p) => ({ x: p.x, y: p.y })) });
+    log(`The ${v.label} erupts!`);
+    const hit = all.filter((o) => isAlive(o) && cells.some((p) => sameCell(p, o.pos)));
+    if (hit.length === 0) return;
+    const amount = rollDice(rng, `${ventDice(depth)}d6`).total;
+    for (const t of hit) {
+      if (!isAlive(t)) continue;
+      const saved = rollSave(t, 'dex', ventDc(depth), undefined, { origin: v.pos });
+      const dmg = trapIO.areaDamage ? trapIO.areaDamage(t, amount, saved, true) : saved ? Math.floor(amount / 2) : amount;
+      hz.stats.eruptionHits += 1;
+      if (dmg > 0 || !saved) dealDamage(t, dmg, type, undefined, false);
+    }
+  }
+
+  /** The start of a round: vents due to erupt now do, then the vents that erupt at the start of the next round glow. */
+  function hazardRound(): void {
+    if (!hz) return;
+    hz.inCombat = true;
+    hz.round = round;
+    for (const v of hz.erupting(round)) eruptVent(v);
+    if (hz.vents().length > 0) emit({ type: 'hazardFx', fx: 'ventPrime', ids: hz.primed().map((v) => v.id) });
+  }
+
+  /** A cracked tile gives way: it is a chasm from now on, and whoever stands on it falls (the chasm's 2d6 per depth, up to 20d6). */
+  function collapseTile(at: GridPos, source?: Creature, origin?: GridPos): void {
+    if (!hz) return;
+    const h = hz.breakAt(at);
+    if (!h) return;
+    hz.stats.collapses += 1;
+    emit({ type: 'hazardFx', fx: 'collapse', ids: [h.id], at: { x: at.x, y: at.y } });
+    log('The cracked floor gives way!');
+    for (const o of all) {
+      if (!isAlive(o) || !sameCell(o.pos, at)) continue;
+      hz.stats.collapseFalls += 1;
+      enterHazard(o, source !== o ? source : undefined, nav.hazardAt(at) === 'lava' ? 'lava' : 'fall', at, origin ?? at);
+    }
+  }
+
+  /** Thin ice breaks under a creature: it is in freezing water, Restrained until it climbs out, and the cell is open water. */
+  function breakIce(c: Creature, at: GridPos): void {
+    if (!hz) return;
+    const h = hz.breakAt(at);
+    if (!h) return;
+    hz.stats.iceBreaks += 1;
+    emit({ type: 'hazardFx', fx: 'iceBreak', ids: [h.id], at: { x: at.x, y: at.y }, creatureId: c.id });
+    log(`${c.name} crashes through the ${h.label} into freezing water!`);
+    if (immuneTo(c, 'restrained')) return;
+    const cond = makeCondition('restrained', null, 'thin_ice');
+    cond.escapeDc = iceEscapeDc(depth);
+    c.conditions = c.conditions.filter((x) => x.condition !== 'restrained' || x.rounds !== null);
+    c.conditions.push(cond);
+    emit({ type: 'conditionAdded', creatureId: c.id, condition: 'restrained' });
+    icy.set(c.id, { x: at.x, y: at.y });
+  }
+
+  /** A creature ends a move (or is forced) onto a cell: a Large or bigger one, or a shoved one, collapses a cracked tile; any weight breaks thin ice. */
+  function settleOnFragile(c: Creature, shoved: boolean, source?: Creature, origin?: GridPos): void {
+    if (!hz || !isAlive(c) || airborne(c)) return;
+    const kind = hz.fragileAt(c.pos);
+    if (kind === 'crack') {
+      const t = HAZARD_TUNING.crack;
+      if ((t.largeTriggers && (SIZE_RANK[c.size] ?? 2) >= 3) || (t.shoveTriggers && shoved)) collapseTile(c.pos, source, origin);
+    } else if (kind === 'thinIce') {
+      breakIce(c, c.pos);
+    }
+  }
+
+  /**
+   * A cell a creature would rather not end a move on: thin ice, a cracked tile under a Large or bigger creature (for the hero's side
+   * only the ones it has noticed; monsters know their lair), and the zone of a vent that is glowing (unless the vent's element cannot hurt it).
+   */
+  function unsafeToEnd(c: Creature, p: GridPos): boolean {
+    if (!hz) return false;
+    if (!airborne(c)) {
+      const fr = hz.fragileAt(p);
+      const h = fr ? hz.at(p) : undefined;
+      if (h && (c.faction === 'enemy' || hz.spotted.has(h.id))) {
+        if (fr === 'thinIce') return true;
+        if (fr === 'crack' && (SIZE_RANK[c.size] ?? 2) >= 3) return true;
+      }
+    }
+    const th = hz.threatAt(p);
+    return th !== undefined && !c.immunities.includes(th.element === 'cold' ? 'cold' : 'fire');
+  }
+
+  /** Thunder shakes a cracked tile loose: the tiles in these cells collapse (after the damage). */
+  function thunderOn(cells: GridPos[], source?: Creature): void {
+    if (!hz || !HAZARD_TUNING.crack.thunderTriggers) return;
+    for (const p of cells) if (hz.fragileAt(p) === 'crack') collapseTile(p, source);
+  }
+
+  /** A creature climbs out of the broken ice onto the nearest solid cell. */
+  function climbIce(c: Creature): void {
+    const at = icy.get(c.id);
+    if (!at || !hz) return;
+    icy.delete(c.id);
+    const out = climbOutCell(nav, (p) => occupiedBy(p, c.id) !== undefined, at, at, (p) => hz.fragileAt(p) !== null);
+    if (!out) return;
+    hz.stats.climbOuts += 1;
+    c.pos = { x: out.x, y: out.y };
+    emit({ type: 'move', creatureId: c.id, path: [{ x: out.x, y: out.y }] });
+    log(`${c.name} hauls itself out of the water.`);
+  }
+
+  /** Start of the turn in freezing water: cold damage (resistance halves it). Out of the water (no longer held) it stops. */
+  function iceChill(c: Creature): void {
+    if (!icy.has(c.id)) return;
+    if (!isAlive(c) || !hasCondition(c, 'restrained')) {
+      icy.delete(c.id);
+      return;
+    }
+    const amount = rollDice(rng, `${iceColdDice(depth)}d6`).total;
+    log(`${c.name} is numbed by the freezing water.`);
+    dealDamage(c, amount, 'cold', undefined, false);
   }
 
   function rollD20(mode: RollMode, roller?: Creature): { d20: number; dice: number[] } {
@@ -1011,6 +1145,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   // ------------------------------------------------------- damage and healing
 
   function dealDamage(target: Creature, raw: number, type: DamageType, sourceId: string | undefined, crit: boolean): void {
+    const at = { x: target.pos.x, y: target.pos.y };
+    dealDamageInner(target, raw, type, sourceId, crit);
+    // Thunder shakes a cracked tile under the creature loose (it falls, if it still stands there).
+    if (hz && type === 'thunder' && raw > 0 && hz.fragileAt(at) === 'crack') thunderOn([at], sourceId ? byId.get(sourceId) : undefined);
+  }
+
+  function dealDamageInner(target: Creature, raw: number, type: DamageType, sourceId: string | undefined, crit: boolean): void {
     if (!isAlive(target)) return;
     let amount = raw;
     // Resistance cantrip: once per turn, reduce damage of the chosen type by 1d4.
@@ -2068,6 +2209,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       enterHazard(tgt, source, plan.hazard.kind, plan.hazard.at, origin);
       return true;
     }
+    // Counters: a shove that ends on a cracked tile, thin ice or inside a glowing vent's blast.
+    if (hz && (plan.fragile || plan.vent)) {
+      hz.stats.shoves += 1;
+      if (source?.faction === 'enemy') hz.stats.monsterShoves += 1;
+    }
+    // Floor hazards: it ends on a cracked tile (the tile collapses, it falls) or thin ice (it breaks through).
+    if (plan.fragile && isAlive(tgt)) {
+      log(`${tgt.name} is pushed back.`);
+      settleOnFragile(tgt, true, source, origin);
+      return true;
+    }
     // HOUSE RULE: a creature forced into shallow water is knocked Prone.
     if (plan.water && isAlive(tgt) && !hasCondition(tgt, 'prone')) {
       tgt.conditions.push(makeCondition('prone', null, source?.id));
@@ -2120,7 +2272,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${tgt.name} is stuck in the pit.`);
       return;
     }
-    const out = climbOutCell(nav, (p) => occupiedBy(p, tgt.id) !== undefined, at, origin);
+    const out = climbOutCell(nav, (p) => occupiedBy(p, tgt.id) !== undefined, at, origin, hz ? (p) => hz.fragileAt(p) !== null : undefined);
     if (!out) {
       // Nowhere to climb: it is lost.
       tgt.hp = 0;
@@ -2866,6 +3018,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (!ok && isAlive(t) && a.applies) applyConditions(t, a, att);
       if (!ok && push && isAlive(t)) pushTarget(att, t);
     }
+    // A thunder effect shakes cracked tiles in its area loose, even where nobody stands.
+    if (hz && parts.some((x) => x.type === 'thunder')) thunderOn(cells, att);
   }
 
   function inReach(att: Creature, a: ActionDef, tgt: Creature): boolean {
@@ -2895,6 +3049,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (o.id === 'player' && att.faction === 'enemy' && lost.has(att.id)) return false;
         // Rouse reaches only a downed friend.
         if (def.effects?.includes('rouse') && !o.downed) return false;
+        // Pull Out reaches only a friend in the freezing water of broken ice.
+        if (def.effects?.includes('pullOut') && (o === att || !icy.has(o.id))) return false;
         // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
         if (o.downed && !t.friendly && att.faction === 'enemy' && companionStands()) return false;
         return sideOk && inReach(att, def, o);
@@ -2963,6 +3119,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
+    if (a.effects?.includes('pullOut') && targetsFor(c, a).length === 0) return { ok: false, reason: 'No friend is in the water next to you' };
     if (a.effects?.includes('rouse')) {
       const downed = all.filter((o) => o.downed && isAlive(o) && isFriendlySide(o) === isFriendlySide(c));
       if (downed.length === 0) return { ok: false, reason: 'No one is down' };
@@ -3107,6 +3264,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const friendly = all.some((c) => isAlive(c) && c.faction === 'player' && !hasCondition(c, 'petrified') && (c.downed === undefined || companionStands()));
     if (enemy && friendly) return false;
     over = true;
+    if (hz) hz.inCombat = false;
     winner = enemy ? 'enemy' : 'player';
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
     if (winner === 'player') {
@@ -3227,6 +3385,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Continuing damage from conditions: on the holder's own turn, then for every creature held by this one on the source's turn.
     applyOngoing(c, 'targetTurnStart', c);
     for (const holder of all) if (holder !== c && isAlive(c)) applyOngoing(holder, 'sourceTurnStart', c);
+    if (!isAlive(c)) return false;
+    // Thin ice that broke: freezing water, cold damage at the start of each of the creature's turns.
+    if (icy.size > 0) iceChill(c);
     if (!isAlive(c)) return false;
     // Conjure Elemental: the held creature repeats its save; a foe that starts its turn next to the spirit saves or is caught.
     spiritRepeatSave(c);
@@ -3551,6 +3712,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         idx = 0;
         round += 1;
         emit({ type: 'roundStart', round });
+        hazardRound();
       }
       const cand = byId.get(order[idx] as string) as Creature;
       if (isAlive(cand)) return cand;
@@ -3572,9 +3734,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         revealOpener(cur);
         round = 1;
         emit({ type: 'roundStart', round });
+        hazardRound();
         idx = -1;
       }
       const next = nextLiving();
+      // An eruption at the start of the round may have ended the fight.
+      if (hz && checkOver()) return;
       if (!next) return;
       if (startTurn(next) || skipped >= MAX_SKIPPED_TURNS) return;
       skipped += 1;
@@ -3740,6 +3905,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     flush();
+    // Floor hazards: a creature that ends its move on a cracked tile or thin ice (a trap's pit or an opportunity attack may have stopped it first).
+    if (hz && isAlive(c) && !c.downed) settleOnFragile(c, false, undefined, path.length > 1 ? path[path.length - 2] : undefined);
     if (c.faction === 'enemy') findCheck(c);
   }
 
@@ -3893,6 +4060,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (t) rouse(c, t);
       return;
     }
+    if (fx.includes('pullOut')) {
+      const t = byId.get(targetId as string);
+      if (t && icy.has(t.id)) {
+        log(`${c.name} hauls ${t.name} out of the freezing water.`);
+        for (const cond of t.conditions.filter((x) => x.condition === 'restrained' && x.sourceId === 'thin_ice')) removeCondition(t, cond);
+        climbIce(t);
+      }
+      return;
+    }
     const sacred = fxVal(a, 'sacredWeapon');
     if (sacred !== undefined) {
       c.resources['_sacredWeapon'] = { name: 'Sacred Weapon', current: parseInt(sacred, 10), max: 0, refresh: 'longRest' };
@@ -3943,6 +4119,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'saveRoll', creatureId: c.id, ability: 'str', d20, bonus, total: d20 + bonus, dc, success });
       if (success) {
         for (const cond of c.conditions.filter((x) => x.condition === 'restrained' && x.rounds === null)) removeCondition(c, cond);
+        // Out of the freezing water: onto the nearest solid cell.
+        if (icy.has(c.id)) climbIce(c);
       }
     }
     const t = a.multiattack ? ({ kind: 'creature', melee: true, range: 1 } as const) : a.targeting;
@@ -4158,6 +4336,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         for (const c of all) if (isAlive(c) && !isFriendlySide(c)) reactionUsed.add(c.id);
         idx = order.indexOf(hero.id);
         round = 0;
+        hazardRound();
         if (startTurn(hero)) return events;
         // (the hero cannot act, e.g. stunned: the ambush turn passes and round 1 begins)
         advance();
@@ -4165,6 +4344,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       round = 1;
       emit({ type: 'roundStart', round });
+      hazardRound();
       idx = -1;
       let skipped = 0;
       for (;;) {
@@ -4173,6 +4353,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           idx = 0;
           round += 1;
           emit({ type: 'roundStart', round });
+          hazardRound();
+          if (hz && checkOver()) break;
         }
         const cand = byId.get(order[idx] as string) as Creature;
         if (!isAlive(cand)) continue;
@@ -4218,15 +4400,21 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       return out;
     },
+    safeReach: false,
+    unsafeCell(p: GridPos): boolean {
+      if (!hz || !began || over) return false;
+      return unsafeToEnd(active(), p);
+    },
     reachable(): ReachableCell[] {
       if (!began || over) return [];
       const c = active();
       if (isIncapacitated(c)) return [];
-      return nav
+      const cells = nav
         .reachable(c.pos, turn.movementLeft, {
           blocked: (p) => (occupiedBy(p, c.id) !== undefined && !stepsThrough(c, occupiedBy(p, c.id))) || trapBlocks(c, p),
         })
         .filter((r) => !(r.pos.x === c.pos.x && r.pos.y === c.pos.y) && !occupiedBy(r.pos, c.id));
+      return api.safeReach && hz ? cells.filter((r) => !unsafeToEnd(c, r.pos)) : cells;
     },
 
     availableActions(): ActionDef[] {
@@ -4234,6 +4422,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const c = active();
       const out = [...c.actions];
       if (canBreakFree(c) && !out.some((a) => a.id === BREAK_FREE_ID)) out.push(breakFreeAction());
+      // A friend next to someone in the freezing water of broken ice can pull it out.
+      if (icy.size > 0 && all.some((o) => o !== c && icy.has(o.id) && isAlive(o) && isFriendlySide(o) === isFriendlySide(c) && chebyshev(o.pos, c.pos) <= 1)) out.push(pullOutAction());
       // Shove (SRD Unarmed Strike): generated for everyone; each takes the place of one attack.
       for (const s of [shoveFor(c, shovePushAction()), shoveFor(c, shoveTripAction())]) if (!out.some((a) => a.id === s.id)) out.push(s);
       // A Push-mastery weapon (or Tactical Master) says so when its next blow would knock a creature into a hazard.

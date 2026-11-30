@@ -6,6 +6,7 @@ import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
 import { creatureTactic } from './tactics';
 import { exposedToPush, nextToHazard } from './terrain';
+import { PULL_OUT_ID } from './actions';
 import { areHostile, chebyshev, isAlive, isFriendlySide } from './util';
 
 /**
@@ -673,5 +674,12 @@ export function chooseCompanionCommand(combat: CombatApi, nav: NavGrid, stance: 
 
 /** Run the active companion's whole turn. Bounded like the monster AI: it always ends. */
 export function runCompanionTurn(combat: CombatApi, nav: NavGrid, stance: CompanionStance, focusTargetId?: string): GameEvent[] {
-  return runTurnWith(combat, (cb) => chooseCompanionCommand(cb, nav, stance, focusTargetId));
+  return runTurnWith(combat, (cb) => {
+    // The hero (or anyone) in the freezing water of broken ice, with the companion next to it: pull it out first.
+    if (cb.canUse(PULL_OUT_ID).ok) {
+      const held = cb.validTargets(PULL_OUT_ID)[0];
+      if (held !== undefined) return { type: 'action', actionId: PULL_OUT_ID, targetId: held };
+    }
+    return chooseCompanionCommand(cb, nav, stance, focusTargetId);
+  });
 }

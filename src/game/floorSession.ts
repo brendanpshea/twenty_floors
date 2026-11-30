@@ -29,6 +29,7 @@ import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
+import { detectHazards, newHazardVisuals, seedHazardVisuals, syncHazards } from './hazards';
 import { RESUME_VERSION, applyCreatureDiff, applyTrapBits, creatureDiff, decodeSeen, encodeSeen, isEmptyDiff, planHash, trapBits, writeResume } from './resume';
 import type { FightRecord, FloorBase, FloorSnapshot } from './resume';
 import type { MonsterState } from './floorState';
@@ -230,6 +231,7 @@ export class FloorSession {
       shownActive: null,
       lastHitBy: '',
       fallen: new Set(),
+      hazardVis: newHazardVisuals(),
       prepared: [],
       scouted: new Set(),
       ghosted: new Set(),
@@ -339,6 +341,7 @@ export class FloorSession {
       opened: st.chests.filter((c) => c.opened).map((c) => c.id),
       restUsed: st.restSites.flatMap((r, i) => (r.used ? [i] : [])),
       traps: [],
+      hazards: st.nav.hazards?.snapshot() ?? [],
       seen: encodeSeen(st.seen),
       shortRestsLeft: st.shortRestsLeft,
       tomePity: st.tomePity,
@@ -402,6 +405,8 @@ export class FloorSession {
       if (!t) throw new Error(`The snapshot has a trap ${i} the floor does not`);
       applyTrapBits(t, bits, charges);
     }
+    st.nav.hazards?.restore(Array.isArray(base.hazards) ? base.hazards : []);
+    seedHazardVisuals(st);
     if (!st.revealAll) st.seen = decodeSeen(base.seen, st.plan.width * st.plan.height);
     const n = (v: unknown, d: number): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
     st.shortRestsLeft = n(base.shortRestsLeft, st.shortRestsLeft);
@@ -715,6 +720,8 @@ export class FloorSession {
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
     detectTraps(this.ctx);
+    detectHazards(this.ctx);
+    syncHazards(this.ctx);
     if (!state.restSpotted && state.restSites.some((r) => isSeen(state, r.pos))) {
       state.restSpotted = true;
       this.ctx.say('A safe place to rest.');

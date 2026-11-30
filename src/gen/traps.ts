@@ -39,6 +39,7 @@ export function trapCandidates(plan: FloorPlan): { passage: GridPos[]; room: Gri
   const blockedProp = new Set(plan.props.filter((p) => p.blocking).map((p) => p.pos.y * w + p.pos.x));
   const anyProp = new Set(plan.props.map((p) => p.pos.y * w + p.pos.x));
   const slots = plan.spawns.map((s) => s.pos);
+  const hazardCells = new Set((plan.hazards ?? []).map((h) => h.pos.y * w + h.pos.x));
   const chests = plan.spawns.filter((s) => s.role === 'chest' || s.role === 'boss').map((s) => s.pos);
   const out = { passage: [] as GridPos[], room: [] as GridPos[] };
   for (let y = 0; y < h; y++) {
@@ -46,7 +47,7 @@ export function trapCandidates(plan: FloorPlan): { passage: GridPos[]; room: Gri
       const i = y * w + x;
       const kind = plan.kinds[i];
       if (kind !== CellKind.Floor && kind !== CellKind.Door) continue;
-      if (blockedProp.has(i) || anyProp.has(i)) continue;
+      if (blockedProp.has(i) || anyProp.has(i) || hazardCells.has(i)) continue;
       const p = { x, y };
       if (cheb(p, plan.entrance) <= KEEP_CLEAR || cheb(p, plan.exit) <= 1) continue;
       if (plan.restSpots.some((r) => cheb(p, r) <= KEEP_CLEAR - 1)) continue;

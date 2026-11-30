@@ -104,6 +104,22 @@ export function rouseAction(): ActionDef {
   };
 }
 
+/** Id of the action that hauls a friend out of the freezing water of broken thin ice (src/core/hazards.ts). */
+export const PULL_OUT_ID = 'pull_out';
+
+/** HOUSE RULE (thin ice): an ally next to a creature that fell through the ice pulls it to the nearest solid cell: an action, no check. */
+export function pullOutAction(): ActionDef {
+  return {
+    id: PULL_OUT_ID,
+    name: 'Pull Out',
+    description: 'Action: haul a friend out of the freezing water of broken ice, onto the nearest solid cell.',
+    icon: 'heal',
+    cost: 'action',
+    targeting: { kind: 'creature', melee: true, range: 1, friendly: true },
+    effects: ['pullOut'],
+  };
+}
+
 export function standardActions(): ActionDef[] {
   return [dashAction(), disengageAction(), dodgeAction()];
 }

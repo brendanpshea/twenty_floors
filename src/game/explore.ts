@@ -48,6 +48,7 @@ import { adjacentRestSite, canLongRest, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
 import { liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
+import { hazardInfoAt, iceUnderfoot } from './hazards';
 import type { ChestState, MonsterState, SessionCtx } from './floorState';
 import {
   blockedAt,
@@ -163,7 +164,7 @@ export class Explore {
     }
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
     // A spotted trap under the pointer: what it does and how to disarm it.
-    const info = pick.cell && !targetId ? trapInfoAt(state, pick.cell) : null;
+    const info = pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell)) : null;
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -473,6 +474,8 @@ export class Explore {
           await springOnWalker(this.ctx, (e) => this.hooks.play(e), behind, rt.creature, heading);
         }
         if (sprung) this.goal = null;
+        // Thin ice the hero did not notice gives way underfoot.
+        if (await iceUnderfoot(this.ctx, (e) => this.hooks.play(e), state.player)) return;
 
         const trigger = this.combatTrigger();
         if (trigger) {

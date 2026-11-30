@@ -2,6 +2,7 @@ import type { FloorPlan, GridPos, NavGrid, ReachableCell } from '../core/types';
 import { CellKind, MAX_STEP_UP } from '../core/types';
 import { lineOfSight } from './sight';
 import { PROP_OBSTACLE } from './obstacles';
+import { FloorHazards } from '../core/hazards';
 
 /** 0 = blocked, 1 = normal, 2 = water. Blocking props make a cell blocked. */
 export function buildCost(plan: FloorPlan): Uint8Array {
@@ -135,6 +136,10 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
   const kinds = plan.kinds;
   const chasmHazard = plan.chasmHazard ?? 'fall';
   const waterHazard = plan.waterHazard ?? 'water';
+
+  // Cells turned into a chasm (1) or open water (2) during play by a collapsing floor or breaking ice (plan.hazards): this grid only.
+  let over: Uint8Array | null = null;
+  let cost0: Uint8Array | null = null;
 
   // Hazardous blocking props by cell (0 none, 1 fire, 2 spikes), built on first use.
   let obstacle: Uint8Array | null = null;
@@ -358,7 +363,7 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
     return out;
   }
 
-  return {
+  const nav: NavGrid = {
     width: w,
     height: h,
     inBounds: inb,
@@ -368,6 +373,9 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
     elevationAt: (p) => (inb(p) ? (elev[p.y * w + p.x] as number) : 0),
     hazardAt: (p) => {
       if (!inb(p)) return 'none';
+      const ov = over?.[p.y * w + p.x];
+      if (ov === 1) return chasmHazard;
+      if (ov === 2) return 'water';
       const k = kinds[p.y * w + p.x];
       if (k === CellKind.Chasm) return chasmHazard;
       if (k === CellKind.Water) return waterHazard;
@@ -388,5 +396,19 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
     },
     findPath,
     reachable,
+    convertCell: (p, to) => {
+      if (!inb(p)) return;
+      if (over === null) over = new Uint8Array(n);
+      if (cost0 === null) cost0 = cost.slice();
+      const i = p.y * w + p.x;
+      over[i] = to === 'chasm' ? 1 : to === 'water' ? 2 : 0;
+      cost[i] = to === 'chasm' ? 0 : to === 'water' ? 2 : (cost0[i] as number);
+    },
   };
+  if (plan.hazards && plan.hazards.length > 0) {
+    const hz = new FloorHazards(plan.hazards, w, plan.depth);
+    nav.hazards = hz;
+    hz.bind(nav);
+  }
+  return nav;
 }
