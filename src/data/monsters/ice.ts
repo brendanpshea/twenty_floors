@@ -213,7 +213,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '2d6+4', type: 'slashing' }],
       },
     ],
-    visual: { model: 'lion_tawny', scale: 1 },
+    visual: { model: 'lion_tawny', scale: 1.4 },
     themes: ['ice'],
     role: 'elite',
     description: 'A stocky, long-fanged cat from a colder age.',

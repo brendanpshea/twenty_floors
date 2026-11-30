@@ -55,7 +55,10 @@ describe('monster models', () => {
     const groups: Record<string, string[]> = {
       giants: ['hill_giant', 'stone_giant', 'frost_giant', 'fire_giant', 'cloud_giant', 'storm_giant', 'ettin', 'troll', 'ogre'],
       golems: ['stone_golem', 'clay_golem', 'earth_elemental', 'ogre_zombie'],
-      devils: ['pit_fiend', 'glabrezu', 'nalfeshnee', 'efreeti', 'erinyes', 'bone_devil', 'ice_devil', 'chain_devil'],
+      devils: ['pit_fiend', 'glabrezu', 'nalfeshnee', 'efreeti', 'erinyes', 'bone_devil', 'ice_devil', 'chain_devil', 'oni', 'incubus', 'vrock'],
+      cats: ['tiger', 'saber_toothed_tiger', 'manticore', 'chimera', 'lamia'],
+      hoofed: ['gorgon', 'mammoth', 'giant_boar', 'hippogriff'],
+      apesAndMen: ['giant_ape', 'assassin', 'stirge', 'salamander'],
       wolves: ['dire_wolf', 'worg', 'winter_wolf', 'hell_hound'],
       bears: ['brown_bear', 'polar_bear', 'owlbear'],
       nagas: ['spirit_naga', 'guardian_naga', 'behir', 'remorhaz', 'purple_worm'],
@@ -76,6 +79,18 @@ describe('monster models', () => {
     for (const k of ['bear_brown', 'bear_polar', 'bear_owl', 'croc_green', 'croc_grey', 'croc_basilisk']) {
       expect(Object.keys(manifest.models[k]!.animations ?? {}), k).toEqual(['walk']);
     }
+  });
+
+  it('the Google cats (one run cycle) have an idle clip holding a standing frame, so they do not rest mid-leap', () => {
+    for (const k of ['lion_tawny', 'tiger_orange', 'beast_manticore', 'beast_chimera', 'beast_lamia']) {
+      expect(manifest.models[k]!.animations?.idle, k).toBe('idle');
+      expect(manifest.models[k]!.animations?.walk, k).toBeDefined();
+    }
+  });
+
+  it('no voxel-style models (Quaternius demonB, giant, the dark ape built on yetiB): they clash with every other body', () => {
+    for (const k of ['fiend_glabrezu2', 'fiend_efreeti2', 'ape_dark', 'giant_pp', 'demonB', 'yetiB']) expect(manifest.models[k], k).toBeUndefined();
+    for (const m of MONSTERS) expect(/glabrezu2|efreeti2|ape_dark|giant_pp|demonB|yetiB/.test(m.visual.model), `${m.id} uses ${m.visual.model}`).toBe(false);
   });
 
   it('no two monsters are drawn identically (same model, tint, scale and width)', () => {

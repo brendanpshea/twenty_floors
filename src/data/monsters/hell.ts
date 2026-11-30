@@ -517,7 +517,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '3d6+5', type: 'bludgeoning' }],
       },
     ],
-    visual: { model: 'fiend_glabrezu2', scale: 1.5 },
+    visual: { model: 'fiend_glabrezu', scale: 1.15 },
     themes: ['hell'],
     role: 'elite',
     description: 'A four-armed demon with crushing pincers.',

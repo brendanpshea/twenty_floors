@@ -21,7 +21,7 @@
       "animations": {
         "idle": "Idle",
         "walk": "Walking_A",
-        "attack": "1H_Melee_Attack_Chop",
+        "attack": "2H_Melee_Attack_Chop",
         "hit": "Hit_A",
         "death": "Death_A",
         "cast": "Spellcast_Shoot",
@@ -40,7 +40,7 @@
         "hit": "Hit_A",
         "death": "Death_A",
         "cast": "Spellcast_Shoot",
-        "shoot": "Throw",
+        "shoot": "Ranged_Bow_Release",
         "block": "Block",
         "dodge": "Dodge_Backward"
       }
@@ -317,29 +317,6 @@
         "hit": "HitReact",
         "death": "Death",
         "dodge": "Duck"
-      }
-    },
-    "dino": {
-      "url": "assets/models/dino.glb",
-      "scale": 0.4896,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Punch",
-        "hit": "HitReact",
-        "death": "Death",
-        "dodge": "Duck"
-      }
-    },
-    "yeti": {
-      "url": "assets/models/yeti.glb",
-      "scale": 0.9002,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Bite_Front",
-        "hit": "HitRecieve",
-        "death": "Death"
       }
     },
     "cat": {
@@ -813,17 +790,6 @@
         "death": "Death"
       }
     },
-    "birb_crimson": {
-      "url": "assets/models/birb_crimson.glb",
-      "scale": 0.566,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Bite_Front",
-        "hit": "HitRecieve",
-        "death": "Death"
-      }
-    },
     "fiend_pit": {
       "url": "assets/models/fiend_pit.glb",
       "scale": 1.931,
@@ -837,6 +803,17 @@
     },
     "fiend_glabrezu": {
       "url": "assets/models/fiend_glabrezu.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "fiend_oni": {
+      "url": "assets/models/fiend_oni.glb",
       "scale": 1.931,
       "animations": {
         "idle": "Idle",
@@ -920,6 +897,21 @@
         "idle": "Idle",
         "walk": "Walking_A",
         "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "fiend_incubus": {
+      "url": "assets/models/fiend_incubus.glb",
+      "scale": 0.8219,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "Dualwield_Melee_Attack_Slice",
         "hit": "Hit_A",
         "death": "Death_A",
         "cast": "Spellcast_Shoot",
@@ -1104,39 +1096,6 @@
         "death": "Death"
       }
     },
-    "fiend_glabrezu2": {
-      "url": "assets/models/fiend_glabrezu2.glb",
-      "scale": 0.7426,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Attack",
-        "hit": "HitRecieve",
-        "death": "Death"
-      }
-    },
-    "fiend_efreeti2": {
-      "url": "assets/models/fiend_efreeti2.glb",
-      "scale": 0.7426,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Attack",
-        "hit": "HitRecieve",
-        "death": "Death"
-      }
-    },
-    "fiend_oni": {
-      "url": "assets/models/fiend_oni.glb",
-      "scale": 0.7426,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Attack",
-        "hit": "HitRecieve",
-        "death": "Death"
-      }
-    },
     "fiend_vrock": {
       "url": "assets/models/fiend_vrock.glb",
       "scale": 0.7454,
@@ -1145,17 +1104,6 @@
         "walk": "Fast_Flying",
         "attack": "Punch",
         "hit": "HitReact",
-        "death": "Death"
-      }
-    },
-    "ape_dark": {
-      "url": "assets/models/ape_dark.glb",
-      "scale": 0.7069,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Attack",
-        "hit": "HitRecieve",
         "death": "Death"
       }
     },
@@ -1363,6 +1311,7 @@
       "url": "assets/models/lion_tawny.glb",
       "scale": 0.0131,
       "animations": {
+        "idle": "idle",
         "walk": "mountainlionRun_A"
       }
     },
@@ -1370,6 +1319,7 @@
       "url": "assets/models/tiger_orange.glb",
       "scale": 0.0131,
       "animations": {
+        "idle": "idle",
         "walk": "mountainlionRun_A"
       }
     },
@@ -1395,12 +1345,81 @@
     },
     "beast_gorgon": {
       "url": "assets/models/beast_gorgon.glb",
-      "scale": 0.1578,
+      "scale": 0.3465,
       "animations": {
-        "idle": "Triceratops_Idle",
-        "walk": "Triceratops_Walk",
-        "attack": "Triceratops_Attack",
-        "death": "Triceratops_Death"
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "beast_manticore": {
+      "url": "assets/models/beast_manticore.glb",
+      "scale": 0.0131,
+      "animations": {
+        "idle": "idle",
+        "walk": "mountainlionRun_A"
+      }
+    },
+    "beast_chimera": {
+      "url": "assets/models/beast_chimera.glb",
+      "scale": 0.0131,
+      "animations": {
+        "idle": "idle",
+        "walk": "mountainlionRun_A"
+      }
+    },
+    "beast_lamia": {
+      "url": "assets/models/beast_lamia.glb",
+      "scale": 0.0131,
+      "animations": {
+        "idle": "idle",
+        "walk": "mountainlionRun_A"
+      }
+    },
+    "ape_giant": {
+      "url": "assets/models/ape_giant.glb",
+      "scale": 0.5729,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death",
+        "dodge": "Duck"
+      }
+    },
+    "assassin_ninja": {
+      "url": "assets/models/assassin_ninja.glb",
+      "scale": 0.6182,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Weapon",
+        "hit": "HitReact",
+        "death": "Death",
+        "dodge": "Duck"
+      }
+    },
+    "wasp_stirge": {
+      "url": "assets/models/wasp_stirge.glb",
+      "scale": 0.2551,
+      "animations": {
+        "idle": "Wasp_Flying",
+        "walk": "Wasp_Flying",
+        "attack": "Wasp_Attack",
+        "death": "Wasp_Death"
+      }
+    },
+    "raptor_salamander": {
+      "url": "assets/models/raptor_salamander.glb",
+      "scale": 0.1975,
+      "animations": {
+        "idle": "Velociraptor_Idle",
+        "walk": "Velociraptor_Walk",
+        "attack": "Velociraptor_Attack",
+        "death": "Velociraptor_Death"
       }
     }
   }
