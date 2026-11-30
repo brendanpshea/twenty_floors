@@ -62,6 +62,8 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'holyAura': return 'You and allies nearby have advantage on saves against spells and magic';
     case 'defender': return `Shifts its +${p.amount} to Armor Class when you are below half hit points`;
     case 'bladeLuck': return 'Once a long rest, reroll a failed save or a missed attack against a boss or elite';
+    case 'evasion': return `A failed Dexterity save succeeds instead (your reaction, ${p.charges} charges, 1d3 back after a long rest)`;
+    case 'fightRegen': return `Regain ${p.dice} hit points after every fight you win`;
     case 'thrownDamage': return `+${p.dice} ${p.damageType} when thrown${p.versusExtra ? ` (another ${p.versusExtra} against ${(p.versus ?? []).join(', ')})` : ''}`;
     case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
     case 'runedSpell': return null;

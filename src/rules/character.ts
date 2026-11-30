@@ -810,6 +810,7 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
   for (const { passive: p } of activePassives(pc)) {
     if (p.type === 'holyAura') resources[PASSIVE_FLAGS.holyAura] = flagPool('holyAura');
     else if (p.type === 'bladeLuck') resources[PASSIVE_FLAGS.bladeLuck] = charged(PASSIVE_FLAGS.bladeLuck, 'Luck Blade reroll', 1);
+    else if (p.type === 'evasion') resources[PASSIVE_FLAGS.evasion] = charged(PASSIVE_FLAGS.evasion, 'Evasion charges', p.charges);
     else if (p.type === 'venom') resources[PASSIVE_FLAGS.venom] = charged(PASSIVE_FLAGS.venom, 'Venom coat', 1);
     else if (p.type === 'lifeStealing') resources[PASSIVE_FLAGS.nineLives] = charged(PASSIVE_FLAGS.nineLives, 'Nine Lives charges', p.charges);
     else if (p.type === 'defender') resources[PASSIVE_FLAGS.defender] = { name: 'Defender', current: p.amount, max: 0, refresh: 'longRest' };
@@ -1507,9 +1508,26 @@ export function longRest(pc: PlayerCharacter, rng?: Rng): PlayerCharacter {
   for (const [key, pool] of Object.entries(next.resources)) {
     // HOUSE RULE: a runed weapon's charges come back with each floor; a long rest gives 1d4 of them (3 without a roll), never past the maximum.
     if (isRunePool(key)) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, RUNE_REST_DIE) : 3));
+    // Ring of Evasion: 1d3 charges back at dawn (2 without a roll), as in the SRD.
+    else if (key === PASSIVE_FLAGS.evasion) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, 3) : 2));
     else if (key !== 'lastStand') pool.current = pool.max;
   }
   return withRally(next);
+}
+
+/**
+ * Ring of Regeneration. HOUSE RULE translation: the SRD's 1d6 hit points every 10 minutes becomes 1d6 after each fight won (DESIGN.md:
+ * ten minutes is one fight). Only while the hero has at least 1 hit point; a rest is still the way to heal a lot.
+ */
+export function applyFightRegen(pc: PlayerCharacter, rng: Rng): { pc: PlayerCharacter; healed: number } {
+  if (pc.hp <= 0 || pc.hp >= pc.maxHp) return { pc, healed: 0 };
+  let total = 0;
+  for (const p of creaturePassives(pc)) if (p.type === 'fightRegen') total += rollDice(rng, p.dice).total;
+  if (total <= 0) return { pc, healed: 0 };
+  const next = clone(pc);
+  const healed = Math.min(total, next.maxHp - next.hp);
+  next.hp += healed;
+  return { pc: next, healed };
 }
 
 /** Rally: the temporary hit points a rest (and the start of a run) gives the hero and the companion: level + the better of Wisdom or Charisma modifier (at least 1). 0 without the feat. */

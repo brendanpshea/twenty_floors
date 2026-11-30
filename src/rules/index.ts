@@ -15,6 +15,7 @@ export {
   longRestGain,
   longRest,
   applyRally,
+  applyFightRegen,
   rallyTempHp,
   companionFeats,
   enterFloor,

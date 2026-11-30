@@ -20,6 +20,7 @@ import {
   isDispersed,
   syncCompanion,
   syncFromCreature,
+  applyFightRegen,
   perksOf,
 } from '../rules';
 import type { PartyDriver } from '../rules';
@@ -414,6 +415,13 @@ export class CombatController {
       return;
     }
     state.mode = 'explore';
+    // Ring of Regeneration: ten minutes pass in a fight, so hit points come back after each one won.
+    const regen = applyFightRegen(state.pc, state.floorRng.fork(`fightRegen:${this.attempt}:${this.fightNo}`));
+    if (regen.healed > 0) {
+      state.pc = regen.pc;
+      this.ctx.rebuildPlayer();
+      this.ctx.say(`${state.pc.build.name} regenerates ${regen.healed} hit point${regen.healed === 1 ? '' : 's'}.`);
+    }
     if (comp) this.syncCompanionAfterFight();
     this.dropBossChest();
     const sealedBefore = !state.stairsOpen;
