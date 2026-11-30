@@ -175,7 +175,7 @@ export function buildVictory(info: { floorsCleared: number }, done: () => void):
 }
 
 export function buildMenu(
-  state: { quality: QualityLevel; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed },
+  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed },
   done: (r: MenuResult) => void,
 ): HTMLElement {
   const root = h('div', 'tf-screen tf-screen--menu');
@@ -198,9 +198,10 @@ export function buildMenu(
     const seg = h('div', 'tf-seg tf-seg--wide');
     seg.setAttribute('role', 'radiogroup');
     seg.setAttribute('aria-label', 'Graphics quality');
-    for (const level of ['low', 'medium', 'high'] as const) {
-      const on = level === state.quality;
-      const b = h('button', `tf-seg-btn${on ? ' is-active' : ''}`, level.charAt(0).toUpperCase() + level.slice(1));
+    const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+    for (const level of ['auto', 'low', 'medium', 'high'] as const) {
+      const on = level === 'auto' ? state.auto === true : state.auto !== true && level === state.quality;
+      const b = h('button', `tf-seg-btn${on ? ' is-active' : ''}`, level === 'auto' ? `Auto (${cap(state.quality)})` : cap(level));
       b.type = 'button';
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-checked', String(on));

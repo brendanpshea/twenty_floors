@@ -248,13 +248,22 @@ A floor is fully determined by `(runSeed, depth)`.
 
 Target: 30+ fps on an entry-level laptop or tablet with integrated graphics.
 
-- WebGL2 via `WebGLRenderer`. Device pixel ratio capped (1.5, or 1 on low quality).
+- WebGL2 via `WebGLRenderer`. Device pixel ratio capped (2 on high, 1.5 on medium, 1 on low).
 - Under 100 draw calls per frame: floor geometry merged or instanced per theme material.
 - Vertex colors and one small shared palette texture instead of per-model textures.
 - At most a handful of real lights; torches are emissive meshes plus baked vertex light.
 - One shadow-casting light at most, off on low quality.
 - Fog hides the far edge and lets us cull.
 - Initial download under 10 MB; models are loaded per theme.
+
+### Automatic quality tier
+
+Goal: runs well on a standard 2 GB tablet, better on a 16 GB desktop. Logic in `src/game/quality.ts` (pure, tested in `quality.test.ts`); browser hints in `src/render/deviceHints.ts`.
+
+- **Who decides.** A manual choice (pause menu, saved under `twenty-floors.quality`) always wins. `?quality=` wins for that session and saves nothing. Otherwise the tier is automatic ("Auto" in the menu, the default), starting from the last automatic result (`twenty-floors.quality-auto`) or, on a first start, `pickQuality(hints)`.
+- **`pickQuality`.** Software renderer (SwiftShader, llvmpipe, ...) gives low. Otherwise the weaker of: `deviceMemory` (at most 2 GB low, at most 4 medium, 8 high) and `hardwareConcurrency` (at most 2 low, at most 4 medium, 8+ high). Unknown signals are skipped; no signal at all gives medium, marked tentative. Touch pointer with a screen short side up to 1100 px (phone or tablet) caps the result at medium.
+- **Frame probe.** Once the first floor is on screen, about 2.5 s of frame time is measured after skipping 45 frames; the window restarts while a fight animation, menu or puzzle is running, or after a stall over 2 s. Average under 24 fps: one tier down. Tentative medium with average over 55 fps and the slowest 5% of frames under 25 ms: up to high. One probe per session; no step up after a step down. A step is saved as the automatic result. Choosing Auto in the menu re-arms it.
+- **Live vs next floor.** `setQuality` applies at once to pixel ratio (1 / 1.5 / 2 cap), shadows (high only), light pool, particle caps and chest detail. The floor's extra geometry (`rich`) applies from the next floor. Antialiasing is fixed when the renderer is created, so a step down in a session keeps MSAA until the next start.
 
 ## Conventions
 

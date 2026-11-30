@@ -946,3 +946,7 @@ New models (all keep their base's animations; wings, horns, weapons and hats are
 Still open: mammoth, hydra and roper stay on tinted ogres; marilith, vrock, quadrupeds, reptiles, serpents, centaurs and aquatics (items 2, 4-6).
 `monsterModels.test.ts` has a new test that the giant, golem, devil and dragon-colour groups never share a model.
 
+## Automatic graphics quality
+
+The quality tier now picks itself when the player has not chosen one. `src/game/quality.ts`: `pickQuality(hints)` (device memory, cores, touch + small screen caps at medium, software renderer gives low), `QualityProbe` (frame-time window, fake-clock friendly) and `QualityController` (manual / url / auto, saves the automatic result under `twenty-floors.quality-auto`). `src/render/deviceHints.ts` reads the browser hints; `Renderer3D.onFrame` (optional) feeds frame times; `Game` arms the probe after the first floor enters (`FloorSession.probeBusy` pauses it during fights, menus and puzzles). The pause menu has Auto / Low / Medium / High ("Auto (Medium)" shows the tier in use); picking a level turns auto off and saves it as before. Live on a step: pixel ratio, shadows, lights, particles; from the next floor: rich floor geometry; MSAA only at start-up. Rules and numbers are in docs/DESIGN.md "Automatic quality tier". Tests: `src/game/quality.test.ts`. Not verified on real devices; thresholds (24 / 55 fps, 45 skipped frames) are first guesses.
+

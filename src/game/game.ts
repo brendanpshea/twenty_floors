@@ -13,7 +13,8 @@ import { runHub } from './hubFlow';
 import { quickCharacter } from './quickBuild';
 import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
-import { deleteSave, describeSlots, loadQuality, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
+import { ensureQuality } from './quality';
+import { deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 
 /** The dev companion: the ?companion= one (or by seed, from level 4), in the ?stance= stance. */
 function devCompanion(o: GameDeps['options'], level: number, bondLevel: number, seed: number): CompanionState | undefined {
@@ -67,8 +68,8 @@ export class Game {
     renderer.onPick((p) => this.session?.handlePick(p));
     renderer.onHover((p) => this.session?.handleHover(p));
     ui.onIntent((i) => this.session?.handleIntent(i));
-    const quality = options.quality ?? loadQuality(storage);
-    if (quality) renderer.setQuality(quality);
+    const quality = ensureQuality(deps);
+    quality.isBusy = () => this.session?.probeBusy ?? true;
   }
 
   /** Keyboard input (the shell forwards keys here). */
@@ -194,6 +195,7 @@ export class Game {
         ui.banner('The floor failed to load', 'Please reload the page');
         return 'quit';
       }
+      this.deps.quality?.startProbe();
       writeSave(storage, { ...run, pc: session.entryCharacter, shortRestsLeft: SHORT_RESTS_PER_FLOOR });
       if (options.autoplay) {
         this.botDone = runBot(session, { pause: (ms) => this.deps.delay(ms) }).catch((err) => {

@@ -23,7 +23,8 @@ import { HintDirector } from './hints';
 import { heroLook, heroVisual } from './heroLook';
 import { LowHpWatch } from './lowHp';
 import { Prefs } from './prefs';
-import { loadQuality, saveQuality, writeSave } from './save';
+import { ensureQuality } from './quality';
+import { writeSave } from './save';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 
 /** The player's model, whatever the species. */
@@ -434,6 +435,11 @@ export class FloorSession {
     return !this.inputBlocked;
   }
 
+  /** A fight animation, a menu or a puzzle is running: not a good moment to time frames. */
+  get probeBusy(): boolean {
+    return this.inputBlocked || this.combat.busy;
+  }
+
   private get inputBlocked(): boolean {
     // A lock puzzle holds the game still: no input reaches the floor while it is open.
     return this.disposed || this.menuOpen || !this.entered || this.state.finished || this.explore?.puzzleOpen === true;
@@ -595,17 +601,18 @@ export class FloorSession {
     this.menuOpen = true;
     try {
       for (;;) {
-        const quality = loadQuality(this.deps.storage) ?? this.deps.options.quality ?? 'medium';
+        const quality = ensureQuality(this.deps);
         const result = await this.deps.ui.showMenu({
-          quality,
+          quality: quality.level,
+          auto: quality.mode === 'auto',
           depth: this.state.depth,
           muted: this.deps.audio.isMuted(),
           help: this.state.help,
           speed: this.state.speed,
         });
         if (result.type === 'quality') {
-          this.deps.renderer.setQuality(result.level);
-          saveQuality(this.deps.storage, result.level);
+          if (result.level === 'auto') quality.setAuto();
+          else quality.setManual(result.level);
         } else if (result.type === 'sound') {
           this.deps.audio.setMuted(result.muted);
         } else if (result.type === 'help') {

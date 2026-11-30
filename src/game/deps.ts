@@ -1,4 +1,5 @@
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
+import type { QualityController } from './quality';
 import type { GameAudio } from '../audio';
 import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
 
@@ -70,6 +71,8 @@ export interface GameDeps {
   /** Milliseconds on a clock (hints keep a gap between them). Default Date.now; tests pass a fake. */
   now?(): number;
   options: GameOptions;
+  /** Quality tier logic (manual / auto / probe). Made on demand when absent. */
+  quality?: QualityController;
 }
 
 /** A run in progress: what the save game holds, plus the current character. */

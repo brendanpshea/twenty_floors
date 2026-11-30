@@ -101,6 +101,7 @@ class RendererImpl implements RendererWithDebug {
   private hoverCb: ((p: PickResult) => void) | null = null;
   private running = false;
   private raf = 0;
+  private frameCb: ((dtMs: number) => void) | null = null;
   private lastT = 0;
   private time = 0;
   private fpsAcc = 0;
@@ -455,10 +456,18 @@ class RendererImpl implements RendererWithDebug {
     this.floatSpeed = k;
   }
 
+  /**
+   * Switch tier live. Applies at once: pixel ratio, shadows, light pool, particle caps, chest detail.
+   * Applies from the next floor only: the floor's extra geometry (`rich`). Not changeable after start: antialiasing.
+   */
   setQuality(level: QualityLevel): void {
     if (level === this.quality) return;
     this.quality = level;
     this.applyQuality();
+  }
+
+  onFrame(cb: (dtMs: number) => void): void {
+    this.frameCb = cb;
   }
 
   start(): void {
@@ -577,6 +586,7 @@ class RendererImpl implements RendererWithDebug {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this.frame);
     if (this.contextLost) return;
+    this.frameCb?.(now - this.lastT);
     const dt = Math.min(0.1, Math.max(0, (now - this.lastT) / 1000));
     this.lastT = now;
     this.time += dt;

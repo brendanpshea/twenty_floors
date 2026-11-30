@@ -1716,6 +1716,8 @@ export interface Renderer3D {
   /** Pointer hover (mouse only); fires when the hovered cell or entity changes. */
   onHover(cb: (pick: PickResult) => void): void;
   setQuality(level: QualityLevel): void;
+  /** Called with every frame's time in ms (drives the automatic quality probe). Optional: headless fakes have no frames. */
+  onFrame?(cb: (dtMs: number) => void): void;
   /** Play a one-shot effect; resolves when its main beat lands. Never rejects; unknown anchors resolve at once. */
   playEffect(effect: VisualEffect): Promise<void>;
   /** Scale the duration of entity animations, movement and effects ('fast' about 0.5x, 'skip' about 0.2x). */
@@ -2101,7 +2103,10 @@ export interface GameUi {
    * the run (after an in-menu confirmation).
    */
   showMenu(state: {
+    /** The tier in use now. */
     quality: QualityLevel;
+    /** Graphics is on Auto (the tier above is then the automatic one). */
+    auto?: boolean;
     depth: number;
     muted?: boolean;
     help?: HelpMode;
@@ -2199,7 +2204,8 @@ export interface PuzzleRequest {
 
 export type MenuResult =
   | { type: 'resume' }
-  | { type: 'quality'; level: QualityLevel }
+  /** A graphics choice; 'auto' turns the automatic tier back on. */
+  | { type: 'quality'; level: QualityLevel | 'auto' }
   /** The player toggled sound; `muted` is the new state. */
   | { type: 'sound'; muted: boolean }
   | { type: 'help'; mode: HelpMode }

@@ -555,7 +555,7 @@ const SCREENS: Record<string, Runner> = {
     void ui.showHub(structuredClone(m), hubHandler(state)).then(() => say('hub -> descended'));
   },
   menu: () => {
-    void ui.showMenu({ quality: 'medium', depth: 3, muted: false, help: 'guided', speed: 'normal' }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
+    void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal' }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
   },
   death: () => {
     ui.hideHud();

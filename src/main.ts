@@ -5,6 +5,8 @@ import { createRenderer } from './render';
 import { THEMES } from './core/themes';
 import type { ThemeId } from './core/types';
 import { createUi } from './ui';
+import { QualityController } from './game/quality';
+import { readDeviceHints } from './render/deviceHints';
 
 function parseOptions(search: string): GameOptions {
   const q = new URLSearchParams(search);
@@ -99,9 +101,11 @@ function start(): void {
   const root = document.getElementById('ui-root');
   if (!(canvas instanceof HTMLCanvasElement) || !root) throw new Error('Missing #game-canvas or #ui-root');
   const options = parseOptions(window.location.search);
-  const renderer = createRenderer(canvas, options.quality ? { quality: options.quality } : {});
-  const ui = createUi(root);
   const storage = browserStorage();
+  const quality = new QualityController({ storage, hints: readDeviceHints(), ...(options.quality ? { url: options.quality } : {}) });
+  const renderer = createRenderer(canvas, { quality: quality.level });
+  quality.attach(renderer);
+  const ui = createUi(root);
   const audio = createAudio({ storage });
   const unlock = (): void => audio.unlock();
   window.addEventListener('pointerdown', unlock);
@@ -114,6 +118,7 @@ function start(): void {
     delay: (ms) => new Promise((resolve) => window.setTimeout(resolve, ms)),
     newSeed,
     options,
+    quality,
   });
   window.addEventListener('keydown', (e) => {
     // Tab cycles targets in the game; keep the browser from moving focus.
