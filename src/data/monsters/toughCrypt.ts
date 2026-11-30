@@ -738,6 +738,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
     visual: { model: 'hero_mage', tint: 0x9a6aff, scale: 1.2 },
     themes: ['library'],
     role: 'boss',
+    tactic: 'caster',
     description: 'A legendary wizard who rules the drowned archive.',
   },
 ];

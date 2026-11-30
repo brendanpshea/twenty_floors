@@ -493,6 +493,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'squid_aboleth', scale: 2.2 },
     themes: ['sewers', 'marsh'],
     role: 'boss',
+    tactic: 'controller',
     description: 'An ancient many-eyed horror that bends minds.',
   },
   // Simplified: Multiattack is two Slams. Hail of Bark (180 ft., a single range) has longRange = range + 1. Drops Animate Trees

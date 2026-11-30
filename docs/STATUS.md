@@ -78,6 +78,28 @@ and re-measure per colour with more seeds (a few percent differences between col
 
 **Floors 15 to 19 with bosses as elites (16 runs per build and floor, seeds 5000 and 6000, vs the same floors with the rule off):** floors 15 / 16 / 17 / 18 / 19: 68 / 70 / 51 / 65 / 84% with the rule, 63 / 68 / 45 / 64 / 85% without (128 runs each); all five floors 67.5% against 65.2% (+2 points). The first pass let hell borrow too: floor 19 fell from 85% to 65%, so hell borrows none.
 
+## Monster cones everywhere, hunting a hidden hero, floors 10-19 retuned (30 November 2026)
+
+- **Cones and lines from the monster itself** (range 0, not a sphere) used to aim at the monster's own cell and hit nobody, except
+  for lair creatures. Now every monster aims them at the enemy that catches the most (allies count against), in `bestChoices`
+  (ai.ts) and for legendary actions (combat.ts `legendaryAct`); the `_lair` special case is gone. A recharging area that is ready is
+  spent before the role logic (a brute no longer prefers its bite to a ready breath unless it is worth under half). A save-ends
+  condition with `thenOnFail` (the gorgon's restrained, then petrified) is valued as a turn-ending threat. Newly firing: every
+  young/adult/ancient dragon, dragonblessed kobolds, wyrmcallers, dragonsworn knight, hell hound, winter wolf, gorgon, half-dragon,
+  iron golem, grave champion, warlord, death knight, dread captain, behir/blue-bronze-silver breath lines.
+- **Hunting a hidden hero** (`searchMove`, `closestApproach` in ai.ts; `huntNoise`, `HUNT_NOISE_ROUNDS = 4` in combat.ts): a
+  monster that lost track walks to the last known cell, then fans out to the nearest cell no enemy sees (the only places a hidden
+  hero can be), claims one per round so searchers spread, ranged ones stop at the first line of sight; with no walkable way (a hero
+  on a ledge) any monster closes in by straight-line distance. After 4 rounds of hiding the noise of the fight gives the hero's cell
+  to every searcher. No active Search action was added (finding is by sight, as before). Harness timeouts over floors 4-19
+  (4 builds, 12 runs): 13 before, 4 after (the rest: gibbering mouther floors, a Ranger hide loop against regenerating trolls).
+- **Bosses' specials**: archmage, lich (`caster`) and aboleth (`controller`) get a tactic so they cast their limited spells and
+  Dominate Mind. Not expressible and still missing: marilith Parry, balor Death Throes/Teleport, hydra heads.
+- **Retune** (`depthScale`, 96 runs a floor, 4 builds, before -> after): 10 78 -> 77 (1.12 -> 0.95), 12 78 -> 80 (0.68 -> 0.40),
+  13 76 -> 73 (0.64 -> 0.40), 14 51 -> 59 (0.68 -> 0.39), 15 66 -> 62 (0.76 -> 0.53), 16 73 -> 78 (0.68 -> 0.62), 17 76 -> 83 (0.70 ->
+  0.60, not re-measured), 19 80 -> 82 (1.2 -> 1.08); floors 4-9, 11, 18 unchanged scale and within noise; floor 20 (16 runs a build)
+  45% -> 41%. One-run noise is about +-6 points even at 96 runs.
+
 ## Music (30 November 2026)
 
 An all-MIDI soundtrack is in (design in `docs/DESIGN.md`, "Music"; assets by `tools/audio/build-music.mjs`; audition at `/dev/music-preview.html`). Download 2.4 MB of samples and MIDI, all lazy; nothing is added to the initial bundle (the engine and the MIDI parser are two small lazy chunks of 16 and 32 kB). Decoded memory: low 5.4 MB, medium and high 17.8 MB.
