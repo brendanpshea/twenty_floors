@@ -187,6 +187,8 @@ export type MonsterTactic =
   | 'caster'
   /** Stays behind its guards and directs; dangerous when cornered. */
   | 'leader'
+  /** A support caster: hangs back behind its allies, locks down or weakens the hero and buffs its side, attacks last. */
+  | 'controller'
   /** Waits unseen and ambushes. */
   | 'lurker'
   /** Holds a chokepoint and does not chase far. */
@@ -292,7 +294,9 @@ export type Condition =
   /** Took the Dodge action: attacks against it have disadvantage until its next turn. */
   | 'dodging'
   /** Took the Disengage action: its movement provokes no opportunity attacks this turn. */
-  | 'disengaged';
+  | 'disengaged'
+  /** Faerie Fire: outlined in light; attack rolls against it have advantage, and it gains nothing from being invisible. */
+  | 'outlined';
 
 export type Size = 'tiny' | 'small' | 'medium' | 'large' | 'huge';
 export type Faction = 'player' | 'ally' | 'enemy';

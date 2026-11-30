@@ -23,7 +23,7 @@ import type {
   TurnState,
 } from '../core/types';
 import { getBuff } from '../data/buffs';
-import { instantiateMonster } from './monster';
+import { instantiateMonster, isHumanoid } from './monster';
 import { MONSTERS } from '../data/monsters';
 import { getItem } from './items';
 import {
@@ -1391,6 +1391,20 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     log(`${c.name}'s concentration on ${l.name} ends${why ? ` (${why})` : ''}.`);
   }
 
+  /**
+   * A monster's lasting spell (Faerie Fire, Web, Entangle, Hold Person: an action tagged `concentration:N` that applies a condition): its
+   * caster concentrates on it (a new one replaces the old), and the conditions it put on others end with the concentration (damage, a
+   * failed Constitution save, incapacity, death or the duration). Sleep, Spirit Guardians and the conjurations keep their own handling.
+   */
+  function holdSpell(att: Creature, a: ActionDef): void {
+    const fx = a.effects ?? [];
+    if (fxVal(a, 'concentration') === undefined || !a.applies || fx.includes('sleep') || fx.includes('spiritGuardians') || fx.includes('bane') || fx.includes('bless')) return;
+    const cond = a.applies.condition;
+    beginConcentration(att, a, a.name, () => {
+      for (const o of all) for (const x of [...o.conditions]) if (x.condition === cond && x.sourceId === att.id) removeCondition(o, x);
+    });
+  }
+
   // ------------------------------------------------------------ automatic riders
 
   const riderOf = (c: Creature, kind: 'smiteDice' | 'mark'): RiderState | undefined => c.riders?.find((r) => r.def.effect.kind === kind);
@@ -1864,6 +1878,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const group = [tgt];
       const pet = att.id === 'player' ? byId.get('companion') : undefined;
       if (pet && pet !== tgt && isAlive(pet) && chebyshev(att.pos, pet.pos) <= 6) group.push(pet);
+      // A monster blesses up to three of its side: the target and the two nearest friends within 30 ft.
+      if (att.faction === 'enemy') {
+        const near = all
+          .filter((o) => o !== tgt && isAlive(o) && o.faction === 'enemy' && chebyshev(att.pos, o.pos) <= 6)
+          .sort((x, y) => chebyshev(att.pos, x.pos) - chebyshev(att.pos, y.pos))
+          .slice(0, 2);
+        group.push(...near);
+      }
       beginConcentration(att, a, a.name, () => {
         for (const o of group) {
           const m = rollMods.get(o.id);
@@ -2508,6 +2530,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function resolveOnInner(att: Creature, a: ActionDef, tgt: Creature, reaction = false, name: string = a.name): void {
     const fx = a.effects ?? [];
+    // Hold Person and its kin: only a humanoid can be held (the hero is one; a monster or companion by its stat block).
+    if (fx.includes('humanoidOnly') && !isHumanoid(tgt)) {
+      log(`${tgt.name} is not a humanoid: ${a.name} has no effect.`);
+      return;
+    }
+    if (!a.attack) holdSpell(att, a);
     if (fx.includes('shove')) return resolveShove(att, a, tgt);
     if (fx.includes('scorchingRays')) return castScorchingRays(att, a, tgt);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
@@ -2806,6 +2834,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       (o) => isAlive(o) && !(centeredOnSelf && o === att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
+    holdSpell(att, a);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('conjureAnimals')) return castConjureAnimals(att, a, origin);
@@ -2830,6 +2859,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (amount > 0 || !ok) dealDamage(t, amount, part.type, att.id, false);
       }
       if (!ok && isAlive(t) && a.applies) applyConditions(t, a, att);
+      // Faerie Fire shows a hidden hero: the light outlines it, so every enemy finds it again.
+      if (!ok && t.id === 'player' && a.applies?.condition === 'outlined') revealHero(t);
       if (!ok && push && isAlive(t)) pushTarget(att, t);
     }
   }
@@ -3232,12 +3263,20 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     const spent = spentRecharge.get(c.id);
     if (spent) {
+      // Actions that share one recharge (`rechargeGroup:<name>`: the Drider's Magic of the Spider Queen) roll one die for the group.
+      const rolled = new Set<string>();
       for (const aid of [...spent]) {
         const a = c.actions.find((x) => x.id === aid);
         if (!a || a.recharge === undefined) continue;
+        const group = a.effects?.find((e) => e.startsWith('rechargeGroup:'));
+        if (group) {
+          if (rolled.has(group)) continue;
+          rolled.add(group);
+        }
         const roll = rng.die(6);
         if (roll >= a.recharge) {
           spent.delete(aid);
+          if (group) for (const o of c.actions) if (o.effects?.includes(group)) spent.delete(o.id);
           log(`${c.name}'s ${a.name} recharges (rolled ${roll}).`);
         }
       }
@@ -3782,6 +3821,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       let set = spentRecharge.get(c.id);
       if (!set) spentRecharge.set(c.id, (set = new Set()));
       set.add(a.id);
+      const group = a.effects?.find((e) => e.startsWith('rechargeGroup:'));
+      if (group) for (const o of c.actions) if (o.effects?.includes(group)) set.add(o.id);
     }
     const fx = a.effects ?? [];
     if (fx.includes('lightAttack')) lightMain.add(c.id);

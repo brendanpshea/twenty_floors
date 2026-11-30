@@ -56,7 +56,9 @@ export function attackModeFromConditions(
     if (hasCondition(attacker, c)) dis = true;
   }
   if (hasCondition(target, 'blinded')) adv = true;
-  if (hasCondition(target, 'invisible')) dis = true;
+  // Faerie Fire: the outlined creature gains nothing from being unseen.
+  if (hasCondition(target, 'outlined')) adv = true;
+  if (hasCondition(target, 'invisible') && !hasCondition(target, 'outlined')) dis = true;
   for (const c of ['paralyzed', 'petrified', 'stunned', 'unconscious', 'restrained'] as const) {
     if (hasCondition(target, c)) adv = true;
   }

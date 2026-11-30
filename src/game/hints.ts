@@ -146,9 +146,11 @@ export const HINTS: HintDef[] = [
         ? 'Archers shoot from range. Close in or break line of sight.'
         : c.model.target?.tactic === 'caster'
           ? 'Casters are fragile but dangerous. Reach them first.'
-          : 'Leaders strengthen nearby monsters. Kill them early.',
+          : c.model.target?.tactic === 'controller'
+            ? 'Controllers hide behind their allies and hold, blind or bless from afar. Reach them: a hit can break their spell.'
+            : 'Leaders strengthen nearby monsters. Kill them early.',
     anchor: 'target',
-    when: (c) => c.model.target !== undefined && ['archer', 'caster', 'leader'].includes(c.model.target.tactic ?? ''),
+    when: (c) => c.model.target !== undefined && ['archer', 'caster', 'controller', 'leader'].includes(c.model.target.tactic ?? ''),
     done: (c) => c.model.target === undefined,
   },
   {

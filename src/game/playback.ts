@@ -7,7 +7,7 @@ import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
 import { cellDistance } from './fog';
 import { showTrap } from './traps';
-import { CONDITION_STATUS, spellFxOf, type StatusId } from '../render/spellFx';
+import { CONDITION_STATUS, monsterSpellFx, spellFxOf, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
 /** Damage types that have a spell-hit sound of their own; the rest land as a blunt hit. */
@@ -534,6 +534,17 @@ export class Playback {
           await this.spellEffect(e, act);
         }
         if ((e.actionId === 'blink' || e.actionId === 'surge_step') && isEntityVisible(state, e.creatureId)) void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+        // A monster's support spell (Faerie Fire, Bless, Web, Entangle, Hold Person ...): the cast, then the spell's own look on the target or the area.
+        const monsterFx = act && caster && caster.faction === 'enemy' && !isSpellAction(act) ? monsterSpellFx(act.id) : undefined;
+        if (monsterFx && act && isEntityVisible(state, e.creatureId)) {
+          this.ctx.say(`${this.nameOf(e.creatureId)} casts ${e.name}.`);
+          audio.play('spellCast');
+          const facing = e.point ?? (e.targetId ? this.posOf(e.targetId) : undefined);
+          await this.ctx.guard(r.playAnim(e.creatureId, 'cast', facing ? { facing } : undefined), this.wait(1000));
+          const cells = e.point ? (this.ctx.areaCells?.(act.id, e.point) ?? []) : [];
+          const on = e.targetId ?? [state.player, state.companion?.creature, ...state.monsters.map((m) => m.creature)].find((c) => c && e.point && c.pos.x === e.point.x && c.pos.y === e.point.y)?.id ?? e.creatureId;
+          await this.fx({ kind: 'spell', id: monsterFx, from: e.creatureId, on, ...(cells.length > 0 ? { cells } : {}) });
+        }
         break;
       }
       case 'smite': {

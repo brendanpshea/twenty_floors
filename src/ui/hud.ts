@@ -139,6 +139,7 @@ const TACTICS: Record<MonsterTactic, { label: string; icon: string; tip: string 
   archer: { label: 'Archer', icon: 'ranged', tip: 'Keeps its distance and uses cover' },
   caster: { label: 'Caster', icon: 'spell', tip: 'Spells and area attacks from the back' },
   leader: { label: 'Leader', icon: 'star', tip: 'Stays behind its guards' },
+  controller: { label: 'Controller', icon: 'spell', tip: 'Hides behind its allies and holds, blinds or blesses from afar' },
   lurker: { label: 'Lurker', icon: 'eye', tip: 'Waits unseen and ambushes' },
   guard: { label: 'Guard', icon: 'shield', tip: 'Holds its post' },
 };

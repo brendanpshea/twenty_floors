@@ -612,6 +612,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         uses: { resource: 'Hold Person', amount: 1 },
         save: { ability: 'wis', dc: 12, halfOnSave: false },
         applies: { condition: 'paralyzed', saveEnds: { ability: 'wis', dc: 12 } },
+        effects: ['humanoidOnly'],
       },
       {
         id: 'spiritual_weapon',
@@ -628,6 +629,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
     visual: { model: 'mage_cultist' },
     themes: ['hold'],
     role: 'elite',
+    tactic: 'controller',
     description: 'A zealot sworn to a darker power.',
   },
   // Simplified: drops the Parry reaction (reactions cannot be expressed). Multiattack (two attacks in any combination of

@@ -162,7 +162,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
   // and Dimension Door. Multiattack (three attacks, Bite or Necrotic Ray in any combination) is split into melee
   // and ranged versions. Necrotic Ray has a single range of 60 ft. (12 cells), so longRange is 13. Hold Person
   // (level 3 version, 2/Day) is a single-target 60-ft. spell with a Wisdom DC 14 save and Paralyzed as a save-ends;
-  // its Humanoid-only limit is not enforced. Lightning Bolt (level 4 version, 2/Day) is a 100-ft. line (20 cells),
+  // its Humanoid-only limit is enforced (the `humanoidOnly` effect). Lightning Bolt (level 4 version, 2/Day) is a 100-ft. line (20 cells),
   // 9d6 lightning, Dexterity DC 14 for half. Both spells have one use per fight instead of two.
   {
     id: 'spirit_naga',
@@ -236,6 +236,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         uses: { resource: 'Hold Person', amount: 1 },
         save: { ability: 'wis', dc: 14, halfOnSave: false },
         applies: { condition: 'paralyzed', saveEnds: { ability: 'wis', dc: 14 } },
+        effects: ['humanoidOnly'],
       },
       {
         id: 'lightning_bolt',
@@ -252,6 +253,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'snake_teal', scale: 5 },
     themes: ['library', 'crypt'],
     role: 'elite',
+    tactic: 'controller',
     description: 'A human-headed serpent guarding old tombs.',
   },
   // Simplified: drops Fly (walks at 40 ft.), Elemental Restoration, Magic Resistance, Wishes and all the utility spells

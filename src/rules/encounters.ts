@@ -6,12 +6,15 @@ import { THEME_TUNING, type ThemeTuning } from './encounterTable';
 import { templatesFor, type EncounterTemplate } from './encounterTemplates';
 import { instantiateMonster } from './monster';
 import { SWARM_TUNING, extraSwarmCells, pickSwarm, swarmBudget, swarmCandidates } from './swarm';
+import { CASTER_SCREEN, pickCasterScreen, placeScreen, screenCasters, screenKinds as screenKindsOf } from './casterScreen';
 
 export interface PlacedMonster {
   creature: Creature;
   roomId: number;
   /** Part of a swarm room's crowd (src/rules/swarm.ts). */
   swarm?: boolean;
+  /** Part of a caster-screen room (src/rules/casterScreen.ts): the caster or one of the creatures in front of it. */
+  screen?: 'caster' | 'screen';
 }
 
 export interface EncounterTuning {
@@ -150,7 +153,8 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   eliteBossFromDepth: 4,
   eliteBossCr: 0.8,
   // Casts are chosen by CR for the floor, not listed per depth, so a theme can appear anywhere.
-  monsterMinDepth: {},
+  // The Priest (CR 2, two radiant bolts a turn, Spirit Guardians) joined the crypt and hell casts as a controller: a level 2 hero cannot take a lone Priest in an ordinary room (floor 2 crypt: a third of those rooms killed the hero), so it waits for floor 4.
+  monsterMinDepth: { priest: 4 },
   // Re-tune (real engine, expert hero + companion): a pack of fire-breathing hounds kills a level 12+ party even at a tenth of the budget.
   monsterMaxDepth: { hell_hound: 11 },
   // The fixed run's boss order: on the second floor of a two-floor theme both bosses can fit the
@@ -238,10 +242,11 @@ const POST_PREFERENCE: Record<MonsterTactic, SpawnPost[]> = {
   skirmisher: ['flank', 'front', 'hidden', 'guard', 'escort', 'back', 'high'],
   lurker: ['hidden', 'flank', 'back', 'guard', 'front', 'escort', 'high'],
   leader: ['back', 'escort', 'high', 'guard', 'flank', 'front', 'hidden'],
+  controller: ['back', 'high', 'escort', 'flank', 'guard', 'front', 'hidden'],
 };
 
 /** Who picks first: the roles with the narrowest wishes (a lurker needs a hidden spot, a leader a back one). */
-const PICK_ORDER: MonsterTactic[] = ['lurker', 'leader', 'archer', 'caster', 'skirmisher', 'guard', 'brute'];
+const PICK_ORDER: MonsterTactic[] = ['lurker', 'leader', 'controller', 'archer', 'caster', 'skirmisher', 'guard', 'brute'];
 
 /**
  * Match chosen monsters to spawn slots by tactic and post (archers and casters to high and back ground, brutes and
@@ -304,7 +309,7 @@ export const GROUP_TUNING = {
 
 const isRanged = (m: MonsterDef): boolean => {
   const tac = tacticOf(m);
-  return tac === 'archer' || tac === 'caster' || isFlexible(m);
+  return tac === 'archer' || tac === 'caster' || tac === 'controller' || isFlexible(m);
 };
 
 /** Floor context for the group picker: the theme (for templates) and how many ordinary rooms already hold each kind. */
@@ -459,6 +464,11 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
   // HOUSE RULE swarm rooms (src/rules/swarm.ts): the weak kinds the floor may field as a crowd, and how many rooms already are one.
   const swarmKinds = SWARM_TUNING.enabled && plan.depth >= SWARM_TUNING.fromDepth ? swarmCandidates(eligible, regular, plan.depth) : [];
   let swarmRooms = 0;
+  // HOUSE RULE caster screens (src/rules/casterScreen.ts): the support casters and the weak kinds the floor may field, and how many rooms already are one.
+  const screenOn = CASTER_SCREEN.enabled && plan.depth >= CASTER_SCREEN.fromDepth;
+  const screenCasterKinds = screenOn ? screenCasters(eligible, plan.depth, levelBudget, t.castFloorFactor) : [];
+  const screenKinds = screenCasterKinds.length > 0 ? screenKindsOf(eligible, plan.depth) : [];
+  let screenRooms = 0;
 
   const roomIds = [...new Set(plan.spawns.map((s) => s.roomId))].sort((a, b) => a - b);
   for (const roomId of roomIds) {
@@ -466,7 +476,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     if (!room || room.role === 'entrance') continue;
     const monsterSlots = rng.shuffle(plan.spawns.filter((s) => s.roomId === roomId && s.role === 'monster'));
     const bossSlots = plan.spawns.filter((s) => s.roomId === roomId && s.role === 'boss');
-    const placements: { def: MonsterDef; slot: SpawnSlot; boss?: boolean }[] = [];
+    const placements: { def: MonsterDef; slot: SpawnSlot; boss?: boolean; screen?: 'caster' | 'screen' }[] = [];
     let swarmRoom = false;
 
     let bossDef: MonsterDef | undefined;
@@ -528,9 +538,32 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
             }
           }
         }
+        // The usual group's kinds count for the floor's variety even when a caster screen replaces it, so the other rooms are drawn the same.
         for (const id of new Set(group.map((m) => m.id))) used.set(id, (used.get(id) ?? 0) + 1);
-        const groupSlots = assignSlots(group, slots);
-        group.forEach((def, i) => placements.push({ def, slot: groupSlots[i] as SpawnSlot }));
+        // HOUSE RULE caster screen (own dice, after the swarm roll; never in a swarm room): a support caster behind a screen of weaker creatures.
+        let placed = false;
+        if (!swarmRoom && room.role === 'combat' && screenKinds.length > 0 && screenRooms < CASTER_SCREEN.maxPerFloor) {
+          const dice = rng.fork(`screen:${roomId}`);
+          if (dice.chance(CASTER_SCREEN.chance)) {
+            // A crowd needs room to stand: at most one creature for every two free cells of the room.
+            const roomCells = plan.roomIds.reduce((n, id) => n + (id === roomId ? 1 : 0), 0);
+            const limit = Math.min(CASTER_SCREEN.maxScreen + 1, Math.floor(roomCells / 2));
+            const pick = pickCasterScreen(screenCasterKinds, screenKinds, plan.theme, plan.depth, budget, limit, t.monsterWeight, dice);
+            // The screen fills the formation's other places first, then free cells next to the caster.
+            const spot = pick ? placeScreen(plan, monsterSlots, pick.screen.length, (anchor, want) => extraSwarmCells(plan, roomId, [anchor], want)) : null;
+            if (pick && spot) {
+              placements.push({ def: pick.caster, slot: spot.caster, screen: 'caster' });
+              const screenSlots = assignSlots(pick.screen, spot.screen);
+              pick.screen.forEach((def, i) => placements.push({ def, slot: screenSlots[i] as SpawnSlot, screen: 'screen' }));
+              screenRooms++;
+              placed = true;
+            }
+          }
+        }
+        if (!placed) {
+          const groupSlots = assignSlots(group, slots);
+          group.forEach((def, i) => placements.push({ def, slot: groupSlots[i] as SpawnSlot }));
+        }
       }
     }
 
@@ -553,7 +586,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         seen.set(p.def.id, k + 1);
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;
       }
-      out.push(swarmRoom ? { creature, roomId, swarm: true } : { creature, roomId });
+      out.push({ creature, roomId, ...(swarmRoom ? { swarm: true } : {}), ...(p.screen ? { screen: p.screen } : {}) });
     });
   }
   return out;
