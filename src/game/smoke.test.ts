@@ -157,7 +157,9 @@ async function smokeFloor(theme: ThemeId, depth: number, seed: number, hero: Qui
     if (pc.level >= 4 && !hud.companion?.dispersed && !hud.combat.initiative.some((e) => e.id === 'companion')) badHud.push('companion missing from the initiative strip');
     if (hud.player.resources.some((r) => r.name.startsWith('_') || r.name === '')) badHud.push('hidden resource shown');
     if (hud.combat.playerTurn && !hud.combat.initiative.some((e) => e.active && e.id === 'player')) badHud.push('no active initiative entry on the hero turn');
-    if (hud.combat.initiative.length < 2) badHud.push('initiative shorter than two');
+    // (The victory frame of a crowd fight whose companion fell shows the hero alone: the strip drops the defeated in a crowd.)
+    const over = (session as unknown as { combat: { combat?: { isOver: boolean } } }).combat.combat?.isOver === true;
+    if (hud.combat.initiative.length < 2 && !over) badHud.push('initiative shorter than two');
     if (hud.player.hp < 0 || hud.player.hp > hud.player.maxHp) badHud.push(`hero hp out of range ${hud.player.hp}`);
     const names = new Set(hud.combat.initiative.map((e) => e.name));
     if (names.size !== hud.combat.initiative.length) badHud.push('two initiative entries with the same name');

@@ -128,6 +128,8 @@ function singleValue(combat: CombatApi, a: ActionDef, target: Creature): number 
       const near = me ? combat.creatures().filter((o) => isAlive(o) && o !== me && !areHostile(me, o) && chebyshev(o.pos, target.pos) <= 1).length : 0;
       control += 3 * near + (a.applies.condition === 'paralyzed' || a.applies.condition === 'stunned' ? 6 : 0);
     }
+    // A condition that turns into a worse one when its save fails (restrained, then petrified) is a turn-ending threat.
+    if (a.applies.thenOnFail) control += CONTROL_VALUE * 4;
     v += control * (a.attack || a.save ? chance : 1);
   }
   for (const e of a.alsoApplies ?? []) {
@@ -178,8 +180,8 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
     const recharge = a.recharge !== undefined;
     const melee = isMeleeOption(c, a);
     if (a.targeting.kind === 'point') {
-      // A cone or line from the creature itself is aimed at an enemy (the generic AI used to aim it at its own cell, where it catches no one); lair creatures only.
-      const aimed = a.targeting.range === 0 && a.targeting.area.shape !== 'sphere' && c.resources['_lair'] !== undefined;
+      // A cone or line from the creature itself is aimed at an enemy (it used to be aimed at its own cell, where it catches no one); every monster.
+      const aimed = a.targeting.range === 0 && a.targeting.area.shape !== 'sphere';
       const candidates: GridPos[] = aimed ? hostiles.map((h) => h.pos) : a.targeting.range === 0 ? [c.pos] : [...hostiles.map((h) => h.pos), ...(lastKnown(combat, c) ? [lastKnown(combat, c) as GridPos] : [])];
       let best: Choice | undefined;
       for (const p of candidates) {
@@ -214,6 +216,68 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
     if (best) out.push(best);
   }
   return out;
+}
+
+/**
+ * No walkable way to a target (it stands across a chasm or behind water): step to the reachable cell nearest to it in a straight line,
+ * so the monster still closes in, takes the sight lines it can, and does not stand idle until the turn cap.
+ */
+function closestApproach(combat: CombatApi, nav: NavGrid, c: Creature, target: GridPos, occupied: (p: GridPos) => boolean): Command | undefined {
+  let best: { pos: GridPos; d: number; cost: number } | undefined;
+  const here = chebyshev(c.pos, target);
+  for (const cell of combat.reachable()) {
+    if (occupied(cell.pos) || nav.hazardAt(cell.pos) !== 'none') continue;
+    const d = chebyshev(cell.pos, target);
+    if (d >= here) continue;
+    if (!best || d < best.d || (d === best.d && cell.cost < best.cost)) best = { pos: cell.pos, d, cost: cell.cost };
+  }
+  if (!best) return undefined;
+  const path = nav.findPath(c.pos, best.pos, { blocked: occupied, maxCost: combat.turn.movementLeft });
+  return path && path.length > 0 ? { type: 'move', path } : undefined;
+}
+
+/** Per fight: the cell each searching monster claimed this round, so that several fan out instead of piling on one spot. */
+const searchClaims = new WeakMap<object, { round: number; cells: Map<string, GridPos> }>();
+
+/**
+ * Searching for a hidden hero (Vanish): the hero is in a cell no enemy sees, within a few moves of where it was last known. A
+ * monster walks toward the nearest such cell no fellow searcher has claimed (ranged ones only until they have a line to it), and
+ * sees the hero when it gets sight of it. Returns undefined when there is nowhere left to look.
+ */
+export function searchMove(combat: CombatApi, nav: NavGrid, c: Creature, known: GridPos, occupied: (p: GridPos) => boolean): Command | undefined {
+  let claims = searchClaims.get(combat);
+  if (!claims || claims.round !== combat.round) searchClaims.set(combat, (claims = { round: combat.round, cells: new Map() }));
+  const unseen = (p: GridPos): boolean => combat.creatures().every((o) => !(isAlive(o) && o.faction === 'enemy') || (chebyshev(o.pos, p) > 1 && !nav.hasLineOfSight(o.pos, p)));
+  const ranged = c.actions.some((a) => isOffense(a) && isRangedOption(c, a) && reachOf(c, a) >= 4) && !c.actions.some((a) => isOffense(a) && isMeleeOption(c, a) && prefersMelee(c, [a]));
+  for (const radius of [8, 14, 30]) {
+    const cands: { p: GridPos; d: number }[] = [];
+    for (let y = Math.max(0, known.y - radius); y <= Math.min(nav.height - 1, known.y + radius); y++) {
+      for (let x = Math.max(0, known.x - radius); x <= Math.min(nav.width - 1, known.x + radius); x++) {
+        const p = { x, y };
+        if (!nav.isWalkable(p) || occupied(p) || !unseen(p)) continue;
+        cands.push({ p, d: chebyshev(c.pos, p) });
+      }
+    }
+    if (cands.length === 0) continue;
+    cands.sort((a, b) => a.d - b.d);
+    const mine = [...claims.cells.values()];
+    const free = cands.filter((x) => mine.every((m) => chebyshev(m, x.p) > 2));
+    for (const { p } of (free.length > 0 ? free : cands).slice(0, 8)) {
+      const raw = nav.findPath(c.pos, p, { blocked: (q) => !(q.x === p.x && q.y === p.y) && occupied(q) });
+      if (!raw || raw.length === 0) continue;
+      let path = raw;
+      if (ranged) {
+        const reach = Math.max(...c.actions.filter((a) => isOffense(a)).map((a) => reachOf(c, a)));
+        const stop = raw.findIndex((q) => chebyshev(q, p) <= reach && nav.hasLineOfSight(q, p));
+        if (stop >= 0) path = raw.slice(0, stop + 1);
+      }
+      const walk = pathPrefix(nav, c.pos, path, combat.turn.movementLeft, occupied);
+      if (walk.length === 0) continue;
+      claims.cells.set(c.id, p);
+      return { type: 'move', path: walk };
+    }
+  }
+  return undefined;
 }
 
 const turn0 = (combat: CombatApi): number => combat.turn.movementLeft;
@@ -273,11 +337,16 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
         const area = bestChoices(combat, nav, c, []).filter((x) => x.point !== undefined).sort((a, b) => b.score - a.score)[0];
         if (area) return { type: 'action', actionId: area.actionId, point: area.point as GridPos };
       }
-      if (turn0(combat) <= 0 || (c.pos.x === known.x && c.pos.y === known.y)) return end;
-      const raw = nav.findPath(c.pos, known, { blocked: (p) => !(p.x === known.x && p.y === known.y) && occupiedByOther(p) });
-      if (!raw || raw.length === 0) return end;
-      const walk = pathPrefix(nav, c.pos, raw, combat.turn.movementLeft, occupiedByOther);
-      return walk.length === 0 ? end : { type: 'move', path: walk };
+      if (turn0(combat) <= 0) return end;
+      // Not there yet: walk to where it last knew the hero. There: search the cover the hero could be behind.
+      if (!(c.pos.x === known.x && c.pos.y === known.y)) {
+        const raw = nav.findPath(c.pos, known, { blocked: (p) => !(p.x === known.x && p.y === known.y) && occupiedByOther(p) });
+        if (raw && raw.length > 0) {
+          const walk = pathPrefix(nav, c.pos, raw, combat.turn.movementLeft, occupiedByOther);
+          if (walk.length > 0) return { type: 'move', path: walk };
+        }
+      }
+      return searchMove(combat, nav, c, known, occupiedByOther) ?? closestApproach(combat, nav, c, known, occupiedByOther) ?? end;
     }
   }
   if (hostiles.length === 0) return end;
@@ -304,6 +373,15 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
         if (t) return { type: 'action', actionId: a.id, targetId: t.id };
       }
     }
+  }
+
+  // A recharging area (a breath weapon) that is ready is spent at once, before any role walks or fights: the SRD has monsters breathe
+  // whenever it has recharged. Held back only when it is worth under half of what the monster's other attacks do from here.
+  if (c.faction === 'enemy' && !turn.actionUsed && creatureTactic(c) !== 'controller') {
+    const picks = bestChoices(combat, nav, c, hostiles);
+    const breath = picks.filter((x) => x.recharge && x.point !== undefined).sort((a, b) => b.score - a.score)[0];
+    const other = Math.max(0, ...picks.filter((x) => !(x.recharge && x.point !== undefined)).map((x) => x.score));
+    if (breath && breath.score >= other * 0.5) return { type: 'action', actionId: breath.actionId, point: breath.point as GridPos };
   }
 
   // Roles: brute, archer, caster, skirmisher, leader, lurker, guard (tacticAi.ts) decide first; null lets the generic logic act.
@@ -391,7 +469,11 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     const rank = c.faction === 'enemy' && h.faction !== 'player' ? cost * 1.25 + 1 : cost;
     if (!best || rank < best.rank) best = { path, cost, rank };
   }
-  if (!best || best.path.length === 0) return end;
+  if (!best || best.path.length === 0) {
+    // No way to any enemy on foot: close in as far as the ground allows (a hero on a ledge across a chasm).
+    const nearest = hostiles.reduce<Creature | undefined>((b, h) => (!b || chebyshev(c.pos, h.pos) < chebyshev(c.pos, b.pos) ? h : b), undefined);
+    return (best === undefined && nearest ? closestApproach(combat, nav, c, nearest.pos, occupiedByOther) : undefined) ?? end;
+  }
 
   if (!turn.actionUsed && best.cost > turn.movementLeft) {
     if (combat.canUse('aggressive').ok) return { type: 'action', actionId: 'aggressive' };

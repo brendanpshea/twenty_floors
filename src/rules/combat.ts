@@ -286,6 +286,9 @@ interface AttackSetup {
 /** Creature types Turn the Unholy affects. */
 const TURNABLE: readonly string[] = ['undead', 'fiend'];
 
+/** Rounds a hero may stay hidden before the noise of the fight gives its cell away to the searchers. */
+export const HUNT_NOISE_ROUNDS = 4;
+
 export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, options: CombatOptions = {}): CombatApi {
   const all = creatures;
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
@@ -700,7 +703,25 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   /** The start of a round: vents due to erupt now do, then the vents that erupt at the start of the next round glow. */
+  /**
+   * HOUSE RULE (no stalled fights): a hero who stays hidden for `HUNT_NOISE_ROUNDS` rounds in a row gives itself away by the
+   * noise of the fight (a loose stone, a breath): every searching enemy learns its cell, and walks there.
+   */
+  let hiddenRounds = 0;
+  function huntNoise(): void {
+    if (lost.size === 0) {
+      hiddenRounds = 0;
+      return;
+    }
+    if (++hiddenRounds < HUNT_NOISE_ROUNDS) return;
+    hiddenRounds = 0;
+    const hero = heroOf();
+    if (!hero || !isAlive(hero)) return;
+    for (const id of [...lost.keys()]) lost.set(id, { x: hero.pos.x, y: hero.pos.y });
+  }
+
   function hazardRound(): void {
+    huntNoise();
     if (!hz) return;
     hz.inCombat = true;
     hz.round = round;
@@ -3787,8 +3808,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       } else if (t.kind === 'point') {
         // An area: centred on the creature itself, or on the enemy that puts most enemies (and fewest friends) inside it.
         const foes = all.filter((o) => isAlive(o) && areHostile(c, o));
-        // A cone or line from the dragon itself is aimed at a foe (in the lair; elsewhere it keeps its own cell and so never fires).
-        const aimedAtFoe = inLair && t.range === 0 && t.area.shape !== 'sphere';
+        // A cone or line from the dragon itself is aimed at a foe.
+        const aimedAtFoe = t.range === 0 && t.area.shape !== 'sphere';
         const origins = aimedAtFoe ? foes.map((o) => o.pos) : t.range === 0 ? [c.pos] : foes.filter((o) => chebyshev(c.pos, o.pos) <= t.range).map((o) => o.pos);
         for (const origin of origins) {
           const cells = computeAreaCells(nav, c.pos, origin, t.range, t.area);

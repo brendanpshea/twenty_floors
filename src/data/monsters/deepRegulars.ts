@@ -1245,6 +1245,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
     visual: { model: 'skeleton_mage', tint: 0xb890ff, scale: 1.3 },
     themes: ['library', 'crypt'],
     role: 'boss',
+    tactic: 'caster',
     description: 'A long-dead archmage bound to a jar.',
   },
 ];
