@@ -7,7 +7,7 @@ import { generateFloor } from '../gen';
 import { PROP_BLOCKING } from '../gen/validate';
 import { Bake } from './bake';
 import { Fow } from './fow';
-import { MODEL_PROPS, activeVariants, injectPropPack, propModelsReady, resetPropModels, variantGeometry } from './propModels';
+import { MODEL_PROPS, PACK_IDS, activeVariants, injectPropPack, propModelsReady, resetPropModels, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
 import { PROP_TYPES, buildProps } from './props';
 import { LOOKS } from './themeLooks';
@@ -97,9 +97,9 @@ describe('buildProps', () => {
     expect(activeVariants('barrel', 'low')).toEqual([]);
     expect(activeVariants('barrel', 'medium').length).toBeGreaterThan(0);
     expect(activeVariants('barrel', 'high').length).toBeGreaterThan(activeVariants('barrel', 'medium').length);
-    // at most one material per pack (four packs) more than the procedural path
-    expect(med.mats - low.mats).toBeLessThanOrEqual(4);
-    expect(high.mats - low.mats).toBeLessThanOrEqual(4);
+    // at most one material per pack more than the procedural path
+    expect(med.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length);
+    expect(high.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length);
     // one instanced mesh per model variant: at most ~2x the prop types, high only slightly more than medium
     expect(med.meshes).toBeLessThan(low.meshes + Object.values(MODEL_PROPS).length * 2);
     expect(high.meshes).toBeGreaterThanOrEqual(med.meshes);

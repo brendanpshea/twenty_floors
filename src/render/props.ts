@@ -9,6 +9,7 @@ import { GeoBuilder } from './gb';
 import type { ThemeLook } from './themeLooks';
 import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
+import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1161,6 +1162,7 @@ Object.assign(BUILDERS, {
     return { lit: g.build(), glow: glow.build(), glowKind: 'flame' };
   },
 } satisfies Record<string, Builder>);
+Object.assign(BUILDERS, LANDMARK_BUILDERS);
 
 /** Every prop type with its own builder (anything else draws as a rock). */
 export const PROP_TYPES: string[] = Object.keys(BUILDERS);
@@ -1257,7 +1259,7 @@ export function buildProps(
 
   for (const [type, list] of byType) {
     const built = (BUILDERS[type] ?? ROCK)(look);
-    const variants = activeVariants(type, quality);
+    const variants = activeVariants(type, quality, look.id);
     const mp = MODEL_PROPS[type];
     // Which model variant each placement uses (stable per cell); no variants: one procedural group.
     const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null }[] = [];
@@ -1279,7 +1281,7 @@ export function buildProps(
     const glow = glowGeo ? new InstancedMesh(glowGeo, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
     if (built.lit) geos.push(built.lit);
     if (built.glow) geos.push(built.glow);
-    const wallMounted = type === 'torch' || type === 'pipe' || type === 'banner' || type === 'vines' || type === 'weapon_rack' || type === 'lectern';
+    const wallMounted = type === 'torch' || type === 'pipe' || type === 'banner' || type === 'vines' || type === 'weapon_rack' || type === 'lectern' || type === 'sword_mount';
     items.forEach((p, i) => {
       const gi = p.pos.y * plan.width + p.pos.x;
       let gy = groundY[gi]!;

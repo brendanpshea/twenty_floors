@@ -36,8 +36,9 @@ const manifest = JSON.parse(readFileSync(new URL('../../public/assets/manifest.j
 /** Prop types the renderer can draw: the keys of BUILDERS in src/render/props.ts. */
 const propSource = readFileSync(new URL('../render/props.ts', import.meta.url), 'utf8');
 const BUILDERS_AT = propSource.indexOf('const BUILDERS');
+const landmarkSource = readFileSync(new URL('../render/propsLandmarks.ts', import.meta.url), 'utf8');
 const KNOWN_PROPS = new Set(
-  [...propSource.slice(BUILDERS_AT).matchAll(/^ {2}(\w+): \(/gm)].map((m) => m[1] as string),
+  [...(propSource.slice(BUILDERS_AT) + landmarkSource).matchAll(/^ {2}(\w+): \(/gm)].map((m) => m[1] as string),
 );
 
 interface Failure {

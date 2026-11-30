@@ -1,6 +1,6 @@
 import { Rng, hashSeed } from '../core/rng';
 import type { FloorPlan, GridPos, MonsterDef, PropPlacement, RoomRole, ThemeId } from '../core/types';
-import { THEME_DRESS, VIGNETTES, type Anchor, type Purpose, type Vignette } from './dressData';
+import { LANDMARKS, THEME_DRESS, VIGNETTES, type Anchor, type Purpose, type Vignette } from './dressData';
 import { Grid, K, NEI4, NEI8, isWalkKind } from './grid';
 import type { PropLayer, RoomInfo } from './layout';
 import { PROP_OBSTACLE } from './obstacles';
@@ -8,6 +8,12 @@ import { PROP_BLOCKING, propAllowed } from './validate';
 
 /**
  * Set dressing: composed rooms instead of props sprinkled cell by cell.
+ *
+ * Landmarks: each floor gets at most ONE large centrepiece (a mausoleum, a fountain, a siege engine, a great tree...; the
+ * type is per theme, see LANDMARKS). It goes into the largest room that has a clear spot: a 3x3 of free floor of one level,
+ * off every walk route (and one cell away from them), at least two cells from every spawn slot, chest, rest spot, the
+ * entrance and the exit. It is a blocking prop on its own cell only; the ring round it stays free of other dressing so the
+ * model can spread over it. Never in the boss hall.
  *
  * Runs in finalize() once spawns, rest spots, chests and torches are known, so it can never move a fight:
  *  - Litter the theme scattered over room floors (lone rubble, bones, cobwebs, drifts, book piles) is lifted first;
@@ -37,6 +43,8 @@ export interface RoomDress {
   placed: number;
   /** Focal vignettes placed (a mirrored copy counts once). */
   focal: number;
+  /** The landmark prop type standing in this room, if it is the floor's landmark room. */
+  landmark?: string;
   /** Cells of the room kept clear for walking between its doorways. */
   route: number[];
 }
@@ -59,14 +67,16 @@ export interface DressEnv {
   theme: ThemeId;
 }
 
-const LEVEL_MULT: Record<DressLevel, number> = { bare: 0.3, light: 0.65, normal: 1, dense: 1.45 };
+const LEVEL_MULT: Record<DressLevel, number> = { bare: 0.3, light: 0.65, normal: 1, dense: 1.9 };
 /** Props per walkable cell at level 'normal' before the purpose's density. */
-const BASE_DENSITY = 0.12;
-const MAX_BUDGET = 14;
+const BASE_DENSITY = 0.15;
+const MAX_BUDGET = 22;
+/** Smallest room (floor cells) that gets the landmark. */
+const LANDMARK_MIN_CELLS = 24;
 /** Purposes that suit a room's formation (see formations.ts). */
 const FORMATION_PURPOSE: Record<string, string[]> = { camp: ['camp', 'barracks', 'mess'], den: ['den', 'nest', 'hoard'], lair: ['den', 'nest', 'hoard'] };
 const FIRES = new Set(['campfire', 'ashes', 'forge', 'brazier']);
-const WALL_MOUNTED = new Set(['torch', 'pipe', 'banner', 'vines', 'weapon_rack', 'chain']);
+const WALL_MOUNTED = new Set(['torch', 'pipe', 'banner', 'vines', 'weapon_rack', 'chain', 'sword_mount']);
 
 // ---------------------------------------------------------------------------
 // Litter
@@ -164,6 +174,57 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
     else if (r.role === 'boss') levelOf.set(r.id, 'light');
   }
 
+  // The landmark: the largest room with a clear spot (a second-largest one now and then, so it is not always the same room).
+  const lmType = LANDMARKS[env.theme];
+  const entranceExit = [plan.entrance, plan.exit];
+  const landmarkSpot = (r: RoomInfo, route: Set<number>, rr: Rng): number | null => {
+    const centre = r.center.y * w + r.center.x;
+    let best = -1;
+    let bestScore = -Infinity;
+    for (const i of r.cells) {
+      const x = i % w;
+      const y = (i / w) | 0;
+      if (g.kinds[i] !== K.Floor || route.has(i) || spawnAt.has(i) || env.props.reserved[i] || (env.edge[i] as number) < 2 || (env.doorDist[i] as number) < 2) continue;
+      if (near(i, plan.restSpots, 2) || near(i, chests, 2) || near(i, slots, 2) || near(i, entranceExit, 2)) continue;
+      let clear = true;
+      for (let dy = -1; dy <= 1 && clear; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const j = i + dy * w + dx;
+          if (g.kinds[j] !== K.Floor || g.room[j] !== r.id || env.props.occ[j] === 2 || env.props.keepFree[j] || g.elev[j] !== g.elev[i] || route.has(j)) {
+            clear = false;
+            break;
+          }
+        }
+      }
+      if (!clear || !env.props.can(x, y, true)) continue;
+      let far = 9;
+      for (const c of route) far = Math.min(far, cheb(c, i, w));
+      const score = Math.min(far, 4) * 0.8 - cheb(i, centre, w) * 0.5 + rr.next() * 1.2;
+      if (score > bestScore) {
+        bestScore = score;
+        best = i;
+      }
+    }
+    return best < 0 ? null : best;
+  };
+  let lm: { room: number; cell: number } | null = null;
+  if (lmType && propAllowed(env.theme, lmType)) {
+    const lr = rng.fork('landmark');
+    const cands = infos
+      .filter((r) => r.role !== 'boss' && r.role !== 'passage')
+      .map((r) => ({ r, n: r.cells.filter((i) => g.kinds[i] === K.Floor).length }))
+      .filter((c) => c.n >= LANDMARK_MIN_CELLS)
+      .sort((a, b) => b.n - a.n || a.r.id - b.r.id);
+    if (cands.length > 1 && lr.chance(0.3)) cands.splice(0, 2, cands[1] as (typeof cands)[number], cands[0] as (typeof cands)[number]);
+    for (const c of cands) {
+      const cell = landmarkSpot(c.r, roomRoute(env, c.r), lr.fork(`r${c.r.id}`));
+      if (cell !== null) {
+        lm = { room: c.r.id, cell };
+        break;
+      }
+    }
+  }
+
   const out: RoomDress[] = [];
   for (const r of infos) {
     if (r.role === 'passage') continue;
@@ -211,8 +272,17 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
 
     let left = budget;
     const anchors: number[] = [];
+    if (lm && lm.room === r.id && lmType) {
+      const x = lm.cell % w;
+      const y = (lm.cell / w) | 0;
+      if (env.props.place(lmType, x, y, rr.int(0, 3), true)) {
+        rec.landmark = lmType;
+        anchors.push(lm.cell);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) env.props.keepFree[lm.cell + dy * w + dx] = 1;
+      }
+    }
     if (purpose && level !== 'bare') {
-      const foci = level === 'dense' ? 2 : level === 'normal' && rr.chance(0.45) ? 2 : 1;
+      const foci = level === 'dense' ? 3 : level === 'normal' && rr.chance(0.6) ? 2 : 1;
       const names = purpose.v.slice();
       for (let f = 0; f < foci && left >= 2; f++) {
         const name = f === 0 ? (names[0] as string) : rr.pick(names.length > 1 ? names.slice(1) : names);

@@ -13,8 +13,8 @@ import type { QualityLevel, ThemeId } from '../core/types';
  * model is one instanced mesh and every pack one material. Native pack units are scaled per variant here.
  */
 
-export type PackId = 'kk_dungeon' | 'kk_halloween' | 'kn_survival' | 'kn_graveyard';
-const PACK_IDS: PackId[] = ['kk_dungeon', 'kk_halloween', 'kn_survival', 'kn_graveyard'];
+export type PackId = 'kk_dungeon' | 'kk_halloween' | 'kn_survival' | 'kn_graveyard' | 'kn_castle' | 'kn_town' | 'kk_forest' | 'kk_resource' | 'q_fantasy' | 'pp_qd';
+export const PACK_IDS: PackId[] = ['kk_dungeon', 'kk_halloween', 'kn_survival', 'kn_graveyard', 'kn_castle', 'kn_town', 'kk_forest', 'kk_resource', 'q_fantasy', 'pp_qd'];
 
 export interface ModelVariant {
   pack: PackId;
@@ -32,6 +32,8 @@ export interface ModelVariant {
   dz?: number;
   /** Only used at `high` quality (more variety, heavier pieces). */
   high?: boolean;
+  /** Only used on floors of these themes (the type's other variants cover the rest). */
+  themes?: ThemeId[];
 }
 
 export interface ModelProp {
@@ -43,16 +45,21 @@ export interface ModelProp {
 }
 
 const D = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'kk_dungeon', node, s, ...o });
-const K = (pack: 'kn_survival' | 'kn_graveyard', node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack, node, s, ...o });
+const K = (pack: 'kn_survival' | 'kn_graveyard' | 'kn_castle' | 'kn_town', node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack, node, s, ...o });
 const H = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'kk_halloween', node, s, ...o });
+const Q = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'q_fantasy', node, s, ...o });
+const F = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'kk_forest', node, s, ...o });
+const R = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'kk_resource', node, s, ...o });
+const P = (node: string, s: number, o: Partial<ModelVariant> = {}): ModelVariant => ({ pack: 'pp_qd', node, s, ...o });
+const NATURE: ThemeId[] = ['forest', 'marsh', 'peaks', 'ruin'];
 
 /** Prop type to its model variants. A type missing here (or all variants unloaded) draws procedurally. */
 export const MODEL_PROPS: Record<string, ModelProp> = {
-  barrel: { variants: [D('barrel_large', 0.52), D('barrel_small', 0.9), D('barrel_small_stack', 0.55, { high: true })] },
+  barrel: { variants: [D('barrel_large', 0.52), D('barrel_small', 0.9), D('barrel_small_stack', 0.55, { high: true }), Q('Barrel_Holder', 0.8, { high: true })] },
   keg: { variants: [D('keg', 0.5), D('keg_decorated', 0.42, { high: true })] },
   crate: { variants: [D('box_large', 0.62), D('crates_stacked', 0.45), D('box_small_decorated', 0.8, { high: true })] },
   banner: { variants: [D('banner_white', 0.5, { wall: 0.93, y: 0.35 }), D('banner_thin_white', 0.5, { wall: 0.93, y: 0.35 }), D('banner_patternA_white', 0.5, { wall: 0.93, y: 0.35, high: true })], banner: true },
-  table: { variants: [D('table_medium', 0.8), D('table_medium_tablecloth', 0.8)] },
+  table: { variants: [D('table_medium', 0.8), D('table_medium_tablecloth', 0.8), Q('Table_Large', 0.6, { high: true })] },
   bunk: { variants: [D('bed_frame', 0.6, { ry: 0 }), D('bed_floor', 0.6, { high: true })] },
   gold_pile: { variants: [D('coin_stack_large', 1.0), D('coin_stack_medium', 1.2, { high: true })], keepGlow: true },
   skull_pile: { variants: [H('skull_heap', 0.5)] },
@@ -60,8 +67,8 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   // Kenney Survival Kit and Graveyard Kit (gaps the KayKit packs leave: camp gear, anvil, urns, altar, obelisk)
   bedroll: { variants: [K('kn_survival', 'bedroll', 3.0)] },
   campfire: { variants: [K('kn_survival', 'campfire-pit', 3.3)], keepGlow: true },
-  anvil: { variants: [K('kn_survival', 'workbench-anvil', 2.4)] },
-  urn: { variants: [K('kn_graveyard', 'urn-round', 2.6), K('kn_graveyard', 'urn-square', 2.6, { high: true })] },
+  anvil: { variants: [K('kn_survival', 'workbench-anvil', 3.4)] },
+  urn: { variants: [K('kn_graveyard', 'urn-round', 2.6), K('kn_graveyard', 'urn-square', 2.6, { high: true }), Q('Vase_2', 1.2, { high: true }), Q('Vase_4', 1.5, { high: true })] },
   altar: { variants: [K('kn_graveyard', 'altar-stone', 1.5)] },
   standing_stone: { variants: [K('kn_graveyard', 'pillar-obelisk', 2.2)] },
   // New prop types (dress vignettes use them)
@@ -69,6 +76,46 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   coffin: { variants: [H('coffin', 0.62), H('coffin_decorated', 0.62, { high: true })] },
   gravestone: { variants: [H('grave_A', 0.62), H('grave_B', 0.62), H('gravestone', 0.8, { high: true })] },
   lantern: { variants: [H('lantern_standing', 1.4)] },
+
+  // Richer dressing (Quaternius Fantasy Props MegaKit, KayKit Resource Bits, KayKit Forest, a Quaternius dungeon wall mount)
+  bookshelf: { variants: [Q('Bookcase_2', 0.8), Q('Cabinet', 0.95, { high: true })] },
+  book_pile: { variants: [Q('Book_Stack_1', 1.6), Q('Book_Stack_2', 1.6), Q('BookGroup_Small_1', 1.5, { high: true }), Q('BookGroup_Small_2', 1.5, { high: true }), Q('BookGroup_Small_3', 1.5, { high: true })] },
+  weapon_rack: { variants: [Q('WeaponStand', 0.85, { wall: 0.93 })] },
+  cauldron: { variants: [Q('Cauldron', 1.1)] },
+  cage: { variants: [Q('Cage_Small', 1.2)] },
+  workbench: { variants: [Q('Workbench', 0.8)] },
+  planks: { variants: [R('Wood_Planks_Stack_Medium', 0.7), R('Wood_Planks_Stack_Small', 0.9), R('Wood_Log_Stack', 0.7, { high: true })] },
+  pallet: { variants: [R('Pallet_Wood_Covered_A', 0.85), R('Pallet_Wood_Covered_B', 0.85, { high: true })] },
+  ingots: { variants: [R('Iron_Bars_Stack_Large', 0.8), R('Iron_Bars_Stack_Medium', 0.8), R('Copper_Bars_Stack_Large', 0.8, { high: true }), R('Gold_Bars_Stack_Small', 1.1, { high: true })] },
+  sword_mount: { variants: [P('sword_mount', 0.9, { wall: 0.93, y: 1.2 })] },
+  gnarled_tree: {
+    variants: [
+      F('Tree_1_A_Color1', 0.62, { themes: ['forest', 'ruin'] }),
+      F('Tree_2_A_Color1', 0.62, { themes: ['forest', 'ruin'] }),
+      F('Tree_3_A_Color1', 0.6, { themes: ['forest'], high: true }),
+      F('Tree_4_A_Color1', 0.6, { themes: ['forest', 'ruin'], high: true }),
+      F('Tree_Bare_1_A_Color1', 0.75, { themes: ['marsh', 'peaks', 'ruin'] }),
+      F('Tree_Bare_2_A_Color1', 0.7, { themes: ['marsh', 'peaks'] }),
+      F('Tree_2_A_Color1', 0.55, { themes: ['marsh'] }),
+    ],
+  },
+  bush: { variants: [F('Bush_3_A_Color1', 1.1, { themes: NATURE }), F('Bush_2_A_Color1', 1.6, { themes: NATURE }), F('Bush_4_A_Color1', 1.5, { themes: NATURE, high: true })] },
+  boulder: { variants: [F('Rock_1_K_Color1', 0.42), F('Rock_3_R_Color1', 0.32), F('Rock_3_A_Color1', 1.6, { high: true })] },
+
+  // Landmarks (one per floor, see src/gen/dress.ts)
+  lm_tent: { variants: [K('kn_survival', 'camp_tent', 3.2)] },
+  lm_mausoleum: { variants: [H('crypt', 0.34)] },
+  lm_obelisk: { variants: [K('kn_graveyard', 'obelisk_ring', 1.5)] },
+  lm_fountain: { variants: [K('kn_town', 'fountain-round-detail', 1.6), K('kn_town', 'fountain-square', 1.6, { high: true })] },
+  lm_siege: { variants: [K('kn_castle', 'siege-catapult', 1.9), K('kn_castle', 'siege-trebuchet', 1.8), K('kn_castle', 'siege-ballista', 2.0, { high: true })] },
+  lm_reading: { variants: [Q('reading_nook', 0.9)] },
+  lm_works: { variants: [Q('works', 1.1)], keepGlow: true },
+  lm_statue: { variants: [P('horse_monument', 0.85)] },
+  lm_cauldron: { variants: [Q('cauldron_fire', 0.9)], keepGlow: true },
+  lm_hoard: { variants: [{ pack: 'kk_dungeon', node: 'hoard', s: 0.6 }] },
+  lm_great_tree: { variants: [F('Tree_1_A_Color1', 1.1), F('Tree_4_C_Color1', 0.5)] },
+  lm_dead_tree: { variants: [H('tree_dead_large_decorated', 0.85)] },
+  lm_cairn: { variants: [F('cairn', 0.75)] },
 };
 
 /** Per-theme multiplier on the models' colours (they are warm wood and cool grey stone); 0xffffff leaves them alone. */
@@ -77,7 +124,7 @@ export const MODEL_TINT: Record<ThemeId, number> = {
   crypt: 0xc8cce0,
   sewers: 0xa8c0b0,
   fungal: 0xa8c4b8,
-  hold: 0xffffff,
+  hold: 0xf0e2cc,
   library: 0xf4e4cc,
   depths: 0xb0b4d0,
   foundry: 0xe8c0a0,
@@ -248,11 +295,11 @@ export function packTexture(id: PackId): Texture | null {
 }
 
 /** Variants of a prop type usable now at this quality: none for `low` (procedural), no `high` pieces below high. */
-export function activeVariants(type: string, quality: QualityLevel): ModelVariant[] {
+export function activeVariants(type: string, quality: QualityLevel, theme?: ThemeId): ModelVariant[] {
   if (quality === 'low' || !enabled) return [];
   const mp = MODEL_PROPS[type];
   if (!mp) return [];
-  return mp.variants.filter((v) => (quality === 'high' || !v.high) && packs.get(v.pack)?.nodes.has(v.node));
+  return mp.variants.filter((v) => (quality === 'high' || !v.high) && (!theme || !v.themes || v.themes.includes(theme)) && packs.get(v.pack)?.nodes.has(v.node));
 }
 
 const _c = new Color();

@@ -139,3 +139,9 @@ node szk.mjs <folder in assets-src> <model...>   # native size of source models 
 - Per-theme colour: `MODEL_TINT` multiplies the instance colour (the same attribute that carries the baked light); banners are cream cloth dyed per instance from `BANNER_COLORS`.
 - The game never blocks on these files: procedural props (`props.ts`) draw first, the packs load after the floor is playable and the props are rebuilt once. `quality=low` never loads them (procedural props only); medium uses the base variants, high adds the `high: true` ones.
 - Preview: `dev/render-preview.html?...&propmodels=0` draws every prop procedurally at any quality (A/B shots); `window.__renderer.propStats()` gives the draw calls (meshes), instances and triangles of the floor's props.
+
+## Richer props and landmarks (Nov 2026, second pass)
+
+`build-props.mjs` now builds ten packs (`node build-props.mjs [pack...]`): the four first-pass packs plus `kn_castle`, `kn_town`, `kk_forest`, `kk_resource`, `q_fantasy` (Quaternius megakit: several 256 px colour maps stacked into one atlas, `atlas:true`) and `pp_qd` (flat material colours baked into a palette atlas, `center:true`). New pack fields: `composites` (several models baked into one landmark mesh; `spread` scales x/z offsets), `simplify` (`{model: share of triangles}`, meshoptimizer, borders locked, unused vertices dropped), `files` (loose files). `szk.mjs` reads `.gltf` too; `node p2_bbox.mjs <pack>` prints the real size of shipped nodes.
+
+Landmarks are prop types `lm_*` (one per theme, `LANDMARKS` in `src/gen/dressData.ts`); their variants in `src/render/propModels.ts` are scaled so a landmark is 2.5 to 5 units. Variants can be limited to themes (`themes`): living trees for forest and ruin, bare ones for marsh and peaks.

@@ -78,10 +78,10 @@ describe('set dressing on generated floors', () => {
       for (const d of r.dress!.rooms) expect(d.placed, `${f.theme} room ${d.id}`).toBeLessThanOrEqual(d.budget);
       const w = r.plan.width;
       for (const d of r.dress!.rooms) {
-        const inRoom = r.dress!.props.filter((p) => r.plan.roomIds[p.pos.y * w + p.pos.x] === d.id).length;
+        const inRoom = r.dress!.props.filter((p) => !p.type.startsWith('lm_') && r.plan.roomIds[p.pos.y * w + p.pos.x] === d.id).length;
         expect(inRoom, `${f.theme} room ${d.id} props`).toBeLessThanOrEqual(d.budget);
       }
-      expect(r.dress!.props.length, `${f.theme}`).toBeLessThanOrEqual(r.dress!.stripped + 45);
+      expect(r.dress!.props.length, `${f.theme}`).toBeLessThanOrEqual(r.dress!.stripped + 75);
     }
   });
 
@@ -128,7 +128,7 @@ describe('set dressing on generated floors', () => {
       for (const p of r.dress!.props) {
         const role = plan.rooms[plan.roomIds[p.pos.y * w + p.pos.x] as number]?.role;
         expect(slots.some((s) => s.x === p.pos.x && s.y === p.pos.y), `${f.theme}: ${p.type} on a spawn slot`).toBe(false);
-        if (!p.blocking || (role !== 'combat' && role !== 'boss')) continue;
+        if (!p.blocking || (role !== 'combat' && role !== 'boss') || p.type.startsWith('lm_')) continue; // landmarks have their own tests
         expect(PROP_OBSTACLE[p.type], `${f.theme}: hazardous ${p.type} in a fight`).toBeUndefined();
         const walls = NEI4.filter(([dx, dy]) => kindAt(p.pos.x + dx, p.pos.y + dy) === CellKind.Wall).length;
         expect(walls, `${f.theme}: blocking ${p.type} at ${p.pos.x},${p.pos.y} not in a corner`).toBeGreaterThanOrEqual(2);

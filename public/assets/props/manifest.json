@@ -2,7 +2,7 @@
   "packs": {
     "kk_dungeon": {
       "url": "assets/props/kk_dungeon.glb",
-      "bytes": 253368,
+      "bytes": 330324,
       "models": [
         "barrel_large",
         "barrel_small",
@@ -23,12 +23,13 @@
         "coin_stack_medium",
         "trunk_large_A",
         "trunk_large_B",
-        "trunk_medium_A"
+        "trunk_medium_A",
+        "hoard"
       ]
     },
     "kk_halloween": {
       "url": "assets/props/kk_halloween.glb",
-      "bytes": 115844,
+      "bytes": 126768,
       "models": [
         "coffin",
         "coffin_decorated",
@@ -36,27 +37,115 @@
         "grave_A",
         "grave_B",
         "lantern_standing",
+        "crypt",
+        "tree_dead_large_decorated",
         "skull_heap",
         "bone_scatter"
       ]
     },
     "kn_survival": {
       "url": "assets/props/kn_survival.glb",
-      "bytes": 20544,
+      "bytes": 39548,
       "models": [
         "bedroll",
         "campfire-pit",
-        "workbench-anvil"
+        "workbench-anvil",
+        "camp_tent"
       ]
     },
     "kn_graveyard": {
       "url": "assets/props/kn_graveyard.glb",
-      "bytes": 23628,
+      "bytes": 39224,
       "models": [
         "urn-round",
         "urn-square",
         "altar-stone",
-        "pillar-obelisk"
+        "pillar-obelisk",
+        "obelisk_ring"
+      ]
+    },
+    "kn_castle": {
+      "url": "assets/props/kn_castle.glb",
+      "bytes": 56284,
+      "models": [
+        "siege-catapult",
+        "siege-ballista",
+        "siege-trebuchet"
+      ]
+    },
+    "kn_town": {
+      "url": "assets/props/kn_town.glb",
+      "bytes": 37500,
+      "models": [
+        "fountain-round-detail",
+        "fountain-square"
+      ]
+    },
+    "kk_forest": {
+      "url": "assets/props/kk_forest.glb",
+      "bytes": 97840,
+      "models": [
+        "Tree_1_A_Color1",
+        "Tree_2_A_Color1",
+        "Tree_3_A_Color1",
+        "Tree_4_A_Color1",
+        "Tree_4_C_Color1",
+        "Tree_Bare_1_A_Color1",
+        "Tree_Bare_2_A_Color1",
+        "Bush_2_A_Color1",
+        "Bush_3_A_Color1",
+        "Bush_4_A_Color1",
+        "Rock_1_K_Color1",
+        "Rock_3_R_Color1",
+        "Rock_3_A_Color1",
+        "cairn"
+      ]
+    },
+    "kk_resource": {
+      "url": "assets/props/kk_resource.glb",
+      "bytes": 141564,
+      "models": [
+        "Iron_Bars_Stack_Large",
+        "Iron_Bars_Stack_Medium",
+        "Copper_Bars_Stack_Large",
+        "Gold_Bars_Stack_Small",
+        "Pallet_Wood_Covered_A",
+        "Pallet_Wood_Covered_B",
+        "Wood_Planks_Stack_Medium",
+        "Wood_Planks_Stack_Small",
+        "Wood_Log_Stack"
+      ]
+    },
+    "q_fantasy": {
+      "url": "assets/props/q_fantasy.glb",
+      "bytes": 477972,
+      "models": [
+        "Bookcase_2",
+        "Cabinet",
+        "WeaponStand",
+        "Cauldron",
+        "Cage_Small",
+        "Workbench",
+        "Book_Stack_1",
+        "Book_Stack_2",
+        "BookGroup_Small_1",
+        "BookGroup_Small_2",
+        "BookGroup_Small_3",
+        "Table_Large",
+        "Vase_2",
+        "Vase_4",
+        "Barrel_Holder",
+        "reading_nook",
+        "works",
+        "cauldron_fire"
+      ]
+    },
+    "pp_qd": {
+      "url": "assets/props/pp_qd.glb",
+      "bytes": 76424,
+      "models": [
+        "sword_mount",
+        "horse_monument"
       ]
     }
   }

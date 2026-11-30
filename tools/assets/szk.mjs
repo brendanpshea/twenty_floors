@@ -1,11 +1,12 @@
 // Prints the native size of source models: node szk.mjs <folder under assets-src> <name...>
 import {NodeIO} from '@gltf-transform/core';
 import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import fs from 'node:fs';
 import {SRC} from './paths.mjs';
 const [dir,...names]=process.argv.slice(2);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);
 for(const n of names){
-  const doc=await io.read(SRC+dir+'/'+n+'.glb');
+  const base=SRC+dir+'/'+n;const doc=await io.read(['.glb','.gltf.glb','.gltf'].map(e=>base+e).find(p=>fs.existsSync(p)));
   const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];let tris=0;
   for(const nd of doc.getRoot().listNodes()){
     const m=nd.getMesh();if(!m)continue;

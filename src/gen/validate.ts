@@ -75,26 +75,51 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   coffin: true,
   gravestone: true,
   lantern: false,
+  // Richer dressing (cauldron, cage and workbench stand like furniture; pallets and the wall mount follow the same rules)
+  cauldron: true,
+  cage: true,
+  workbench: true,
+  pallet: true,
+  sword_mount: false,
+  // Landmarks (src/gen/dress.ts places at most one per floor, in a big room, never on a route): one large blocking centrepiece
+  lm_tent: true,
+  lm_mausoleum: true,
+  lm_obelisk: true,
+  lm_fountain: true,
+  lm_mushroom_tree: true,
+  lm_siege: true,
+  lm_reading: true,
+  lm_works: true,
+  lm_ice_spire: true,
+  lm_statue: true,
+  lm_cauldron: true,
+  lm_hoard: true,
+  lm_great_tree: true,
+  lm_dead_tree: true,
+  lm_cairn: true,
 };
 
+/** Landmark prop types (one per theme, see dressData LANDMARKS). */
+export const LANDMARK_TYPES: readonly string[] = Object.keys(PROP_BLOCKING).filter((t) => t.startsWith('lm_'));
+
 const THEME_PROPS: Record<string, string[]> = {
-  warrens: ['stalagmite', 'mushrooms', 'campfire'],
-  crypt: ['sarcophagus', 'brazier', 'statue', 'urn', 'cobweb', 'coffin', 'gravestone'],
-  depths: ['crystal', 'broken_pillar', 'chain'],
-  sewers: ['grate', 'pipe', 'mushrooms', 'brazier', 'cobweb'],
-  fungal: ['giant_mushroom', 'mushrooms', 'stalagmite', 'cobweb'],
-  hold: ['bunk', 'table', 'weapon_rack', 'banner', 'palisade', 'dummy', 'brazier', 'campfire'],
-  library: ['bookshelf', 'desk', 'lectern', 'book_pile', 'candelabra', 'statue', 'cobweb'],
-  foundry: ['forge', 'anvil', 'crucible', 'ingots', 'chain', 'brazier', 'broken_pillar'],
-  ice: ['ice_spike', 'snow_drift', 'crystal', 'campfire'],
-  forest: ['gnarled_tree', 'bush', 'log', 'standing_stone', 'mushrooms', 'campfire'],
-  marsh: ['gnarled_tree', 'bush', 'reeds', 'log', 'mushrooms', 'campfire'],
-  peaks: ['boulder', 'standing_stone', 'gnarled_tree', 'snow_drift', 'crystal', 'campfire'],
-  hell: ['altar', 'iron_bars', 'sigil', 'chain', 'brazier', 'statue', 'broken_pillar'],
-  lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier'],
-  ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire', 'gravestone'],
+  warrens: ['stalagmite', 'mushrooms', 'campfire', 'lm_tent'],
+  crypt: ['sarcophagus', 'brazier', 'statue', 'urn', 'cobweb', 'coffin', 'gravestone', 'sword_mount', 'lm_mausoleum'],
+  depths: ['crystal', 'broken_pillar', 'chain', 'cage', 'lm_obelisk'],
+  sewers: ['grate', 'pipe', 'mushrooms', 'brazier', 'cobweb', 'lm_fountain'],
+  fungal: ['giant_mushroom', 'mushrooms', 'stalagmite', 'cobweb', 'lm_mushroom_tree'],
+  hold: ['bunk', 'table', 'weapon_rack', 'banner', 'palisade', 'dummy', 'brazier', 'campfire', 'workbench', 'sword_mount', 'lm_siege'],
+  library: ['bookshelf', 'desk', 'lectern', 'book_pile', 'candelabra', 'statue', 'cobweb', 'workbench', 'lm_reading'],
+  foundry: ['forge', 'anvil', 'crucible', 'ingots', 'chain', 'brazier', 'broken_pillar', 'cauldron', 'workbench', 'lm_works'],
+  ice: ['ice_spike', 'snow_drift', 'crystal', 'campfire', 'lm_ice_spire'],
+  forest: ['gnarled_tree', 'bush', 'log', 'standing_stone', 'mushrooms', 'campfire', 'lm_great_tree'],
+  marsh: ['gnarled_tree', 'bush', 'reeds', 'log', 'mushrooms', 'campfire', 'lm_dead_tree'],
+  peaks: ['boulder', 'standing_stone', 'gnarled_tree', 'snow_drift', 'crystal', 'campfire', 'lm_cairn'],
+  hell: ['altar', 'iron_bars', 'sigil', 'chain', 'brazier', 'statue', 'broken_pillar', 'cauldron', 'cage', 'lm_cauldron'],
+  lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier', 'lm_hoard'],
+  ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire', 'gravestone', 'lm_statue'],
 };
-const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug', 'keg', 'trunk', 'lantern'];
+const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug', 'keg', 'trunk', 'lantern', 'pallet'];
 
 /** Whether a floor of this theme may hold a prop of this type. */
 export function propAllowed(theme: string, type: string): boolean {
@@ -402,6 +427,7 @@ export function validateFloor(plan: FloorPlan): string[] {
   // Props and lights.
   const propAt = new Map<string, boolean>();
   const blockingAt = new Set<number>();
+  if (plan.props.filter((p) => p.type.startsWith('lm_')).length > 1) fail('more than one landmark');
   for (const p of plan.props) {
     if (!propAllowed(plan.theme, p.type)) fail(`prop ${p.type} not allowed in ${plan.theme}`);
     if (PROP_BLOCKING[p.type] !== p.blocking) fail(`prop ${p.type} blocking flag wrong`);

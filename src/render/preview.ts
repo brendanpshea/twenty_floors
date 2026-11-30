@@ -153,14 +153,19 @@ function setFog(on: boolean): void {
 /** `gallery=1`: a flat lit room with every prop type in a grid (8 per row, 2 cells apart, in PROP_TYPES order, starting at cell 3,3). */
 function galleryPlan(t: ThemeId): FloorPlan {
   // `only=models`: just the model-backed types, each repeated 4 times so every variant shows (cells are picked by hash)
-  const types = params.get('only') === 'models' ? Object.keys(MODEL_PROPS).flatMap((k) => [k, k, k, k]) : PROP_TYPES;
-  const cols = 8;
-  const w = cols * 2 + 4;
-  const h = Math.ceil(types.length / cols) * 2 + 4;
+  // `only=lm` the landmarks (x3), `only=a,b,c` named types (x4); `cols=` and `gap=` set the grid (cells apart).
+  const only = params.get('only');
+  const rep = (k: string, n: number): string[] => Array.from({ length: n }, () => k);
+  const types =
+    only === 'models' ? Object.keys(MODEL_PROPS).flatMap((k) => rep(k, 4)) : only === 'lm' ? PROP_TYPES.filter((k) => k.startsWith('lm_')).flatMap((k) => rep(k, 3)) : only ? only.split(',').flatMap((k) => rep(k, 4)) : PROP_TYPES;
+  const cols = Number(params.get('cols') ?? 8);
+  const gap = Number(params.get('gap') ?? 2);
+  const w = cols * gap + 4;
+  const h = Math.ceil(types.length / cols) * gap + 4;
   const d = new Draft(w, h);
   d.rect(1, 1, w - 2, h - 2);
   d.wallsAround();
-  types.forEach((type, i) => d.prop(type, 3 + (i % cols) * 2, 3 + Math.floor(i / cols) * 2, Number(params.get('rot') ?? 0), false));
+  types.forEach((type, i) => d.prop(type, 3 + (i % cols) * gap, 3 + Math.floor(i / cols) * gap, Number(params.get('rot') ?? 0), false));
   autoLights(d, t);
   return d.toPlan(t, { x: 2, y: 2 }, { x: w - 3, y: h - 3 }, 1);
 }
@@ -220,7 +225,8 @@ async function setup(): Promise<void> {
   heroCell = { ...plan.entrance };
   renderer.spawnEntity('hero', { model: params.get('hero') ?? 'hero_knight' }, heroCell, { faction: 'player', size: 'medium' });
   // The floor's own cast (every monster only for the scripted demo, which names some directly).
-  const cast = bestiary ? bestiaryCast() : params.get('gallery') === '1' ? [] : params.get('demo') === '1' ? MONSTERS : MONSTERS.filter((m) => m.themes.includes(plan.theme));
+  const noMon = params.get('nomon') === '1';
+  const cast = noMon ? [] : bestiary ? bestiaryCast() : params.get('gallery') === '1' ? [] : params.get('demo') === '1' ? MONSTERS : MONSTERS.filter((m) => m.themes.includes(plan.theme));
   cast.forEach((m, i) => {
     const cell = bestiary ? { x: 4 + (i % 6) * 3, y: 4 + Math.floor(i / 6) * 3 } : pick(3 + i, 0);
     monsters.set(m.id, { hp: 20, max: 20, cell: { ...cell } });
@@ -232,11 +238,11 @@ async function setup(): Promise<void> {
     heroCell = { ...c };
     renderer.placeEntity('hero', c);
   }
-  plan.restSpots.forEach((c, i) => renderer.spawnEntity(`rest${i}`, { model: 'rest_site' }, c, { faction: 'ally', size: 'small' }));
+  if (!noMon) plan.restSpots.forEach((c, i) => renderer.spawnEntity(`rest${i}`, { model: 'rest_site' }, c, { faction: 'ally', size: 'small' }));
   if (params.get('spent') === '1') plan.restSpots.forEach((_, i) => renderer.setEntityState(`rest${i}`, { dead: true }));
   const chestCell = params.get('gallery') === '1' || bestiary ? { x: 1, y: 1 } : pick(2, 3);
   chestCellG = { ...chestCell };
-  renderer.spawnEntity('chest', { model: params.get('chest') === 'boss' ? 'chest_boss' : 'chest' }, chestCell, { faction: 'ally', size: 'small' });
+  if (!noMon) renderer.spawnEntity('chest', { model: params.get('chest') === 'boss' ? 'chest_boss' : 'chest' }, chestCell, { faction: 'ally', size: 'small' });
   if (params.get('chestopen') === '1') renderer.setEntityState('chest', { dead: true });
   if (params.get('chestappear') === '1') {
     renderer.setEntityState('chest', { visible: false });
@@ -493,7 +499,19 @@ function applyOrbit(): void {
   const cam = params.get('cam') ?? 'a';
   const at = params.get('at');
   const bossRoom = plan.rooms.find((r) => r.role === 'boss');
-  const atCell: GridPos | undefined = at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined;
+  // `at=landmark`: the floor's landmark prop (a `lm_*` type); `at=dense`: the room holding most props.
+  let propRoom: GridPos | undefined;
+  if (at === 'landmark') propRoom = plan.props.find((p) => p.type.startsWith('lm_'))?.pos;
+  if (at === 'dense' || (at === 'landmark' && !propRoom)) {
+    const per = new Map<number, number>();
+    for (const p of plan.props) {
+      const r = plan.roomIds[p.pos.y * plan.width + p.pos.x] as number;
+      if (r >= 0 && p.type !== 'torch') per.set(r, (per.get(r) ?? 0) + 1);
+    }
+    const best = [...per.entries()].sort((a, b) => b[1] - a[1])[0];
+    propRoom = best ? plan.rooms[best[0]]?.center : undefined;
+  }
+  const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
   const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : null);
   const hero = plan.entrance;
   const presets: Record<string, { yaw: number; pitch: number; dist: number }> = {
