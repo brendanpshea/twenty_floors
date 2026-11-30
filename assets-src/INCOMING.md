@@ -42,3 +42,33 @@ yeti S1E7idPFhe, giant-ish Big arm KaVJET0WHx) are listed in tools/assets/README
   bone_*/ribcage (bones), shrine*/plaque_candles (shrine vignettes), lantern_*,
   tree_dead_* (gnarled_tree), arch/fence*, crypt, post_skull. Skip pumpkins and pines.
 - Skipped: KayKit Furniture Bits (modern home furniture; only rugs/book_set might fit).
+
+## Second creature batch (poly.pizza, 29-30 Nov)
+
+| file | use | licence |
+|---|---|---|
+| pp_wasp, pp_armabee | giant wasp / giant insects (flying, Quaternius) | CC0 |
+| pp_panther, pp_mountainlion | panther, lion, displacer-beast base (one run cycle, morph targets) | CC-BY 3.0 Google Data Arts Team |
+| pp_vulture, pp_owl, pp_eagle | giant vulture, giant owl, giant eagle (flying cycle only, morph targets) | CC-BY 3.0 Google Data Arts Team |
+| pp_monkroose | ape / gorilla (Quaternius) | CC0 |
+| pp_skeletonQ, pp_skeletonQ2 | Quaternius skeletons (alternatives to KayKit) | CC0 |
+| pp_king | noble / lord NPC (Quaternius) | CC0 |
+| pp_pinkslime, pp_greenblob | oozes (Quaternius) | CC0 |
+| pp_zombiehalf | crawling zombie (Quaternius) | CC-BY 3.0: credit needed |
+
+Searched with nothing new animated: tiger, gorilla, rhino, elephant, mammoth, griffin,
+golem, elemental, mummy, vampire, mimic, beholder/eye, plant, treant, scorpion, ant,
+beetle, hydra, serpent, naga, mermaid, centaur, minotaur, cyclops, troll, ogre.
+Raw results: tools/assets `node pp.mjs <term>`.
+
+## Kenney kits (CC0, kenney.nl; GLB folders + License.txt + Preview.png)
+
+- kenney_graveyard-kit: crypt and graveyard: gravestones, crypts, coffins, altars,
+  iron fences, urns, lanterns, candles, fire basket, pillars/obelisk, dead pines,
+  rocks, debris, plus five small animated-free characters (ghost, skeleton, vampire, zombie, keeper).
+- kenney_mini-dungeon: barrel, chest, coin, pot, potion, rocks, stones, trap, banner, table, chair, weapons, shields.
+- kenney_survival-kit: bedrolls, tents, campfire pit/stand, barrels, boxes, rocks, logs, trees, workbench/anvil (camp vignettes).
+- kenney_nature-kit: trees, rocks, cliffs, campfires, mushrooms, plants, bridges (forest, marsh, peaks themes).
+- kenney_castle-kit: banners, flags, rocks, siege engines, towers (hold theme).
+- kenney_fantasy-town-kit: fountains, carts, stalls, lanterns, hedges, rocks, trees.
+Kenney and KayKit share a similar chunky low-poly style; KayKit matches our heroes most closely.

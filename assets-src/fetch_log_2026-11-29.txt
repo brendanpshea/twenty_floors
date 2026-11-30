@@ -18,3 +18,17 @@ stag | tQdzbZ1Cmw | Quaternius | CC0 1.0 | Stag | 1044172 | https://poly.pizza/m
 deer | T6Cs7tmMHJ | Quaternius | CC0 1.0 | Deer | 1007564 | https://poly.pizza/m/T6Cs7tmMHJ | 2026-11-29
 shark | YYsK3gRCBZ | Quaternius | CC0 1.0 | Shark | 527836 | https://poly.pizza/m/YYsK3gRCBZ | 2026-11-29
 anglerfish | MRjSlwCjHM | Quaternius | CC0 1.0 | Anglerfish | 182328 | https://poly.pizza/m/MRjSlwCjHM | 2026-11-29
+wasp | 3aQgc75sUR | Quaternius | CC0 1.0 | Wasp | 441256 | https://poly.pizza/m/3aQgc75sUR | 2026-11-30
+armabee | 42djT5zJnx | Quaternius | CC0 1.0 | Armabee | 143736 | https://poly.pizza/m/42djT5zJnx | 2026-11-30
+panther | JcAlAQynld | Google Data Arts Team | CC-BY 3.0 | Black Panther | 95952 | https://poly.pizza/m/JcAlAQynld | 2026-11-30
+mountainlion | MKOuVluVBe | Google Data Arts Team | CC-BY 3.0 | Mountain Lion | 116256 | https://poly.pizza/m/MKOuVluVBe | 2026-11-30
+vulture | Fsfrkredfd | Google Data Arts Team | CC-BY 3.0 | Vulture | 132068 | https://poly.pizza/m/Fsfrkredfd | 2026-11-30
+owl | LxDvGVarJ2 | Google Data Arts Team | CC-BY 3.0 | Flying Owl | 122268 | https://poly.pizza/m/LxDvGVarJ2 | 2026-11-30
+eagle | Ug45M2A4Vv | Google Data Arts Team | CC-BY 3.0 | Flying Eagle | 135940 | https://poly.pizza/m/Ug45M2A4Vv | 2026-11-30
+monkroose | j4rVPvxyLg | Quaternius | CC0 1.0 | Monkroose | 421164 | https://poly.pizza/m/j4rVPvxyLg | 2026-11-30
+skeletonQ | DM4QScSmbS | Quaternius | CC0 1.0 | Skeleton | 484864 | https://poly.pizza/m/DM4QScSmbS | 2026-11-30
+skeletonQ2 | wODZYCgX5Z | Quaternius | CC0 1.0 | Skeleton | 178460 | https://poly.pizza/m/wODZYCgX5Z | 2026-11-30
+king | I1gTjmuK2m | Quaternius | CC0 1.0 | King | 2004432 | https://poly.pizza/m/I1gTjmuK2m | 2026-11-30
+pinkslime | AyP8sQmDLh | Quaternius | CC0 1.0 | Pink Slime | 62652 | https://poly.pizza/m/AyP8sQmDLh | 2026-11-30
+greenblob | y4kJh8EeYS | Quaternius | CC0 1.0 | Green Blob | 74812 | https://poly.pizza/m/y4kJh8EeYS | 2026-11-30
+zombiehalf | Htcsn9OrXJ | Quaternius | CC-BY 3.0 | Zombie half | 274224 | https://poly.pizza/m/Htcsn9OrXJ | 2026-11-30
