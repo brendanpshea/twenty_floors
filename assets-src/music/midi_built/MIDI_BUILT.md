@@ -23,7 +23,7 @@ starting point for a later pass.
 | mussorgsky_pictures_baba_yaga | Mussorgsky, Pictures: Baba Yaga | Wikimedia Commons "Mussorgsky Pictures Exhibition Piano Score.pdf" (public domain) | bars 1-7 of about 200 | low |
 | bach_goldberg_aria | Bach, Goldberg Aria | Wikimedia Commons "Goldberg Variations complete score.pdf" (CC0) | bars 1-4 of 32 | right hand high, bass low |
 | liszt_csardas_macabre | Liszt, Csardas macabre S.224 | Internet Archive imslp-macabre-s224-liszt-franz (public domain) | bars 1-3 | medium/low |
-| grieg_elegie_op47_no7 | Grieg, Lyric Pieces Op. 47 No. 7 Elegie | Bergen Public Library scan, Internet Archive BSG_4SCSUP5003_4NOR (public domain) | bars 1-2 | low |
+| grieg_elegie_op47_no7 | Grieg, Lyric Pieces Op. 47 No. 7 Elegie | Bergen Public Library scan, Internet Archive BSG_4SCSUP5003_4NOR (public domain), PDF pp. 20-21 | COMPLETE, 97 bars (OMR draft corrected by a Sonnet agent); tempo words, dynamics and printed pedal entered | medium-high: soft 1400 px scan; inner chords a#3+c#4 / b#3+d#4 (bars 18-24, 57-63) rest on reading small sharps; bars 58-97 checked at lower zoom; pedal release at bar 9 is a guess |
 
 Not built (no attempt survived):
 - No usable score found: Debussy Voiles and La cathedrale engloutie (the "cathedrale" scan found was an orchestral arrangement); Liszt Nuages gris; Grieg Notturno Op. 54 No. 4 (only Grieg's handwritten orchestral manuscript); Scriabin Prelude Op. 11 No. 4; Alkan Le festin d'Esope (the Archive item stops at etude No. 7).
