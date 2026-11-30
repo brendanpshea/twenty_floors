@@ -95,3 +95,9 @@ await cutPart({srcFile:MODELS+'ogre_smooth.glb',meshNode:'Zombie_Arm',jointRe:/^
   prims:{Atlas:'Atlas'},out:'ogre_head',partName:'Ogre_Head'});
 // the serpent body without its head (Quaternius snake): a trailing tail for kit-bashed serpent-bodied creatures (marilith)
 await cutPart({srcFile:MODELS+'snake.glb',meshNode:'Snake',jointRe:/^(Root|Body|Chest|Tail\d?)$/,anchorJoints:['Chest'],prims:{DarkGreen:'Snake_Main',LightGreen:'Snake_Belly'},out:'snake_body',partName:'Snake_Body'});
+// the bull's head (skull, muzzle, eyes; its short horns are left out, the dragon's go on instead) for the bull-skulled skeleton minotaur
+await cutPart({srcFile:MODELS+'bull.glb',meshNode:'Cow',jointRe:/^Head$/,anchorJoints:['Head'],prims:{Main:'Bull_Skin',Muzzle:'Bull_Muzzle',Eye_Black:'Bull_Eye',Eye_White:'Bull_EyeWhite',Main_Light:'Bull_Skin'},out:'bull_head',partName:'Bull_Head'});
+// the bull's own horns, enlarged about their roots (K) so they can be mounted big on the skeleton minotaur skull
+const BH_K=2.4;
+await cutPart({srcFile:MODELS+'bull.glb',meshNode:'Cow',jointRe:/^Head$/,anchorJoints:['Head'],prims:{Horns:'Horn'},out:'bull_horns',partName:'Bull_Horns',
+  xform:([x,y,z])=>{const bx=-0.11+Math.sign(x+0.11)*0.95,by=4.12,bz=4.0;return [bx+(x-bx)*BH_K,by+(y-by)*BH_K,bz+(z-bz)*BH_K];}});

@@ -50,7 +50,6 @@ export const TOUGH_CRYPT: MonsterDef[] = [
   // Simplified: Gore's charge rider (extra Piercing damage and Prone after moving 20+ ft. straight at the target) is
   // dropped because the engine cannot test a straight-line approach; Gore is its plain piercing hit. Poisoned
   // condition immunity kept; Exhaustion is not expressible.
-  // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a horned minotaur skeleton (not in the current packs); skeleton_warrior scaled up as stand-in.
   {
     id: 'minotaur_skeleton',
     name: 'Minotaur Skeleton',
@@ -93,7 +92,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
         damage: [{ dice: '2d10+4', type: 'bludgeoning' }],
       },
     ],
-    visual: { model: 'skeleton_warrior', tint: 0xffd890, scale: 1.55 },
+    visual: { model: 'skel_minotaur', scale: 2.0 },
     themes: ['crypt'],
     role: 'elite',
     description: 'The rattling bones of a labyrinth beast.',

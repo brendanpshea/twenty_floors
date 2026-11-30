@@ -60,6 +60,7 @@ describe('monster models', () => {
       hoofed: ['gorgon', 'mammoth', 'giant_boar', 'hippogriff'],
       apesAndMen: ['giant_ape', 'assassin', 'stirge', 'salamander'],
       wolves: ['dire_wolf', 'worg', 'winter_wolf', 'hell_hound'],
+      boneBodies: ['skeleton', 'minotaur_skeleton', 'bone_devil', 'ice_devil', 'chain_devil'],
       bears: ['brown_bear', 'polar_bear', 'owlbear'],
       nagas: ['spirit_naga', 'guardian_naga', 'behir', 'remorhaz', 'purple_worm'],
       dragonColours: ['young_red_dragon', 'young_white_dragon', 'young_silver_dragon', 'young_gold_dragon', 'young_brass_dragon', 'young_bronze_dragon', 'young_copper_dragon', 'young_green_dragon', 'young_blue_dragon', 'young_black_dragon'],

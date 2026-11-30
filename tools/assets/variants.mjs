@@ -25,6 +25,8 @@ export const sources={
   wSwordC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/sword_C.gltf',
   wBowB:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/bow_B_withString.gltf',
   wHammerC:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/hammer_C.gltf',
+  wAxeB:SRC+'kki_fantasy-weapons-bits/KayKit_FantasyWeaponsBits_1.0_FREE/Assets/gltf/axe_B.gltf',
+  bullHead:SRC+'parts/bull_head.glb', bullHorns:SRC+'parts/bull_horns.glb',
   // static parts cut out of shipped models by build-parts.mjs (anchor node 'anchor'): dragon wings/horns/tail, a spare ogre head
   snakeBody:SRC+'parts/snake_body.glb', dragonWings:SRC+'parts/dragon_wings.glb', dragonHorns:SRC+'parts/dragon_horns.glb', dragonTail:SRC+'parts/dragon_tail.glb', ogreHead:SRC+'parts/ogre_head.glb',
   skelWarriorBuilt:MODELS+'skeleton_warrior.glb',   // output of build-models.mjs: has the pack's curved Skeleton_Blade already on a hand slot skelMinion:KS+'Skeleton_Minion.glb',

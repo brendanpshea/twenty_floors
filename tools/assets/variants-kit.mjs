@@ -42,6 +42,11 @@ export function kitVariants({rules,mats,rc,variants}){
     skelIce:skelRule({bh:200,bs:1.1,bv:0.95,ch:215,cv:0.9}),
     skelChain:skelRule({bh:15,bs:0.8,bv:0.4,ch:0,cv:0.6}),
     skelBone:skelRule({bh:40,bs:0.7,bv:0.9}),
+    // minotaur skeleton: bone to a cold ivory, the steel greys (armour plates) to dark iron-brown
+    skelMino:(r,g,b)=>{const [h,s,v]=rgb2hsv(r,g,b);
+      if(h>=10&&h<=50&&s>0.1&&s<0.5&&v>0.55)return hsv2rgb(46,s*0.45,Math.min(1,v*1.05));
+      if(s<0.2&&v>0.15)return hsv2rgb(25,0.4,v*0.55);
+      return null;},
   });
 
   // rogue palette (teal/blue clothes, hue 130-190) to violet: the incubus
@@ -58,6 +63,7 @@ export function kitVariants({rules,mats,rc,variants}){
   const weaponOgre=(src,part,s,anchor='handslot.r')=>({src:src,part,anchor,bone:'LowerArm.R',at:{bone:'Middle1.R'},s,aim:{fromForearm:{hand:'Middle1.R',elbow:'LowerArm.R',k:0.7}}});
   const og=(name,rule,attach=[],extra={})=>({name,base:'ogre_smooth',recolor:rc(rule),textureMax:256,attach,...extra});
 
+  const MINO={headAt:[0,0.22,0.03],headS:0.36,headRot:[-20,0,0],hornAt:[0,0.3,0.0],hornS:0.5,hornRot:[0,0,0],axeS:1.5,axeRot:[90,0,0],...JSON.parse(process.env.MINO||'{}')};
   variants.push(
     // winged / horned fiends
     og('fiend_pit','ogreRed',[wingsOgre(0.5),hornsOgre(0.3)],{materialsAfter:mats({Wing_Membrane:0x7a1010,Wing_Bone:0x2a0808,Horn:0x1c1410})}),
@@ -73,6 +79,13 @@ export function kitVariants({rules,mats,rc,variants}){
      attach:[wingsKK(0.85),hornsKK(0.5,[0,0.72,0.04])],materialsAfter:mats({Wing_Membrane:0x9cd8f0,Wing_Bone:0x3a6e9a,Horn:0x2a5a8a})},
     {name:'fiend_chain',base:'skeleton_warrior',textureMax:256,remove:['Skeleton_Warrior_Helmet'],recolor:rc('skelChain'),
      attach:[hornsKK(0.5,[0,0.72,0.04])],materialsAfter:mats({Horn:0x181414})},
+    // minotaur skeleton: bone-white skeleton warrior (helmet and skull removed) with the bull's head (horns, muzzle) cut from bull.glb and a two-handed double axe
+    {name:'skel_minotaur',base:'skeleton_warrior',textureMax:256,remove:['Skeleton_Warrior_Helmet','Skeleton_Warrior_Head','Skeleton_Blade','Skeleton_Shield_Small_A','Skeleton_Warrior_Cloak','Skeleton_Warrior_Eyes'],recolor:rc('skelMino'),
+     attach:[
+       {src:'bullHead',part:'Bull_Head',anchor:'anchor',bone:'head',at:{bone:'head',offset:MINO.headAt},s:MINO.headS,rot:MINO.headRot,name:'M_Head'},
+       {src:'bullHorns',part:'Bull_Horns',anchor:'anchor',bone:'head',at:{bone:'head',offset:MINO.headAt},s:MINO.headS,rot:MINO.headRot,name:'M_Horns'},
+       {src:'wAxeB',part:'axe_B',anchor:'origin',bone:'hand.r',at:{bone:'handslot.r'},s:MINO.axeS,rot:MINO.axeRot,name:'M_Axe'}],
+     materialsAfter:mats({Bull_Skin:0xe6dcc0,Bull_Muzzle:0xb8a888,Horn:0xf4eed8,Bull_Eye:0x120808,Bull_EyeWhite:0x7a1a10})},
     // incubus: the rogue in violet with bat wings and small horns; marilith: the dark knight's torso on a serpent tail instead of legs
     {name:'fiend_incubus',base:'hero_rogue',textureMax:256,recolor:rc('rogueViolet'),
      attach:[wingsKK(1.05,[0,1.3,-0.2]),hornsKK(0.42,[0,0.9,0.04])],materialsAfter:mats({Wing_Membrane:0x3a1a4e,Wing_Bone:0x120818,Horn:0xd8cdb8})},

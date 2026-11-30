@@ -2524,5 +2524,22 @@
   "height": 1.8,
   "variantOf": "hero_rogue",
   "bytes": 362308
+ },
+ "skel_minotaur": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 300532
  }
 }
