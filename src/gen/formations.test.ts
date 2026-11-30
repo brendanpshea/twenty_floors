@@ -38,8 +38,10 @@ describe('hazards in the plan and the nav grid', () => {
   it('says which themes burn and which freeze', () => {
     for (const theme of THEMES) {
       for (const plan of floors.get(theme)!) {
-        expect(plan.chasmHazard).toBe(LAVA.includes(theme) ? 'lava' : 'fall');
-        expect(plan.waterHazard).toBe(theme === 'ice' ? 'ice' : 'water');
+        // The final floor's colour decides: lava chasms only in the red lair, a frozen sheet of water in the white one.
+        const lavaHere = plan.lair ? plan.lair.colour === 'red' : LAVA.includes(theme);
+        expect(plan.chasmHazard).toBe(lavaHere ? 'lava' : 'fall');
+        expect(plan.waterHazard).toBe(theme === 'ice' || plan.lair?.colour === 'white' ? 'ice' : 'water');
       }
     }
   });

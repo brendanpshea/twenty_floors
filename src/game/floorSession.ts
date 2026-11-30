@@ -29,6 +29,7 @@ import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
+import { lairSpec, lairTitle } from '../core/lair';
 import { detectHazards, newHazardVisuals, seedHazardVisuals, syncHazards } from './hazards';
 import { RESUME_VERSION, applyCreatureDiff, applyTrapBits, creatureDiff, decodeSeen, encodeSeen, isEmptyDiff, planHash, trapBits, writeResume } from './resume';
 import type { FightRecord, FloorBase, FloorSnapshot } from './resume';
@@ -167,12 +168,14 @@ export class FloorSession {
     const { renderer, ui } = deps;
     const depth = run.depth;
     const theme = floorTheme(run.runSeed, depth, deps.options);
-    const themeName = THEMES[theme].name;
+    let themeName = THEMES[theme].name;
     ui.setLoading(`Floor ${depth}: ${themeName}`);
     if (snap && (snap.runSeed !== run.runSeed || snap.depth !== depth || !Number.isInteger(snap.attempt) || snap.attempt < 1)) throw new Error('The snapshot is of another floor');
 
     const seed = floorSeed(run.runSeed, depth);
     const plan = generateFloor({ seed, depth, theme });
+    // The final floor shows the dragon the run rolled: "The Red Dragon's Lair".
+    if (plan.lair) themeName = lairTitle(plan.lair.colour);
     const nav = createNavGrid(plan);
     const floorRng = new Rng(seed);
     const placed = buildEncounters(plan, MONSTERS, floorRng.fork('encounters'));
@@ -308,6 +311,7 @@ export class FloorSession {
     ui.setLoading(null);
     ui.banner(`Floor ${depth}`, snap ? 'Resumed' : themeName);
     if (!snap) this.ctx.say(`Floor ${depth}: ${themeName}. ${THEMES[theme].tagline}`);
+    if (!snap && this.state.plan.lair) this.ctx.say(`${lairSpec(this.state.plan.lair.colour).name} dragon: ${lairSpec(this.state.plan.lair.colour).blurb}`);
   }
 
   // ---------------------------------------------------------- mid-floor snapshot

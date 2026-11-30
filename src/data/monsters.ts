@@ -9,6 +9,7 @@ import { CASTER_MONSTERS } from './monsters/casters';
 import { HELL_MONSTERS } from './monsters/hell';
 import { ICE_MONSTERS } from './monsters/ice';
 import { LAIR_MONSTERS } from './monsters/lair';
+import { LAIR_KOBOLDS } from './monsters/lairKobolds';
 import { DEEP_DRAGONS } from './monsters/deepDragons';
 import { DEEP_REGULARS } from './monsters/deepRegulars';
 import { ELITE_MONSTERS } from './monsters/elites';
@@ -3577,6 +3578,7 @@ const BASE_MONSTERS: MonsterDef[] = [
   ...RUIN_MONSTERS,
   ...HELL_MONSTERS,
   ...LAIR_MONSTERS,
+  ...LAIR_KOBOLDS,
   ...OUTDOOR_MONSTERS,
   ...DEEP_DRAGONS,
   ...DEEP_REGULARS,

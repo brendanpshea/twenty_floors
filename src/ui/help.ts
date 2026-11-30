@@ -164,7 +164,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['fire', 'shove'],
     title: 'Deep floors',
-    text: 'From floor 10, vents glow the round before they erupt: step off them. Cracked floor and thin ice are spotted like traps; shoved or heavy creatures break through.',
+    text: 'From floor 10, vents glow the round before they erupt: step off them. Cracked floor and thin ice are spotted like traps; shoved or heavy creatures break through. In the dragon\'s lair, marked cells are struck or poisoned the next round: move off them.',
   },
   {
     icons: ['role-healer', 'stance-focus'],

@@ -1,4 +1,6 @@
 import type { GridPos, NavGrid, ThemeId } from './types';
+import type { DragonColour, LairFx } from './lair';
+import { lairSpec } from './lair';
 
 /**
  * Floor hazards for the deep floors (HOUSE RULES, first slice): erupting vents, a collapsing floor and thin ice. Everything that
@@ -88,8 +90,13 @@ export const HAZARD_TUNING = {
 };
 
 /** True when floor hazards may be placed on this floor at all. */
-export function hazardsFor(depth: number, theme: ThemeId): ThemeHazards | null {
+export function hazardsFor(depth: number, theme: ThemeId, lairColour?: DragonColour): ThemeHazards | null {
   if (!HAZARD_TUNING.enabled || depth < HAZARD_TUNING.minDepth) return null;
+  // The final floor: the dragon's colour decides (the lair's own vents, thin ice or sinking sand).
+  if (lairColour) {
+    const s = lairSpec(lairColour);
+    return s.vents || s.thin || s.cracks ? { ...(s.vents ? { vents: s.vents } : {}), ...(s.thin ? { thin: s.thin } : {}), ...(s.cracks ? { cracks: s.cracks } : {}) } : null;
+  }
   return HAZARD_TUNING.themes[theme] ?? null;
 }
 
@@ -145,6 +152,8 @@ export class FloorHazards {
   /** Collapsed tiles and broken ice: they are chasm or water cells now. */
   readonly gone = new Set<string>();
   /** Counters for the balance harness and tests: what the hazards did this floor. */
+  /** The dragon's lair effects (floor 20 only): see src/core/lair.ts. */
+  lair?: LairFx;
   readonly stats = { eruptions: 0, eruptionHits: 0, collapses: 0, collapseFalls: 0, iceBreaks: 0, shoves: 0, monsterShoves: 0, climbOuts: 0 };
   private readonly byCell = new Map<number, PlacedHazard>();
   private nav: NavGrid | null = null;

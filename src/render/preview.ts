@@ -39,6 +39,8 @@ const themeAt = (d: number): typeof theme => runThemes?.[Math.max(1, Math.min(20
 if (runThemes) useGen = true;
 if (useGen && (runThemes || params.has('depth')) && !params.has('theme')) theme = themeAt(depth);
 let plan: FloorPlan = makeFixture(theme);
+/** `enc=2`: the floor's own monsters, as the game places them (the last floor's dragon, brood and kobolds). */
+let encPlaced: ReturnType<typeof buildEncounters> = [];
 let buildMs = 0;
 let genMs = 0;
 let setPiece = '';
@@ -197,8 +199,9 @@ async function setup(): Promise<void> {
     wantPiece = null;
     plan = report.plan;
     // `enc=1`: roll the floor's encounters as the game does and dress rooms after their monsters.
-    if (params.get('enc') === '1') {
+    if (params.get('enc') === '1' || params.get('enc') === '2') {
       const placed = buildEncounters(plan, MONSTERS, new Rng(plan.seed).fork('encounters'));
+      encPlaced = placed;
       const defs = new Map(MONSTERS.map((m) => [m.id, m]));
       dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: defs.get(p.creature.defId), pos: p.creature.pos })));
     }
@@ -232,6 +235,32 @@ async function setup(): Promise<void> {
     monsters.set(m.id, { hp: 20, max: 20, cell: { ...cell } });
     renderer.spawnEntity(m.id, m.visual, cell, { faction: 'enemy', size: m.size });
   });
+  if (params.get('enc') === '2') {
+    const defs = new Map(MONSTERS.map((m) => [m.id, m]));
+    for (const p of encPlaced) {
+      const d = defs.get(p.creature.defId);
+      if (d) renderer.spawnEntity(p.creature.id, d.visual, p.creature.pos, { faction: 'enemy', size: d.size });
+    }
+    // `marks=1`: the dragon's lair effects as the fight shows them: strikes announced and a lingering zone, round the dragon's room.
+    const lair = plan.lair;
+    if (params.get('marks') === '1' && lair) {
+      const room = plan.rooms[lair.bossRoom];
+      const c = room?.center ?? plan.entrance;
+      const el = ({ red: 'fire', blue: 'lightning', green: 'poison', black: 'acid', white: 'cold' } as const)[lair.colour];
+      const put = (dx: number, dy: number, kind: 'strike' | 'zone', element: string, primed: boolean): void => {
+        const cell = { x: c.x + dx, y: c.y + dy };
+        renderer.setHazard?.(`m_${kind}_${dx}_${dy}`, cell, { kind: 'mark', markKind: kind, element: element as never, primed, label: kind });
+      };
+      put(-3, 2, 'strike', 'bludgeoning', true);
+      put(4, -1, 'strike', 'bludgeoning', true);
+      if (lair.colour === 'blue') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(-5 + dx, -2 + dy, 'strike', 'lightning', true);
+      if (lair.colour === 'green' || lair.colour === 'black' || lair.colour === 'white') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(-5 + dx, -2 + dy, 'zone', el, false);
+      if (lair.colour === 'green' || lair.colour === 'black' || lair.colour === 'white') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(5 + dx, 3 + dy, 'zone', el, true);
+      for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
+      heroCell = { x: c.x - 4, y: c.y + 4 };
+      renderer.placeEntity('hero', heroCell);
+    }
+  }
   if (params.has('mid')) {
     const want = Number(params.get('mid'));
     const c = pick(want, 0);

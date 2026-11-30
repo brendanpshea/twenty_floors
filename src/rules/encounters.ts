@@ -7,6 +7,8 @@ import { templatesFor, type EncounterTemplate } from './encounterTemplates';
 import { instantiateMonster } from './monster';
 import { SWARM_TUNING, extraSwarmCells, pickSwarm, swarmBudget, swarmCandidates } from './swarm';
 import { CASTER_SCREEN, pickCasterScreen, placeScreen, screenCasters, screenKinds as screenKindsOf } from './casterScreen';
+import { LAIR_TUNING } from '../core/lair';
+import { buildLairEncounters } from './lairEncounters';
 
 export interface PlacedMonster {
   creature: Creature;
@@ -105,6 +107,15 @@ export interface EncounterTuning {
   escortExtras: Partial<Record<ThemeId, string[]>>;
   /** Chance that a boss-room escort of a theme with escortExtras is swapped for one of them (own dice, the main stream is untouched). */
   escortExtraChance: number;
+  /** From this floor on, a boss-room escort extra must have a challenge rating of at least `escortExtraMinCr`: no weak filler (a CR 1/8 kobold) beside a deep boss. */
+  escortExtraStrongFrom: number;
+  escortExtraMinCr: number;
+  /**
+   * HOUSE RULE (bosses as elites): a boss-role monster may stand in an ordinary room, as an elite, on floors from `from` in the listed
+   * themes (its own theme or one that borrows it), never as the floor's own boss. It is drawn like any elite: within the floor's budget and
+   * cast window. This is also how monsters whose home floor is early or whose theme has no deep floor reach the deep floors.
+   */
+  bossElites: Record<string, { from: number; themes: ThemeId[] }>;
   /** From this depth the boss room's escorts may be of any role and one more than `maxBossMinions` (the boss room is the peak). */
   richEscortsFromDepth: number;
 }
@@ -184,11 +195,25 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
     foundry: ['magma_mephit', 'animated_flying_sword', 'azer_sentinel'],
     ice: ['ice_mephit', 'white_dragon_wyrmling', 'polar_bear', 'saber_toothed_tiger'],
     hell: ['cultist', 'imp', 'bearded_devil'],
-    lair: ['kobold_warrior'],
     peaks: ['giant_goat', 'giant_eagle', 'harpy', 'hippogriff', 'giant_vulture'],
   },
   escortExtraChance: 0.2,
-  monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5 },
+  escortExtraStrongFrom: 15,
+  escortExtraMinCr: 3,
+  bossElites: {
+    shield_guardian: { from: 9, themes: ['library', 'foundry', 'hold', 'ruin', 'ice'] },
+    clay_golem: { from: 13, themes: ['foundry', 'ruin', 'ice', 'lair'] },
+    stone_golem: { from: 14, themes: ['library', 'foundry', 'ruin', 'ice', 'lair'] },
+    fire_giant: { from: 14, themes: ['foundry', 'ruin', 'lair'] },
+    cloud_giant: { from: 15, themes: ['ruin', 'peaks', 'ice'] },
+    iron_golem: { from: 17, themes: ['foundry', 'ruin', 'lair'] },
+    storm_giant: { from: 17, themes: ['ruin', 'peaks', 'lair'] },
+    vampire: { from: 16, themes: ['ruin', 'library'] },
+    mummy_lord: { from: 17, themes: ['ruin', 'lair'] },
+    rakshasa: { from: 17, themes: ['ruin', 'library', 'hold'] },
+  },
+  // The bosses borrowed as elites (bossElites) are drawn at 0.6: measured on floors 15-19 (128 runs per floor and variant) the clears moved by about 2 points.
+  monsterWeight: { giant_spider: 0.1, bugbear_warrior: 0.5, wolf: 0.4, goblin_warrior: 0.4, giant_rat: 0.5, efreeti: 0.3, erinyes: 0.3, horned_devil: 0.4, young_brass_dragon: 0.5, otyugh: 0.5, shield_guardian: 0.6, clay_golem: 0.6, stone_golem: 0.6, fire_giant: 0.6, cloud_giant: 0.6, iron_golem: 0.6, storm_giant: 0.6, vampire: 0.6, mummy_lord: 0.6, rakshasa: 0.6 },
 };
 
 /** The level budget for a floor: the theme's own figure at this depth if it has one. */
@@ -421,7 +446,23 @@ export function pickGroup(pool: MonsterDef[], maxCount: number, budget: number, 
  * Populate a floor. Hero level is assumed to equal plan.depth. Only monsters
  * whose themes include plan.theme are used.
  */
+/** The boss-role monsters that may stand in an ordinary room of this floor as elites (ENCOUNTER_TUNING.bossElites), whatever their own theme. */
+export function borrowedBosses(monsters: MonsterDef[], depth: number, theme: ThemeId, ownBossId?: string): MonsterDef[] {
+  const rules = ENCOUNTER_TUNING.bossElites;
+  return monsters.filter((m) => {
+    const r = rules[m.id];
+    return r !== undefined && m.id !== ownBossId && depth >= r.from && r.themes.includes(theme);
+  });
+}
+
 export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rng): PlacedMonster[] {
+  // The final floor is staged by hand (src/rules/lairEncounters.ts): the dragon's colour, its brood, the antechamber's guardian, the war bands.
+  if (plan.lair && LAIR_TUNING.enabled) {
+    return buildLairEncounters(plan, monsters, rng, {
+      room: (role, distance) => roomBudget(plan.depth, role, distance, plan.theme),
+      borrowed: borrowedBosses(monsters, plan.depth, plan.theme),
+    });
+  }
   const themed = monsters.filter((m) => m.themes.includes(plan.theme));
   if (themed.length === 0) return [];
   const forcedBossId = ENCOUNTER_TUNING.themeTuning[plan.theme]?.[plan.depth]?.boss ?? ENCOUNTER_TUNING.bossByDepth[plan.depth];
@@ -429,10 +470,13 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
   const isBoss = (m: MonsterDef): boolean => (forcedBoss ? m.id === forcedBoss.id : m.role === 'boss');
   const t = ENCOUNTER_TUNING;
   const eliteCr = plan.depth >= t.eliteBossFromDepth && forcedBoss ? Math.min(plan.depth * t.eliteBossCr, forcedBoss.cr - 1) : -1;
-  const eligible = themed.filter(
+  // Bosses of other floors that this floor may field as elites (never its own boss).
+  const borrowed = borrowedBosses(monsters, plan.depth, plan.theme, forcedBoss?.id).filter((m) => !themed.some((x) => x.id === m.id));
+  const borrowedIds = new Set(borrowedBosses(monsters, plan.depth, plan.theme, forcedBoss?.id).map((m) => m.id));
+  const eligible = [...themed, ...borrowed].filter(
     (m) =>
       !isBoss(m) &&
-      (m.role !== 'boss' || m.cr <= eliteCr) &&
+      (m.role !== 'boss' || m.cr <= eliteCr || borrowedIds.has(m.id)) &&
       plan.depth >= (ENCOUNTER_TUNING.monsterMinDepth[m.id] ?? 1) &&
       plan.depth <= (ENCOUNTER_TUNING.monsterMaxDepth[m.id] ?? Infinity),
   );
@@ -510,7 +554,8 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
       // Retainers below the theme's cast window (see ENCOUNTER_TUNING.escortExtras): drawn on a stream of their own so the main one is unchanged.
       const extraIds = t.escortExtras[plan.theme];
       if (extraIds && escorts.length > 0) {
-        const extras = themed.filter((m) => extraIds.includes(m.id) && m.cr <= plan.depth && m.xp <= escortCap);
+        const strong = plan.depth >= t.escortExtraStrongFrom;
+        const extras = themed.filter((m) => extraIds.includes(m.id) && m.cr <= plan.depth && m.xp <= escortCap && (!strong || m.cr >= t.escortExtraMinCr));
         const dice = rng.fork(`escortExtras:${roomId}`);
         if (extras.length > 0) for (let i = 0; i < escorts.length; i++) if (dice.chance(t.escortExtraChance)) escorts[i] = dice.pick(extras);
       }

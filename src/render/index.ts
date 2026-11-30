@@ -37,7 +37,7 @@ import type { PickOut } from './picking';
 import { buildProps } from './props';
 import { loadPropModels, onPropModelsReady, packsFor, packsReady } from './propModels';
 import type { PropField } from './props';
-import { LOOKS } from './themeLooks';
+import { lookFor } from './themeLooks';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP } from './util';
 
@@ -316,7 +316,7 @@ class RendererImpl implements RendererWithDebug {
     this.disposeFloor();
     this.trapMarkers.clear();
     this.hazardMarkers.clear();
-    const look = LOOKS[plan.theme] ?? LOOKS.crypt;
+    const look = lookFor(plan);
     this.plan = plan;
     this.look = look;
     this.lavaSurfaceY = null;
@@ -501,7 +501,7 @@ class RendererImpl implements RendererWithDebug {
   }
 
   /** A vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
-  hazardEffect(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: 'fire' | 'cold' } = {}): Promise<void> {
+  hazardEffect(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: string } = {}): Promise<void> {
     return this.hazardMarkers.effect(fx, cells, opts, (x, y) => this.groundAt(x, y));
   }
 

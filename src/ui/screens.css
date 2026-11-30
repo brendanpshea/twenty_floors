@@ -168,6 +168,46 @@
 
 /* ---------- Death / Victory ---------- */
 
+.tf-slot-wins {
+  margin-top: 4px;
+  font-family: var(--tf-serif);
+  color: var(--tf-gold-hi);
+  font-size: 0.9em;
+}
+.tf-end--victory .tf-end-title {
+  color: #f6dc9a;
+  text-shadow: 0 0 36px rgba(224, 180, 74, 0.5), 0 3px 0 rgba(0, 0, 0, 0.6);
+}
+.tf-end--victory .tf-end-icon {
+  color: var(--tf-gold-hi);
+}
+.tf-sum {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 18px;
+  margin: 4px 0 0;
+  padding: 12px 18px;
+  max-width: min(560px, 100%);
+  text-align: left;
+  font-size: clamp(0.85rem, 2.2vmin, 1.05rem);
+  border: 1px solid rgba(201, 164, 92, 0.35);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.35);
+}
+.tf-sum dt {
+  color: var(--tf-dim);
+}
+.tf-sum dd {
+  margin: 0;
+  color: var(--tf-text);
+  text-align: right;
+}
+.tf-end-menu {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
 .tf-end-icon {
   display: grid;
   place-items: center;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { Rng } from '../core/rng';
+import { Rng, floorSeed } from '../core/rng';
+import { generateFloor } from '../gen';
 import { planRunThemes } from '../core/themes';
 import type { FloorPlan, SpawnSlot, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
@@ -15,8 +16,8 @@ import { makePlan } from './testing/fixtures';
 
 /** Monsters that never turn up, each with the reason and the way out. A design decision, not a bug: do not force them in. */
 const NEVER_APPEARS: Record<string, string> = {
-  vampire: 'CR 13 boss, theme crypt only (floors 1-7): no crypt floor is deep enough. Option: make it a late library boss, or an elite of the hold.',
-  mummy_lord: 'CR 15 boss, theme crypt only (floors 1-7). Option: a boss variant of a deep library or ruin floor.',
+  imp: 'CR 1 hell escort filler: hell is floors 15-19 only, and from floor 15 escort extras must be CR 3+ (ENCOUNTER_TUNING.escortExtraStrongFrom). Option: a summoned familiar of a hell caster.',
+  kobold_warrior: 'CR 1/8: the strength floor of floor 20 (src/rules/lairEncounters.ts) and the no-weak-filler rule for escorts from floor 15 (ENCOUNTER_TUNING.escortExtraStrongFrom) leave no place for it; the final floor fields the house kobolds instead.',
   lich: 'CR 21 boss; the library floors (7-15) have tuned bosses of CR 6-12. Option: a lair-depth floor boss, or a final-floor variant.',
   pit_fiend: 'CR 20 boss; hell floors (15-19) end on a balor (CR 19). Option: a floor 20 alternative to the lair, or replace the balor on floor 19.',
   ancient_white_dragon: 'CR 20 boss; ice floors end by 18. Option: lair floor variant.',
@@ -34,6 +35,14 @@ function standInFloor(depth: number, theme: ThemeId): FloorPlan {
   return makePlan(depth, theme, roles.map((role, i) => ({ role, distanceFromEntrance: i })), spawns);
 }
 
+/** The staged final floor (src/rules/lairEncounters.ts) needs a real plan: its rooms and the dragon's colour come from the generator. */
+function lairIds(into: Map<string, string>): void {
+  for (let s = 1; s <= 60; s++) {
+    const plan = generateFloor({ seed: floorSeed(s, 20), depth: 20, theme: 'lair' });
+    for (const p of buildEncounters(plan, MONSTERS, new Rng(s).fork('encounters'))) if (!into.has(p.creature.defId)) into.set(p.creature.defId, `lair(${plan.lair?.colour})@20`);
+  }
+}
+
 describe('bestiary reachability', () => {
   const pairs = new Set<string>();
   for (const fixedFloors of [3, 0]) for (let s = 1; s <= 300; s++) planRunThemes(s, { fixedFloors }).forEach((t, i) => pairs.add(`${t}:${i + 1}`));
@@ -47,6 +56,8 @@ describe('bestiary reachability', () => {
       }
     }
   }
+
+  lairIds(seen);
 
   it('every monster has a theme and every escort extra is a monster of its theme', () => {
     for (const m of MONSTERS) expect(m.themes.length, m.id).toBeGreaterThan(0);

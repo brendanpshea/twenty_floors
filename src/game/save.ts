@@ -1,8 +1,8 @@
-import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, SaveGame } from '../core/types';
+import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, PlayerCharacter, QualityLevel, RunStats, SaveGame } from '../core/types';
 import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
 import { THEMES } from '../core/themes';
 import { getClass } from '../rules/classes';
-import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey } from './deps';
+import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey, victoriesKey } from './deps';
 import { runThemes } from './runPlan';
 import type { RunState, StorageLike } from './deps';
 
@@ -49,6 +49,12 @@ function validCompanion(c: unknown): CompanionState | undefined {
   return c as unknown as CompanionState;
 }
 
+/** The run's counters, or undefined when missing or damaged (the save is still good without them). */
+function validStats(v: unknown): RunStats | undefined {
+  if (!isRecord(v) || !finite(v['deaths']) || !finite(v['playMs']) || !Array.isArray(v['retried'])) return undefined;
+  return { deaths: Math.max(0, Math.floor(v['deaths'])), playMs: Math.max(0, v['playMs']), retried: v['retried'].filter((d): d is number => finite(d) && d >= 1 && d <= 20) };
+}
+
 /** Parse and validate a save. Anything corrupt or from another version counts as no save. */
 export function parseSave(raw: string | null): SaveGame | null {
   if (!raw) return null;
@@ -66,6 +72,11 @@ export function parseSave(raw: string | null): SaveGame | null {
     const rating = (data as { puzzleSkill?: unknown })['puzzleSkill'];
     if (!isRecord(rating) || !finite(rating['overall']) || !isRecord(rating['byKind']) || !isRecord(rating['playedByKind']) || !finite(rating['played'])) delete save.puzzleSkill;
     if (!finite(save.tomePity) || save.tomePity < 0) delete save.tomePity;
+    // A finished run (victory) is never resumed: it counts as no save at all.
+    if ((data as { victory?: unknown })['victory'] === true) return null;
+    const stats = validStats((data as { stats?: unknown })['stats']);
+    if (stats) save.stats = stats;
+    else delete save.stats;
     // A hub save: the cleared floor is the one before `depth`. Anything else about it is damaged: dropped (Continue then enters `depth`).
     const hub = (data as { hub?: unknown })['hub'];
     if (!isRecord(hub) || hub['cleared'] !== save.depth - 1 || typeof hub['levelTaken'] !== 'boolean') delete save.hub;
@@ -100,6 +111,7 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   if (run.help) save.help = run.help;
   if (run.puzzleSkill) save.puzzleSkill = run.puzzleSkill;
   if (run.tomePity) save.tomePity = run.tomePity;
+  if (run.stats) save.stats = run.stats;
   if (run.hub) save.hub = { cleared: run.hub.cleared, levelTaken: run.hub.levelTaken };
   try {
     storage.set(slotKey(run.slot), JSON.stringify(save));
@@ -164,9 +176,11 @@ export function migrateLegacySave(storage: StorageLike): void {
 export function describeSlots(storage: StorageLike): SaveSlotView[] {
   return SAVE_SLOTS.map((slot): SaveSlotView => {
     const raw = rawGet(storage, slotKey(slot));
-    if (raw === null) return { slot, state: 'empty' };
+    const wins = loadVictories(storage, slot);
+    const won = wins > 0 ? { victories: wins } : {};
+    if (raw === null) return { slot, state: 'empty', ...won };
     const save = parseSave(raw);
-    if (!save) return { slot, state: 'damaged' };
+    if (!save) return { slot, state: 'damaged', ...won };
     const b = save.character.build;
     const view: SaveSlotView = {
       slot,
@@ -175,6 +189,7 @@ export function describeSlots(storage: StorageLike): SaveSlotView[] {
       className: getClass(b.classId)?.name ?? b.classId,
       level: save.character.level,
       depth: save.depth,
+      ...won,
     };
     const theme = runThemes(save.runSeed)[save.depth - 1];
     if (theme && THEMES[theme]) view.theme = THEMES[theme].name;
@@ -198,6 +213,7 @@ export function runFromSave(save: SaveGame, slot: SaveSlot): RunState {
   if (save.tomePity && save.tomePity > 0) out.tomePity = Math.floor(save.tomePity);
   if (save.hub) out.hub = { cleared: save.hub.cleared, levelTaken: save.hub.levelTaken };
   if (save.puzzleSkill) out.puzzleSkill = JSON.parse(JSON.stringify(save.puzzleSkill)) as PlayerSkill;
+  if (save.stats) out.stats = { deaths: save.stats.deaths, playMs: save.stats.playMs, retried: [...save.stats.retried] };
   if (save.companion) out.companion = JSON.parse(JSON.stringify(save.companion)) as CompanionState;
   return out;
 }
@@ -217,4 +233,21 @@ export function saveQuality(storage: StorageLike, q: QualityLevel): void {
   } catch {
     /* ignore */
   }
+}
+
+/** Runs of the slot that ended in victory. */
+export function loadVictories(storage: StorageLike, slot: SaveSlot): number {
+  const n = Number(rawGet(storage, victoriesKey(slot)));
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+/** One more victory for the slot; returns the new tally. */
+export function addVictory(storage: StorageLike, slot: SaveSlot): number {
+  const next = loadVictories(storage, slot) + 1;
+  try {
+    storage.set(victoriesKey(slot), String(next));
+  } catch (e) {
+    console.warn('Could not write the victory tally', e);
+  }
+  return next;
 }

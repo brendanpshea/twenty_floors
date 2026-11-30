@@ -677,3 +677,117 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
     prop: { stone: 0xa4aab4, stoneDark: 0x70788a, wood: 0x6a5238, woodDark: 0x40301f, iron: 0x3c4450, bone: 0xdcdcd2, clay: 0x7a8294, leaf: 0x3f6e3a, leafLight: 0x7ab06a },
   },
 };
+
+/**
+ * The look of the last floor for the dragon the run rolled (src/core/lair.ts): the lair theme's red, volcanic look is the base; the
+ * other four are variants of it (palette, light, fog and the chasm, which is a pit and not a lava river outside the red lair), not themes of their own.
+ */
+const LAIR_VARIANTS: Record<string, Partial<ThemeLook>> = {
+  blue: {
+    highlight: 'cool',
+    floorA: 0xa88c5c,
+    floorB: 0xc8a870,
+    wall: 0x9a7c50,
+    wall2: 0xb09060,
+    cap: 0x6a5438,
+    water: 0x2a5a7a,
+    fog: 0x3a3020,
+    fogDensity: 0.013,
+    hemiSky: 0xfff0d0,
+    hemiGround: 0x8a7048,
+    keyColor: 0xfff0c8,
+    heroColor: 0xfff0d0,
+    chasmGlow: 0x3a5aa0,
+    moteColor: 0xcfe0ff,
+    flame: 0x8fb4ff,
+    flameCore: 0xffffff,
+    flameAlt: 0x8fb4ff,
+    crystal: [0x80b0ff, 0x4080ff],
+    mushroom: 0x90b8ff,
+    prop: { stone: 0xb09a70, stoneDark: 0x7a6844, wood: 0x6a5238, woodDark: 0x40301f, iron: 0x3c4450, bone: 0xe8dcc0, clay: 0xa08a60 },
+  },
+  green: {
+    highlight: 'green',
+    floorA: 0x4c5e3a,
+    floorB: 0x627848,
+    wall: 0x3e4a30,
+    wall2: 0x4c5c3a,
+    cap: 0x28341c,
+    water: 0x2a4a2a,
+    fog: 0x0e2a12,
+    fogDensity: 0.02,
+    hemiSky: 0xd8ffc0,
+    hemiGround: 0x2e4a22,
+    keyColor: 0xd8ffb0,
+    heroColor: 0xe0ffc0,
+    chasmGlow: 0x58c040,
+    moteColor: 0xb8ff70,
+    flame: 0x9be060,
+    flameCore: 0xeaffc0,
+    flameAlt: 0x9be060,
+    crystal: [0xa0ff60, 0x60c040],
+    mushroom: 0xb0ff80,
+    prop: { stone: 0x6a7a58, stoneDark: 0x3a4630, wood: 0x4a3a22, woodDark: 0x2a2012, iron: 0x2a3030, bone: 0xdcd8b8, clay: 0x6a6a44, leaf: 0x3f7a2e, leafLight: 0x7ac058 },
+  },
+  black: {
+    highlight: 'green',
+    floorA: 0x2c3532,
+    floorB: 0x3c4844,
+    wall: 0x28302c,
+    wall2: 0x34403a,
+    cap: 0x161c18,
+    water: 0x1c3a30,
+    waterOpacity: 0.9,
+    fog: 0x0a1210,
+    fogDensity: 0.022,
+    hemiSky: 0xc0e0d0,
+    hemiGround: 0x1c2a22,
+    hemiIntensity: 1.3,
+    keyColor: 0xb0e0c8,
+    heroColor: 0xc0f0d8,
+    chasmGlow: 0x40a070,
+    moteColor: 0x70e0a0,
+    flame: 0x70c090,
+    flameCore: 0xd0ffe0,
+    flameAlt: 0x70c090,
+    crystal: [0x60e0a0, 0x30a070],
+    mushroom: 0x80e0b0,
+    prop: { stone: 0x4a5650, stoneDark: 0x242c28, wood: 0x2e2a1e, woodDark: 0x181610, iron: 0x20262a, bone: 0xc8c8b8, clay: 0x4a5448 },
+  },
+  white: {
+    highlight: 'cool',
+    floorA: 0xaac4d8,
+    floorB: 0xd0e4f2,
+    wall: 0x7a9ab4,
+    wall2: 0x90b0c8,
+    cap: 0x4a6a84,
+    water: 0x78b8d4,
+    waterBed: 0x4a6478,
+    fog: 0x4a6888,
+    fogDensity: 0.013,
+    hemiSky: 0xe8f4ff,
+    hemiGround: 0x7090b0,
+    hemiIntensity: 1.6,
+    keyColor: 0xe0f0ff,
+    heroColor: 0xe8f4ff,
+    chasmGlow: 0x80c0ff,
+    moteColor: 0xffffff,
+    flame: 0xa8d8ff,
+    flameCore: 0xffffff,
+    flameAlt: 0xa8d8ff,
+    crystal: [0x9ad8ff, 0xd8f0ff],
+    mushroom: 0xc8f0ff,
+    ice: { color: 0xdff4ff, deep: 0x2a5a88 },
+    prop: { stone: 0xa4aab4, stoneDark: 0x70788a, wood: 0x6a5238, woodDark: 0x40301f, iron: 0x3c4450, bone: 0xdcdcd2, clay: 0x7a8294 },
+  },
+};
+
+/** The theme look of a floor: the plain one, or the lair of the colour the run rolled. */
+export function lookFor(plan: { theme: ThemeId; lair?: { colour: string } }): ThemeLook {
+  const base = LOOKS[plan.theme] ?? LOOKS.crypt;
+  if (!plan.lair || plan.lair.colour === 'red') return base;
+  const v = LAIR_VARIANTS[plan.lair.colour];
+  if (!v) return base;
+  const { lava: _lava, ...rest } = base;
+  return { ...rest, ...v, prop: { ...base.prop, ...(v.prop ?? {}) } };
+}

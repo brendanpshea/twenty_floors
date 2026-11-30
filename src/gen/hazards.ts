@@ -69,6 +69,8 @@ function candidates(c: Ctx, opts: { passages?: boolean } = {}): GridPos[] {
       const role = room >= 0 ? c.roleOf.get(room) : undefined;
       if (role === 'entrance') continue;
       if (room < 0 && !opts.passages) continue;
+      // The lair's own hazards stay in the dragon's room.
+      if (c.plan.lair && room !== c.plan.lair.bossRoom) continue;
       out.push({ x, y });
     }
   }
@@ -117,7 +119,7 @@ export function stillConnected(plan: FloorPlan, blocked: readonly GridPos[], bas
 
 /** Roll the floor's hazards and store them on the plan (`plan.hazards`, absent when there are none). */
 export function placeHazards(plan: FloorPlan): void {
-  const spec = hazardsFor(plan.depth, plan.theme);
+  const spec = hazardsFor(plan.depth, plan.theme, plan.lair?.colour);
   if (!spec) return;
   const rng = new Rng(hashSeed(plan.seed, `hazards:${plan.theme}:${plan.depth}`));
   const c = buildCtx(plan, rng);

@@ -138,7 +138,8 @@ export class ModelCache {
     // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
     if (extra?.parts?.length) {
       for (const part of extra.parts) {
-        const bone = inner.getObjectByName(part.bone);
+        // Hero rigs name the bones 'head' and 'hips'; the goblin rigs 'Head' and 'Hips'.
+        const bone = inner.getObjectByName(part.bone) ?? inner.getObjectByName(part.bone.charAt(0).toUpperCase() + part.bone.slice(1));
         if (!bone) continue;
         const mat = new MeshLambertMaterial({ color: part.color });
         mats.push(mat);

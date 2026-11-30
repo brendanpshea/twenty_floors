@@ -251,7 +251,7 @@ export function createUi(root: HTMLElement): GameUi {
 
     showDeath: (info) => modal<'retry' | 'quit'>((done) => buildDeath(info, done)),
 
-    showVictory: (info) => modal<void>((done) => buildVictory(info, () => done())),
+    showVictory: (info) => modal<'new' | 'title'>((done) => buildVictory(info, done)),
 
     banner: (text, subtext) => showBanner(bannerLayer, text, subtext),
 

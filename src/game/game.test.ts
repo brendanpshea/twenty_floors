@@ -147,7 +147,8 @@ describe('death and retry', () => {
     };
     await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 1 });
     expect(saves.length).toBe(2);
-    const strip = (raw: string | undefined): unknown => ({ ...(JSON.parse(raw ?? '{}') as object), savedAt: undefined });
+    // The run's counters (falls, time) are the one thing a retry changes in the save.
+    const strip = (raw: string | undefined): unknown => ({ ...(JSON.parse(raw ?? '{}') as object), savedAt: undefined, stats: undefined });
     expect(strip(saves[0])).toEqual(strip(saves[1])); // savedAt differs
     expect(readSave(saves[1] ?? null).character.hp).toBe(1);
   });

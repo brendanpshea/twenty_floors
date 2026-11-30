@@ -1,4 +1,4 @@
-import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice } from '../core/types';
+import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
 import { buildHowTo } from './help';
 import { button, h } from './dom';
 import { createIcon } from './icons';
@@ -68,6 +68,7 @@ function slotCard(v: SaveSlotView, pick: (action: TitleChoice['action']) => void
     first.dataset['key'] = `new-${v.slot}`;
     actions.append(first);
   }
+  if (v.victories) body.append(h('div', 'tf-slot-wins', `Victories: ${v.victories}`));
   el.append(body, actions);
   return { el, first };
 }
@@ -153,24 +154,57 @@ export function buildDeath(
   return root;
 }
 
-export function buildVictory(info: { floorsCleared: number }, done: () => void): HTMLElement {
+/** "1 h 12 min" / "47 min". */
+export function playTimeLabel(ms: number): string {
+  const min = Math.max(1, Math.round(ms / 60000));
+  return min >= 60 ? `${Math.floor(min / 60)} h ${min % 60} min` : `${min} min`;
+}
+
+/**
+ * The victory screen: the dragon falls, the hoard, and the run in a few lines (hero, companion, time, floors cleared at the first
+ * try, falls, gold, the best item found, the dragon defeated, this slot's victories). "Start a new run" begins a new hero in the
+ * same slot; the other button goes back to the title.
+ */
+export function buildVictory(info: { floorsCleared: number; summary?: VictorySummary }, done: (choice: 'new' | 'title') => void): HTMLElement {
   const root = screen('victory');
-  const box = h('main', 'tf-end');
+  const box = h('main', 'tf-end tf-end--victory');
   const icon = h('div', 'tf-end-icon');
   icon.append(createIcon('star', 'tf-icon'));
+  const sum = info.summary;
   const title = h('h1', 'tf-end-title', 'Victory');
-  const line = h(
-    'p',
-    'tf-end-line',
-    `You cleared ${info.floorsCleared} floor${info.floorsCleared === 1 ? '' : 's'} and escaped.`,
-  );
-  const note = h('p', 'tf-end-note', 'The dungeon is quiet at last.');
-  const cont = button('tf-btn tf-btn--primary tf-btn--xl', 'Continue', done);
-  const menu = h('div', 'tf-title-menu');
-  menu.append(cont);
-  box.append(icon, title, h('div', 'tf-rule'), line, note, menu);
+  const line = h('p', 'tf-end-line');
+  if (sum?.dragon) {
+    line.append(document.createTextNode('The '), h('strong', undefined, `${sum.dragon} Dragon`), document.createTextNode(' falls, and its hoard is yours.'));
+  } else {
+    line.textContent = `You cleared ${info.floorsCleared} floor${info.floorsCleared === 1 ? '' : 's'} and escaped.`;
+  }
+  const note = h('p', 'tf-end-note', 'Gold enough to be worth all twenty floors. The dungeon is quiet at last.');
+  box.append(icon, title, h('div', 'tf-rule'), line, note);
+  if (sum) {
+    const list = h('dl', 'tf-sum');
+    const row = (k: string, v: string): void => {
+      list.append(h('dt', undefined, k), h('dd', undefined, v));
+    };
+    row('Hero', `${sum.hero}, ${sum.speciesName} ${sum.className}, level ${sum.level}`);
+    if (sum.companion) row('Companion', sum.companion);
+    if (sum.playMs !== undefined) row('Time', playTimeLabel(sum.playMs));
+    row('Floors cleared first try', `${sum.firstTryFloors} of ${sum.floorsCleared}`);
+    row('Falls and retries', String(sum.deaths));
+    row('Gold', String(sum.gold));
+    if (sum.bestItem) row('Best item', `${sum.bestItem.name} (${sum.bestItem.rarity})`);
+    if (sum.dragon) row('Dragon defeated', `${sum.dragon} dragon`);
+    row('Victories in this slot', String(sum.victories));
+    box.append(list);
+  }
+  const menu = h('div', 'tf-title-menu tf-end-menu');
+  const fresh = button('tf-btn tf-btn--primary tf-btn--xl', 'Start a new run', () => done('new'));
+  fresh.dataset['key'] = 'new-run';
+  const back = button('tf-btn tf-btn--xl', 'Back to the title', () => done('title'));
+  back.dataset['key'] = 'title';
+  menu.append(fresh, back);
+  box.append(menu);
   root.append(box);
-  queueMicrotask(() => cont.focus({ preventScroll: true }));
+  queueMicrotask(() => fresh.focus({ preventScroll: true }));
   return root;
 }
 
