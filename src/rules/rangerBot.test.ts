@@ -1,11 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { arriveAt } from '../balance/floorFit.shared';
 import { heroBuild, rangerBuild } from '../balance/builds';
 import type { CombatApi, Command, Creature, GameEvent, GridPos, MonsterDef, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { isArcher } from './archer';
 import { applyLevelUp, createCharacter, previewLevelUp, suggestedLevelChoices, toCreature } from './character';
-import { createCombat } from './combat';
+import { AMBUSH, createCombat } from './combat';
 import { createCompanion, requireCompanion } from './companion';
 import { runCompanionTurn } from './companionAi';
 import { expertStance, makeExpertPolicy } from './expertPolicy';
@@ -14,6 +14,11 @@ import { runTurnWith } from './ai';
 import { concentratingOn } from './spells';
 import { ScriptedRng } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
+
+// The Ambush turn is one free attack by default (AMBUSH in combat.ts). Tests of the older, tunable two-volley form switch it on.
+const AMBUSH_DEFAULT = { ...AMBUSH };
+const twoVolleys = (): void => void Object.assign(AMBUSH, { secondVolley: true, oneAttack: false });
+afterEach(() => void Object.assign(AMBUSH, AMBUSH_DEFAULT));
 
 /** The bot's Ranger: a bow hero plays from range, shoots in the ambush turn, conjures on the first normal turn, guards with the companion. */
 
@@ -78,6 +83,7 @@ describe('a bow Ranger is an archer (the harness Ranger has Strength 21 and Dext
 
 describe('the Ambush turn is for shooting', () => {
   it('both volleys with the bow, no spell; the conjuration comes on the first normal turn', () => {
+    twoVolleys();
     const h = hero(9);
     const rng = new ScriptedRng(5);
     rng.queue = [1, 20];

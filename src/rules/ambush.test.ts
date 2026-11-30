@@ -1,12 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { ActionDef, Creature, GameEvent, GridPos } from '../core/types';
 import { createCharacter, toCreature } from './character';
-import { createCombat } from './combat';
+import { AMBUSH, createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { contestBeginOptions, heroStealthProfile, scoutExtra, scoutLine } from './stealth';
 import { ScriptedRng, makeBuild, mon } from './testing/fixtures';
 import { createPartyDriver } from './party';
 import { createOpenRoomNav } from './testing/openRoomNav';
+
+// The Ambush turn is one free attack by default (AMBUSH in combat.ts). Tests of the older, tunable two-volley form switch it on.
+const AMBUSH_DEFAULT = { ...AMBUSH };
+const twoVolleys = (): void => void Object.assign(AMBUSH, { secondVolley: true, oneAttack: false });
+afterEach(() => void Object.assign(AMBUSH, AMBUSH_DEFAULT));
+
 
 /** HOUSE RULE (Ambush): an unseen hero opens the fight with a free turn of its own. */
 const at = (x: number, y: number): GridPos => ({ x, y });
@@ -89,7 +95,17 @@ describe('Ambush turn', () => {
     expect(feats(first, 'secondVolley')).toHaveLength(0);
   });
 
-  it('a ranged Attack action may be taken twice, both with Advantage; no third', () => {
+  it('by default the ambush turn is ONE attack with Advantage: no Extra Attack, no second volley', () => {
+    const { combat } = start(hero(5, true), [foe('a', 12)]);
+    const first = combat.execute({ type: 'action', actionId: 'atk_bow', targetId: 'a' });
+    expect(attackRolls(first)).toHaveLength(1);
+    expect(attackRolls(first)[0]?.mode).toBe('advantage');
+    expect(feats(first, 'secondVolley')).toHaveLength(0);
+    expect(combat.canUse('atk_bow').ok).toBe(false);
+  });
+
+  it('(two-volley setting) a ranged Attack action may be taken twice, both with Advantage; no third', () => {
+    twoVolleys();
     const { combat } = start(hero(4, true), [foe('a', 12)]);
     const first = combat.execute({ type: 'action', actionId: 'atk_bow', targetId: 'a' });
     expect(attackRolls(first)[0]?.mode).toBe('advantage');
@@ -183,6 +199,7 @@ describe('Scout helpers', () => {
 
 describe('the hero bot plays the ambush turn', () => {
   it('a ranged hero (bow or javelins) attacks twice, then the fight goes on in initiative order', () => {
+    twoVolleys();
     const { combat } = start(hero(4, true), [foe('a', 12)]);
     const ev = createPartyDriver('close').playTurn(combat, nav);
     expect(feats(ev, 'secondVolley')).toHaveLength(1);

@@ -1052,3 +1052,11 @@ Prop triangles, before > after (instances and draw groups at medium):
 - **Archer bow**: `hero_rogue_bow` = `hero_rogue` plus KayKit Fantasy Weapons Bits `bow_B_withString` on the left hand bone (second knife removed), 354 KB. `heroLook` returns it when the ranged slot holds a bow (`hasBow`: an item id ending in `bow`, not a crossbow); the shoot clip is the existing `Ranged_Bow_Release`. The bow is held vertically at the side; it does not animate a draw.
 - **Input wording.** `inputText()` in `src/input/device.ts` turns touch wording ("Tap", "taps") into "Click" for mouse and keyboard, and is applied to the puzzle explainers and tutorials, the help text, the hub companion hint, the gear aria labels and the puzzle buttons. The aiming prompts are built by function and re-shown when the player switches device mid-aim (`CombatController.aimPrompt`). Test: `src/input/device.test.ts`.
 
+
+## Ambush scaled back to one free attack (30 November 2026)
+
+`AMBUSH` in `src/rules/combat.ts` now holds the Ambush turn's tunables. Default: one attack with Advantage (no Extra
+Attack, no second bow volley) — `{ secondVolley: false, advantage: 'all', oneAttack: true }`. The hero still moves and may
+use a bonus action in that turn. Measured for the Ranger archer on floors 3-9 (16 runs a floor): 76% with the old
+two-volley ambush, 74% with one attack, so the harness bot's clear rate hardly depends on it; the change mostly limits
+burst in human play. `FIT_NO_SHIELD=1` measures an archer without the shield (76%: no difference for the bot).

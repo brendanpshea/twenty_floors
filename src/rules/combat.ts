@@ -66,6 +66,14 @@ export const LEGENDARY = { conditionValue: 12 };
  */
 export const SURPRISE = { loseFirstTurn: false };
 
+/**
+ * HOUSE RULE tunables for the hero's Ambush turn (the free "round 0" turn after an unnoticed approach).
+ * - `secondVolley`: a ranged Attack action taken in the ambush turn comes back once (two volleys).
+ * - `advantage`: 'all' = every attack of the ambush turn has advantage; 'first' = only the first attack roll; 'none'.
+ * - `oneAttack`: the ambush turn's Attack action is a single attack (Extra Attack does not apply to it).
+ */
+export const AMBUSH: { secondVolley: boolean; advantage: 'all' | 'first' | 'none'; oneAttack: boolean } = { secondVolley: false, advantage: 'all', oneAttack: true };
+
 /** The floor depth this combat was created for (hazard damage is 1d6 per depth); 1 when none was given. */
 export function combatDepth(combat: CombatApi): number {
   return depthReaders.get(combat) ?? 1;
@@ -284,6 +292,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   let ambushTurn = false;
   /** The ambush turn's second volley (a ranged Attack action taken a second time) has been granted. */
   let ambushVolley = false;
+  /** The hero has already made an attack roll in the ambush turn (AMBUSH.advantage 'first'). */
+  let ambushStruck = false;
   /**
    * HOUSE RULE (Prepared Hunter, CombatBeginOptions.precast): true while the hero's prepared spells are cast as the fight starts. The
    * hero's turn state is borrowed, a cast costs no action and no slot (the slot was spent out of combat; `prepaidLevel` scales it).
@@ -666,7 +676,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
     if (blinkAdv.has(att.id)) adv = true;
     if (opener.has(att.id)) adv = true;
-    if (ambushTurn && att.id === 'player') adv = true;
+    if (ambushTurn && att.id === 'player' && (AMBUSH.advantage === 'all' || (AMBUSH.advantage === 'first' && !ambushStruck))) adv = true;
     // Vanish: the hero strikes from hiding at an enemy that lost track of it (the first attack only: rollAttack reveals the hero).
     if (att.id === 'player' && lost.has(tgt.id)) adv = true;
     if (sapped.has(att.id)) dis = true;
@@ -765,6 +775,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (vexed.get(att.id)?.targetId === tgt.id) vexed.delete(att.id);
     if (studied.get(att.id)?.targetId === tgt.id) studied.delete(att.id);
     blinkAdv.delete(att.id);
+    if (ambushTurn && att.id === 'player') ambushStruck = true;
     if (opener.has(att.id)) {
       log(`${att.name} strikes from the shadows!`);
       revealOpener(att);
@@ -3716,7 +3727,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           turn.actionUsed = true;
           atk.open = true;
           // Haste: one more weapon attack in the turn.
-          atk.left = attackBudget(c) - weight;
+          atk.left = (ambushTurn && AMBUSH.oneAttack && c.id === 'player' ? 1 : attackBudget(c)) - weight;
           atk.loadingUsed = false;
           atk.battle = false;
         }
@@ -3733,7 +3744,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       // HOUSE RULE (Ambush): a ranged weapon Attack action that is finished during the ambush turn refreshes once ("they still have to
       // close the distance"): the action marker comes back for a second volley.
-      if (ambushTurn && !ambushVolley && c.id === 'player' && isWeaponAttack(a) && isRangedAttack(a) && !(atk.open && atk.left > 0)) {
+      if (ambushTurn && AMBUSH.secondVolley && !ambushVolley && c.id === 'player' && isWeaponAttack(a) && isRangedAttack(a) && !(atk.open && atk.left > 0)) {
         ambushVolley = true;
         turn.actionUsed = false;
         atk.open = false;

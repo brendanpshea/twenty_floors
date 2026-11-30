@@ -31,6 +31,8 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   const fitMark = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_MARK'];
   if (fitMark === 'off' || fitMark === 'smart' || fitMark === 'always') pc = { ...pc, riderPolicy: { ...(pc.riderPolicy ?? {}), mark: fitMark } };
   pc = scheduleGear(pc);
+  // FIT_NO_SHIELD=1 (experiment): the harness hero carries no shield (an archer by the SRD two-handed bow rule).
+  if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_SHIELD'] && pc.equipped.offHand && getItem(pc.equipped.offHand)?.kind === 'shield') pc = { ...pc, equipped: { ...pc.equipped, offHand: undefined } };
   // FIT_RUNES=1 (experiment): runed weapons in the place of the scheduled +N ones (see withRunes).
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_RUNES']) pc = withRunes(pc, depth, fitClass, fitClass === 'ranger' ? (fitKit ?? 'a') === 'a' : (!fitClass || fitClass === 'fighter') && (fitKit ?? kit) === 'c');
   // Stat tomes at the expected pace of real runs (src/rules/tomes.ts expectedTomesAt: 1 from floor 10, 2 from 15, 3 on 20), each of the ability the hero needs most.
