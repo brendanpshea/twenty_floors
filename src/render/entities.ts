@@ -626,13 +626,16 @@ export class EntityManager {
         e.targetRing.scale.setScalar(this.ringScale(e) * 1.12);
         e.root.add(e.targetRing);
       }
-      if (e.targetRing) e.targetRing.visible = st.targetable;
+      if (e.targetRing) e.targetRing.visible = st.targetable && !e.dead;
       if (e.footRing) e.footRing.visible = !st.targetable && !e.dead;
     }
     if (st.hpFraction !== undefined) this.setHp(e, st.hpFraction);
     if (st.dead !== undefined && st.dead !== e.dead) {
       e.dead = st.dead;
       if (e.footRing) e.footRing.visible = !st.dead && !e.targetable;
+      // A dead creature keeps no ring: neither the faint foot ring nor the red target ring.
+      if (e.targetRing) e.targetRing.visible = !st.dead && e.targetable;
+      if (st.dead && e.ring) e.ring.visible = false;
       this.setFlashOpacity(e, true);
       if (st.dead && e.figure.kind === 'chest') e.chestWantOpen = true;
       if (st.dead) {
