@@ -452,7 +452,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
         ],
       },
     ],
-    visual: { model: 'ogre', tint: 0x9fd4ff, scale: 1.45 },
+    visual: { model: 'giant_frost', scale: 1.45 },
     themes: ['ice', 'peaks'],
     role: 'elite',
     description: 'A blue-skinned giant in bone and fur.',

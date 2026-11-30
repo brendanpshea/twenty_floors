@@ -813,6 +813,286 @@
         "hit": "HitRecieve",
         "death": "Death"
       }
+    },
+    "fiend_pit": {
+      "url": "assets/models/fiend_pit.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "fiend_glabrezu": {
+      "url": "assets/models/fiend_glabrezu.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "fiend_nalfeshnee": {
+      "url": "assets/models/fiend_nalfeshnee.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "fiend_efreeti": {
+      "url": "assets/models/fiend_efreeti.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "fiend_erinyes": {
+      "url": "assets/models/fiend_erinyes.glb",
+      "scale": 0.7347,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "fiend_bone": {
+      "url": "assets/models/fiend_bone.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "fiend_ice": {
+      "url": "assets/models/fiend_ice.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "fiend_chain": {
+      "url": "assets/models/fiend_chain.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "giant_hill": {
+      "url": "assets/models/giant_hill.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_stone": {
+      "url": "assets/models/giant_stone.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_frost": {
+      "url": "assets/models/giant_frost.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_fire": {
+      "url": "assets/models/giant_fire.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_cloud": {
+      "url": "assets/models/giant_cloud.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_storm": {
+      "url": "assets/models/giant_storm.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_ettin": {
+      "url": "assets/models/giant_ettin.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "giant_troll": {
+      "url": "assets/models/giant_troll.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "golem_stone": {
+      "url": "assets/models/golem_stone.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "golem_clay": {
+      "url": "assets/models/golem_clay.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "elemental_earth": {
+      "url": "assets/models/elemental_earth.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "ogre_zombie": {
+      "url": "assets/models/ogre_zombie.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "dragon_brass": {
+      "url": "assets/models/dragon_brass.glb",
+      "scale": 0.7537,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "dragon_bronze": {
+      "url": "assets/models/dragon_bronze.glb",
+      "scale": 0.7537,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "dragon_copper": {
+      "url": "assets/models/dragon_copper.glb",
+      "scale": 0.7537,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "dragon_silver": {
+      "url": "assets/models/dragon_silver.glb",
+      "scale": 0.7537,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Headbutt",
+        "hit": "HitReact",
+        "death": "Death"
+      }
     }
   }
 }

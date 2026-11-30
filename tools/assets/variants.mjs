@@ -14,12 +14,15 @@
 //                 at    where the anchor lands, in base rest-pose world units: [x,y,z] or {bone:'Name',offset:[x,y,z]}
 //                 s     uniform scale about the anchor; aim = direction the part's forward (+Z in KayKit files) should point in the
 //                 base's rest pose; or {fromForearm:{hand,elbow,k}}: blade direction = forearm direction*k + forward, which keeps a blade pointing away from the elbow (blades: roughly 45 degrees away from the forearm, see README); twist = roll about aim, degrees
+//   recolorLast true: run `recolor` after the attaches (to recolour textured parts too, e.g. a second ogre head); materialsAfter: like `materials` but after the attaches (colours of mounted part materials)
 //   textureMax  downscale all textures to this many px (smooth palette atlases survive 256)
-import {KA,KS,MODELS,rgb2hsv,hsv2rgb} from './kb.mjs';
+import {KA,KS,SRC,MODELS,rgb2hsv,hsv2rgb} from './kb.mjs';
 
 export const sources={
   knight:KA+'Knight.glb', barbarian:KA+'Barbarian.glb', rogue:KA+'Rogue.glb', mage:KA+'Mage.glb',
   skelWarrior:KS+'Skeleton_Warrior.glb',
+  // static parts cut out of shipped models by build-parts.mjs (anchor node 'anchor'): dragon wings/horns/tail, a spare ogre head
+  dragonWings:SRC+'parts/dragon_wings.glb', dragonHorns:SRC+'parts/dragon_horns.glb', dragonTail:SRC+'parts/dragon_tail.glb', ogreHead:SRC+'parts/ogre_head.glb',
   skelWarriorBuilt:MODELS+'skeleton_warrior.glb',   // output of build-models.mjs: has the pack's curved Skeleton_Blade already on a hand slot skelMinion:KS+'Skeleton_Minion.glb',
 };
 
@@ -99,8 +102,8 @@ variants.push(
   {name:'dragon_black',base:'dragonevo',materials:mats({Dragon_Main:0x2c2c34,Dragon_Secondary:0x121216})},
   {name:'dragon_blue',base:'dragonevo',materials:mats({Dragon_Main:0x2a62c8,Dragon_Secondary:0x0e1f4c})},
   {name:'dragon_green',base:'dragonevo',materials:mats({Dragon_Main:0x2f8a3a,Dragon_Secondary:0x113c1a})},
-  {name:'dragon_white',base:'dragonevo',materials:mats({Dragon_Main:0xe4eef6,Dragon_Secondary:0x8aa4bc})},
-  {name:'dragon_gold',base:'dragonevo',materials:mats({Dragon_Main:0xd9a21c,Dragon_Secondary:0x7a4a12})},
+  {name:'dragon_white',base:'dragon_red',materials:mats({Dragon_Main:0xf2f8ff,Dragon_Secondary:0x8cc4e8})},
+  {name:'dragon_gold',base:'dragon_red',materials:mats({Dragon_Main:0xf0b010,Dragon_Secondary:0x8a4a08})},
   {name:'wyvern',base:'dragon',materials:mats({Dragon_Main:0x5f7d2c,Dragon_Secondary:0x2a3a16})},
   {name:'frog_green',base:'frog',materials:mats({Frog_Main:0x3f8a2e,Frog_Secondary:0x16321a})},
   {name:'slime_gray',base:'slime',materials:mats({Body:0x8c9098})},
@@ -128,3 +131,7 @@ variants.push(
   {name:'birb_grey',base:'birb',materials:mats({Birb_Main:0x6a6670,Birb_Secondary:0xb0a8b0,Birb_Beak:0x8a7a60})},
   {name:'birb_crimson',base:'birb',materials:mats({Birb_Main:0x8a2420,Birb_Secondary:0x3a1a1a,Birb_Beak:0xd8c070})},
 );
+
+// giants, golems, winged fiends and dragon colours: see variants-kit.mjs
+import {kitVariants} from './variants-kit.mjs';
+kitVariants({rules,mats,rc,variants});

@@ -930,3 +930,19 @@ Needs a new model, most common first (nothing in the code builds monsters proced
 5. Serpent-bodied (marilith, lamia, naga, medusa, behir/remorhaz/purple worm use a scaled snake; a worm model would fit better).
 6. Half-horse, goat-legged, fish-tailed people (centaur trooper, satyr, merrow), tentacled or finned aquatics (aboleth, merrow).
 7. Dragon variety (white/silver and gold/brass/bronze/copper share one body per colour).
+
+**Kit-bash pass (items 1, 3 and 7 above, partly).** Built with `tools/assets` (`build-parts.mjs` cuts static parts out of the shipped skinned
+models: dragon wings, horns and a spare ogre head, baked in the rest pose; `variants-kit.mjs` lists the variants; `build-variants.mjs` can use the
+shipped `.glb` files as bases when `assets-src/base` is absent, so this runs without the original downloads; needs only the two KayKit repos).
+New models (all keep their base's animations; wings, horns, weapons and hats are parented to bones):
+- Ogre body, recoloured: `giant_hill` (brown, bear-fur hat, axe), `giant_stone` (grey, sword), `giant_frost` (ice-blue, horned helm, axe),
+  `giant_fire` (soot red, visored helm, sword), `giant_cloud` (white, red cape), `giant_storm` (violet, wizard hat, staff), `giant_ettin` (second
+  head), `giant_troll` (green, lanky via `widthScale`), `golem_stone` (slate), `golem_clay`, `elemental_earth`, `ogre_zombie`.
+- Winged / horned fiends: `fiend_pit` (red ogre body, dragon wings, horns), `fiend_glabrezu`, `fiend_nalfeshnee` (small wings), `fiend_efreeti`
+  (orange, scimitar), `fiend_erinyes` (dark knight + wings + horns), `fiend_bone`, `fiend_ice`, `fiend_chain` (skeleton bodies, wings on bone and ice,
+  horns on all). Wings are static (they follow the torso, they do not flap).
+- Dragons: `dragon_brass`, `dragon_bronze`, `dragon_copper`, `dragon_silver` new, `dragon_white` and `dragon_gold` recoloured; every dragon colour
+  now has its own file (no tints needed), size by scale as before.
+Still open: mammoth, hydra and roper stay on tinted ogres; marilith, vrock, quadrupeds, reptiles, serpents, centaurs and aquatics (items 2, 4-6).
+`monsterModels.test.ts` has a new test that the giant, golem, devil and dragon-colour groups never share a model.
+

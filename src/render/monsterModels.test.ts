@@ -51,6 +51,24 @@ describe('monster models', () => {
     }
   });
 
+  it('kit-bashed groups each have their own model: giants, golems, winged devils and dragon colours do not share a body', () => {
+    const groups: Record<string, string[]> = {
+      giants: ['hill_giant', 'stone_giant', 'frost_giant', 'fire_giant', 'cloud_giant', 'storm_giant', 'ettin', 'troll', 'ogre'],
+      golems: ['stone_golem', 'clay_golem', 'earth_elemental', 'ogre_zombie'],
+      devils: ['pit_fiend', 'glabrezu', 'nalfeshnee', 'efreeti', 'erinyes', 'bone_devil', 'ice_devil', 'chain_devil'],
+      dragonColours: ['young_red_dragon', 'young_white_dragon', 'young_silver_dragon', 'young_gold_dragon', 'young_brass_dragon', 'young_bronze_dragon', 'young_copper_dragon', 'young_green_dragon', 'young_blue_dragon', 'young_black_dragon'],
+    };
+    for (const [name, ids] of Object.entries(groups)) {
+      const models = new Map<string, string>();
+      for (const id of ids) {
+        const m = MONSTERS.find((x) => x.id === id);
+        expect(m, `${id} exists`).toBeDefined();
+        expect(models.get(m!.visual.model), `${name}: ${id} shares model ${m!.visual.model} with ${models.get(m!.visual.model)}`).toBeUndefined();
+        models.set(m!.visual.model, id);
+      }
+    }
+  });
+
   it('no two monsters are drawn identically (same model, tint, scale and width)', () => {
     const seen = new Map<string, string>();
     for (const m of MONSTERS) {

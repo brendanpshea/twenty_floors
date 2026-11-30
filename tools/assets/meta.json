@@ -943,8 +943,8 @@
   },
   "scale": 0.7537,
   "height": 2.2,
-  "variantOf": "dragonevo",
-  "bytes": 121948
+  "variantOf": "dragon_red",
+  "bytes": 121932
  },
  "dragon_silver": {
   "anim": {
@@ -956,8 +956,8 @@
   },
   "scale": 0.7537,
   "height": 2.2,
-  "variantOf": "dragonevo",
-  "bytes": 121948
+  "variantOf": "dragon_red",
+  "bytes": 121960
  },
  "dragon_gold": {
   "anim": {
@@ -969,7 +969,7 @@
   },
   "scale": 0.7537,
   "height": 2.2,
-  "variantOf": "dragonevo",
+  "variantOf": "dragon_red",
   "bytes": 121952
  },
  "wyvern": {
@@ -1243,5 +1243,320 @@
   "height": 1.5,
   "variantOf": "birb",
   "bytes": 46556
+ },
+ "fiend_pit": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 161584
+ },
+ "fiend_glabrezu": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 133152
+ },
+ "fiend_nalfeshnee": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 161588
+ },
+ "fiend_efreeti": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 151700
+ },
+ "fiend_erinyes": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.7347,
+  "height": 1.8,
+  "variantOf": "hero_knight",
+  "bytes": 270720
+ },
+ "fiend_bone": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 302748
+ },
+ "fiend_ice": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 302852
+ },
+ "fiend_chain": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walking_A",
+   "attack": "1H_Melee_Attack_Chop",
+   "hit": "Hit_A",
+   "death": "Death_A",
+   "cast": "Spellcast_Shoot",
+   "shoot": "Throw",
+   "block": "Block",
+   "dodge": "Dodge_Backward"
+  },
+  "scale": 0.6977,
+  "height": 1.8,
+  "variantOf": "skeleton_warrior",
+  "bytes": 273420
+ },
+ "giant_hill": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 153028
+ },
+ "giant_stone": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 139564
+ },
+ "giant_frost": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 182288
+ },
+ "giant_fire": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 155072
+ },
+ "giant_cloud": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 128156
+ },
+ "giant_storm": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 154092
+ },
+ "giant_ettin": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 139984
+ },
+ "giant_troll": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 116660
+ },
+ "golem_stone": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 116668
+ },
+ "golem_clay": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 116664
+ },
+ "elemental_earth": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 116668
+ },
+ "ogre_zombie": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Punch",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 1.931,
+  "height": 2.8,
+  "variantOf": "ogre_smooth",
+  "bytes": 116660
+ },
+ "dragon_brass": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.7537,
+  "height": 2.2,
+  "variantOf": "dragon_red",
+  "bytes": 121960
+ },
+ "dragon_bronze": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.7537,
+  "height": 2.2,
+  "variantOf": "dragon_red",
+  "bytes": 121968
+ },
+ "dragon_copper": {
+  "anim": {
+   "idle": "Flying_Idle",
+   "walk": "Fast_Flying",
+   "attack": "Headbutt",
+   "hit": "HitReact",
+   "death": "Death"
+  },
+  "scale": 0.7537,
+  "height": 2.2,
+  "variantOf": "dragon_red",
+  "bytes": 121960
  }
 }
