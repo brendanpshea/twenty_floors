@@ -71,6 +71,19 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
   costs after the SRD crowd multiplier (x2 for 3-6, x2.5 for 7-10). Identical
   monsters in a crowd of four or more share one Initiative count (SRD) and show
   as one tile in the initiative strip. Tuning: `SWARM_TUNING`.
+- **Caster screen (house rule).** Casters pair naturally with crowds, which
+  block the hero's way to them. Now and then (about one combat room in eight
+  from floor 3, never the boss room, at most one a floor) the room's group is a
+  support caster (Priest, Druid, Cultist Fanatic, Drider, Spirit Naga: the
+  monsters whose tactic is `controller`) standing on the far side of a screen
+  of three to eight weaker creatures of the theme. The screen is placed between
+  the way in and the caster, and the group is priced like a swarm (the SRD crowd
+  multiplier). A controller stays behind its allies and out of the hero's reach,
+  casts its best control or support spell first (hold, web or entangle the hero,
+  outline it with Faerie Fire, bless its side) and attacks only when no spell is
+  worth casting. It keeps one concentration spell at a time, and damage to it
+  can break the spell, so reaching the caster is the hero's answer. Tuning:
+  `CASTER_SCREEN` in `src/rules/casterScreen.ts`.
 - A fight starts when the hero steps into a room with living monsters, or
   comes within 7 cells of walking distance of one with line of sight. All
   living monsters of that room join.
@@ -105,8 +118,8 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
   follows the SRD (+2 or +5 to AC and Dexterity saves). Monsters understand
   hazards: they avoid edges and use them against the hero.
 - **Monsters fight in roles and formations.** Each monster has a tactic
-  (brute, skirmisher, archer, caster, leader, lurker, guard) and each room a
-  formation that places them: a shield wall with archers behind, snipers
+  (brute, skirmisher, archer, caster, controller, leader, lurker, guard) and each
+  room a formation that places them: a shield wall with archers behind, snipers
   across a gap, an ambush, a camp, a boss with an escort. The player reads the
   room from the doorway and chooses an approach. There is no preview of enemy
   moves.

@@ -59,8 +59,8 @@ export type SpellImpact =
   | 'fade';
 
 /** Lasting markers a creature can wear (see STATUS_IDS). */
-export type StatusId = 'held' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward';
-export const STATUS_IDS: readonly StatusId[] = ['held', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward'];
+export type StatusId = 'held' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward' | 'outlined';
+export const STATUS_IDS: readonly StatusId[] = ['held', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward', 'outlined'];
 
 export interface SpellFx {
   travel: SpellTravel;
@@ -133,6 +133,12 @@ export const SPELL_FX: Readonly<Record<string, SpellFx>> = {
   greater_invisibility: { travel: 'none', impact: 'fade', element: 'arcane', tint: [0.6, 0.85, 1], big: true, mark: 'invisible' },
   death_ward: { travel: 'none', impact: 'rise', element: 'holy', tint: GOLD, big: true },
   freedom_of_movement: { travel: 'none', impact: 'ring', element: 'heal', tint: [0.6, 1, 0.8] },
+  // ---- monster support spells (see MONSTER_SPELL_FX): Faerie Fire outlines, Bless lifts, Bane weighs down, Web and Entangle bind
+  faerie_fire: { travel: 'none', impact: 'ring', element: 'psychic', tint: [0.85, 0.5, 1], mark: 'outlined' },
+  bane: { travel: 'orb', impact: 'sink', element: 'necrotic', tint: [0.6, 0.35, 0.8] },
+  bless: { travel: 'none', impact: 'rise', element: 'radiant', tint: GOLD },
+  web: { travel: 'none', impact: 'chains', element: 'physical', tint: WHITE, mark: 'held' },
+  entangle: { travel: 'none', impact: 'chains', element: 'poison', tint: [0.45, 0.85, 0.3], mark: 'held' },
   // ---- reactions of the armor
   /** Death Ward saves the wearer: a column of light. */
   death_ward_save: { travel: 'none', impact: 'column', element: 'holy', tint: GOLD, big: true },
@@ -146,6 +152,12 @@ export const spellFxOf = (id: string): SpellFx | undefined => (Object.hasOwn(SPE
 /** The lasting marker a condition draws on a creature that has it. */
 export const CONDITION_STATUS: Readonly<Partial<Record<Condition, StatusId>>> = {
   paralyzed: 'held',
+  restrained: 'held',
+  outlined: 'outlined',
   blinded: 'blinded',
   confused: 'confused',
 };
+
+/** Monster actions that play a spell look of their own when cast (by action id; the creature's turn shows the cast, then this). */
+export const MONSTER_SPELL_FX: ReadonlySet<string> = new Set(['faerie_fire', 'bane', 'bless', 'web', 'entangle', 'hold_person', 'command']);
+export const monsterSpellFx = (actionId: string): string | undefined => (MONSTER_SPELL_FX.has(actionId) ? actionId : undefined);

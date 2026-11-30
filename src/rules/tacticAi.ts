@@ -1,8 +1,9 @@
 import type { ActionDef, CombatApi, Command, Creature, GridPos, MonsterTactic, NavGrid } from '../core/types';
 import { SHOVE_PUSH_ID, SHOVE_TRIP_ID } from './actions';
-import { CONTROL_VALUE, KILL_BONUS, bestChoices, typeFactor, isMeleeOption, isOffense, isRangedOption, jitter, reachOf, valueOf, type Choice } from './ai';
+import { CONTROL_VALUE, KILL_BONUS, bestChoices, denialBlocked, typeFactor, isMeleeOption, isOffense, isRangedOption, jitter, reachOf, valueOf, type Choice } from './ai';
 import { actionCost, combatDepth } from './combat';
 import { hasCondition, isIncapacitated } from './conditions';
+import { isHumanoid } from './monster';
 import { creatureTactic } from './tactics';
 import { exposedToPush, planPush, pushValue } from './terrain';
 import { averageDice } from './dice';
@@ -21,6 +22,10 @@ import { areHostile, chebyshev, isAlive } from './util';
  *  - caster: as the archer, and places areas to catch the most enemies without catching its own side.
  *  - skirmisher: picks the least protected target, prefers one its allies already fight, strikes and withdraws.
  *  - leader: stays behind its allies and uses ranged options; fights fully when alone, cornered, or after round 12.
+ *  - controller: a support caster. It stands where its allies are between it and the enemy (and out of their reach), and each turn
+ *    casts its best control or support spell (hold, web, outline, curse or bless; one concentration spell at a time) before it
+ *    attacks at all; cornered, it steps away when that is free and casts or strikes from where it stands; alone, it keeps its
+ *    distance like a caster.
  *  - lurker: while unseen it approaches only through cells out of the heroes' sight (as the fight starts it tries
  *    to ambush the hero: see src/rules/stealth.ts); once seen it fights as a brute.
  *  - guard: holds its post until an enemy is within reach or 4 cells or it is hurt, shooting if it has a bow;
@@ -110,6 +115,8 @@ export function tacticCommand(combat: CombatApi, nav: NavGrid, c: Creature, host
       return skirmisherCommand(ctx);
     case 'leader':
       return leaderCommand(ctx);
+    case 'controller':
+      return controllerCommand(ctx);
     case 'lurker':
       return lurkerCommand(ctx);
     case 'guard':
@@ -186,10 +193,12 @@ function coverAgainst(ctx: Ctx, p: GridPos): number {
 function strikeNow(ctx: Ctx, includeMelee: boolean): Command | null {
   const { combat, nav, c, hostiles } = ctx;
   if (combat.turn.actionUsed) return null;
-  const all: Choice[] = bestChoices(combat, nav, c, hostiles).filter((x) => x.score > 0 && (includeMelee || !x.melee));
-  if (ctx.tactic === 'caster' || ctx.tactic === 'leader') {
+  // A controller that is concentrating never replaces its spell with another one that needs concentration (Spirit Guardians).
+  const keeps = (id: string): boolean => ctx.tactic === 'controller' && concentrating(c) && holdsConcentration(c.actions.find((x) => x.id === id) as ActionDef);
+  const all: Choice[] = bestChoices(combat, nav, c, hostiles).filter((x) => x.score > 0 && (includeMelee || !x.melee) && !keeps(x.actionId));
+  if (ctx.tactic === 'caster' || ctx.tactic === 'leader' || ctx.tactic === 'controller') {
     const area = bestArea(ctx);
-    if (area) all.push(area);
+    if (area && !keeps(area.actionId)) all.push(area);
   }
   const rech = all.filter((x) => x.recharge);
   const pool = rech.length > 0 ? rech : all;
@@ -468,6 +477,178 @@ function leaderCommand(ctx: Ctx): Command | null {
     const shot = strikeNow(ctx, false);
     if (shot) return shot;
   }
+  return END; // holds its ground behind its allies
+}
+
+// ---------------------------------------------------------------- controller
+
+/** A control or support spell is cast when it is worth at least this much (in expected-damage units); below it the creature attacks. */
+const CONTROL_MIN = 2;
+/** What a support spell is worth per creature it reaches (a Bless die on one ally's attacks and saves, a Bane die on one enemy's). */
+const BLESS_VALUE = 2.4;
+const BANE_VALUE = 4;
+/** Faerie Fire: advantage for every ally that can attack the outlined creature (its worth grows with the crowd round the target). */
+const OUTLINE_PER_ALLY = 0.35;
+
+interface Cast {
+  cmd: Command;
+  score: number;
+}
+
+/** True while the creature concentrates on a spell (one at a time: it casts no second one). */
+const concentrating = (c: Creature): boolean => c.resources['_concentration'] !== undefined;
+
+/** An action that needs the creature's concentration. */
+const holdsConcentration = (a: ActionDef): boolean => (a.effects ?? []).some((e) => e.startsWith('concentration:') || e === 'bless' || e === 'bane');
+
+/** The longest range of any of the creature's spells and ranged attacks against enemies: how far it can work from. */
+function spellRange(ctx: Ctx): number {
+  let r = 0;
+  for (const a of ctx.c.actions) {
+    if (a.cost !== 'action' && a.cost !== 'bonus') continue;
+    const t = a.targeting;
+    if (t.kind === 'creature' && !t.melee && !t.friendly) r = Math.max(r, t.range);
+    else if (t.kind === 'point') r = Math.max(r, t.range === 0 ? t.area.size : t.range);
+  }
+  return r;
+}
+
+/** A cell for a controller: behind its allies (as a leader), and out of the reach of an enemy that is not screened from it. */
+function controllerCell(ctx: Ctx, p: GridPos, cost: number, range: number): number {
+  let s = leaderCell(ctx, p, cost, range);
+  for (const h of ctx.hostiles) if (!screened(ctx, p, h) && chebyshev(p, h.pos) <= h.speed + 1) s -= 4;
+  return s;
+}
+
+/** The best cell to aim a control area at: the most enemies, no ally inside it. Null when no cell with a line from the caster catches an enemy. */
+function controlArea(ctx: Ctx, a: ActionDef): { point: GridPos; score: number } | null {
+  const { combat, nav, c, hostiles } = ctx;
+  if (a.targeting.kind !== 'point') return null;
+  const t = a.targeting;
+  const seen = new Set<string>();
+  let best: { point: GridPos; score: number } | null = null;
+  for (const h of hostiles) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const p = { x: h.pos.x + dx, y: h.pos.y + dy };
+        const k = `${p.x},${p.y}`;
+        if (seen.has(k) || !nav.inBounds(p)) continue;
+        seen.add(k);
+        const d = chebyshev(c.pos, p);
+        if (d > t.range || (d > 1 && !nav.hasLineOfSight(c.pos, p))) continue;
+        let score = 0;
+        let foes = 0;
+        let friends = 0;
+        const cellsIn = combat.areaCells(a.id, p);
+        for (const o of combat.creatures()) {
+          if (!isAlive(o) || !cellsIn.some((q) => q.x === o.pos.x && q.y === o.pos.y)) continue;
+          if (areHostile(c, o)) {
+            score += valueOf(combat, c, a, o);
+            foes++;
+          } else friends++;
+        }
+        if (friends > 0 || foes === 0) continue;
+        if (foes >= 2) score *= 1.3;
+        if (a.uses && (c.resources[a.uses.resource]?.current ?? 0) > 0) score *= 1.6;
+        if (!best || score > best.score) best = { point: p, score };
+      }
+    }
+  }
+  return best;
+}
+
+/** Every control or support spell worth casting now, with the command that casts it. */
+function controlCasts(ctx: Ctx): Cast[] {
+  const { combat, nav, c, hostiles } = ctx;
+  const out: Cast[] = [];
+  const conc = concentrating(c);
+  const allyCount = ctx.allies.length;
+  const byId = (id: string): Creature => combat.creature(id) as Creature;
+  const isControl = (a: ActionDef): boolean => !a.attack && !a.multiattack && (a.damage?.length ?? 0) === 0 && (a.applies !== undefined || a.save !== undefined);
+  // Single-target spells the generic scorer understands (a condition or a save): holds and commands.
+  const picks = [...bestChoices(combat, nav, c, hostiles, 'action'), ...bestChoices(combat, nav, c, hostiles, 'bonus')];
+  for (const pick of picks) {
+    const a = c.actions.find((x) => x.id === pick.actionId) as ActionDef;
+    if (pick.point !== undefined || !isControl(a)) continue;
+    if (conc && holdsConcentration(a)) continue;
+    if (a.effects?.includes('humanoidOnly') && (!pick.targetId || !isHumanoid(byId(pick.targetId)))) continue;
+    out.push({ cmd: cmd({ id: a.id }, { ...(pick.targetId !== undefined ? { targetId: pick.targetId } : {}) }), score: pick.score });
+  }
+  // Areas (Web, Entangle, Faerie Fire): aimed at the cell that catches the most enemies, and never one that catches an ally.
+  for (const a of c.actions) {
+    if (a.targeting.kind !== 'point' || a.targeting.range === 0 || !isControl(a) || !combat.canUse(a.id).ok) continue;
+    if (conc && holdsConcentration(a)) continue;
+    const spot = controlArea(ctx, a);
+    if (!spot) continue;
+    let score = spot.score;
+    // Faerie Fire is worth the more the more allies there are to use the advantage.
+    if (a.applies?.condition === 'outlined') score *= 1 + OUTLINE_PER_ALLY * Math.min(4, allyCount);
+    out.push({ cmd: cmd(a, { point: spot.point }), score });
+  }
+  for (const a of c.actions) {
+    if ((a.cost !== 'action' && a.cost !== 'bonus') || !combat.canUse(a.id).ok) continue;
+    const fx = a.effects ?? [];
+    if (conc && holdsConcentration(a)) continue;
+    if (fx.includes('bless') && a.targeting.kind === 'creature') {
+      // Bless: the target and the two friends nearest to the caster; aimed at the friend closest to the enemy.
+      const friends = combat.validTargets(a.id).map(byId).filter((o) => o.faction === 'enemy' && !isIncapacitated(o));
+      const others = friends.filter((o) => o !== c);
+      if (others.length === 0) continue;
+      const lead = others.reduce((b, o) => (nearestDist(ctx, o.pos) < nearestDist(ctx, b.pos) ? o : b), others[0] as Creature);
+      out.push({ cmd: cmd(a, { targetId: lead.id }), score: BLESS_VALUE * Math.min(3, friends.length) });
+    } else if (fx.includes('bane') && a.targeting.kind === 'creature') {
+      // Bane: up to three enemies; a failed Charisma save costs each a die on its attacks and saves.
+      const foes = combat.validTargets(a.id).map(byId).filter((o) => areHostile(c, o));
+      if (foes.length === 0) continue;
+      const lead = foes.find((o) => o.faction === 'player') ?? (foes[0] as Creature);
+      const worth = foes.slice(0, 3).reduce((v, o) => v + BANE_VALUE * (combat.hitChance(a.id, o.id) ?? 0.5), 0);
+      out.push({ cmd: cmd(a, { targetId: lead.id }), score: worth });
+    }
+  }
+  return out.filter((x) => x.score >= CONTROL_MIN);
+}
+
+function controllerCommand(ctx: Ctx): Command | null {
+  const { combat, nav, c } = ctx;
+  const turn = combat.turn;
+  // Alone, or after the patience rounds (the hero never came): it no longer hides.
+  const lonely = ctx.allies.length === 0 || combat.round > PATIENCE_ROUNDS;
+  const range = spellRange(ctx);
+  const touching = adjacentHostiles(ctx, c.pos).length > 0;
+  // Where to stand: behind the allies with a line to the enemy (alone: as a caster does, in the open at range).
+  const here = lonely ? rangedCell(ctx, c.pos, 0, range) : controllerCell(ctx, c.pos, 0, range);
+  let best: { pos: GridPos; score: number } | undefined;
+  for (const cell of cells(ctx)) {
+    if (cell.cost === 0 || ctx.occ(cell.pos)) continue;
+    const s = lonely ? rangedCell(ctx, cell.pos, cell.cost, range) : controllerCell(ctx, cell.pos, cell.cost, range);
+    if (!best || s > best.score) best = { pos: cell.pos, score: s };
+  }
+  if (best && best.score > here + (turn.actionUsed ? 4 : 2) && turn.movementLeft > 0 && ctx.mem.moves < MOVES_PER_TURN && range > 0) {
+    if (!touching || leavingIsFree(ctx)) {
+      const m = moveTo(ctx, best.pos);
+      if (m) return m;
+    } else {
+      const d = freeDisengage(ctx);
+      if (d) return d;
+    }
+  }
+  // A bonus-action attack (Spiritual Weapon) is free: made whenever it is there, whatever the action does.
+  if (!turn.bonusUsed) {
+    const extra = bestChoices(combat, nav, c, ctx.hostiles, 'bonus').filter((x) => {
+      const a = c.actions.find((y) => y.id === x.actionId) as ActionDef;
+      return x.score > 0 && (a.attack !== undefined || (a.damage?.length ?? 0) > 0) && !(concentrating(c) && holdsConcentration(a));
+    });
+    const pick = extra.length > 0 ? extra.reduce((a, b) => (b.score > a.score ? b : a)) : undefined;
+    if (pick) return cmd({ id: pick.actionId }, { ...(pick.targetId !== undefined ? { targetId: pick.targetId } : {}), ...(pick.point !== undefined ? { point: pick.point } : {}) });
+  }
+  // The best spell first; an attack only when no spell is worth casting.
+  const casts = controlCasts(ctx);
+  if (casts.length > 0) return casts.reduce((a, b) => (b.score > a.score ? b : a)).cmd;
+  if (!turn.actionUsed) {
+    const shot = strikeNow(ctx, touching);
+    if (shot) return shot;
+  }
+  if (lonely || touching) return null; // alone it fights on like a caster; cornered, the generic AI strikes what is adjacent
   return END; // holds its ground behind its allies
 }
 

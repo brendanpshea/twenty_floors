@@ -9,6 +9,8 @@ import { hasFlag } from './util';
  *  - caster: its best output is a save-based area or a spell-like effect (not a recharging breath), or it is a
  *    named spellcaster (Mage, Priest, Cultist, Shaman...) whose best output is not a plain melee attack;
  *  - archer: it has ranged attacks and no melee worth the name, or its ranged attack is clearly the better;
+ *  - controller: a support caster (data `tactic: 'controller'` only; nothing infers it): it hangs back behind its allies,
+ *    holds, weakens or outlines the hero and blesses its side, and attacks only when no spell is worth casting;
  *  - leader: a boss-role humanoid or fiend whose name marks command (Boss, Captain, Chief, Priest, Mage...) or
  *    which is a caster-boss; other bosses (giants, dragons, constructs) are brutes;
  *  - skirmisher: fast (speed 40 ft+), Nimble Escape or teleporting;
@@ -127,7 +129,7 @@ export function tacticOf(def: MonsterDef): MonsterTactic {
 }
 
 const cache = new Map<string, MonsterTactic>();
-const TACTICS: MonsterTactic[] = ['brute', 'skirmisher', 'archer', 'caster', 'leader', 'lurker', 'guard'];
+const TACTICS: MonsterTactic[] = ['brute', 'skirmisher', 'archer', 'caster', 'leader', 'lurker', 'guard', 'controller'];
 
 /**
  * The tactic of a creature in play: a hidden `_tactic_<name>` flag (tests and special encounters) wins, then its

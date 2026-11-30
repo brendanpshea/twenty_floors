@@ -71,6 +71,8 @@ const MONSTER_IDS = [
   'warrior_veteran',
   'tough_boss',
   'priest',
+  'priest_acolyte',
+  'druid',
   'hobgoblin_captain',
   'gladiator',
   'pirate',
@@ -519,8 +521,8 @@ describe('monster ranged, spell and area actions', () => {
   const isArea = (a: ActionDef): boolean => a.targeting.kind === 'point';
   const hasRangedOrArea = (m: MonsterDef): boolean => m.actions.some((a) => isRangedAttack(a) || isArea(a) || (a.save !== undefined && a.targeting.kind === 'creature' && !a.targeting.melee));
   /** Effect ids the rules engine implements for monsters (data may use no others). */
-  const KNOWN_EFFECTS = ['spiritGuardians', 'sleep', 'mastery:push', 'mastery:sap', 'mastery:vex', 'dash', 'disengage', 'magic'];
-  const KNOWN_EFFECT_PATTERNS = [/^concentration:\d+$/];
+  const KNOWN_EFFECTS = ['spiritGuardians', 'sleep', 'mastery:push', 'mastery:sap', 'mastery:vex', 'dash', 'disengage', 'magic', 'bless', 'bane', 'humanoidOnly', 'thunderwavePush'];
+  const KNOWN_EFFECT_PATTERNS = [/^concentration:\d+$/, /^rechargeGroup:\w+$/];
 
   it('gives area actions a point target with a positive area and a save, damage or heal', () => {
     for (const m of MONSTERS) {
@@ -596,7 +598,8 @@ describe('monster ranged, spell and area actions', () => {
     for (const m of MONSTERS) {
       for (const a of m.actions) {
         if (a.targeting.kind === 'creature' && a.targeting.friendly) {
-          expect(a.heal, `${m.id}.${a.id} heal`).toBeDefined();
+          // A heal, or a blessing (Bless: the engine's buff for monsters).
+          if (!a.effects?.includes('bless')) expect(a.heal, `${m.id}.${a.id} heal`).toBeDefined();
           expect(a.attack, `${m.id}.${a.id}`).toBeUndefined();
         }
       }

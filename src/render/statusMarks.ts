@@ -36,12 +36,13 @@ export class StatusMarks {
   private readonly gold = new MeshBasicMaterial({ color: 0xffd966, transparent: true, opacity: 0.85, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
   private readonly ice = new MeshBasicMaterial({ color: 0x8fdcff, wireframe: true, transparent: true, opacity: 0.55, depthWrite: false, fog: false });
   private readonly dark = new MeshBasicMaterial({ color: 0x2b1745, transparent: true, opacity: 0.62, depthWrite: false, fog: false });
+  private readonly glow = new MeshBasicMaterial({ color: 0xd68cff, wireframe: true, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
   private readonly pale = new MeshBasicMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
   private readonly motes = MOTE_COLORS.map((c) => new MeshBasicMaterial({ color: c, fog: false }));
   private readonly disposables: { dispose(): void }[] = [];
 
   constructor() {
-    this.disposables.push(this.torus, this.ring, this.shell, this.mote, this.veil, this.steel, this.gold, this.ice, this.dark, this.pale, ...this.motes);
+    this.disposables.push(this.torus, this.ring, this.shell, this.mote, this.veil, this.steel, this.gold, this.ice, this.dark, this.glow, this.pale, ...this.motes);
   }
 
   /** The group of meshes for these markers (null if none draws anything). Add it to the creature's root; `animate` drives it. */
@@ -76,6 +77,9 @@ export class StatusMarks {
         case 'ward':
           add(this.ring, this.pale, 'ward', 4);
           break;
+        case 'outlined':
+          add(this.shell, this.glow, 'outlined', 4);
+          break;
         default:
           break;
       }
@@ -109,6 +113,12 @@ export class StatusMarks {
         m.rotation.y = time * 0.5;
         const s = 1 + 0.03 * Math.sin(time * 3);
         m.scale.set(0.62 * (h / 1.8) * s, 0.98 * (h / 1.8) * s, 0.62 * (h / 1.8) * s);
+      } else if (n === 'outlined') {
+        // Faerie Fire: a violet lattice of light round the whole figure, pulsing.
+        m.position.y = h * 0.5;
+        m.rotation.y = time * 0.9;
+        const s = 1 + 0.05 * Math.sin(time * 4);
+        m.scale.set(0.7 * (h / 1.8) * s, 1.0 * (h / 1.8) * s, 0.7 * (h / 1.8) * s);
       } else if (n === 'ward') {
         m.position.y = 0.12;
         m.rotation.y = -time * 0.7;

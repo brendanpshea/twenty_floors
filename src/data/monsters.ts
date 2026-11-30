@@ -5,6 +5,7 @@ import type { MonsterDef } from '../core/types';
  * printed stat blocks. Features the schema cannot express (senses, skills,
  * grapples, ability drain, some reactions) are left out.
  */
+import { CASTER_MONSTERS } from './monsters/casters';
 import { HELL_MONSTERS } from './monsters/hell';
 import { ICE_MONSTERS } from './monsters/ice';
 import { LAIR_MONSTERS } from './monsters/lair';
@@ -1764,7 +1765,9 @@ const BASE_MONSTERS: MonsterDef[] = [
   // Simplified: Multiattack (two attacks in any combination of Mace and Radiant Flame) is split into a melee pair and a
   // ranged pair, as for the Wererat. Spellcasting keeps Spirit Guardians (1/Day: DC 13, 3d8 radiant, 15-ft radius, concentration; once per
   // floor) and drops Light and Thaumaturgy (utility). Divine Aid is reduced to Healing Word (2d4+3, Wisdom modifier included) on any ally
-  // within 60 ft. or the priest itself, once per floor (not 3/day), as a bonus action; Bless, Dispel Magic and Lesser Restoration are dropped.
+  // within 60 ft. or the priest itself, and Bless (up to three allies within 30 ft., concentration, 1 minute = 10 rounds; the engine's Bless
+  // spell: +1d4 on attack rolls and saving throws) share Divine Aid's three uses (a pool for the floor), both as bonus actions; Dispel Magic and
+  // Lesser Restoration are dropped. Tactic: controller (it stays behind its allies, blesses them and fights last).
   // Radiant Flame has a single printed range (60 ft.); the long range is one cell more so the data rule for ranged attacks holds.
   // No new model needed: hero_mage with a tint (docs/research/roster-options.md).
   {
@@ -1834,7 +1837,17 @@ const BASE_MONSTERS: MonsterDef[] = [
         cost: 'bonus',
         targeting: { kind: 'creature', melee: false, range: 12, friendly: true },
         heal: '2d4+3',
-        uses: { resource: 'Divine Aid', amount: 1 },
+        uses: { resource: 'Divine Aid', amount: 3 },
+      },
+      {
+        id: 'bless',
+        name: 'Bless',
+        description: 'A blessing on up to three allies: +1d4 to their attack rolls and saving throws while the priest concentrates.',
+        icon: 'spell',
+        cost: 'bonus',
+        targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
+        uses: { resource: 'Divine Aid', amount: 3 },
+        effects: ['bless', 'magic'],
       },
       {
         id: 'spirit_guardians',
@@ -1850,8 +1863,9 @@ const BASE_MONSTERS: MonsterDef[] = [
       },
     ],
     visual: { model: 'mage_priest' },
-    themes: ['hold'],
+    themes: ['hold', 'crypt', 'hell'],
     role: 'elite',
+    tactic: 'controller',
     description: 'A hard-eyed cleric who smites interrupters.',
   },
   // Simplified: drops Aura of Authority. Multiattack (two attacks in any combination of Greatsword and Longbow) is split
@@ -3564,6 +3578,7 @@ const BASE_MONSTERS: MonsterDef[] = [
   ...OUTDOOR_MONSTERS,
   ...DEEP_DRAGONS,
   ...DEEP_REGULARS,
+  ...CASTER_MONSTERS,
 ];
 
 /**
@@ -3581,7 +3596,7 @@ export const MAGIC_ACTION_NAMES: ReadonlySet<string> = new Set([
   'Create Whirlwind', 'Death Glare', 'Dominate Mind', 'Dreadful Glare', 'Entangle', 'Finger of Death', 'Fireball', 'Flame Strike',
   'Harm', 'Hellfire Spellcasting', 'Hold Monster', 'Hold Person', 'Horrific Visage', 'Horror Nimbus', 'Hypnotic Pattern',
   'Ice Storm', 'Ice Wall', 'Lightning Bolt', 'Mind Spike', 'Nightmare', 'Petrifying Gaze', 'Phantasmal Killer', 'Shatter', 'Sleep',
-  'Spirit Guardians', 'Vitriolic Sphere', 'Wall of Fire',
+  'Spirit Guardians', 'Thunderwave', 'Vitriolic Sphere', 'Wall of Fire', 'Faerie Fire',
 ]);
 
 export const MONSTERS: MonsterDef[] = BASE_MONSTERS.map((m) => ({

@@ -3,6 +3,7 @@ import { attacksLeft } from './combat';
 import { hasCondition } from './conditions';
 import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
+import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
 import { areHostile, chebyshev, isAlive } from './util';
 
@@ -70,7 +71,7 @@ export function denialAction(a: ActionDef): boolean {
  * turns in a row (the first success already costs the hero a turn; the second is not allowed to chain).
  */
 const lastDenial = new WeakMap<CombatApi, Map<string, { targetId: string; round: number }>>();
-function denialBlocked(combat: CombatApi, c: Creature, a: ActionDef, targetId: string): boolean {
+export function denialBlocked(combat: CombatApi, c: Creature, a: ActionDef, targetId: string): boolean {
   if (!denialAction(a)) return false;
   const last = lastDenial.get(combat)?.get(c.id + ':' + a.id);
   return !!last && last.targetId === targetId && last.round >= combat.round - 1;
@@ -415,6 +416,8 @@ function bonusCommand(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Cr
       if (t) return { type: 'action', actionId: a.id, targetId: t.id };
     }
   }
+  // A controller chooses its bonus spells itself (tacticAi.ts controllerCommand: never over its own concentration, never into its allies).
+  if (creatureTactic(c) === 'controller') return null;
   const pool = bestChoices(combat, nav, c, hostiles, 'bonus').filter((x) => x.score > 0);
   if (pool.length === 0) return null;
   const pick = pool.reduce((a, b) => (b.score > a.score ? b : a));

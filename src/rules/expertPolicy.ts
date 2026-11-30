@@ -114,9 +114,12 @@ function priority(ctx: Ctx, e: Creature): number {
   let p = 0;
   const t = ctx.o.priority ? creatureTactic(e) : undefined;
   if (t === 'caster') p += 8;
+  else if (t === 'controller') p += 9;
   else if (t === 'leader') p += 6;
   else if (t === 'archer') p += 4;
   if (e.actions.some((a) => a.heal)) p += 8;
+  // An enemy concentrating on a spell holds the hero (or lights it up) while it lasts: a hit can break it.
+  if (e.faction === 'enemy' && e.resources['_concentration'] !== undefined) p += 5;
   if (ctx.o.focus) p += 6 * (1 - e.hp / e.maxHp);
   // An archer shoots first whatever would hurt it most: the enemies that can reach it this turn, by what they deal.
   if (ctx.archer && chebyshev(ctx.c.pos, e.pos) <= e.speed + 1) {
@@ -616,6 +619,27 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
           }
         }
         return strike.command;
+      }
+    }
+
+    // 4a. Nothing to strike from here and a support caster (a controller, or any enemy holding a concentration spell on the hero) stands behind
+    // its screen: walk toward it, around the crowd, rather than at the nearest body; never into two blades at once.
+    const casters = o.priority ? enemies.filter((e) => creatureTactic(e) === 'controller' || e.resources['_concentration'] !== undefined) : [];
+    if (casters.length > 0 && !turn.actionUsed && turn.movementLeft > 0 && !touching && enemies.some((e) => !casters.includes(e))) {
+      const nowDist = walkTo(ctx, c.pos, casters);
+      let step: { pos: GridPos; score: number } | undefined;
+      for (const cell of cellsHere(ctx)) {
+        if (cell.cost === 0 || ctx.occ(cell.pos)) continue;
+        const d = walkTo(ctx, cell.pos, casters);
+        if (!(d < nowDist - 1)) continue;
+        const adj = enemies.filter((e) => !casters.includes(e) && chebyshev(cell.pos, e.pos) <= 1).length;
+        if (adj > 1) continue;
+        const sc = -d * 2 - adj * 3 - cell.cost * 0.05 - (exposedToPush(nav, cell.pos, enemies) ? 3 : 0);
+        if (!step || sc > step.score) step = { pos: cell.pos, score: sc };
+      }
+      if (step) {
+        const m = stepTo(ctx, step.pos);
+        if (m) return m;
       }
     }
 

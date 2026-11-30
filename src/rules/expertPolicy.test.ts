@@ -57,6 +57,29 @@ function heroTurn(creatures: Creature[], nav: NavGrid, depth = 1, seed = 5, poli
 
 const used = (ev: GameEvent[]): string[] => ev.filter((e): e is Extract<GameEvent, { type: 'actionUsed' }> => e.type === 'actionUsed').map((e) => e.actionId);
 
+describe('expert hero policy: a support caster behind its screen', () => {
+  it('walks toward the controller around the crowd instead of at the nearest body, and strikes it first when it can', () => {
+    const nav = arena({}, 24, 11);
+    const caster = foe('caster', 21, 5, 'controller', { actions: [club, bow] });
+    const screen = [at(14, 4), at(14, 5), at(14, 6)].map((p, i) => foe('s' + i, p.x, p.y, 'guard'));
+    const near = foe('near', 6, 9, 'guard');
+    const h = hero(3, 5);
+    const { play } = heroTurn([h, caster, ...screen, near], nav, 5);
+    const before = chebyshev(h.pos, caster.pos);
+    play();
+    expect(chebyshev(h.pos, caster.pos)).toBeLessThan(before);
+    // With both in reach it hits the caster first.
+    const c2 = foe('caster', 8, 5, 'controller');
+    const g2 = foe('guard', 8, 6, 'guard');
+    const h2 = hero(7, 5);
+    const t2 = heroTurn([h2, c2, g2], nav, 5);
+    const ev = t2.play();
+    const hits = ev.filter((e): e is Extract<GameEvent, { type: 'attackRoll' }> => e.type === 'attackRoll' && e.attackerId === 'player');
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]?.targetId).toBe('caster');
+  });
+});
+
 describe('expert hero policy', () => {
   it('shoves an enemy into a chasm when the depth makes that worth more than a sword stroke', () => {
     const nav = arena({ chasms: [at(8, 5)] });

@@ -4,6 +4,7 @@ import { getCompanion } from './companion';
 import { hasCondition } from './conditions';
 import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
+import { creatureTactic } from './tactics';
 import { exposedToPush, nextToHazard } from './terrain';
 import { areHostile, chebyshev, isAlive, isFriendlySide } from './util';
 
@@ -129,6 +130,8 @@ function priority(ctx: Ctx, e: Creature): number {
   if (focus && e.id === focus.id) p += stance === 'focus' ? 30 : 6;
   p += 8 * (1 - e.hp / e.maxHp);
   p -= 0.4 * chebyshev(c.pos, e.pos);
+  // A support caster, or any enemy holding a concentration spell on the hero, is worth the walk (a hit can break the spell).
+  if (e.faction === 'enemy' && (creatureTactic(e) === 'controller' || e.resources['_concentration'] !== undefined)) p += 7;
   return p;
 }
 

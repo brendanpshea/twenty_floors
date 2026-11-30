@@ -362,9 +362,12 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
     role: 'elite',
     description: 'A plated, shark-finned burrower.',
   },
-  // Simplified: Magic of the Spider Queen is reduced to its Web option (a bonus-action sphere of radius 2 cells
-  // within 12 cells, Dexterity save at DC 14, Restrained with a Strength save-ends at DC 14; recharge 5 to 6);
-  // Darkness and Faerie Fire are dropped, as are Web Walker and the climb speed. Keeps Spider Climb and Sunlight
+  // Simplified: Magic of the Spider Queen (Recharge 5-6, one die for all of it) keeps Web (a bonus-action sphere of radius 2 cells
+  // within 12 cells, Dexterity save at DC 14, Restrained with a Strength save-ends at DC 14) and Faerie Fire (a bonus-action
+  // sphere of radius 2 cells within 12 cells for the 20-ft. cube, Dexterity DC 14, the Outlined condition for up to 10 rounds while
+  // the drider concentrates: attacks against the creatures in it have advantage and they gain nothing from being unseen); the two
+  // share the recharge (`rechargeGroup`) and, as in the SRD, the drider concentrates on one at a time (Web lasts until the save, as
+  // before). Darkness is dropped (the engine has no magical darkness), as are Web Walker and the climb speed. Keeps Spider Climb and Sunlight
   // Sensitivity. Multiattack is three Forelegs; a separate ranged multiattack is three Poison Bursts (120 ft,
   // single range: longRange is range + 1).
   // TODO model (free sources re-checked 2026-11-26, nothing acceptable): Quaternius spider with a humanoid upper body (none available); giant_spider scaled up as stand-in.
@@ -438,11 +441,25 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
         recharge: 5,
         save: { ability: 'dex', dc: 14, halfOnSave: false },
         applies: { condition: 'restrained', saveEnds: { ability: 'str', dc: 14 } },
+        effects: ['rechargeGroup:spiderQueen'],
+      },
+      {
+        id: 'faerie_fire',
+        name: 'Faerie Fire',
+        description: 'Violet light outlines everything in an area: attacks against it have advantage, and it cannot hide in the dark or turn unseen.',
+        icon: 'spell',
+        cost: 'bonus',
+        targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
+        recharge: 5,
+        save: { ability: 'dex', dc: 14, halfOnSave: false },
+        applies: { condition: 'outlined', rounds: 10 },
+        effects: ['magic', 'concentration:10', 'rechargeGroup:spiderQueen'],
       },
     ],
     visual: { model: 'giant_spider', tint: 0xd070c0, scale: 1.7 },
     themes: ['depths', 'fungal', 'ruin'],
     role: 'elite',
+    tactic: 'controller',
     description: 'A dark-elf torso on a spider body.',
   },
   // Simplified: drops Fly (walks at 30 ft). Bite does its normal 2d6+4 (the Advantage bonus dice are dropped).

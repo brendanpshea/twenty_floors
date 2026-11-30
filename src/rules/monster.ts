@@ -3,6 +3,17 @@ import { CELL_FEET } from '../core/types';
 import { aggressiveAction, standardActions } from './actions';
 import { PASSIVE_FLAGS } from './passives';
 import { clone } from './util';
+import { MONSTERS } from '../data/monsters';
+import { COMPANIONS } from '../data/companions';
+
+/** The creature type of a creature in play (the hero is a humanoid); undefined when unknown. */
+export function creatureType(c: Pick<Creature, 'id' | 'defId' | 'faction'>): string | undefined {
+  if (c.id === 'player') return 'humanoid';
+  return MONSTERS.find((m) => m.id === c.defId)?.type ?? COMPANIONS.find((m) => m.id === c.defId)?.base.type;
+}
+
+/** True for a humanoid (Hold Person and the like work only on these). */
+export const isHumanoid = (c: Pick<Creature, 'id' | 'defId' | 'faction'>): boolean => creatureType(c) === 'humanoid';
 
 /** Build a combat-ready Creature from a stat block. */
 export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): Creature {
