@@ -169,7 +169,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['role-healer', 'stance-focus'],
     title: 'Companion',
-    text: 'From floor 2 an ally fights beside you. Set its stance: Close, Back or Focus.',
+    text: 'From floor 2 an ally fights beside you. Set its stance: Close, Back, Focus or Guard. It speaks up now and then; turn that down under Companion chatter in the pause menu.',
   },
   {
     icons: ['bag'],

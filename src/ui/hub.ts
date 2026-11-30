@@ -19,6 +19,8 @@ export function buildHub(
   let finished = false;
   let showAll = false;
   const expanded = new Set<string>();
+  /** Companion cards with their Details open. */
+  const compDetails = new Set<string>();
   /** The merchant panel's tab, and what is waiting for a Confirm (a smith upgrade by its key, a sale of something in use by its item id). */
   let tab: 'apothecary' | 'smith' = 'apothecary';
   let pendingUpgrade: string | null = null;
@@ -387,7 +389,7 @@ export function buildHub(
         'p',
         'tf-hint',
         co.chosenId === null
-          ? 'Pick a companion. It fights beside you and can be swapped at any hub.'
+          ? 'Pick a companion. You can swap at any hub.'
           : inputText('Tap another card to swap. It joins next floor.'),
       ),
     );
@@ -400,11 +402,14 @@ export function buildHub(
     g.setAttribute('aria-label', 'Companion');
     for (const c of co.options) {
       const on = c.id === co.chosenId;
-      const card = h('button', `tf-card${on ? ' is-selected' : ''}`);
-      card.type = 'button';
-      card.setAttribute('role', 'radio');
-      card.setAttribute('aria-checked', String(on));
-      card.dataset['key'] = `companion-${c.id}`;
+      const open = compDetails.has(c.id);
+      const wrap = h('div', `tf-card tf-comp-card${on ? ' is-selected' : ''}`);
+      const pick = h('button', 'tf-comp-pick');
+      pick.type = 'button';
+      pick.setAttribute('role', 'radio');
+      pick.setAttribute('aria-checked', String(on));
+      pick.dataset['key'] = `companion-${c.id}`;
+      pick.title = `${c.name}: ${c.summaries.join(' ')}`;
       const hd = h('div', 'tf-card-head');
       const glyph = h('span', 'tf-card-glyph tf-comp-glyph');
       glyph.append(createIcon(`role-${c.role}`));
@@ -412,21 +417,39 @@ export function buildHub(
       tick.append(createIcon('check'));
       const given = on ? model.companionName : undefined;
       hd.append(glyph, h('span', 'tf-card-title', given ? `${given} (${c.name})` : c.name), tick);
-      card.append(
-        hd,
-        h('div', 'tf-card-meta', `${ROLE[c.role] ?? c.role} \u00b7 Lv ${c.level} \u00b7 HP ${c.maxHp} \u00b7 AC ${c.ac}`),
-        h('p', 'tf-card-desc', c.description),
+      const chips = h('div', 'tf-comp-chips');
+      chips.append(
+        h('span', 'tf-comp-chip tf-comp-chip--role', ROLE[c.role] ?? c.role),
+        h('span', 'tf-comp-chip', `HP ${c.maxHp}`),
+        h('span', 'tf-comp-chip', `AC ${c.ac}`),
+        h('span', 'tf-comp-chip tf-comp-chip--sig', c.signature),
       );
-      if (c.summaries.length) {
-        const ul = h('ul', 'tf-card-list');
-        for (const t of c.summaries) ul.append(h('li', undefined, t));
-        card.append(ul);
-      }
-      if (c.nextUnlock) card.append(h('div', 'tf-card-feat', `At level ${c.nextUnlock.level}: ${c.nextUnlock.summary}`));
-      card.addEventListener('click', () => {
+      pick.append(hd, chips, h('p', 'tf-card-desc', c.blurb));
+      pick.addEventListener('click', () => {
         if (!on) intent({ type: 'chooseCompanion', id: c.id });
       });
-      g.append(card);
+      const toggle = h('button', 'tf-comp-toggle', open ? 'Hide details' : 'Details');
+      toggle.type = 'button';
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.dataset['key'] = `companion-details-${c.id}`;
+      toggle.addEventListener('click', () => {
+        if (open) compDetails.delete(c.id);
+        else compDetails.add(c.id);
+        render();
+      });
+      wrap.append(pick, toggle);
+      if (open) {
+        const det = h('div', 'tf-comp-details');
+        det.append(h('p', 'tf-card-desc', c.description));
+        if (c.summaries.length) {
+          const ul = h('ul', 'tf-card-list');
+          for (const t of c.summaries) ul.append(h('li', undefined, t));
+          det.append(ul);
+        }
+        if (c.nextUnlock) det.append(h('div', 'tf-card-feat', `At level ${c.nextUnlock.level}: ${c.nextUnlock.summary}`));
+        wrap.append(det);
+      }
+      g.append(wrap);
     }
     s.body.append(g);
     return s.el;
@@ -778,6 +801,17 @@ export function buildHub(
   }
 
   // Esc cancels a smith confirmation (with none open, Esc goes on to the screen's own handling).
+  // Esc also closes a companion's open Details when focus is inside that card.
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || compDetails.size === 0) return;
+    const card = (e.target as HTMLElement | null)?.closest?.('.tf-comp-card');
+    const id = card?.querySelector<HTMLElement>('.tf-comp-toggle')?.dataset['key']?.replace('companion-details-', '');
+    if (!id || !compDetails.has(id)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    compDetails.delete(id);
+    render();
+  });
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape' || (pendingUpgrade === null && pendingSell === null)) return;
     e.preventDefault();

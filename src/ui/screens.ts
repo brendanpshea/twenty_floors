@@ -1,4 +1,4 @@
-import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
+import type { AnimationSpeed, ChatterMode, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
 import type { MusicPanelApi } from '../audio/music/controller';
 import { buildHowTo } from './help';
 import { buildMusicPanel } from './musicPanel';
@@ -211,7 +211,7 @@ export function buildVictory(info: { floorsCleared: number; summary?: VictorySum
 }
 
 export function buildMenu(
-  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed; music?: MusicPanelApi | null },
+  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed; chatter?: ChatterMode; music?: MusicPanelApi | null },
   done: (r: MenuResult) => void,
 ): HTMLElement {
   const root = h('div', 'tf-screen tf-screen--menu');
@@ -324,6 +324,20 @@ export function buildMenu(
             (sp) => ({ type: 'speed', speed: sp }),
           )
         : null;
+    const chatter =
+      state.chatter !== undefined
+        ? row<ChatterMode>(
+            'Companion chatter',
+            [
+              { key: 'on', label: 'On' },
+              { key: 'fewer', label: 'Fewer' },
+              { key: 'off', label: 'Off' },
+            ],
+            state.chatter,
+            'chatter',
+            (mode) => ({ type: 'chatter', mode }),
+          )
+        : null;
     const how = button('tf-btn', 'How to play', () => openHowTo(false));
     how.dataset['key'] = 'howto';
     const controls = button('tf-btn', 'Controls', () => openHowTo(true));
@@ -334,6 +348,7 @@ export function buildMenu(
     if (sound) box.append(sound);
     if (help) box.append(help);
     if (speed) box.append(speed);
+    if (chatter) box.append(chatter);
     const music = state.music
       ? button('tf-btn', 'Music', () => openMusic(state.music!))
       : null;

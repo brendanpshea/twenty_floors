@@ -25,6 +25,8 @@ import { newSkill } from '../puzzles';
 import { HintDirector } from './hints';
 import { heroLook, heroVisual } from './heroLook';
 import { LowHpWatch } from './lowHp';
+import { BarkDirector } from './barks';
+import { companionLook, companionScoutExtra } from './companionSenses';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
@@ -239,6 +241,7 @@ export class FloorSession {
       scouted: new Set(),
       ghosted: new Set(),
       entityVisible: new Map(),
+      companionLooked: new Set(),
       finished: false,
     };
     const state = this.state;
@@ -253,10 +256,23 @@ export class FloorSession {
     }
 
     this.ctx = this.makeCtx();
+    this.ctx.barks = new BarkDirector(
+      this.ctx,
+      () => this.prefs.chatter(),
+      (taught) => {
+        // Saved with the run: a reload (or the hub) keeps the lessons already given.
+        if (this.run.companion) {
+          this.run.companion = { ...this.run.companion, taught: [...taught] };
+          writeSave(this.deps.storage, { ...this.run, pc: this.entryCharacter });
+        }
+      },
+      () => (this.deps.now ? this.deps.now() : Date.now()),
+    );
     const playback = (this.playback = new Playback(this.ctx));
     this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events) });
     this.combat = new CombatController(this.ctx, playback, this.attempt, () => this.requestResume());
     this.combat.beforeBegin = () => {
+      this.ctx.barks?.newFight();
       this.fightBase = this.captureBase();
     };
     this.combat.afterCommand = () => {
@@ -726,10 +742,12 @@ export class FloorSession {
     detectTraps(this.ctx);
     detectHazards(this.ctx);
     syncHazards(this.ctx);
+    companionLook(this.ctx);
     if (!state.restSpotted && state.restSites.some((r) => isSeen(state, r.pos))) {
       state.restSpotted = true;
       this.ctx.say('A safe place to rest.');
     }
+    this.ctx.barks?.calm();
   }
 
   /**
@@ -739,7 +757,9 @@ export class FloorSession {
   private scout(): void {
     const state = this.state;
     if (state.mode !== 'explore' || this.deps.options.peace) return;
-    const range = AGGRO_RANGE + scoutExtra(heroStealthProfile(state.pc).passivePerception);
+    const heroRange = AGGRO_RANGE + scoutExtra(heroStealthProfile(state.pc).passivePerception);
+    // The companion's senses count too: a group only it can hear is announced by its bark.
+    const range = Math.max(heroRange, AGGRO_RANGE + companionScoutExtra(this.ctx));
     if (range <= AGGRO_RANGE) return;
     const p = state.player.pos;
     const fresh = livingMonsters(state).filter((m) => !state.scouted.has(m.roomId) && !this.combat.isAlerted(m.creature.id));
@@ -753,7 +773,10 @@ export class FloorSession {
     for (const room of near) {
       const group = fresh.filter((m) => m.roomId === room);
       state.scouted.add(room);
-      this.ctx.say(scoutLine(group.map((m) => m.creature.name), group.some((m) => m.boss)));
+      const heardByCompanion = !group.some((m) => cellDistance(p, m.creature.pos) <= heroRange && state.nav.findPath(p, m.creature.pos, { maxCost: heroRange }) !== null);
+      const line = scoutLine(group.map((m) => m.creature.name), group.some((m) => m.boss));
+      if (heardByCompanion && this.ctx.barks?.say('spotMonsters', { key: `room:${room}` })) continue;
+      this.ctx.say(line);
     }
   }
 
@@ -1108,6 +1131,7 @@ export class FloorSession {
           music: this.deps.audio.musicPanel(),
           help: this.state.help,
           speed: this.state.speed,
+          chatter: this.prefs.chatter(),
         });
         if (result.type === 'quality') {
           if (result.level === 'auto') quality.setAuto();
@@ -1119,6 +1143,9 @@ export class FloorSession {
           continue;
         } else if (result.type === 'speed') {
           this.setSpeed(result.speed);
+          continue;
+        } else if (result.type === 'chatter') {
+          this.prefs.setChatter(result.mode);
           continue;
         } else if (result.type === 'howToPlay') {
           await this.deps.ui.showHowToPlay();

@@ -453,6 +453,8 @@ export function companionInfo(def: CompanionDef, heroLevel: number): CompanionIn
     name: def.name,
     role: def.role,
     description: def.description,
+    signature: def.card.signature,
+    blurb: def.card.blurb,
     level,
     maxHp: c.maxHp,
     ac: c.ac,

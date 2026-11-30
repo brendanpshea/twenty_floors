@@ -18,6 +18,7 @@ const STYLES: Record<FloatTextStyle, StyleDef> = {
   heal: { fill: '#6af08a', stroke: '#0f4a22', font: 'bold 60px system-ui, sans-serif', scale: 1.0, life: 1.2, rise: 1.7, pop: false },
   miss: { fill: '#c4c4c4', stroke: '#2a2a2a', font: 'italic 52px system-ui, sans-serif', scale: 0.9, life: 1.0, rise: 1.2, pop: false },
   smite: { fill: '#fff0a8', stroke: '#8a5a00', font: 'bold 66px system-ui, sans-serif', scale: 1.25, life: 1.3, rise: 1.9, pop: true },
+  bark: { fill: '#241a10', stroke: '#241a10', font: 'bold 38px system-ui, sans-serif', scale: 1.25, life: 2.5, rise: 0.35, pop: false },
   info: { fill: '#bfe0ff', stroke: '#1a3a5a', font: 'bold 46px system-ui, sans-serif', scale: 0.9, life: 1.5, rise: 1.2, pop: false },
 };
 
@@ -35,12 +36,60 @@ interface Item {
   rise: number;
   scale: number;
   pop: boolean;
+  /** Fraction of the life after which it fades out. */
+  fade: number;
   x: number;
   y: number;
   z: number;
   /** Anchor the text was requested at (before stacking offsets). */
   ax: number;
   az: number;
+}
+
+/** A speech bubble: cream, rounded, a small tail below, the words on up to two lines. */
+function drawBubble(ctx: CanvasRenderingContext2D, text: string, def: StyleDef): void {
+  const maxW = W - 52;
+  let size = 40;
+  let lines: string[] = [text];
+  for (; size >= 28; size -= 4) {
+    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    lines = wrapWords(ctx, text, maxW);
+    if (lines.length <= 2) break;
+  }
+  const lh = size * 1.15;
+  const textW = Math.min(maxW, Math.max(...lines.map((l) => ctx.measureText(l).width)));
+  const bw = Math.max(72, textW + 36);
+  const bh = lines.length * lh + 22;
+  const bx = (W - bw) / 2;
+  const by = H - 22 - bh;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.roundRect(bx, by, bw, bh, 18);
+  ctx.moveTo(W / 2 - 12, by + bh - 1);
+  ctx.lineTo(W / 2, by + bh + 18);
+  ctx.lineTo(W / 2 + 12, by + bh - 1);
+  ctx.closePath();
+  ctx.fillStyle = '#f6edd6';
+  ctx.strokeStyle = def.stroke;
+  ctx.lineWidth = 5;
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = def.fill;
+  lines.forEach((l, i) => ctx.fillText(l, W / 2, by + 11 + lh * (i + 0.5)));
+}
+
+function wrapWords(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const w of text.split(' ')) {
+    const next = cur ? `${cur} ${w}` : w;
+    if (cur && ctx.measureText(next).width > maxW) {
+      out.push(cur);
+      cur = w;
+    } else cur = next;
+  }
+  if (cur) out.push(cur);
+  return out;
 }
 
 /** Pooled canvas-texture billboards for rising, fading text. */
@@ -61,7 +110,7 @@ export class FloatText {
       sprite.visible = false;
       sprite.renderOrder = 20;
       parent.add(sprite);
-      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, x: 0, y: 0, z: 0, ax: 0, az: 0 });
+      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, fade: 0.6, x: 0, y: 0, z: 0, ax: 0, az: 0 });
     }
   }
 
@@ -74,15 +123,19 @@ export class FloatText {
     const def = STYLES[style];
     const ctx = item.canvas.getContext('2d')!;
     ctx.clearRect(0, 0, W, H);
-    ctx.font = def.font;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = 12;
-    ctx.strokeStyle = def.stroke;
-    ctx.strokeText(text, W / 2, H / 2, W - 16);
-    ctx.fillStyle = def.fill;
-    ctx.fillText(text, W / 2, H / 2, W - 16);
+    if (style === 'bark') {
+      drawBubble(ctx, text, def);
+    } else {
+      ctx.font = def.font;
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 12;
+      ctx.strokeStyle = def.stroke;
+      ctx.strokeText(text, W / 2, H / 2, W - 16);
+      ctx.fillStyle = def.fill;
+      ctx.fillText(text, W / 2, H / 2, W - 16);
+    }
     item.tex.needsUpdate = true;
     // Texts spawned at the same anchor within ~1 s stack upwards and alternate sideways, so each stays readable.
     const same = this.pool.filter((p) => p !== item && p.active && p.t < 1.0 && Math.abs(p.ax - x) < 0.6 && Math.abs(p.az - z) < 0.6);
@@ -93,13 +146,15 @@ export class FloatText {
     item.ax = x;
     item.az = z;
     item.x = x + (k === 0 ? 0 : k % 2 ? 0.45 : -0.45) * Math.min(1.5, 0.6 + k * 0.3);
-    item.y = y + k * 0.6;
+    // A speech bubble sits above any numbers over the same head.
+    item.y = y + k * 0.6 + (style === 'bark' ? 0.7 : 0);
     item.z = z;
     item.t = 0;
     item.life = def.life;
     item.rise = def.rise;
     item.scale = def.scale;
     item.pop = def.pop;
+    item.fade = style === 'bark' ? 0.8 : 0.6;
     item.active = true;
     item.mat.opacity = 1;
     item.sprite.visible = true;
@@ -119,7 +174,7 @@ export class FloatText {
       }
       const ease = 1 - (1 - u) * (1 - u);
       it.sprite.position.y = it.y + it.rise * ease;
-      it.mat.opacity = u < 0.6 ? 1 : 1 - (u - 0.6) / 0.4;
+      it.mat.opacity = u < it.fade ? 1 : 1 - (u - it.fade) / (1 - it.fade);
       let s = it.scale;
       if (it.pop) s *= 1 + 0.35 * Math.max(0, 1 - u * 6);
       it.sprite.scale.set(s * 3, s, 1);

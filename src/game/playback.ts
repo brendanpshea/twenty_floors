@@ -815,6 +815,8 @@ export class Playback {
           r.floatText(e.targetId, text, e.crit ? 'crit' : 'damage');
           r.setEntityState(e.targetId, { hpFraction: c.maxHp > 0 ? Math.max(0, e.hpAfter) / c.maxHp : 0 });
         }
+        if (e.targetId === 'companion') this.ctx.barks?.companionHurt(e.hpAfter, c?.maxHp ?? 0);
+        else if (e.targetId === 'player') this.ctx.barks?.heroHurt(e.hpAfter, c?.maxHp ?? 0);
         this.ctx.hud();
         break;
       }
@@ -858,6 +860,8 @@ export class Playback {
           state.shownHp.set('companion', 0);
           audio.play('companionDown');
           r.floatText('companion', 'Dispersed', 'info');
+          this.ctx.barks?.learn('teachDisperse');
+          this.ctx.barks?.say('dispersed');
           void this.fx({ kind: 'aura', on: 'companion', style: 'teleport' });
           r.setEntityState('companion', { selected: false, targetable: false, veil: 0.1 });
           await this.ctx.deps.delay(this.wait(700, 0.3));
@@ -868,6 +872,7 @@ export class Playback {
         }
         state.shownDead.add(e.creatureId);
         state.shownHp.set(e.creatureId, 0);
+        if (state.monsters.some((m) => m.boss && m.creature.id === e.creatureId)) this.ctx.barks?.say('bossDown');
         if (state.fallen.has(e.creatureId)) {
           // It went into the pit or the lava and is not coming back: no corpse on the floor.
           r.setEntityState(e.creatureId, { dead: true, visible: false, selected: false });

@@ -105,6 +105,8 @@ export interface FloorState {
   ghosted: Set<string>;
   /** The visibility last pushed to the renderer for each entity. */
   entityVisible: Map<string, boolean>;
+  /** Hidden things the companion has already had its one look at (`trap:<id>`, `haz:<id>`). Floor state only. */
+  companionLooked: Set<string>;
   finished: boolean;
 }
 
@@ -127,6 +129,8 @@ export interface SessionCtx {
   hint(def: { id: string; kind: 'control' | 'concept'; text: string; anchor?: import('../core/types').HintRequest['anchor'] }): void;
   /** The cells an area action would cover if aimed at `point` (for the flash of a cone or burst). */
   areaCells?(actionId: string, point: GridPos): GridPos[];
+  /** The companion's short lines (a speech bubble and a log line). Absent in tests that build a bare context. */
+  barks?: import('./barks').BarkDirector;
   /** Await a renderer promise, but never longer than `ms` (hidden tabs pause animation). */
   guard(p: Promise<unknown>, ms?: number): Promise<void>;
   /** Resolve the floor's outcome. */

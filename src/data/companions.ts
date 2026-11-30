@@ -18,6 +18,8 @@ export const COMPANIONS: CompanionDef[] = [
     id: 'sphinx_of_wonder',
     name: 'Sphinx of Wonder',
     role: 'healer',
+    card: { signature: 'Healing Word', blurb: 'Heals you with song.' },
+    voice: 'speech',
     description:
       'A small winged sphinx that heals with song.',
     base: {
@@ -32,6 +34,7 @@ export const COMPANIONS: CompanionDef[] = [
       hpDice: '7d4+7',
       speedFt: 20,
       abilities: { str: 6, dex: 17, con: 13, int: 15, wis: 12, cha: 11 },
+      passivePerception: 11,
       proficiencyBonus: 2,
       saveProficiencies: [],
       resistances: ['necrotic', 'psychic', 'radiant'],
@@ -96,6 +99,8 @@ export const COMPANIONS: CompanionDef[] = [
     id: 'pseudodragon',
     name: 'Pseudodragon',
     role: 'blaster',
+    card: { signature: 'Fire Bolt', blurb: 'Stays back and burns foes.' },
+    voice: 'beast',
     description:
       'A cat-sized dragon that blasts foes with fire and force.',
     base: {
@@ -110,6 +115,7 @@ export const COMPANIONS: CompanionDef[] = [
       hpDice: '3d4+3',
       speedFt: 15,
       abilities: { str: 6, dex: 15, con: 13, int: 10, wis: 12, cha: 10 },
+      passivePerception: 15,
       proficiencyBonus: 2,
       saveProficiencies: [],
       resistances: [],
@@ -186,6 +192,8 @@ export const COMPANIONS: CompanionDef[] = [
     id: 'blink_dog',
     name: 'Blink Dog',
     role: 'skirmisher',
+    card: { signature: 'Blink and flank', blurb: 'Blinks in behind foes.' },
+    voice: 'beast',
     description:
       'A silver hound that blinks in to flank.',
     base: {
@@ -200,6 +208,7 @@ export const COMPANIONS: CompanionDef[] = [
       hpDice: '4d8+4',
       speedFt: 40,
       abilities: { str: 12, dex: 17, con: 12, int: 10, wis: 13, cha: 11 },
+      passivePerception: 15,
       proficiencyBonus: 2,
       saveProficiencies: [],
       resistances: [],

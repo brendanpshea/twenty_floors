@@ -1,4 +1,4 @@
-import type { AnimationSpeed, HelpMode } from '../core/types';
+import type { AnimationSpeed, ChatterMode, HelpMode } from '../core/types';
 import type { StorageLike } from './deps';
 
 const PREFIX = 'twenty-floors.';
@@ -39,6 +39,15 @@ export class Prefs {
 
   setSpeed(speed: AnimationSpeed): void {
     this.write('speed', speed);
+  }
+
+  chatter(): ChatterMode {
+    const v = this.read('chatter');
+    return v === 'fewer' || v === 'off' ? v : 'on';
+  }
+
+  setChatter(mode: ChatterMode): void {
+    this.write('chatter', mode);
   }
 
   private seen(): Set<string> {

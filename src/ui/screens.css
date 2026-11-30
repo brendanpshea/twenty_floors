@@ -2588,3 +2588,84 @@
 .tf-music-hint { font-size: 0.8rem; opacity: 0.7; }
 .tf-music-note { font-size: 0.85rem; opacity: 0.8; }
 .tf-music-msg { color: #e8c675; }
+
+/* Hub: companion cards. A short card (name, role, stat chips, one line) with the rest behind Details. */
+.tf-comp-card {
+  padding: 0;
+  gap: 0;
+  cursor: default;
+}
+.tf-comp-card:hover {
+  transform: none;
+}
+.tf-comp-pick {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px 8px;
+  border: 0;
+  border-radius: var(--tf-radius) var(--tf-radius) 0 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tf-comp-pick:focus-visible,
+.tf-comp-toggle:focus-visible {
+  outline: 2px solid var(--tf-teal-hi);
+  outline-offset: -2px;
+}
+.tf-comp-card:focus-within {
+  border-color: var(--tf-gold);
+}
+.tf-comp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tf-comp-chip {
+  padding: 2px 8px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 0.8em;
+  line-height: 1.5;
+  color: var(--tf-text);
+  white-space: nowrap;
+}
+.tf-comp-chip--role {
+  border-color: var(--tf-teal);
+  color: var(--tf-teal-hi);
+}
+.tf-comp-chip--sig {
+  border-color: var(--tf-gold);
+  color: var(--tf-gold-hi);
+}
+.tf-comp-toggle {
+  appearance: none;
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 4px 14px 8px;
+  border: 0;
+  background: none;
+  color: var(--tf-dim);
+  font: inherit;
+  font-size: 0.85em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.tf-comp-toggle:hover {
+  color: var(--tf-gold-hi);
+}
+.tf-comp-details {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 14px 12px;
+  border-top: 1px solid var(--tf-line-soft);
+  padding-top: 8px;
+}

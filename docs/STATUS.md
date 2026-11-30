@@ -15,8 +15,9 @@ https://brendanpshea.github.io/twenty_floors/ on every push to `main`
   Magic Initiate (26 cantrips and level 1 spells).
 - Twenty generated floors across fifteen themes. Floors 1 to 3 keep fixed
   themes; from floor 4 the themes vary with the run seed.
-- A companion from level 4 (Sphinx of Wonder, Pseudodragon or Blink Dog) with
-  its own level table, kit and player-chosen stance.
+- A companion from floor 2 (Sphinx of Wonder, Pseudodragon or Blink Dog) with
+  its own level table, kit and player-chosen stance, and short spoken lines
+  (a setting in the pause menu).
 - Terrain as a weapon: Shove, falls and lava (1d6 per floor depth), slams into
   fire and spikes, prone in water, ice slides, cover. Every theme places push
   targets near its fights.
@@ -1003,6 +1004,15 @@ Fixed prepared lists (all on the SRD 5.2.1 class lists; see `PALADIN_PREPARED`, 
   - **Balance** (first-attempt clear rates in percent, kit a, expert policy, mean of the shield Fighter, Paladin, Ranger and Wizard Knight; scratch scripts `caster_fit` and `caster_table` in the session scratchpad, not in the repo). Default fixed-run floors 3, 5, 8, 11, 14, 17, 20, 60 runs per build and floor, template off to on: 85/85, 61/61, 65/68, 76/76, 61/61, 62/62, 78/78 (overall 69.6 to 70.1; only floor 8, the hold, has a controller that fits a screen). Against the parent commit (no new casters, no controller tactic) the same floors are within one point everywhere but floor 8, which is about 4 points lower with the new casters and AI (the hold's Priest, Fanatic and Acolyte cast before they strike, and the Priest blesses). Stress test, a screen forced on every floor of a caster theme (`chance` 1; 40 runs per build; forest 5 and 7, crypt 5 and 7, marsh 6 and 8, hold 6 and 9, library 12 and 15, ruin 13 and 15; final code), off to on: overall 55.1 to 56.9, each theme within 6 points (forest 5: 53 to 59, hold 6: 49 to 56, crypt 7: 34 to 31). A screen room is a little easier than the ordinary room it replaces (the crowd multiplier prices it at 0.66 to 0.83 of a normal room's XP): about 1 point at the real frequency, so `budgetFactor` stays 1. `src/balance/balance.test.ts` passes.
   - **A find from that test:** adding the crypt and hell themes to the Priest put a lone CR 2 Priest into ordinary floor 2 crypt rooms, and a third of those rooms killed the level 2 hero (rooms 12 percent deadly, boss rooms 1 percent: the "boss is the deadliest room" check failed). `ENCOUNTER_TUNING.monsterMinDepth` now keeps the Priest off floors 1-3. Floors 1-3 are identical to the parent commit again (first-attempt 80, 77, 82 percent).
   - **Known gaps:** the harness hero is a bot: against a real player the screen is as easy or hard as the player's route to the caster; Darkness is not modelled; the Mage stays a floor boss and the other casters (Archmage, Lich, Rakshasa) keep their own tactics. A boss-room escort of a controller (a Priest with the Ogre) and a controller at floors 3-4 (the budget cannot buy a caster and a screen there) are not done.
+
+## Companion picker and chatter (30 November 2026)
+
+- **Picker:** each hub card shows the name, a role icon, chips (role, HP, AC, one signature ability of 2 to 4 words) and one short sentence (`CompanionDef.card`). Everything else (description, abilities, the next unlock) is behind a "Details" button on the card (`aria-expanded`; Esc closes it; the card's tooltip also lists the abilities). The card itself is the radio button, so Enter or Space picks it.
+- **Barks:** short lines in a speech bubble over the companion (float style `bark`, about 2.5 s) and in the log, with the companion's chosen name. Data: `src/data/companionBarks.ts` (pools per companion and kind, edit the wording there); rules: `src/rules/barks.ts`; glue: `src/game/barks.ts` (`BarkDirector`), `src/game/companionSenses.ts`.
+- **Kinds:** lessons (stance, signature ability, dispersal, short rest), spotting (trap, cracked floor, thin ice, a monster group by Scout), hurt (half and a quarter of its HP), dispersed, returned, hero low (a quarter), boss down. Beasts (Pseudodragon, Blink Dog; `CompanionDef.voice`) never talk: a "!" and sound words like "*whines*", and the log says what they do. The Sphinx talks.
+- **Senses:** the companion's passive Perception (Sphinx 11, Pseudodragon and Blink Dog 15; `base.passivePerception`) against the same DCs as the hero (trap detect DC, hazard notice DC), once per trap and per hazard, in line of sight within the hero's range. What it spots is shown to the hero too. Scout: a group within the companion's scout range (its passive Perception, same formula) is announced when the hero's own range is too short. No hidden searchables exist yet, so there is no bark for them.
+- **Anti-grind:** at least 20 s between barks (40 s on "fewer"; 6 s for spotting, a quarter hurt, dispersed and returned), no repeat within the last 4 lines, once per fight for the hurt and hero-low lines, one bark per room or trap event, lessons only when calm (never in a fight), 12 s after arriving and 45 s apart, each once per run. The lessons are saved with the run (`CompanionState.taught`, in the run save and the floor snapshot). Chatter setting in the pause menu: On, Fewer (drops lessons, the half-HP line, hero low and boss down), Off (silent, no bubble and no log); per device (`prefs.chatter`).
+- **Fog of war:** no bubble when the companion is not in view (the log line is still written).
 
 ## Work in order from here
 

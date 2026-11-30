@@ -1059,6 +1059,8 @@ export class Explore {
       deps.audio.play('companionUp');
       deps.renderer.floatText('companion', 'Returns', 'heal');
       this.ctx.say(`${rt.creature.name} returns.`);
+      this.ctx.barks?.learn('teachDisperse');
+      this.ctx.barks?.say('returned');
       return rt.creature.hp;
     }
     deps.renderer.setEntityState('companion', { hpFraction: rt.creature.hp / rt.creature.maxHp });

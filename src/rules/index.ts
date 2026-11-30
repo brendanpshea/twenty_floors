@@ -166,6 +166,7 @@ export {
   plainSaveBonus,
   rollTrapDice,
   DETECT_RANGE,
+  trapDefOf,
   type TrapInstance,
   type TrapIO,
   type TrapOutcome,

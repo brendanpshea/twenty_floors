@@ -600,7 +600,7 @@ const SCREENS: Record<string, Runner> = {
   menu: () => {
     // A real controller over an in-memory store and no engine: the Music page is live (settings, own MIDI files).
     const music = new MusicController({ now: () => 0, tier: () => 'medium', store: memoryStore(), makeEngine: () => Promise.reject(new Error('preview')) }).panel();
-    void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal', music }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
+    void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal', chatter: 'on', music }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
   },
   death: () => {
     ui.hideHud();

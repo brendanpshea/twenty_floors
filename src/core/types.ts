@@ -1371,8 +1371,12 @@ export interface CompanionDef {
   id: string;
   name: string;
   role: CompanionRole;
-  /** Two or three sentences for the hub's picker. */
+  /** Two or three sentences (shown under Details in the hub's picker). */
   description: string;
+  /** What the picker card shows: a 2 to 4 word signature ability and one short sentence. */
+  card: { signature: string; blurb: string };
+  /** Whether it talks (a sphinx) or only makes sounds (a hound, a pseudodragon). See src/data/companionBarks.ts. */
+  voice: 'speech' | 'beast';
   /** The creature's SRD stat block: what it is at companion level 1. */
   base: MonsterDef;
   /** Growth, in level order. Companion level = hero level − 2 (minimum 1). */
@@ -1387,6 +1391,9 @@ export interface CompanionInfo {
   name: string;
   role: CompanionRole;
   description: string;
+  /** The card's 2 to 4 word signature ability and one short sentence. */
+  signature: string;
+  blurb: string;
   /** The level it would have alongside the hero on the next floor. */
   level: number;
   maxHp: number;
@@ -1418,7 +1425,12 @@ export interface CompanionState {
   dispersed?: boolean;
   /** The Collar of Protection the companion wears (an item id of a companionOnly item). Absent: none. */
   collar?: string;
+  /** Ids of the "teach once" lines it has already said this run (see src/data/companionBarks.ts). Absent: none yet. */
+  taught?: string[];
 }
+
+/** How much the companion speaks up: all its lines, only the ones that matter, or none. A per-device setting. */
+export type ChatterMode = 'on' | 'fewer' | 'off';
 
 /** Hero level at which a companion first joins (chosen in the hub before that floor). */
 export const COMPANION_JOIN_LEVEL = 2;
@@ -1742,7 +1754,7 @@ export interface CellHighlight {
   style: HighlightStyle;
 }
 
-export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info' | 'smite';
+export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info' | 'smite' | 'bark';
 
 export interface PickResult {
   /** The grid cell under the pointer, or null if it missed the floor. */
@@ -2315,6 +2327,8 @@ export interface GameUi {
     muted?: boolean;
     help?: HelpMode;
     speed?: AnimationSpeed;
+    /** Companion chatter; the menu shows the row when given. */
+    chatter?: ChatterMode;
     /** Music settings (volume, per-place pieces, own MIDI files); the menu shows a Music page when given. */
     music?: import('../audio/music/controller').MusicPanelApi | null;
   }): Promise<MenuResult>;
@@ -2420,5 +2434,6 @@ export type MenuResult =
   | { type: 'sound'; muted: boolean }
   | { type: 'help'; mode: HelpMode }
   | { type: 'speed'; speed: AnimationSpeed }
+  | { type: 'chatter'; mode: ChatterMode }
   | { type: 'howToPlay' }
   | { type: 'abandon' };
