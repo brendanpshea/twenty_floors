@@ -5,7 +5,7 @@ import type { FloorPlan, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { generateFloor } from '../gen';
 import { buildEncounters, roomBudget, type PlacedMonster } from './encounters';
-import { SWARM_TUNING, expectedHeroAc, hitChanceAgainst, swarmBudget, swarmCount, swarmMultiplier, swarmXpCap } from './swarm';
+import { SWARM_TUNING, expectedHeroAc, hitChanceAgainst, swarmBudget, swarmCount, swarmHitChance, swarmMultiplier, swarmXpCap } from './swarm';
 import { createCombat } from './combat';
 import { createCharacter, toCreature } from './character';
 import { resetItemCatalog, setItemCatalog } from './items';
@@ -93,7 +93,7 @@ describe('swarm rooms (house rule)', () => {
           expect(m.cr).toBeGreaterThanOrEqual(SWARM_TUNING.minCr);
           expect(m.cr).toBeLessThanOrEqual(Math.max(f.depth, 1));
           expect(m.role === 'boss' || m.role === 'elite').toBe(false);
-          expect(hitChanceAgainst(m, expectedHeroAc(f.depth))).toBeGreaterThanOrEqual(SWARM_TUNING.minHitChance);
+          expect(swarmHitChance(m, expectedHeroAc(f.depth))).toBeGreaterThanOrEqual(SWARM_TUNING.minHitChance);
           xp += m.xp;
         }
         // The crowd multiplier applied: raw XP within the allowance (a third of the members may be of a second kind, so a little slack).
@@ -101,6 +101,26 @@ describe('swarm rooms (house rule)', () => {
         expect(xp * swarmMultiplier(ms.length)).toBeLessThanOrEqual(budget * SWARM_TUNING.referenceMultiplier * SWARM_TUNING.budgetFactor * 1.5);
       }
     }
+  });
+
+  it('counts Pack Tactics advantage in the hit check: 1 - (1 - p)^2 for a pack kind, the plain chance otherwise', () => {
+    const byId = new Map(MONSTERS.map((m) => [m.id, m]));
+    const rat = byId.get('giant_rat')!;
+    const skeleton = byId.get('skeleton')!;
+    expect(rat.traits).toContain('packTactics');
+    expect(skeleton.traits).not.toContain('packTactics');
+    for (const ac of [12, 19, 23, 26]) {
+      const p = hitChanceAgainst(rat, ac);
+      expect(swarmHitChance(rat, ac)).toBeCloseTo(1 - (1 - p) * (1 - p), 10);
+      expect(swarmHitChance(rat, ac)).toBeGreaterThan(p);
+      expect(swarmHitChance(skeleton, ac)).toBe(hitChanceAgainst(skeleton, ac));
+    }
+    // A pack kind that misses the 20 percent bar on a plain roll (p = 0.15) passes with advantage (0.2775).
+    const bonus = 26 - 21 + 3;
+    const weak = { ...rat, actions: rat.actions.map((a) => (a.attack ? { ...a, attack: { ...a.attack, bonus } } : a)) };
+    expect(hitChanceAgainst(weak, 26)).toBeCloseTo(0.15, 10);
+    expect(hitChanceAgainst(weak, 26)).toBeLessThan(SWARM_TUNING.minHitChance);
+    expect(swarmHitChance(weak, 26)).toBeGreaterThanOrEqual(SWARM_TUNING.minHitChance);
   });
 
   it('is deterministic by seed, and switching it off restores every other room exactly', () => {

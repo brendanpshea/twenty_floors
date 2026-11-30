@@ -88,6 +88,15 @@ export function hitChanceAgainst(m: MonsterDef, ac: number): number {
   return Math.min(1, Math.max(0.05, (21 - need) / 20));
 }
 
+/**
+ * The chance a crowd member lands a hit on the hero: the plain chance, or with advantage (`1 - (1 - p)^2`) for a kind whose
+ * advantage is always on in a crowd (Pack Tactics: allies are always next to the target).
+ */
+export function swarmHitChance(m: MonsterDef, ac: number): number {
+  const p = hitChanceAgainst(m, ac);
+  return m.traits.includes('packTactics') ? 1 - (1 - p) * (1 - p) : p;
+}
+
 export function expectedHeroAc(depth: number): number {
   const t = SWARM_TUNING.expectedAc;
   return t[Math.min(Math.max(depth, 1), t.length) - 1] as number;
@@ -99,7 +108,7 @@ export function swarmCandidates(eligible: MonsterDef[], cast: MonsterDef[], dept
   const top = Math.max(...cast.map((m) => m.cr), s.minCr);
   const crCap = Math.max(top * s.crFraction, s.minCr);
   const ac = expectedHeroAc(depth);
-  return eligible.filter((m) => m.role !== 'boss' && m.role !== 'elite' && s.types.includes(m.type) && !s.never.includes(m.id) && SIZES.indexOf(m.size) <= SIZES.indexOf(s.maxSize) && m.cr >= s.minCr && m.cr <= crCap && hitChanceAgainst(m, ac) >= s.minHitChance);
+  return eligible.filter((m) => m.role !== 'boss' && m.role !== 'elite' && s.types.includes(m.type) && !s.never.includes(m.id) && SIZES.indexOf(m.size) <= SIZES.indexOf(s.maxSize) && m.cr >= s.minCr && m.cr <= crCap && swarmHitChance(m, ac) >= s.minHitChance);
 }
 
 /** The room budget a swarm is bought from: the ordinary room's, smaller on floors 2-3. */
