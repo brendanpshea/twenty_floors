@@ -1,5 +1,7 @@
 import type { AnimationSpeed, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice } from '../core/types';
+import type { MusicPanelApi } from '../audio/music/controller';
 import { buildHowTo } from './help';
+import { buildMusicPanel } from './musicPanel';
 import { button, h } from './dom';
 import { createIcon } from './icons';
 
@@ -175,7 +177,7 @@ export function buildVictory(info: { floorsCleared: number }, done: () => void):
 }
 
 export function buildMenu(
-  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed },
+  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed; music?: MusicPanelApi | null },
   done: (r: MenuResult) => void,
 ): HTMLElement {
   const root = h('div', 'tf-screen tf-screen--menu');
@@ -298,7 +300,11 @@ export function buildMenu(
     if (sound) box.append(sound);
     if (help) box.append(help);
     if (speed) box.append(speed);
-    box.append(how, controls, abandon);
+    const music = state.music
+      ? button('tf-btn', 'Music', () => openMusic(state.music!))
+      : null;
+    if (music) music.dataset['key'] = 'music';
+    box.append(...(music ? [music] : []), how, controls, abandon);
     resume.focus({ preventScroll: true });
   };
 
@@ -318,6 +324,18 @@ export function buildMenu(
         'Back',
         toControls,
       ),
+    );
+  }
+
+  /** The music page opens inside the menu like How to play and returns to it on Back. */
+  function openMusic(api: MusicPanelApi): void {
+    root.classList.add('is-howto');
+    root.replaceChildren(
+      buildMusicPanel(api, () => {
+        root.classList.remove('is-howto');
+        root.replaceChildren(box);
+        main();
+      }),
     );
   }
 

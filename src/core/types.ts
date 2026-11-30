@@ -2253,6 +2253,8 @@ export interface GameUi {
     muted?: boolean;
     help?: HelpMode;
     speed?: AnimationSpeed;
+    /** Music settings (volume, per-place pieces, own MIDI files); the menu shows a Music page when given. */
+    music?: import('../audio/music/controller').MusicPanelApi | null;
   }): Promise<MenuResult>;
   /** Asked once when a new game starts: "New to this kind of game?" */
   showHelpChoice(): Promise<HelpMode>;

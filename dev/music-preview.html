@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Twenty Floors: music preview</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #0b0a10; color: #e8e3d6; font: 14px/1.4 system-ui, sans-serif; }
+      h1 { font-size: 18px; margin: 0 0 12px; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #a79f8a; margin: 18px 0 6px; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      button, select { background: #25222f; color: inherit; border: 1px solid #3a3648; border-radius: 6px; padding: 6px 10px; cursor: pointer; font: inherit; }
+      button:hover { background: #342f42; }
+      button.on { background: #6b4e1f; border-color: #c89b3c; }
+      label { display: inline-flex; gap: 6px; align-items: center; }
+      table { border-collapse: collapse; width: 100%; max-width: 760px; }
+      td { padding: 4px 6px; border-bottom: 1px solid #25222f; vertical-align: middle; }
+      td.small { color: #a79f8a; font-size: 12px; }
+      pre { background: #15131c; padding: 10px; overflow: auto; font-size: 12px; border-radius: 6px; max-width: 760px; }
+      #err { color: #ff8a7a; }
+    </style>
+  </head>
+  <body>
+    <h1>Twenty Floors: music preview</h1>
+    <div class="row">
+      <label>Quality tier
+        <select id="tier"><option>low</option><option selected>medium</option><option>high</option></select>
+      </label>
+      <label>Piano
+        <select id="piano"><option value="piano">Salamander (CC-BY)</option><option value="pianoFluid">FluidR3 (lighter)</option></select>
+      </label>
+      <label><input type="checkbox" id="humanize" checked /> Humanize</label>
+      <label><input type="checkbox" id="reverb" checked /> Reverb</label>
+      <label>Volume <input id="vol" type="range" min="0" max="1" step="0.01" value="0.7" /></label>
+      <button id="stop">Stop all</button>
+    </div>
+    <h2>Pieces</h2>
+    <table id="pieces"></table>
+    <h2>Generated</h2>
+    <div class="row">
+      <button id="combat">Combat layer (toggle)</button>
+      <button id="victory">Victory sting</button>
+      <button id="defeat">Defeat sting</button>
+      <label>Your .mid <input id="file" type="file" accept=".mid,.midi" /></label>
+    </div>
+    <h2>Status</h2>
+    <pre id="stats">idle</pre>
+    <div id="err"></div>
+    <script type="module" src="/src/audio/music/preview.ts"></script>
+  </body>
+</html>

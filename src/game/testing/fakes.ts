@@ -314,6 +314,13 @@ export class FakeAudio implements GameAudio {
   setCombat(active: boolean): void {
     this.combat = active;
   }
+  moment = 'explore';
+  setMoment(m: string): void {
+    this.moment = m;
+  }
+  musicPanel(): null {
+    return null;
+  }
   setMuted(m: boolean): void {
     this.muted = m;
   }

@@ -2538,3 +2538,13 @@
 .tf-merchant .tf-sub-title {
   margin: 10px 0 2px;
 }
+
+/* Music page (inside the pause menu) */
+.tf-music { max-height: calc(100vh - 32px); overflow-y: auto; }
+.tf-music-range { width: 100%; accent-color: #c89b3c; min-height: 32px; }
+.tf-music-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+.tf-music-slotname { flex: 1 1 140px; font-size: 0.9rem; text-align: left; }
+.tf-music-select { flex: 1 1 160px; min-height: 36px; background: #25222f; color: inherit; border: 1px solid #3a3648; border-radius: 6px; padding: 4px 6px; font: inherit; max-width: 100%; width: 100%; }
+.tf-music-hint { font-size: 0.8rem; opacity: 0.7; }
+.tf-music-note { font-size: 0.85rem; opacity: 0.8; }
+.tf-music-msg { color: #e8c675; }

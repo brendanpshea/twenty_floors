@@ -300,6 +300,7 @@ export class Game {
       deleteResume(storage, run.slot);
       session.dispose();
       if (run.depth >= lastFloor(options)) {
+        this.deps.audio.setMoment('victory'); // music hook
         await ui.showVictory({ floorsCleared: run.depth });
         deleteSave(storage, run.slot);
         return 'victory';

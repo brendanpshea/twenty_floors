@@ -4,6 +4,8 @@ import { createUi } from './index';
 import { getCreationOptions } from '../rules';
 import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
+import { MusicController } from '../audio/music/controller';
+import { memoryStore } from '../audio/music/settings';
 
 const rootEl = document.getElementById('ui-root');
 if (!rootEl) throw new Error('#ui-root missing');
@@ -596,7 +598,9 @@ const SCREENS: Record<string, Runner> = {
     void ui.showHub(structuredClone(m), hubHandler(state)).then(() => say('hub -> descended'));
   },
   menu: () => {
-    void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal' }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
+    // A real controller over an in-memory store and no engine: the Music page is live (settings, own MIDI files).
+    const music = new MusicController({ now: () => 0, tier: () => 'medium', store: memoryStore(), makeEngine: () => Promise.reject(new Error('preview')) }).panel();
+    void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal', music }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
   },
   death: () => {
     ui.hideHud();

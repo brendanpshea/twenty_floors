@@ -1101,6 +1101,7 @@ export class FloorSession {
           auto: quality.mode === 'auto',
           depth: this.state.depth,
           muted: this.deps.audio.isMuted(),
+          music: this.deps.audio.musicPanel(),
           help: this.state.help,
           speed: this.state.speed,
         });

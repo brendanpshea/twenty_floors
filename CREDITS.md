@@ -76,6 +76,19 @@ Quaternius' work is also available at https://quaternius.com (CC0 unless noted).
 | Quaternius Fantasy Props MegaKit (Standard) | Quaternius | CC0 1.0 | https://quaternius.com (itch.io free "Standard" edition; its `License_Standard.txt` says CC0 1.0) | `public/assets/props/q_fantasy.glb`: bookcase, cabinet, weapon stand, cauldron, cage, workbench, books, table, vases, barrel rack, composites for landmarks `lm_reading` (`rotunda`), `lm_works` (`foundry_works`), `lm_cauldron` | Colour maps (256 px, pre-slimmed) stacked into one atlas, normal and ORM maps dropped, triangles reduced, quantization and meshopt compression |
 | Quaternius Modular Dungeons (horse statue, pedestal, sword wall mount) | Quaternius via poly.pizza | CC0 1.0 | https://poly.pizza (see `assets-src/INCOMING.md`) | `public/assets/props/pp_qd.glb`: `statue_plinth` (horse, pedestal, bricks, two columns: landmark `lm_statue`), `sword_mount` | Plain material colours baked into a palette atlas (the horse, bricks and columns in one flat stone colour), one composite, triangles reduced |
 
+## Music
+
+All music is played by the game itself from MIDI files through sampled instruments; nothing is a recording of a performance. The raw sources and exact licences are listed in `assets-src/music/MUSIC_INCOMING.md` (git-ignored); the encoded samples live in `public/assets/music/` and are built by `tools/audio/build-music.mjs` (mono, 24 or 32 kHz, MP3, trimmed, normalised).
+
+| What | Author / attribution line | Licence | Source | Used for |
+|---|---|---|---|---|
+| Salamander Grand Piano V3 (Yamaha C5) | Salamander Grand Piano V3 by Alexander Holm; SFZ by kinwie | CC BY 3.0 | https://github.com/sfzinstruments/SalamanderGrandPiano | The piano: 30 notes, soft layer on all and loud layer on every second note, plus a few key-release samples |
+| Versilian Community Sample Library (VCSL): concert harp, pipe organ, timpani, drum kit | Versilian Community Sample Library (VCSL) | CC0 1.0 | https://github.com/sgossner/VCSL | Harp, organ, timpani and the four-piece kit (combat layer, stings, custom MIDI files) |
+| FluidR3_GM SoundFont, as MP3 renders from gleitz/midi-js-soundfonts | FluidR3_GM SoundFont. **The author line is unverified**: the midi-js-soundfonts page names the licence, not the SoundFont's author; the name usually given (Frank Wen) must be checked before it is added here | CC BY 3.0 | https://github.com/gleitz/midi-js-soundfonts | A lighter alternative piano, string ensemble, French horn, flute and choir (subsets of the notes) |
+| Mutopia Project MIDI files | Public Domain (the files' stated copyright). Typesetters, credited as a courtesy: Evin Robertson (Satie Gymnopedies 1 to 3), Magnus Lewis-Smith (Chopin Preludes Op. 28 Nos. 4, 6, 15, 20), Ying-Chun Liu (Schumann, Glückes genug and Träumerei), Davide Castellone (Bach, WTC I Prelude in C minor BWV 847), Coyau (Grieg, In the Hall of the Mountain King) | Public Domain | https://www.mutopiaproject.org | `public/assets/music/midi/`: the eleven pieces in `src/audio/music/pieces.ts` |
+| Combat layer, victory and defeat stings | Written for this game as MIDI events in code (`src/audio/music/generated.ts`) | MIT, like the code | n/a | Fights, victory, defeat |
+| @tonejs/midi (MIDI file parser) | Yotam Mann and contributors | MIT | https://github.com/Tonejs/Midi | Reads the MIDI files |
+
 ## Code
 
 - [three.js](https://threejs.org) (MIT License), including its GLTFLoader and meshopt decoder.
