@@ -126,3 +126,25 @@ So they will look flatter than preview.jpg. Re-run slimkit with a larger size if
 
 Tools added on this branch: tools/assets/itchdl.mjs (downloads a free itch.io upload by
 driving the real download page in headless Edge) and tools/assets/slimkit.mjs.
+
+## Fifth batch: KayKit free tiers from itch.io (all CC0, Kay Lousberg)
+
+Downloaded with tools/assets/itchdl.mjs (free "Free" uploads). glTF parts only.
+
+- kki_kaykit-character-animations (1.1): animation-only glTFs for the KayKit Medium
+  rig (our heroes' family) and a Large rig (+ mannequins). Medium: CombatMelee (1H
+  chop/slice/stab/jump-chop, 2H chop/slice/spin/stab, dual-wield, block, block-attack,
+  block-hit), CombatRanged (bow draw/release/aim, 1H/2H shoot, magic raise/shoot/
+  spellcasting/summon), General (2 deaths, 2 hits, idles, throw, use item, spawn),
+  MovementAdvanced (dodges, sneaking, crawling, strafes), Special (skeleton awaken/
+  rise from floor, taunt, death-resurrect). Large: 1H/2H melee, slam, block, unarmed
+  punch/kick/smash, death, hit, run, walk. This is the answer to "better attack
+  animations" for heroes and skeletons, and the Large rig suits brutes.
+- kki_kaykit-adventurers (2.0) and kki_kaykit-skeletons (1.1): newer versions of the
+  packs we ship, on the new split rig (animations in Rig_Medium_*.glb).
+- kki_kaykit-forest: KayKit-style trees, bushes, grass and rocks (forest/marsh/peaks).
+- kki_fantasy-weapons-bits: swords, axes, hammers, halberd, spear, daggers, bows,
+  staffs, wand, shields, fist weapons, arrows (hand props for heroes and monsters).
+- kki_rpg-tools-bits: anvil, grindstone, lantern, torch, maps, journals, rope, tools.
+- kki_resource-bits: gold/silver/iron/copper bars and nuggets, stone bricks, logs,
+  planks, pallets, textiles (treasure piles, smithy and storeroom dressing).
