@@ -33,6 +33,7 @@ import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
 import { Picker } from './picking';
 import type { PickOut } from './picking';
 import { buildProps } from './props';
+import { loadPropModels, onPropModelsReady, propModelsReady } from './propModels';
 import type { PropField } from './props';
 import { LOOKS } from './themeLooks';
 import type { ThemeLook } from './themeLooks';
@@ -120,6 +121,7 @@ class RendererImpl implements RendererWithDebug {
   private cssW = 0;
   private cssH = 0;
   quality: QualityLevel;
+  private offPropModels: () => void;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -138,6 +140,7 @@ class RendererImpl implements RendererWithDebug {
     this.gl.shadowMap.autoUpdate = true;
 
     this.lighting = new Lighting(this.scene);
+    this.offPropModels = onPropModelsReady(() => this.rebuildProps());
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
     this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group);
     this.entities = new EntityManager({
@@ -324,7 +327,7 @@ class RendererImpl implements RendererWithDebug {
     const floor = buildFloor(plan, look, fow, { rich: this.quality !== 'low' });
     this.floor = floor;
     this.scene.add(floor.group);
-    this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup);
+    this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
     this.markers.build(plan, (x, y) => this.groundAt(x, y));
     this.markers.refresh(fow, false);
     this.lighting.setLook(look);
@@ -338,11 +341,30 @@ class RendererImpl implements RendererWithDebug {
     this.highlights.setPalette(look.highlight ?? 'default');
     this.highlights.setGrid(plan.width, plan.height);
     this.highlights.set([], this.highlightGround, this.hazardRim);
+    // KayKit prop models come after the floor is playable and the hero is in: procedural props stand in, then swap.
+    void warm.then(() => this.fetchPropModels());
     await warm;
     // In overview the rig has already framed the new floor (setBounds above).
     if (this.rig.overview) return;
     this.rig.focusOn(plan.entrance.x * CELL + CELL / 2, plan.entrance.y * CELL + CELL / 2, true);
     this.rig.focus.set(plan.entrance.x * CELL + CELL / 2, this.groundAt(plan.entrance.x, plan.entrance.y), plan.entrance.y * CELL + CELL / 2);
+  }
+
+  /** Props cost of the current floor (preview and tests). */
+  propStats(): { meshes: number; instances: number; tris: number } | null {
+    return this.props?.stats ?? null;
+  }
+
+  private fetchPropModels(): void {
+    if (this.quality !== 'low' && !this.disposed && !propModelsReady()) void loadPropModels();
+  }
+
+  /** Rebuild the prop meshes of the current floor (prop models arrived, or the quality tier changed). */
+  private rebuildProps(): void {
+    const { plan, look, floor, fow } = this;
+    if (!plan || !look || !floor || !fow || this.disposed) return;
+    this.props?.dispose();
+    this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
   }
 
   private disposeFloor(): void {
@@ -459,6 +481,8 @@ class RendererImpl implements RendererWithDebug {
     if (level === this.quality) return;
     this.quality = level;
     this.applyQuality();
+    this.rebuildProps();
+    this.fetchPropModels();
   }
 
   start(): void {
@@ -476,6 +500,7 @@ class RendererImpl implements RendererWithDebug {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.offPropModels();
     this.stop();
     this.rig.detach();
     this.resizeObs.disconnect();

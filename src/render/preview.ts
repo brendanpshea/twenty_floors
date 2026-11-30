@@ -8,6 +8,7 @@ import { buildEncounters } from '../rules/encounters';
 import { Rng } from '../core/rng';
 import { Draft, autoLights, makeFixture } from './fixtures';
 import { PROP_TYPES } from './props';
+import { MODEL_PROPS, setPropModelsEnabled } from './propModels';
 import { createRenderer } from './index';
 import { SPELL_FX } from './spellFx';
 
@@ -23,7 +24,9 @@ const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
 let theme: ThemeId = (THEMES.includes(params.get('theme') as ThemeId) ? params.get('theme') : 'crypt') as ThemeId;
 let quality: QualityLevel = (QUALITIES.includes(params.get('quality') as QualityLevel) ? params.get('quality') : 'medium') as QualityLevel;
 
+if (params.get('propmodels') === '0') setPropModelsEnabled(false);
 const renderer = createRenderer(canvas, { quality });
+(window as unknown as { __renderer: unknown }).__renderer = renderer;
 (window as unknown as { __renderer: unknown; __dbg: () => unknown }).__renderer = renderer;
 (window as unknown as { __dbg: () => unknown }).__dbg = () => ({ hero: heroCell, monsters: [...monsters].map(([k, v]) => [k, v.cell]), plan: { w: plan.width, h: plan.height, lights: plan.lights.length, props: plan.props.length, lightSample: plan.lights.slice(0, 12).map((l) => [l.color.toString(16), l.intensity, l.radius]), propTypes: plan.props.reduce((a: Record<string, number>, p) => { a[p.type] = (a[p.type] ?? 0) + 1; return a; }, {}), elevRange: [Math.min(...plan.elevation), Math.max(...plan.elevation)] } });
 
@@ -149,13 +152,15 @@ function setFog(on: boolean): void {
 
 /** `gallery=1`: a flat lit room with every prop type in a grid (8 per row, 2 cells apart, in PROP_TYPES order, starting at cell 3,3). */
 function galleryPlan(t: ThemeId): FloorPlan {
+  // `only=models`: just the model-backed types, each repeated 4 times so every variant shows (cells are picked by hash)
+  const types = params.get('only') === 'models' ? Object.keys(MODEL_PROPS).flatMap((k) => [k, k, k, k]) : PROP_TYPES;
   const cols = 8;
   const w = cols * 2 + 4;
-  const h = Math.ceil(PROP_TYPES.length / cols) * 2 + 4;
+  const h = Math.ceil(types.length / cols) * 2 + 4;
   const d = new Draft(w, h);
   d.rect(1, 1, w - 2, h - 2);
   d.wallsAround();
-  PROP_TYPES.forEach((type, i) => d.prop(type, 3 + (i % cols) * 2, 3 + Math.floor(i / cols) * 2, Number(params.get('rot') ?? 0), false));
+  types.forEach((type, i) => d.prop(type, 3 + (i % cols) * 2, 3 + Math.floor(i / cols) * 2, Number(params.get('rot') ?? 0), false));
   autoLights(d, t);
   return d.toPlan(t, { x: 2, y: 2 }, { x: w - 3, y: h - 3 }, 1);
 }

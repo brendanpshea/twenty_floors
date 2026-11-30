@@ -104,3 +104,20 @@ node manifest.mjs && node validate.mjs
 - `calib.mjs` uses a cheap Box3 that is wrong for skinned models whose armature carries a scale (all Quaternius "CharacterArmature" files); `calib2.mjs` (viewer logs `H2`, a per-vertex box) is right for them. Rendering a model in the viewer prints both `h` and `H2`; trust `H2`.
 - Flying-only models (dragons, mephits) map `Flying_Idle` to idle and `Fast_Flying` to walk. The Quaternius Pig (voxel look) and the Goleling were rejected and are not shipped.
 - Quality checks: `viewer/` renders (use `cam=iso&pitch=50`), `previewshot.mjs` (renderer preview page) and `gamesweep.mjs` (loads several real floors and shoots each wanted monster id) need `npx vite --port 5192` and `PORT=5192`.
+
+## Prop packs (KayKit Dungeon Remastered and Halloween Bits, Kenney Survival and Graveyard kits)
+
+Sources (CC0): Kenney kits `assets-src/kenney_survival-kit/` and `kenney_graveyard-kit/` (kenney.nl), and, from Kay Lousberg / KayKit: `assets-src/kk_kaykit_dungeon_remastered/` and `assets-src/kk_kaykit_halloween_bits/` (see `assets-src/INCOMING.md`; the user pushes them on the `assets/incoming` branch, `assets-src/` stays git-ignored).
+
+```
+cd tools/assets
+node build-props.mjs      # -> public/assets/props/kk_dungeon.glb, kk_halloween.glb, manifest.json
+node tips.mjs kk_dungeon <model> [n]   # highest vertices of a shipped model (to place flame glows by hand)
+node szk.mjs <folder in assets-src> <model...>   # native size of source models (to pick scales)
+```
+
+- `build-props.mjs` has the model list per pack at the top. Each pack becomes ONE glb with one node per model (world transforms baked, several mesh parts merged), one shared material and one 256 px nearest-neighbour palette PNG atlas, quantized and meshopt-compressed. `composites:` bakes several source models into one (the skull heap and bone scatter), so a prop is still one instanced mesh.
+- Native pack units are about twice the game's; the per-variant scale, yaw, wall offset and the `high`-only variants live in `src/render/propModels.ts` (`MODEL_PROPS`), not in the files, so tuning needs no rebuild. Add a model to the pack list here AND a variant there; `src/render/propModels.test.ts` checks that every variant has a node in a shipped file.
+- Per-theme colour: `MODEL_TINT` multiplies the instance colour (the same attribute that carries the baked light); banners are cream cloth dyed per instance from `BANNER_COLORS`.
+- The game never blocks on these files: procedural props (`props.ts`) draw first, the packs load after the floor is playable and the props are rebuilt once. `quality=low` never loads them (procedural props only); medium uses the base variants, high adds the `high: true` ones.
+- Preview: `dev/render-preview.html?...&propmodels=0` draws every prop procedurally at any quality (A/B shots); `window.__renderer.propStats()` gives the draw calls (meshes), instances and triangles of the floor's props.

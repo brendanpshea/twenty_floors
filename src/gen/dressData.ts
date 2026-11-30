@@ -64,11 +64,11 @@ export const VIGNETTES: Record<string, Vignette> = {
   },
   crates: {
     anchor: 'corner',
-    pieces: [{ t: 'crate', alt: 'planks' }, { t: 'barrel', a: 1, alt: 'sack' }, { t: 'crate', o: 1, p: 0.7, alt: 'sack' }, { t: 'sack', a: 1, o: 1, p: 0.6 }, { t: 'sack', a: 2, p: 0.5 }, { t: 'planks', o: 2, p: 0.4 }],
+    pieces: [{ t: 'crate', alt: 'planks' }, { t: 'barrel', a: 1, alt: 'sack' }, { t: 'trunk', o: 1, p: 0.7, alt: 'sack' }, { t: 'sack', a: 1, o: 1, p: 0.6 }, { t: 'sack', a: 2, p: 0.5 }, { t: 'planks', o: 2, p: 0.4 }],
   },
   barrels: {
     anchor: 'wall',
-    pieces: [{ t: 'barrel', alt: 'sack' }, { t: 'barrel', a: 1, p: 0.8, alt: 'sack' }, { t: 'crate', a: -1, p: 0.5, alt: 'planks' }, { t: 'sack', o: 1, p: 0.4 }],
+    pieces: [{ t: 'barrel', alt: 'sack' }, { t: 'keg', a: 1, p: 0.8, alt: 'sack' }, { t: 'crate', a: -1, p: 0.5, alt: 'planks' }, { t: 'sack', o: 1, p: 0.4 }],
   },
   bonepile: {
     anchor: 'corner',
@@ -81,7 +81,7 @@ export const VIGNETTES: Record<string, Vignette> = {
   },
   shrine: {
     anchor: 'wall',
-    pieces: [{ t: 'statue', alt: 'skull_pile', rot: 'out' }, { t: 'rug', o: 1, rot: 'out', p: 0.8 }, { t: 'candles', a: -1 }, { t: 'candles', a: 1 }, { t: 'urn', a: -2, p: 0.5, alt: 'candles' }, { t: 'urn', a: 2, p: 0.5, alt: 'candles' }],
+    pieces: [{ t: 'statue', alt: 'skull_pile', rot: 'out' }, { t: 'rug', o: 1, rot: 'out', p: 0.8 }, { t: 'candles', a: -1 }, { t: 'candles', a: 1 }, { t: 'urn', a: -2, p: 0.5, alt: 'candles' }, { t: 'urn', a: 2, p: 0.5, alt: 'candles' }, { t: 'lantern', a: 3, p: 0.4 }],
   },
   altar: {
     anchor: 'wall',
@@ -99,6 +99,15 @@ export const VIGNETTES: Record<string, Vignette> = {
     anchor: 'corner',
     pieces: [{ t: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', o: 1 }, { t: 'broken_pillar', a: 1, o: 1, p: 0.5, alt: 'rubble' }, { t: 'planks', a: 2, p: 0.4 }],
     scatter: { t: ['rubble'], n: [1, 2], r: 2 },
+  },
+  tombs: {
+    anchor: 'wall',
+    pieces: [{ t: 'coffin', rot: 'along', alt: 'bones' }, { t: 'gravestone', a: 2, rot: 'out', alt: 'rubble' }, { t: 'lantern', a: -1, p: 0.6 }, { t: 'candles', o: 1, a: 1, p: 0.5 }],
+  },
+  graves: {
+    anchor: 'corner',
+    pieces: [{ t: 'gravestone', rot: 'out', alt: 'bones' }, { t: 'gravestone', a: 2, rot: 'out', p: 0.7, alt: 'rubble' }, { t: 'bones', o: 1, p: 0.6 }, { t: 'candles', a: 1, o: 1, p: 0.4 }],
+    scatter: { t: ['bones', 'rubble'], n: [0, 1], r: 2 },
   },
   webs: {
     anchor: 'corner',
@@ -154,7 +163,7 @@ export const VIGNETTES: Record<string, Vignette> = {
   },
   flotsam: {
     anchor: 'wall',
-    pieces: [{ t: 'planks', rot: 'along' }, { t: 'barrel', a: 1, alt: 'sack' }, { t: 'sack', a: -1, p: 0.6 }, { t: 'rubble', o: 1, p: 0.5 }, { t: 'crate', a: 2, p: 0.4, alt: 'planks' }],
+    pieces: [{ t: 'planks', rot: 'along' }, { t: 'keg', a: 1, alt: 'sack' }, { t: 'sack', a: -1, p: 0.6 }, { t: 'rubble', o: 1, p: 0.5 }, { t: 'crate', a: 2, p: 0.4, alt: 'planks' }],
   },
   snowbank: {
     anchor: 'corner',
@@ -174,7 +183,7 @@ export const VIGNETTES: Record<string, Vignette> = {
   },
   mess: {
     anchor: 'open',
-    pieces: [{ t: 'table', alt: 'rug', rot: 'along' }, { t: 'pot', a: 1, p: 0.8 }, { t: 'sack', a: -1, p: 0.5 }, { t: 'bones', o: 1, p: 0.4 }, { t: 'barrel', a: 2, p: 0.4, alt: 'sack' }],
+    pieces: [{ t: 'table', alt: 'rug', rot: 'along' }, { t: 'pot', a: 1, p: 0.8 }, { t: 'sack', a: -1, p: 0.5 }, { t: 'bones', o: 1, p: 0.4 }, { t: 'keg', a: 2, p: 0.4, alt: 'sack' }],
   },
   hoard: {
     anchor: 'corner',
@@ -233,7 +242,7 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
     mirror: false,
   },
   crypt: {
-    purposes: [P.ossuary(1.2), P.shrine(1.1), { id: 'tomb', w: 1, v: ['webs', 'collapse'], density: 0.8, light: L(0x8aa0c8, 0.85) }, { id: 'reliquary', w: 0.7, v: ['skulls', 'shrine'], density: 1.1, light: L(0xffd890, 1.05), roles: NOFIGHT }],
+    purposes: [P.ossuary(1.2), P.shrine(1.1), { id: 'tomb', w: 1, v: ['webs', 'collapse', 'tombs', 'graves'], density: 0.8, light: L(0x8aa0c8, 0.85) }, { id: 'reliquary', w: 0.7, v: ['skulls', 'shrine'], density: 1.1, light: L(0xffd890, 1.05), roles: NOFIGHT }],
     touch: ['cobweb', 'rubble'],
     mirror: true,
   },
@@ -298,7 +307,7 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
     mirror: false,
   },
   ruin: {
-    purposes: [{ id: 'overgrown', w: 1.2, v: ['overgrowth', 'mushpatch'], density: 1.1, light: L(0x90d090, 0.95) }, { id: 'toppled', w: 1, v: ['toppled', 'collapse'], density: 0.9, light: L(0xd8c8a8, 0.95) }, P.camp(0.8), P.shrine(0.7)],
+    purposes: [{ id: 'overgrown', w: 1.2, v: ['overgrowth', 'mushpatch', 'graves'], density: 1.1, light: L(0x90d090, 0.95) }, { id: 'toppled', w: 1, v: ['toppled', 'collapse'], density: 0.9, light: L(0xd8c8a8, 0.95) }, P.camp(0.8), P.shrine(0.7)],
     touch: ['vines', 'rubble'],
     mirror: false,
   },
