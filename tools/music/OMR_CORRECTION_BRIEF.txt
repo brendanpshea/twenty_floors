@@ -1,0 +1,21 @@
+CORRECT an OMR draft of a piano piece against its score scan, producing an accurate MIDI. Non-commercial open-source game. Work inside C:\Github\tf_incoming. Do not commit or push. Foreground shell commands only, each under about 5 minutes.
+
+What you are given (paths in your task message):
+- DRAFT: a script C:\Github\tf_incoming\assets-src\music\midi_built\omr\<file>.mjs produced by Audiveris optical music recognition and tools\music\mxl2mjs.py. Each line is one recognised bar:
+    bar(<n>, ['<right-hand voice 1>', '<rh voice 2>', ...], ['<left-hand voice 1>', ...]);  // CHECK: ... (when voices do not add up)
+  Each voice is midi.mjs token text laid from the start of the bar: "pitch:dur" (dur in quarter notes; 1/2 = eighth), chords "c4+e4:1", rests "r:1". Pitches already include the key signature. The draft may contain bars from neighbouring pieces on the same pages, and comments "---- page file: pNN.mxl ----" mark page boundaries.
+- SCORE: the PDF and page numbers. Render zoomed strips (do NOT read the PDF directly; its preview is too small):
+    python C:\Github\tf_incoming\tools\music\strips.py <pdf> <page> <outdir> [strips=6] [dpi=350]
+  outdir under C:\Users\brend\AppData\Local\Temp\claude\ed28f4e92ceaf85d\eb1b69a6-0427-4931-b1dc-43af9ea3329f\scratchpad\strips_<yourname>. Read each PNG with the Read tool. Use 8-10 strips for dense pages.
+- Tool docs: C:\Github\tf_incoming\tools\music\midi.mjs header comment. Finished example: C:\Github\tf_incoming\assets-src\music\midi_built\src\satie_gnossienne_1.mjs.
+
+Your job:
+1. Copy the DRAFT to C:\Github\tf_incoming\assets-src\music\midi_built\src\<file>.mjs (overwrite any older file of that name: older ones are partial or wrong). Work only in that copy.
+2. Delete bars that belong to other pieces. Renumber so bar 1 is the piece's first bar. Set the correct title, tempo (bpm from the marking), time signature (use meter() inside the bar list where it changes: `barLen = meter(3, 4);`), and fix the opening key if needed.
+3. Go through the piece system by system against the zoomed strips and CORRECT every bar: wrong or missing notes, wrong octaves, accidentals (key signature + accidentals last to the end of the bar), wrong durations, missing bars (OMR often drops or merges bars: insert them), ties (one long note), grace notes (0.125 beat taken from the next note), clef changes, 8va. Put voices that start mid-bar after a rest ("r:2 g4:2"). Every voice must add up to the bar length: remove each "// CHECK" comment only when the bar is right, and end each verified bar with "// ok". Write repeats out (add a playing-order section at the end if needed, as in the Gnossienne example, or simply duplicate the bar lines).
+4. Add dynamics (pp 35, p 48, mp 58, mf 70, f 85, ff 100) and sustain pedal where marked, if easy; tempo changes with s.tempo(beat, bpm).
+5. Run `node assets-src/music/midi_built/src/<file>.mjs` from C:\Github\tf_incoming after every system so it always builds; then `node tools/music/midi.mjs assets-src/music/midi_built/<file>.mid`.
+
+Rules: transcribe only what is printed. Never invent music from memory. If a bar is genuinely illegible even at 500 dpi, keep the OMR reading, mark it "// UNSURE", and move on. Persist: you have plenty of time and budget; finish the whole piece. Do not open any other MIDI, LilyPond, MusicXML or MuseScore file besides your draft.
+
+Report: write C:\Github\tf_incoming\assets-src\music\midi_built\notes\<file>.md: title, score (PDF + pages), bars in the piece, bars verified ("// ok"), bars UNSURE (list), what you could not finish. Reply with the same plus the midi.mjs summary line.
