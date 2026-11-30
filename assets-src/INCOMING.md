@@ -97,3 +97,32 @@ Static props from the Quaternius Modular Dungeons pack (pp_qd_*): pedestal x2,
 torch, tables, chair, banner, wall banner, bucket, bricks, trap door, barrel,
 columns x2, cobweb, skull, coin piles, coin bag, sword wall mount, crate,
 horse statue, chest, chest with gold.
+
+## Fourth batch: Quaternius CC0 MegaKits from itch.io (free "Standard" editions)
+
+Licence: each folder's License_Standard.txt says CC0 1.0. NOTE: Quaternius packs
+released from August 2026 (Bestiary - Dungeon Monsters Kit, Characters - Fantasy
+Races) use the new "Quaternius Asset License" (QAL), which forbids redistributing
+the files; those were NOT downloaded and must not be used in this open repo.
+
+The originals use 2048 px PBR trim sheets (colour, normal, ORM). They were packed
+with tools/assets/slimkit.mjs: one .glb each, colour texture only, 256 px (JPEG for
+props and village, PNG for nature because of leaf alpha), normal/ORM maps dropped.
+So they will look flatter than preview.jpg. Re-run slimkit with a larger size if needed.
+
+- quaternius_megakits/q_fantasy_props (94, 7 MB): barrels, crates, chests, coin piles,
+  bookcases, book stacks, candles, candlesticks, chandelier, cauldron, potions, scrolls,
+  shelves, lantern, cage, anvil, chains, rope, banners, weapons, shields, beds, tables.
+  Library and camp vignettes; chest and gold-pile replacements.
+- quaternius_megakits/q_stylized_nature (68, 18 MB): common, dead, twisted and pine trees,
+  bushes, ferns, flowers, grass, mushrooms, pebbles, rocks, rock paths. Forest/marsh/peaks.
+  Trees are 5-6k triangles each: use sparingly or decimate.
+- quaternius_megakits/q_medieval_village (176, 9 MB): wall, roof, door, window, fence,
+  stair and prop pieces of a timber village; useful for the hub and ruins.
+- quaternius_ual (CC0): Universal Animation Library, 43 humanoid clips on Quaternius's
+  universal rig (Sword_Attack, Punch_Jab/Cross, Spell_Simple_*, Hit_Chest/Head, Death01,
+  Idle, Walk, Jog, Sprint, Roll, Crouch, Jump, Interact, PickUp...). Retarget onto
+  humanoid models that lack attack clips.
+
+Tools added on this branch: tools/assets/itchdl.mjs (downloads a free itch.io upload by
+driving the real download page in headless Edge) and tools/assets/slimkit.mjs.
