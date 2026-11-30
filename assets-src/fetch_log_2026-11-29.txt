@@ -32,3 +32,41 @@ king | I1gTjmuK2m | Quaternius | CC0 1.0 | King | 2004432 | https://poly.pizza/m
 pinkslime | AyP8sQmDLh | Quaternius | CC0 1.0 | Pink Slime | 62652 | https://poly.pizza/m/AyP8sQmDLh | 2026-11-30
 greenblob | y4kJh8EeYS | Quaternius | CC0 1.0 | Green Blob | 74812 | https://poly.pizza/m/y4kJh8EeYS | 2026-11-30
 zombiehalf | Htcsn9OrXJ | Quaternius | CC-BY 3.0 | Zombie half | 274224 | https://poly.pizza/m/Htcsn9OrXJ | 2026-11-30
+parasaurolophus | KeeQrrouRK | Quaternius | CC0 1.0 | Parasaurolophus | 291016 | https://poly.pizza/m/KeeQrrouRK | 2026-11-30
+trex | UYtneO5FpF | Quaternius | CC0 1.0 | T-Rex | 336568 | https://poly.pizza/m/UYtneO5FpF | 2026-11-30
+raptor | cnlGH2UcDd | Quaternius | CC0 1.0 | Velociraptor | 285828 | https://poly.pizza/m/cnlGH2UcDd | 2026-11-30
+triceratops | IGvrUqGrRM | Quaternius | CC0 1.0 | Triceratops | 309684 | https://poly.pizza/m/IGvrUqGrRM | 2026-11-30
+stegosaurus | eFcNbOlpvl | Quaternius | CC0 1.0 | Stegosaurus | 423036 | https://poly.pizza/m/eFcNbOlpvl | 2026-11-30
+apatosaurus | fvo0x8Zk3z | Quaternius | CC0 1.0 | Apatosaurus | 380776 | https://poly.pizza/m/fvo0x8Zk3z | 2026-11-30
+golelingEvo | iHEuXiH6Aj | Quaternius | CC0 1.0 | Goleling Evolved | 310836 | https://poly.pizza/m/iHEuXiH6Aj | 2026-11-30
+glub | x59pqJscry | Quaternius | CC0 1.0 | Glub | 148332 | https://poly.pizza/m/x59pqJscry | 2026-11-30
+glubEvo | Z9lddNpM1M | Quaternius | CC0 1.0 | Glub Evolved | 211496 | https://poly.pizza/m/Z9lddNpM1M | 2026-11-30
+tribal | t91lDHaqRW | Quaternius | CC0 1.0 | Tribal | 330208 | https://poly.pizza/m/t91lDHaqRW | 2026-11-30
+cactoro | IGn9lhdama | Quaternius | CC0 1.0 | Cactoro | 471704 | https://poly.pizza/m/IGn9lhdama | 2026-11-30
+armabeeEvo | GcttdvsqsQ | Quaternius | CC0 1.0 | Armabee Evolved | 183812 | https://poly.pizza/m/GcttdvsqsQ | 2026-11-30
+mushnubEvo | 0SZyA6MV51 | Quaternius | CC0 1.0 | Mushnub Evolved | 149516 | https://poly.pizza/m/0SZyA6MV51 | 2026-11-30
+orcEnemy | Q3z8ZX4kUy | Quaternius | CC0 1.0 | Orc Enemy | 146420 | https://poly.pizza/m/Q3z8ZX4kUy | 2026-11-30
+ninja | xGYmeDpfTu | Quaternius | CC0 1.0 | Ninja | 457204 | https://poly.pizza/m/xGYmeDpfTu | 2026-11-30
+qd_pedestal | wUeoDKnFBF | Quaternius | CC0 1.0 | Pedestal | 58380 | https://poly.pizza/m/wUeoDKnFBF | 2026-11-30
+qd_torch | Gq38E7hFZw | Quaternius | CC0 1.0 | Torch | 23492 | https://poly.pizza/m/Gq38E7hFZw | 2026-11-30
+qd_table_small | rAEBvfb1FT | Quaternius | CC0 1.0 | Small Table | 46168 | https://poly.pizza/m/rAEBvfb1FT | 2026-11-30
+qd_banner | svYG8KZxjq | Quaternius | CC0 1.0 | Banner | 34888 | https://poly.pizza/m/svYG8KZxjq | 2026-11-30
+qd_banner_wall | dQjx8fBjIl | Quaternius | CC0 1.0 | Banner Wall | 26720 | https://poly.pizza/m/dQjx8fBjIl | 2026-11-30
+qd_bucket | 83obI9bNun | Quaternius | CC0 1.0 | Bucket | 23036 | https://poly.pizza/m/83obI9bNun | 2026-11-30
+qd_bricks | Tvlvh8AAbs | Quaternius | CC0 1.0 | Bricks | 27100 | https://poly.pizza/m/Tvlvh8AAbs | 2026-11-30
+qd_trapdoor | PALqVBff9b | Quaternius | CC0 1.0 | Trap Door | 32360 | https://poly.pizza/m/PALqVBff9b | 2026-11-30
+qd_barrel | ONdghDBByN | Quaternius | CC0 1.0 | Barrel | 75512 | https://poly.pizza/m/ONdghDBByN | 2026-11-30
+qd_table_big | KWaAZIDK9F | Quaternius | CC0 1.0 | Table Big | 52208 | https://poly.pizza/m/KWaAZIDK9F | 2026-11-30
+qd_column | wLubNpOTX4 | Quaternius | CC0 1.0 | Column | 30328 | https://poly.pizza/m/wLubNpOTX4 | 2026-11-30
+qd_column2 | 6y1EFzpRI9 | Quaternius | CC0 1.0 | Column | 24732 | https://poly.pizza/m/6y1EFzpRI9 | 2026-11-30
+qd_chair | zMmKNm8w4a | Quaternius | CC0 1.0 | Chair | 69244 | https://poly.pizza/m/zMmKNm8w4a | 2026-11-30
+qd_cobweb | EHYNWew6JK | Quaternius | CC0 1.0 | Cobweb | 61468 | https://poly.pizza/m/EHYNWew6JK | 2026-11-30
+qd_pedestal2 | VE1kTjVgJf | Quaternius | CC0 1.0 | Pedestal | 97728 | https://poly.pizza/m/VE1kTjVgJf | 2026-11-30
+qd_skull | EAsVEJwsv7 | Quaternius | CC0 1.0 | Skull | 76860 | https://poly.pizza/m/EAsVEJwsv7 | 2026-11-30
+qd_coin_piles | 9OWkKczINo | Quaternius | CC0 1.0 | Coin Piles | 168888 | https://poly.pizza/m/9OWkKczINo | 2026-11-30
+qd_sword_mount | 3LyJaWgoJG | Quaternius | CC0 1.0 | Sword Wall Mount | 136004 | https://poly.pizza/m/3LyJaWgoJG | 2026-11-30
+qd_coin_bag | iUpWtNWXI7 | Quaternius | CC0 1.0 | Coin Bag | 54304 | https://poly.pizza/m/iUpWtNWXI7 | 2026-11-30
+qd_crate | SfJtdV8GDr | Quaternius | CC0 1.0 | Crate | 131500 | https://poly.pizza/m/SfJtdV8GDr | 2026-11-30
+qd_horse_statue | AK9CmjFnL6 | Quaternius | CC0 1.0 | Horse Statue | 119712 | https://poly.pizza/m/AK9CmjFnL6 | 2026-11-30
+qd_chest | O72u4Drp8k | Quaternius | CC0 1.0 | Chest | 95736 | https://poly.pizza/m/O72u4Drp8k | 2026-11-30
+qd_chest_gold | haqf9qoiOG | Quaternius | CC0 1.0 | Chest with Gold | 1167664 | https://poly.pizza/m/haqf9qoiOG | 2026-11-30

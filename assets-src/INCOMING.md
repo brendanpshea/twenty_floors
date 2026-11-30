@@ -72,3 +72,28 @@ Raw results: tools/assets `node pp.mjs <term>`.
 - kenney_castle-kit: banners, flags, rocks, siege engines, towers (hold theme).
 - kenney_fantasy-town-kit: fountains, carts, stalls, lanterns, hedges, rocks, trees.
 Kenney and KayKit share a similar chunky low-poly style; KayKit matches our heroes most closely.
+
+## Third batch: Quaternius bundles the keyword search missed (all CC0)
+
+poly.pizza lists the dinosaur bundle as "not animated", but every file has a
+skeleton and six clips (Attack, Death, Idle, Jump, Run, Walk). Full bundle
+listings: poly_pizza_bundles.txt.
+
+| file | use |
+|---|---|
+| pp_trex | big biped predator (already used as "dino"; this is the bundle's own file) |
+| pp_raptor | giant lizard, lizardfolk mount, small reptile predators |
+| pp_stegosaurus, pp_triceratops | bulette, behemoth-type quadrupeds, giant crocodile body (recolour) |
+| pp_apatosaurus | hydra base (long neck), purple-worm alternative; its death clip is named Stegosaurus_Death |
+| pp_parasaurolophus | large herbivore / beast of burden |
+| pp_golelingEvo | golems, earth elemental (flying rig clips: Punch, Headbutt, Death, HitReact) |
+| pp_glub, pp_glubEvo | swamp/aquatic monsters, merrow-like (flying rig) |
+| pp_tribal | tribal mask creature (flying rig) |
+| pp_cactoro | plant creature: shambling mound / myconid / twig blight base (full humanoid clips) |
+| pp_armabeeEvo, pp_mushnubEvo | giant insect, myconid sovereign |
+| pp_orcEnemy, pp_ninja | orc grunt, assassin/monk-type humanoid |
+
+Static props from the Quaternius Modular Dungeons pack (pp_qd_*): pedestal x2,
+torch, tables, chair, banner, wall banner, bucket, bricks, trap door, barrel,
+columns x2, cobweb, skull, coin piles, coin bag, sword wall mount, crate,
+horse statue, chest, chest with gold.
