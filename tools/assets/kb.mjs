@@ -23,7 +23,7 @@ export function decompose(m){const t=vec3.create(),r=quat.create(),s=vec3.create
  * point srcAnchor (a node in srcDoc) lands at world point P of the target model, scaled by s about that point
  * and rotated by euler (deg, applied about the anchor), then parent it to `boneName` of the target so it follows the animation.
  */
-export function mount(doc,srcDoc,partName,srcAnchorName,boneName,{P,s=1,rot=[0,0,0],aim=null,twist=0,name,keepAnims=false}){
+export function mount(doc,srcDoc,partName,srcAnchorName,boneName,{P,s=1,rot=[0,0,0],aim=null,twist=0,name,keepAnims=false,local=null}){
   if(P&&!Array.isArray(P)){const b=worldPos(doc,P.bone);P=[b[0]+(P.offset?.[0]||0),b[1]+(P.offset?.[1]||0),b[2]+(P.offset?.[2]||0)];}
   const part=find(srcDoc,partName),W=M(part);
   const A=vec3.create();if(srcAnchorName!=='origin')mat4.getTranslation(A,M(find(srcDoc,srcAnchorName)));
@@ -45,6 +45,8 @@ export function mount(doc,srcDoc,partName,srcAnchorName,boneName,{P,s=1,rot=[0,0
   const loc=mat4.multiply(mat4.create(),inv,pw);const d=decompose(loc);
   const par=np.getParentNode();if(par)par.removeChild(np);for(const sc of doc.getRoot().listScenes())sc.removeChild(np);
   np.setTranslation([...d.t]).setRotation([...d.r]).setScale([...d.s]);
+  // local: {T,R,S} sets the part's transform in the bone's own frame (a weapon in a handslot: blade along +Y), instead of the world-placed one above
+  if(local)np.setTranslation(local.T||[0,0,0]).setRotation(local.R||[0,0,0,1]).setScale(local.S||[s,s,s]);
   if(name)np.setName(name);
   bone.addChild(np);return np;
 }

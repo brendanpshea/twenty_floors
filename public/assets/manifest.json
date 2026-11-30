@@ -1451,6 +1451,182 @@
         "attack": "Velociraptor_Attack",
         "death": "Velociraptor_Death"
       }
+    },
+    "knight_black": {
+      "url": "assets/models/knight_black.glb",
+      "scale": 0.7347,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "skel_champion": {
+      "url": "assets/models/skel_champion.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "mage_battle": {
+      "url": "assets/models/mage_battle.glb",
+      "scale": 0.6354,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Long",
+        "shoot": "Spellcast_Shoot",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "barb_gladiator": {
+      "url": "assets/models/barb_gladiator.glb",
+      "scale": 0.7563,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "2H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "skel_captain": {
+      "url": "assets/models/skel_captain.glb",
+      "scale": 0.786,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "rogue_shade": {
+      "url": "assets/models/rogue_shade.glb",
+      "scale": 0.7995,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "Dualwield_Melee_Attack_Slice",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "skel_lord": {
+      "url": "assets/models/skel_lord.glb",
+      "scale": 0.687,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "Spellcast_Shoot",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Raise",
+        "shoot": "Spellcast_Shoot",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "knight_dragonsworn": {
+      "url": "assets/models/knight_dragonsworn.glb",
+      "scale": 0.7347,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "skel_colossus": {
+      "url": "assets/models/skel_colossus.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "knight_warlord": {
+      "url": "assets/models/knight_warlord.glb",
+      "scale": 0.7347,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
+    },
+    "ghost_queen": {
+      "url": "assets/models/ghost_queen.glb",
+      "scale": 0.5882,
+      "animations": {
+        "idle": "Flying_Idle",
+        "walk": "Fast_Flying",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "knight_death": {
+      "url": "assets/models/knight_death.glb",
+      "scale": 0.6977,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walking_A",
+        "attack": "1H_Melee_Attack_Chop",
+        "hit": "Hit_A",
+        "death": "Death_A",
+        "cast": "Spellcast_Shoot",
+        "shoot": "Throw",
+        "block": "Block",
+        "dodge": "Dodge_Backward"
+      }
     }
   }
 }

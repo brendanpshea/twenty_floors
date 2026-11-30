@@ -24,7 +24,7 @@ https://brendanpshea.github.io/twenty_floors/ on every push to `main`
   leader, lurker, guard) and stand in formations.
 - Long rests at rest sites, Hit Dice short rests, Last Stand; all SRD weapons
   and armor with +1 to +3 variants; all eight weapon masteries; weapon sets.
-- About 190 SRD monsters; 107 of the deeper ones have their own model or an
+- About 190 SRD monsters plus 12 original high-tier ones (see "High-tier humanoids and undead"); 107 of the deeper ones have their own model or an
   honest variant, 47 still use a stand-in.
 - Synthesized sound, pause menu, saves, an autoplay bot (`?autoplay=1`,
   `?expert=1` for the terrain-aware policy).
@@ -1203,3 +1203,67 @@ Four new worn rings, all attunement, found in chests by rarity (no code in the l
 - **Skipped.** Mind Shielding (thoughts, lie detection, alignment: nothing in a dungeon crawl) and Jumping (no jump or obstacle-hop in the engine).
 - **Not done (batch 2).** Invisibility, Spell Storing, Elemental Command and Djinni Summoning.
 - Tests: `src/rules/ringsSrd.test.ts`; `magicItems.test.ts` counts and SRD names updated.
+
+## High-tier humanoids and undead: rank and file for floors 10 to 20 (30 November 2026)
+
+Only 34 of 196 monsters were CR 10 or more and every one was an elite or a boss, so floors 12 to 20 repeated the same few creatures.
+`src/data/monsters/elites.ts` adds twelve (HOUSE RULE: generic archetype names, original stat blocks, abilities and wording, built from
+what the engine already has: Multiattack, weapon attacks, save effects, conditions, auras, Bless, Legendary Resistance, recharge, the
+controller and caster tactics). 208 monsters now. All `standard` or `elite`, never boss, so they join a floor's ordinary cast.
+
+| id | CR | role / tactic | themes | concept |
+|---|---|---|---|---|
+| blackguard | 8 | standard, brute | hold, ruin, hell | dark-sworn knight: three cursed cuts, a ranged Withering Curse that frightens |
+| grave_champion | 9 | standard, brute | crypt, ruin, library | tomb-guard skeleton, two-handed axe, Rattling Sweep cone that knocks prone |
+| battle_mage | 9 | elite, controller | library, hold, peaks, foundry | Arc Bolts, Binding Glyph (restrain), Thunder Surge, Battle Ward (Bless); a caster-screen candidate |
+| arena_champion | 10 | elite, brute | hold, foundry, peaks | gladiator: blade, blade, shield slam (prone), Weighted Net (restrain) |
+| dread_captain | 10 | elite, leader | hold, ice, marsh | undead sea captain: cutlasses, hurled anchor, Ghostly Broadside cone, Rally the Drowned (Bless) |
+| nightblade | 11 | elite, lurker | library, ice, hold | poisoner: three dirks or two darts, Smoke Burst (blind), cunning dash and disengage |
+| wight_lord | 11 | elite, controller | library, ice, hell | crowned wight: Grave Bolts, Dread Command (frighten), Tomb Frost, Grave Oath (Bless); a caster-screen candidate |
+| dragonsworn_knight | 12 | elite, brute | lair, peaks, foundry | dragon-cult knight: reach glaive, shield bash, Dragonfire Breath cone, fire resistance |
+| bone_colossus | 12 | elite, brute, huge | crypt, ruin, ice | tower of lashed bones: two slams, thrown ribs, Bone Shrapnel burst |
+| warlord | 13 | elite, leader | hold, peaks, lair, ruin | general: three heavy blows, Cleaving Sweep, Break Their Nerve (frighten), Rallying Cry (Bless), Legendary Resistance 1 |
+| banshee_queen | 14 | elite, caster | library, hell, ruin | Chill of Grief aura, touches, Keening Bolts, Death Wail burst, Mournful Gaze, Legendary Resistance 1 |
+| death_knight | 17 | elite, brute | hell, ruin, lair | Dread Presence aura, three Soulreaver blows, Pall of Ruin cone, Dread Decree, Dark Oath (Bless), Legendary Resistance 2 |
+
+Crypt only counts for flavour (the crypt ends at floor 7, where none of them is affordable). Numbers follow the SRD challenge-rating
+guideline (AC, hit points 138 + 15 per CR above 8, attack bonus, save DC, damage a round at 40 to 125 percent of 60 + 6 per CR, because
+the engine's SRD 5.2 monsters hit softer than the old guideline): `src/data/elites.test.ts`. Reachability: `reachability.test.ts` (all
+twelve turn up, none needs a `NEVER_APPEARS` entry; death knight only on floors 18 to 20).
+
+**Balance.** First pass of numbers (guideline centre) cost 10 to 15 points of first-attempt clears on floors 15 to 19 (a wight lord, a
+controller with a frightening spell and a slowing frost, was the top killer), so hit points were cut about 10 percent, the wight lord
+lost its slow and some damage, the battle mage some control and a die, and DCs came down a point. Final check, expert bot, kit a, 24
+runs per class and floor (96 per floor), before/after: floor 11 73 to 80 percent, 13 69 to 77, 15 75 to 76, 17 60 to 65, 19 88 to 83;
+overall 72.9 to 76.2. Differences are inside the noise (a class row moves up to 30 points between two identical 24-run passes); the new
+creatures kill about 10 of 95 failed floors, ahead of nothing but the old top killers (guardian naga, remorhaz, salamander). `depthScale`
+was not touched. Cast crowding: with 3 to 4 themes each, the new creatures are 5 percent of monsters on floor 10, about 10 percent on
+11 to 16, 19 percent on 17 and 28 to 31 percent on floors 18 to 20 (where the cast of a theme is small and rooms hold up to six);
+72 percent of floors 10 to 20 hold at least one (floor 10: 45 percent, 18 to 20: 85 to 95). Per creature, share of floors 10 to 20 that
+hold it: battle mage 20, wight lord 11, blackguard 11, warlord 10.5, death knight 9, arena champion 8, dragonsworn knight 7.7, banshee
+queen 7.3, nightblade 6.5, dread captain 6.8, bone colossus 6.6, grave champion 4.6. If late floors feel too full of them, drop a
+theme or two per creature before touching the numbers.
+
+**Models** (`tools/assets/variants-elite.mjs`, no new downloads; textures 256 px; the shipped clips only, 70 to 300 kB each): `knight_black`
+(Knight in black plate, red-black mantle, horns, two-handed sword, spiked shield), `skel_champion` (Skeleton Warrior, grey-green bone,
+two-handed axe, skull pauldrons), `mage_battle` (Mage in battle blue, Knight helm, staff), `barb_gladiator` (bronze Barbarian, Knight helm,
+short sword, round shield), `skel_captain` (Skeleton Rogue, sea-bleached bone, teal cloak, wide hat), `rogue_shade` (hooded Rogue in
+violet-black, two daggers), `skel_lord` (Skeleton Mage, pale-green bone, gold horn crown, violet mantle), `knight_dragonsworn` (Knight in
+bronze-red scale, horns, glaive), `skel_colossus` (Skeleton Warrior, ivory bone, ribs, skull shoulders, bone club; drawn 1.6 times
+larger), `knight_warlord` (gold Knight, blue mantle, gold crest, great axe), `ghost_queen` (the Ghost, pale blue, bone crown),
+`knight_death` (charcoal Skeleton Warrior, big horns, cape, black greatsword; 1.2 times larger). New in the pipeline: `kb.mount` takes
+`local:{T,R,S}` (a transform in the bone's own frame; weapons in a hand slot point along +Y), the bases are the shipped models, so
+`assets-src/base` is not needed for these. Tried and dropped after looking: a banner on the warlord's back (the banner mesh is
+single-sided and vanishes), a dragon tail on the dragonsworn knight (hidden by the cape). In the preview the heroes' camera hides weapon
+detail; the figures read by silhouette and colour. Test groups added to `monsterModels.test.ts` (`eliteTier`, `skeletonsAndKnights`).
+
+**Elite templates** (`src/data/monsters/eliteTemplate.ts`, OFF by default: `ELITE_TEMPLATE_TUNING.enabled = false`, so nothing in the
+bestiary or any tuned floor changes). `applyEliteTemplate(def, 'veteran' | 'champion' | 'dread')` returns an ordinary MonsterDef
+`<template>_<id>`: Veteran CR +2 (hit points x1.3, AC +1, attack and DC +1, damage +2), Champion CR +3 (x1.5, +1 AC, +2, +2, damage +4,
+Legendary Resistance 1), Dread CR +3 (x1.4, AC +1, +2, +2, damage +3, a Dread Aura fear emanation, frightened immunity, Legendary
+Resistance 1); XP and proficiency bonus of the new CR, a bigger tinted model, themes and tactic kept, role at least elite, a boss is
+refused. `buildEliteVariants(MONSTERS)` makes a variant of every non-boss, non-minion humanoid, undead or fiend of CR 4 to 10 (Veteran
+below CR 7, else Champion, or Dread for undead and fiends). To use it: set `enabled` to true (src/data/monsters.ts then appends the
+variants) and run a balance pass; the variants cost more XP than their bases, so rooms that field them are smaller. Tests in
+`elites.test.ts` (CR, XP, dice, DC and attack bonuses, the base left untouched, bosses refused, unique ids).
+
