@@ -1,7 +1,7 @@
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { QualityController } from './quality';
 import type { GameAudio } from '../audio';
-import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
+import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, HubSave, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
 
 /** The slice of localStorage the game uses. */
 export interface StorageLike {
@@ -91,6 +91,8 @@ export interface RunState {
   puzzleSkill?: PlayerSkill;
   /** Boss chests opened since the last stat tome dropped: the pity counter of the run (absent: 0). It moves when a floor is cleared. */
   tomePity?: number;
+  /** In the hub after clearing floor `hub.cleared` (`depth` is the next floor): Continue reopens the hub. */
+  hub?: HubSave;
 }
 
 export type FloorOutcome =

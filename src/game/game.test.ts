@@ -177,7 +177,8 @@ describe('floor cleared', () => {
       const saves: SaveGame[] = [];
       const origSet = h.storage.set.bind(h.storage);
       h.storage.set = (k, v) => {
-        if (k === slotKey(1)) saves.push(readSave(v));
+        // Floor-entry saves only (the hub saves itself too, for a reload there).
+        if (k === slotKey(1) && !(JSON.parse(v) as SaveGame).hub) saves.push(readSave(v));
         origSet(k, v);
       };
       const game = new Game(h.deps);

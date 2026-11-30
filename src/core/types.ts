@@ -1241,6 +1241,12 @@ export interface TitleChoice {
   slot: SaveSlot;
 }
 
+/** A save taken in the hub: the floor just cleared, and whether its level-up was already taken there. */
+export interface HubSave {
+  cleared: number;
+  levelTaken: boolean;
+}
+
 export interface SaveGame {
   version: 1;
   /** ISO time of the save (older saves have none). */
@@ -1259,6 +1265,11 @@ export interface SaveGame {
   puzzleSkill?: PlayerSkill;
   /** Boss chests opened since the last stat tome dropped (the pity counter; absent: 0). */
   tomePity?: number;
+  /**
+   * Saved in the hub between floors: `depth` is then the NEXT floor, `character` and `companion` are the hub's (cleared-floor
+   * rewards already granted, purchases and gear changes made). Continue reopens the hub from here; nothing is granted again.
+   */
+  hub?: HubSave;
 }
 
 // ---------------------------------------------------------------------------

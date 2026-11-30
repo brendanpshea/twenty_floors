@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { GridPos, SaveGame } from '../core/types';
-import { newCompanionState } from '../rules';
+import type { GridPos, HubIntent, HubModel, SaveGame } from '../core/types';
+import { floorReward, newCompanionState } from '../rules';
 import { resumeKey, slotKey } from './deps';
 import type { RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { Game } from './game';
-import { quickCharacter } from './quickBuild';
+import { defaultLevelChoices, quickCharacter } from './quickBuild';
+import { loadSave, parseSave } from './save';
 import { decodeSeen, encodeSeen, fightFingerprint, loadResume, parseResume, writeResume } from './resume';
 import type { FloorSnapshot } from './resume';
 import { makeHarness, until } from './testing/fakes';
@@ -299,5 +300,98 @@ describe('resume through the title', () => {
     expect(await until(() => game.session?.entered === true)).toBe(true);
     expect(game.session?.resumed).toBe(false);
     game.stop();
+  });
+});
+
+describe('resume in the hub', () => {
+  type HubFn = (model: HubModel, onIntent: (i: HubIntent) => HubModel) => Promise<void>;
+  const clear = (s: FloorSession): void => (s as unknown as { finish(o: { type: 'cleared'; pc: unknown }): void }).finish({ type: 'cleared', pc: s.currentCharacter() });
+
+  /** Clear a floor in a fresh game; in the hub take the level-up and buy something, then "reload" (copy the storage). */
+  async function clearAndShop(): Promise<{ stored: Map<string, string>; before: HubModel; after: HubModel }> {
+    const h = makeHarness({ peace: true });
+    const got: { stored?: Map<string, string>; before?: HubModel; after?: HubModel } = {};
+    const showHub: HubFn = async (model, onIntent) => {
+      got.before = model;
+      let m = model;
+      if (m.levelUp) m = onIntent({ type: 'confirmLevelUp', choices: defaultLevelChoices(m.character) });
+      const buy = m.shop.filter((e) => e.affordable).sort((a, b) => a.price - b.price)[0];
+      expect(buy).toBeDefined();
+      if (buy) m = onIntent({ type: 'buy', itemId: buy.item.id });
+      got.after = m;
+      const gold = m.character.gold;
+      // The throttled hub save catches up.
+      expect(await until(() => loadSave(h.storage, 1)?.character.gold === gold)).toBe(true);
+      got.stored = new Map(h.storage.data);
+      onIntent({ type: 'descend' });
+    };
+    h.ui.showHub = showHub;
+    const game = new Game(h.deps);
+    void game.playRun(run());
+    expect(await until(() => game.session?.entered === true)).toBe(true);
+    clear(game.session as FloorSession);
+    expect(await until(() => got.stored !== undefined)).toBe(true);
+    game.stop();
+    return got as { stored: Map<string, string>; before: HubModel; after: HubModel };
+  }
+
+  it('a reload in the hub comes back to the hub as it stood: same gold, pack, level; rewards not granted again; the floor not replayed', async () => {
+    const { stored, before, after } = await clearAndShop();
+    const saved = parseSave(stored.get(slotKey(1)) ?? null);
+    expect(saved?.hub).toEqual({ cleared: DEPTH, levelTaken: before.levelUp !== undefined });
+    expect(saved?.depth).toBe(DEPTH + 1);
+    expect(stored.get(resumeKey(1))).toBeUndefined();
+    expect(after.character.gold).toBeLessThan(before.character.gold);
+
+    const h = makeHarness({ peace: true });
+    for (const [k, v] of stored) h.storage.set(k, v);
+    const seen: { model?: HubModel; floors?: number } = {};
+    const showHub: HubFn = async (model, onIntent) => {
+      seen.model = model;
+      seen.floors = h.renderer.plans.length;
+      onIntent({ type: 'descend' });
+    };
+    h.ui.showHub = showHub;
+    const game = new Game(h.deps);
+    void game.boot();
+    expect(await until(() => seen.model !== undefined)).toBe(true);
+    const m = seen.model as HubModel;
+    expect(h.ui.titles).toBe(0);
+    expect(seen.floors).toBe(0); // straight into the hub: the cleared floor is not entered again
+    expect(m.nextDepth).toBe(DEPTH + 1);
+    // No second floor reward (that would add floorReward(DEPTH) on top) and no refund of the purchase.
+    expect(m.character.gold).toBe(after.character.gold);
+    expect(m.character.gold).toBeLessThan(after.character.gold + floorReward(DEPTH));
+    expect(m.character.inventory).toEqual(after.character.inventory);
+    expect(m.character.level).toBe(after.character.level);
+    expect(m.levelUp).toBeUndefined(); // a level-up taken before the reload is not offered again
+    expect(m.companions?.chosenId ?? null).toBe(after.companions?.chosenId ?? null);
+    // Leaving the hub goes on to the next floor, whose entry save replaces the hub save.
+    expect(await until(() => game.session?.entered === true)).toBe(true);
+    expect(game.session?.state.depth).toBe(DEPTH + 1);
+    expect(loadSave(h.storage, 1)?.hub).toBeUndefined();
+    expect(loadSave(h.storage, 1)?.character.gold).toBe(after.character.gold);
+    game.stop();
+  });
+
+  it('a level-up not yet taken is still pending after a reload, and the companion keeps the name given in the hub', async () => {
+    const h = makeHarness({ peace: true });
+    const got: { stored?: Map<string, string> } = {};
+    const showHub: HubFn = async (_model, onIntent) => {
+      onIntent({ type: 'nameCompanion', name: 'Biscuit' });
+      expect(await until(() => loadSave(h.storage, 1)?.companion?.name === 'Biscuit')).toBe(true);
+      got.stored = new Map(h.storage.data);
+      onIntent({ type: 'descend' });
+    };
+    h.ui.showHub = showHub;
+    const game = new Game(h.deps);
+    void game.playRun(run());
+    expect(await until(() => game.session?.entered === true)).toBe(true);
+    clear(game.session as FloorSession);
+    expect(await until(() => got.stored !== undefined)).toBe(true);
+    game.stop();
+    const saved = parseSave(got.stored?.get(slotKey(1)) ?? null);
+    expect(saved?.hub?.levelTaken).toBe(false);
+    expect(saved?.companion?.name).toBe('Biscuit');
   });
 });

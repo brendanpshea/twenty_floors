@@ -291,10 +291,21 @@ past the title (the newest, if several), with "Resumed"; Continue on the
 title does the same. A snapshot of another run or depth, a changed floor
 generator, or damaged data falls back to the floor entry with a short note.
 Dev starts (`?depth=` and the other start parameters) never resume. The
-snapshot goes when the floor is cleared (the hub follows; a reload there
-restarts the cleared floor, as before), when the hero dies (before the
-death screen), on abandon and when the slot is deleted or overwritten by a
-new floor entry.
+snapshot goes when the floor is cleared (the hub save takes over), when the
+hero dies (before the death screen), on abandon and when the slot is deleted
+or overwritten by a new floor entry.
+
+The hub saves itself too: as it opens, the slot save becomes a hub save
+(`hub: { cleared, levelTaken }`, `depth` the next floor, `character` and
+`companion` the hub's, with the cleared floor's long rest and gold already
+granted), rewritten after each hub action (level-up, purchase, gear and
+attunement, quick slots, tome, companion choice and name; throttled to
+500 ms, and at once when the page is hidden). A page loaded on a hub save
+goes straight back into that hub (past the title): the cleared floor is not
+replayed and its rewards are not granted again (`HubFlow` reopened with
+`resumed`). A level-up dialog left half-filled starts over; one confirmed is
+not offered again. Leaving the hub writes the next floor's entry save as
+before, which drops the hub fields.
 
 A lost WebGL context (common when a phone backgrounds a tab) is not a
 reload: the renderer stops drawing until the context is restored and then

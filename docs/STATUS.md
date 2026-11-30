@@ -66,8 +66,16 @@ in `docs/DESIGN.md`, "Saves"):
 
 Not stored (cosmetic): entity facing, some status marks on a replayed fight
 (conditions are re-marked, other spell glows are not), the one-time low-HP
-prompts. Still as before: a reload in the hub restarts the cleared floor
-from its entry (the run save is written at the next floor's entry).
+prompts.
+
+The hub is saved as well: opening it turns the slot save into a hub save
+(rewards granted once, depth = next floor), rewritten after each hub action
+(throttled 500 ms, at once on hide). A reload in the hub returns to the hub
+as it stood, never to the cleared floor and never with the reward granted
+twice; a half-made level-up restarts its dialog. Tests in
+`src/game/resume.test.ts`; checked in Chromium (clear, buy a pike, reload:
+hub with 380 gold and the pike, no title). Floor-entry save tests filter out
+hub saves (`fullRun`, `game`, `party` tests).
 
 ## Set dressing: composed rooms, room purposes (29 November 2026)
 

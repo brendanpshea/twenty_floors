@@ -66,6 +66,9 @@ export function parseSave(raw: string | null): SaveGame | null {
     const rating = (data as { puzzleSkill?: unknown })['puzzleSkill'];
     if (!isRecord(rating) || !finite(rating['overall']) || !isRecord(rating['byKind']) || !isRecord(rating['playedByKind']) || !finite(rating['played'])) delete save.puzzleSkill;
     if (!finite(save.tomePity) || save.tomePity < 0) delete save.tomePity;
+    // A hub save: the cleared floor is the one before `depth`. Anything else about it is damaged: dropped (Continue then enters `depth`).
+    const hub = (data as { hub?: unknown })['hub'];
+    if (!isRecord(hub) || hub['cleared'] !== save.depth - 1 || typeof hub['levelTaken'] !== 'boolean') delete save.hub;
     const companion = validCompanion(data['companion']);
     if (companion) save.companion = companion;
     else delete save.companion;
@@ -97,6 +100,7 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   if (run.help) save.help = run.help;
   if (run.puzzleSkill) save.puzzleSkill = run.puzzleSkill;
   if (run.tomePity) save.tomePity = run.tomePity;
+  if (run.hub) save.hub = { cleared: run.hub.cleared, levelTaken: run.hub.levelTaken };
   try {
     storage.set(slotKey(run.slot), JSON.stringify(save));
   } catch (e) {
@@ -192,6 +196,7 @@ export function runFromSave(save: SaveGame, slot: SaveSlot): RunState {
   };
   if (save.help) out.help = save.help;
   if (save.tomePity && save.tomePity > 0) out.tomePity = Math.floor(save.tomePity);
+  if (save.hub) out.hub = { cleared: save.hub.cleared, levelTaken: save.hub.levelTaken };
   if (save.puzzleSkill) out.puzzleSkill = JSON.parse(JSON.stringify(save.puzzleSkill)) as PlayerSkill;
   if (save.companion) out.companion = JSON.parse(JSON.stringify(save.companion)) as CompanionState;
   return out;

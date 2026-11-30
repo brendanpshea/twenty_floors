@@ -468,7 +468,7 @@ describe('a normal run past the milestone (?floors=)', () => {
     const saves: SaveGame[] = [];
     const orig = h.storage.set.bind(h.storage);
     h.storage.set = (k, v) => {
-      if (k === slotKey(1)) saves.push(JSON.parse(v) as SaveGame);
+      if (k === slotKey(1) && !(JSON.parse(v) as SaveGame).hub) saves.push(JSON.parse(v) as SaveGame);
       orig(k, v);
     };
     const game = new Game(h.deps);
