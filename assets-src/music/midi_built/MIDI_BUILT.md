@@ -8,7 +8,9 @@ consulted. Each piece's source script is in src/; the agents' working notes (wit
 per-bar doubts) are in notes/. Rebuild a piece with `node src/<name>.mjs` from the
 repository root of this branch.
 
-Rows marked COMPLETE are finished pieces. The rest are PARTIAL and only useful as a
+Rows marked COMPLETE are finished pieces.
+> Work in progress: omr/ holds raw Audiveris drafts, and any src/ or .mid file NOT listed in the table below is an unfinished correction still being worked on. Only trust the rows in the table.
+ The rest are PARTIAL and only useful as a
 starting point for a later pass.
 
 | file | piece | score used | done | confidence |
