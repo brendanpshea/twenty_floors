@@ -7,7 +7,7 @@ import { attacksLeft, combatDepth, createCombat } from './combat';
 import { singleHitProbability } from './conditions';
 import { instantiateMonster } from './monster';
 import { resetItemCatalog, setItemCatalog } from './items';
-import { climbOutCell, planPush } from './terrain';
+import { TERRAIN_TUNING, climbOutCell, fallDice, planPush } from './terrain';
 import { FIXTURE_ITEMS, ScriptedRng, makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav, type OpenRoomOptions } from './testing/openRoomNav';
 
@@ -131,7 +131,25 @@ describe('Shove (SRD Unarmed Strike)', () => {
   });
 });
 
+describe('chasm falls (HOUSE RULE: 2d6 per floor depth from floor 4, at most 20d6)', () => {
+  it('doubles the dice for a fall and caps them at 20d6; lava stays at 1d6 per depth', () => {
+    expect(fallDice(1, 'fall')).toBe(1);
+    expect(fallDice(3, 'fall')).toBe(3);
+    expect(fallDice(4, 'fall')).toBe(8);
+    expect(fallDice(7, 'fall')).toBe(14);
+    expect(fallDice(10, 'fall')).toBe(20);
+    expect(fallDice(18, 'fall')).toBe(20);
+    expect(fallDice(7, 'lava')).toBe(7);
+    expect(fallDice(18)).toBe(18);
+  });
+});
+
+// The tests below pin the engine's sequence at the old 1d6 per depth for chasms too (the dice count is covered above).
 describe('forced movement into hazards (HOUSE RULE: 1d6 per floor depth)', () => {
+  const chasm = TERRAIN_TUNING.chasmDicePerDepth;
+  beforeAll(() => { TERRAIN_TUNING.chasmDicePerDepth = 1; });
+  afterAll(() => { TERRAIN_TUNING.chasmDicePerDepth = chasm; });
+
   const pit = arena({ chasms: chasmRow(3, 5, 6) });
 
   it('shove into a chasm at depth 1: move, hazard, damage, prone, climb out, in that order', () => {

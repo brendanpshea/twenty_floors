@@ -99,7 +99,7 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
 
 - **Terrain is a weapon.** Any creature can Shove (the SRD's unarmed-strike
   option: push 5 ft or knock prone). A creature forced into a chasm falls,
-  takes 1d6 damage per floor depth, and climbs back out at the edge, prone;
+  takes 1d6 per floor depth for a chasm on floors 1-3 and 2d6 per depth from floor 4 (at most 20d6, reached on floor 10) or 1d6 per depth for lava, and climbs back out at the edge, prone;
   lava does the same as fire damage. This applies to everyone: monsters can
   shove the hero in. Ice makes a pushed creature slide a cell further. Cover
   follows the SRD (+2 or +5 to AC and Dexterity saves). Monsters understand
@@ -139,7 +139,7 @@ Decided with the owner; the engine work is not built yet.
   items, as in the SRD.
 - **Flight is narrow**: a flier can cross chasm and lava cells and cannot
   fall. Nothing else about flight is modelled.
-- Fall and slam damage stay at 1d6 per floor depth and 1d6 per two depths.
+- Chasm falls deal 2d6 per floor depth from floor 4 (1d6 per depth on floors 1-3), capped at 20d6 (owner's decision, 30 November 2026); lava stays at 1d6 per depth and slams at 1d6 per two depths.
 
 ## Helping new players without slowing experienced ones
 

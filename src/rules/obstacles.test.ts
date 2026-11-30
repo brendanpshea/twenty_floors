@@ -105,7 +105,7 @@ describe('pushPreview', () => {
     return pushPreview(combat, 'shove_push', 'f');
   }
   it('describes every outcome', () => {
-    expect(preview(arena({ chasms: [at(5, 4)] }), 7)).toEqual({ hazard: 'fall', damage: '7d6' });
+    expect(preview(arena({ chasms: [at(5, 4)] }), 7)).toEqual({ hazard: 'fall', damage: '14d6' });
     expect(preview(arena({ lava: [at(5, 4)] }), 2)).toEqual({ hazard: 'lava', damage: '2d6' });
     expect(preview(arena({ fire: [at(5, 4)] }), 7)).toEqual({ hazard: 'fire', damage: '4d6' });
     expect(preview(arena({ spikes: [at(5, 4)] }), 1)).toEqual({ hazard: 'spikes', damage: '1d6' });

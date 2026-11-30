@@ -241,7 +241,7 @@ describe('Shove with Multiattack and pushPreview', () => {
     expect(combat.turn.actionUsed).toBe(true);
   });
 
-  it('pushPreview shows the hazard and 1d6 per depth for a push, and nothing without a drop', () => {
+  it('pushPreview shows the hazard and 2d6 per depth (chasm) for a push, and nothing without a drop', () => {
     const net = createOpenRoomNav(16, 9, { chasms: [at(6, 4)], lava: [at(2, 6)] });
     const h = hero(4, 4);
     const f = foe('f', 5, 4);
@@ -250,7 +250,7 @@ describe('Shove with Multiattack and pushPreview', () => {
     const combat = createCombat([h, f, g], net, rng, { depth: 7 });
     combat.begin();
     for (let i = 0; i < 20 && combat.activeId !== 'player'; i++) combat.execute({ type: 'endTurn' });
-    expect(pushPreview(combat, 'shove_push', 'f')).toEqual({ hazard: 'fall', damage: '7d6' });
+    expect(pushPreview(combat, 'shove_push', 'f')).toEqual({ hazard: 'fall', damage: '14d6' });
     expect(pushPreview(combat, 'shove_push', 'g')).toBeNull();
     expect(pushPreview(combat, 'shove_trip', 'f')).toBeNull();
   });

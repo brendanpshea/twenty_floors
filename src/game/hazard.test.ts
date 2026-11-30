@@ -90,7 +90,7 @@ async function shoveUntilHazard(theme: 'depths' | 'foundry', depth: number, mons
 }
 
 describe('forced movement into a drop', () => {
-  it('passes the floor depth to the combat: the push preview rolls one d6 per floor', async () => {
+  it('passes the floor depth to the combat: the push preview rolls one d6 per floor for a chasm up to floor 3', async () => {
     const g = await stage('depths', 3, 1, 50);
     expect(g).not.toBeNull();
     const { h, s, monId } = g as Stage;

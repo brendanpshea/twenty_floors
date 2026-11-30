@@ -32,6 +32,14 @@ export const TERRAIN_TUNING = {
   /** d6 per floor depth for a fall or lava (1 today) and for a slam against fire or spikes (0.5 today: one per two depths). */
   fallDicePerDepth: 1,
   slamDicePerDepth: 0.5,
+  /**
+   * HOUSE RULE (owner's decision, 30 November 2026): a FALL into a chasm is twice as deadly as lava's depth dice, capped at the
+   * SRD's 20d6 maximum fall damage: 2d6 per floor depth, so 20d6 from floor 10 on. Lava keeps `fallDicePerDepth`.
+   */
+  chasmDicePerDepth: 2,
+  chasmDiceMax: 20,
+  /** Floors up to this depth keep 1d6 per depth for a chasm (a level 1-3 hero has too few hit points for double dice). */
+  chasmDoubleFrom: 4,
   /** The target of a shove has disadvantage on its save when an ally of the shover is next to it or it is Prone. */
   shoveHelpAdvantage: false,
   /** The hero's Shove is a bonus action (once per turn) instead of replacing an attack. */
@@ -46,8 +54,12 @@ export const TERRAIN_TUNING = {
   flanking: false,
 };
 
-/** Dice of a fall or lava for a floor depth. */
-export function fallDice(depth: number): number {
+/** Dice of a fall (`kind` 'fall': 2d6 per depth up to 20d6) or of lava (`kind` 'lava', the default: 1d6 per depth) for a floor depth. */
+export function fallDice(depth: number, kind: 'fall' | 'lava' = 'lava'): number {
+  if (kind === 'fall') {
+    const per = depth >= TERRAIN_TUNING.chasmDoubleFrom ? TERRAIN_TUNING.chasmDicePerDepth : TERRAIN_TUNING.fallDicePerDepth;
+    return Math.max(1, Math.min(TERRAIN_TUNING.chasmDiceMax, Math.ceil(depth * per)));
+  }
   return Math.max(1, Math.ceil(depth * TERRAIN_TUNING.fallDicePerDepth));
 }
 
@@ -149,7 +161,7 @@ export function pushValue(plan: PushPlan, depth: number, targetHp: number, allie
   if (plan.hazard) {
     // Experiment variants: a minion is removed outright; a fall that takes the victim's next turn is worth that turn's damage.
     if (TERRAIN_TUNING.minionsDieInFall && extras.minion) return Math.max(targetHp, 10) + KILL;
-    const fall = fallDice(depth) * 3.5 * resist(plan.hazard.kind === 'fall' ? 'bludgeoning' : 'fire');
+    const fall = fallDice(depth, plan.hazard.kind === 'fall' ? 'fall' : 'lava') * 3.5 * resist(plan.hazard.kind === 'fall' ? 'bludgeoning' : 'fire');
     // (A creature the fall cannot hurt is not worth locking in the pit: the fight would never end.)
     const tempo = TERRAIN_TUNING.fallsTakeTurn && fall > 0 ? (extras.turnValue ?? 8) : 0;
     return fall + 3 + tempo + (targetHp <= fall ? KILL : 0);

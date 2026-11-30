@@ -96,7 +96,7 @@ export function pushPreview(combat: CombatApi, actionId: string, targetId: strin
   if (cells === 0 || (t.size === 'huge' && !fx.includes('shove:push'))) return null;
   const plan = planPush(nav, (p) => combat.creatures().some((o) => isAlive(o) && o.id !== t.id && o.pos.x === p.x && o.pos.y === p.y), t.pos, Math.sign(t.pos.x - c.pos.x), Math.sign(t.pos.y - c.pos.y), cells);
   const d = combatDepth(combat);
-  if (plan.hazard) return { hazard: plan.hazard.kind, damage: `${fallDice(d)}d6` };
+  if (plan.hazard) return { hazard: plan.hazard.kind, damage: `${fallDice(d, plan.hazard.kind === 'fall' ? 'fall' : 'lava')}d6` };
   if (plan.obstacle) return { hazard: plan.obstacle.kind, damage: `${slamDice(d)}d6` };
   if (plan.water) return { hazard: 'water', prone: true };
   if (plan.slid) return { hazard: 'ice' };
@@ -2071,7 +2071,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     log(kind === 'fall' ? `${tgt.name} plunges into the chasm!` : `${tgt.name} is thrown into the lava!`);
     const def = MONSTERS.find((m) => m.id === tgt.defId);
     const minion = tgt.faction === 'enemy' && (def?.role === 'minion' || tgt.level < depth / 4);
-    const amount = TERRAIN_TUNING.minionsDieInFall && minion ? tgt.hp + tgt.tempHp + 999 : rollDice(rng, `${fallDice(depth)}d6`).total;
+    const amount = TERRAIN_TUNING.minionsDieInFall && minion ? tgt.hp + tgt.tempHp + 999 : rollDice(rng, `${fallDice(depth, kind === 'fall' ? 'fall' : 'lava')}d6`).total;
     dealDamage(tgt, amount, kind === 'fall' ? 'bludgeoning' : 'fire', source?.id, false);
     if (!isAlive(tgt)) return;
     if (TERRAIN_TUNING.fallsTakeTurn) {
