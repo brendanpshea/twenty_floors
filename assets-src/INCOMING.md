@@ -184,3 +184,16 @@ is static OBJ (no rigs): usable for statues, stand-ins or rigging later.
 | oga_earth-elemental-golem | piacenti | CC-BY 3.0 | earth_elemental_1.1.zip  | NOT pushed (48 MB), fetch from page | https://opengameart.org/content/earth-elemental-golem |
 | oga_antlion-demon | sunburn | CC-BY 3.0 | antlion_demon.7z  | NOT pushed (45 MB), fetch from page | https://opengameart.org/content/antlion-demon |
 | oga_imp | piacenti | CC-BY 3.0 | imp.blend  | NOT pushed (84 MB), fetch from page | https://opengameart.org/content/imp |
+
+## Not yet fetched (retry later)
+
+- Older CC0 Quaternius packs hosted on public Google Drive folders (Drive answered
+  "Quota exceeded" on 30 Nov). Retry with tools/assets/gdrive.mjs <folderId> <outDir>:
+  - Cute Animated Monsters (21: Cyclops, Cthulhu, Yellow Dragon, Demon, Green Demon, Yeti,
+    Skull, Ghost, Bat, Bee, Crab, Mushroom, Tree, Cactus, Alien...): 1zLLO_7ZoWgUsS4uooYnVSErQYRu1VdS0
+  - Animated Monster Pack (4): 102H-oyUM8SGYi1mW0GOgkjEu7xSdaORA
+  - Easy Enemy Pack (5): 1VbJIslXPWK-1KybQN6yezZrfJcw608qe
+  - Ultimate Animated Animals (12): 1uJ3N5HfB7jKTseJUNQr3N4YaN0UuEtHk
+- itch.io browse/search pages sit behind a Cloudflare check; individual creator
+  pages work (tools/assets/itchdl.mjs). Sketchfab needs an account/API token.
+- Big OpenGameArt files listed above as "NOT pushed" (trolls, earth elemental, antlion demon, imp).
