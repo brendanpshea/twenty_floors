@@ -1,4 +1,5 @@
 import { placeHazards } from './hazards';
+import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
 import { GenFail, Grid, K, NEI8, isWalkKind } from './grid';
@@ -82,7 +83,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   layout.decorate(ctx);
   const themed = new Set(props.list);
 
-  const lava = req.theme === 'foundry' || req.theme === 'hell' || req.theme === 'lair';
+  // The lair's chasms are lava only for the red dragon (the other colours' caves have plain pits).
+  const lairColour = req.theme === 'lair' && req.depth >= 20 && LAIR_TUNING.enabled ? lairColourFor(req.seed) : null;
+  const lava = req.theme === 'foundry' || req.theme === 'hell' || (req.theme === 'lair' && (lairColour === null || lairColour === 'red'));
   const plan: FloorPlan = {
     seed: req.seed,
     depth: req.depth,
@@ -90,7 +93,7 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
     width: w,
     height: h,
     chasmHazard: lava ? 'lava' : 'fall',
-    waterHazard: req.theme === 'ice' ? 'ice' : 'water',
+    waterHazard: req.theme === 'ice' || lairColour === 'white' ? 'ice' : 'water',
     kinds: g.kinds,
     elevation: g.elev,
     roomIds: g.room,
@@ -150,6 +153,12 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
     return id >= 0 ? purposeLight(req.theme, plan.rooms[id]?.purpose) : null;
   });
   // The deep floors' hazards (vents, cracked tiles, thin ice): their own rng stream, after everything else is placed.
+  // The final floor: the dragon's colour (from the floor seed) and its stages (src/core/lair.ts). Before the hazards, which follow the colour.
+  if (req.theme === 'lair' && req.depth >= 20 && LAIR_TUNING.enabled) {
+    const boss = rooms.find((r) => r.role === 'boss');
+    const ante = boss ? [...boss.neighbors].sort((a, b) => (rooms[b]?.distanceFromEntrance ?? 0) - (rooms[a]?.distanceFromEntrance ?? 0))[0] : undefined;
+    if (boss && ante !== undefined) plan.lair = { colour: lairColourFor(req.seed), bossRoom: boss.id, antechamber: ante };
+  }
   placeHazards(plan);
   return plan;
 }

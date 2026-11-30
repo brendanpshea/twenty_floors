@@ -211,7 +211,10 @@ function fight(
     return out;
   };
   while (!combat.isOver) {
-    if (combat.round > MAX_ROUNDS || rounds++ > 4000) return finish(false, 'timeout');
+    if (combat.round > MAX_ROUNDS || rounds++ > 4000) {
+      if (DEBUG_EVENTS) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')} (timed out)` } as GameEvent, ...events);
+      return finish(false, 'timeout');
+    }
     events.push(...driver.playTurn(combat, nav));
   }
   if (DEBUG_EVENTS && DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
@@ -236,7 +239,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const cached = floorFor(runSeed, depth, opts.theme);
   const plan = cached.plan;
   // A floor with hazards gets its own nav grid (collapsed tiles and broken ice live there); the hero notices what its passive score reaches.
-  const nav = plan.hazards ? createNavGrid(plan) : cached.nav;
+  const nav = plan.hazards || plan.lair ? createNavGrid(plan) : cached.nav;
   currentNav = nav;
   if (nav.hazards) {
     const dc = noticeDc(depth);

@@ -3,6 +3,7 @@ import { CellKind, MAX_STEP_UP } from '../core/types';
 import { lineOfSight } from './sight';
 import { PROP_OBSTACLE } from './obstacles';
 import { FloorHazards } from '../core/hazards';
+import { LairFx } from '../core/lair';
 
 /** 0 = blocked, 1 = normal, 2 = water. Blocking props make a cell blocked. */
 export function buildCost(plan: FloorPlan): Uint8Array {
@@ -405,10 +406,16 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
       cost[i] = to === 'chasm' ? 0 : to === 'water' ? 2 : (cost0[i] as number);
     },
   };
-  if (plan.hazards && plan.hazards.length > 0) {
-    const hz = new FloorHazards(plan.hazards, w, plan.depth);
+  if ((plan.hazards && plan.hazards.length > 0) || plan.lair) {
+    const hz = new FloorHazards(plan.hazards ?? [], w, plan.depth);
     nav.hazards = hz;
     hz.bind(nav);
+    // The dragon's lair (floor 20): its effects work on the walkable cells of the dragon's room.
+    if (plan.lair) {
+      const cells: GridPos[] = [];
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (plan.roomIds[y * w + x] === plan.lair.bossRoom && plan.kinds[y * w + x] === CellKind.Floor) cells.push({ x, y });
+      hz.lair = new LairFx(plan.lair.colour, cells, w);
+    }
   }
   return nav;
 }

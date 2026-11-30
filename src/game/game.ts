@@ -1,8 +1,10 @@
 import type { KeyLike } from '../input/keymap';
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState, PlayerCharacter, SaveSlot, SaveSlotView, TitleChoice } from '../core/types';
-import { bondHeroLevel, createCharacter, getCompanion, getCreationOptions, migrateEquipment, newCompanionState } from '../rules';
+import type { CompanionState, PlayerCharacter, RunStats, SaveSlot, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
+import { bondHeroLevel, createCharacter, getClass, getCompanion, getCreationOptions, getItem, migrateEquipment, newCompanionState } from '../rules';
+import { getSpecies } from '../rules/species';
+import { lairSpec } from '../core/lair';
 import { defaultCompanionId } from './party';
 import { Prefs } from './prefs';
 import { runBot } from './autoplay';
@@ -19,7 +21,7 @@ import { quickCharacter } from './quickBuild';
 import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
 import { ensureQuality } from './quality';
-import { deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
+import { addVictory, deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 import { deleteResume, loadResume } from './resume';
 import type { FloorSnapshot } from './resume';
 
@@ -56,7 +58,46 @@ function slotSummary(v: SaveSlotView): string {
   return `${v.hero ?? 'Hero'}, level ${v.level ?? 1}, floor ${v.depth ?? 1}`;
 }
 
-export type RunEnd = 'victory' | 'quit';
+export type RunEnd = 'victory' | 'quit' | 'again';
+
+const RARITY_RANK: Record<string, number> = { common: 0, uncommon: 1, rare: 2, veryRare: 3, legendary: 4 };
+const RARITY_LABEL: Record<string, string> = { common: 'common', uncommon: 'uncommon', rare: 'rare', veryRare: 'very rare', legendary: 'legendary' };
+
+/** The best item the hero carries or wears: the rarest, the first found among equals (worn first). */
+export function bestItemOf(pc: PlayerCharacter): { name: string; rarity: string } | undefined {
+  const ids = [...Object.values(pc.equipped), ...pc.inventory.map((s) => s.itemId)].filter((id): id is string => typeof id === 'string');
+  let best: { name: string; rarity: string; rank: number } | undefined;
+  for (const id of ids) {
+    const item = getItem(id);
+    if (!item?.rarity) continue;
+    const rank = RARITY_RANK[item.rarity] ?? 0;
+    if (!best || rank > best.rank) best = { name: item.name, rarity: RARITY_LABEL[item.rarity] ?? item.rarity, rank };
+  }
+  return best ? { name: best.name, rarity: best.rarity } : undefined;
+}
+
+/** The run summary of the victory screen. */
+export function victorySummary(pc: PlayerCharacter, companion: CompanionState | undefined, stats: RunStats, floorsCleared: number, dragonColour: string | undefined, victories: number): VictorySummary {
+  const b = pc.build;
+  const comp = companion ? companion.name ?? getCompanion(companion.id)?.name : undefined;
+  const best = bestItemOf(pc);
+  const out: VictorySummary = {
+    hero: b.name,
+    className: getClass(b.classId)?.name ?? b.classId,
+    speciesName: getSpecies(b.speciesId)?.info.name ?? b.speciesId,
+    level: pc.level,
+    floorsCleared,
+    firstTryFloors: Math.max(0, floorsCleared - new Set(stats.retried.filter((d) => d <= floorsCleared)).size),
+    deaths: stats.deaths,
+    gold: pc.gold,
+    victories,
+  };
+  if (comp) out.companion = comp;
+  if (stats.playMs > 0) out.playMs = stats.playMs;
+  if (best) out.bestItem = best;
+  if (dragonColour) out.dragon = dragonColour;
+  return out;
+}
 
 /**
  * The conductor: title, creation, runs, floors, hub, death and victory. All of
@@ -149,15 +190,20 @@ export class Game {
     }
     // A floor left in the middle (the page was dropped in the background, or reloaded) goes straight back in, past the title.
     let auto = isDevStart(options) ? null : this.resumableSlot();
+    // "Start a new run" on the victory screen: straight into the creation screen of the same (now empty) slot.
+    let again: SaveSlot | null = null;
     while (!this.stopped) {
       this.deps.audio.setAmbience(null);
-      const choice: TitleChoice = auto
+      const choice: TitleChoice = again
+        ? { action: 'new', slot: again }
+        : auto
         ? { action: 'continue', slot: auto }
         : await ui.showTitle({
             slots: describeSlots(storage),
             confirmAction: (c) => this.confirmSlotAction(c),
           });
       auto = null;
+      again = null;
       if (this.stopped) return;
       const slot = choice.slot;
       if (choice.action === 'delete') {
@@ -204,7 +250,8 @@ export class Game {
           help,
         };
       }
-      await this.playRun(run, resume);
+      const end = await this.playRun(run, resume);
+      if (end === 'again') again = slot;
     }
   }
 
@@ -238,6 +285,10 @@ export class Game {
     const { ui, storage, options } = this.deps;
     let run = start;
     let resume = startResume;
+    // What the run counts for its victory screen: falls, floors retried, time on floors.
+    const stats: RunStats = run.stats ? { deaths: run.stats.deaths, retried: [...run.stats.retried], playMs: run.stats.playMs } : { deaths: 0, retried: [], playMs: 0 };
+    const clock = (): number => (this.deps.now ? this.deps.now() : Date.now());
+    run.stats = stats;
     // Saved in the hub (a reload there): back into the hub as it stood, then on to the next floor.
     if (run.hub) {
       resume = null;
@@ -248,6 +299,8 @@ export class Game {
       this.session?.dispose();
       // A snapshot (a reload in the middle of the floor) is used once, by the first floor of the run it was loaded with.
       if (resume) this.attempts = Math.max(this.attempts, resume.attempt - 1);
+      run.stats = stats;
+      const floorStart = clock();
       const session = new FloorSession(this.deps, run, ++this.attempts, resume);
       resume = null;
       this.session = session;
@@ -271,6 +324,8 @@ export class Game {
       }
 
       const outcome = await session.outcome;
+      stats.playMs += Math.max(0, clock() - floorStart);
+      const dragonColour = session.state?.plan.lair?.colour;
       ui.hideHud();
       this.deps.audio.setAmbience(null);
       this.deps.audio.setCombat(false);
@@ -280,6 +335,8 @@ export class Game {
         return 'quit';
       }
       if (outcome.type === 'dead') {
+        stats.deaths += 1;
+        if (!stats.retried.includes(run.depth)) stats.retried.push(run.depth);
         // A dead hero is never resumed: the snapshot goes before the death screen (a reload there starts the floor over, as Retry does).
         deleteResume(storage, run.slot);
         const choice = await ui.showDeath({ depth: run.depth, killedBy: outcome.killedBy });
@@ -293,6 +350,7 @@ export class Game {
         // The rating is the player's, not the floor's: what they learned on the failed try stays.
         const skill = run.puzzleSkill;
         run = runFromSave(save, run.slot);
+        run.stats = stats;
         if (skill) run.puzzleSkill = skill;
         continue;
       }
@@ -300,9 +358,13 @@ export class Game {
       deleteResume(storage, run.slot);
       session.dispose();
       if (run.depth >= lastFloor(options)) {
-        await ui.showVictory({ floorsCleared: run.depth });
+        // The run is over: the slot's tally goes up and its save goes away BEFORE the screen (a reload there lands on the title,
+        // never inside a finished run); a new run starts from a clean slot.
+        const wins = addVictory(storage, run.slot);
         deleteSave(storage, run.slot);
-        return 'victory';
+        const colour = dragonColour ? lairSpec(dragonColour).name : undefined;
+        const choice = await ui.showVictory({ floorsCleared: run.depth, summary: victorySummary(outcome.pc, outcome.companion ?? run.companion, stats, run.depth, colour, wins) });
+        return choice === 'new' ? 'again' : 'victory';
       }
       // The hub, saved as it opens (the floor's rewards are granted there, once) and after each action in it: a reload
       // comes back to this hub, as it stood, and never to the cleared floor.
@@ -313,6 +375,7 @@ export class Game {
         pc: outcome.pc,
         shortRestsLeft: SHORT_RESTS_PER_FLOOR,
         hub: { cleared: run.depth, levelTaken: false },
+        stats,
         ...(run.help ? { help: run.help } : {}),
         ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}),
         ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}),
@@ -371,6 +434,7 @@ export class Game {
     }
     const run: RunState = { slot: next.slot, runSeed: next.runSeed, depth: next.depth, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR };
     if (next.help) run.help = next.help;
+    if (next.stats) run.stats = next.stats;
     if (next.puzzleSkill) run.puzzleSkill = next.puzzleSkill;
     if (next.tomePity) run.tomePity = next.tomePity;
     if (left.companion) run.companion = left.companion;

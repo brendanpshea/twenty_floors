@@ -33,6 +33,49 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## The Dragon's Lair: floor 20 as the real end of stage 1 (30 November 2026)
+
+Design and numbers in `docs/DESIGN.md` ("The Dragon's Lair"). All HOUSE RULES, one table (`LAIR_TUNING`, `src/core/lair.ts`; `enabled:
+false` brings back the old floor 20). What was built:
+
+- **Colour per run**: `lairColourFor(floorSeed)` (red, blue, green, black or white adult), on `plan.lair`, in the floor title and the first
+  log line. The lair theme has five looks (`lookFor`, `src/render/themeLooks.ts`: volcanic, desert ruin, overgrown, swamp, glacier), not
+  five themes. Chasms are lava only for red.
+- **Lair effects** per colour and the common stalactites and tremors, telegraphed a round ahead (`src/rules/combat.ts` `lairRound`, state
+  `LairFx`; renderer: `HazardView.kind = 'mark'`, `lairFx` events in `src/game/playback.ts`). Red reuses the vent hazard (3-5 magma vents),
+  white the thin-ice hazard (8-12 cells) plus freezing fog, blue the collapsing floor as sinking sand (6-9) plus lightning, green poison
+  fog, black acid pools (both lingering zones, the first zone kind in the game). Static hazards are placed only in the dragon's room.
+- **Staged floor** (`src/rules/lairEncounters.ts`): kobold war bands (warband, swarm, blessed, lone elite), the antechamber (mini-boss
+  of CR 9 to 15 plus kobolds), the dragon, one or two young dragons of its colour and its worshippers. Strength floor: lone CR 8+,
+  group members CR 3+ and able to hit the hero; tested over 120 floors. The escort filler rule: from floor 15 extras must be CR 3+
+  (`escortExtraStrongFrom`), so the CR 1/8 kobold warrior and the imp no longer turn up deep (both now in `NEVER_APPEARS`).
+- **House kobolds** (20 variants, `src/data/monsters/lairKobolds.ts`; CR 7, 8, 7 and 10, attack bonuses +14/+15 so they can hit an
+  expected AC 26 hero) and the new `shieldWall` trait (half cover for allies next to a Scalewarden against attackers 2+ cells away).
+  Models: goblin bodies, tint and `headTint` per colour, goggles on the Trapwright; the horn and crest parts are mostly hidden by the
+  goblins' helmets (the goblin rigs have bones `Head`/`Hips` at a scale of 100, so `VisualSpec.parts` are written in hero units times
+  0.0055 and `modelCache` looks the bone up with a capital too). A better look needs real kobold models.
+- **Bosses as elites** (`ENCOUNTER_TUNING.bossElites`, weight 0.6): shield guardian from floor 9, clay golem 13, stone golem and fire giant
+  14, cloud giant 15, vampire 16, iron golem, storm giant, mummy lord and rakshasa 17, in the themes listed there (hell borrows none: floors
+  18 and 19 are already the hardest). Vampire and mummy lord are no longer in `NEVER_APPEARS`; the reachability test also plays real
+  staged lair floors.
+- **Victory**: summary screen (hero, species, class, companion, time, first-try floors, falls, gold, best item, dragon, slot victories),
+  per-slot tally on its own key, save and snapshot deleted before the screen, "Start a new run" into creation, `victory` saves read as no
+  save, `RunStats` ride on the run and the save. Tests: `src/game/victory.test.ts`.
+- Tests: `src/rules/lair.test.ts` (colour roll, stages, strength floor, kobold data, bosses as elites, effect timing per colour).
+  Opt-in harness: `LAIRFIT=1 LAIRFIT_RUNS=n LAIRFIT_SEED0=s LAIRFIT_DEPTH=20|15,16.. FIT_CLASS=fighter|paladin|ranger|wizard_knight npx vitest run
+  src/balance/lairFit.test.ts` (rows to `LAIRFIT_OUT`; `LAIRFIT_BASE=1` switches off bosses as elites and the escort rule for comparisons).
+
+**Difficulty (first-attempt clears, real engine, expert hero plus Blink Dog, kit a; `depthScale[19]` unchanged at 0.69; room budget
+multiplier `LAIR_ENCOUNTERS.budgetFactor` 1, retinue per colour).** Before: about 63 to 76%. After, 60 runs per build from seed 3000
+(240 runs): **45% overall**; shield Fighter 80%, Paladin 22%, Ranger archer 43%, Wizard Knight 33%. By colour (runs): red 58% (52),
+black 50% (60), blue 39% (28), white 38% (60), green 32% (40). Most deaths are in the approach rooms and the antechamber (the war bands and
+the Wyrmcaller's Faerie Fire and breath): about 10% of those who reach the dragon die there, so the dragon is a finish more than a wall. The
+lair effects mostly tax movement: heroes step off marked cells (the expert bot does), so they cost few hit points; the damage comes from
+the brood's breath and the war bands. Next steps: make the dragon room lethal (a bigger retinue costs fight length; legendary pressure),
+and re-measure per colour with more seeds (a few percent differences between colours are noise at 30 to 60 runs).
+
+**Floors 15 to 19 with bosses as elites (16 runs per build and floor, seeds 5000 and 6000, vs the same floors with the rule off):** floors 15 / 16 / 17 / 18 / 19: 68 / 70 / 51 / 65 / 84% with the rule, 63 / 68 / 45 / 64 / 85% without (128 runs each); all five floors 67.5% against 65.2% (+2 points). The first pass let hell borrow too: floor 19 fell from 85% to 65%, so hell borrows none.
+
 ## Floor hazards for floors 10+ (30 November 2026)
 
 First slice of terrain that bites back on the deep floors, all HOUSE RULES and
@@ -1071,13 +1114,13 @@ Fixed without touching `depthScale`, budget rows or bosses:
   escorts (own dice stream, so existing floors are unchanged apart from a fifth of escorts being swapped for a retainer). Crypt: skeleton,
   zombie, cultist, swarm of bats. Depths: stirge, animated flying sword. Sewers: giant frog. Marsh: crocodile, stirge. Fungal: violet fungus.
   Forest: satyr. Hold: scout, bandit, guard, hobgoblin warrior, worg. Foundry: magma mephit, animated flying sword, azer sentinel. Ice: ice mephit,
-  white dragon wyrmling, polar bear, saber-toothed tiger. Hell: cultist, imp, bearded devil. Lair: kobold warrior. Peaks: giant goat, giant
+  white dragon wyrmling, polar bear, saber-toothed tiger. Hell: cultist, imp, bearded devil. Peaks: giant goat, giant
   eagle, harpy, hippogriff, giant vulture.
 - Added a theme: bugbear stalker +hold, swarm of crawling claws +library, vampire spawn +library (as an elite), cloaker +library (elite),
   purple worm +foundry, behir +ruin (elite).
 
-**Still never appear (design decisions, listed in `NEVER_APPEARS` in the test):** vampire (CR 13) and mummy lord (CR 15) are crypt-only and the
-crypt ends at floor 7 (options: a late library or hold boss variant); lich (CR 21); pit fiend (CR 20; hell ends on the balor, CR 19);
+**Still never appear (design decisions, listed in `NEVER_APPEARS` in the test):** (vampire and mummy lord reach the deep ruin floors since the
+bosses-as-elites rule, 30 November); lich (CR 21); pit fiend (CR 20; hell ends on the balor, CR 19);
 ancient white dragon (CR 20; ice ends by floor 18); ancient red dragon (CR 24; the lair boss is the adult red, CR 17). Options: a boss-variant
 table per theme and depth, a hard mode, or a final-floor alternative. None is forced, because each would change a tuned boss floor.
 

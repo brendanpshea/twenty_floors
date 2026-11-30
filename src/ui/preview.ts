@@ -604,7 +604,12 @@ const SCREENS: Record<string, Runner> = {
   },
   victory: () => {
     ui.hideHud();
-    void ui.showVictory({ floorsCleared: 20 }).then(() => say('victory -> continue'));
+    void ui
+      .showVictory({
+        floorsCleared: 20,
+        summary: { hero: 'Aldric', className: 'Fighter', speciesName: 'Human', level: 20, companion: 'Pip the Blink Dog', playMs: 5_040_000, floorsCleared: 20, firstTryFloors: 16, deaths: 5, gold: 18420, bestItem: { name: 'Frostbrand Longsword', rarity: 'very rare' }, dragon: 'Red', victories: 2 },
+      })
+      .then((r) => say(`victory -> ${r}`));
   },
   banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges'),
   loading: () => {

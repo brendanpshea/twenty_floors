@@ -34,6 +34,9 @@ const FIRE = 0xff7a30;
 const BRIMSTONE = 0xffd23a;
 const FROST = 0x9fdcff;
 
+/** The tint of each damage type of the dragon's lair effects. */
+const ELEMENT_TINT: Record<string, number> = { fire: FIRE, cold: FROST, lightning: 0x5f98ff, poison: 0x7ad04a, acid: 0xb4e03a, bludgeoning: 0xb8ac98 };
+
 /** The tint of a vent's breath. */
 function breath(view: HazardView): number {
   return view.element === 'cold' ? FROST : view.label?.startsWith('brimstone') ? BRIMSTONE : FIRE;
@@ -99,6 +102,32 @@ export class HazardMarkers {
         const mat = new MeshBasicMaterial({ color: view.primed ? tint : view.element === 'cold' ? 0xdcefff : 0xb8b0a8, transparent: true, opacity: 0, depthWrite: false });
         const m = add(new SphereGeometry(0.2, 6, 5), mat, 0.1);
         puffs.push({ mesh: m, phase: (i / n + hash2(seed, i, 3) * 0.2) % 1 });
+      }
+    } else if (view.kind === 'mark') {
+      // The dragon's lair (src/core/lair.ts): a strike announced for the next round, or a zone that lingers (fog, an acid pool).
+      const tint = ELEMENT_TINT[view.element ?? 'fire'] ?? FIRE;
+      const zone = view.markKind === 'zone';
+      const base = decal(tint, zone ? (view.primed ? 0.16 : 0.34) : 0.3);
+      add(new PlaneGeometry(CELL * 0.96, CELL * 0.96).rotateX(-Math.PI / 2), base, 0.012);
+      glow.push(base);
+      const edge = decal(tint, 0.85, true);
+      add(new RingGeometry(0.84, 0.98, 4, 1, Math.PI / 4).rotateX(-Math.PI / 2), edge, 0.03);
+      glow.push(edge);
+      if (!zone) {
+        // A strike: a bright core and a cross, so it reads as "this cell, next round".
+        const core = decal(tint, 0.7, true);
+        add(new CircleGeometry(0.3, 14).rotateX(-Math.PI / 2), core, 0.035);
+        glow.push(core);
+      } else if (!view.primed) {
+        // A zone that is hurting now: rolling puffs of fog or the bubbles of the pool.
+        const acid = view.element === 'acid';
+        for (let i = 0; i < 4; i++) {
+          const mat = new MeshBasicMaterial({ color: tint, transparent: true, opacity: 0, depthWrite: false });
+          const m = add(new SphereGeometry(acid ? 0.14 : 0.32, 7, 5), mat, 0.1);
+          m.position.x = (hash2(seed, i, 41) - 0.5) * 1.1;
+          m.position.z = (hash2(seed, i, 42) - 0.5) * 1.1;
+          puffs.push({ mesh: m, phase: (i / 4 + hash2(seed, i, 43) * 0.2) % 1 });
+        }
       }
     } else if (view.kind === 'crack') {
       if (view.gone) {
@@ -173,7 +202,7 @@ export class HazardMarkers {
   }
 
   /** One-shot effects; resolves when the main beat lands (the effect keeps playing after that). */
-  effect(kind: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: 'fire' | 'cold' } = {}, groundAt: (x: number, y: number) => number = () => 0): Promise<void> {
+  effect(kind: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: string } = {}, groundAt: (x: number, y: number) => number = () => 0): Promise<void> {
     const first = cells[0];
     if (!first) return Promise.resolve();
     // An eruption covers a zone: its centre is the middle of the list; the other effects are on one cell.
@@ -208,7 +237,7 @@ export class HazardMarkers {
     let dur = 1;
     let beat = 0.3;
     if (kind === 'ventErupt') {
-      const tint = opts.element === 'cold' ? FROST : FIRE;
+      const tint = ELEMENT_TINT[opts.element ?? 'fire'] ?? FIRE;
       const flash = mat(tint, 0.8, true);
       mesh(new PlaneGeometry(CELL * 3 - 0.1, CELL * 3 - 0.1).rotateX(-Math.PI / 2), flash).position.y = 0.02;
       const col = mat(tint, 0.9, true);

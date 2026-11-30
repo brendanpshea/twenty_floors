@@ -52,6 +52,7 @@ import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
+import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -597,6 +598,107 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
   }
 
+  // ------------------------------------------------------------------ the dragon's lair (src/core/lair.ts, floor 20)
+
+  const lair = hz?.lair;
+
+  /** Everything standing on these cells makes a save against `dice` of `type` (the lair's strikes and zones): half on a save. */
+  function lairHit(cells: GridPos[], ability: 'dex' | 'con', dc: number, dice: string, type: DamageType, origin: GridPos, label: string, counter: 'strikeHits' | 'zoneHits'): void {
+    if (!lair) return;
+    const hit = all.filter((o) => isAlive(o) && cells.some((p) => sameCell(p, o.pos)));
+    if (hit.length === 0) return;
+    const amount = rollDice(rng, dice).total;
+    for (const t of hit) {
+      if (!isAlive(t)) continue;
+      const saved = rollSave(t, ability, dc, undefined, { origin });
+      const dmg = trapIO.areaDamage ? trapIO.areaDamage(t, amount, saved, true) : saved ? Math.floor(amount / 2) : amount;
+      lair.stats[counter] += 1;
+      log(`${t.name} is caught by the ${label}.`);
+      if (dmg > 0 || !saved) dealDamage(t, dmg, type, undefined, false);
+    }
+  }
+
+  /** The start of a round in the dragon's room: what was announced lands, zones hurt, a tremor shakes, and the next round's marks are drawn. */
+  function lairRound(): void {
+    if (!lair || !LAIR_TUNING.enabled) return;
+    if (round <= 1) lair.reset();
+    const heroes = all.filter((o) => isAlive(o) && isFriendlySide(o) && lair.inLair(o.pos));
+    if (heroes.length === 0 || round < 1) {
+      if (lair.marks.length > 0 || lair.tremorDue > 0) {
+        lair.reset();
+        emit({ type: 'lairFx', fx: 'clear' });
+      }
+      return;
+    }
+    // 1. What was announced lands.
+    for (const m of lair.dueStrikes(round)) {
+      const sp = m.spec as StrikeSpec;
+      lair.stats.strikes += 1;
+      emit({ type: 'lairFx', fx: 'strike', cells: m.cells.map((p) => ({ x: p.x, y: p.y })), element: m.element });
+      lairHit(m.cells, 'dex', sp.dc, sp.dice, m.element, m.cells[Math.floor(m.cells.length / 2)] as GridPos, sp.label, 'strikeHits');
+    }
+    for (const m of lair.hurtingZones(round)) {
+      const sp = m.spec as ZoneSpec;
+      lairHit(m.cells, sp.ability, sp.dc, sp.dice, m.element, m.cells[0] as GridPos, sp.label, 'zoneHits');
+    }
+    if (lair.tremorDue === round) {
+      lair.tremorDue = 0;
+      lair.stats.tremors += 1;
+      emit({ type: 'lairFx', fx: 'tremor' });
+      log('The lair shakes!');
+      for (const o of all) {
+        if (!isAlive(o) || airborne(o) || !lair.inLair(o.pos) || hasCondition(o, 'prone')) continue;
+        if (rollSave(o, 'dex', LAIR_TUNING.tremor.dc)) continue;
+        lair.stats.tremorFalls += 1;
+        o.conditions.push(makeCondition('prone', null));
+        emit({ type: 'conditionAdded', creatureId: o.id, condition: 'prone' });
+      }
+    }
+    lair.expire(round);
+    if (!all.some((o) => isAlive(o) && isFriendlySide(o)) || !all.some((o) => isAlive(o) && !isFriendlySide(o))) return;
+    // 2. The next round's marks.
+    const live = all.filter((o) => isAlive(o) && isFriendlySide(o) && lair.inLair(o.pos));
+    if (round >= LAIR_TUNING.firstRound && live.length > 0) {
+      const taken: GridPos[] = [];
+      const strikes: StrikeSpec[] = [];
+      const colourStrike = lair.spec.strike;
+      for (let i = 0; i < LAIR_TUNING.stalactite.count; i++) strikes.push(LAIR_TUNING.stalactite);
+      if (colourStrike) for (let i = 0; i < colourStrike.count; i++) strikes.push(colourStrike);
+      const aim = (): GridPos | null => {
+        const anchor = (rng.pick(live) as Creature).pos;
+        return rng.chance(LAIR_TUNING.aimChance) ? { x: anchor.x, y: anchor.y } : lair.centreNear(anchor, LAIR_TUNING.scatter, rng, taken);
+      };
+      for (const sp of strikes) {
+        const centre = aim();
+        if (!centre) continue;
+        taken.push(centre);
+        lair.add('strike', lair.area(centre, sp.radius, (p) => nav.isWalkable(p)), sp.element, round + 1, round + 1, sp);
+      }
+      const zs = lair.spec.zone;
+      if (zs && round % zs.every === 0 && lair.activeZones().length < zs.maxActive) {
+        for (let i = 0; i < zs.count; i++) {
+          const centre = aim();
+          if (!centre) continue;
+          taken.push(centre);
+          lair.add('zone', lair.area(centre, zs.radius, (p) => nav.isWalkable(p)), zs.element, round + 1, round + zs.lasts, zs);
+        }
+      }
+      if (lair.tremorDue === 0 && round >= LAIR_TUNING.tremor.fromRound && rng.chance(LAIR_TUNING.tremor.chance)) {
+        lair.tremorDue = round + 1;
+        emit({ type: 'lairFx', fx: 'tremor', primed: true });
+        log('The ground trembles: brace yourself!');
+      }
+      if (lair.marks.some((m) => m.kind === 'strike' && m.due === round + 1)) log('Marked cells are about to be struck!');
+    }
+    emit({
+      type: 'lairFx',
+      fx: 'show',
+      marks: lair.marks.flatMap((m) =>
+        m.cells.map((cell) => ({ cell: { x: cell.x, y: cell.y }, kind: m.kind, element: m.element, primed: m.kind === 'strike' || m.due > round, label: m.spec.label })),
+      ),
+    });
+  }
+
   /** The start of a round: vents due to erupt now do, then the vents that erupt at the start of the next round glow. */
   function hazardRound(): void {
     if (!hz) return;
@@ -604,6 +706,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     hz.round = round;
     for (const v of hz.erupting(round)) eruptVent(v);
     if (hz.vents().length > 0) emit({ type: 'hazardFx', fx: 'ventPrime', ids: hz.primed().map((v) => v.id) });
+    lairRound();
   }
 
   /** A cracked tile gives way: it is a chasm from now on, and whoever stands on it falls (the chasm's 2d6 per depth, up to 20d6). */
@@ -664,6 +767,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (fr === 'crack' && (SIZE_RANK[c.size] ?? 2) >= 3) return true;
       }
     }
+    const lt = hz.lair?.threatAt(p, round);
+    if (lt !== undefined && !c.immunities.includes(lt)) return true;
     const th = hz.threatAt(p);
     return th !== undefined && !c.immunities.includes(th.element === 'cold' ? 'cold' : 'fire');
   }
@@ -845,7 +950,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // SRD cover: +2 (half) or +5 (three-quarters) to the target's AC against ranged and reach attacks; another creature
     // standing between the two gives half cover. Adjacent targets have none.
     // Oathbow: the sworn enemy gets no benefit from half or three-quarters cover against the bow.
-    const cover = t.kind === 'creature' && !deadeye && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
+    let cover = t.kind === 'creature' && !deadeye && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
+    // HOUSE RULE (Kobold Scalewarden, Shield Wall): a creature next to a living ally with the trait has half cover against an attacker farther than one cell away.
+    if (t.kind === 'creature' && !deadeye && cover < TERRAIN_TUNING.coverHalf && chebyshev(att.pos, tgt.pos) > 1 && all.some((o) => o !== tgt && isAlive(o) && o.traits.includes('shieldWall') && !areHostile(o, tgt) && chebyshev(o.pos, tgt.pos) <= 1)) cover = TERRAIN_TUNING.coverHalf;
     return { bonus, mode: mergeMode(adv, dis), critMin, cover };
   }
 
@@ -3287,6 +3394,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           emit({ type: 'death', creatureId: c.id });
         }
       }
+    }
+    if (lair && (lair.marks.length > 0 || lair.tremorDue > 0)) {
+      lair.reset();
+      emit({ type: 'lairFx', fx: 'clear' });
     }
     emit({ type: 'combatEnd', winner });
     return true;

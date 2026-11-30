@@ -10,6 +10,7 @@
  */
 
 import type { FloorHazards, PlacedHazard } from './hazards';
+import type { LairInfo } from './lair';
 
 // ---------------------------------------------------------------------------
 // Grid and world
@@ -154,6 +155,11 @@ export interface FloorPlan {
    * collapse and thin ice. Absent on floors that have none (floors 1-9, themes without them, or the switch off).
    */
   hazards?: PlacedHazard[];
+  /**
+   * The final floor (floor 20, theme lair): the dragon's colour and the stages (src/core/lair.ts). Set by the generator; absent on every
+   * other floor.
+   */
+  lair?: LairInfo;
 }
 
 /**
@@ -568,7 +574,9 @@ export type TraitId =
   | 'aggressive'
   | 'spiderClimb'
   | 'amorphous'
-  | 'keenSenses';
+  | 'keenSenses'
+  /** HOUSE RULE (Kobold Scalewarden): allies next to this creature have half cover against attacks from farther than an adjacent cell. */
+  | 'shieldWall';
 
 /** A creature in play: the player, an ally or a monster. Plain JSON-serializable data. */
 export interface Creature {
@@ -1255,6 +1263,8 @@ export interface SaveSlotView {
   companion?: string;
   /** ISO time of the last save (older saves have none). */
   savedAt?: string;
+  /** Runs of this slot that ended in victory (kept when the hero is deleted or a new run starts). */
+  victories?: number;
 }
 
 /** What the player picked on the title. */
@@ -1267,6 +1277,37 @@ export interface TitleChoice {
 export interface HubSave {
   cleared: number;
   levelTaken: boolean;
+}
+
+/** What a run keeps count of for its victory screen. */
+export interface RunStats {
+  /** Times the hero fell (every retry). */
+  deaths: number;
+  /** Floors the hero died on at least once (so cleared on a later try, not the first). */
+  retried: number[];
+  /** Milliseconds spent on floors (the hub is not timed). */
+  playMs: number;
+}
+
+/** The run summary on the victory screen. */
+export interface VictorySummary {
+  hero: string;
+  className: string;
+  speciesName: string;
+  level: number;
+  companion?: string;
+  /** Total time on floors, in milliseconds (absent when not tracked). */
+  playMs?: number;
+  floorsCleared: number;
+  /** Floors cleared on the first try. */
+  firstTryFloors: number;
+  deaths: number;
+  gold: number;
+  bestItem?: { name: string; rarity: string };
+  /** The dragon that fell: "Red". */
+  dragon?: string;
+  /** Victories of this slot, this one included. */
+  victories: number;
 }
 
 export interface SaveGame {
@@ -1287,6 +1328,8 @@ export interface SaveGame {
   puzzleSkill?: PlayerSkill;
   /** Boss chests opened since the last stat tome dropped (the pity counter; absent: 0). */
   tomePity?: number;
+  /** The run so far, for the victory summary (absent in older saves: counted from here). */
+  stats?: RunStats;
   /**
    * Saved in the hub between floors: `depth` is then the NEXT floor, `character` and `companion` are the hub's (cleared-floor
    * rewards already granted, purchases and gear changes made). Continue reopens the hub from here; nothing is granted again.
@@ -1477,6 +1520,12 @@ export type GameEvent =
    */
   | { type: 'hazardFx'; fx: 'ventPrime' | 'ventErupt' | 'collapse' | 'iceBreak'; ids: string[]; at?: GridPos; cells?: GridPos[]; creatureId?: string }
   /** A trap went off under a creature (see src/rules/traps.ts). `cells` are the cells its effect covered; `spent` when it will not go off again. */
+  /**
+   * The dragon's lair at work (src/core/lair.ts, floor 20). 'show': the marks now on the floor (replaces what was shown): strikes
+   * announced for the next round and lingering zones (`primed` while they only warn). 'strike': these cells were hit now (effect, then
+   * the saves and damage follow as ordinary events). 'tremor': the lair shakes; `primed` announces it for the next round. 'clear': nothing left.
+   */
+  | { type: 'lairFx'; fx: 'show' | 'strike' | 'tremor' | 'clear'; marks?: LairMarkView[]; cells?: GridPos[]; element?: DamageType; primed?: boolean }
   | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
@@ -1707,14 +1756,26 @@ export type QualityLevel = 'low' | 'medium' | 'high';
 /** The 3D view. Implemented in src/render. Knows nothing about rules. */
 /** How a floor hazard is drawn (see Renderer3D.setHazard). */
 export interface HazardView {
-  kind: 'vent' | 'crack' | 'thinIce';
-  /** Vents: what it breathes, and whether it glows (it erupts at the start of the next round). */
-  element?: 'fire' | 'cold';
+  kind: 'vent' | 'crack' | 'thinIce' | 'mark';
+  /** Vents: what it breathes, and whether it glows (it erupts at the start of the next round). Marks: the damage type of the effect (tints it). */
+  element?: 'fire' | 'cold' | DamageType;
+  /** Marks: a strike (telegraphed hit) or a lingering zone. */
+  markKind?: 'strike' | 'zone';
   primed?: boolean;
   /** A collapsed tile (a dark pit) or broken ice (open water). */
   gone?: boolean;
   /** The hazard's name ("steam vent", "brimstone vent"), which tints the breath. */
   label?: string;
+}
+
+/** A mark of the dragon's lair as the renderer shows it. */
+export interface LairMarkView {
+  cell: GridPos;
+  kind: 'strike' | 'zone';
+  element: DamageType;
+  /** Only warning (a strike due next round, a zone that starts hurting next round). */
+  primed: boolean;
+  label: string;
 }
 
 /** How a trap is drawn: its kind and damage type pick the shape and tint; `sprung` shows it after it went off. */
@@ -1802,7 +1863,7 @@ export interface Renderer3D {
   /** Take a hazard marker away. */
   removeHazard?(id: string): void;
   /** One-shot hazard effects: a vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
-  hazardEffect?(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts?: { element?: 'fire' | 'cold' }): Promise<void>;
+  hazardEffect?(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts?: { element?: string }): Promise<void>;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -2234,7 +2295,8 @@ export interface GameUi {
   /** Show the hub; `onIntent` is called for each action and returns the updated model. Resolves on 'descend'. */
   showHub(model: HubModel, onIntent: (intent: HubIntent) => HubModel): Promise<void>;
   showDeath(info: { depth: number; killedBy: string }): Promise<'retry' | 'quit'>;
-  showVictory(info: { floorsCleared: number }): Promise<void>;
+  /** The victory screen: the dragon falls, the hoard, the run summary. 'new': start a new run in the slot; 'title': back to the title. */
+  showVictory(info: { floorsCleared: number; summary?: VictorySummary }): Promise<'new' | 'title'>;
   /** Brief centered banner, e.g. "Floor 2: The Forgotten Crypt" or "Combat!". */
   banner(text: string, subtext?: string): void;
   /** Full-screen loading veil with a message; call with null to hide. */

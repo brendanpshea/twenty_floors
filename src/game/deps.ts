@@ -1,7 +1,7 @@
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { QualityController } from './quality';
 import type { GameAudio } from '../audio';
-import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, HubSave, PlayerCharacter, QualityLevel, Renderer3D, ThemeId } from '../core/types';
+import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, HubSave, PlayerCharacter, QualityLevel, RunStats, Renderer3D, ThemeId } from '../core/types';
 
 /** The slice of localStorage the game uses. */
 export interface StorageLike {
@@ -91,6 +91,8 @@ export interface RunState {
   puzzleSkill?: PlayerSkill;
   /** Boss chests opened since the last stat tome dropped: the pity counter of the run (absent: 0). It moves when a floor is cleared. */
   tomePity?: number;
+  /** What the run keeps count of for its victory screen (deaths, floors retried, time). */
+  stats?: RunStats;
   /** In the hub after clearing floor `hub.cleared` (`depth` is the next floor): Continue reopens the hub. */
   hub?: HubSave;
 }
@@ -109,6 +111,10 @@ export function slotKey(slot: SaveSlot): string {
 /** The mid-floor snapshot of a slot (src/game/resume.ts): where a reload picks the floor up again. */
 export function resumeKey(slot: SaveSlot): string {
   return `twenty-floors.resume.${slot}`;
+}
+/** How many runs of a slot ended in victory: kept apart from the save, which a finished run deletes. */
+export function victoriesKey(slot: SaveSlot): string {
+  return `twenty-floors.victories.${slot}`;
 }
 export const QUALITY_KEY = 'twenty-floors.quality';
 export const SHORT_RESTS_PER_FLOOR = SHORT_RESTS_PER_LONG_REST;

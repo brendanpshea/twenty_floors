@@ -23,7 +23,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
-import type { SaveSlotView, TitleChoice } from '../../core/types';
+import type { SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -162,6 +162,8 @@ export interface FakeUiScript {
   /** Per showCreation call: 'back' leaves to the title. Default: build the hero. */
   creation?: ('back' | 'ok')[];
   death?: ('retry' | 'quit')[];
+  /** Per showVictory call: 'new' starts a new run in the slot. Default: back to the title. */
+  victory?: ('new' | 'title')[];
   /** Called for every hub model; return the intents to send, in order. */
   hub?: (model: HubModel) => HubIntent[];
   menu?: MenuResult[];
@@ -245,8 +247,12 @@ export class FakeUi implements GameUi {
     this.deaths.push(info);
     return this.script.death?.shift() ?? 'quit';
   }
-  async showVictory(): Promise<void> {
+  /** What the victory screen was shown (the run summary included). */
+  victoryInfos: { floorsCleared: number; summary?: VictorySummary }[] = [];
+  async showVictory(info: { floorsCleared: number; summary?: VictorySummary }): Promise<'new' | 'title'> {
     this.victories++;
+    this.victoryInfos.push(info);
+    return this.script.victory?.shift() ?? 'title';
   }
   banner(text: string): void {
     this.banners.push(text);

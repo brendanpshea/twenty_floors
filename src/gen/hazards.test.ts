@@ -17,7 +17,9 @@ describe('which floors get hazards', () => {
     expect(hazardsFor(9, 'foundry')).toBeNull();
     expect(hazardsFor(12, 'warrens')).toBeNull();
     expect(hazardsFor(12, 'foundry')).not.toBeNull();
-    for (const plan of [...floors('foundry', 9), ...floors('ruin', 8), ...floors('ice', 4), ...floors('warrens', 12), ...floors('lair', 20), ...floors('library', 11)]) expect(plan.hazards).toBeUndefined();
+    for (const plan of [...floors('foundry', 9), ...floors('ruin', 8), ...floors('ice', 4), ...floors('warrens', 12), ...floors('library', 11)]) expect(plan.hazards).toBeUndefined();
+    // The lair has no table entry of its own: its hazards follow the dragon's colour (src/core/lair.ts; src/rules/lair.test.ts), and a lair floor above floor 20 has none.
+    for (const plan of floors('lair', 5)) expect(plan.hazards).toBeUndefined();
     HAZARD_TUNING.enabled = false;
     for (const plan of floors('foundry', 12)) expect(plan.hazards).toBeUndefined();
   });

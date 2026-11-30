@@ -1,5 +1,5 @@
 import type { SfxId } from '../audio';
-import type { DamageType, EffectElement, GameEvent, GridPos, VisualEffect } from '../core/types';
+import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
 import { CellKind } from '../core/types';
 import { isSpellAction } from '../rules';
 import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
@@ -204,6 +204,9 @@ export class Playback {
         case 'hazardFx':
           this.hazardState(e);
           syncHazards(this.ctx);
+          break;
+        case 'lairFx':
+          if (e.fx === 'show' || e.fx === 'clear') this.showLair(e.fx === 'show' ? e.marks ?? [] : []);
           break;
         case 'trap': {
           const trap = state.traps.find((t) => t.id === e.trapId);
@@ -463,6 +466,44 @@ export class Playback {
     }
   }
 
+  /** The marks of the dragon's lair now on the floor (strikes announced, zones): each one is a hazard marker of its own. */
+  private lairShown: string[] = [];
+
+  private showLair(marks: readonly LairMarkView[]): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    for (const id of this.lairShown) r.removeHazard?.(id);
+    this.lairShown = [];
+    for (const m of marks) {
+      if (!isSeen(state, m.cell)) continue;
+      const id = `lair_${m.kind}_${m.cell.x}_${m.cell.y}`;
+      r.setHazard?.(id, m.cell, { kind: 'mark', markKind: m.kind, element: m.element, primed: m.primed, label: m.label });
+      this.lairShown.push(id);
+    }
+  }
+
+  /** The lair's effects: marks shown, a strike landing (the picture first, then the saves and damage), a tremor. */
+  private async lairFx(e: Extract<GameEvent, { type: 'lairFx' }>): Promise<void> {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    if (e.fx === 'show' || e.fx === 'clear') {
+      this.showLair(e.fx === 'show' ? e.marks ?? [] : []);
+      return;
+    }
+    if (e.fx === 'tremor') {
+      r.floatText(state.player.pos, e.primed ? 'The ground trembles…' : 'Tremor!', e.primed ? 'info' : 'damage');
+      if (!e.primed) deps.audio.play('thunderHit');
+      return;
+    }
+    const cells = e.cells ?? [];
+    const first = cells[0];
+    if (!first || !cells.some((p) => isSeen(state, p)) || typeof r.hazardEffect !== 'function') return;
+    deps.audio.play(e.element === 'lightning' ? 'thunderHit' : e.element === 'cold' ? 'coldHit' : e.element === 'acid' || e.element === 'poison' ? 'coldHit' : 'fireHit');
+    const mid = cells[Math.floor(cells.length / 2)] ?? first;
+    r.floatText(mid, e.element === 'bludgeoning' ? 'Rockfall!' : e.element === 'lightning' ? 'Lightning!' : 'Strike!', 'damage');
+    await this.ctx.guard(r.hazardEffect(cells.length === 1 ? 'collapse' : 'ventErupt', cells, e.element ? { element: e.element } : {}), 900);
+  }
+
   private ventElement(id: string | undefined): 'fire' | 'cold' | undefined {
     const h = id ? this.ctx.state.nav.hazards?.list.find((x) => x.id === id) : undefined;
     return h?.element;
@@ -642,6 +683,9 @@ export class Playback {
         break;
       case 'hazardFx':
         await this.hazardFx(e);
+        break;
+      case 'lairFx':
+        await this.lairFx(e);
         break;
       case 'trap': {
         // A trap went off: its marker shows it sprung, and the hit is felt.

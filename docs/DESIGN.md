@@ -314,6 +314,59 @@ only once noticed (and seen through the fog); a tile that shudders and drops, th
 a dark ragged pit; ice shards and a splash, then open water. A snapshot stores
 what was noticed and what is gone (`FloorBase.hazards`).
 
+### The Dragon's Lair (floor 20, HOUSE RULES)
+
+Floor 20 is the real end of stage 1: a harder, varied, colour-matched lair. One table (`LAIR_TUNING` in
+`src/core/lair.ts`; `enabled: false` restores the old floor 20) holds the colours, the effects and their numbers.
+
+- **The colour.** `lairColourFor(floorSeed)` rolls one of the five chromatic adults (red, blue, green, black, white), so a run always
+  meets the same dragon. It is on the plan (`plan.lair = { colour, bossRoom, antechamber }`, set in `finalize()` before the hazards) and
+  names the floor ("The Blue Dragon's Lair", the banner, the title line and the first log line). Looks are variants of the one lair
+  theme (`lookFor` in `src/render/themeLooks.ts`): red volcanic with lava chasms, blue sandy desert ruin, green overgrown, black
+  swamp, white glacier (ice water). The chasms are lava only for red; white has an ice-sheet water hazard.
+- **Stages.** Approach rooms (kobold war bands, caster screens and swarms, now and then a lone elite), the antechamber (the boss room's
+  neighbour on the main path: a colour-matched mini-boss and its kobolds), then the dragon's room: the adult, one or two young dragons of
+  its colour (no fleeing, no flying: none of them flies in our data) and its worshippers (a Wyrmcaller and Dragonblessed Kobolds, by colour).
+  Mini-bosses (CR 9 to 15): red efreeti or fire giant; blue djinni or storm giant; green treant or guardian naga; black aboleth or behir;
+  white remorhaz or ice devil. Built by `src/rules/lairEncounters.ts` (own dice, same seed, same floor).
+- **Strength floor of floor 20.** A lone creature is CR 8 or more; a member of a group CR 3 or more and able to hit the hero (the swarm
+  rule's hit chance, Pack Tactics counted, or a save-based breath or spell). Kobolds never come alone: only in rooms of four or more with
+  a Wyrmcaller. The boss-room escort filler is also gone from floor 15 on (`escortExtraStrongFrom`: extras must be CR 3+), so the CR 1/8
+  kobold warrior no longer follows a deep boss.
+- **Lair effects**, every round of a fight in the dragon's room (only while a hero-side creature stands in it; round 1 is quiet; reset
+  per fight; the fight engine's own dice, so a replayed fight is the same fight). Telegraphed: a strike or zone is MARKED in round r and
+  lands (or starts hurting) at the start of round r + 1. Marks are drawn on the floor (`HazardView.kind = 'mark'`, `lairFx` events) and the
+  AIs and the bot never end a move on a marked cell (`unsafeToEnd`). Each is a Dexterity or Constitution save, half damage on a success.
+
+  | Colour | Static (placed in the dragon's room) | Dynamic per round |
+  |---|---|---|
+  | all | | falling stalactites: 4 marked cells, one cell each, 6d10 bludgeoning, Dex DC 20; a tremor now and then (22% a round from round 3, announced a round ahead): Dex DC 20 or Prone, everyone who is not flying |
+  | red | magma vents (3-5, fire; the vent hazard) | |
+  | blue | sinking sand (6-9; the collapsing-floor hazard: a Large creature, a shove or thunder drops it) | lightning: 3 marked 3x3 areas, 8d10 lightning, Dex DC 20 |
+  | green | | poison fog: 2 clouds (3x3) every 2nd round, lasts 3 rounds, 6d8 poison at the start of each round inside, Con DC 20 |
+  | black | | acid pools: 2 pools (3x3) every 2nd round, last 4 rounds, 6d8 acid, Dex DC 20 |
+  | white | thin ice (8-12 cells in 2-3 patches; the thin-ice hazard) | freezing fog: 2 clouds every 2nd round, lasts 3 rounds, 6d8 cold, Con DC 20 |
+
+  A mark lands on a hero-side creature's own cell with 70% (else within 2 cells of it), so standing still is punished and dodging costs
+  movement or an action. Creatures immune to the element (the dragon to its own colour) take nothing.
+- **House kobolds** (`src/data/monsters/lairKobolds.ts`, original names and stats, scaled to a level 20 hero, in the five colours; the
+  colour sets the element of their magic and their tint): Kobold Scalewarden (CR 7, shield, Pack Tactics and the Shield Wall trait: allies
+  next to it have half cover against attackers more than one cell away), Kobold Wyrmcaller (CR 8, controller: Faerie Fire, Bless on its
+  allies, two wyrmfire bolts, a small colour breath), Kobold Trapwright (CR 7, acid, fire and sticky tar pots) and the Dragonblessed Kobold
+  (CR 10 elite, claw, claw and bite plus the colour breath). Models are the goblin bodies tinted in the colour with horns and goggles
+  kit-bashed on (`VisualSpec.parts`); no new assets.
+- **Bosses as elites** (`ENCOUNTER_TUNING.bossElites`, all floors): a boss-role monster may stand in an ordinary room as an elite on
+  floors from its listed depth in the listed themes (its own or a theme that borrows it), never as that floor's own boss, drawn like any
+  elite within the floor's budget and cast window and at weight 0.6. Shield guardian from floor 9, clay golem 13, stone golem and fire
+  giant 14, cloud giant 15, vampire 16, iron golem, storm giant, mummy lord and rakshasa 17; the lair borrows golems, fire and storm
+  giants and the mummy lord for its lone elites.
+- **Victory.** Clearing floor 20 ends the run: the slot's tally (`twenty-floors.victories.<slot>`, apart from the save) goes up and the
+  save and the floor snapshot are deleted BEFORE the screen, so a reload there lands on the title and a finished run can never be
+  resumed (a save marked `victory: true` is read as no save). The screen shows the dragon that fell, the hoard and the run summary (hero,
+  species and class, companion, time on floors, floors cleared on the first try, falls, gold, best item, dragon, victories of the slot);
+  "Start a new run" goes straight to the creation screen of the same slot. The counters (`RunStats`: falls, floors retried, time) ride on
+  the run and the save.
+
 ## Saves
 
 Three slots, each two localStorage keys:
@@ -325,6 +378,12 @@ Three slots, each two localStorage keys:
 - `twenty-floors.resume.<n>`: the mid-floor snapshot (`src/game/resume.ts`,
   its own version, 1). Android drops a backgrounded tab and reloads it on
   return, so without it a minimised game restarted its floor.
+
+A third key, `twenty-floors.victories.<n>`, holds the slot's tally of won runs
+and outlives the save: a won run deletes its save and snapshot first (a
+reload on the victory screen lands on the title; a save marked `victory: true`
+is read as no save), then shows the summary. The run's counters (`stats`:
+falls, floors retried, time on floors) are saved with the run for that summary.
 
 The snapshot does not store the floor: the plan, monsters and traps are
 generated again from `(runSeed, depth, attempt)` and checked against a hash
