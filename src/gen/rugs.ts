@@ -8,8 +8,8 @@ import { NEI4 } from './grid';
  * Floor rugs: where they go. Runs last in finalize() (after the dressing, the landmark and the hazards are known), so
  * it can never move anything, and it only reads the plan.
  *
- *  - Boss hall (always, when one fits): a runner from a door of the hall straight toward the boss area when the hall has a
- *    straight flat stretch of 4 to 6 cells from a door (and the theme has a runner); otherwise the theme's big rug in the middle.
+ *  - Boss hall (always, when one fits): the theme's big rug in the middle (owner's choice, 30 November 2026: most halls have a
+ *    dais, so a runner from the door only ever had about 3 flat cells). RUG_TUNING.bossRunners brings the runner back.
  *  - The landmark (usually): a rug centred on it, when the cells round it are free.
  *  - Ordinary rooms (some): a rug by the room's purpose and theme, near the middle, never in a wet, broken or overgrown room.
  *
@@ -221,7 +221,7 @@ export function placeRugs(plan: FloorPlan, rng: Rng): PlacedRug[] {
     const defs = rugsFor(theme, 'boss');
     let spot: Spot | null = null;
     let def: RugDef | null = null;
-    for (const d of defs.filter(isRunner)) {
+    for (const d of RUG_TUNING.bossRunners ? defs.filter(isRunner) : []) {
       spot = bossRunner(c, hall, d, boss);
       if (spot) {
         def = d;

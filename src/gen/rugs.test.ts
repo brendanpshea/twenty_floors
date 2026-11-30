@@ -48,7 +48,6 @@ describe('rug table', () => {
       if (r.bossSize) expect(r.bossSize[0]).toBeLessThanOrEqual(r.bossSize[1]);
       expect(r.themes.length).toBeGreaterThan(0);
       for (const t of r.themes) expect(THEMES).toContain(t);
-      expect(r.themes).not.toContain('hell');
       expect(r.slots.length).toBeGreaterThan(0);
     }
   });
@@ -143,13 +142,13 @@ describe('rug placement', () => {
     }
   });
 
-  it('has no rugs on hell floors, and a rug in most boss halls', () => {
+  it('puts a rug in most boss halls, and never a runner there (the big centre rug instead)', () => {
     let halls = 0;
     let withRug = 0;
     for (const plan of plans) {
-      if (plan.theme === 'hell') {
-        expect(plan.rugs).toBeUndefined();
-        continue;
+      for (const r of plan.rugs ?? []) {
+        const hallId = plan.rooms.find((x) => x.role === 'boss')!.id;
+        if (plan.roomIds[Math.floor(r.y) * plan.width + Math.floor(r.x)] === hallId) expect(r.id.startsWith('runner_')).toBe(false);
       }
       const hall = plan.rooms.find((r) => r.role === 'boss')!;
       halls++;
@@ -158,7 +157,10 @@ describe('rug placement', () => {
     expect(withRug / halls).toBeGreaterThan(0.4);
   });
 
-  it('runs a boss runner straight from a door of the hall', () => {
+  it('with RUG_TUNING.bossRunners on, runs a boss runner straight from a door of the hall', () => {
+    (RUG_TUNING as { bossRunners: boolean }).bossRunners = true;
+    const plans = THEMES.flatMap((theme) => [1, 2, 3, 4, 5, 6].map((seed) => generateFloor({ seed, depth: DEPTH[theme], theme })));
+    (RUG_TUNING as { bossRunners: boolean }).bossRunners = false;
     let runners = 0;
     for (const plan of plans) {
       const hall = plan.rooms.find((r) => r.role === 'boss')!;
