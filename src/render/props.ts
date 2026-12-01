@@ -13,6 +13,7 @@ import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './cryst
 import { COMMON_PROPS } from './propsCommon';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { THEME_BUILDERS } from './propsTheme';
+import { bookMeshes, bookTris, hasBooks } from './propsTheme/bookshelfBooks';
 import { hoardAvgTris, hoardGroups } from './propsTheme/hoard';
 import { CELL, hash2, propScatter } from './util';
 
@@ -1216,13 +1217,14 @@ export const PROP_TRI_CAP: Partial<Record<QualityLevel, number>> = { low: 60000,
  * types are left out (in this order, a deterministic share of each type) until it fits. Blocking props, lights, hazards,
  * chests, rest sites and landmarks are never dropped.
  */
-export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'rug', 'candelabra', 'lectern', 'desk'];
+export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'bookshelf_books', 'rug', 'candelabra', 'lectern', 'desk'];
 
 const geoTris = (g: BufferGeometry | null | undefined): number => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
 
-function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) => ReturnType<Builder>, look: ThemeLook, quality: QualityLevel, cap: number, plan: FloorPlan): void {
+function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) => ReturnType<Builder>, look: ThemeLook, quality: QualityLevel, cap: number, plan: FloorPlan): boolean {
   const per = new Map<string, number>();
   let total = 0;
+  let bookTotal = 0;
   for (const [type, list] of byType) {
     if (type === 'gold_pile' && quality !== 'low') {
       const hc = hoardAvgTris(plan, list, quality);
@@ -1245,14 +1247,26 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
       c /= common.variants;
     } else if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
     else {
-      for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0) + geoTris(built.accent ?? null);
-      c /= variants.length;
+      let bk = 0;
+      for (const v of variants) {
+        c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0) + geoTris(built.accent ?? null);
+        bk += bookTris(look.id, v.node, quality);
+      }
+      c = (c + bk) / variants.length;
+      bookTotal += (bk / variants.length) * list.length;
     }
     per.set(type, c);
     total += c * list.length;
   }
+  let booksDropped = false;
   for (const type of PROP_DROP_ORDER) {
-    if (total <= cap) return;
+    if (total <= cap) return booksDropped;
+    if (type === 'bookshelf_books') {
+      // the shelves stay; their generated books go first when the floor is still over the cap (propsTheme/bookshelfBooks.ts)
+      booksDropped = bookTotal > 0;
+      total -= bookTotal;
+      continue;
+    }
     const list = byType.get(type);
     if (!list) continue;
     const c = per.get(type)!;
@@ -1267,6 +1281,7 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
     if (kept.length) byType.set(type, kept);
     else byType.delete(type);
   }
+  return booksDropped;
 }
 
 const _o = new Object3D();
@@ -1299,8 +1314,9 @@ export function buildProps(
     return b;
   };
   const cap = PROP_TRI_CAP[quality];
+  let noBooks = false;
   if (cap) {
-    capProps(byType, builtOf, look, quality, cap, plan);
+    noBooks = capProps(byType, builtOf, look, quality, cap, plan);
     for (const [t, b] of builtCache) if (!byType.has(t)) (b.lit?.dispose(), b.glow?.dispose());
   }
 
@@ -1462,6 +1478,13 @@ export function buildProps(
       m.receiveShadow = m === lit || m === accent;
       parent.add(m);
       meshes.push(m);
+    }
+    if (lit && isModel && type === 'bookshelf' && !noBooks && hasBooks(grp.label.slice(type.length + 1))) {
+      // generated books in the bookcase openings (propsTheme/bookshelfBooks.ts), instanced with the shelf's own matrices
+      for (const bm of bookMeshes(lit, grp.label.slice(type.length + 1), items, look.id, quality, litMat)) {
+        parent.add(bm);
+        meshes.push(bm);
+      }
     }
     }
   }

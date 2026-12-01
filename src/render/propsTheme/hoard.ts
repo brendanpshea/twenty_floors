@@ -235,10 +235,15 @@ const cache = new Map<string, HoardGeo>();
 
 /** The geometry of one hoard variant, cached and shared (callers that hand it to a disposing owner must clone it). Fine detail at `high`. */
 export function hoardGeometry(tier: HoardTier, colour: string | undefined, variant: number, quality: QualityLevel): HoardGeo {
-  const fine = quality === 'high';
-  const key = `${tier}/${colour ?? 'red'}/${variant}/${fine ? 'h' : 'm'}`;
+  const key = `${tier}/${colour ?? 'red'}/${variant}/${quality === 'high' ? 'h' : 'm'}`;
   let out = cache.get(key);
-  if (out) return out;
+  if (!out) cache.set(key, (out = buildHoard(tier, colour, variant, quality)));
+  return out;
+}
+
+/** One hoard variant, uncached. */
+export function buildHoard(tier: HoardTier, colour: string | undefined, variant: number, quality: QualityLevel): HoardGeo {
+  const fine = quality === 'high';
   const sp = SPEC[tier];
   const pal = palOf(colour);
   const seed = 1000 + tier * 97 + variant * 13 + ((colour ?? 'red').charCodeAt(0) | 0) * 7;
@@ -322,9 +327,7 @@ export function hoardGeometry(tier: HoardTier, colour: string | undefined, varia
     }
     glow = gs.geo();
   }
-  out = { lit, glow };
-  cache.set(key, out);
-  return out;
+  return { lit, glow };
 }
 
 export const hoardTris = (g: HoardGeo): number => (g.lit.getAttribute('position').count + (g.glow?.getAttribute('position').count ?? 0)) / 3;
