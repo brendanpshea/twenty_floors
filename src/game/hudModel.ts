@@ -292,6 +292,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             id,
             name: c.name,
             faction: c.faction,
+            ...(c.faction === 'enemy' ? { defId: c.defId } : {}),
             hpFraction: c.maxHp > 0 ? Math.max(0, Math.min(1, shownHp(c) / c.maxHp)) : 0,
             active: id === activeId && !dead,
             dead,
@@ -458,6 +459,10 @@ export function buildHudModel(inp: HudInputs): HudModel {
     const wornCollar = target.id === 'companion' && state.companion?.state.collar ? getItem(state.companion.state.collar) : undefined;
     if (wornCollar) t.description = `${t.description ? `${t.description} ` : ''}Wears ${wornCollar.name}.`;
     const enemy = target.faction === 'enemy';
+    if (enemy) {
+      t.defId = target.defId;
+      t.instanceId = target.id;
+    }
     if (inCombat && combat && enemy) {
       // Cover against the hero from where the hero stands, and how the monster fights.
       const cv = coverFor(state.nav, combat.creatures(), player.pos, target.pos, [player.id, target.id]);

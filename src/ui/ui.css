@@ -754,3 +754,46 @@
   -webkit-mask: var(--tf-mask) center / cover no-repeat;
   mask: var(--tf-mask) center / cover no-repeat;
 }
+
+/* ---------- Woodcut monster portraits (src/ui/monsterPortraits.ts): square prints cut from a depth-band atlas ---------- */
+.tf-mport {
+  --mp: 56px;
+  display: block;
+  flex: none;
+  box-sizing: border-box;
+  width: var(--mp);
+  height: var(--mp);
+  border-radius: 4px;
+  /* The neutral dark square shows until the atlas has decoded; the frame is a shadow so it never moves the cell. */
+  background-color: #1b1815;
+  background-repeat: no-repeat;
+  box-shadow:
+    0 0 0 1px #0a0807,
+    inset 0 0 0 1px rgba(255, 240, 210, 0.1);
+  overflow: hidden;
+}
+.tf-mport[hidden] {
+  display: none;
+}
+.tf-mport--tile {
+  --mp: 28px;
+  border-radius: 3px;
+}
+@media (min-width: 821px) {
+  .tf-mport--target {
+    --mp: 76px;
+  }
+}
+:root.tf-matlas-0 .tf-mport[data-matlas='0'] {
+  background-image: var(--tf-matlas-0);
+}
+:root.tf-matlas-1 .tf-mport[data-matlas='1'] {
+  background-image: var(--tf-matlas-1);
+}
+:root.tf-matlas-2 .tf-mport[data-matlas='2'] {
+  background-image: var(--tf-matlas-2);
+}
+:root[class*='tf-matlas-'] .tf-mport {
+  background-size: calc(var(--mp) * var(--mcols)) calc(var(--mp) * var(--mrows));
+  background-position: calc(var(--mp) * var(--mcx) * -1) calc(var(--mp) * var(--mcy) * -1);
+}

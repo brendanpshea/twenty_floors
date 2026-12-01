@@ -301,6 +301,24 @@ const SCREENS: Record<string, Runner> = {
     hud.canLongRest = true;
     pushHud();
   },
+  // Combat with a chosen enemy targeted and in the strip: ?screen=hud-monster&m=bandit&name=Bandit&id=m_3_1&depth=5
+  'hud-monster': () => {
+    hud = combatHud();
+    const defId = params.get('m') ?? 'goblin_warrior';
+    const name = params.get('name') ?? 'Goblin';
+    const id = params.get('id') ?? 'm_1_0';
+    hud.floor = { ...hud.floor, depth: Number(params.get('depth') ?? 2) };
+    if (hud.combat) {
+      hud.combat.initiative = [
+        { id: 'player', name: 'Grukk', faction: 'player', hpFraction: 0.7, active: true, dead: false },
+        { id, name, faction: 'enemy', hpFraction: 0.6, active: false, dead: false, defId },
+        { id: 'm_1_1', name, faction: 'enemy', hpFraction: 1, active: false, dead: false, defId },
+        { id: 'm_1_2', name: 'Dragon', faction: 'enemy', hpFraction: 1, active: false, dead: false, defId: 'young_red_dragon' },
+      ];
+    }
+    hud.target = { name, hp: 11, maxHp: 18, ac: 14, conditions: [], description: 'A mocked enemy.', defId, instanceId: id };
+    pushHud();
+  },
   'hud-companion': () => {
     hud = withCompanion(exploreHud(), params.get('c') ?? 'sphinx_of_wonder');
     pushHud();
