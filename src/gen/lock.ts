@@ -55,7 +55,7 @@ export function lockCandidates(plan: FloorPlan): Candidate[] {
     const inside = new Set(cells);
     const seals = (gate: number[]): boolean => {
       if (gate.length === 0 || gate.length > LOCK_RULE.maxGate) return false;
-      const cost = buildCost(plan);
+      const cost = free.slice();
       for (const i of gate) cost[i] = 0;
       const sealed = floodReach(plan, plan.entrance, cost);
       if (cells.some((i) => sealed[i] === 1 && !gate.includes(i))) return false;
