@@ -15,6 +15,8 @@ import {
   recallBetweenFights,
   topUpParty,
   chestLoot,
+  CACHE_RULE,
+  cacheFind,
   companionLevel,
   companionLongRest,
   companionMaxHp,
@@ -505,7 +507,8 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     }
     if (!walkTo(room.center, room.role)) return finishWith(result, cur, startPotions, potionsFound, party);
     if (room.role === 'treasure') {
-      const loot = chestLoot(depth, rng);
+      const cacheOpts = (plan.caches?.length ?? 0) > 0 ? { cacheShare: CACHE_RULE.goldShare, ...(treasureIndex === 0 ? { noConsumable: true } : {}) } : {};
+      const loot = chestLoot(depth, rng, cacheOpts);
       const arrow = arrowFor(arrowDrop, treasureIndex++);
       if (arrow) {
         const have = cur.inventory.find((x) => x.itemId === arrow.itemId);
@@ -514,6 +517,20 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       result.chestGold += loot.gold;
       cur = { ...cur, gold: cur.gold + loot.gold };
       for (const stack of loot.items) {
+        for (let k = 0; k < stack.quantity; k++) cur = addPotion(cur);
+        potionsFound += stack.quantity;
+      }
+    }
+  }
+  // The floor's searchable caches and two fallen foes, searched (what an autoplayed or careful hero does): the gold and potion the chests gave up.
+  const nCaches = plan.caches?.length ?? 0;
+  if (nCaches > 0) {
+    const finds = [...Array.from({ length: nCaches }, () => ({ kind: 'cache' as const })), ...Array.from({ length: 2 }, () => ({ kind: 'body' as const }))];
+    for (const f of finds) {
+      const find = cacheFind(depth, rng.fork('cachefind'), { kind: f.kind, caches: nCaches });
+      result.chestGold += find.gold;
+      cur = { ...cur, gold: cur.gold + find.gold };
+      for (const stack of find.items) {
         for (let k = 0; k < stack.quantity; k++) cur = addPotion(cur);
         potionsFound += stack.quantity;
       }

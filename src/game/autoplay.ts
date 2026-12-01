@@ -4,6 +4,7 @@ import { cellDistance } from './fog';
 import type { FloorSession } from './floorSession';
 import { longRestGain, outOfCombatSpells, prepId, shortRestGain, smartPrep, syncFromCreature } from '../rules';
 import { blockedAt, isSeen, livingMonsters, samePos } from './floorState';
+import { searchable } from './search';
 
 export type BotResult = 'finished' | 'stuck' | 'cap';
 
@@ -90,6 +91,15 @@ export async function runBot(
     if (chest) {
       await session.explore.approachChest(chest.id);
       if (!chest.opened && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(chest.id);
+      continue;
+    }
+    // Noticed caches and bodies (a spotted trap on one is left alone).
+    const cache = state.caches
+      .filter((c) => searchable(c) && !ignoredChests.has(c.id) && !(c.trap && !c.trap.spent && c.trap.spotted))
+      .sort((a, b) => cellDistance(before, a.pos) - cellDistance(before, b.pos))[0];
+    if (cache) {
+      await session.explore.approachCache(cache.id);
+      if (!cache.searched && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(cache.id);
       continue;
     }
     const rooms = new Map<number, GridPos>();

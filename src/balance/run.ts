@@ -28,6 +28,7 @@ import {
   attuneItem,
   canAttune,
   chestLoot,
+  CACHE_RULE,
   neededTomeAbility,
   readTome,
   tomeAbilityOf,
@@ -80,7 +81,7 @@ export function scheduleGear(pc: PlayerCharacter, smith = fitSmith()): PlayerCha
  */
 export function openBossChest(pc: PlayerCharacter, depth: number, runSeed: number, pity: number): { pc: PlayerCharacter; pity: number; tome?: string } {
   if (depth < TOME_RULE.minDepth) return { pc, pity };
-  const loot = chestLoot(depth, new Rng(hashSeed(runSeed, `bosschest:${depth}`)), { boss: true, tome: { pity, ability: neededTomeAbility(pc) } });
+  const loot = chestLoot(depth, new Rng(hashSeed(runSeed, `bosschest:${depth}`)), { boss: true, cacheShare: CACHE_RULE.goldShare, tome: { pity, ability: neededTomeAbility(pc) } });
   const book = loot.items.find((i) => tomeAbilityOf(i.itemId));
   if (!book) return { pc, pity: pity + 1 };
   return { pc: readTome({ ...pc, inventory: [...pc.inventory, { itemId: book.itemId, quantity: 1 }] }, book.itemId).pc, pity: 0, tome: book.itemId };
