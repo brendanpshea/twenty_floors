@@ -2,6 +2,7 @@ import { placeHazards } from './hazards';
 import { placeRugs } from './rugs';
 import { placeHangings } from './hangings';
 import { placeDecals } from './decals';
+import { composePlan } from './compose';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
@@ -170,6 +171,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   if (rugs.length) plan.rugs = rugs;
   // Floor decals (the old flat scorch and slime props become decals here; stains may lie over rugs).
   placeDecals(plan, rng.fork('decals'));
+  if (plan.decals && plan.decals.length === 0) delete plan.decals;
+  // Room composition: clutter budget, one story per room, clusters instead of stragglers (src/gen/compose.ts).
+  composePlan(plan, rng.fork('compose'));
   if (plan.decals && plan.decals.length === 0) delete plan.decals;
   // Wall hangings (after everything else, own rng stream; they read the props and move nothing).
   const hangings = placeHangings(plan, rng.fork('hangings'));
