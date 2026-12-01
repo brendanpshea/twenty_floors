@@ -197,3 +197,7 @@ is static OBJ (no rigs): usable for statues, stand-ins or rigging later.
 - itch.io browse/search pages sit behind a Cloudflare check; individual creator
   pages work (tools/assets/itchdl.mjs). Sketchfab needs an account/API token.
 - Big OpenGameArt files listed above as "NOT pushed" (trolls, earth elemental, antlion demon, imp).
+
+## Sound effects (1 Dec 2026)
+
+Curated SFX candidates with sources, licences and a suggested SfxId mapping: `assets-src/sfx/SFX_INCOMING.md` (about 21 MB, CC0 and CC-BY only).
