@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BARKS, BARK_KINDS, DEFAULT_POOLS, TEACH_ORDER, type BarkKind, type BarkLine } from '../data/companionBarks';
+import { BARKS, BARK_KINDS, SPECIES_BARKS, poolFor, DEFAULT_POOLS, TEACH_ORDER, type BarkKind, type BarkLine } from '../data/companionBarks';
 import { COMPANIONS } from '../data/companions';
 import { BARK_RULES, newBarkMemory, tryBark, type BarkMemory, type BarkRequest } from './barks';
 
 const sphinx = { id: 'sphinx_of_wonder', voice: 'speech' as const };
-const KINDS = Object.keys(BARK_KINDS) as BarkKind[];
+/** Kinds every companion has a plain pool for (the species remark has its own table). */
+const KINDS = (Object.keys(BARK_KINDS) as BarkKind[]).filter((k) => k !== 'meetSpecies');
 
 function req(over: Partial<BarkRequest> & { mem: BarkMemory }): BarkRequest {
   return { kind: 'spotTrap', companion: sphinx, mode: 'on', now: 100_000, inCombat: false, taught: [], roll: 0, ...over };
@@ -19,6 +20,17 @@ describe('bark data', () => {
       for (const k of KINDS) expect(BARKS[c.id]?.[k]?.length, `${c.id} ${k}`).toBeGreaterThan(0);
     }
     for (const v of ['speech', 'beast'] as const) for (const k of KINDS) expect(DEFAULT_POOLS[v][k]?.length, `${v} ${k}`).toBeGreaterThan(0);
+  });
+
+  it('species remarks: every companion has 1-2 short lines for each fur-folk species', () => {
+    for (const c of COMPANIONS) {
+      for (const sp of ['hopling', 'whiskerfolk']) {
+        const pool = SPECIES_BARKS[c.id]?.[sp] ?? [];
+        expect(pool.length, `${c.id} ${sp}`).toBeGreaterThanOrEqual(1);
+        for (const l of pool) expect(l.length, l).toBeLessThanOrEqual(28);
+      }
+    }
+    expect(poolFor('sphinx_of_wonder', 'speech', 'meetSpecies', 'human')).toEqual([]);
   });
 
   it('bubble lines are 1 to 6 words', () => {
