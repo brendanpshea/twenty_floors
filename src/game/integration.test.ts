@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GridPos, HelpMode, HudModel, SaveGame } from '../core/types';
-import { CACHE_RULE, chestLoot, getItem, previewRest } from '../rules';
+import { CACHE_RULE, VAULT_RULE, chestLoot, getItem, previewRest } from '../rules';
 import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
@@ -442,8 +442,8 @@ describe('the boss chest', () => {
     s.state.player.pos = neighbour(s, chest.pos, 1);
     h.renderer.placeEntity('player', s.state.player.pos);
     const goldBefore = s.state.pc.gold;
-    const ordinary = s.state.chests.filter((c) => !c.boss).length;
-    const expected = chestLoot(8, s.state.floorRng.fork(`chest:${chest.id}`), { chestsOnFloor: Math.max(1, ordinary), boss: true, ...((s.state.plan.caches?.length ?? 0) > 0 ? { cacheShare: CACHE_RULE.goldShare } : {}) });
+    const ordinary = s.state.chests.filter((c) => !c.boss && !c.vault).length;
+    const expected = chestLoot(8, s.state.floorRng.fork(`chest:${chest.id}`), { chestsOnFloor: Math.max(1, ordinary), boss: true, ...(((s.state.plan.caches?.length ?? 0) > 0 || s.state.plan.lock) ? { cacheShare: ((s.state.plan.caches?.length ?? 0) > 0 ? CACHE_RULE.goldShare : 0) + (s.state.plan.lock ? VAULT_RULE.goldShare : 0) } : {}) });
     await s.explore.openChest(chest.id);
     expect(chest.opened).toBe(true);
     // Exactly the rules' boss chest for a floor with this many ordinary chests.
