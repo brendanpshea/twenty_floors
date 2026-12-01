@@ -2753,3 +2753,6 @@
   height: auto !important;
   aspect-ratio: 1;
 }
+.tf-faces-panel {
+  grid-column: 1 / -1;
+}

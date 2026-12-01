@@ -25,7 +25,7 @@ import {
 } from './dom';
 import { faceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
 import { createIcon } from './icons';
-import { heroFaces, largePortraitEl, loadAtlas, portraitEl } from './portraits';
+import { heroFaces, largePortraitEl, loadAtlas, portraitEl, speciesSample } from './portraits';
 import type { Tooltip } from './tooltip';
 
 const STEP_LABELS = ['Class', 'Style', 'Species', 'Background', 'Name'] as const;
@@ -68,6 +68,8 @@ interface CardSpec {
   chips?: string[];
   /** Small status tag in the card header. */
   badge?: string;
+  /** A portrait id for the header, in place of the initial. */
+  portrait?: string;
   /** One-line feat summary shown under the title. */
   feat?: string;
   /** Compact card for long option lists: description clamps to two lines (full text in the tooltip). */
@@ -408,7 +410,12 @@ export function buildCreation(
     b.setAttribute('aria-checked', String(spec.selected));
     b.dataset['key'] = spec.key;
     const head = h('div', 'tf-card-head');
-    head.append(h('span', 'tf-card-glyph', spec.title.charAt(0).toUpperCase()), h('span', 'tf-card-title', spec.title));
+    const glyph = h('span', 'tf-card-glyph', spec.portrait ? undefined : spec.title.charAt(0).toUpperCase());
+    if (spec.portrait) {
+      glyph.classList.add('has-face');
+      glyph.append(portraitEl(spec.portrait, 40, { round: true }));
+    }
+    head.append(glyph, h('span', 'tf-card-title', spec.title));
     const tick = h('span', 'tf-card-tick');
     tick.append(createIcon('check'));
     head.append(tick);
@@ -503,10 +510,11 @@ export function buildCreation(
   // Step bodies
   // ---------------------------------------------------------------------
   function stepSpecies(): HTMLElement[] {
-    const cards = options.species.map((s) =>
+    const cards: HTMLElement[] = options.species.map((s) =>
       card({
         key: `species-${s.id}`,
         title: s.name,
+        portrait: speciesSample(s.id),
         description: s.description,
         bullets: s.traitSummaries,
         selected: s.id === speciesId,
@@ -516,15 +524,17 @@ export function buildCreation(
         },
       }),
     );
+    // The faces sit right under the chosen species, so they are in view without scrolling past the other cards.
+    const at = options.species.findIndex((x) => x.id === speciesId);
+    if (at >= 0) cards.splice(at + 1, 0, facePanel());
     const out = [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
-    if (speciesId) out.push(facePanel());
     for (const slot of species()?.choices ?? []) out.push(speciesChoicePanel(slot));
     return out;
   }
 
   /** The faces of the chosen species as a row of small portraits (one atlas image serves them all), the first preselected. */
   function facePanel(): HTMLElement {
-    const panel = h('section', 'tf-panel');
+    const panel = h('section', 'tf-panel tf-faces-panel');
     panel.append(h('h3', 'tf-panel-title', 'Face'));
     const row = h('div', 'tf-faces');
     row.setAttribute('role', 'radiogroup');

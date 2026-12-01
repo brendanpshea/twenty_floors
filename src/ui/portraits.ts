@@ -83,7 +83,9 @@ export function companionPortraitBase(companionId: string): string | null {
 }
 
 function baseUrl(): string {
-  return (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
+  // Absolute: a url() inside a CSS variable would otherwise resolve against the stylesheet's folder, not the page.
+  return typeof document === 'undefined' ? base : new URL(base, document.baseURI).href;
 }
 
 export function largeUrl(id: string): string {
