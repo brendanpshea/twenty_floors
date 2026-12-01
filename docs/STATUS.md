@@ -35,6 +35,16 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## Searchable caches and bodies (1 December 2026)
+
+HOUSE RULE (the SRD has Search and Investigation but no stashes). Rules in `src/rules/search.ts` (`CACHE_RULE`), placement `src/gen/caches.ts` (stored on `FloorPlan.caches`, own rng stream, so same seed = same caches), play `src/game/search.ts`, glint `src/render/searchMarks.ts`.
+- 3 to 5 props per floor (crate, barrel, sack, trunk, desk, bookshelf, coffin, sarcophagus, weapon rack, bones, bedroll, pot, ingots...) hold something. Never the entrance room, stairs, rest sites or a spawn cell; a free cell must be beside it. Floors short of props relax spacing.
+- Hide DC 10 + floor/3 (a quarter are obvious, DC 8). Noticed from 6 cells in sight when the hero's or the companion's passive Perception (or Investigation, the trap rule) reaches it. Bodies (the boss/elites and at most two foes per fight that carry gear, three a floor) are always noticed.
+- Search: out of combat, next to it (F, or tap the glint). Investigation vs the DC: success = gold and a consumable, failure = gold only; then empty. Loot pop-up source 'found'. Saved in the resume snapshot (`FloorBase.caches`, `bodies`).
+- Trapped: 1 in 5 from floor 3 (poisoned darts, falling net, collapsing roof). Detected (trap detection rule): "Disarm" or "Leave". Undetected: it springs, then the search goes on.
+- Treasure pace: caches and bodies are paid out of the floor, 25% of the floor's chest gold (taken from every chest, boss included) and one consumable (the floor's first ordinary chest holds none). Test: `src/game/search.test.ts` "treasure pace" (within about 7% of the old per-floor gold). The balance harness (`src/balance/floor.ts`) searches every cache and two bodies. A cache can later hold a `holds: 'key'` (field reserved on `CachePlacement`).
+- Autoplay searches noticed caches that are not trapped-and-detected. Monsters ignore caches.
+
 ## The Dragon's Lair: floor 20 as the real end of stage 1 (30 November 2026)
 
 Design and numbers in `docs/DESIGN.md` ("The Dragon's Lair"). All HOUSE RULES, one table (`LAIR_TUNING`, `src/core/lair.ts`; `enabled:
