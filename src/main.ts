@@ -113,6 +113,9 @@ function start(): void {
   quality.attach(renderer);
   const ui = createUi(root);
   const audio = createAudio({ storage, tier: () => quality.level });
+  audio.onNowPlaying((t, toast) => {
+    if (t && toast) ui.nowPlaying?.(t);
+  });
   const unlock = (): void => audio.unlock();
   window.addEventListener('pointerdown', unlock);
   window.addEventListener('keydown', unlock);

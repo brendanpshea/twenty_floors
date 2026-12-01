@@ -165,6 +165,8 @@ fluid('choir', 'choir_aahs-mp3', 48, 84, 4, 22050, 2.4, 40, { loop: { a: 0.8, x:
 // ---- MIDI: every .mid in the source folder, plus the finished hand-built pieces listed in BUILT.
 // assets-src/music/midi_built also holds PARTIAL transcriptions (see its MIDI_BUILT.md): only the ids named here ship.
 const BUILT = ['satie_gnossienne_1', 'satie_gnossienne_2', 'satie_gnossienne_3', 'grieg_elegie_op47_no7', 'bach_goldberg_aria', 'mussorgsky_pictures_gnomus', 'mussorgsky_pictures_bydlo', 'mussorgsky_pictures_baba_yaga', 'chopin_prelude_op28_no2', 'chopin_prelude_op28_no22'];
+// The wider pool (tools/audio/prep-pool.mjs writes these straight into public/assets/music/midi): keep them in the manifest.
+const POOL = ['mussorgsky_old_castle', 'grieg_ase_death', 'grieg_troll_march', 'debussy_snow_dancing', 'chopin_sonata35_finale', 'beethoven_tempest_1', 'brahms_op118_no3', 'schubert_marche_militaire_1', 'liszt_consolation_3', 'debussy_clair_de_lune', 'debussy_arabesque_1', 'schubert_impromptu_d899_3'];
 fs.mkdirSync(path.join(OUT, 'midi'), { recursive: true });
 const midiDir = path.join(SRC, 'midi');
 const builtDir = path.join(SRC, 'midi_built');
@@ -177,6 +179,11 @@ for (const src of midiSources) {
   if (!/\.mid$/i.test(f)) continue;
   fs.copyFileSync(src, path.join(OUT, 'midi', f));
   manifest.midi.push({ id: f.replace(/\.mid$/i, ''), file: `midi/${f}`, bytes: fs.statSync(src).size });
+}
+
+for (const id of POOL) {
+  const f = path.join(OUT, 'midi', `${id}.mid`);
+  if (fs.existsSync(f) && !manifest.midi.some((m) => m.id === id)) manifest.midi.push({ id, file: `midi/${id}.mid`, bytes: fs.statSync(f).size });
 }
 
 // ---- Defeat sting: the opening of Chopin's Funeral March (Op. 35, III), bars 1-2 of our own transcription (the file is

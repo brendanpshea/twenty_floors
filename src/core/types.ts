@@ -2424,6 +2424,8 @@ export interface GameUi {
   banner(text: string, subtext?: string): void;
   /** A small pop-up of what was just picked up (gold and items). */
   loot(event: LootEvent): void;
+  /** A small, quiet "now playing" note when a piece of music starts. Dropped while a dialog or screen is open. */
+  nowPlaying?(info: { title: string; composer: string }): void;
   /** Full-screen loading veil with a message; call with null to hide. */
   setLoading(message: string | null): void;
   /**

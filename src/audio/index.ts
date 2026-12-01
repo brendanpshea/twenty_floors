@@ -13,7 +13,7 @@ import {
   type KeyValueStorage,
 } from './helpers';
 import type { MusicEngine } from './music/engine';
-import { MusicController, type MusicPanelApi } from './music/controller';
+import { MusicController, type MusicPanelApi, type TrackInfo } from './music/controller';
 import type { Moment } from './music/director';
 import { RECIPES } from './recipes';
 import { buildGraph, createNoiseBuffer, type Graph } from './synth';
@@ -37,6 +37,8 @@ export interface GameAudio {
   setMoment(moment: Moment): void;
   /** The music settings panel's data and callbacks; null before the first user gesture or when audio is unavailable. */
   musicPanel(): MusicPanelApi | null;
+  /** A new piece started (title, composer). `toast` is false during fights or with track names off. Returns an unsubscribe. */
+  onNowPlaying(fn: (t: TrackInfo | null, toast: boolean) => void): () => void;
   setMuted(muted: boolean): void;
   isMuted(): boolean;
   /** 0..1 master volume. */
@@ -72,6 +74,7 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
   let noise: AudioBuffer | null = null;
   let ambience: Ambience | null = null;
   let music: MusicController | null = null;
+  const trackFns = new Set<(t: TrackInfo | null, toast: boolean) => void>();
   let wantTheme: ThemeId | null = null;
   let wantMoment: Moment = 'explore';
   let combat = false;
@@ -133,6 +136,9 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
           const { MusicEngine: Engine } = await import('./music/engine');
           const e: MusicEngine = new Engine({ ctx: c, out: g.music, tier, baseUrl: base, volume, pianoSet });
           return e;
+        },
+        onTrack: (t, toast) => {
+          for (const f of trackFns) f(t, toast);
         },
         ambienceDuck: (on) => {
           try {
@@ -226,6 +232,10 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
     },
 
     musicPanel: () => music?.panel() ?? null,
+    onNowPlaying: (fn) => {
+      trackFns.add(fn);
+      return () => void trackFns.delete(fn);
+    },
 
     setMuted(m) {
       muted = !!m;

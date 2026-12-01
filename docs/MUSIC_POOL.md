@@ -1,8 +1,7 @@
-# Music pool: first batch (audition only)
+# Music pool: first batch (shipped)
 
 Twelve candidate piano pieces prepared by `node tools/audio/prep-pool.mjs` from `assets-src/music/midi_ready` (raw, git-ignored).
-Output: `public/assets/music/midi/pool/<id>.mid` plus `public/assets/music/pool.json`. They are NOT in `PIECES`/`ASSIGNMENT` and
-nothing in the game loads them. Audition: `npm run dev`, open `/dev/music-preview.html`, section "Pool (preview)".
+Output: `public/assets/music/midi/<id>.mid` plus `public/assets/music/pool.json`. They are now in `PIECES`/`ASSIGNMENT` (owner approved all twelve); `pool.json` remains the preview list. Audition: `npm run dev`, open `/dev/music-preview.html`, section "Pool (preview)".
 
 Common cleanup: only piano notes kept (no percussion or other programs were present), folded to two tracks the sampler expects
 (ch0 "Right hand", ch1 "Left hand", program 0), duplicate same-pitch/same-onset notes merged, overlapping same-pitch retriggers clipped,

@@ -35,8 +35,17 @@ export interface ControllerDeps {
   /** Called with true while music plays so the ambience can sit lower. */
   ambienceDuck?: (on: boolean) => void;
   sfxVolume?: (v: number) => void;
+  /** The piece changed (null = nothing playing). `toast` is false while a fight is on or track names are off. */
+  onTrack?: (t: TrackInfo | null, toast: boolean) => void;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (h: unknown) => void;
+}
+
+export interface TrackInfo {
+  id: string;
+  title: string;
+  composer: string;
+  credit?: string;
 }
 
 /** What the settings panel needs; plain data and callbacks so the UI stays free of audio code. */
@@ -46,6 +55,9 @@ export interface MusicPanelApi {
   setVolume(v: number): void;
   setSfxVolume(v: number): void;
   setHumanize(on: boolean): void;
+  setShowTrackNames(on: boolean): void;
+  /** Skip to the next piece of this place's playlist. */
+  next(): void;
   assign(slot: Slot, value: string): void;
   setShuffle(id: string, on: boolean): void;
   addFile(name: string, bytes: ArrayBuffer): Promise<ImportResult>;
@@ -59,6 +71,9 @@ export interface MusicPanelState {
   volume: number;
   sfxVolume: number;
   humanize: boolean;
+  showTrackNames: boolean;
+  /** The piece playing now; null = ambience only. */
+  nowPlaying: TrackInfo | null;
   slots: { slot: Slot; value: string; gap: boolean; placeholder: boolean }[];
   pieces: { id: string; title: string; composer: string; custom: boolean; shuffle: boolean }[];
   maxKB: number;
@@ -95,6 +110,11 @@ export class MusicController {
     this.store = d.store ?? idbStore();
     this.rng = d.rng ?? Math.random;
     this.director = new MusicDirector(this.backend(), (slot) => resolvePlaylist(slot, this.settings, this.customs), this.rng, { ...DEFAULTS, ...d.director });
+    this.director.onChange((c) => {
+      const t = this.trackInfo(c?.id);
+      this.d.onTrack?.(t, !!t && this.settings.showTrackNames && !this.director.isCombat);
+      this.emit();
+    });
     this.apply();
     void this.store.list().then(
       (l) => {
@@ -103,6 +123,15 @@ export class MusicController {
       },
       () => undefined,
     );
+  }
+
+  /** Title, composer and credit for a piece id; null for none (custom files show their file name). */
+  trackInfo(id: string | undefined | null): TrackInfo | null {
+    if (!id) return null;
+    const def = pieceById(id);
+    if (def) return { id, title: def.title, composer: def.composer, ...(def.credit ? { credit: def.credit } : {}) };
+    const c = this.customs.find((x) => x.id === id);
+    return c ? { id, title: c.name, composer: 'Your file' } : null;
   }
 
   get enabled(): boolean {
@@ -295,6 +324,11 @@ export class MusicController {
         this.settings.humanize = on;
         this.commit();
       },
+      setShowTrackNames: (on) => {
+        this.settings.showTrackNames = on;
+        this.commit();
+      },
+      next: () => this.director.next(this.d.now()),
       assign: (slot, value) => {
         if (value === 'auto') delete this.settings.assign[slot];
         else this.settings.assign[slot] = value;
@@ -337,6 +371,8 @@ export class MusicController {
       volume: this.settings.volume,
       sfxVolume: this.settings.sfxVolume,
       humanize: this.settings.humanize,
+      showTrackNames: this.settings.showTrackNames,
+      nowPlaying: this.trackInfo(this.director.current?.id),
       slots: SLOTS.map((slot) => ({
         slot,
         value: this.settings.assign[slot] ?? 'auto',

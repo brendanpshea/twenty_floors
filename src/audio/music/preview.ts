@@ -112,7 +112,7 @@ for (const p of PIECES) {
 }
 
 interface PoolRow { id: string; title: string; composer: string; slot: string; licence: string; durationSec: number }
-/** Candidate pieces from tools/audio/prep-pool.mjs (public/assets/music/pool.json, files in midi/pool/). Not in PIECES/ASSIGNMENT. */
+/** Candidate pieces from tools/audio/prep-pool.mjs (public/assets/music/pool.json, files in midi/). Not in PIECES/ASSIGNMENT. */
 async function loadPool(): Promise<void> {
   const pool = $('pool');
   try {
@@ -134,7 +134,7 @@ async function loadPool(): Promise<void> {
       const key = `pool:${p.id}`;
       b.onclick = () =>
         void toggle(key, b, (e) =>
-          e.startPiece({ kind: 'url', file: `midi/pool/${p.id}.mid` }, {
+          e.startPiece({ kind: 'url', file: `midi/${p.id}.mid` }, {
             humanize: $<HTMLInputElement>('humanize').checked,
             seed: 1,
             fade: 1,

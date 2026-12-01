@@ -60,6 +60,30 @@ describe('MIDI parsing', () => {
     }
   });
 
+  it('assigns the twelve pool pieces to their places', () => {
+    const want: Record<string, string[]> = {
+      mussorgsky_old_castle: ['ruin'],
+      grieg_ase_death: ['crypt'],
+      grieg_troll_march: ['warrens', 'peaks'],
+      debussy_snow_dancing: ['ice'],
+      chopin_sonata35_finale: ['hell'],
+      beethoven_tempest_1: ['peaks', 'boss'],
+      brahms_op118_no3: ['hold', 'boss'],
+      schubert_marche_militaire_1: ['hold'],
+      liszt_consolation_3: ['hub'],
+      debussy_clair_de_lune: ['hub'],
+      debussy_arabesque_1: ['hub'],
+      schubert_impromptu_d899_3: ['hub'],
+    };
+    const manifest = JSON.parse(readFileSync(new URL('../../../public/assets/music/manifest.json', import.meta.url), 'utf8')) as { midi: { id: string }[] };
+    for (const [id, slots] of Object.entries(want)) {
+      expect(PIECES.some((p) => p.id === id), id).toBe(true);
+      for (const slot of slots) expect(ASSIGNMENT[slot as keyof typeof ASSIGNMENT], `${slot}:${id}`).toContain(id);
+    }
+    for (const p of PIECES) expect(manifest.midi.some((m) => m.id === p.id), `manifest:${p.id}`).toBe(true);
+    expect(PIECES.find((p) => p.id === 'liszt_consolation_3')?.credit).toMatch(/Ryan Prince/);
+  });
+
   it('has a .mid for every piece and every assignment names a known piece', () => {
     const files = new Set(readdirSync(MIDI_DIR).map((f) => f.replace(/\.mid$/, '')));
     for (const p of PIECES) expect(files.has(p.id), p.id).toBe(true);
@@ -404,6 +428,23 @@ describe('director', () => {
     expect(be.log.some((l) => l.startsWith('start:F'))).toBe(true);
   });
 
+  it('announces piece changes (no polling) and can skip to the next piece', () => {
+    const { be, d } = make();
+    const seen: (string | null)[] = [];
+    d.onChange((c) => seen.push(c?.id ?? null));
+    d.setEnabled(true, 0);
+    d.setTheme('crypt', 0);
+    d.update(30);
+    const first = d.current!.id;
+    expect(seen).toEqual([first]);
+    d.next(40);
+    expect(seen).toEqual([first, null, d.current!.id]);
+    expect(d.current!.id).not.toBe(first);
+    expect(be.log.filter((l) => l.startsWith('start'))).toHaveLength(2);
+    d.pieceEnded(100);
+    expect(seen.at(-1)).toBeNull();
+  });
+
   it('victory and defeat stop everything for a sting, then fall back to quiet', () => {
     const { be, d } = make();
     d.setEnabled(true, 0);
@@ -450,9 +491,9 @@ describe('settings and custom pieces', () => {
   it('round-trips and sanitises stored settings', () => {
     const st = mem();
     expect(loadSettings(st).enabled).toBeNull();
-    saveSettings(st, { enabled: false, volume: 0.4, sfxVolume: 0.9, humanize: false, pianoSet: 'pianoFluid', assign: { crypt: 'satie_gymnopedie_1' }, shuffleCustom: ['custom:1'] });
+    saveSettings(st, { enabled: false, volume: 0.4, sfxVolume: 0.9, humanize: false, showTrackNames: false, pianoSet: 'pianoFluid', assign: { crypt: 'satie_gymnopedie_1' }, shuffleCustom: ['custom:1'] });
     const s = loadSettings(st);
-    expect(s).toMatchObject({ enabled: false, volume: 0.4, humanize: false, pianoSet: 'pianoFluid' });
+    expect(s).toMatchObject({ enabled: false, volume: 0.4, humanize: false, showTrackNames: false, pianoSet: 'pianoFluid' });
     expect(s.assign.crypt).toBe('satie_gymnopedie_1');
     st.m.set('tf-music-prefs', '{not json');
     expect(loadSettings(st).volume).toBe(0.7);
@@ -555,12 +596,49 @@ describe('controller', () => {
     return { c, calls, advance, timers };
   };
 
+  it('reports the piece to the toast hook, but not during a fight or with track names off', async () => {
+    const got: [string | null, boolean][] = [];
+    const { e } = fakeEngine();
+    let now = 0;
+    const c = new MusicController({
+      now: () => now,
+      tier: () => 'medium',
+      store: memoryStore(),
+      rng: mulberry32(2),
+      makeEngine: async () => e,
+      setTimer: () => 1,
+      clearTimer: () => undefined,
+      onTrack: (t, toast) => void got.push([t?.title ?? null, toast]),
+    });
+    c.director.setEnabled(true, 0);
+    c.setTheme('crypt');
+    now = 30;
+    c.director.update(now);
+    expect(got).toHaveLength(1);
+    expect(got[0]![0]).toBeTruthy();
+    expect(got[0]![1]).toBe(true);
+    expect(c.panelState().nowPlaying?.title).toBe(got[0]![0]);
+    // a fight: the next piece is announced to the panel but not toasted
+    c.director.pieceEnded(40);
+    c.setCombat(true);
+    c.director.setMoment('boss', 41);
+    now = 50;
+    c.director.update(now);
+    expect(got.at(-1)![1]).toBe(false);
+    // names off
+    c.setCombat(false);
+    c.director.setMoment('explore', 60);
+    c.panel().setShowTrackNames(false);
+    c.panel().next();
+    expect(got.at(-1)![1]).toBe(false);
+  });
+
   it('plays a piece for the hub after the first delay, then ducks and brings in the combat layer', async () => {
     const { c, calls, advance } = setup();
     c.setTheme(null);
     c.start();
     await advance(30);
-    expect(calls.some((x) => x.startsWith('piece:midi/satie_gymnopedie_1.mid:true'))).toBe(true);
+    expect(calls.some((x) => x.startsWith('piece:midi/') && ASSIGNMENT.hub.some((id) => x.startsWith(`piece:midi/${id}.mid:true`)))).toBe(true);
     c.setCombat(true);
     await advance(31);
     expect(calls).toContain('piece.duck:0.35');

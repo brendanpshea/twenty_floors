@@ -85,11 +85,29 @@ export function buildMusicPanel(api: MusicPanelApi, back: () => void): HTMLEleme
     const focused = document.activeElement instanceof HTMLElement ? document.activeElement.dataset['key'] : undefined;
     root.replaceChildren();
     root.append(h('h1', 'tf-modal-title', 'Music'), h('div', 'tf-rule'));
+    const np = h('div', 'tf-modal-group tf-music-now');
+    np.setAttribute('role', 'status');
+    np.append(h('div', 'tf-modal-label', 'Now playing'));
+    const t = s.nowPlaying;
+    if (t) {
+      const line = h('div', 'tf-music-row');
+      line.append(h('span', 'tf-music-title', `${t.title} \u2014 ${t.composer}`));
+      const skip = button('tf-btn', 'Skip', () => api.next());
+      skip.dataset['key'] = 'music-skip';
+      skip.setAttribute('aria-label', `Skip ${t.title}`);
+      line.append(skip);
+      np.append(line);
+      if (t.credit) np.append(h('p', 'tf-modal-text tf-music-note', t.credit));
+    } else {
+      np.append(h('p', 'tf-modal-text tf-music-note', 'Ambient only'));
+    }
+    root.append(np);
     root.append(toggle('Music', s.enabled, (v) => api.setEnabled(v), 'music'));
     if (s.tier === 'low') root.append(h('p', 'tf-modal-text tf-music-note', 'Low graphics quality keeps music off by default and uses a lighter piano. You can turn it on.'));
     root.append(slider('Music volume', s.volume, (v) => api.setVolume(v), 'music-volume'));
     root.append(slider('Sound effects volume', s.sfxVolume, (v) => api.setSfxVolume(v), 'sfx-volume'));
     root.append(toggle('Humanize (small timing and dynamics variation)', s.humanize, (v) => api.setHumanize(v), 'humanize'));
+    root.append(toggle('Show track names', s.showTrackNames, (v) => api.setShowTrackNames(v), 'track-names'));
 
     const places = h('div', 'tf-modal-group');
     places.append(h('div', 'tf-modal-label', 'Piece for each place'));
