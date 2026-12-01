@@ -63,8 +63,8 @@ export function exploreHud(): HudModel {
       resources: [{ name: 'Second Wind', current: 1, max: 1 }],
     },
     actions: [
-      { id: 'longsword', name: 'Longsword', description: 'Melee attack: +5 to hit, 1d8+3 slashing damage.', icon: 'melee', cost: 'action', enabled: true, selected: false },
-      { id: 'javelin', name: 'Javelin', description: 'Thrown attack, range 6 cells: +5 to hit, 1d6+3 piercing damage.', icon: 'thrown', cost: 'action', enabled: true, selected: false, usesLeft: 3 },
+      { id: 'longsword', name: 'Longsword', description: 'Melee attack: +5 to hit, 1d8+3 slashing damage.', icon: 'melee', itemId: 'longsword', cost: 'action', enabled: true, selected: false },
+      { id: 'javelin', name: 'Javelin', description: 'Thrown attack, range 6 cells: +5 to hit, 1d6+3 piercing damage.', icon: 'thrown', itemId: 'javelin', cost: 'action', enabled: true, selected: false, usesLeft: 3 },
       { id: 'dash', name: 'Dash', description: 'Gain extra movement equal to your speed this turn.', icon: 'dash', cost: 'action', enabled: true, selected: false },
       { id: 'dodge', name: 'Dodge', description: 'Attacks against you have disadvantage until your next turn.', icon: 'dodge', cost: 'action', enabled: true, selected: false },
       { id: 'second_wind', name: 'Second Wind', description: 'Regain 1d10 + your level in hit points.', icon: 'heal', cost: 'bonus', enabled: true, selected: false, usesLeft: 1 },
@@ -149,8 +149,8 @@ export function rangerHud(mode: 'explore' | 'combat' = 'explore'): HudModel {
   const actions: HudModel['actions'] =
     mode === 'combat'
       ? [
-          bar('atk_longbow', 'Longbow', 'Ranged attack: +5 to hit, 1d8+3 piercing damage.', 'ranged'),
-          bar('atk_shortsword', 'Shortsword', 'Melee attack: +5 to hit, 1d6+3 piercing damage.', 'melee'),
+          bar('atk_longbow', 'Longbow', 'Ranged attack: +5 to hit, 1d8+3 piercing damage.', 'ranged', { itemId: 'longbow' }),
+          bar('atk_shortsword', 'Shortsword', 'Melee attack: +5 to hit, 1d6+3 piercing damage.', 'melee', { itemId: 'shortsword' }),
           ...potions,
           bar('dodge', 'Dodge', 'Attacks against you have disadvantage until your next turn.', 'dodge'),
           bar('adrenaline_rush', 'Adrenaline Rush', 'Bonus action Dash and temporary hit points.', 'dash', { cost: 'bonus', usesLeft: 2 }),

@@ -20,6 +20,7 @@ import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } 
 import type { Tooltip, TipContent } from './tooltip';
 import { getItem } from '../rules';
 import { itemGlyph } from './gearView';
+import { itemIconFor } from './itemIcons';
 import { companionPortraitId, heroPortraitId, setPortrait } from './portraits';
 import { ensureMonsterAtlas, setMonsterPortrait, warmMonsterAtlas } from './monsterPortraits';
 import { HERO_PANEL_PREF, LOG_PREF, readPref, writePref } from './hudPrefs';
@@ -1406,9 +1407,10 @@ export class Hud {
     item.action = a;
     const slotAction = SLOT_ACTIONS[index];
     setText(item.hotkey, slotAction ? keyLabel(slotAction) : '');
-    // Items (potions) show their painted icon; anything else, or an item with none, the line-drawn glyph.
+    // Items (potions, the weapon of an attack) show their painted icon; anything else, or an item with none, the line-drawn glyph.
     const def = a.itemId ? getItem(a.itemId) : undefined;
-    if (def) {
+    const weaponWithoutIcon = def?.kind === 'weapon' && itemIconFor(def) === undefined;
+    if (def && !weaponWithoutIcon) {
       if (item.iconKey !== def.id) {
         item.iconKey = def.id;
         item.icon.replaceChildren(itemGlyph(def, 34));
@@ -1536,7 +1538,9 @@ export class Hud {
     el.dataset['key'] = a.id;
     el.setAttribute('role', 'menuitem');
     const icon = h('span', 'tf-act-icon');
-    swapIcon(icon, a.icon);
+    const wdef = a.itemId ? getItem(a.itemId) : undefined;
+    if (wdef && itemIconFor(wdef) !== undefined) icon.append(itemGlyph(wdef, 34));
+    else swapIcon(icon, a.icon);
     const cost = h('span', 'tf-more-cost');
     cost.append(costMarker(a.cost));
     el.append(icon, h('span', 'tf-more-name', a.name), cost);
