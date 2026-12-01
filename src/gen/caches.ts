@@ -8,7 +8,7 @@ import { CACHE_RULE, cacheTrapFor } from '../rules/search';
  * never touched, so a cache cannot block a path: it is a prop that was already there. From its own rng stream, so the same floor
  * seed always gives the same caches.
  *
- * Rules: never in the entrance room, never on or beside a chest, rest site or the stairs, never on a monster's post; a free
+ * Rules: never in the entrance room, never on or beside a chest, rest site or the stairs, never on a monster's post (a spawn cell); a free
  * walkable cell must be next to it (to search from); caches are spread out (at most one per room until every room has had its turn).
  */
 
@@ -27,6 +27,8 @@ export const CACHE_PROPS: Record<string, number> = {
   bones: 1,
   skull_pile: 1,
   bedroll: 1.5,
+  pot: 0.7,
+  ingots: 0.7,
 };
 
 const cheb = (a: GridPos, b: GridPos): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
@@ -50,7 +52,7 @@ export function cacheCandidates(plan: FloorPlan): { prop: string; pos: GridPos }
     if (roleOf.get(plan.roomIds[i] as number) === 'entrance') continue;
     if (cheb(p.pos, plan.entrance) <= 3 || cheb(p.pos, plan.exit) <= 2) continue;
     if (plan.restSpots.some((r) => cheb(p.pos, r) <= 2)) continue;
-    if (slots.some((s) => cheb(p.pos, s) <= 1)) continue;
+    if (slots.some((s) => s.x === p.pos.x && s.y === p.pos.y)) continue;
     // A free cell to stand on beside it.
     let room = false;
     for (let dy = -1; dy <= 1 && !room; dy++) {
@@ -76,11 +78,13 @@ export function placeCaches(plan: FloorPlan, rng: Rng): CachePlacement[] {
   const pool = cacheCandidates(plan);
   const out: CachePlacement[] = [];
   const usedRooms = new Set<number>();
-  const far = (p: GridPos): boolean => out.every((c) => cheb(c.pos, p) >= CACHE_RULE.spacing);
-  for (let pass = 0; pass < 2 && out.length < want; pass++) {
-    // First pass: one per room; second: anywhere.
+  let gap: number = CACHE_RULE.spacing;
+  const far = (p: GridPos): boolean => out.every((c) => cheb(c.pos, p) >= gap);
+  for (let pass = 0; pass < 3 && out.length < want; pass++) {
+    // First pass: one per room; second: anywhere; third: anywhere, closer together (a floor short of props).
+    if (pass === 2) gap = 2;
     while (out.length < want) {
-      const ok = pool.filter((c) => far(c.pos) && (pass === 1 || !usedRooms.has(plan.roomIds[c.pos.y * plan.width + c.pos.x] as number)));
+      const ok = pool.filter((c) => far(c.pos) && (pass >= 1 || !usedRooms.has(plan.roomIds[c.pos.y * plan.width + c.pos.x] as number)));
       if (ok.length === 0) break;
       const pick = rng.weighted(ok, ok.map((c) => CACHE_PROPS[c.prop] as number));
       usedRooms.add(plan.roomIds[pick.pos.y * plan.width + pick.pos.x] as number);
