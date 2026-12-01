@@ -180,6 +180,7 @@ class RendererImpl implements RendererWithDebug {
       mapSize: this.mapSize,
       hitPause: (sec) => this.entities.hitPause(sec),
       nudge: (dx, dz, a) => this.rig.nudge(dx, dz, a),
+      decal: (id, x, z, scale) => this.addDecal(id as DecalId, { x: Math.floor(x / CELL), y: Math.floor(z / CELL) }, scale),
     });
     this.entities.reducedMotion = this.effects.reducedMotion;
     this.fxGroup.add(this.effects.group);
@@ -569,8 +570,8 @@ class RendererImpl implements RendererWithDebug {
   }
 
   /** Leaves a decal on a cell (what a creature that died there leaves). No-op on the low tier or where it does not fit. */
-  addDecal(id: DecalId, cell: GridPos): void {
-    this.floor?.decals?.add(id, cell);
+  addDecal(id: DecalId, cell: GridPos, scale?: number): void {
+    this.floor?.decals?.add(id, cell, scale);
   }
 
   /** The "Blood: off" setting: hides the blood decals. */

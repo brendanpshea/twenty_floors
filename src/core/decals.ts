@@ -81,8 +81,8 @@ export const DECAL_TUNING = {
   deathCap: 40,
 } as const;
 
-/** Decals pre-loaded into the atlas on the middle and high tiers, for the fight (the low tier makes none). */
-export const DEATH_DECAL_IDS: readonly DecalId[] = ['blood_pool', 'ichor_splat', 'slime_toxic', 'scorch_blast'];
+/** Decals pre-loaded into the atlas on the middle and high tiers, for the fight (the low tier makes none): what the dead leave, and where a web glob, acid spit or boulder landed. */
+export const DEATH_DECAL_IDS: readonly DecalId[] = ['blood_pool', 'ichor_splat', 'slime_toxic', 'scorch_blast', 'spider_web', 'acid_pool', 'dust_rubble'];
 
 /**
  * The decal a dying creature leaves: blood for living flesh, ichor for things from elsewhere, slime for oozes, nothing for

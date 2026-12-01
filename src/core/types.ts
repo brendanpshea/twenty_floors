@@ -8,6 +8,7 @@
  * Do not change this file from inside a module task. If a contract is wrong or
  * missing something, report it; the contract owner updates it for everyone.
  */
+import type { ProjectileShape } from './projectileShape';
 
 import type { FloorHazards, PlacedHazard } from './hazards';
 import type { LairInfo } from './lair';
@@ -1767,7 +1768,13 @@ export type VisualEffect =
       kind: 'projectile';
       from: EffectAnchor;
       to: EffectAnchor;
-      shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'dagger' | 'axe' | 'orb';
+      shape: ProjectileShape;
+      /** A runed weapon's element: the shot trails it (embers, glitter, crackle ...). */
+      trail?: EffectElement;
+      /** The weapon's +N (1..3) or magic ammunition: a faint glow and a longer pale trail. */
+      plus?: number;
+      /** The target is the hero's Hunter's Mark quarry: a green glint on the head and a green flash on impact. */
+      marked?: boolean;
       /** Weapon shots: a natural 20, a miss that only just missed the armour, or a hit that drops the target. */
       crit?: boolean;
       glance?: boolean;

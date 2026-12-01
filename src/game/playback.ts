@@ -1,4 +1,4 @@
-import { projectileShapeFor } from '../core/projectileShape';
+import { shotLook } from './shotLook';
 import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
@@ -51,8 +51,6 @@ function elementOf(type: DamageType | undefined): EffectElement {
   }
 }
 
-const shapeOf = projectileShapeFor;
-
 /** Sounds for structured feature events; the rest only float their label. */
 const FEATURE_SOUND: Record<string, SfxId> = {
   sneakAttack: 'sneakAttack',
@@ -84,6 +82,8 @@ export class Playback {
   private readonly lyingDown = new Set<string>();
   /** Lasting markers drawn on creatures (held, blinded, a runed armor's aura ...), by creature: cleared when the fight ends. */
   private readonly statuses = new Map<string, Set<StatusId>>();
+  /** Creatures under the hero's Hunter's Mark (its arrows at them carry a green glint). */
+  private readonly marked = new Set<string>();
   /** Enemy-round pacing: set by beginEnemyRound, cleared by endEnemyRound. */
   private pace: { start: number; turnsLeft: number; cap: number } | null = null;
 
@@ -385,7 +385,7 @@ export class Playback {
     const element = type ? elementOf(type) : act.heal ? 'heal' : 'arcane';
     const t = act.targeting;
     if (act.effects?.includes('magicMissile') && e.targetId) {
-      await this.fx({ kind: 'projectile', from: e.creatureId, to: e.targetId, shape: 'orb', element: 'force', hit: true, count: 3 });
+      await this.fx({ kind: 'projectile', from: e.creatureId, to: e.targetId, shape: 'dart', element: 'force', hit: true, count: 3 });
     } else if (t.kind === 'point') {
       const cells = e.point ? (this.ctx.areaCells?.(act.id, e.point) ?? []) : [];
       if (cells.length > 0 && act.damage) await this.fx({ kind: 'area', origin: e.creatureId, cells, element });
@@ -594,6 +594,7 @@ export class Playback {
         audio.setMoment(e.winner === 'player' ? 'explore' : 'defeat'); // music hook
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
         // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
+        this.marked.clear();
         for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
         // Armor auras last the fight; so do shackles and veils.
         this.clearStatuses();
@@ -651,11 +652,16 @@ export class Playback {
         // Hunter's Mark: a rune hovers over the quarry while it is marked; each marked hit flashes a tether from the hunter.
         const seen = isEntityVisible(state, e.targetId) || isEntityVisible(state, e.creatureId);
         if (e.state === 'end') {
+          this.marked.delete(e.targetId);
           r.setEntityState(e.targetId, { marked: false });
         } else if (e.state === 'hit') {
           if (seen) void this.fx({ kind: 'tether', from: e.creatureId, to: e.targetId });
         } else {
-          if (e.state === 'move' && e.fromId) r.setEntityState(e.fromId, { marked: false });
+          if (e.state === 'move' && e.fromId) {
+            this.marked.delete(e.fromId);
+            r.setEntityState(e.fromId, { marked: false });
+          }
+          this.marked.add(e.targetId);
           r.setEntityState(e.targetId, { marked: true });
           if (seen) {
             audio.play('buff');
@@ -772,7 +778,10 @@ export class Playback {
             // A miss that was within 2 of the armour glances off it (a natural 1 simply misses).
             const glance = !hit && e.d20 > 1 && e.targetAc - e.total > 0 && e.targetAc - e.total <= 2;
             const kills = hit && dmg !== undefined && dmg.hpAfter <= 0;
-            await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: shapeOf(e.actionName), element: 'physical', hit, ...(e.outcome === 'crit' ? { crit: true } : {}), ...(glance ? { glance: true } : {}), ...(kills ? { kills: true } : {}) });
+            const look = shotLook({ name: e.actionName, ...(atkDef?.effects ? { effects: atkDef.effects } : {}), ...(atkDef?.damage?.[0] ? { damageType: atkDef.damage[0].type } : {}) }, creatureById(state, e.attackerId)?.defId ?? '', e.d20);
+            // Hunter's Mark: the hero's arrow at its marked quarry carries a green glint.
+            const markedShot = e.attackerId === 'player' && this.marked.has(e.targetId);
+            await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: look.shape, element: look.element, ...(look.count > 1 ? { count: look.count } : {}), ...(look.trail ? { trail: look.trail } : {}), ...(look.plus ? { plus: look.plus } : {}), ...(markedShot ? { marked: true } : {}), hit, ...(e.outcome === 'crit' ? { crit: true } : {}), ...(glance ? { glance: true } : {}), ...(kills ? { kills: true } : {}) });
           } else if (spellAttack) {
             if (/ray|lightning|beam/i.test(e.actionName)) await this.fx({ kind: 'beam', from: e.attackerId, to: e.targetId, element });
             else await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: 'orb', element, hit });

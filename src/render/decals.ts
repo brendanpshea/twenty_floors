@@ -29,7 +29,7 @@ export interface DecalMesh {
   /** Fight decals currently kept. */
   fightCount(): number;
   /** Leaves a decal on a cell (a fight's remains); false when it cannot (low tier, not in the atlas, not plain floor, a hidden blood decal still counts). */
-  add(id: DecalId, cell: { x: number; y: number }): boolean;
+  add(id: DecalId, cell: { x: number; y: number }, scale?: number): boolean;
   /** "Blood: off" hides the blood decals (blood pool, ichor splat), static and fight ones. */
   setBlood(on: boolean): void;
   dispose(): void;
@@ -181,7 +181,7 @@ export function buildDecals(plan: FloorPlan, fow: Fow, bake: Bake, topH: Float32
     atlas: { w: layout.w, h: layout.h, bytes: Math.round(layout.w * layout.h * 4 * 1.34) },
     count: () => drawn,
     fightCount: () => fights.length,
-    add(id, cell) {
+    add(id, cell, scale = 1) {
       const def = decalById(id);
       if (!fight || !def || !rects.has(id)) return false;
       const ci = cell.y * W + cell.x;
@@ -192,7 +192,7 @@ export function buildDecals(plan: FloorPlan, fow: Fow, bake: Bake, topH: Float32
       const r1 = h - Math.floor(h);
       const r2 = (r1 * 7.31) % 1;
       const r3 = (r1 * 3.77) % 1;
-      pushCapped(fights, { id, x: cell.x + 0.5 + (r2 - 0.5) * 0.3, y: cell.y + 0.5 + (r3 - 0.5) * 0.3, s: +(def.size[0] + r2 * (def.size[1] - def.size[0])).toFixed(2), rot: r1 * Math.PI * 2, tone: r3 }, DECAL_TUNING.deathCap);
+      pushCapped(fights, { id, x: cell.x + 0.5 + (r2 - 0.5) * 0.3, y: cell.y + 0.5 + (r3 - 0.5) * 0.3, s: +((def.size[0] + r2 * (def.size[1] - def.size[0])) * scale).toFixed(2), rot: r1 * Math.PI * 2, tone: r3 }, DECAL_TUNING.deathCap);
       rebuild();
       return true;
     },

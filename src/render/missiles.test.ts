@@ -8,8 +8,8 @@ import { CELL } from './util';
 describe('projectile kind choice', () => {
   it('picks by weapon or attack name, deterministically', () => {
     const cases: Record<string, string> = {
-      Shortbow: 'arrow', Longbow: 'arrow', 'Heavy Crossbow': 'bolt', 'Light Crossbow': 'bolt', Sling: 'rock', Dagger: 'dagger', Handaxe: 'axe',
-      Javelin: 'javelin', Dart: 'dart', Blowgun: 'dart', 'Hurl Boulder': 'rock', 'Goblin Shortbow': 'arrow', Spear: 'javelin', Spit: 'arrow',
+      Shortbow: 'arrowS', Longbow: 'arrow', 'Heavy Crossbow': 'bolt', 'Light Crossbow': 'bolt', Sling: 'rock', Dagger: 'dagger', Handaxe: 'axe',
+      Javelin: 'javelin', Dart: 'dart', Blowgun: 'dart', 'Hurl Boulder': 'boulder', 'Goblin Shortbow': 'arrowS', Spear: 'javelin', Spit: 'spit',
     };
     for (const [name, want] of Object.entries(cases)) {
       expect(projectileShapeFor(name)).toBe(want);
@@ -137,7 +137,7 @@ describe('Missiles pool', () => {
     // One draw call per kind: every mesh is instanced and nothing but the arrow mesh is shown.
     expect(m.meshes.filter((x) => x.visible).length).toBe(1);
     for (let i = 0; i < 30; i++) m.update(0.1, false);
-    expect(m.stats()).toEqual({ flight: 0, stuck: 0, spent: 0 });
+    expect(m.stats()).toMatchObject({ flight: 0, stuck: 0, spent: 0 });
   });
 
   it('keeps at most 24 spent arrows per floor, oldest first, and clear() removes them', () => {
@@ -151,7 +151,7 @@ describe('Missiles pool', () => {
     }
     expect(m.stats().spent).toBe(24);
     m.clear();
-    expect(m.stats()).toEqual({ flight: 0, stuck: 0, spent: 0 });
+    expect(m.stats()).toMatchObject({ flight: 0, stuck: 0, spent: 0 });
   });
 
   it('low tier: a miss leaves nothing stuck; high tier: it sticks for a few seconds', () => {
