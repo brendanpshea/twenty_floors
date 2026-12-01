@@ -617,6 +617,12 @@ function applyOrbit(): void {
   const bossRug = rugs.find((r) => plan.roomIds[Math.floor(r.y) * plan.width + Math.floor(r.x)] === bossRoom?.id);
   const rugAt = at === 'bossrug' ? bossRug : at === 'rug' ? rugs[Number(params.get('rugN') ?? 0)] : undefined;
   if (rugAt) propRoom = { x: Math.floor(rugAt.x), y: Math.floor(rugAt.y) };
+  // `at=hanging`: the first wall hanging (`hangN=<index>` picks another one).
+  if (at === 'hanging') {
+    const h = (plan.hangings ?? [])[Number(params.get('hangN') ?? 0)];
+    // The camera targets a spot 2 cells in front of the wall (a target right beside a wall lowers it, which hides its hangings).
+    if (h) propRoom = { x: h.x + (h.side === 'w' ? 2 : h.side === 'e' ? -2 : 0), y: h.y + (h.side === 'n' ? 2 : h.side === 's' ? -2 : 0) };
+  }
   // `at=decal`: the first floor decal (`decalId=moss_patch` picks a sort, `decalN=<index>` the nth of it).
   if (at === 'decal') {
     const want = params.get('decalId');

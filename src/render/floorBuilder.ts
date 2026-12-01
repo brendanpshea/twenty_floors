@@ -17,6 +17,7 @@ import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import { Bake } from './bake';
 import { buildRugs, type RugMesh } from './rugs';
+import { buildHangings, type HangingMesh } from './hangings';
 import { buildDecals, type DecalMesh } from './decals';
 import type { Fow } from './fow';
 import type { ThemeLook } from './themeLooks';
@@ -44,6 +45,8 @@ export interface FloorBuild {
   bake: Bake;
   /** The floor's rugs: one mesh, one draw call (null when it has none). */
   rugs: RugMesh | null;
+  /** The floor's wall hangings: one mesh, one draw call (null when it has none or the quality tier draws none). */
+  hangings: HangingMesh | null;
   /** The floor's painted decals (static ones from the plan, fight ones added later): one mesh, one draw call (null when it has none). */
   decals: DecalMesh | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
@@ -1474,6 +1477,12 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     group.add(rugs.mesh);
     disposables.push(rugs);
   }
+  // Wall hangings: flat against wall faces (hidden when the occlusion lowers the wall).
+  const hangings = buildHangings(plan, fow, bake, topH, wallBase, { rich });
+  if (hangings) {
+    group.add(hangings.mesh);
+    disposables.push(hangings);
+  }
   // Decals: above the rugs, same layers otherwise.
   const decals = buildDecals(plan, fow, bake, topH, { rich });
   if (decals) {
@@ -1611,6 +1620,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     topH,
     bake,
     rugs,
+    hangings,
     decals,
     wallBase,
     dispose() {
