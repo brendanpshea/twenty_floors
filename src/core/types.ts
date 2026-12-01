@@ -1997,6 +1997,8 @@ export interface HudModel {
     /** Dispersed at 0 HP: away, in and out of fights, until the next long rest. */
     dispersed: boolean;
     stance: CompanionStance;
+    /** The companion has given its one-time "set my stance" lesson: the HUD pulses the stance chip once when this turns true. */
+    stanceTaught?: boolean;
     resources: { name: string; current: number; max: number }[];
     /** Out of combat, a dispersed companion the hero can call back (a class feature with `recall`): the party panel shows "Recall <name>". */
     recall?: { label: string; enabled: boolean; hint: string };

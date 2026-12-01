@@ -246,6 +246,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       downed: down,
       dispersed: down,
       stance: comp.state.stance,
+      stanceTaught: (comp.state.taught ?? []).includes('teachStance'),
       ...(collarDef ? { collar: { name: collarDef.name, effects: itemEffectLines(collarDef) } } : {}),
       resources: Object.entries(c.resources)
         .filter(([key]) => !isHiddenResource(key))

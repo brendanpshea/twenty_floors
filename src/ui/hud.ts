@@ -257,6 +257,7 @@ export class Hud {
   private readonly compSpellBox = h('div', 'tf-comp-spells');
   private compSpells: HudAction[] = [];
   private compSpellSig = '';
+  private stanceTaught: boolean | null = null;
   private lastActiveTile = '';
   private readonly timedEl = h('div', 'tf-chips tf-timed');
   /** Vanish: "Hidden" while every enemy has lost track of the hero. */
@@ -614,7 +615,10 @@ export class Hud {
     chip.setAttribute('aria-haspopup', 'menu');
     chip.setAttribute('aria-expanded', 'false');
     chip.append(this.stanceChipIcon, this.stanceChipText, h('span', 'tf-stance-caret', '▾'));
-    chip.addEventListener('click', () => this.toggleCompMenu());
+    chip.addEventListener('click', () => {
+      chip.classList.remove('is-pulse');
+      this.toggleCompMenu();
+    });
     chip.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
@@ -803,6 +807,12 @@ export class Hud {
       b.setAttribute('aria-checked', String(on));
     }
     this.syncCompSpells(m.actions.filter((a) => a.forCompanion));
+    // The companion has just said "Set my stance below": the chip pulses a few times, once (not on load, not on later floors).
+    if (this.stanceTaught === false && c.stanceTaught === true) {
+      this.stanceChip.classList.add('is-pulse');
+      window.setTimeout(() => this.stanceChip.classList.remove('is-pulse'), 6000);
+    }
+    this.stanceTaught = c.stanceTaught ?? null;
   }
 
   /** The element a hint should point at, or null when it is not on screen. */

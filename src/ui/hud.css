@@ -2070,3 +2070,24 @@
   letter-spacing: 0.15em;
   font-weight: 600;
 }
+
+/* The companion's one-time "set my stance" nudge. */
+.tf-stance-chip.is-pulse {
+  animation: tf-chip-pulse 1.2s ease-in-out 5;
+}
+@keyframes tf-chip-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(143, 230, 219, 0);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(143, 230, 219, 0.55);
+    border-color: var(--tf-teal-hi);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-stance-chip.is-pulse {
+    animation: none;
+    border-color: var(--tf-gold-hi);
+  }
+}
