@@ -3,6 +3,7 @@ import type { Rng } from '../core/rng';
 import type { ItemDef } from '../core/types';
 import { chestLoot, getItem } from '../rules';
 import type { Ability } from '../core/types';
+import { buildPreview } from '../puzzles/prize';
 
 type Loot = ReturnType<typeof chestLoot>;
 
@@ -28,6 +29,12 @@ export function lootFor(depth: number, rng: () => Rng, grade: PuzzleGrade, boss:
 export function rewardWords(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll, cache?: { cacheShare?: number; noConsumable?: boolean }): PuzzleRequest['rewards'] {
   const say = (g: PuzzleGrade): string => describeLoot(lootFor(depth, rng, g, boss, chestsOnFloor, fit, tome, cache));
   return { gold: say('gold'), silver: say('silver'), bronze: say('bronze'), skip: say('none') };
+}
+
+/** The silhouette of the chest's main reward and its gold-grade extra, from the same loot rolls the payout uses (so it always matches what is paid). */
+export function rewardPreview(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll, cache?: { cacheShare?: number; noConsumable?: boolean }): PuzzleRequest['preview'] {
+  const at = (g: PuzzleGrade): Loot => lootFor(depth, rng, g, boss, chestsOnFloor, fit, tome, cache);
+  return buildPreview({ gold: at('gold'), silver: at('silver'), bronze: at('bronze'), none: at('none') }, getItem);
 }
 
 /** What the banner says after the lock is dealt with. */

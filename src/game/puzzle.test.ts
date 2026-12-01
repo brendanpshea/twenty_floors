@@ -6,7 +6,8 @@ import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
 import { quickCharacter } from './quickBuild';
-import { describeLoot, lootFor } from './puzzle';
+import { describeLoot, lootFor, rewardPreview } from './puzzle';
+import { Rng } from '../core/rng';
 import { parseSave, runFromSave, writeSave } from './save';
 import { makeHarness, until } from './testing/fakes';
 import type { FakeUiScript } from './testing/fakes';
@@ -78,6 +79,46 @@ describe('chest lock puzzles', () => {
       expect(Math.round((s.state.pc.gold - before) * 100) / 100).toBe(expected.gold);
       expect(h.ui.banners.some((b) => b.includes(`${expected.gold} gp`))).toBe(true);
     }
+  });
+
+  it('the previewed reward is exactly what each grade grants (the silhouette never lies)', async () => {
+    for (const grade of ['gold', 'silver', 'bronze', 'none'] as const) {
+      const { h, s } = await floor({}, { puzzle: [result(grade, grade === 'none' ? 'skipped' : 'solved')] });
+      await open(s, h);
+      const pv = h.ui.puzzles[0]?.preview;
+      expect(pv).toBeDefined();
+      const paid = (h.ui.loots[0]?.items ?? []).map((i) => i.itemId);
+      expect(Boolean(pv?.main.item ? paid.includes(pv.main.item.id) : (h.ui.loots[0]?.gold ?? 0) > 0)).toBe(pv?.grants[grade].main);
+    }
+  });
+
+  it('rewardPreview agrees with lootFor for every grade, ordinary and boss, over many chests', () => {
+    let bonuses = 0;
+    let items = 0;
+    for (let seed = 1; seed <= 400; seed++) {
+      for (const boss of [false, true]) {
+        const depth = 1 + (seed % 12);
+        const tome = boss ? { pity: seed % 5, ability: 'str' as const } : undefined;
+        const mk = (): Rng => new Rng(seed * 7919);
+        const pv = rewardPreview(depth, mk, boss, 3, undefined, tome);
+        expect(pv).toBeDefined();
+        if (!pv) continue;
+        const at = (g: 'gold' | 'silver' | 'bronze' | 'none') => lootFor(depth, mk, g, boss, 3, undefined, tome);
+        if (pv.main.item) items++;
+        for (const g of ['gold', 'silver', 'bronze', 'none'] as const) {
+          const loot = at(g);
+          const count = (id: string) => loot.items.find((i) => i.itemId === id)?.quantity ?? 0;
+          expect(pv.grants[g].main, `${seed} ${g} main`).toBe(pv.main.item ? count(pv.main.item.id) > 0 : loot.gold > 0);
+          if (g === 'gold' && pv.bonus?.item) {
+            expect(count(pv.bonus.item.id)).toBeGreaterThan(at('silver').items.find((i) => i.itemId === pv.bonus?.item?.id)?.quantity ?? 0);
+          }
+          expect(pv.grants[g].bonus).toBe(g === 'gold' && pv.bonus !== undefined);
+        }
+        if (pv.bonus) bonuses++;
+      }
+    }
+    expect(items).toBeGreaterThan(100);
+    expect(bonuses).toBeGreaterThan(5);
   });
 
   it('forcing the lock (skipped) pays the "none" grade', async () => {

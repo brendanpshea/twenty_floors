@@ -2539,6 +2539,39 @@ export interface PuzzleRequest {
   boss?: boolean;
   /** The hero's Intelligence bonus on the lock (more time, more tries). Omitted when there is none. */
   lock?: { intMod: number; timeMult: number; extraAttempts: number };
+  /** The chest's main reward as a silhouette, and what each grade really pays of it (src/game/puzzle.ts rewardPreview). */
+  preview?: PuzzlePreview;
+  /** The floor the lock is on: the view dresses the board with its rug and wall-hanging style (src/ui/puzzles/dressing.ts). */
+  dressing?: PuzzleDressing;
+  /** The travelling companion, who greets, reacts and gives the hints. Absent: no companion (or chatter is off). */
+  companion?: { id: string; name: string };
+}
+
+/** One previewed reward: an item (shown by its painted icon) or the chest's gold. */
+export interface PuzzlePrize {
+  /** The item, or absent for gold. */
+  item?: ItemDef;
+  /** Plain caption for the silhouette: "Something sword-shaped", "A potion", "Gold". */
+  noun: string;
+}
+
+export interface PuzzlePreview {
+  main: PuzzlePrize;
+  /** A reward only a gold grade adds (the gold grade's second potion, a better tome roll): shown as a hidden extra. */
+  bonus?: PuzzlePrize;
+  /** Per grade: whether the main reward and the bonus really are paid (derived from the same loot roll the payout uses). */
+  grants: Record<PuzzleGrade, { main: boolean; bonus: boolean }>;
+}
+
+/** What the puzzle view needs to dress itself like the floor. All plain data. */
+export interface PuzzleDressing {
+  theme: ThemeId;
+  /** A per-floor number: the same floor always gets the same rug, hanging set and rune icons. */
+  seed: number;
+  /** Rugs the floor actually has (plan.rugs ids); the mat is chosen among them when present. */
+  rugIds?: string[];
+  /** Hangings the floor actually has (plan.hangings ids); their set is the style. */
+  hangingIds?: string[];
 }
 
 export type MenuResult =

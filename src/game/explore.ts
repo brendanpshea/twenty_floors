@@ -46,7 +46,7 @@ import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
 import { PRAYER_ID } from './hudModel';
-import { describeLoot, gradeWords, lootFor, rewardWords, type TomeRoll } from './puzzle';
+import { describeLoot, gradeWords, lootFor, rewardPreview, rewardWords, type TomeRoll } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { adjacentRestSite, canLongRest, shortRestBlock } from './hudModel';
@@ -828,7 +828,15 @@ export class Explore {
       spec,
       title: boss ? (bossName ? `The ${bossName}'s Hoard` : "The Warden's Hoard") : (CHEST_NAMES[state.plan.theme] ?? 'Ironbound Chest'),
       rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit, tome, cache),
+      preview: rewardPreview(state.depth, lootRng, boss, ordinary, fit, tome, cache),
+      dressing: {
+        theme: state.plan.theme,
+        seed: state.floorRng.fork('puzzledress').int(1, 2_000_000_000),
+        ...((state.plan.rugs?.length ?? 0) > 0 ? { rugIds: state.plan.rugs?.map((r) => r.id) } : {}),
+        ...((state.plan.hangings?.length ?? 0) > 0 ? { hangingIds: state.plan.hangings?.map((x) => x.id) } : {}),
+      },
     };
+    if (state.companion && new Prefs(deps.storage).chatter() !== 'off') req.companion = { id: state.companion.def.id, name: state.companion.creature.name };
     if (boss) req.boss = true;
     const { lock } = perksOf(state.pc);
     if (lock.timeMult > 1 || lock.extraAttempts > 0) req.lock = lock;
