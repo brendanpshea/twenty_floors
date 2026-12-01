@@ -41,7 +41,7 @@
   transform: translate(-50%, -50%);
   box-sizing: border-box;
   border: 2px solid var(--c);
-  border-radius: 999px 999px 4px 4px;
+  border-radius: calc(var(--s) / 2) calc(var(--s) / 2) 4px 4px;
   opacity: calc(0.14 + var(--r) * 0.32);
   box-shadow: inset 0 0 calc(24px + var(--r) * 20px) var(--c);
 }
@@ -148,9 +148,6 @@
   /* Centred when it fits, scrollable from the top when it does not (auto margins, not justify-content). */
   justify-content: flex-start;
 }
-.tf-screen--title .tf-title-name {
-  margin-top: auto;
-}
 .tf-screen--title .tf-foot {
   margin-bottom: auto;
 }
@@ -159,7 +156,7 @@
   flex-direction: column;
   align-items: center;
   gap: clamp(2px, 0.8vmin, 8px);
-  margin: 0;
+  margin: auto 0 0;
   font-family: var(--tf-serif);
   font-weight: normal;
   line-height: 1;
@@ -365,8 +362,9 @@
 }
 .tf-screen--title .tf-slot-actions .tf-btn {
   min-height: 44px;
-  padding: 0.35em 0.4em;
-  font-size: 0.88rem;
+  padding: 0.35em 0.25em;
+  font-size: 0.84rem;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 .tf-screen--title .tf-slot--empty .tf-slot-actions,
@@ -496,7 +494,7 @@
 
 /* ---------- Narrow (phone portrait) and short screens ---------- */
 
-@media (max-width: 899px), (max-height: 659px) {
+@media (max-width: 1179px), (max-height: 659px) {
   /* The ruler lies down under the wordmark. */
   .tf-ruler {
     position: static;
