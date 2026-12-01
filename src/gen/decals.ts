@@ -25,6 +25,8 @@ export interface DecalCtx {
 }
 
 const FOOT = 0.45;
+/** Props hung on a wall: a decal may lie under them. */
+const WALL_HUNG = new Set(['torch', 'banner', 'pipe', 'vines', 'chain', 'sword_mount', 'weapon_rack', 'lantern', 'iron_bars']);
 
 export function decalContext(plan: FloorPlan): DecalCtx {
   const { width: W, height: H } = plan;
@@ -73,6 +75,15 @@ export function tryAddDecal(plan: FloorPlan, ctx: DecalCtx, id: DecalId, x: numb
   if (list.length >= DECAL_TUNING.maxStatic) return false;
   const s = o.s ?? +(def.size[0] + rng.next() * (def.size[1] - def.size[0])).toFixed(2);
   if (!decalFits(plan, ctx, id, x, y, s, { onRug: STAINS.has(id) })) return false;
+  // Layering: a decal never lies on another decal or under a prop (circles are focal pieces and exempt).
+  if (id !== 'arcane_circle' && id !== 'hell_circle') {
+    const r = s * 0.3;
+    for (const d of list) {
+      if (d.id === 'arcane_circle' || d.id === 'hell_circle') continue;
+      if (Math.hypot(d.x - x, d.y - y) < (d.s * 0.3 + r) * 0.8 + 0.35) return false;
+    }
+    for (const p of plan.props) if (!WALL_HUNG.has(p.type) && Math.hypot(p.pos.x + 0.5 - x, p.pos.y + 0.5 - y) < r + 0.35) return false;
+  }
   list.push({ id, x: +x.toFixed(2), y: +y.toFixed(2), s, rot: +(rng.next() * Math.PI * 2).toFixed(3), tone: +rng.next().toFixed(3) });
   return true;
 }

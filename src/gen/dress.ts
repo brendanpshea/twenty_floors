@@ -5,6 +5,7 @@ import { Grid, K, NEI4, NEI8, isWalkKind } from './grid';
 import type { PropLayer, RoomInfo } from './layout';
 import { rugFootprint } from './rugs';
 import { decalContext, tryAddDecal } from './decals';
+import { COMPOSE, roomClutter } from './compose';
 import type { DecalId } from '../core/decals';
 import { PROP_OBSTACLE } from './obstacles';
 import { PROP_BLOCKING, propAllowed } from './validate';
@@ -662,7 +663,6 @@ export function familyOf(def: Pick<MonsterDef, 'id' | 'type' | 'immunities'>): M
 }
 
 const FAMILY_ORDER: MonsterFamily[] = ['spider', 'ooze', 'fire', 'beast'];
-const MAX_ENCOUNTER_PROPS = 5;
 
 /**
  * Dress rooms after the monsters that hold them (the encounter roll happens after generation, from the floor's seed, so
@@ -723,6 +723,13 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
     let fam: MonsterFamily | null = null;
     for (const f of FAMILY_ORDER) if ((counts.get(f) ?? 0) > (fam ? (counts.get(fam) ?? 0) : 0)) fam = f;
     if (!fam) continue;
+    // The room's clutter budget (compose.ts): a room that is already full gets no fight-linked extras; the rest gets at most 3 pieces.
+    const load = roomClutter(plan, roomId);
+    const room = plan.rooms[roomId];
+    const bonyRoom = ['ossuary', 'tomb', 'den', 'nest', 'larder', 'reliquary', 'hoard', 'prison'].includes(room?.purpose ?? '');
+    const budget = Math.max(3, Math.floor(load.floor * COMPOSE.share));
+    const allow = Math.min(3, budget - load.cells, COMPOSE.types + 2 - load.types.size);
+    if (allow <= 0) continue;
     const cells: number[] = [];
     for (let i = 0; i < w * h; i++) if (plan.roomIds[i] === roomId && free(i, roomId)) cells.push(i);
     if (cells.length === 0) continue;
@@ -733,50 +740,48 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
     let n = 0;
     const wallCells = rr.shuffle(cells.filter((i) => walls(i % w, (i / w) | 0) >= 1));
     if (fam === 'spider') {
+      // One story: a web in a corner, a painted web beside it and a husk in it (own fork for the decal: the other dressing is unchanged).
       const corners = wallCells.filter((i) => walls(i % w, (i / w) | 0) >= 2);
-      for (const i of corners.slice(0, 2)) if (put('cobweb', i, 0)) n++;
-      // A painted web on the floor by a wall, one or two (own fork: the other dressing is unchanged).
+      const cob = corners[0];
+      if (cob !== undefined && put('cobweb', cob, 0)) n++;
       const rw = new Rng(hashSeed(plan.seed, `webdec:${plan.depth}:${roomId}`));
-      const wantWebs = rw.int(1, 2);
-      let webs = 0;
-      for (const i of rw.shuffle(wallCells.slice())) {
-        if (webs >= wantWebs) break;
-        if (decal('spider_web', i, rw)) webs++;
-      }
-      n += webs;
-      for (const i of wallCells) {
-        if (n >= 4) break;
+      const nearCob = cob === undefined ? wallCells : wallCells.slice().sort((a, b) => Math.abs((a % w) - (cob % w)) + Math.abs(((a / w) | 0) - ((cob / w) | 0)) - (Math.abs((b % w) - (cob % w)) + Math.abs(((b / w) | 0) - ((cob / w) | 0))));
+      for (const i of nearCob.slice(0, 8)) if (n < allow && i !== cob && decal('spider_web', i, rw)) { n++; break; }
+      for (const i of nearCob) {
+        if (n >= allow) break;
         if (!taken[i] && put('husk', i, rr.int(0, 3))) n++;
       }
     } else if (fam === 'beast') {
-      // A gnawed heap by the wall nearest the pack.
+      // One story: a gnawed heap by the wall nearest the pack (a bony room already has one) with claw marks beside it.
       const at = wallCells.sort((a, b) => distTo(a) - distTo(b))[0];
-      if (at !== undefined && put('bones', at, rr.int(0, 3))) {
+      let heap = -1;
+      if (at !== undefined && !bonyRoom && put('bones', at, rr.int(0, 3))) {
         n++;
-        for (const [dx, dy] of rr.shuffle(NEI8.slice())) {
-          if (n >= 3) break;
+        heap = at;
+        if (allow >= 3) for (const [dx, dy] of rr.shuffle(NEI8.slice())) {
           const j = at + dy * w + dx;
-          if (free(j, roomId) && walls(j % w, (j / w) | 0) >= 1 && put(n === 1 ? 'skull_pile' : 'bones', j, rr.int(0, 3))) n++;
+          if (free(j, roomId) && walls(j % w, (j / w) | 0) >= 1 && put('skull_pile', j, rr.int(0, 3))) {
+            n++;
+            break;
+          }
         }
       }
-      // Claw marks on the floor by the wall nearest the pack, and a blood smear near where it waits.
-      for (const i of wallCells.slice(0, 2)) if (decal('claw_marks', i, rr)) n++;
-      const near = cells.slice().sort((a, b) => distTo(a) - distTo(b)).slice(0, 6);
-      for (const i of rr.shuffle(near)) if (decal('blood_smear', i, rr)) {
+      const clawAt = (heap >= 0 ? wallCells.slice().sort((a, b) => Math.hypot((a % w) - (heap % w), ((a / w) | 0) - ((heap / w) | 0)) - Math.hypot((b % w) - (heap % w), ((b / w) | 0) - ((heap / w) | 0))) : wallCells).filter((i) => i !== heap);
+      for (const i of clawAt.slice(0, 8)) if (n < allow && decal('claw_marks', i, rr)) {
         n++;
         break;
       }
     } else if (fam === 'fire') {
       // Scorched floor along the walls near where the fire creatures wait.
       const byWall = wallCells.filter((i) => distTo(i) <= 3).sort((a, b) => distTo(a) - distTo(b));
-      for (const i of byWall.slice(0, 2)) if (decal('ember_burn', i, rr)) n++;
-      for (const i of rr.shuffle(cells.filter((c) => distTo(c) >= 1 && distTo(c) <= 2))) if (decal('scorch_blast', i, rr)) {
+      for (const i of byWall.slice(0, 4)) if (n < 1 && decal('ember_burn', i, rr)) n++;
+      if (allow >= 2) for (const i of rr.shuffle(cells.filter((c) => distTo(c) >= 1 && distTo(c) <= 2))) if (decal('scorch_blast', i, rr)) {
         n++;
         break;
       }
     } else {
       // Acid-ish oozes (acid, vitriol, corrosive, etc.) leave a caustic pool as well.
-      if (list.some((m) => m.def && /acid|vitriol|corro|etch|black_pudding|gelatinous/.test(m.def.id)) && new Rng(hashSeed(plan.seed, `acidd:${plan.depth}:${roomId}`)).chance(0.6)) {
+      if (allow >= 3 && list.some((m) => m.def && /acid|vitriol|corro|etch|black_pudding|gelatinous/.test(m.def.id)) && new Rng(hashSeed(plan.seed, `acidd:${plan.depth}:${roomId}`)).chance(0.6)) {
         const ra = new Rng(hashSeed(plan.seed, `acidr:${plan.depth}:${roomId}`));
         for (const i of ra.shuffle(cells.filter((c) => distTo(c) >= 1 && distTo(c) <= 3))) if (decal('acid_pool', i, ra)) {
           n++;
@@ -787,7 +792,7 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
       const start = rr.shuffle(cells.filter((i) => distTo(i) === 1))[0];
       if (start !== undefined) {
         let c = start;
-        for (let step = 0; step < 5 && n < MAX_ENCOUNTER_PROPS; step++) {
+        for (let step = 0; step < 5 && n < allow; step++) {
           // A toxic pool where the ooze waits, then the trail it leaves (the trail's long decals sit every other cell).
           if (step % 2 === 0 && decal(step === 0 ? 'slime_toxic' : 'slime_trail', c, rr)) n++;
           taken[c] = 1;

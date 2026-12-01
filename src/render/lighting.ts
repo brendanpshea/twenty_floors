@@ -1,6 +1,6 @@
 import { CanvasTexture, Color, DirectionalLight, FogExp2, HemisphereLight, LinearFilter, PointLight, Scene, SRGBColorSpace, Vector3 } from 'three';
 import type { LightPlacement, QualityLevel } from '../core/types';
-import type { ThemeLook } from './themeLooks';
+import { ACCENT, type ThemeLook } from './themeLooks';
 import { heroUniforms } from './occlusion';
 import { CELL, ENTITY_LIGHT } from './util';
 
@@ -43,6 +43,8 @@ function makeSkyTexture(horizon: number, top: number): CanvasTexture {
 export class Lighting {
   readonly hemi = new HemisphereLight(0xffffff, 0x333333, 1);
   readonly key = new DirectionalLight(0xffffff, 1);
+  /** A weak second colour from the other side (see ACCENT in themeLooks.ts), so a scene is never a single hue. */
+  readonly fill = new DirectionalLight(0xffffff, 0);
   private slots: Slot[] = [];
   private placements: LightPlacement[] = [];
   private placementY: Float32Array = new Float32Array(0);
@@ -63,6 +65,8 @@ export class Lighting {
     scene.add(this.hemi);
     scene.add(this.key);
     scene.add(this.key.target);
+    scene.add(this.fill);
+    scene.add(this.fill.target);
     this.key.shadow.mapSize.set(1024, 1024);
     const cam = this.key.shadow.camera;
     cam.left = -16;
@@ -89,6 +93,9 @@ export class Lighting {
     this.hemi.intensity = look.hemiIntensity * ENTITY_LIGHT;
     this.key.color.setHex(look.keyColor);
     this.key.intensity = look.keyIntensity * ENTITY_LIGHT;
+    const acc = ACCENT[look.id];
+    this.fill.color.setHex(acc.color);
+    this.fill.intensity = look.keyIntensity * ENTITY_LIGHT * acc.gain;
     this.tmpColor.setHex(look.heroColor);
     heroUniforms.uHeroC.value.set(this.tmpColor.r, this.tmpColor.g, this.tmpColor.b).multiplyScalar(look.heroGain);
     this.fog.color.setHex(look.fog);
@@ -140,6 +147,9 @@ export class Lighting {
     this.key.position.copy(target).add(this.keyOffset);
     this.key.target.position.copy(target);
     this.key.target.updateMatrixWorld();
+    this.fill.position.set(target.x - this.keyOffset.x, target.y + 18, target.z - this.keyOffset.z);
+    this.fill.target.position.copy(target);
+    this.fill.target.updateMatrixWorld();
     heroUniforms.uHeroP.value.set(target.x, target.y, target.z);
 
     const dx = target.x - this.lastTarget.x;
@@ -204,7 +214,7 @@ export class Lighting {
   }
 
   dispose(): void {
-    this.scene.remove(this.hemi, this.key, this.key.target);
+    this.scene.remove(this.hemi, this.key, this.key.target, this.fill, this.fill.target);
     for (const s of this.slots) {
       this.scene.remove(s.light);
       s.light.dispose();
@@ -213,5 +223,6 @@ export class Lighting {
     this.skyTex?.dispose();
     this.hemi.dispose();
     this.key.dispose();
+    this.fill.dispose();
   }
 }

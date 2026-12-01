@@ -114,6 +114,28 @@ export interface ThemeLook {
   };
 }
 
+/**
+ * A second, weak light colour per theme (a fill from the side opposite the key, no shadows) so a scene is never a single hue:
+ * cool against the warm themes, warm against the cold ones. `gain` is a share of the theme's key intensity.
+ */
+export const ACCENT: Record<ThemeId, { color: number; gain: number }> = {
+  warrens: { color: 0x4a8aa8, gain: 0.3 },
+  crypt: { color: 0xb87a48, gain: 0.26 },
+  sewers: { color: 0x6a74b8, gain: 0.28 },
+  fungal: { color: 0x40c0a0, gain: 0.26 },
+  hold: { color: 0x5a7ab0, gain: 0.28 },
+  library: { color: 0xc48a48, gain: 0.26 },
+  depths: { color: 0x9a64c0, gain: 0.28 },
+  foundry: { color: 0x4a7cb8, gain: 0.3 },
+  ice: { color: 0xd8a470, gain: 0.2 },
+  ruin: { color: 0xc89860, gain: 0.2 },
+  hell: { color: 0x3a8a98, gain: 0.3 },
+  lair: { color: 0x4a6cb0, gain: 0.3 },
+  forest: { color: 0xd8a070, gain: 0.14 },
+  marsh: { color: 0x8a78b8, gain: 0.3 },
+  peaks: { color: 0xe0b48a, gain: 0.14 },
+};
+
 export const LOOKS: Record<ThemeId, ThemeLook> = {
   warrens: {
     id: 'warrens',
