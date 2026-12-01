@@ -4,7 +4,8 @@ import { ITEMS } from '../data/items';
 import { ARROWS_OF_SLAYING, MAGIC_ITEMS } from '../data/magicItems';
 import { TOMES } from '../data/tomes';
 import { shopStock } from '../rules/character';
-import { makeSmithHubModel, withComparisons, makeHubModel, shopItems } from './mocks';
+import { weaponItemIdOf } from '../game/hudModel';
+import { casterHud, combatHud, rangerHud, makeSmithHubModel, withComparisons, makeHubModel, shopItems } from './mocks';
 import { GOLD_ICONS, ICON_NAMES, itemIconFor } from './itemIcons';
 
 const DIR = 'public/assets/icons';
@@ -68,6 +69,22 @@ describe('item icons', () => {
         expect(itemIconFor(it), it.id).toBeDefined();
       }
     }
+  });
+
+  it('every weapon an attack action can carry (atk_/throw_/offhand_/speed_/butt_) resolves to a painted icon', () => {
+    for (const it of ITEMS) {
+      if (it.kind !== 'weapon') continue;
+      for (const p of ['atk_', 'throw_', 'offhand_', 'speed_', 'butt_']) {
+        const id = weaponItemIdOf(p + it.id);
+        expect(id, p + it.id).toBe(it.id);
+        expect(itemIconFor(it), it.id).toBeDefined();
+      }
+    }
+    expect(itemIconFor(ITEMS.find((i) => i.id === 'mace')!)).toBe('morningstar');
+  });
+
+  it('every attack action in the dev UI mock bars carries its weapon id', () => {
+    for (const a of [...casterHud().actions, ...rangerHud().actions, ...combatHud().actions]) if (a.id.startsWith('atk_')) expect(a.itemId, a.id).toBe(a.id.slice(4));
   });
 
   it('everything the shop can stock, at every depth, has a painted icon', () => {

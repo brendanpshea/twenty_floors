@@ -220,7 +220,7 @@ export function casterHud(): HudModel {
     sp('spiritual_weapon', 'Spiritual Weapon', 'Bonus action: a floating weapon strikes for 1d8 + 3 force.', { cost: 'bonus', usesLeft: 2 }),
     sp('hold_person', 'Hold Person', 'Wisdom save DC 14 or paralysed (concentration).', { usesLeft: 2, enabled: false, disabledReason: 'Needs a humanoid target.' }),
     sp('spirit_guardians', 'Spirit Guardians', 'Radiant spirits circle you: 3d8 to foes that end their turn near.', { usesLeft: 1 }),
-    { id: 'atk_mace', name: 'Mace', description: 'Melee attack: +5 to hit, 1d6+3 bludgeoning.', icon: 'melee', cost: 'action', enabled: true, selected: false },
+    { id: 'atk_mace', name: 'Mace', description: 'Melee attack: +5 to hit, 1d6+3 bludgeoning.', icon: 'melee', cost: 'action', enabled: true, selected: false, itemId: 'mace' },
     { id: 'dodge', name: 'Dodge', description: 'Attacks against you have disadvantage until your next turn.', icon: 'dodge', cost: 'action', enabled: true, selected: false },
     { id: 'spell_blade_ward', name: 'Blade Ward', description: 'Resistance to weapon damage until your next turn.', icon: 'spell', cost: 'action', enabled: true, selected: false },
     { id: 'cast_heal:cure_wounds:companion', name: 'Cure Wounds (Pseudodragon)', description: 'Touch: heal Pseudodragon 2d8 plus your casting modifier. Uses a spell slot.', icon: 'spell', cost: 'action', enabled: true, selected: false, forCompanion: true },

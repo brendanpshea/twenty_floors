@@ -10,6 +10,7 @@ import type { HangingDef, HangingSet } from '../core/hangings';
 import { RUGS, rugById } from '../core/rugs';
 import type { RugDef } from '../core/rugs';
 import { RUNE_ICON_ORDERS } from './runeIcons';
+import { SPELLS } from '../data/spells';
 
 // ---------------------------------------------------------------------------
 // Style sets
@@ -132,8 +133,10 @@ export function runeIconSet(theme: ThemeId, seed: number, n: number): string[] |
   return order.length >= n ? order.slice(0, n) : null;
 }
 
-/** "chain_lightning" -> "Chain Lightning": the name a rune's aria-label says. */
+/** "wall_of_fire" -> "Wall of Fire": the spell's real display name from the data, else a small-words-aware title case. */
 export function spellRuneName(file: string): string {
+  const real = SPELLS.find((s) => s.id === file)?.name;
+  if (real) return real;
   return file
     .split('_')
     .map((w, i) => (w.length > 0 && (i === 0 || !['of', 'the', 'and'].includes(w)) ? w[0]?.toUpperCase() + w.slice(1) : w))
