@@ -1,5 +1,6 @@
 import type { ThemeLook } from '../themeLooks';
 import type { PG } from '../procgeoTheme';
+import type { CommonProp } from '../propsCommon/shared';
 import { buildBrazier } from './brazier';
 import { buildDesk } from './desk';
 import { buildDragonBones } from './dragon_bones';
@@ -49,4 +50,28 @@ export const THEME_BUILDERS: Record<string, (look: ThemeLook) => PG> = {
   ice_spike: buildIceSpike,
   snow_drift: buildSnowDrift,
   lm_ice_spire: buildIceSpire,
+};
+
+const seeded = (fn: (look: ThemeLook, seed: number) => PG, seeds: number[]): CommonProp => ({ variants: seeds.length, build: (look, vi) => fn(look, seeds[vi % seeds.length]!) });
+
+/**
+ * Theme props with several shape variants, same contract as COMMON_PROPS: props.ts builds one geometry per variant and
+ * assigns each placement a variant by a hash of its cell (the low tier builds only the first two). Variant 0 is the
+ * default build of the type's THEME_BUILDERS entry.
+ */
+export const THEME_VARIANTS: Record<string, CommonProp> = {
+  sarcophagus: { variants: 4, build: buildSarcophagus },
+  desk: { variants: 4, build: buildDesk },
+  brazier: { variants: 4, build: buildBrazier },
+  iron_bars: { variants: 4, build: buildIronBars },
+  palisade: { variants: 4, build: buildPalisade },
+  dummy: { variants: 4, build: buildDummy },
+  fallen_column: { variants: 4, build: buildFallenColumn },
+  mushrooms: seeded(buildMushrooms, [5, 6, 11, 17]),
+  giant_mushroom: seeded(buildGiantMushroom, [3, 4, 9, 14]),
+  log: seeded(buildLog, [8, 9, 21, 33]),
+  reeds: seeded(buildReeds, [12, 13, 25, 41]),
+  vines: seeded(buildVines, [17, 18, 29, 42]),
+  ice_spike: seeded(buildIceSpike, [4, 5, 12, 19]),
+  snow_drift: seeded(buildSnowDrift, [2, 3, 7, 10]),
 };
