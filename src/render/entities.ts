@@ -108,6 +108,8 @@ export class Entity {
   deathClipDone = false;
   lastShade = 1;
   dead = false;
+  /** A fallen foe that can be searched: still pickable. */
+  searchable = false;
   chestOpen = 0;
   chestWantOpen = false;
   flash = 0;
@@ -588,10 +590,14 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[] },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
+    if (st.searchable !== undefined && st.searchable !== e.searchable) {
+      e.searchable = st.searchable;
+      this.pickDirty = true;
+    }
     if (st.statuses !== undefined) this.setStatuses(e, st.statuses);
     if (st.marked !== undefined) this.setMarked(e, st.marked);
     if (st.lost !== undefined) this.setLost(e, st.lost);
@@ -772,7 +778,7 @@ export class EntityManager {
     if (!this.pickDirty) return;
     this.pickDirty = false;
     this.pickList.length = 0;
-    for (const e of this.entities.values()) if (e.visible && !e.dead) this.pickList.push(e.proxy);
+    for (const e of this.entities.values()) if (e.visible && (!e.dead || e.searchable)) this.pickList.push(e.proxy);
   }
 
   // ---- per frame ---------------------------------------------------------

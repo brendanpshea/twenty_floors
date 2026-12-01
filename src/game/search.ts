@@ -23,7 +23,7 @@ import {
 import type { TrapId } from '../data/traps';
 import { companionPassive } from './companionSenses';
 import { cellDistance } from './fog';
-import type { CacheState, FloorState, SessionCtx } from './floorState';
+import { isSeen, type CacheState, type FloorState, type SessionCtx } from './floorState';
 import { springOnWalker } from './traps';
 
 /**
@@ -54,7 +54,7 @@ export function searchable(c: CacheState): boolean {
 
 /** The searchable cache or body on a cell, or the body whose creature id was picked. */
 export function cacheAtPick(state: FloorState, pick: { entityId?: string | null; cell?: GridPos | null }): CacheState | undefined {
-  const byEntity = pick.entityId ? state.caches.find((c) => c.monsterId === pick.entityId) : undefined;
+  const byEntity = pick.entityId ? state.caches.find((c) => c.id === pick.entityId || c.monsterId === pick.entityId) : undefined;
   if (byEntity && searchable(byEntity)) return byEntity;
   const cell = pick.cell;
   return cell ? state.caches.find((c) => searchable(c) && c.pos.x === cell.x && c.pos.y === cell.y) : undefined;
@@ -72,9 +72,9 @@ const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 /** Push a cache's glint to the renderer (or take it away once it is searched). */
 export function showCache(ctx: SessionCtx, c: CacheState): void {
   const r = ctx.deps.renderer;
-  if (!searchable(c)) {
+  if (!searchable(c) || !isSeen(ctx.state, c.pos)) {
     r.removeSearchMark?.(c.id);
-    if (c.monsterId) r.setEntityState(c.monsterId, { searchable: false });
+    if (c.monsterId && c.searched) r.setEntityState(c.monsterId, { searchable: false });
     return;
   }
   const trapped = c.trap !== undefined && !c.trap.spent && c.trap.spotted;
