@@ -32,6 +32,7 @@ import { Lighting } from './lighting';
 import { Markers } from './markers';
 import { TrapMarkers } from './traps';
 import { SearchMarkers } from './searchMarks';
+import { LockedGate } from './gate';
 import { HazardMarkers } from './hazards';
 import { ModelCache } from './modelCache';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
@@ -90,6 +91,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly markers = new Markers();
   private readonly trapMarkers = new TrapMarkers();
   private readonly searchMarkers = new SearchMarkers();
+  private readonly gate = new LockedGate();
   private readonly hazardMarkers = new HazardMarkers();
   private readonly entityGroup = new Group();
   private readonly fxGroup = new Group();
@@ -152,7 +154,7 @@ class RendererImpl implements RendererWithDebug {
     this.lighting = new Lighting(this.scene);
     this.offPropModels = onPropModelsReady(() => this.rebuildProps());
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
-    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.searchMarkers.group);
+    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.searchMarkers.group, this.gate.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
       groundAt: (x, y) => this.groundAt(x, y),
@@ -323,6 +325,7 @@ class RendererImpl implements RendererWithDebug {
     this.trapMarkers.clear();
     this.hazardMarkers.clear();
     this.searchMarkers.clear();
+    this.gate.clear();
     const look = lookFor(plan);
     this.plan = plan;
     this.look = look;
@@ -540,6 +543,15 @@ class RendererImpl implements RendererWithDebug {
     this.searchMarkers.remove(id);
   }
 
+  /** Show the locked door over its cells (src/game/lock.ts), or take it away (null: it was opened, or the floor ended). */
+  setGate(cells: readonly GridPos[] | null): void {
+    if (!cells || !this.plan || !this.fow || !this.floor) {
+      this.gate.clear();
+      return;
+    }
+    this.gate.set(cells, this.plan.width, this.fow, this.floor.bake, (x, y) => this.groundAt(x, y));
+  }
+
   /** Show or update a floor hazard (src/core/hazards.ts): a vent, a noticed cracked tile or thin ice, or what a collapse or break left. */
   setHazard(id: string, cell: GridPos, view: HazardView): void {
     this.hazardMarkers.set(id, cell, view, this.groundAt(cell.x, cell.y));
@@ -609,6 +621,7 @@ class RendererImpl implements RendererWithDebug {
     this.markers.dispose();
     this.trapMarkers.dispose();
     this.searchMarkers.dispose();
+    this.gate.dispose();
     this.hazardMarkers.dispose();
     this.lighting.dispose();
     this.models.dispose();

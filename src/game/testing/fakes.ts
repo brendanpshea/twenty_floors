@@ -97,6 +97,11 @@ export class FakeRenderer implements Renderer3D {
       e.visible = true;
     }
   }
+  /** The locked door's cells while it is shown (null: none, or opened). */
+  gate: GridPos[] | null = null;
+  setGate(cells: readonly GridPos[] | null): void {
+    this.gate = cells ? cells.map((c) => ({ ...c })) : null;
+  }
   /** Entities put somewhere without walking (teleports, spawns), in order. */
   placed: string[] = [];
   placeEntity(id: string, pos: GridPos): void {

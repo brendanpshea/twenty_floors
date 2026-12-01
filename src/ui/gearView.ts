@@ -2,7 +2,7 @@ import type { GearIntent, GearModel, ItemDef } from '../core/types';
 import { button, h, prettifyId } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
-import { itemIconImg } from './itemIcons';
+import { itemImg } from './keyIcon';
 import { inputText } from '../input/device';
 
 /**
@@ -32,7 +32,7 @@ export function iconForItem(item: ItemDef): string {
 
 /** The glyph for an item row: its painted icon if it has one, else the line-drawn SVG. `px` is the painted size. */
 export function itemGlyph(def: ItemDef | undefined, px = 36): Node {
-  return (def && itemIconImg(def, px)) || createIcon(def ? iconForItem(def) : undefined);
+  return (def && itemImg(def, px)) || createIcon(def ? iconForItem(def) : undefined);
 }
 
 export function itemStat(item: ItemDef): string {
@@ -120,7 +120,7 @@ export class GearView {
     const slot = (label: string, id: string | undefined): HTMLElement => {
       const r = h('div', 'tf-equip-slot');
       const def = id ? model.items[id] : undefined;
-      const img = def ? itemIconImg(def, 28) : null;
+      const img = def ? itemImg(def, 28) : null;
       const val = h('span', `tf-equip-v${id ? '' : ' is-empty'}`, id ? nameOf(id) : 'Empty');
       r.append(h('span', 'tf-equip-k', label));
       if (img) {

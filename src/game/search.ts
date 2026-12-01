@@ -24,6 +24,8 @@ import type { TrapId } from '../data/traps';
 import { companionPassive } from './companionSenses';
 import { cellDistance } from './fog';
 import { isSeen, type CacheState, type FloorState, type SessionCtx } from './floorState';
+import { KEY_ITEM_ID } from '../data/keys';
+import { gateShut, hasKey } from './lock';
 import { springOnWalker } from './traps';
 
 /**
@@ -43,6 +45,7 @@ export function makeCaches(plan: FloorState['plan'], theme: FloorState['plan']['
     dc: c.dc,
     noticed: false,
     searched: false,
+    ...(c.holds === 'key' ? { holdsKey: true } : {}),
     ...(c.trap ? { trap: oneShot(createTrap(`cachetrap_${i}`, c.trap as TrapId, c.pos, plan.depth, theme)) } : {}),
   }));
 }
@@ -155,7 +158,10 @@ export function markBodies(ctx: SessionCtx, fought: readonly string[]): void {
 }
 
 export function makeBody(state: FloorState, monsterId: string, name: string, pos: GridPos, big: boolean): CacheState {
+  // The floor's key rides with the boss when it is not hidden in a cache.
+  const key = state.plan.lock?.key.in === 'boss' && state.monsters.some((m) => m.creature.id === monsterId && m.boss);
   return {
+    ...(key ? { holdsKey: true } : {}),
     id: `body_${monsterId}`,
     kind: 'body',
     pos: { x: pos.x, y: pos.y },
@@ -228,6 +234,9 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
 
   const roll = rollSearch(syncFromCreature(state.pc, state.player), c.dc, state.floorRng.fork(`search:${c.id}`));
   const find = foundBy(findOf(state, c), roll.success);
+  // The floor's key is never missed by a search (while the door is still shut).
+  const key = c.holdsKey === true && gateShut(state) && !hasKey(state.pc);
+  if (key) find.items = [...find.items, { itemId: KEY_ITEM_ID, quantity: 1 }];
   c.searched = true;
   showCache(ctx, c);
   const next = syncFromCreature(state.pc, state.player);
@@ -243,10 +252,11 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
   ctx.rebuildPlayer();
   deps.audio.play('coins');
   deps.renderer.floatText(c.pos, `+${find.gold} gold`, 'info');
-  ctx.say(`Found: ${names.join(', ')} (Investigation ${roll.total} vs DC ${roll.dc}).${roll.success ? '' : ' Nothing else turned up.'}`);
+  ctx.say(`Found: ${names.join(', ')} (Investigation ${roll.total} vs DC ${roll.dc}).${roll.success || key ? '' : ' Nothing else turned up.'}`);
   deps.ui.loot({ source: 'found', gold: find.gold, items: find.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
   ctx.hud();
-  if (find.items.length > 0) ctx.hint({ id: 'inventory', kind: 'control', text: 'New item. Press I to open your pack.', anchor: 'bag' });
+  if (key) ctx.hint({ id: 'key', kind: 'concept', text: 'A key. Tap the locked door to use it.' });
+  else if (find.items.length > 0) ctx.hint({ id: 'inventory', kind: 'control', text: 'New item. Press I to open your pack.', anchor: 'bag' });
   return true;
 }
 

@@ -60,6 +60,8 @@ export interface FloorBase {
   /** Plan caches in order: [noticed | searched << 1 | trap bits << 2]; bodies: [creature id, searched]. Absent in older snapshots. */
   caches?: number[];
   bodies?: [string, number][];
+  /** The locked side room: [opened | forceSpent << 1, forcing tries]. Absent when the floor has none (and in older snapshots). */
+  lock?: [number, number];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
   hazards?: [number, number][];
   /** Fog of war, one bit per cell, base64. */
@@ -188,6 +190,7 @@ export function planHash(plan: FloorPlan, monsters: readonly Creature[], traps: 
     monsters.map((m) => `${m.id}:${m.defId}@${m.pos.x},${m.pos.y}:${m.maxHp}`).join(';'),
     traps.map((t) => `${t.id}:${t.kind}@${t.pos.x},${t.pos.y}`).join(';'),
     (plan.hazards ?? []).map((h) => `${h.kind}@${h.pos.x},${h.pos.y}`).join(';'),
+    plan.lock ? `lock:${plan.lock.room}:${plan.lock.gate.map((g) => `${g.x},${g.y}`).join('/')}:${plan.lock.chest.x},${plan.lock.chest.y}:${JSON.stringify(plan.lock.key)}` : '',
   ];
   return hashString(parts.join('|'));
 }

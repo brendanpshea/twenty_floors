@@ -16,6 +16,8 @@ import {
   topUpParty,
   chestLoot,
   CACHE_RULE,
+  VAULT_RULE,
+  vaultLoot,
   cacheFind,
   companionLevel,
   companionLongRest,
@@ -507,7 +509,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     }
     if (!walkTo(room.center, room.role)) return finishWith(result, cur, startPotions, potionsFound, party);
     if (room.role === 'treasure') {
-      const cacheOpts = (plan.caches?.length ?? 0) > 0 ? { cacheShare: CACHE_RULE.goldShare, ...(treasureIndex === 0 ? { noConsumable: true } : {}) } : {};
+      // The chests also give up the locked room's share of the gold (src/rules/vault.ts).
+      const share = ((plan.caches?.length ?? 0) > 0 ? CACHE_RULE.goldShare : 0) + (plan.lock ? VAULT_RULE.goldShare : 0);
+      const cacheOpts = share > 0 ? { cacheShare: share, ...((plan.caches?.length ?? 0) > 0 && treasureIndex === 0 ? { noConsumable: true } : {}) } : {};
       const loot = chestLoot(depth, rng, cacheOpts);
       const arrow = arrowFor(arrowDrop, treasureIndex++);
       if (arrow) {
@@ -534,6 +538,18 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         for (let k = 0; k < stack.quantity; k++) cur = addPotion(cur);
         potionsFound += stack.quantity;
       }
+    }
+  }
+  // The locked side room: the bot (like the game's autoplay) finds the key in the cache that holds it and opens the room, so measured
+  // runs see the vault chest: its gold and its consumables (its magic gear counts on the gear schedule, like every chest's).
+  if (plan.lock) {
+    const vault = vaultLoot(depth, rng.fork('vault'));
+    result.chestGold += vault.gold;
+    cur = { ...cur, gold: cur.gold + vault.gold };
+    for (const stack of vault.items) {
+      if (getItem(stack.itemId)?.kind !== 'consumable') continue;
+      for (let k = 0; k < stack.quantity; k++) cur = addPotion(cur);
+      potionsFound += stack.quantity;
     }
   }
   result.cleared = true;

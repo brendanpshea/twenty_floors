@@ -1,5 +1,6 @@
 import { ITEMS } from '../data/items';
 import { ARROWS_OF_SLAYING, MAGIC_ITEMS } from '../data/magicItems';
+import { KEYS } from '../data/keys';
 import { TOMES } from '../data/tomes';
 import type { ItemDef } from '../core/types';
 
@@ -8,7 +9,7 @@ import type { ItemDef } from '../core/types';
  * in their own with setItemCatalog so they never depend on data contents.
  */
 /** The real catalog: the mundane and +N items of data/items plus the magic items of data/magicItems. */
-const DEFAULT_CATALOG: readonly ItemDef[] = [...ITEMS, ...MAGIC_ITEMS, ...ARROWS_OF_SLAYING, ...TOMES];
+const DEFAULT_CATALOG: readonly ItemDef[] = [...ITEMS, ...MAGIC_ITEMS, ...ARROWS_OF_SLAYING, ...TOMES, ...KEYS];
 let catalog: readonly ItemDef[] = DEFAULT_CATALOG;
 
 export function setItemCatalog(items: readonly ItemDef[]): void {

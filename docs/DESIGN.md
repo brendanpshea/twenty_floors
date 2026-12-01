@@ -276,6 +276,10 @@ A floor is fully determined by `(runSeed, depth)`.
 
 A few props hold gold and supplies: 3 to 5 a floor, hidden at DC 10 + floor/3 (a quarter in plain sight, DC 8), noticed by passive Perception (hero or companion) from 6 cells in sight. The hero searches one next to it with an Investigation check: a success finds everything, a failure the gold only. Fallen bosses, elites and one or two gear carriers stay as searchable bodies. About one cache in five (floor 3 on) is trapped, using the small trap kinds and the normal detect and disarm rules. The treasure is moved out of the chests (25% of the gold, one consumable), not added. No magic weapons or armour. See docs/STATUS.md.
 
+### The locked side room (HOUSE RULE)
+
+Most floors from 2 to 19 have one small dead-end side room behind a locked door. The floor's key is hidden in a search cache (or carried by the boss); with it the door opens ("The lock turns."), without it the hero may force the door with one Strength (Athletics) check (DC 15 to 19 by depth), one try per rest. Inside are the room's chest and a vault chest: a little gold (paid out of the other chests, not added) and, from floor 4, usually a magic item the shop does not sell (runed or named gear, wondrous items), else two potions. See docs/STATUS.md.
+
 ### Floor hazards (floors 10+, HOUSE RULES)
 
 Three hazards for the deep floors, all in one tuning table (`HAZARD_TUNING` in
