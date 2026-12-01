@@ -2756,3 +2756,121 @@
 .tf-faces-panel {
   grid-column: 1 / -1;
 }
+
+/* ---------- Hub: sections, summary, two panes ---------- */
+
+.tf-hub-head {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.tf-hub-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+}
+.tf-hub-who {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.2;
+  min-width: 0;
+}
+.tf-hub-who-name {
+  color: var(--tf-amber);
+  font-weight: 600;
+}
+.tf-hub-who-sub {
+  color: var(--tf-faint);
+  font-size: 0.85em;
+}
+.tf-hub-chips {
+  display: flex;
+  gap: 6px;
+}
+.tf-hub-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 999px;
+  background: rgba(8, 7, 11, 0.5);
+  white-space: nowrap;
+}
+.tf-hub-chip-k {
+  color: var(--tf-faint);
+  font-size: 0.8em;
+  letter-spacing: 0.06em;
+}
+.tf-hub-chip-v {
+  font-variant-numeric: tabular-nums;
+}
+.tf-hub-tabs {
+  position: sticky;
+  top: calc(-1 * clamp(12px, 2.6vmin, 28px));
+  z-index: 3;
+  width: min(100%, 1360px);
+  margin: 0 auto 10px;
+  padding: 6px 0;
+  background: #0f0d14;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.tf-hub-tabs .tf-tab {
+  position: relative;
+  flex: 1 1 0;
+  min-width: max-content;
+  min-height: 44px;
+  white-space: nowrap;
+}
+.tf-tab-dot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--tf-amber);
+  box-shadow: 0 0 6px var(--tf-amber);
+}
+.tf-hub-single,
+.tf-hub-split {
+  width: min(100%, 1360px);
+  margin: 0 auto;
+  min-width: 0;
+}
+.tf-hub-split {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: clamp(10px, 2vmin, 20px);
+  align-items: start;
+}
+.tf-hub-pane {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .tf-hub-sub,
+  .tf-hub-who-sub {
+    display: none;
+  }
+  .tf-hub-title {
+    font-size: 1.15rem;
+  }
+  .tf-hub-head {
+    gap: 6px 12px;
+  }
+  .tf-hub-summary {
+    flex: 1 1 100%;
+    justify-content: space-between;
+    flex-wrap: nowrap;
+  }
+  .tf-hub-who {
+    align-items: flex-start;
+  }
+  .tf-hub-chip {
+    padding: 3px 8px;
+  }
+}
