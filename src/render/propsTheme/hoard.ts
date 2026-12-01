@@ -48,7 +48,7 @@ const PALETTES: Record<DragonTint, Palette> = {
   blue: { coin: [0x6a5218, 0xd0a830, 0xf4d058, 0xfffadc], gems: [[GEM.sapphire, 50], [GEM.diamond, 20], [GEM.emerald, 10], [GEM.ruby, 10], [GEM.amethyst, 10]], gold: 0xe0c040, silver: 0xd0d8e8 },
   green: { coin: [0x4e5410, 0xb4a824, 0xe8d838, 0xfcf8b0], gems: [[GEM.emerald, 50], [GEM.topaz, 15], [GEM.diamond, 10], [GEM.ruby, 15], [GEM.sapphire, 10]], gold: 0xd8c030, silver: 0xc0ccb8 },
   black: { coin: [0x4a3410, 0xb48a24, 0xe4b838, 0xf8e8a0], gems: [[GEM.onyx, 35], [GEM.amethyst, 25], [GEM.ruby, 15], [GEM.diamond, 15], [GEM.emerald, 10]], gold: 0xc8a030, silver: 0xa8aab8 },
-  white: { coin: [0x80786a, 0xd4ccb4, 0xf8f2e0, 0xffffff], gems: [[GEM.diamond, 45], [GEM.sapphire, 30], [GEM.amethyst, 10], [GEM.ruby, 8], [GEM.emerald, 7]], gold: 0xe8d890, silver: 0xe0e8f0 },
+  white: { coin: [0x74643c, 0xd0b468, 0xf4e0a0, 0xfffff0], gems: [[GEM.diamond, 45], [GEM.sapphire, 30], [GEM.amethyst, 10], [GEM.ruby, 8], [GEM.emerald, 7]], gold: 0xe8d890, silver: 0xe0e8f0 },
 };
 
 const palOf = (c: string | undefined): Palette => PALETTES[(c as DragonTint) in PALETTES ? (c as DragonTint) : 'red'];
@@ -279,19 +279,19 @@ export function buildHoard(tier: HoardTier, colour: string | undefined, variant:
   const seg = fine ? 8 : 6;
   const gold = pal.gold, silver = pal.silver;
   if (tier === 2) {
-    obj((z) => shield(z, 0x6a6e78, gold, fine ? 12 : 9), 0.6, { sink: 0.1, tilt: 0.28 });
-    obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.04, tilt: 0.55, k: 1.5 });
-    obj((z) => goblet(z, gold, seg), 0.13, { prefer: 'high', sink: 0.07, tilt: 0.5 });
-    obj((z) => goblet(z, silver, seg), 0.13, { sink: 0.08, tilt: 0.7 });
+    obj((z) => shield(z, 0x7a3a2a, gold, fine ? 12 : 9), 0.6, { sink: 0.22, tilt: 0.75, k: 0.8 });
+    obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.05, tilt: 0.55, k: 2.0 });
+    obj((z) => goblet(z, gold, seg), 0.13, { prefer: 'high', sink: 0.1, tilt: 0.5, k: 1.6 });
+    obj((z) => goblet(z, silver, seg), 0.13, { sink: 0.1, tilt: 0.7, k: 1.6 });
     obj((z) => hilt(z, silver, gold), 0.12, { prefer: 'high', sink: 0.0, tilt: 0.7, lift: 0.3, k: 1.5 });
     obj((z) => hilt(z, 0x8a8e98, gold), 0.12, { sink: 0.0, tilt: 0.9, lift: 0.3, k: 1.5 });
   } else if (tier === 1) {
-    obj((z) => goblet(z, variant === 1 ? silver : gold, seg), 0.13, { prefer: 'high', sink: 0.07, tilt: 0.5 });
-    if (variant !== 1) obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.04, tilt: 0.55, k: 1.5 });
+    obj((z) => goblet(z, variant === 1 ? silver : gold, seg), 0.13, { prefer: 'high', sink: 0.1, tilt: 0.5, k: 1.5 });
+    if (variant !== 1) obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.05, tilt: 0.55, k: 2.0 });
     else obj((z) => hilt(z, silver, gold), 0.12, { sink: 0.0, tilt: 0.8, lift: 0.3, k: 1.5 });
-  } else if (variant === 0) obj((z) => goblet(z, gold, seg - 1), 0.13, { sink: 0.07, tilt: 0.6 });
+  } else if (variant === 0) obj((z) => goblet(z, gold, seg - 1), 0.13, { sink: 0.1, tilt: 0.6, k: 1.5 });
   else if (variant === 1) obj((z) => hilt(z, silver, gold), 0.12, { sink: 0.0, tilt: 0.8, lift: 0.3, k: 1.5 });
-  else obj((z) => crown(z, gold, pickGem(pal, r), seg), 0.26, { sink: 0.04, tilt: 0.6, k: 1.5 });
+  else obj((z) => crown(z, gold, pickGem(pal, r), seg), 0.26, { sink: 0.05, tilt: 0.6, k: 2.0 });
   const nGems = sp.gems[0] + Math.floor(r() * (sp.gems[1] - sp.gems[0] + 1));
   for (let i = 0; i < nGems; i++) {
     const gr = 0.11 + r() * 0.08 + tier * 0.02;
