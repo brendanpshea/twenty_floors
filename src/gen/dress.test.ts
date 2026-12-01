@@ -159,7 +159,7 @@ describe('encounter dressing', () => {
 
   it('dresses rooms after their monsters with flat props, deterministically, and the floor stays valid', () => {
     const cases: Array<[ThemeId, ReturnType<typeof fam>, string[], string[]]> = [
-      ['warrens', fam('giant_spider', 'beast'), ['cobweb', 'husk'], []],
+      ['warrens', fam('giant_spider', 'beast'), ['cobweb', 'husk'], ['spider_web']],
       ['sewers', fam('gray_ooze', 'ooze'), [], ['slime_toxic', 'slime_trail']],
       ['foundry', fam('magma_mephit', 'elemental', ['fire']), [], ['ember_burn', 'scorch_blast']],
       ['warrens', fam('giant_rat', 'beast'), ['bones', 'skull_pile'], ['claw_marks', 'blood_smear']],

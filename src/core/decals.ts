@@ -9,7 +9,9 @@
  */
 import type { CreatureType, ThemeId } from './types';
 
-export type DecalId = 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill';
+export type DecalId =
+  | 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill'
+  | 'acid_pool' | 'ash_pile' | 'bone_scatter' | 'dust_rubble' | 'gem_scatter' | 'hell_circle' | 'ice_puddle' | 'lava_crack' | 'lightning_burn' | 'poison_mist' | 'potion_spill' | 'sand_drift' | 'spider_web' | 'straw_scatter' | 'tar_puddle' | 'water_puddle';
 
 export interface DecalDef {
   id: DecalId;
@@ -38,6 +40,22 @@ export const DECALS: readonly DecalDef[] = [
   { id: 'claw_marks', file: 'claw_marks.webp', w: 227, h: 256, size: [0.9, 1.2], dim: 0.8 },
   { id: 'arcane_circle', file: 'arcane_circle.webp', w: 252, h: 256, size: [2.2, 3], dim: 0.9 },
   { id: 'coin_spill', file: 'coin_spill.webp', w: 256, h: 239, size: [0.9, 1.3], dim: 0.9 },
+  { id: 'acid_pool', file: 'acid_pool.webp', w: 256, h: 252, size: [1.0, 1.5], dim: 0.8 },
+  { id: 'ash_pile', file: 'ash_pile.webp', w: 256, h: 235, size: [1.1, 1.7], dim: 0.8 },
+  { id: 'bone_scatter', file: 'bone_scatter.webp', w: 256, h: 229, size: [0.8, 1.3], dim: 0.8 },
+  { id: 'dust_rubble', file: 'dust_rubble.webp', w: 256, h: 241, size: [1.1, 1.8], dim: 0.8 },
+  { id: 'gem_scatter', file: 'gem_scatter.webp', w: 256, h: 229, size: [0.8, 1.1], dim: 0.9 },
+  { id: 'hell_circle', file: 'hell_circle.webp', w: 256, h: 256, size: [2.2, 3], dim: 0.9 },
+  { id: 'ice_puddle', file: 'ice_puddle.webp', w: 256, h: 249, size: [1, 1.6], dim: 0.9 },
+  { id: 'lava_crack', file: 'lava_crack.webp', w: 250, h: 256, size: [1.2, 1.8], dim: 0.9 },
+  { id: 'lightning_burn', file: 'lightning_burn.webp', w: 256, h: 253, size: [1.2, 1.8], dim: 0.85 },
+  { id: 'poison_mist', file: 'poison_mist.webp', w: 256, h: 248, size: [1.1, 1.8], dim: 0.8 },
+  { id: 'potion_spill', file: 'potion_spill.webp', w: 256, h: 220, size: [0.8, 1.1], dim: 0.85 },
+  { id: 'sand_drift', file: 'sand_drift.webp', w: 256, h: 194, size: [1.2, 1.8], dim: 0.85 },
+  { id: 'spider_web', file: 'spider_web.webp', w: 255, h: 256, size: [1, 1.4], dim: 0.85 },
+  { id: 'straw_scatter', file: 'straw_scatter.webp', w: 256, h: 249, size: [1.0, 1.5], dim: 0.8 },
+  { id: 'tar_puddle', file: 'tar_puddle.webp', w: 256, h: 240, size: [1, 1.6], dim: 0.8 },
+  { id: 'water_puddle', file: 'water_puddle.webp', w: 256, h: 210, size: [1, 1.6], dim: 0.85 },
 ];
 
 export const decalById = (id: string): DecalDef | undefined => DECALS.find((d) => d.id === id);
@@ -56,7 +74,7 @@ export const DECAL_TUNING = {
   /** Master switch: off, no floor has static decals. */
   enabled: true,
   /** Most static decals on one floor (the encounter dressing's included). */
-  maxStatic: 36,
+  maxStatic: 44,
   /** Chance that an eligible room gets moss, frost, an arcane circle or a coin spill. */
   roomChance: 0.45,
   /** Death and spell decals kept per floor; the oldest is removed first. */

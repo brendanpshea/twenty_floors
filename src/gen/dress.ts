@@ -719,7 +719,7 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
     }
     // A spell circle under a controller that holds the back of the room (one per room, half the time).
     const ctl = list.find((m) => m.def?.tactic === 'controller' && m.pos);
-    if (ctl?.pos && new Rng(hashSeed(plan.seed, `arc:${plan.depth}:${roomId}`)).chance(0.5) && tryAddDecal(plan, dctx, 'arcane_circle', ctl.pos.x + 0.5, ctl.pos.y + 0.5, new Rng(hashSeed(plan.seed, `arcr:${plan.depth}:${roomId}`)), { s: 2.2 })) total++;
+    if (ctl?.pos && new Rng(hashSeed(plan.seed, `arc:${plan.depth}:${roomId}`)).chance(0.5) && tryAddDecal(plan, dctx, plan.theme === 'hell' ? 'hell_circle' : 'arcane_circle', ctl.pos.x + 0.5, ctl.pos.y + 0.5, new Rng(hashSeed(plan.seed, `arcr:${plan.depth}:${roomId}`)), { s: 2.2 })) total++;
     let fam: MonsterFamily | null = null;
     for (const f of FAMILY_ORDER) if ((counts.get(f) ?? 0) > (fam ? (counts.get(fam) ?? 0) : 0)) fam = f;
     if (!fam) continue;
@@ -735,6 +735,15 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
     if (fam === 'spider') {
       const corners = wallCells.filter((i) => walls(i % w, (i / w) | 0) >= 2);
       for (const i of corners.slice(0, 2)) if (put('cobweb', i, 0)) n++;
+      // A painted web on the floor by a wall, one or two (own fork: the other dressing is unchanged).
+      const rw = new Rng(hashSeed(plan.seed, `webdec:${plan.depth}:${roomId}`));
+      const wantWebs = rw.int(1, 2);
+      let webs = 0;
+      for (const i of rw.shuffle(wallCells.slice())) {
+        if (webs >= wantWebs) break;
+        if (decal('spider_web', i, rw)) webs++;
+      }
+      n += webs;
       for (const i of wallCells) {
         if (n >= 4) break;
         if (!taken[i] && put('husk', i, rr.int(0, 3))) n++;
@@ -766,6 +775,14 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
         break;
       }
     } else {
+      // Acid-ish oozes (acid, vitriol, corrosive, etc.) leave a caustic pool as well.
+      if (list.some((m) => m.def && /acid|vitriol|corro|etch|black_pudding|gelatinous/.test(m.def.id)) && new Rng(hashSeed(plan.seed, `acidd:${plan.depth}:${roomId}`)).chance(0.6)) {
+        const ra = new Rng(hashSeed(plan.seed, `acidr:${plan.depth}:${roomId}`));
+        for (const i of ra.shuffle(cells.filter((c) => distTo(c) >= 1 && distTo(c) <= 3))) if (decal('acid_pool', i, ra)) {
+          n++;
+          break;
+        }
+      }
       // Ooze: a trail from beside the monster toward the nearest wall.
       const start = rr.shuffle(cells.filter((i) => distTo(i) === 1))[0];
       if (start !== undefined) {

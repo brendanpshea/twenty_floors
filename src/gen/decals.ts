@@ -2,7 +2,7 @@ import type { Rng } from '../core/rng';
 import { DECAL_TUNING, MOSS_THEMES, decalById, type DecalId, type PlacedDecal } from '../core/decals';
 import type { FloorPlan, Room } from '../core/types';
 import { CellKind } from '../core/types';
-import { NEI8 } from './grid';
+import { NEI4, NEI8 } from './grid';
 import { rugFootprint } from './rugs';
 
 /**
@@ -63,7 +63,7 @@ export function decalFits(plan: FloorPlan, ctx: DecalCtx, id: DecalId, x: number
   return true;
 }
 
-const STAINS: ReadonlySet<DecalId> = new Set(['blood_pool', 'blood_smear', 'scorch_blast', 'ember_burn', 'slime_toxic', 'slime_trail', 'ichor_splat', 'claw_marks']);
+const STAINS: ReadonlySet<DecalId> = new Set(['blood_pool', 'blood_smear', 'scorch_blast', 'ember_burn', 'slime_toxic', 'slime_trail', 'ichor_splat', 'claw_marks', 'ash_pile', 'lava_crack', 'lightning_burn', 'acid_pool', 'tar_puddle', 'water_puddle', 'ice_puddle', 'potion_spill', 'poison_mist']);
 
 /** Adds a decal at a point if it fits and the floor is under the cap; true when added. Size and turn come from `rng`. */
 export function tryAddDecal(plan: FloorPlan, ctx: DecalCtx, id: DecalId, x: number, y: number, rng: Rng, o: { s?: number } = {}): boolean {
@@ -141,7 +141,7 @@ export function placeDecals(plan: FloorPlan, rng: Rng): void {
         let done = false;
         for (const i of near.slice(0, 14)) {
           const [x, y] = [(i % W) + 0.5, ((i / W) | 0) + 0.5];
-          if (tryAddDecal(plan, ctx, 'arcane_circle', x, y, rg, { s: size })) {
+          if (tryAddDecal(plan, ctx, theme === 'hell' ? 'hell_circle' : 'arcane_circle', x, y, rg, { s: size })) {
             done = true;
             break;
           }
@@ -160,9 +160,108 @@ export function placeDecals(plan: FloorPlan, rng: Rng): void {
     }
   }
 
+  placeExtraDecals(plan, ctx, rng.fork('extra'));
+
   // Frost round the cold vents.
   const rv = rng.fork('vents');
   for (const h of plan.hazards ?? []) if (h.kind === 'vent' && h.element === 'cold') tryAddDecal(plan, ctx, 'frost_patch', h.pos.x + 0.5, h.pos.y + 0.5, rv, { s: 2 });
+}
+
+/** Static decals left free for the encounter dressing (spider webs, acid pools) when the extras are placed. */
+const ENCOUNTER_RESERVE = 6;
+
+/**
+ * The second sheet (December 2026): themed floor litter. Runs after the first sheet's rules, on its own forks, so the older
+ * decals of a seed do not move; modest per room (0..2 each, chance-gated) and held under maxStatic - ENCOUNTER_RESERVE.
+ */
+function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
+  const W = plan.width;
+  const theme = plan.theme;
+  const limit = DECAL_TUNING.maxStatic - ENCOUNTER_RESERVE;
+  const cellsOf = (room: Room): number[] => {
+    const out: number[] = [];
+    for (let i = 0; i < plan.roomIds.length; i++) if (plan.roomIds[i] === room.id && plan.kinds[i] === CellKind.Floor) out.push(i);
+    return out;
+  };
+  const wallN = (i: number): number => NEI8.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === CellKind.Wall).length;
+  const cornerN = (i: number): number => NEI4.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === CellKind.Wall).length;
+  const nearKind = (i: number, k: CellKind): number => NEI8.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === k).length;
+  const scatter = (id: DecalId, cells: number[], want: number, rg: Rng, score?: (i: number) => number): number => {
+    const order = rg.shuffle(cells.slice());
+    if (score) order.sort((a, b) => score(b) - score(a));
+    let n = 0;
+    for (const i of order) {
+      if (n >= want || (plan.decals?.length ?? 0) >= limit) break;
+      const [x, y] = jitterIn(W, i, rg);
+      if (tryAddDecal(plan, ctx, id, x, y, rg)) n++;
+    }
+    return n;
+  };
+  const lair = plan.lair?.colour;
+  const rooms = plan.rooms.filter((r) => r.role !== 'passage');
+  const chest = plan.spawns.filter((s) => s.role === 'chest');
+  const WET: readonly string[] = ['sewers', 'marsh', 'depths', 'fungal'];
+  const FIERY: readonly string[] = ['foundry', 'hell'];
+  const BONY: readonly string[] = ['crypt', 'warrens', 'hold'];
+  for (const room of rooms) {
+    const cells = cellsOf(room);
+    if (cells.length < 6) continue;
+    const rg = rng.fork(`room:${room.id}`);
+    const purpose = room.purpose;
+    const boss = room.role === 'boss';
+    const near = (id: DecalId, chance: number, max: number, score?: (i: number) => number): void => {
+      if (rg.chance(chance)) scatter(id, cells, rg.int(1, max), rg, score);
+    };
+    if (WET.includes(theme) || purpose === 'cistern' || purpose === 'flooded' || purpose === 'reedbed') {
+      // Puddles, favouring cells beside water.
+      near('water_puddle', purpose === 'cistern' || purpose === 'flooded' ? 0.7 : 0.35, 2, (i) => nearKind(i, CellKind.Water) * 2 + rg.next());
+    }
+    if (FIERY.includes(theme)) {
+      near('ash_pile', 0.4, 2, (i) => wallN(i) + rg.next());
+      if (theme === 'hell' || purpose === 'slagpit' || purpose === 'smithy') near('lava_crack', 0.4, 2);
+    }
+    if (theme === 'foundry' || theme === 'sewers') near('tar_puddle', 0.3, 1);
+    if (theme === 'ruin' || theme === 'depths' || purpose === 'collapsed' || purpose === 'rockfall' || purpose === 'toppled') near('dust_rubble', 0.4, 2, (i) => wallN(i) + rg.next());
+    if (theme === 'ruin') near('sand_drift', 0.3, 1, (i) => wallN(i) + rg.next());
+    if (theme === 'ice') near('ice_puddle', 0.4, 2);
+    // A web in a corner (crypt, depths and forest stand for the cave-like themes).
+    if ((theme === 'crypt' || theme === 'depths' || theme === 'forest') && rg.chance(0.25)) scatter('spider_web', cells.filter((i) => cornerN(i) >= 2), 1, rg);
+    if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
+    else if (purpose === 'den' || purpose === 'nest') near('bone_scatter', 0.5, 2);
+    if (purpose === 'barracks' || purpose === 'camp' || purpose === 'den' || purpose === 'nest') near('straw_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
+    if (purpose === 'study' || purpose === 'archive' || purpose === 'smithy' || purpose === 'sacrifice') near('potion_spill', purpose === 'study' ? 0.5 : 0.25, 1);
+    if (room.role === 'treasure' || purpose === 'hoard' || (theme === 'lair' && boss)) {
+      const coins = (plan.decals ?? []).filter((d) => d.id === 'coin_spill' && plan.roomIds[Math.floor(d.y) * W + Math.floor(d.x)] === room.id);
+      const mine = chest.filter((c) => c.roomId === room.id);
+      const beside = mine.flatMap((c) => NEI8.map(([dx, dy]) => (c.pos.y + dy) * W + c.pos.x + dx)).filter((i) => cells.includes(i));
+      const want = theme === 'lair' && boss ? 2 : rg.int(1, 2);
+      let n = 0;
+      for (const c of coins) if (n < want) n += scatter('gem_scatter', cells.filter((i) => Math.abs((i % W) + 0.5 - c.x) <= 2 && Math.abs(((i / W) | 0) + 0.5 - c.y) <= 2), 1, rg);
+      if (n < want) n += scatter('gem_scatter', beside.length ? beside : cells, want - n, rg);
+    }
+    if (theme === 'lair' && lair) {
+      const colourDecal: Record<string, DecalId> = { red: 'lava_crack', blue: 'lightning_burn', green: 'poison_mist', black: 'acid_pool', white: 'ice_puddle' };
+      const id = colourDecal[lair] as DecalId;
+      if (boss) {
+        scatter(id, cells, 3, rg);
+        scatter('bone_scatter', cells, 2, rg, (i) => wallN(i) + rg.next());
+      } else near(id, 0.35, 1);
+    }
+  }
+
+  // Hazards: rubble by rotten floors, ash and cracks by fire vents, ice by thin ice and cold vents.
+  const rv = rng.fork('hazards');
+  for (const h of plan.hazards ?? []) {
+    if ((plan.decals?.length ?? 0) >= limit) break;
+    const [x, y] = [h.pos.x + 0.5, h.pos.y + 0.5];
+    if (h.kind === 'crack' && rv.chance(0.6)) tryAddDecal(plan, ctx, 'dust_rubble', x, y, rv, { s: 1.6 });
+    else if (h.kind === 'thinIce' && rv.chance(0.35)) tryAddDecal(plan, ctx, 'ice_puddle', x, y, rv);
+    else if (h.kind === 'vent' && h.element === 'cold' && rv.chance(0.5)) tryAddDecal(plan, ctx, 'ice_puddle', x + (rv.next() - 0.5), y + (rv.next() - 0.5), rv);
+    else if (h.kind === 'vent' && h.element === 'fire') {
+      if (rv.chance(0.5)) tryAddDecal(plan, ctx, 'ash_pile', x + (rv.next() - 0.5), y + (rv.next() - 0.5), rv);
+      if (rv.chance(0.4)) tryAddDecal(plan, ctx, 'lava_crack', x, y, rv, { s: 1.5 });
+    }
+  }
 }
 
 /** Rule check for a plan's decals (the generator's tests and the validator): problems, empty when fine. */
