@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridPos, HelpMode, PuzzleResult } from '../core/types';
 import { newSkill } from '../puzzles';
+import { CACHE_RULE } from '../rules';
 import { slotKey } from './deps';
 import type { GameOptions, RunState } from './deps';
 import { FloorSession } from './floorSession';
@@ -41,6 +42,10 @@ async function open(s: FloorSession, h: { renderer: { placeEntity(id: string, p:
   return chest.id;
 }
 
+/** Caches and bodies take a share of the floor's gold, and the first ordinary chest's consumable (src/rules/search.ts). */
+const cacheOpts = (st: { plan: { caches?: unknown[] }; chests: { boss?: boolean; id: string }[] }, id = st.chests[0]?.id) =>
+  (st.plan.caches?.length ?? 0) > 0 ? { cacheShare: CACHE_RULE.goldShare, ...(st.chests.filter((c) => !c.boss)[0]?.id === id ? { noConsumable: true } : {}) } : undefined;
+
 describe('chest lock puzzles', () => {
   it('the same chest gives the same puzzle on a retried floor', async () => {
     const a = await floor();
@@ -63,7 +68,7 @@ describe('chest lock puzzles', () => {
       const chest = s.state.chests[0] as NonNullable<(typeof s.state.chests)[number]>;
       const before = s.state.pc.gold;
       const ordinary = Math.max(1, s.state.chests.filter((c) => !c.boss).length);
-      const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), grade, false, ordinary);
+      const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), grade, false, ordinary, undefined, undefined, cacheOpts(s.state));
       await open(s, h);
       const req = h.ui.puzzles[0];
       expect(req?.rewards[grade]).toBe(describeLoot(expected));
@@ -76,7 +81,7 @@ describe('chest lock puzzles', () => {
     const { h, s } = await floor({}, { puzzle: [result('none', 'skipped')] });
     const chest = s.state.chests[0] as NonNullable<(typeof s.state.chests)[number]>;
     const ordinary = Math.max(1, s.state.chests.filter((c) => !c.boss).length);
-    const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), 'none', false, ordinary);
+    const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), 'none', false, ordinary, undefined, undefined, cacheOpts(s.state));
     const before = s.state.pc.gold;
     await open(s, h);
     expect(Math.round((s.state.pc.gold - before) * 100) / 100).toBe(expected.gold);
@@ -109,7 +114,7 @@ describe('chest lock puzzles', () => {
     const { h, s } = await floor({ autoplay: true, headless: true });
     const chest = s.state.chests[0] as NonNullable<(typeof s.state.chests)[number]>;
     const ordinary = Math.max(1, s.state.chests.filter((c) => !c.boss).length);
-    const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), 'silver', false, ordinary);
+    const expected = lootFor(s.state.depth, () => s.state.floorRng.fork(`chest:${chest.id}`), 'silver', false, ordinary, undefined, undefined, cacheOpts(s.state));
     const before = s.state.pc.gold;
     await open(s, h);
     expect(h.ui.puzzles).toHaveLength(0);

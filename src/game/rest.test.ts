@@ -224,6 +224,9 @@ describe('chests', () => {
     await s.explore.openChest(chest.id);
     expect(chest.opened).toBe(true);
     expect(st.pc.gold).toBeGreaterThan(gold);
-    expect(st.pc.inventory.find((i) => i.itemId === 'potion_healing')?.quantity ?? 0).toBeGreaterThan(potions);
+    // The floor's first ordinary chest holds no potion when the floor has caches (they hold it instead, src/rules/search.ts).
+    if ((st.plan.caches?.length ?? 0) === 0 || chest.boss) {
+      expect(st.pc.inventory.find((i) => i.itemId === 'potion_healing')?.quantity ?? 0).toBeGreaterThan(potions);
+    }
   });
 });

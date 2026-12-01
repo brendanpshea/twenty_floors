@@ -272,6 +272,10 @@ every room is reachable, spawn slots are walkable.
 
 A floor is fully determined by `(runSeed, depth)`.
 
+### Searchable caches (HOUSE RULE)
+
+A few props hold gold and supplies: 3 to 5 a floor, hidden at DC 10 + floor/3 (a quarter in plain sight, DC 8), noticed by passive Perception (hero or companion) from 6 cells in sight. The hero searches one next to it with an Investigation check: a success finds everything, a failure the gold only. Fallen bosses, elites and one or two gear carriers stay as searchable bodies. About one cache in five (floor 3 on) is trapped, using the small trap kinds and the normal detect and disarm rules. The treasure is moved out of the chests (25% of the gold, one consumable), not added. No magic weapons or armour. See docs/STATUS.md.
+
 ### Floor hazards (floors 10+, HOUSE RULES)
 
 Three hazards for the deep floors, all in one tuning table (`HAZARD_TUNING` in

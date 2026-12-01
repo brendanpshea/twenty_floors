@@ -2,6 +2,7 @@ import { Raycaster, Vector2 } from 'three';
 import type { PerspectiveCamera } from 'three';
 import type { GridPos } from '../core/types';
 import type { EntityManager } from './entities';
+import type { SearchMarkers } from './searchMarks';
 import { OCC_STRENGTH, occFactor } from './occlusion';
 import { CELL } from './util';
 
@@ -29,6 +30,7 @@ export class Picker {
     private readonly camera: PerspectiveCamera,
     private readonly canvas: HTMLCanvasElement,
     private readonly entities: EntityManager,
+    private readonly marks?: SearchMarkers,
   ) {
     this.ray.far = 300;
   }
@@ -49,15 +51,17 @@ export class Picker {
     this.ray.setFromCamera(this.ndc, this.camera);
 
     this.entities.rebuildPickList();
-    if (this.entities.pickList.length > 0) {
-      const hits = this.ray.intersectObjects(this.entities.pickList, false);
+    const list = this.marks && this.marks.pickList.length > 0 ? [...this.entities.pickList, ...this.marks.pickList] : this.entities.pickList;
+    if (list.length > 0) {
+      const hits = this.ray.intersectObjects(list, false);
       const hit = hits[0];
       if (hit) {
         const id = hit.object.userData.entityId as string | undefined;
         if (id) {
           out.entityId = id;
           const e = this.entities.entities.get(id);
-          if (e) out.cell = { x: e.cell.x, y: e.cell.y };
+          const c = e ? e.cell : this.marks?.cellOf(id);
+          if (c) out.cell = { x: c.x, y: c.y };
           return;
         }
       }

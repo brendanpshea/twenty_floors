@@ -14,6 +14,7 @@ export type BarkKind =
   | 'spotCrack'
   | 'spotIce'
   | 'spotMonsters'
+  | 'spotCache'
   | 'hurt50'
   | 'hurt25'
   | 'dispersed'
@@ -41,6 +42,7 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   spotCrack: { tier: 'core', major: true, teach: false },
   spotIce: { tier: 'core', major: true, teach: false },
   spotMonsters: { tier: 'core', major: true, teach: false },
+  spotCache: { tier: 'extra', major: false, teach: false },
   hurt50: { tier: 'extra', major: false, teach: false },
   hurt25: { tier: 'core', major: true, teach: false },
   dispersed: { tier: 'core', major: true, teach: false },
@@ -65,6 +67,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotCrack: ['That floor looks weak.'],
     spotIce: ['That ice looks thin.'],
     spotMonsters: ['Something ahead.', 'We are not alone.'],
+    spotCache: ['Look there.', 'Something is hidden there.'],
     hurt50: ['I am hurt.', 'That stung.'],
     hurt25: ['I cannot take much more.', 'Badly hurt!'],
     dispersed: ['I cannot stay...'],
@@ -81,6 +84,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotCrack: ['!'],
     spotIce: ['!'],
     spotMonsters: ['!'],
+    spotCache: ['!'],
     hurt50: ['*whines*'],
     hurt25: ['*whimper*', '*yelp!*'],
     dispersed: ['*yelp*'],
@@ -102,6 +106,7 @@ export const BARKS: Record<string, BarkPool> = {
     spotCrack: ['Something is off about that floor.', 'That floor looks weak.'],
     spotIce: ['That ice looks thin.', 'Thin ice. Careful.'],
     spotMonsters: ['Something ahead.', 'I hear movement.', 'We are not alone.'],
+    spotCache: ['Look there.', 'Something is hidden.'],
     hurt50: ['I am hurt.', 'That stung.', 'Half my strength is gone.'],
     hurt25: ['I cannot take much more.', 'Badly hurt!', 'Help me!'],
     dispersed: ['I... cannot stay.', 'Fading...'],
@@ -133,6 +138,7 @@ export const BARKS: Record<string, BarkPool> = {
       '! *hiss*',
       '!',
     ],
+    spotCache: ['!'],
     hurt50: ['*hiss*', '*chirp!*', '*puff*'],
     hurt25: ['*whimper*', '*shriek!*', '*whine*'],
     dispersed: ['*shriek*', '*yelp*'],
@@ -164,6 +170,7 @@ export const BARKS: Record<string, BarkPool> = {
       '! *growl*',
       '!',
     ],
+    spotCache: ['!'],
     hurt50: ['*whines*', '*yip!*', '*huff*'],
     hurt25: ['*whimper*', '*yelp!*', '*whines*'],
     dispersed: ['*yelp*', '*howl*'],

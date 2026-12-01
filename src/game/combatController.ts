@@ -33,6 +33,7 @@ import { hazardInfoAt } from './hazards';
 import { Prefs } from './prefs';
 import type { Playback } from './playback';
 import { fightFingerprint } from './resume';
+import { markBodies } from './search';
 import type { FightOp, FightRecord } from './resume';
 
 type Mode = 'move' | 'target' | 'point';
@@ -405,6 +406,7 @@ export class CombatController {
     state.player.conditions = [];
     const comp = state.companion;
     const won = combat.winner === 'player' && state.player.hp > 0;
+    const fought = this.record?.monsters ?? [];
     this.combat = null;
     this.record = null;
     state.shownHp.clear();
@@ -426,6 +428,7 @@ export class CombatController {
     }
     if (comp) this.syncCompanionAfterFight();
     this.dropBossChest();
+    markBodies(this.ctx, fought);
     const sealedBefore = !state.stairsOpen;
     if (sealedBefore && !state.monsters.some((m) => m.boss && !m.creature.dead)) state.stairsOpen = true;
     if (sealedBefore && state.stairsOpen) {

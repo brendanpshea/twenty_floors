@@ -15,6 +15,7 @@ import { REST_LIGHT, dressNook, placeRestSpots, restSetProblems } from './rest';
 import { buildView, entranceFields, refreshReach, type StageEnv } from './roomview';
 import { chestCell, enrichRoom, seedHazards } from './stage';
 import { addWalls } from './walls';
+import { placeCaches } from './caches';
 
 export interface FloorRequest {
   seed: number;
@@ -172,6 +173,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // Wall hangings (after everything else, own rng stream; they read the props and move nothing).
   const hangings = placeHangings(plan, rng.fork('hangings'));
   if (hangings.length) plan.hangings = hangings;
+  // Searchable caches (src/gen/caches.ts): chosen from the finished props, own rng stream, nothing moved.
+  const caches = placeCaches(plan, rng.fork('caches'));
+  if (caches.length) plan.caches = caches;
   return plan;
 }
 

@@ -45,6 +45,7 @@ export {
   floorReward,
   useConsumable,
   chestLoot,
+  drawConsumable,
   CHEST_GRADES,
   BOSS_CHEST_FACTOR,
   type ChestGrade,
@@ -183,3 +184,4 @@ export { SWARM_TUNING, swarmMultiplier, hitChanceAgainst, expectedHeroAc, swarmC
 export { plainGearOf, isPlainBonus, plainGearId, type PlainGear } from './plainGear';
 export { SMITH, smithModel, smithUpgrade, smithAutoBuy, sellItem, sellEntries, sellPrice } from './smith';
 export { CASTER_SCREEN, pickCasterScreen, placeScreen, screenCasters, screenKinds, type CasterScreenTuning } from './casterScreen';
+export * from './search';

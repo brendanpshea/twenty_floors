@@ -57,6 +57,9 @@ export interface FloorBase {
   restUsed: number[];
   /** [index, spotted|checked<<1|spent<<2|sprung<<3, charges] for traps that changed. */
   traps: [number, number, number][];
+  /** Plan caches in order: [noticed | searched << 1 | trap bits << 2]; bodies: [creature id, searched]. Absent in older snapshots. */
+  caches?: number[];
+  bodies?: [string, number][];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
   hazards?: [number, number][];
   /** Fog of war, one bit per cell, base64. */

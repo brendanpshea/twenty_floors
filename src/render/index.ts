@@ -12,6 +12,7 @@ import type {
   Renderer3D,
   Size,
   TrapView,
+  SearchMarkView,
   HazardView,
   VisualEffect,
   VisualSpec,
@@ -30,6 +31,7 @@ import { Highlights } from './highlights';
 import { Lighting } from './lighting';
 import { Markers } from './markers';
 import { TrapMarkers } from './traps';
+import { SearchMarkers } from './searchMarks';
 import { HazardMarkers } from './hazards';
 import { ModelCache } from './modelCache';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
@@ -87,6 +89,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly highlights: Highlights;
   private readonly markers = new Markers();
   private readonly trapMarkers = new TrapMarkers();
+  private readonly searchMarkers = new SearchMarkers();
   private readonly hazardMarkers = new HazardMarkers();
   private readonly entityGroup = new Group();
   private readonly fxGroup = new Group();
@@ -149,7 +152,7 @@ class RendererImpl implements RendererWithDebug {
     this.lighting = new Lighting(this.scene);
     this.offPropModels = onPropModelsReady(() => this.rebuildProps());
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
-    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group);
+    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.searchMarkers.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
       groundAt: (x, y) => this.groundAt(x, y),
@@ -159,7 +162,7 @@ class RendererImpl implements RendererWithDebug {
       lavaY: () => this.lavaSurfaceY,
     });
     this.rig = new CameraRig(canvas);
-    this.picker = new Picker(this.rig.camera, canvas, this.entities);
+    this.picker = new Picker(this.rig.camera, canvas, this.entities, this.searchMarkers);
     this.floats = new FloatText(this.fxGroup);
     this.effects = new Effects({
       point: (a, frac, out) => this.anchorPoint(a, frac, out),
@@ -273,6 +276,7 @@ class RendererImpl implements RendererWithDebug {
     this.lighting.setQuality(this.quality);
     this.effects.setQuality(this.quality);
     setChestDetail(this.quality !== 'low');
+    this.searchMarkers.animated = this.quality !== 'low';
     this.gl.shadowMap.enabled = high;
     if (this.floor) {
       for (const m of this.floor.solids) m.castShadow = false;
@@ -318,6 +322,7 @@ class RendererImpl implements RendererWithDebug {
     this.disposeFloor();
     this.trapMarkers.clear();
     this.hazardMarkers.clear();
+    this.searchMarkers.clear();
     const look = lookFor(plan);
     this.plan = plan;
     this.look = look;
@@ -526,6 +531,15 @@ class RendererImpl implements RendererWithDebug {
     this.trapMarkers.remove(id);
   }
 
+  /** Show or update the glint over a noticed, unsearched cache or body (src/game/search.ts). */
+  setSearchMark(id: string, cell: GridPos, view: SearchMarkView): void {
+    this.searchMarkers.set(id, cell, view, this.groundAt(cell.x, cell.y));
+  }
+
+  removeSearchMark(id: string): void {
+    this.searchMarkers.remove(id);
+  }
+
   /** Show or update a floor hazard (src/core/hazards.ts): a vent, a noticed cracked tile or thin ice, or what a collapse or break left. */
   setHazard(id: string, cell: GridPos, view: HazardView): void {
     this.hazardMarkers.set(id, cell, view, this.groundAt(cell.x, cell.y));
@@ -594,6 +608,7 @@ class RendererImpl implements RendererWithDebug {
     this.effects.dispose();
     this.markers.dispose();
     this.trapMarkers.dispose();
+    this.searchMarkers.dispose();
     this.hazardMarkers.dispose();
     this.lighting.dispose();
     this.models.dispose();
@@ -706,6 +721,7 @@ class RendererImpl implements RendererWithDebug {
     this.highlights.update(this.time);
     this.markers.update(this.time);
     this.trapMarkers.update(this.time);
+    this.searchMarkers.update(this.time);
     this.hazardMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
     this.gl.render(this.scene, this.rig.camera);

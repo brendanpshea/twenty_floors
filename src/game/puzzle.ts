@@ -20,13 +20,13 @@ export function describeLoot(loot: Loot): string {
 }
 
 /** The loot a chest would pay at a grade, from a fresh fork of the chest's own stream: exactly what opening it then gives. */
-export function lootFor(depth: number, rng: () => Rng, grade: PuzzleGrade, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll): Loot {
-  return chestLoot(depth, rng(), { grade, chestsOnFloor, ...(boss ? { boss: true } : {}), ...(fit ? { fit } : {}), ...(boss && tome ? { tome } : {}) });
+export function lootFor(depth: number, rng: () => Rng, grade: PuzzleGrade, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll, cache?: { cacheShare?: number; noConsumable?: boolean }): Loot {
+  return chestLoot(depth, rng(), { grade, chestsOnFloor, ...(cache ?? {}), ...(boss ? { boss: true } : {}), ...(fit ? { fit } : {}), ...(boss && tome ? { tome } : {}) });
 }
 
 /** The words of the lock puzzle's rewards: each grade's real payout, worked out the same way the payout is. */
-export function rewardWords(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll): PuzzleRequest['rewards'] {
-  const say = (g: PuzzleGrade): string => describeLoot(lootFor(depth, rng, g, boss, chestsOnFloor, fit, tome));
+export function rewardWords(depth: number, rng: () => Rng, boss: boolean, chestsOnFloor: number, fit?: (item: ItemDef) => number, tome?: TomeRoll, cache?: { cacheShare?: number; noConsumable?: boolean }): PuzzleRequest['rewards'] {
+  const say = (g: PuzzleGrade): string => describeLoot(lootFor(depth, rng, g, boss, chestsOnFloor, fit, tome, cache));
   return { gold: say('gold'), silver: say('silver'), bronze: say('bronze'), skip: say('none') };
 }
 

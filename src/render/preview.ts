@@ -370,6 +370,28 @@ async function setup(): Promise<void> {
   monsters.set('chest', { hp: 1, max: 1, cell: chestCell });
   revealed = new Uint8Array(plan.width * plan.height);
   setFog(fogOn);
+  // `search=1`: glints over the plan's first caches (the second one trapped) and a fallen goblin's body (src/render/searchMarks.ts).
+  if (params.get('search') === '1') {
+    const cs = plan.caches ?? [];
+    const first = cs[0];
+    if (first) {
+      const near = bfs(first.pos, 4);
+      let spot = first.pos;
+      for (const [i, d] of near) if (d === 2 && !occupied(i % plan.width, (i / plan.width) | 0)) { spot = { x: i % plan.width, y: (i / plan.width) | 0 }; break; }
+      heroCell = spot;
+      renderer.placeEntity('hero', spot);
+      cs.slice(0, 3).forEach((c, i) => renderer.setSearchMark?.(`cache_${i}`, c.pos, { kind: 'cache', trapped: i === 1 }));
+      // Two more glints beside the hero, so one frame shows a plain one and a trapped one.
+      const beside = [...bfs(spot, 3)].filter(([i, d]) => d === 2 && !occupied(i % plan.width, (i / plan.width) | 0)).slice(0, 2);
+      beside.forEach(([i], k) => renderer.setSearchMark?.(`demo_${k}`, { x: i % plan.width, y: (i / plan.width) | 0 }, { kind: 'cache', trapped: k === 1 }));
+      let bodyCell = first.pos;
+      for (const [i, d] of near) if (d === 3 && !occupied(i % plan.width, (i / plan.width) | 0)) { bodyCell = { x: i % plan.width, y: (i / plan.width) | 0 }; break; }
+      renderer.spawnEntity('body', { model: 'goblin_warrior' }, bodyCell, { faction: 'enemy', size: 'medium' });
+      renderer.setEntityState('body', { dead: true, searchable: true });
+      renderer.setSearchMark?.('body_0', bodyCell, { kind: 'body', trapped: false, height: 0.4 });
+      renderer.followEntity('hero');
+    }
+  }
   if (params.get('sel') === '1') renderer.setEntityState('hero', { selected: true });
   if (params.get('demo') === '1') {
     renderer.setEntityState('goblin_warrior', { hpFraction: 0.45, targetable: true });

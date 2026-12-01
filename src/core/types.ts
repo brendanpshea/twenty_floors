@@ -101,6 +101,26 @@ export interface PropPlacement {
   scale?: number;
 }
 
+/**
+ * A searchable cache: one of the floor's props (a crate, a sack, a desk, a coffin...) that holds something. Fixed by the floor seed
+ * (src/gen/caches.ts). The hero only notices it when passive Perception reaches `dc`; nothing here changes when it is searched
+ * (that is game state, src/game/search.ts). `trap` is a TrapId from src/data/traps.ts (a small one).
+ */
+export interface CachePlacement {
+  /** The prop's cell. */
+  pos: GridPos;
+  /** The prop type it is hidden in ('crate', 'sack', 'desk'...). */
+  prop: string;
+  /** Hide DC: passive Perception must reach it to notice the cache, and the Investigation check to search it must too. */
+  dc: number;
+  /** An easy one (DC 8): lying in plain sight. */
+  obvious: boolean;
+  /** A trap rigged to it (a TrapId), undetected until the hero's passive Perception beats the trap's own DC. */
+  trap?: string;
+  /** What else it could hold later (a key for a locked room): reserved, unused for now. */
+  holds?: 'key';
+}
+
 export interface LightPlacement {
   pos: GridPos;
   /** 0xRRGGBB */
@@ -158,6 +178,8 @@ export interface FloorPlan {
    * collapse and thin ice. Absent on floors that have none (floors 1-9, themes without them, or the switch off).
    */
   hazards?: PlacedHazard[];
+  /** Searchable caches (src/gen/caches.ts): 3 to 5 props that hold gold and supplies. Absent on a floor with none. */
+  caches?: CachePlacement[];
   /**
    * Floor rugs (src/core/rugs.ts, placed by src/gen/rugs.ts): flat textured cut-outs on level floor. Pure decoration: they never block
    * movement or sight. Absent on floors without any.
@@ -1814,6 +1836,14 @@ export interface TrapView {
   sprung: boolean;
 }
 
+/** How a noticed, unsearched cache or body is marked: a small glint above it. `trapped`: a trap the hero detected (a warning tint). */
+export interface SearchMarkView {
+  kind: 'cache' | 'body';
+  trapped: boolean;
+  /** How tall the thing is, in cells (the glint hovers above it). */
+  height?: number;
+}
+
 export interface Renderer3D {
   /** Build the scene for a floor, replacing any previous floor. */
   loadFloor(plan: FloorPlan): Promise<void>;
@@ -1851,6 +1881,8 @@ export interface Renderer3D {
       statuses?: string[];
       /** A small "?" hovers above an enemy that lost track of the hero (Vanish). */
       lost?: boolean;
+      /** A fallen body that can be searched: it stays pickable (a tap walks the hero to it). */
+      searchable?: boolean;
     },
   ): void;
   /** Rising text above an entity or cell. */
@@ -1886,6 +1918,10 @@ export interface Renderer3D {
   setTrap?(id: string, cell: GridPos, view: TrapView): void;
   /** Remove a trap marker (disarmed). */
   removeTrap?(id: string): void;
+  /** Show (or update) the glint over a noticed, unsearched cache or body (hidden again while its cell is in the fog). */
+  setSearchMark?(id: string, cell: GridPos, view: SearchMarkView): void;
+  /** Take a search glint away (searched). */
+  removeSearchMark?(id: string): void;
   /**
    * Show (or update) a floor hazard on a cell: a vent (idle or glowing), a cracked tile or thin ice the hero has noticed, or the
    * look of a tile that has collapsed or ice that has broken (`gone`). Optional: fakes and older renderers may lack it.

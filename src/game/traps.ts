@@ -54,6 +54,8 @@ export function trapShown(t: TrapInstance): boolean {
 
 /** Push a trap's current look to the renderer (or take it away). */
 export function showTrap(ctx: SessionCtx, t: TrapInstance, gone = false): void {
+  // A trapped cache's trap has its own warning on the cache's glint (src/game/search.ts).
+  if (t.id.startsWith('cachetrap_')) return;
   const r = ctx.deps.renderer;
   if (gone) {
     r.removeTrap?.(t.id);
