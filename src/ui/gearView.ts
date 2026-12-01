@@ -2,6 +2,7 @@ import type { GearIntent, GearModel, ItemDef } from '../core/types';
 import { button, h, prettifyId } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
+import { itemIconImg } from './itemIcons';
 import { inputText } from '../input/device';
 
 /**
@@ -27,6 +28,11 @@ export function iconForItem(item: ItemDef): string {
     default:
       return 'melee';
   }
+}
+
+/** The glyph for an item row: its painted icon if it has one, else the line-drawn SVG. `px` is the painted size. */
+export function itemGlyph(def: ItemDef | undefined, px = 36): Node {
+  return (def && itemIconImg(def, px)) || createIcon(def ? iconForItem(def) : undefined);
 }
 
 export function itemStat(item: ItemDef): string {
@@ -112,7 +118,15 @@ export class GearView {
     const eq = h('div', 'tf-equip');
     const slot = (label: string, id: string | undefined): HTMLElement => {
       const r = h('div', 'tf-equip-slot');
-      r.append(h('span', 'tf-equip-k', label), h('span', `tf-equip-v${id ? '' : ' is-empty'}`, id ? nameOf(id) : 'Empty'));
+      const def = id ? model.items[id] : undefined;
+      const img = def ? itemIconImg(def, 28) : null;
+      const val = h('span', `tf-equip-v${id ? '' : ' is-empty'}`, id ? nameOf(id) : 'Empty');
+      r.append(h('span', 'tf-equip-k', label));
+      if (img) {
+        const line = h('span', 'tf-equip-line');
+        line.append(img, val);
+        r.append(line);
+      } else r.append(val);
       return r;
     };
     eq.append(
@@ -154,7 +168,7 @@ export class GearView {
         b.dataset['key'] = `qslot-${i}`;
         const def = q ? model.items[q.itemId] : undefined;
         const ic = h('span', 'tf-qslot-icon');
-        ic.append(createIcon(q ? (def ? iconForItem(def) : 'potion') : undefined));
+        ic.append(q && def ? itemGlyph(def, 28) : createIcon(q ? 'potion' : undefined));
         b.append(h('span', 'tf-qslot-num', String(i + 1)), ic);
         if (q) {
           b.append(h('span', 'tf-qslot-name', nameOf(q.itemId)), h('span', 'tf-qslot-count', `×${q.count}`));
@@ -201,7 +215,7 @@ export class GearView {
       const li = h('li', `tf-inv-row${rarityClass(def)}${note?.inert ? ' is-inert' : ''}`);
       li.dataset['item'] = st.itemId;
       const ic = h('span', 'tf-inv-icon');
-      ic.append(createIcon(def ? iconForItem(def) : undefined));
+      ic.append(itemGlyph(def));
       const info = h('span', 'tf-inv-info');
       info.append(h('span', 'tf-inv-name', `${nameOf(st.itemId)}${st.quantity > 1 ? ` ×${st.quantity}` : ''}`));
       if (def) info.append(h('span', 'tf-inv-desc', itemStat(def)));
@@ -311,7 +325,7 @@ export class GearView {
     const row = h('div', 'tf-collar-row');
     if (worn) {
       const ic = h('span', 'tf-inv-icon');
-      ic.append(createIcon(iconForItem(worn)));
+      ic.append(itemGlyph(worn));
       const info = h('span', 'tf-inv-info');
       info.append(h('span', 'tf-inv-name', worn.name), h('span', 'tf-inv-desc', itemStat(worn)));
       const ul = h('ul', 'tf-effects');
@@ -334,7 +348,7 @@ export class GearView {
         const li = h('li', `tf-inv-row${rarityClass(def)}`);
         li.dataset['item'] = st.itemId;
         const ic = h('span', 'tf-inv-icon');
-        ic.append(createIcon(iconForItem(def)));
+        ic.append(itemGlyph(def));
         const info = h('span', 'tf-inv-info');
         info.append(h('span', 'tf-inv-name', `${def.name}${st.quantity > 1 ? ` ×${st.quantity}` : ''}`), h('span', 'tf-inv-desc', itemStat(def)));
         const actions = h('span', 'tf-inv-actions');

@@ -2,7 +2,7 @@ import type { Ability, ChoiceSlot, FeatOffer, GearIntent, GearModel, HubIntent, 
 import { COMPANION_NAME_MAX } from '../core/types';
 import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
-import { GearView, iconForItem, itemStat, rarityClass } from './gearView';
+import { GearView, itemGlyph, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
 import { inputText } from '../input/device';
 
@@ -596,7 +596,7 @@ export function buildHub(
     for (const { e } of shown) {
       const c = h('div', `tf-shop-item${e.affordable ? '' : ' is-unaffordable'}${rarityClass(e.item)}`);
       const ic = h('span', 'tf-inv-icon');
-      ic.append(createIcon(iconForItem(e.item)));
+      ic.append(itemGlyph(e.item));
       const info = h('div', 'tf-shop-info');
       const nameRow = h('div', 'tf-inv-name', e.item.name);
       if (e.curio) nameRow.append(' ', h('span', 'tf-tag tf-curio', 'Curio'));
@@ -647,7 +647,7 @@ export function buildHub(
     const row = h('div', `tf-shop-item tf-smith-row ${cls}`.trim());
     const ic = h('span', 'tf-inv-icon');
     const def = model.items[itemId];
-    ic.append(createIcon(def ? iconForItem(def) : 'melee'));
+    ic.append(def ? itemGlyph(def) : createIcon('melee'));
     const info = h('div', 'tf-shop-info');
     info.append(h('div', 'tf-inv-name', name));
     for (const l of lines) info.append(h('div', 'tf-shop-stat', l));
