@@ -15,6 +15,7 @@ export const MORE_ACTION_IDS: ReadonlySet<string> = new Set([
   'search',
   'cunning_dash',
   'adrenaline_rush',
+  'pounce',
   'cunning_disengage',
 ]);
 

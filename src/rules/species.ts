@@ -1,4 +1,4 @@
-import type { ChoiceSlot, DamageType, ResourcePool, Size, SpeciesInfo } from '../core/types';
+import type { ChoiceSlot, DamageType, ResourcePool, Size, Skill, SpeciesInfo } from '../core/types';
 import { clone, flagPool, proficiencyForLevel } from './util';
 
 /** Data-driven species. Only traits that have an effect in this game are listed. */
@@ -14,6 +14,8 @@ export interface SpeciesDef {
   resources: Record<string, ResourcePool>;
   /** Pools that scale with the level (uses = proficiency bonus); replaces `resources` when present. */
   resourcesAt?(level: number): Record<string, ResourcePool>;
+  /** Skills the species is trained in (Quiet Paws: Stealth). */
+  skills?: Skill[];
   /** Body size (Small halflings can step through the space of larger creatures). */
   size?: Size;
   /** Choice key -> damage resistance it grants, per option id (Draconic Ancestry, Fiendish Legacy). */
@@ -53,6 +55,11 @@ export function speciesCantrip(def: SpeciesDef, choices: Record<string, string>)
   return undefined;
 }
 
+/** Body size, honouring a size choice (Hopling: Small or Medium). */
+export function speciesSize(def: SpeciesDef, choices: Record<string, string>): Size {
+  return speciesChoice(def, choices, 'hoplingSize') === 'medium' ? 'medium' : (def.size ?? 'medium');
+}
+
 /** Resource pools of the species at a level. */
 export function speciesResources(def: SpeciesDef, level: number): Record<string, ResourcePool> {
   return def.resourcesAt ? def.resourcesAt(level) : clone(def.resources);
@@ -64,6 +71,14 @@ export const LEGACY_KEY = 'fiendishLegacy';
 export const BREATH_KEY = 'breathWeapon';
 export const ADRENALINE_KEY = 'adrenalineRush';
 export const RELENTLESS_KEY = 'relentlessEndurance';
+export const POUNCE_KEY = 'pounce';
+export const SPRING_AWAY_KEY = 'springAway';
+/** Whiskerfolk Pounce: extra movement in cells (+20 ft). */
+export const POUNCE_CELLS = 4;
+/** Hopling Long Ears: bonus to passive Perception. */
+export const LONG_EARS_BONUS = 5;
+/** Hopling Spring Away: cells moved (10 ft). */
+export const SPRING_AWAY_CELLS = 2;
 
 /** SRD Draconic Ancestors table: dragon -> damage type. */
 export const DRACONIC_ANCESTRY: Record<string, DamageType> = {
@@ -94,6 +109,12 @@ const LEGACY_SLOT: ChoiceSlot = {
     { id: 'chthonic', name: 'Chthonic', description: 'Necrotic resistance. Chill Touch.' },
   ],
 };
+
+/** Fur colour choice (a swatch row at creation); the ids are read by src/game/heroLook.ts. */
+export const FUR_KEY = 'fur';
+const furSlot = (options: [string, string][]): ChoiceSlot => ({ key: FUR_KEY, name: 'Fur', options: options.map(([id, name]) => ({ id, name, description: `${name} fur.` })) });
+const CAT_FUR = furSlot([['ginger', 'Ginger'], ['tabby', 'Grey tabby'], ['black', 'Black'], ['cream', 'Cream'], ['calico', 'Calico']]);
+const RABBIT_FUR = furSlot([['brown', 'Brown'], ['white', 'White'], ['grey', 'Grey'], ['patched', 'Black and white'], ['sandy', 'Sandy']]);
 
 const HERO_VISUAL = { model: 'hero_knight' };
 
@@ -224,10 +245,74 @@ export const SPECIES: SpeciesDef[] = [
     choiceResistances: { [LEGACY_KEY]: { abyssal: 'poison', chthonic: 'necrotic', infernal: 'fire' } },
     choiceCantrips: { [LEGACY_KEY]: { abyssal: 'poison_spray', chthonic: 'chill_touch', infernal: 'fire_bolt' } },
   },
+  {
+    info: {
+      id: 'hopling',
+      name: 'Hopling',
+      description: 'Quick-eared rabbit folk.',
+      traitSummaries: [
+        'Long Ears: +5 to passive Perception.',
+        'Hard to Surprise: an ambush never catches you flat-footed.',
+        'Spring Away: once per short rest, when a melee hit leaves you below half HP, you hop up to 10 ft away without provoking.',
+        'Light Feet: rubble and undergrowth never slow you.',
+      ],
+      visual: HERO_VISUAL,
+      choices: [
+        RABBIT_FUR,
+        {
+          key: 'hoplingSize',
+          name: 'Size',
+          options: [
+            { id: 'small', name: 'Small', description: 'Slip through the space of larger creatures.' },
+            { id: 'medium', name: 'Medium', description: 'Taller build.' },
+          ],
+        },
+      ],
+      defaultChoices: { [FUR_KEY]: 'brown', hoplingSize: 'small' },
+    },
+    speed: 6,
+    size: 'small',
+    resistances: [],
+    hpPerLevel: 0,
+    flags: ['longEars', 'hardToSurprise', 'lightFeet'],
+    resources: { [SPRING_AWAY_KEY]: { name: 'Spring Away', current: 1, max: 1, refresh: 'shortRest' } },
+  },
+  {
+    info: {
+      id: 'whiskerfolk',
+      name: 'Whiskerfolk',
+      description: 'Light-footed cat folk.',
+      traitSummaries: [
+        'Claws: unarmed strikes deal 1d6 slashing.',
+        'Soft Landing: half damage from falls.',
+        'Quiet Paws: trained in Stealth.',
+        'Pounce: bonus action, once per short rest: move 20 ft further this turn.',
+      ],
+      visual: HERO_VISUAL,
+      choices: [CAT_FUR],
+      defaultChoices: { [FUR_KEY]: 'ginger' },
+    },
+    speed: 6,
+    skills: ['stealth'],
+    resistances: [],
+    hpPerLevel: 0,
+    flags: ['claws', 'softLanding'],
+    resources: { [POUNCE_KEY]: { name: 'Pounce', current: 1, max: 1, refresh: 'shortRest' } },
+  },
 ];
 
 export function getSpecies(id: string): SpeciesDef | undefined {
   return SPECIES.find((s) => s.info.id === id);
+}
+
+/** Whether a species has a hidden trait flag (out-of-combat checks: Long Ears). */
+export function speciesHasFlag(speciesId: string, flag: string): boolean {
+  return getSpecies(speciesId)?.flags.includes(flag) ?? false;
+}
+
+/** Skills the species is trained in. */
+export function speciesSkills(speciesId: string): Skill[] {
+  return getSpecies(speciesId)?.skills ?? [];
 }
 
 export function speciesFlagPools(def: SpeciesDef): Record<string, ResourcePool> {

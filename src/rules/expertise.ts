@@ -1,5 +1,6 @@
 import type { PlayerCharacter, Skill } from '../core/types';
 import { getBackground } from './backgrounds';
+import { speciesSkills } from './species';
 import { expertiseAt, getClass } from './classes';
 import { proficiencyForLevel } from './util';
 
@@ -10,7 +11,7 @@ import { proficiencyForLevel } from './util';
 
 /** The hero's trained skills: class picks plus the background's. */
 export function trainedSkillSet(pc: PlayerCharacter): Set<Skill> {
-  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? [])]);
+  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? []), ...speciesSkills(pc.build.speciesId)]);
 }
 
 /** The skills the hero has expertise in (trained, and named by a class feature the hero has reached). */

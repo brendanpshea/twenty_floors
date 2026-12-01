@@ -53,7 +53,7 @@ import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { ARROW_RULE, usesBow } from './arrows';
 import { plainGearOf } from './plainGear';
 import { PASSIVE_FLAGS, canAttuneTo, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
-import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, type SpeciesDef } from './species';
+import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesHasFlag, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, speciesSize, POUNCE_CELLS, POUNCE_KEY, type SpeciesDef } from './species';
 import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
 
 
@@ -661,15 +661,18 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
   }
   if (out.length === 0) {
     const mod = abilityMod(abilities.str);
+    // Whiskerfolk Claws: the unarmed strike is 1d6 slashing.
+    const claws = speciesHasFlag(pc.build.speciesId, 'claws');
+    const dice = claws ? `1d6${mod === 0 ? '' : fmtMod(mod)}` : String(Math.max(1, 1 + mod));
     out.push({
       id: 'unarmed',
-      name: 'Unarmed Strike',
-      description: `${fmtMod(mod + pb)} to hit, ${Math.max(1, 1 + mod)} bludgeoning.`,
+      name: claws ? 'Claws' : 'Unarmed Strike',
+      description: `${fmtMod(mod + pb)} to hit, ${dice} ${claws ? 'slashing' : 'bludgeoning'}.`,
       icon: 'melee',
       cost: 'action',
       targeting: { kind: 'creature', melee: true, range: 1 },
       attack: { bonus: mod + pb },
-      damage: [{ dice: String(Math.max(1, 1 + mod)), type: 'bludgeoning' }],
+      damage: [{ dice, type: claws ? 'slashing' : 'bludgeoning' }],
     });
   }
   return out;
@@ -1114,6 +1117,19 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       effects: ['dash', `adrenaline:${pb}`],
     });
   }
+  // Whiskerfolk Pounce: a bonus action that adds 20 ft of movement this turn.
+  if (resources[POUNCE_KEY]) {
+    actions.push({
+      id: 'pounce',
+      name: 'Pounce',
+      description: 'Bonus action: move 20 ft further this turn.',
+      icon: 'dash',
+      cost: 'bonus',
+      targeting: { kind: 'self' },
+      uses: { resource: POUNCE_KEY, amount: 1 },
+      effects: [`pounce:${POUNCE_CELLS}`],
+    });
+  }
   // Dragonborn Breath Weapon: replaces one attack of the Attack action (combat.ts treats its id as an attack of the pool).
   if (resources[BREATH_KEY]) {
     const type = DRACONIC_ANCESTRY[speciesChoice(sp, pc.build.choices, ANCESTRY_KEY) ?? 'red'] ?? 'fire';
@@ -1161,7 +1177,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     name: pc.build.name,
     faction: 'player',
     pos: { x: pos.x, y: pos.y },
-    size: sp.size ?? 'medium',
+    size: speciesSize(sp, pc.build.choices),
     level: pc.level,
     abilities,
     proficiencyBonus: pb,
