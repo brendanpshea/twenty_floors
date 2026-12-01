@@ -1,5 +1,6 @@
 import type { PuzzleKind } from '../types';
 import { CONDUITS_TUTORIAL } from './conduits';
+import { PICTURECROSS_TUTORIAL } from './picturecross';
 import { RUNES_TUTORIAL } from './runes';
 import { TUMBLERS_TUTORIAL } from './tumblers';
 import type { Tutorial } from './types';
@@ -13,4 +14,5 @@ export const TUTORIALS: Record<PuzzleKind, Tutorial> = {
   tumblers: TUMBLERS_TUTORIAL,
   conduits: CONDUITS_TUTORIAL,
   wards: WARDS_TUTORIAL,
+  picturecross: PICTURECROSS_TUTORIAL,
 };

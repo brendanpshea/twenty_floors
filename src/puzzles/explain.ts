@@ -39,4 +39,12 @@ export const EXPLAINERS: Record<PuzzleKind, Explainer> = {
       'Every board can be solved by logic alone, so never guess.',
     ],
   },
+  picturecross: {
+    title: 'How a Picture Lock works',
+    lines: [
+      'Each number is a run of filled tiles in its row or column, in order, with at least one empty tile between runs.',
+      'Fill the tiles you know are part of the picture and cross out the ones you know are empty. Drag to paint a line.',
+      'Start with a long run in a short line: it must cover the middle. Every board can be solved by logic alone.',
+    ],
+  },
 };

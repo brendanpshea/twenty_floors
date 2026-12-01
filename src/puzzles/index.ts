@@ -11,3 +11,5 @@ export { wardNeighbours } from './wards';
 export { feedback, isValidGuess } from './tumblers';
 export { TUTORIALS } from './tutorials';
 export type { Tutorial, TutorialStep } from './tutorials';
+export { PICTURE_SIDES, DENSITY as PICTURE_DENSITY, generatePictureCross, nextDeduction, lineDone, tilesLeft, pictureSide } from './picturecross';
+export { rate as rateNonogram, countSolutions as countNonogramSolutions } from './nonogram';

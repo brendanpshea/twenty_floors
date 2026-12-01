@@ -8,7 +8,7 @@ import type { PuzzleGrade, PuzzleKind } from '../core/types';
 // The shared contracts live in core/types.ts; re-exported here for the puzzle modules.
 export type { PlayerSkill, PuzzleKind, PuzzleResult, PuzzleSpec } from '../core/types';
 
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards', 'picturecross'];
 
 export type Grade = PuzzleGrade;
 export type Outcome = 'solved' | 'skipped' | 'failed';
@@ -107,7 +107,26 @@ export interface WardsInstance extends InstanceBase {
   solution: boolean[];
 }
 
-export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance;
+export interface PictureCrossData {
+  w: number;
+  h: number;
+  /** Run lengths of every row, top to bottom (empty: a blank row). */
+  rowClues: number[][];
+  /** Run lengths of every column, left to right. */
+  colClues: number[][];
+  /** The painted icon (public/assets/icons name) the filled tiles become when the lock opens; null for an abstract pattern. */
+  picture: string | null;
+  /** The deepest technique the solver needs: 1 line logic on the runs' overlaps, 2 exact line enumeration, 3 a contradiction (what-if). */
+  level: 1 | 2 | 3;
+}
+export interface PictureCrossInstance extends InstanceBase {
+  kind: 'picturecross';
+  data: PictureCrossData;
+  /** true = a filled tile. Unique by construction. */
+  solution: boolean[];
+}
+
+export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance | PictureCrossInstance;
 
 // ---------------------------------------------------------------------------
 // Moves and states
@@ -119,7 +138,9 @@ export type ConduitsMove =
   | { type: 'rotate'; cell: number; dir?: 1 | -1 }
   | { type: 'set'; cell: number; mask: number };
 export type WardsMove = { type: 'open'; cell: number } | { type: 'flag'; cell: number };
-export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove;
+/** value: 0 clear, 1 fill, 2 cross out (known empty). */
+export type PictureCrossMove = { type: 'mark'; cell: number; value: 0 | 1 | 2 };
+export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove | PictureCrossMove;
 
 export interface RunesState {
   kind: 'runes';
@@ -172,7 +193,23 @@ export interface WardsState {
   solved: boolean;
 }
 
-export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState;
+/** Picture-cross tile marks. */
+export const PC_UNKNOWN = 0;
+export const PC_FILL = 1;
+export const PC_CROSS = 2;
+export interface PictureCrossState {
+  kind: 'picturecross';
+  inst: PictureCrossInstance;
+  /** PC_UNKNOWN, PC_FILL or PC_CROSS per tile. */
+  cells: number[];
+  /** Tiles the lock corrected after a wrong mark: they show the truth and cannot be changed. */
+  fixed: boolean[];
+  mistakes: number;
+  moves: number;
+  solved: boolean;
+}
+
+export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState | PictureCrossState;
 
 // ---------------------------------------------------------------------------
 // Adaptive skill

@@ -15,9 +15,11 @@ function spotRange(inst: PuzzleInstance): Record<string, [number, number]> {
       return { cell: [0, inst.data.w * inst.data.h - 1] };
     case 'wards':
       return { cell: [0, inst.data.w * inst.data.h - 1] };
+    case 'picturecross':
+      return { cell: [0, inst.data.w * inst.data.h - 1] };
   }
 }
-const ACTS: Record<string, string[]> = { runes: ['erase'], tumblers: ['try'], conduits: [], wards: ['open', 'mark'] };
+const ACTS: Record<string, string[]> = { runes: ['erase'], tumblers: ['try'], conduits: [], wards: ['open', 'mark'], picturecross: ['fill', 'cross'] };
 
 describe('lock tutorials', () => {
   for (const kind of PUZZLE_KINDS) {

@@ -203,6 +203,7 @@ const PRACTICE_NAME: Record<PuzzleKind, string> = {
   tumblers: 'Tumbler Lock',
   conduits: 'Conduit Lock',
   wards: 'Ward Lock',
+  picturecross: 'Picture Lock',
 };
 
 /** The Controls list, generated from the keymap (src/input/keymap.ts). */
