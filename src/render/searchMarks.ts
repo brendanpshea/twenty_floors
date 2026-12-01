@@ -1,10 +1,29 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial } from 'three';
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial } from 'three';
 import type { GridPos, SearchMarkView } from '../core/types';
 import { CELL } from './util';
 
 const GOLD = [1.0, 0.82, 0.4] as const;
-const WARN = [1.0, 0.42, 0.25] as const;
+const WARN = [1.0, 0.22, 0.18] as const;
 const SPARKS = 5;
+
+/** A soft round spark with a small cross, so the points read as a glint and not as squares. */
+function softDot(): CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  const grad = g.createRadialGradient(16, 16, 0, 16, 16, 14);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.25, 'rgba(255,255,255,0.7)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 32, 32);
+  g.fillStyle = 'rgba(255,255,255,0.8)';
+  g.fillRect(15, 3, 2, 26);
+  g.fillRect(3, 15, 26, 2);
+  return new CanvasTexture(c);
+}
 
 interface Item {
   group: Group;
@@ -28,7 +47,7 @@ export class SearchMarkers {
   private items = new Map<string, Item>();
   private proxyGeo = new CylinderGeometry(0.55, 0.55, 1, 8);
   private proxyMat = new MeshBasicMaterial({ visible: false });
-  private mat = new PointsMaterial({ size: 0.16, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false });
+  private mat = new PointsMaterial({ size: 0.42, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, map: softDot() });
   /** False on the low tier: a steady glint, no twinkle. */
   animated = true;
 
@@ -116,6 +135,7 @@ export class SearchMarkers {
     this.clear();
     this.proxyGeo.dispose();
     this.proxyMat.dispose();
+    this.mat.map?.dispose();
     this.mat.dispose();
   }
 }
