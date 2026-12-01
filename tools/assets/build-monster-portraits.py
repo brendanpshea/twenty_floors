@@ -23,7 +23,7 @@ FLOORS = ROOT / 'tools' / 'assets' / 'monster-floors.json'
 OUT_TS = ROOT / 'src' / 'ui' / 'monsterPortraitManifest.ts'
 CELL = 96
 COLS = 8
-QUALITY = 46
+QUALITY = 38
 # Depth bands: (first floor, last floor).
 BANDS = [(1, 7), (8, 14), (15, 20)]
 
@@ -79,7 +79,16 @@ ALIASES = {
 for _c in ('red', 'blue', 'green', 'black', 'white'):
     for _k in ('dragonblessed_kobold', 'kobold_scalewarden', 'kobold_trapwright', 'kobold_wyrmcaller'):
         ALIASES[f'{_k}_{_c}'] = 'kobold_warrior'
-# Dragons (young, adult, ancient, wyrmlings) have no portrait yet.
+# Young chromatic dragons share the adult portrait; the ancient ones share one grey-bronze head (the lair UI tints it).
+for _c in ('red', 'blue', 'green', 'black', 'white'):
+    ALIASES[f'young_{_c}_dragon'] = f'adult_{_c}_dragon'
+ALIASES['adult_silver_dragon'] = 'young_silver_dragon'
+ALIASES['ancient_red_dragon'] = 'ancient_dragon'
+ALIASES['ancient_white_dragon'] = 'ancient_dragon'
+ALIASES['half_dragon'] = 'red_dragon_wyrmling'
+ALIASES.update({'saber_toothed_tiger': 'tiger', 'roc': 'griffon', 'darkmantle': 'cloaker', 'invisible_stalker': 'air_elemental',
+                'azer_sentinel': 'fire_elemental', 'vampire_familiar': 'vampire_spawn', 'giant_boar': 'mammoth'})
+ALIASES['rug_of_smothering'] = 'cloaker'
 
 # Portraits of monsters that no encounter table reaches (yet), and the floors to pack them for: bestiary and future use.
 EXTRA_FLOORS = {'lich': [17, 18, 19], 'pit_fiend': [19, 20]}

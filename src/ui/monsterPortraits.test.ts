@@ -26,7 +26,7 @@ describe('monster portrait manifest', () => {
     for (const cells of Object.values(MONSTER_CELLS)) for (const c of cells) used.add(c.file);
     const unused = files.filter((f) => !used.has(f));
     expect(unused).toEqual([]);
-    expect(files.length).toBe(108);
+    expect(files.length).toBe(154);
   });
 
   it('every manifest entry is a real monster id and points inside its atlas, on the atlas file that is really that size', () => {
@@ -76,7 +76,7 @@ describe('monster portrait manifest', () => {
     console.log(`monster portraits: ${withP.length} of ${MONSTERS.length} monster ids have one; without: ${without.join(', ')}`);
     expect(withP.length).toBeGreaterThan(150);
     // Dragons keep the old look for now.
-    expect(hasMonsterPortrait('adult_red_dragon')).toBe(false);
+    expect(hasMonsterPortrait('merrow')).toBe(false);
     expect(hasMonsterPortrait('goblin_warrior')).toBe(true);
     expect(hasMonsterPortrait('goblin_minion')).toBe(true);
   });
@@ -117,7 +117,7 @@ describe('choosing a portrait', () => {
   });
 
   it('a monster with no portrait has none, and an unknown id does not throw', () => {
-    expect(pickMonsterCell('young_red_dragon', 'm_1_1', 20)).toBeNull();
+    expect(pickMonsterCell('merrow', 'm_1_1', 20)).toBeNull();
     expect(pickMonsterCell('toString', 'm_1_1', 1)).toBeNull();
   });
 
