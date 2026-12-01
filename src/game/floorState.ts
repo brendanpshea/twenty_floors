@@ -20,6 +20,18 @@ export interface ChestState {
   opened: boolean;
   /** The floor boss's hoard (better loot, named in the stairs confirmation). */
   boss?: boolean;
+  /** The vault chest of the locked side room (src/game/lock.ts): not an ordinary chest, not locked by a puzzle. */
+  vault?: boolean;
+}
+
+/** The floor's locked side room in play (from plan.lock, src/game/lock.ts). Saved in the resume snapshot. */
+export interface LockState {
+  /** The door is open (key turned or forced): its cells are walkable and see-through. */
+  opened: boolean;
+  /** The hero forced (and failed) since the last rest: one try per rest. */
+  forceSpent: boolean;
+  /** How many times the hero has tried to force it (the rng stream's counter). */
+  forceTries: number;
 }
 
 /**
@@ -44,6 +56,8 @@ export interface CacheState {
   /** Bodies: the fallen creature's id (its model lies on the cell), and whether it was the boss or an elite. */
   monsterId?: string;
   big?: boolean;
+  /** The floor's key is here (src/game/lock.ts): a search always finds it, whatever the roll. */
+  holdsKey?: boolean;
 }
 
 export interface RestSiteState {
@@ -81,6 +95,8 @@ export interface FloorState {
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
   companion: CompanionRuntime | null;
   chests: ChestState[];
+  /** The locked side room, when the floor has one. */
+  lock: LockState | null;
   /** Searchable caches (from the plan) and bodies (after fights). */
   caches: CacheState[];
   restSites: RestSiteState[];

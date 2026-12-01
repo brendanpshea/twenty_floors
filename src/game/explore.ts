@@ -37,8 +37,11 @@ import {
   type TrapInstance,
   perksOf,
   CACHE_RULE,
+  VAULT_RULE,
+  vaultLoot,
 } from '../rules';
 import { cacheAtPick, cacheInfo, searchCache, searchable } from './search';
+import { gateAt, gateShut, nearGate, restedAtDoor, seenGateCell, useGate, withoutKey } from './lock';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
@@ -74,6 +77,8 @@ interface Goal {
   trapId?: string;
   /** Search this cache or body on arrival. */
   cacheId?: string;
+  /** Use the locked door on arrival. */
+  gate?: boolean;
 }
 
 export interface ExploreHooks {
@@ -235,6 +240,10 @@ export class Explore {
       return;
     }
     if (!pick.cell) return;
+    if (gateAt(state, pick.cell)) {
+      if (seenGateCell(state, (p) => isSeen(state, p))) await this.approachGate();
+      return;
+    }
     const trap = spottedTrapAt(state, pick.cell);
     if (trap && !trap.spent) {
       await this.approachTrap(trap.id);
@@ -262,6 +271,7 @@ export class Explore {
     const special =
       state.chests.some((c) => samePos(c.pos, to)) ||
       state.restSites.some((r) => samePos(r.pos, to)) ||
+      gateAt(state, to) ||
       livingMonsters(state).some((m) => samePos(m.creature.pos, to));
     if (special) {
       await this.tap({ cell: to, entityId: null });
@@ -290,6 +300,7 @@ export class Explore {
     if (chest) return this.openChest(chest.id);
     const site = state.restSites.find((r) => !r.used && cellDistance(here, r.pos) <= 1);
     if (site) return this.approachRest(site.id);
+    if (nearGate(state)) return this.useDoor();
     const near = state.caches.find((c) => searchable(c) && cellDistance(here, c.pos) <= 1);
     if (near) return this.searchHere(near.id);
     const trap = state.traps.find((t) => t.spotted && !t.spent && cellDistance(here, t.pos) <= 1);
@@ -299,8 +310,8 @@ export class Explore {
       return;
     }
     // Nothing next to the hero: the nearest thing worth walking to.
-    let best: { id: string; kind: 'chest' | 'rest' | 'cache'; len: number } | null = null;
-    const consider = (id: string, kind: 'chest' | 'rest' | 'cache', pos: GridPos): void => {
+    let best: { id: string; kind: 'chest' | 'rest' | 'cache' | 'gate'; len: number } | null = null;
+    const consider = (id: string, kind: 'chest' | 'rest' | 'cache' | 'gate', pos: GridPos): void => {
       if (!isSeen(state, pos)) return;
       const a = this.approachCell(pos);
       if (a && (!best || a.path.length < best.len)) best = { id, kind, len: a.path.length };
@@ -308,12 +319,15 @@ export class Explore {
     for (const c of state.chests) if (!c.opened) consider(c.id, 'chest', c.pos);
     for (const r of state.restSites) if (!r.used) consider(r.id, 'rest', r.pos);
     for (const c of state.caches) if (searchable(c)) consider(c.id, 'cache', c.pos);
-    const pick = best as { id: string; kind: 'chest' | 'rest' | 'cache'; len: number } | null;
+    const door = seenGateCell(state, (p) => isSeen(state, p));
+    if (door) consider('gate', 'gate', door);
+    const pick = best as { id: string; kind: 'chest' | 'rest' | 'cache' | 'gate'; len: number } | null;
     if (!pick) {
       this.ctx.prompt('Nothing to use here.', 1800);
       return;
     }
     if (pick.kind === 'chest') await this.approachChest(pick.id);
+    else if (pick.kind === 'gate') await this.approachGate();
     else if (pick.kind === 'cache') await this.approachCache(pick.id);
     else await this.approachRest(pick.id);
   }
@@ -336,6 +350,7 @@ export class Explore {
     if (!cell) return '';
     if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
     if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
+    if (gateAt(state, cell) && seenGateCell(state, (p) => isSeen(state, p))) return 'pointer';
     if (cacheAtPick(state, pick)) return 'pointer';
     if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
     const trap = spottedTrapAt(state, cell);
@@ -390,6 +405,37 @@ export class Explore {
       return;
     }
     await this.walk({ cell: best.cell, cacheId });
+  }
+
+  /** Walk next to the locked door and use it (the key, or forcing it). */
+  async approachGate(): Promise<void> {
+    const { state } = this.ctx;
+    if (!gateShut(state) || state.mode !== 'explore') return;
+    if (nearGate(state)) {
+      await this.useDoor();
+      return;
+    }
+    let best: { cell: GridPos; path: GridPos[] } | null = null;
+    for (const g of state.plan.lock?.gate ?? []) {
+      const a = this.approachCell(g);
+      if (a && (!best || a.path.length < best.path.length)) best = a;
+    }
+    if (!best) {
+      this.ctx.prompt("Can't reach the door.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, gate: true });
+  }
+
+  /** Use the locked door next to the hero. */
+  async useDoor(): Promise<void> {
+    if (this.occupied) return;
+    this.puzzleOpen = true;
+    try {
+      await useGate(this.ctx);
+    } finally {
+      this.puzzleOpen = false;
+    }
   }
 
   /** Search the cache or body next to the hero (src/game/search.ts). */
@@ -544,6 +590,7 @@ export class Explore {
     if (arrived?.restId) await this.restAt(arrived.restId);
     if (arrived?.trapId) await this.disarm(arrived.trapId);
     if (arrived?.cacheId) await this.searchHere(arrived.cacheId);
+    if (arrived?.gate) await this.useDoor();
     this.ctx.hud();
   }
 
@@ -640,7 +687,9 @@ export class Explore {
       if (!answer.ok) return false;
     }
     deps.audio.play('descend');
-    this.ctx.finish(state.companion ? { type: 'cleared', pc: state.pc, companion: state.companion.state, tomePity: state.tomePity } : { type: 'cleared', pc: state.pc, tomePity: state.tomePity });
+    // The floor's key does not leave it.
+    const pc = withoutKey(state.pc);
+    this.ctx.finish(state.companion ? { type: 'cleared', pc, companion: state.companion.state, tomePity: state.tomePity } : { type: 'cleared', pc, tomePity: state.tomePity });
     return true;
   }
 
@@ -652,7 +701,8 @@ export class Explore {
     if (!chest || chest.opened || state.finished || this.puzzleOpen) return;
     // Every chest knows how many ordinary chests the floor has, so the floor's treasure stays where the economy expects it;
     // the boss's hoard is the rules' boss chest (about two and a half ordinary chests, and a chance of magic gear).
-    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss).length);
+    if (chest.vault) return this.openVault(chest);
+    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss && !c.vault).length);
     const lootRng = (): Rng => state.floorRng.fork(`chest:${chestId}`);
     const boss = chest.boss === true;
     // Magic finds lean toward what this hero can use. One judgement serves the lock's promised rewards and the payout, so they agree.
@@ -661,8 +711,10 @@ export class Explore {
     const tome = boss ? { pity: state.tomePity, ability: neededTomeAbility(syncFromCreature(state.pc, state.player)) } : undefined;
     // Caches and bodies hold a share of the floor's gold and one consumable (src/rules/search.ts): the chests pay that much less.
     const hasCaches = (state.plan.caches?.length ?? 0) > 0;
-    const first = !boss && state.chests.filter((c) => !c.boss)[0]?.id === chestId;
-    const cache = hasCaches ? { cacheShare: CACHE_RULE.goldShare, ...(first ? { noConsumable: true } : {}) } : undefined;
+    const first = !boss && state.chests.filter((c) => !c.boss && !c.vault)[0]?.id === chestId;
+    // A locked side room pays its gold from the same pool: the other chests give up a little more (src/rules/vault.ts).
+    const share = (hasCaches ? CACHE_RULE.goldShare : 0) + (state.plan.lock ? VAULT_RULE.goldShare : 0);
+    const cache = share > 0 ? { cacheShare: share, ...(first && hasCaches ? { noConsumable: true } : {}) } : undefined;
     const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome, cache);
     if (state.finished) return;
     chest.opened = true;
@@ -671,7 +723,7 @@ export class Explore {
     if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
     if (!boss) {
-      const index = state.chests.filter((c) => !c.boss).findIndex((c) => c.id === chestId);
+      const index = state.chests.filter((c) => !c.boss && !c.vault).findIndex((c) => c.id === chestId);
       const bossMonster = state.monsters.find((m) => m.boss);
       const type = bossMonster ? monsterDef(bossMonster.creature.defId)?.type : undefined;
       const arrow = arrowFor(floorArrow(state.depth, state.floorRng, { bossType: type, chests: ordinary, bow: usesBow(state.pc) }), index);
@@ -682,6 +734,27 @@ export class Explore {
     deps.audio.play('coins', { delay: 0.45 });
     await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
 
+    await this.payOut(chest, loot, boss ? 'boss' : 'chest');
+  }
+
+  /**
+   * The vault chest of the locked side room: no lock puzzle (the door was the lock), loot from src/rules/vault.ts, drawn leaning toward
+   * what this hero can use. Its gold is the share the floor's other chests gave up.
+   */
+  private async openVault(chest: ChestState): Promise<void> {
+    const { state, deps } = this.ctx;
+    const loot = vaultLoot(state.depth, state.floorRng.fork(`chest:${chest.id}`), { fit: lootFitFor(state.pc, state.companion?.state) });
+    chest.opened = true;
+    deps.ui.banner(`Vault: ${describeLoot(loot)}`);
+    deps.audio.play('chestOpen');
+    deps.audio.play('coins', { delay: 0.45 });
+    await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
+    await this.payOut(chest, loot, 'vault');
+  }
+
+  /** Put a chest's loot in the pack: gold, items, the log line and the pop-up; then offer to equip an upgrade. */
+  private async payOut(chest: ChestState, loot: { gold: number; items: { itemId: string; quantity: number }[] }, source: 'chest' | 'boss' | 'vault'): Promise<void> {
+    const { state, deps } = this.ctx;
     const next = syncFromCreature(state.pc, state.player);
     next.gold += loot.gold;
     const names: string[] = [`${loot.gold} gold`];
@@ -696,7 +769,7 @@ export class Explore {
     deps.renderer.floatText(chest.id, `+${loot.gold} gold`, 'info');
     if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, 'Potion found', 'heal');
     this.ctx.say(`${state.pc.build.name} finds ${names.join(' and ')}.`);
-    deps.ui.loot({ source: boss ? 'boss' : 'chest', gold: loot.gold, items: loot.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
+    deps.ui.loot({ source, gold: loot.gold, items: loot.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
     this.ctx.hud();
     await this.offerEquipNow(loot.items.map((i) => i.itemId));
     if (loot.items.length > 0) {
@@ -789,6 +862,7 @@ export class Explore {
       state.pc = r.pc;
       state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft -= 1;
+      restedAtDoor(state);
       const companionGain = this.restCompanion(false);
       deps.audio.play('rest');
       deps.ui.banner('Short rest');
@@ -874,6 +948,7 @@ export class Explore {
       state.pc = longRest(syncFromCreature(state.pc, state.player), state.floorRng.fork(`longrest:${site.id}`));
       state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft = SHORT_RESTS_PER_LONG_REST;
+      restedAtDoor(state);
       this.ctx.rebuildPlayer();
       this.restCompanion(true);
       const gained = state.player.hp - before;

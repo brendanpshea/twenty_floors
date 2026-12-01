@@ -5,6 +5,7 @@ import type { FloorSession } from './floorSession';
 import { longRestGain, outOfCombatSpells, prepId, shortRestGain, smartPrep, syncFromCreature } from '../rules';
 import { blockedAt, isSeen, livingMonsters, samePos } from './floorState';
 import { searchable } from './search';
+import { gateShut, hasKey } from './lock';
 
 export type BotResult = 'finished' | 'stuck' | 'cap';
 
@@ -67,6 +68,32 @@ export async function runBot(
       }
     }
     const before = { ...state.player.pos };
+    // The locked side room: fetch its key from the noticed cache or body that holds it, open the door, then empty the room's chests.
+    if (state.lock && state.plan.lock) {
+      if (gateShut(state)) {
+        if (hasKey(state.pc) && !ignoredChests.has('gate')) {
+          await session.explore.approachGate();
+          if (gateShut(state) && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add('gate');
+          continue;
+        }
+        const holder = state.caches.find((c) => c.holdsKey === true && searchable(c) && !ignoredChests.has(c.id) && !(c.trap && !c.trap.spent && c.trap.spotted));
+        if (holder && !hasKey(state.pc)) {
+          await session.explore.approachCache(holder.id);
+          if (!holder.searched && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(holder.id);
+          continue;
+        }
+      } else {
+        const room = state.plan.lock.room;
+        const inside = state.chests
+          .filter((c) => !c.opened && !ignoredChests.has(c.id) && state.plan.roomIds[c.pos.y * state.plan.width + c.pos.x] === room)
+          .sort((a, b) => cellDistance(before, a.pos) - cellDistance(before, b.pos))[0];
+        if (inside) {
+          await session.explore.approachChest(inside.id);
+          if (!inside.opened && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(inside.id);
+          continue;
+        }
+      }
+    }
     if (state.stairsOpen) {
       await session.explore.walkToCell(state.plan.exit);
       if (!session.finished && samePos(before, state.player.pos) && state.mode === 'explore') {

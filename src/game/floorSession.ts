@@ -30,6 +30,7 @@ import { companionLook, companionScoutExtra } from './companionSenses';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
+import { VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, showGate } from './lock';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 import { lairSpec, lairTitle } from '../core/lair';
@@ -216,9 +217,12 @@ export class FloorSession {
         // The floor's boss carries the engine's hidden _boss flag; elite boss-role monsters in ordinary rooms do not count.
         boss: p.creature.resources['_boss'] !== undefined,
       })),
-      chests: plan.spawns
-        .filter((s) => s.role === 'chest')
-        .map((s, i) => ({ id: `chest_${i}`, pos: { ...s.pos }, opened: false })),
+      chests: [
+        ...plan.spawns.filter((s) => s.role === 'chest').map((s, i) => ({ id: `chest_${i}`, pos: { ...s.pos }, opened: false })),
+        // The vault chest of the locked side room, if the floor has one (src/game/lock.ts).
+        ...(plan.lock ? [{ id: VAULT_CHEST_ID, pos: { ...plan.lock.chest }, opened: false, vault: true }] : []),
+      ],
+      lock: makeLock(plan),
       caches: makeCaches(plan, theme),
       restSites: [],
       traps: makeTraps(plan, floorRng, this.attempt, theme),
@@ -318,13 +322,14 @@ export class FloorSession {
       state.entityVisible.set(c.id, false);
     }
     for (const ch of state.chests) {
-      this.spawn(ch.id, { model: ch.boss ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
+      this.spawn(ch.id, { model: ch.boss || ch.vault ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
       renderer.setEntityState(ch.id, { visible: false });
       state.entityVisible.set(ch.id, false);
     }
     (plan.restSpots ?? []).forEach((pos) => this.addRestSite(pos));
     if (snap) this.showRestored(snap.base);
     showCaches(this.ctx);
+    showGate(this.ctx);
     this.ctx.reveal();
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
@@ -350,6 +355,7 @@ export class FloorSession {
     if (this.state && this.ctx) {
       for (const t of this.state.traps) showTrap(this.ctx, t, true);
       for (const c of this.state.caches) r.removeSearchMark?.(c.id);
+      r.setGate?.(null);
     }
     this.combat?.detach();
     this.entered = false;
@@ -369,6 +375,7 @@ export class FloorSession {
       restUsed: st.restSites.flatMap((r, i) => (r.used ? [i] : [])),
       traps: [],
       caches: st.caches.filter((c) => c.kind === 'cache').map((c) => cacheBits(c, trapBits)),
+      ...(st.lock ? { lock: lockBits(st.lock) } : {}),
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       seen: encodeSeen(st.seen),
@@ -424,6 +431,7 @@ export class FloorSession {
       rt.dispersed = base.companion.dispersed === true;
     }
     if (base.bossChest) st.chests.push({ id: 'chest_boss', pos: { x: base.bossChest.x, y: base.bossChest.y }, opened: false, boss: true });
+    if (st.lock) applyLockBits(st.lock, base.lock);
     for (const id of base.opened) {
       const c = st.chests.find((x) => x.id === id);
       if (!c) throw new Error(`The snapshot has a chest ${id} the floor does not`);
@@ -829,6 +837,7 @@ export class FloorSession {
     for (const rs of this.state.restSites) r.removeEntity(rs.id);
     for (const t of this.state.traps) showTrap(this.ctx, t, true);
     for (const c of this.state.caches) r.removeSearchMark?.(c.id);
+    r.setGate?.(null);
   }
 
   // ---------------------------------------------------------------- input
