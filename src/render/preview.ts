@@ -510,7 +510,7 @@ function fxCells(kind: 'cone' | 'burst' | 'line'): GridPos[] {
 type Elem = EffectElement;
 const fxTable = (): Record<string, () => Promise<unknown>> => {
   const T = fxTarget;
-  const pr = (shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'orb', element: Elem, hit = true, count = 1) => () => renderer.playEffect({ kind: 'projectile', from: 'hero', to: T, shape, element, hit, count });
+  const pr = (shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'dagger' | 'axe' | 'orb', element: Elem, hit = true, count = 1, extra: { crit?: boolean; glance?: boolean; kills?: boolean } = {}) => () => renderer.playEffect({ kind: 'projectile', from: 'hero', to: T, shape, element, hit, count, ...extra });
   const area = (el: Elem, kind: 'cone' | 'burst' | 'line', origin: 'hero' | 'target') => () => renderer.playEffect({ kind: 'area', origin: origin === 'hero' ? heroCell : monsters.get(T)!.cell, cells: fxCells(kind), element: el });
   const aura = (style: 'heal' | 'shield' | 'bless' | 'buff' | 'debuff' | 'teleport') => () => renderer.playEffect({ kind: 'aura', on: 'hero', style });
   const imp = (strength: number) => () => renderer.playEffect({ kind: 'impact', on: T, from: 'hero', strength, element: 'physical' });
@@ -521,6 +521,16 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'projectile-bolt': pr('bolt', 'physical'),
     'projectile-javelin': pr('javelin', 'physical'),
     'projectile-rock': pr('rock', 'physical'),
+    'projectile-dagger': pr('dagger', 'physical'),
+    'projectile-axe': pr('axe', 'physical'),
+    'projectile-dart': pr('dart', 'physical'),
+    'miss-axe': pr('axe', 'physical', false),
+    'miss-bolt': pr('bolt', 'physical', false),
+    'glance-arrow': pr('arrow', 'physical', false, 1, { glance: true }),
+    'crit-arrow': pr('arrow', 'physical', true, 1, { crit: true }),
+    'kill-arrow': pr('arrow', 'physical', true, 1, { kills: true }),
+    'volley-arrow': pr('arrow', 'physical', true, 3),
+    'volley-miss': pr('arrow', 'physical', false, 3),
     'orb-fire': pr('orb', 'fire'),
     'orb-cold': pr('orb', 'cold'),
     'orb-necrotic': pr('orb', 'necrotic'),

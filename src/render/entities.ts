@@ -737,6 +737,11 @@ export class EntityManager {
     return !!e && e.visible && e.root.visible;
   }
 
+  /** Freeze animation for a beat (a critical hit lands). */
+  hitPause(seconds: number): void {
+    if (!this.reducedMotion) this.hitStop = Math.max(this.hitStop, seconds);
+  }
+
   /** Knock an entity back from a world point (never leaves its cell), freeze animation briefly; resolves at the knock-back peak. */
   impact(id: string, fromX: number, fromZ: number, strength: number): Promise<void> {
     const e = this.entities.get(id);

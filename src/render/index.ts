@@ -176,6 +176,10 @@ class RendererImpl implements RendererWithDebug {
       groundAt: (x, y) => this.groundAt(x, y),
       impact: (id, fx, fz, st) => this.entities.impact(id, fx, fz, st),
       shake: (a) => this.rig.shake(a),
+      solid: (x, y) => this.solidCell(x, y),
+      mapSize: this.mapSize,
+      hitPause: (sec) => this.entities.hitPause(sec),
+      nudge: (dx, dz, a) => this.rig.nudge(dx, dz, a),
     });
     this.entities.reducedMotion = this.effects.reducedMotion;
     this.fxGroup.add(this.effects.group);
@@ -241,6 +245,17 @@ class RendererImpl implements RendererWithDebug {
     if (p && x >= 0 && y >= 0 && x < p.width && y < p.height && p.kinds[y * p.width + x] === CellKind.Water) return g + (this.look?.ice ? 0.15 : 0.3);
     return g;
   };
+
+  /** Plan size for the missile maths (updated per floor, shared with Effects). */
+  private readonly mapSize = { w: 0, h: 0 };
+
+  /** A wall, solid rock or off the map: where a missed shot stops. */
+  private solidCell(x: number, y: number): boolean {
+    const p = this.plan;
+    if (!p || x < 0 || y < 0 || x >= p.width || y >= p.height) return true;
+    const k = p.kinds[y * p.width + x];
+    return k === CellKind.Wall || k === CellKind.Void;
+  }
 
   private cellRevealed(x: number, y: number): boolean {
     const p = this.plan;
@@ -327,6 +342,9 @@ class RendererImpl implements RendererWithDebug {
     // The default hero is needed on every floor; start fetching it (bounded) while the floor builds.
     const warm = this.models.preload(['hero_knight', 'hero_barbarian', 'hero_rogue', 'hero_rogue_bow', 'chest'], 2000);
     this.disposeFloor();
+    this.effects.clearMissiles();
+    this.mapSize.w = plan.width;
+    this.mapSize.h = plan.height;
     this.trapMarkers.clear();
     this.hazardMarkers.clear();
     this.searchMarkers.clear();

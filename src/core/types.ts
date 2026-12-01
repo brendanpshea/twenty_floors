@@ -1765,7 +1765,11 @@ export type VisualEffect =
       kind: 'projectile';
       from: EffectAnchor;
       to: EffectAnchor;
-      shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'orb';
+      shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'dagger' | 'axe' | 'orb';
+      /** Weapon shots: a natural 20, a miss that only just missed the armour, or a hit that drops the target. */
+      crit?: boolean;
+      glance?: boolean;
+      kills?: boolean;
       element: EffectElement;
       hit: boolean;
       count?: number;

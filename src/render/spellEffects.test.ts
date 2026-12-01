@@ -26,6 +26,10 @@ const host: EffectsHost = {
   groundAt: () => 0,
   impact: () => Promise.resolve(),
   shake: () => undefined,
+  solid: () => false,
+  mapSize: { w: 64, h: 64 },
+  hitPause: () => undefined,
+  nudge: () => undefined,
 };
 
 const cells = Array.from({ length: 40 }, (_, i) => ({ x: 6 + (i % 7), y: 1 + Math.floor(i / 7) }));

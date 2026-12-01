@@ -75,6 +75,8 @@ export class CameraRig {
   private keys = new Map<string, KeyAction>();
   private tmp = new Vector3();
   private shakeAmp = 0;
+  private nudgeX = 0;
+  private nudgeZ = 0;
   private attached = false;
   private snapNext = true;
 
@@ -419,7 +421,22 @@ export class CameraRig {
       this.camera.position.z += (Math.random() - 0.5) * this.shakeAmp;
       this.shakeAmp *= Math.exp(-dt * 14);
     } else this.shakeAmp = 0;
+    if (this.nudgeX !== 0 || this.nudgeZ !== 0) {
+      this.camera.position.x += this.nudgeX;
+      this.camera.position.z += this.nudgeZ;
+      const k = Math.exp(-dt * 9);
+      this.nudgeX *= k;
+      this.nudgeZ *= k;
+      if (Math.abs(this.nudgeX) + Math.abs(this.nudgeZ) < 0.002) this.nudgeX = this.nudgeZ = 0;
+    }
     this.camera.lookAt(this.focus);
+  }
+
+  /** A small push of the camera along a world direction that eases back (a heavy blow lands). */
+  nudge(dx: number, dz: number, amount: number): void {
+    const l = Math.hypot(dx, dz) || 1;
+    this.nudgeX = (dx / l) * amount;
+    this.nudgeZ = (dz / l) * amount;
   }
 
   /** A brief positional shake (world units, decays in ~0.2 s). */

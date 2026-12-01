@@ -1,3 +1,4 @@
+import { projectileShapeFor } from '../core/projectileShape';
 import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
@@ -50,15 +51,7 @@ function elementOf(type: DamageType | undefined): EffectElement {
   }
 }
 
-/** What flies for a ranged weapon attack, by the name of the weapon or attack. */
-function shapeOf(name: string): 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' {
-  const n = name.toLowerCase();
-  if (/crossbow|bolt/.test(n)) return 'bolt';
-  if (/javelin|spear|trident/.test(n)) return 'javelin';
-  if (/sling|stone|rock|boulder/.test(n)) return 'rock';
-  if (/dart|blowgun|needle/.test(n)) return 'dart';
-  return 'arrow';
-}
+const shapeOf = projectileShapeFor;
 
 /** Sounds for structured feature events; the rest only float their label. */
 const FEATURE_SOUND: Record<string, SfxId> = {
@@ -776,7 +769,10 @@ export class Playback {
         if (visible) {
           // The travelling part: an arrow, a bolt of magic or a ray, awaited so the blow lands on the beat.
           if (rangedWeapon) {
-            await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: shapeOf(e.actionName), element: 'physical', hit });
+            // A miss that was within 2 of the armour glances off it (a natural 1 simply misses).
+            const glance = !hit && e.d20 > 1 && e.targetAc - e.total > 0 && e.targetAc - e.total <= 2;
+            const kills = hit && dmg !== undefined && dmg.hpAfter <= 0;
+            await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: shapeOf(e.actionName), element: 'physical', hit, ...(e.outcome === 'crit' ? { crit: true } : {}), ...(glance ? { glance: true } : {}), ...(kills ? { kills: true } : {}) });
           } else if (spellAttack) {
             if (/ray|lightning|beam/i.test(e.actionName)) await this.fx({ kind: 'beam', from: e.attackerId, to: e.targetId, element });
             else await this.fx({ kind: 'projectile', from: e.attackerId, to: e.targetId, shape: 'orb', element, hit });

@@ -22,6 +22,8 @@ import {
 import type { EffectAnchor, EffectElement, QualityLevel, VisualEffect } from '../core/types';
 import { spellFxOf, type SpellFx, type SpellTravel } from './spellFx';
 import { GeoBuilder } from './gb';
+import { missileKindOf, flightTime, type MissOut } from './missileMath';
+import { Missiles, OUT_GLANCE, OUT_HIT, OUT_MISS } from './missiles';
 import { CELL } from './util';
 
 /**
@@ -43,6 +45,13 @@ export interface EffectsHost {
   /** Knock an entity back and freeze animation; resolves at the knock-back peak. */
   impact(id: string, fromX: number, fromZ: number, strength: number): Promise<void>;
   shake(amount: number): void;
+  /** True for a wall, solid rock or anything off the map (where a missed shot stops). */
+  solid(x: number, y: number): boolean;
+  readonly mapSize: { w: number; h: number };
+  /** Freeze the figures for a beat (a critical hit). */
+  hitPause(seconds: number): void;
+  /** Push the camera a little along a direction. */
+  nudge(dx: number, dz: number, amount: number): void;
 }
 
 const ELEMENTS: EffectElement[] = ['physical', 'fire', 'cold', 'lightning', 'force', 'acid', 'radiant', 'necrotic', 'poison', 'thunder', 'psychic', 'heal', 'holy', 'arcane', 'hunt'];
@@ -98,7 +107,7 @@ const MAX_HOPS = 6;
 /** Scratch colour for the spell effects (module level: no per-frame allocation). */
 const SPELL_COL: number[] = [1, 1, 1];
 
-const SHAPES = ['arrow', 'bolt', 'javelin', 'rock', 'dart', 'orb'];
+const SHAPES = ['arrow', 'bolt', 'javelin', 'rock', 'dart', 'orb', 'dagger', 'axe'];
 const AURAS = ['heal', 'shield', 'bless', 'buff', 'debuff', 'teleport'];
 
 const MAX_CELLS = 96;
@@ -140,6 +149,8 @@ interface Slot {
   // projectile
   shape: number;
   hit: boolean;
+  /** Drawn by the Missiles pool (weapon shots) rather than the legacy glow path. */
+  mis: boolean;
   count: number;
   flight: number;
   arc: number;
@@ -179,7 +190,7 @@ interface Slot {
 function makeSlot(): Slot {
   return {
     active: false, kind: 0, t: 0, dur: 1, resolve: null, el: 0, sx: 0, sy: 0, sz: 0, ex: 0, ey: 0, ez: 0,
-    shape: 0, hit: true, count: 1, flight: 0.2, arc: 0, pm: new Int8Array(MAX_VOLLEY).fill(-1), arrived: new Uint8Array(MAX_VOLLEY),
+    shape: 0, hit: true, mis: false, count: 1, flight: 0.2, arc: 0, pm: new Int8Array(MAX_VOLLEY).fill(-1), arrived: new Uint8Array(MAX_VOLLEY),
     style: 0, jx: new Float32Array(8), jy: new Float32Array(8), jz: new Float32Array(8), jstep: -1,
     cn: 0, cx: new Float32Array(MAX_CELLS), cz: new Float32Array(MAX_CELLS), cd: new Float32Array(MAX_CELLS), cdone: new Uint8Array(MAX_CELLS),
     maxd: 1, waveDur: 0.25, shell: -1, ring: -1, cxm: 0, czm: 0, hx: 1, hz: 1, emitT: 0,
@@ -340,6 +351,8 @@ export class Effects {
   private readonly shellUsed = new Uint8Array(POOL_SHELL);
   private readonly ringUsed = new Uint8Array(POOL_RING);
   private readonly slots: Slot[] = [];
+  private readonly missiles: Missiles;
+  private readonly missOut: MissOut = { x: 0, z: 0, wall: false };
   private caps: Caps = CAPS.medium;
   private speed = 1;
   private reduced = false;
@@ -355,6 +368,19 @@ export class Effects {
     this.sparks = new Particles(192, 0.28, this.tex);
     this.glows = new Particles(24, 1.5, this.tex);
     this.group.add(this.sparks.points, this.glows.points);
+    this.missiles = new Missiles(
+      {
+        point: (id, frac, out) => this.host.point(id, frac, out),
+        hidden: (id) => this.host.hidden(id),
+        groundAt: (x, y) => this.host.groundAt(x, y),
+        solid: (x, y) => this.host.solid(x, y),
+        mapSize: this.host.mapSize,
+        burst: (k, x, y, z, dx, dz) => this.missileBurst(k, x, y, z, dx, dz),
+        hitPause: (s) => this.host.hitPause(s),
+        nudge: (dx, dz, a) => this.host.nudge(dx, dz, a),
+      },
+      this.group,
+    );
 
     const flashGeo = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const flashMat = new MeshBasicMaterial({ map: this.tex, transparent: true, blending: AdditiveBlending, depthWrite: false, depthTest: false, fog: false, side: DoubleSide });
@@ -436,6 +462,7 @@ export class Effects {
 
   setQuality(q: QualityLevel): void {
     this.caps = CAPS[q];
+    this.missiles.setQuality(q);
     this.sparks.limit = this.caps.sparks;
     this.glows.limit = this.caps.glows;
   }
@@ -537,6 +564,12 @@ export class Effects {
     const gain = this.reduced ? 0.6 : 1;
     this.sparks.update(sdt, gain);
     this.glows.update(sdt, gain);
+    this.missiles.update(sdt, this.reduced);
+  }
+
+  /** Drop every stuck and spent missile (a new floor). */
+  clearMissiles(): void {
+    this.missiles.clear();
   }
 
   dispose(): void {
@@ -546,6 +579,7 @@ export class Effects {
       s.resolve = null;
       s.active = false;
     }
+    this.missiles.dispose();
     for (const d of this.disposables) d.dispose();
   }
 
@@ -579,6 +613,8 @@ export class Effects {
       case 'projectile': {
         if (this.host.hidden(fx.from) || this.host.hidden(fx.to)) return false;
         if (!this.host.point(fx.from, 0.58, _a) || !this.host.point(fx.to, 0.62, _b)) return false;
+        const mk = fx.shape === 'dart' && fx.element !== 'physical' ? null : missileKindOf(fx.shape);
+        if (mk) return this.startMissile(fx, mk, resolve);
         const s = this.alloc(K_PROJ, 1, resolve);
         if (!s) return false;
         s.sx = _a.x; s.sy = _a.y; s.sz = _a.z;
@@ -586,6 +622,7 @@ export class Effects {
         s.el = elOf(fx.element);
         s.shape = Math.max(0, SHAPES.indexOf(fx.shape));
         s.hit = fx.hit;
+        s.mis = false;
         s.count = Math.min(MAX_VOLLEY, Math.max(1, fx.count ?? 1));
         const dist = Math.hypot(s.ex - s.sx, s.ez - s.sz);
         s.flight = Math.min(0.5, Math.max(0.12, dist / (CELL * 11))); // ~22 cells/s: world units are 2 per cell
@@ -757,6 +794,95 @@ export class Effects {
     }
   }
 
+  /** Weapon shots: real meshes on a ballistic arc. The slot only times the promise to the moment the shot reaches the target. */
+  private startMissile(fx: Extract<VisualEffect, { kind: 'projectile' }>, mk: NonNullable<ReturnType<typeof missileKindOf>>, resolve: () => void): boolean {
+    const s = this.alloc(K_PROJ, 1, resolve);
+    if (!s) return false;
+    s.mis = true;
+    s.hit = fx.hit;
+    s.count = Math.min(MAX_VOLLEY, Math.max(1, fx.count ?? 1));
+    const extras = this.caps.secondary;
+    const glance = !fx.hit && !!fx.glance && extras;
+    const kills = !!fx.kills && fx.hit;
+    const tid = typeof fx.to === 'string' ? fx.to : '';
+    let dx = _b.x - _a.x;
+    let dz = _b.z - _a.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    dx /= dl;
+    dz /= dl;
+    const nx = -dz;
+    const nz = dx;
+    const sx0 = _a.x, sy0 = _a.y, sz0 = _a.z;
+    const tx = _b.x, ty = _b.y, tz = _b.z;
+    const flight0 = flightTime(dl, mk);
+    let tPass = flight0;
+    for (let i = 0; i < s.count; i++) {
+      const spread = s.count > 1 ? (i - (s.count - 1) / 2) : 0;
+      const sx = sx0 + nx * spread * 0.1;
+      const sz = sz0 + nz * spread * 0.1;
+      const jx = (Math.random() - 0.5) * 0.24 + spread * 0.18;
+      const jy = (Math.random() - 0.5) * 0.4;
+      if (fx.hit || glance) {
+        // Land on the near surface of the body, not its middle.
+        const ex = tx - dx * 0.34 + nx * jx;
+        const ez = tz - dz * 0.34 + nz * jx;
+        const ey = ty + jy;
+        const d = Math.hypot(ex - sx, ez - sz);
+        const dur = flightTime(d, mk);
+        tPass = dur;
+        this.missiles.launch(mk, fx.hit ? OUT_HIT : OUT_GLANCE, sx, sy0, sz, ex, ey, ez, dur, i * 0.07, tid, !!fx.crit, kills, false);
+      } else {
+        // A miss runs on past the target and into the floor or the wall behind it, a little to one side.
+        const side = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.7);
+        this.missiles.missEnd(sx, sz, tx, tz, side, Math.random(), this.missOut);
+        const m = this.missOut;
+        const g = this.missiles.groundY(m.x, m.z);
+        const ey = m.wall ? g + 0.4 + Math.random() * 0.8 : g + 0.02;
+        const d = Math.hypot(m.x - sx, m.z - sz);
+        const dur = flightTime(d, mk);
+        // The promise resolves as the shot passes the target, a fraction of the way along its horizontal run.
+        tPass = dur * Math.min(1, Math.hypot(tx - sx, tz - sz) / (d || 1));
+        this.missiles.launch(mk, OUT_MISS, sx, sy0, sz, m.x, ey, m.z, dur, i * 0.07, tid, false, false, m.wall);
+      }
+    }
+    s.flight = tPass;
+    s.dur = (s.count - 1) * 0.07 + tPass + 0.01;
+    return true;
+  }
+
+  /** Particles for a missile landing: 0 hit, 1 crit, 2 dust, 3 glance spark. */
+  private missileBurst(kind: number, x: number, y: number, z: number, dx: number, dz: number): void {
+    const dens = this.caps.density;
+    if (kind === 2) {
+      const n = Math.max(2, Math.round(5 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        this.sparks.emit(x, y + 0.05, z, Math.cos(a) * 0.7, 0.3 + Math.random() * 0.5, Math.sin(a) * 0.7, 0.35 + Math.random() * 0.2, 0.34, 0.3, 0.24, 1.5, 2);
+      }
+      return;
+    }
+    if (kind === 3) {
+      const n = Math.max(3, Math.round(8 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.atan2(-dz, -dx) + (Math.random() - 0.5) * 2.2;
+        this.sparks.emit(x, y, z, Math.cos(a) * (1.5 + Math.random() * 2), 0.6 + Math.random() * 1.4, Math.sin(a) * (1.5 + Math.random() * 2), 0.18 + Math.random() * 0.12, 1, 0.85, 0.5, 5, 1);
+      }
+      this.glows.emit(x, y, z, 0, 0, 0, 0.12, 1, 0.85, 0.5);
+      return;
+    }
+    const crit = kind === 1;
+    const n = Math.max(2, Math.round((crit ? 14 : 5) * dens));
+    for (let k = 0; k < n; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = crit ? 2.6 : 1.5;
+      this.sparks.emit(x, y, z, Math.cos(a) * v, 0.6 + Math.random() * (crit ? 2.4 : 1.2), Math.sin(a) * v, 0.25 + Math.random() * 0.2, 1, crit ? 0.7 : 0.9, crit ? 0.35 : 0.7, 5, 1);
+    }
+    if (crit) {
+      this.glows.emit(x, y, z, 0, 0, 0, 0.25, 1, 0.7, 0.3);
+      this.glows.emit(x, y, z, 0, 0, 0, 0.18, 1, 0.95, 0.8);
+    }
+  }
+
   private projTaken(k: number): boolean {
     for (const s of this.slots) {
       if (!s.active || s.kind !== K_PROJ) continue;
@@ -864,6 +990,7 @@ export class Effects {
   }
 
   private updateProj(s: Slot, dt: number): void {
+    if (s.mis) return; // timed only: the Missiles pool animates the shot
     const c = PAL.subarray(s.el * 3, s.el * 3 + 3);
     const glowy = s.el !== 0 || s.shape === 5 || s.shape === 4;
     let allArrived = true;
