@@ -1,6 +1,6 @@
 /**
  * Dev harness for the puzzle view. Open dev/puzzle-preview.html.
- * URL params: kind, difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1,
+ * URL params: kind (runes, tumblers, conduits, wards, picturecross), difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1,
  * theme (floor theme: crypt, hold, hell ...), floor (the floor's seed: picks rug, hanging set, rune icons), comp (sphinx_of_wonder |
  * pseudodragon | blink_dog), hint=1 (use a hint after 600 ms), mistake=1 (make a mistake), item (previewed item id, or gold),
  * set (hanging style: heraldic, eastern, machine, mourning, scholar, eldritch, woven, northern, ancient), plain=1 (plain runes), hold=1 (keep the solved screen).

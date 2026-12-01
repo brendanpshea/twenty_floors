@@ -1946,3 +1946,187 @@
 
 /* the big chest on the solve / fail flourish */
 .tf-pz-chest--flourish { width: 128px !important; height: 128px !important; margin: 0 auto 4px; }
+
+/* ---------------------------------------------------------------------------
+   Picture Lock (pictureBoard.ts): a nonogram. Clue numbers, three-state tiles, the picture that fades in on a solve.
+   --------------------------------------------------------------------------- */
+.tf-pz-board--pc {
+  --pc-font: 14px;
+  --pc-rw: 48px;
+  --pc-ch: 36px;
+  --pc-fill: #c9a45c;
+  --pc-fill-hi: #efd391;
+}
+.tf-pz-grid--pc {
+  position: relative;
+  gap: 1px;
+  padding: 4px;
+  touch-action: none;
+  background: var(--tf-ink);
+}
+.tf-pz-grid--pc.is-crossmode {
+  outline: 2px solid var(--tf-teal);
+  outline-offset: 2px;
+}
+.tf-pz-pc-corner {
+  min-width: 0;
+}
+.tf-pz-pc-clue {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  font-family: var(--tf-serif);
+  font-weight: 700;
+  font-size: var(--pc-font);
+  line-height: 1.1;
+  color: var(--tf-text);
+  font-variant-numeric: tabular-nums;
+  border-radius: 4px;
+  transition: background 120ms ease, color 120ms ease;
+}
+.tf-pz-pc-rc {
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.42em;
+  padding-right: 0.45em;
+}
+.tf-pz-pc-cc {
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.18em;
+  padding-bottom: 0.35em;
+}
+.tf-pz-pc-clue.is-on {
+  background: rgba(239, 211, 145, 0.14);
+  color: var(--tf-gold-hi);
+}
+.tf-pz-pc-clue.is-done {
+  color: var(--tf-faint);
+  font-weight: 500;
+}
+.tf-pz-pc-clue.is-done .tf-pz-pc-n {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.tf-pz-pc-n.is-zero {
+  opacity: 0.5;
+}
+/* A heavier line every five tiles, as on a printed puzzle, so a long row can be counted. */
+.tf-pz-pc-r5 {
+  margin-right: 3px;
+}
+.tf-pz-pc-b5 {
+  margin-bottom: 3px;
+}
+.tf-pz-cell--pc {
+  border-radius: 3px;
+  background: var(--tf-ink-3);
+  border: 1px solid rgba(201, 164, 92, 0.16);
+  transition: background 90ms ease, opacity 700ms ease;
+}
+.tf-pz-cell--pc.is-peer {
+  background: #231f2e;
+}
+.tf-pz-cell--pc.is-sel {
+  box-shadow: inset 0 0 0 2px var(--tf-gold-hi);
+}
+.tf-pz-cell--pc.is-fill {
+  background: linear-gradient(180deg, var(--pc-fill-hi), var(--pc-fill) 60%, #a8863f);
+  border-color: #7d6535;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.tf-pz-cell--pc.is-fill.is-sel {
+  box-shadow: inset 0 0 0 2px #fff, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+.tf-pz-cell--pc.is-cross {
+  color: var(--tf-faint);
+}
+.tf-pz-cell--pc.is-cross::before,
+.tf-pz-cell--pc.is-cross::after {
+  content: '';
+  position: absolute;
+  left: 24%;
+  right: 24%;
+  top: calc(50% - 1px);
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: rotate(45deg);
+}
+.tf-pz-cell--pc.is-cross::after {
+  transform: rotate(-45deg);
+}
+.tf-pz-cell--pc.is-fixed {
+  cursor: default;
+}
+.tf-pz-cell--pc.is-wrong {
+  box-shadow: inset 0 0 0 2px var(--tf-blood-hi), 0 0 8px rgba(226, 74, 80, 0.55);
+}
+.tf-pz-cell--pc.is-wrong.is-cross {
+  color: var(--tf-blood-hi);
+}
+.tf-pz-cell--pc.is-nope {
+  animation: tf-pz-nope 320ms ease;
+}
+.tf-pz-grid--pc.is-crossmode .tf-pz-cell--pc:not(.is-fill):hover {
+  box-shadow: inset 0 0 0 2px var(--tf-teal);
+}
+.tf-pz-tools-pc {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.tf-pz-pc-tip {
+  margin: 0;
+  font-size: 12px;
+  color: var(--tf-dim);
+  text-align: center;
+}
+/* The reveal: the filled tiles melt into the item's painted icon. */
+.tf-pz-pc-art {
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(239, 211, 145, 0.22), rgba(11, 10, 16, 0.96) 78%);
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  transition: opacity 900ms ease 250ms;
+}
+.tf-pz-pc-art.is-in {
+  opacity: 1;
+}
+.tf-pz-grid--pc.is-solved .tf-pz-cell--pc {
+  pointer-events: none;
+}
+.tf-pz-grid--pc.is-solved.has-art .tf-pz-cell--pc {
+  transition: opacity 900ms ease 150ms;
+  opacity: 0;
+}
+.tf-pz-grid--pc.is-solved:not(.has-art) .tf-pz-cell--pc.is-fill {
+  box-shadow: 0 0 10px rgba(239, 211, 145, 0.7);
+}
+.tf-pz-xcell.is-pcfill {
+  background: linear-gradient(180deg, var(--tf-gold-hi), var(--tf-gold) 60%, #a8863f);
+  border-color: #7d6535;
+}
+.tf-pz-xcell.is-clue {
+  background: transparent;
+  border-color: transparent;
+  color: var(--tf-gold-hi);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-pz-pc-art,
+  .tf-pz-grid--pc.is-solved.has-art .tf-pz-cell--pc,
+  .tf-pz-cell--pc.is-nope {
+    transition: none;
+    animation: none;
+  }
+}
+.tf-pz-panel[data-compact='1'] .tf-pz-pc-tip {
+  display: none;
+}

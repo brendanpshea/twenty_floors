@@ -1,3 +1,4 @@
+import { describePictureHint } from './picturecross';
 import type { PuzzleMove, PuzzleState } from './types';
 
 /**
@@ -16,7 +17,7 @@ export function describeHint(state: PuzzleState, move: PuzzleMove, name: (symbol
       return `Tumbler ${move.index + 1} is the ${name(state.inst.solution[move.index] as number)}.`;
     }
     case 'conduits': {
-      if (move.type === 'guess' || move.type === 'open' || move.type === 'flag' || move.type === 'place' || move.type === 'clear' || move.type === 'reveal') return 'Follow the pipe from the source.';
+      if (move.type === 'guess' || move.type === 'mark' || move.type === 'open' || move.type === 'flag' || move.type === 'place' || move.type === 'clear' || move.type === 'reveal') return 'Follow the pipe from the source.';
       const cell = move.cell;
       return `Set the tile at ${at(cell, state.inst.data.w)} so it fits.`;
     }
@@ -24,6 +25,10 @@ export function describeHint(state: PuzzleState, move: PuzzleMove, name: (symbol
       if (move.type === 'open') return `The tile at ${at(move.cell, state.inst.data.w)} is safe.`;
       if (move.type === 'flag') return `The tile at ${at(move.cell, state.inst.data.w)} is trapped.`;
       return 'Read the numbers again.';
+    }
+    case 'picturecross': {
+      if (move.type !== 'mark') return 'Read the numbers again.';
+      return describePictureHint(state, move);
     }
   }
 }

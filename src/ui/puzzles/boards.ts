@@ -16,6 +16,7 @@ import { spellRuneName } from '../../puzzles/dressing';
 import { btn, clearNode, h, reducedMotion } from './util';
 import { decalUrl, lazyImage } from './dress';
 import { inputText } from '../../input/device';
+import { createPictureBoard } from './pictureBoard';
 
 export interface BoardHost {
   dispatch(move: PuzzleMove): void;
@@ -29,6 +30,8 @@ export interface BoardSkin {
   runeIcons?: string[];
   /** Decal name (public/assets/decals) a sprung ward shows once it has loaded. */
   wardDecal?: string;
+  /** Picture-cross: the painted icon the filled tiles turn into when the lock opens. */
+  pictureUrl?: string;
 }
 
 /** The display name of rune symbol i (0-based): the skin's spell, else the glyph's name. */
@@ -46,6 +49,8 @@ export interface Board {
   rows: number;
   /** Extra rows taken by `tools` when they sit under the board. */
   toolRows: number;
+  /** Smallest tile (px) the view may fit before it lets the panel scroll. Default 40; a dense board (clue numbers) takes less. */
+  minCell?: number;
   setCell(px: number): void;
   update(state: PuzzleState): void;
   focus(): void;
@@ -759,6 +764,8 @@ function build(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
       return createConduitsBoard(inst, host);
     case 'wards':
       return createWardsBoard(inst, host, skin);
+    case 'picturecross':
+      return createPictureBoard(inst, host, skin);
   }
 }
 

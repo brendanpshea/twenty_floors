@@ -2,6 +2,7 @@ import { Rng, hashSeed } from '../core/rng';
 import { applyConduits, generateConduits, hintConduits, solveConduits, startConduits } from './conduits';
 import { applyRunes, generateRunes, hintRunes, solveRunes, startRunes } from './runes';
 import { applyTumblers, generateTumblers, hintTumblers, solveTumblers, startTumblers } from './tumblers';
+import { applyPictureCross, generatePictureCross, hintPictureCross, solvePictureCross, startPictureCross } from './picturecross';
 import { applyWards, generateWards, hintWards, solveWards, startWards } from './wards';
 import type { PuzzleInstance, PuzzleMove, PuzzleSpec, PuzzleState } from './types';
 
@@ -18,6 +19,8 @@ export function generatePuzzle(spec: PuzzleSpec): PuzzleInstance {
       return generateConduits(spec.seed, difficulty, rng);
     case 'wards':
       return generateWards(spec.seed, difficulty, rng);
+    case 'picturecross':
+      return generatePictureCross(spec, difficulty, rng);
   }
 }
 
@@ -31,6 +34,8 @@ export function start(inst: PuzzleInstance): PuzzleState {
       return startConduits(inst);
     case 'wards':
       return startWards(inst);
+    case 'picturecross':
+      return startPictureCross(inst);
   }
 }
 
@@ -46,6 +51,8 @@ export function apply(state: PuzzleState, move: PuzzleMove): PuzzleState {
       return move.type === 'rotate' || move.type === 'set' ? applyConduits(state, move) : state;
     case 'wards':
       return move.type === 'open' || move.type === 'flag' ? applyWards(state, move) : state;
+    case 'picturecross':
+      return move.type === 'mark' ? applyPictureCross(state, move) : state;
   }
 }
 
@@ -73,6 +80,8 @@ export function hint(state: PuzzleState): PuzzleMove | null {
       return hintConduits(state);
     case 'wards':
       return hintWards(state);
+    case 'picturecross':
+      return hintPictureCross(state);
   }
 }
 
@@ -87,5 +96,7 @@ export function solve(inst: PuzzleInstance): PuzzleMove[] {
       return solveConduits(inst);
     case 'wards':
       return solveWards(inst);
+    case 'picturecross':
+      return solvePictureCross(inst);
   }
 }

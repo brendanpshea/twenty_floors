@@ -20,7 +20,7 @@ export function simulatePlayer(inst: PuzzleInstance, strength: number, rng: Rng)
   return {
     outcome: 'solved',
     seconds: Math.round(par * 1.4 * 2 ** (-gap / 1.5) * 10) / 10,
-    mistakes: inst.kind === 'wards' || inst.kind === 'runes' ? Math.max(0, Math.round(-gap * 1.2)) : 0,
+    mistakes: inst.kind === 'wards' || inst.kind === 'runes' || inst.kind === 'picturecross' ? Math.max(0, Math.round(-gap * 1.2)) : 0,
     hintsUsed: gap < -1 ? 1 : 0,
     moves: inst.parMoves === undefined ? 0 : Math.max(1, Math.round(inst.parMoves * (1.15 - 0.2 * gap))),
   };

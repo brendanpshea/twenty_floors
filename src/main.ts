@@ -40,7 +40,7 @@ function parseOptions(search: string): GameOptions {
   if (q.get('peace') === '1') opts.peace = true;
   if (q.get('expert') === '1') opts.expert = true;
   const puzzle = q.get('puzzle');
-  if (puzzle === 'runes' || puzzle === 'tumblers' || puzzle === 'conduits' || puzzle === 'wards') opts.puzzle = puzzle;
+  if (puzzle === 'runes' || puzzle === 'tumblers' || puzzle === 'conduits' || puzzle === 'wards' || puzzle === 'picturecross') opts.puzzle = puzzle;
   const puzzleLevel = num('puzzlelevel');
   if (puzzleLevel !== undefined) opts.puzzleLevel = Math.max(1, Math.min(10, Math.round(puzzleLevel)));
   const help = q.get('help');

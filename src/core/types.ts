@@ -2536,7 +2536,7 @@ export interface GameUi {
 // Chest lock puzzles (logic in src/puzzles, view in src/ui/puzzles)
 // ---------------------------------------------------------------------------
 
-export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards';
+export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards' | 'picturecross';
 
 /** Same spec, same puzzle, always. */
 export interface PuzzleSpec {
@@ -2544,6 +2544,13 @@ export interface PuzzleSpec {
   seed: number;
   /** Integer 1 (gentle) to 10 (fiendish). */
   difficulty: number;
+  /**
+   * Picture-cross only: the painted icon (public/assets/icons name) the board's picture is made from, normally the chest's main
+   * reward. Absent: a picture is picked from the seed. Part of the spec, so the same spec is still the same puzzle.
+   */
+  picture?: string;
+  /** Picture-cross only: the longest side the screen can show well (a phone asks for less than a desktop). Absent: no cap. */
+  maxSide?: number;
 }
 
 /** Also the chest loot grade: gold pays most, 'none' is a forced lock. */
