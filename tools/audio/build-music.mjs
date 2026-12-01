@@ -164,7 +164,7 @@ fluid('choir', 'choir_aahs-mp3', 48, 84, 4, 22050, 2.4, 40, { loop: { a: 0.8, x:
 
 // ---- MIDI: every .mid in the source folder, plus the finished hand-built pieces listed in BUILT.
 // assets-src/music/midi_built also holds PARTIAL transcriptions (see its MIDI_BUILT.md): only the ids named here ship.
-const BUILT = ['satie_gnossienne_1'];
+const BUILT = ['satie_gnossienne_1', 'satie_gnossienne_2', 'satie_gnossienne_3', 'grieg_elegie_op47_no7', 'bach_goldberg_aria', 'mussorgsky_pictures_gnomus', 'mussorgsky_pictures_bydlo', 'mussorgsky_pictures_baba_yaga', 'chopin_prelude_op28_no2', 'chopin_prelude_op28_no22'];
 fs.mkdirSync(path.join(OUT, 'midi'), { recursive: true });
 const midiDir = path.join(SRC, 'midi');
 const builtDir = path.join(SRC, 'midi_built');

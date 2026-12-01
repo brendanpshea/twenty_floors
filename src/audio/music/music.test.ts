@@ -467,7 +467,7 @@ describe('settings and custom pieces', () => {
     expect(resolvePlaylist('crypt', s, customs)).toEqual(ASSIGNMENT.crypt);
     s.shuffleCustom = ['custom:1', 'custom:gone'];
     expect(resolvePlaylist('crypt', s, customs)).toEqual([...ASSIGNMENT.crypt, 'custom:1']);
-    expect(resolvePlaylist('foundry', s, customs)).toEqual(['custom:1']);
+    expect(resolvePlaylist('foundry', s, customs)).toEqual([...ASSIGNMENT.foundry, 'custom:1']);
     expect(resolvePlaylist('boss', s, customs)).toEqual(ASSIGNMENT.boss);
     s.assign.crypt = 'custom:1';
     expect(resolvePlaylist('crypt', s, customs)).toEqual(['custom:1']);
