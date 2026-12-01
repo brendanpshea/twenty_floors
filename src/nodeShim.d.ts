@@ -6,4 +6,6 @@ declare module 'node:child_process' {
 declare module 'node:fs' {
   export function readdirSync(path: string): string[];
   export function readFileSync(path: string): Uint8Array;
+  export function existsSync(path: string | URL): boolean;
+  export function statSync(path: string | URL): { size: number };
 }
