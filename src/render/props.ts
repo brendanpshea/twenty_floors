@@ -10,6 +10,7 @@ import type { ThemeLook } from './themeLooks';
 import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
 import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './crystals';
+import { COMMON_PROPS } from './propsCommon';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { CELL, hash2, propScatter } from './util';
 
@@ -1175,6 +1176,8 @@ Object.assign(BUILDERS, {
   },
 } satisfies Record<string, Builder>);
 Object.assign(BUILDERS, LANDMARK_BUILDERS);
+// Reworked common props (src/render/propsCommon): variant 0 here, the other variants are built per placement group in buildProps.
+for (const [t, c] of Object.entries(COMMON_PROPS)) BUILDERS[t] = (look) => c.build(look, 0);
 
 /** Every prop type with its own builder (anything else draws as a rock). */
 export const PROP_TYPES: string[] = Object.keys(BUILDERS);
@@ -1338,7 +1341,8 @@ export function buildProps(
     const variants = activeVariants(type, quality, look.id);
     const mp = MODEL_PROPS[type];
     // Which model variant each placement uses (stable per cell); no variants: one procedural group.
-    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number; cry?: BufferGeometry; cryColor?: number }[] = [];
+    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number; built: ReturnType<Builder>; cry?: BufferGeometry; cryColor?: number }[] = [];
+    const common = COMMON_PROPS[type];
     if (type === 'crystal') {
       // seed-bucket x palette variants from crystals.ts (cached geometry, glow/rim material, base glow discs)
       cryKit ??= createCrystalKit(look, quality, fow);
@@ -1350,28 +1354,35 @@ export function buildProps(
       }
       for (const [k, items] of byKey) {
         const [col, bk] = k.split(':').map(Number) as [number, number];
-        groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, cry: cryKit.geo(col, bk), cryColor: col });
+        groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, built, cry: cryKit.geo(col, bk), cryColor: col });
       }
-    } else if (variants.length === 0) groups.push({ items: list, model: null, pack: null, label: type, boost: 1 });
+    } else if (variants.length === 0 && common && common.variants > 1) {
+      // procedural variants: one geometry per variant index, picked per cell by hash
+      const per: PropPlacement[][] = Array.from({ length: common.variants }, () => []);
+      for (const p of list) per[Math.min(common.variants - 1, Math.floor(hash2(p.pos.x, p.pos.y, 47) * common.variants))]!.push(p);
+      per.forEach((items, vi) => {
+        if (items.length) groups.push({ items, model: null, pack: null, label: `${type}#${vi}`, boost: 1, built: vi === 0 ? built : common.build(look, vi) });
+      });
+    } else if (variants.length === 0) groups.push({ items: list, model: null, pack: null, label: type, boost: 1, built });
     else {
       const per: PropPlacement[][] = variants.map(() => []);
       for (const p of list) per[Math.min(variants.length - 1, Math.floor(hash2(p.pos.x, p.pos.y, 44) * variants.length))]!.push(p);
       variants.forEach((v, vi) => {
-        if (per[vi]!.length) groups.push({ items: per[vi]!, model: variantGeometry(v), pack: v.pack, label: `${type}:${v.node}`, boost: v.boost ?? 1 });
+        if (per[vi]!.length) groups.push({ items: per[vi]!, model: variantGeometry(v), pack: v.pack, label: `${type}:${v.node}`, boost: v.boost ?? 1, built });
       });
     }
     for (const grp of groups) {
     const items = grp.items;
     const n = items.length;
     const isModel = !!grp.model;
-    const litGeo = grp.cry ?? (isModel ? grp.model! : built.lit);
-    const glowGeo = grp.cry || (isModel && !mp?.keepGlow) ? null : built.glow;
+    const litGeo = grp.cry ?? (isModel ? grp.model! : grp.built.lit);
+    const glowGeo = grp.cry || (isModel && !mp?.keepGlow) ? null : grp.built.glow;
     const lit = litGeo ? new InstancedMesh(litGeo, grp.cry ? cryKit!.material : isModel ? modelMat(grp.pack!) : litMat, n) : null;
-    const glow = glowGeo ? new InstancedMesh(glowGeo, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
-    const accent = isModel && built.accent ? new InstancedMesh(built.accent, litMat, n) : null;
-    if (built.accent) geos.push(built.accent);
-    if (built.lit) geos.push(built.lit);
-    if (built.glow) geos.push(built.glow);
+    const glow = glowGeo ? new InstancedMesh(glowGeo, grp.built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
+    const accent = isModel && grp.built.accent ? new InstancedMesh(grp.built.accent, litMat, n) : null;
+    if (grp.built.accent) geos.push(grp.built.accent);
+    if (grp.built.lit) geos.push(grp.built.lit);
+    if (grp.built.glow) geos.push(grp.built.glow);
     const wallMounted = type === 'torch' || type === 'pipe' || type === 'banner' || type === 'vines' || type === 'weapon_rack' || type === 'lectern' || type === 'sword_mount';
     items.forEach((p, i) => {
       const gi = p.pos.y * plan.width + p.pos.x;
@@ -1410,7 +1421,7 @@ export function buildProps(
       }
       if (glow) {
         const idx = Math.floor(h1 * 1000);
-        if (built.glowKind === 'flame') {
+        if (grp.built.glowKind === 'flame') {
           _col.setHex(look.altShare > 0 && hash2(p.pos.x, p.pos.y, 43) < look.altShare ? look.flameAlt : look.flame);
         } else if (type === 'mushrooms' || type === 'giant_mushroom') _col.setHex(look.mushroom);
         else if (type === 'sigil') _col.setHex(0xff3a12);

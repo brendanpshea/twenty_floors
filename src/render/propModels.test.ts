@@ -100,8 +100,8 @@ describe('buildProps', () => {
     expect(activeVariants('barrel', 'medium').length).toBeGreaterThan(0);
     expect(activeVariants('barrel', 'high').length).toBeGreaterThan(activeVariants('barrel', 'medium').length);
     // at most one material per pack more than the procedural path
-    expect(med.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length);
-    expect(high.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length);
+    expect(med.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length + 1); // + the crystal base-glow material (medium/high only)
+    expect(high.mats - low.mats).toBeLessThanOrEqual(PACK_IDS.length + 1);
     // one instanced mesh per model variant: at most ~2x the prop types, high only slightly more than medium
     expect(med.meshes).toBeLessThan(low.meshes + Object.values(MODEL_PROPS).length * 2);
     expect(high.meshes).toBeGreaterThanOrEqual(med.meshes);

@@ -10,7 +10,7 @@ const tris = (g: BufferGeometry | null): number => (g ? (g.index ? g.index.count
 const DEFAULT_BUDGET = 700;
 const BUDGET: Record<string, number> = {
   // dozens of these per floor: keep them cheap
-  rubble: 260, crystal: 400, chain: 340, torch: 160, bones: 240, mushrooms: 450, cobweb: 260, candles: 520, sack: 200, pot: 240, gold_pile: 1050,
+  rubble: 260, crystal: 400, chain: 340, torch: 270, bones: 240, mushrooms: 450, cobweb: 260, candles: 520, sack: 400, pot: 320, gold_pile: 1050,
   // one per floor / big set pieces
   lm_obelisk: 900, lm_mushroom_tree: 1500, lm_ice_spire: 1500, bookshelf: 1500, forge: 1200, dragon_bones: 1300, gnarled_tree: 1500, giant_mushroom: 800,
 };
