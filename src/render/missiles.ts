@@ -65,7 +65,7 @@ export const MISSILE_TIERS: Record<QualityLevel, Tier> = {
 
 /** Hunter's Mark glint: sparks in the ring round the arrowhead, and the ring's radius in world units. */
 export const MARK_RING = 6;
-export const MARK_RING_R = 0.17;
+export const MARK_RING_R = 0.25;
 
 /** How a missile ends: sticks in what it hits, bursts into a mark (web, acid, rubble), or just vanishes in a burst. */
 type Impact = 'stick' | 'splat' | 'vanish';

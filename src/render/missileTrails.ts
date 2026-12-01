@@ -54,14 +54,14 @@ export const TRAIL_STYLES: readonly TrailStyle[] = [
   { name: 'none', r: 0, g: 0, b: 0, w: 0, life: 0, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
   { name: 'fire', r: 1.0, g: 0.42, b: 0.05, w: 0.1, life: 0.25, rate: 70, pr: 1.0, pg: 0.55, pb: 0.12, speed: 0.5, grav: -1.4, plife: 0.45, jitter: 0, core: 0.35 },
   { name: 'cold', r: 0.4, g: 0.78, b: 1.0, w: 0.09, life: 0.25, rate: 60, pr: 0.85, pg: 0.97, pb: 1.0, speed: 0.6, grav: 0.8, plife: 0.55, jitter: 0, core: 0.35 },
-  { name: 'lightning', r: 0.22, g: 0.42, b: 1.0, w: 0.12, life: 0.2, rate: 70, pr: 0.8, pg: 0.92, pb: 1.0, speed: 3.6, grav: 0, plife: 0.14, jitter: 0.17, core: 0.85 },
+  { name: 'lightning', r: 0.05, g: 0.22, b: 0.95, w: 0.2, life: 0.2, rate: 70, pr: 0.8, pg: 0.92, pb: 1.0, speed: 3.6, grav: 0, plife: 0.14, jitter: 0.3, core: 0.85 },
   { name: 'violet', r: 0.6, g: 0.25, b: 0.95, w: 0.1, life: 0.3, rate: 36, pr: 0.7, pg: 0.4, pb: 1.0, speed: 0.3, grav: 0, plife: 0.5, jitter: 0, core: 0.3 },
   { name: 'green', r: 0.25, g: 0.85, b: 0.12, w: 0.09, life: 0.25, rate: 45, pr: 0.45, pg: 1.0, pb: 0.2, speed: 0.2, grav: 7, plife: 0.55, jitter: 0, core: 0.3 },
   { name: 'gold', r: 1.0, g: 0.78, b: 0.15, w: 0.1, life: 0.25, rate: 55, pr: 1.0, pg: 0.9, pb: 0.45, speed: 0.7, grav: 0, plife: 0.5, jitter: 0, core: 0.35 },
   { name: 'pale', r: 0.8, g: 0.9, b: 1.0, w: 0.06, life: 0.3, rate: 24, pr: 0.9, pg: 0.95, pb: 1.0, speed: 0.4, grav: 0, plife: 0.4, jitter: 0, core: 0.2 },
   { name: 'streak', r: 0.62, g: 0.6, b: 0.56, w: 0.045, life: 0.12, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
   { name: 'puff', r: 0.55, g: 0.55, b: 0.55, w: 0.04, life: 0.14, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
-  { name: 'mark', r: 0.12, g: 0.8, b: 0.1, w: 0.05, life: 0.24, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0.55 },
+  { name: 'mark', r: 0.08, g: 0.75, b: 0.08, w: 0.07, life: 0.24, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0.55 },
 ];
 export const TRAIL_MARK = 10;
 export const TRAIL_PALE = 7;
@@ -315,7 +315,7 @@ export class Trails {
         v[vo + 6] = px - sx * w;
         v[vo + 7] = py;
         v[vo + 8] = pz - sz * w;
-        const al = Math.min(0.95, f * f * (0.55 + 0.2 * this.power[s]!));
+        const al = Math.min(0.97, f * f * (0.55 + 0.2 * this.power[s]!) * (1 + 0.5 * st.core));
         c[co] = c[co + 8] = st.r;
         c[co + 1] = c[co + 9] = st.g;
         c[co + 2] = c[co + 10] = st.b;
