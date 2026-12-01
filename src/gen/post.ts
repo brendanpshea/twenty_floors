@@ -16,6 +16,7 @@ import { buildView, entranceFields, refreshReach, type StageEnv } from './roomvi
 import { chestCell, enrichRoom, seedHazards } from './stage';
 import { addWalls } from './walls';
 import { placeCaches } from './caches';
+import { placeLock } from './lock';
 
 export interface FloorRequest {
   seed: number;
@@ -176,6 +177,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // Searchable caches (src/gen/caches.ts): chosen from the finished props, own rng stream, nothing moved.
   const caches = placeCaches(plan, rng.fork('caches'));
   if (caches.length) plan.caches = caches;
+  // The locked side room and its key (src/gen/lock.ts): after the caches (the key hides in one), own rng stream, nothing moved.
+  const lock = placeLock(plan, rng.fork('lock'));
+  if (lock) plan.lock = lock;
   return plan;
 }
 

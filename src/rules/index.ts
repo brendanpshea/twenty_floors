@@ -185,3 +185,4 @@ export { plainGearOf, isPlainBonus, plainGearId, type PlainGear } from './plainG
 export { SMITH, smithModel, smithUpgrade, smithAutoBuy, sellItem, sellEntries, sellPrice } from './smith';
 export { CASTER_SCREEN, pickCasterScreen, placeScreen, screenCasters, screenKinds, type CasterScreenTuning } from './casterScreen';
 export * from './search';
+export * from './vault';

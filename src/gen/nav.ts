@@ -142,6 +142,9 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
   let over: Uint8Array | null = null;
   let cost0: Uint8Array | null = null;
 
+  // A copy of the kinds with a locked door's cells as walls, while one is shut (setGate): sight stops at the door.
+  let sight: Uint8Array | null = null;
+
   // Hazardous blocking props by cell (0 none, 1 fire, 2 spikes), built on first use.
   let obstacle: Uint8Array | null = null;
 
@@ -248,7 +251,18 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
 
   function hasLineOfSight(a: GridPos, b: GridPos): boolean {
     if (!inb(a) || !inb(b)) return false;
-    return lineOfSight(kinds, w, a.x, a.y, b.x, b.y);
+    if (sight === null) return lineOfSight(kinds, w, a.x, a.y, b.x, b.y);
+    // A shut door can itself be seen from outside; what is behind it cannot.
+    const ai = a.y * w + a.x;
+    const bi = b.y * w + b.x;
+    const sa = sight[ai] as number;
+    const sb = sight[bi] as number;
+    sight[ai] = kinds[ai] as number;
+    sight[bi] = kinds[bi] as number;
+    const seen = lineOfSight(sight, w, a.x, a.y, b.x, b.y);
+    sight[ai] = sa;
+    sight[bi] = sb;
+    return seen;
   }
 
   function findPath(
@@ -397,6 +411,16 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
     },
     findPath,
     reachable,
+    setGate: (cells, closed) => {
+      if (cost0 === null) cost0 = cost.slice();
+      if (sight === null) sight = kinds.slice();
+      for (const p of cells) {
+        if (!inb(p)) continue;
+        const i = p.y * w + p.x;
+        cost[i] = closed ? 0 : (cost0[i] as number);
+        sight[i] = closed ? CellKind.Wall : (kinds[i] as number);
+      }
+    },
     convertCell: (p, to) => {
       if (!inb(p)) return;
       if (over === null) over = new Uint8Array(n);

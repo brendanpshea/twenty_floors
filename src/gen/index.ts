@@ -4,6 +4,7 @@ export { createNavGrid } from './nav';
 export { placeTraps, trapCandidates, trapCountRange } from './traps';
 export type { TrapSpot } from './traps';
 export { placeCaches, cacheCandidates, CACHE_PROPS } from './caches';
+export { placeLock, lockCandidates } from './lock';
 export { validateFloor } from './validate';
 export { floorToAscii } from './ascii';
 export { roomFeatures, hasFeature } from './features';

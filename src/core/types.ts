@@ -117,8 +117,25 @@ export interface CachePlacement {
   obvious: boolean;
   /** A trap rigged to it (a TrapId), undetected until the hero's passive Perception beats the trap's own DC. */
   trap?: string;
-  /** What else it could hold later (a key for a locked room): reserved, unused for now. */
+  /** The floor's key to its locked side room (`FloorPlan.lock`) is hidden in this cache: a search always finds it. */
   holds?: 'key';
+}
+
+/**
+ * The floor's locked side room (src/gen/lock.ts): a small dead-end treasure room whose doorway is sealed by a locked door until the
+ * hero opens it with the floor's key (or forces it). At most one per floor; floors 1 and 20 have none. Fixed by the floor seed.
+ */
+export interface LockedRoom {
+  /** The sealed room's id. */
+  room: number;
+  /** The doorway cells (floor cells of the room itself) the door fills: blocked, and blocking sight, until it is opened. */
+  gate: GridPos[];
+  /** Where the vault chest stands inside (the room's ordinary chest is still there too). */
+  chest: GridPos;
+  /** Where the key is: in the plan cache with `holds: 'key'` (`cache` is its index), or on the floor boss's body. */
+  key: { in: 'cache'; cache: number } | { in: 'boss' };
+  /** The Strength (Athletics) DC to force the door instead. */
+  forceDc: number;
 }
 
 export interface LightPlacement {
@@ -194,6 +211,8 @@ export interface FloorPlan {
    * other floor.
    */
   lair?: LairInfo;
+  /** The locked side room and where its key is (src/gen/lock.ts). Absent on a floor with none. */
+  lock?: LockedRoom;
 }
 
 /**
@@ -297,6 +316,11 @@ export interface NavGrid {
    * Only grids made by `createNavGrid` have it.
    */
   convertCell?(p: GridPos, to: 'chasm' | 'water' | 'plain'): void;
+  /**
+   * Close (true) or open (false) a locked door over these cells on THIS grid only: closed, they are neither walkable nor see-through
+   * (the cells themselves can still be seen from outside). Only grids made by `createNavGrid` have it.
+   */
+  setGate?(cells: readonly GridPos[], closed: boolean): void;
 }
 
 export interface ReachableCell {
@@ -1922,6 +1946,8 @@ export interface Renderer3D {
   setSearchMark?(id: string, cell: GridPos, view: SearchMarkView): void;
   /** Take a search glint away (searched). */
   removeSearchMark?(id: string): void;
+  /** Show the locked door over these cells (iron-banded, padlocked), or take it away (null: opened). */
+  setGate?(cells: readonly GridPos[] | null): void;
   /**
    * Show (or update) a floor hazard on a cell: a vent (idle or glowing), a cracked tile or thin ice the hero has noticed, or the
    * look of a tile that has collapsed or ice that has broken (`gone`). Optional: fakes and older renderers may lack it.
@@ -2372,7 +2398,7 @@ export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attun
 /** One pickup batch, for the loot pop-up. The log line is separate. */
 export interface LootEvent {
   /** Where it came from: an ordinary chest, the boss's hoard, or something else found. */
-  source: 'chest' | 'boss' | 'found';
+  source: 'chest' | 'boss' | 'found' | 'vault';
   gold: number;
   items: { itemId: string; quantity: number }[];
 }
