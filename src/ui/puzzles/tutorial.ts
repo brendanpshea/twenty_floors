@@ -88,7 +88,9 @@ export function buildTutorial(kind: PuzzleKind, onExit: () => void): TutorialHan
   function fitBoard(): void {
     // The card is at most 520 px wide; cells between 34 and 52 px.
     const width = Math.min(card.clientWidth || 480, 520) - 36;
-    board.setCell(Math.max(34, Math.min(52, Math.floor((width - board.cols * 2) / board.cols))));
+    // The coach text, the dots and the buttons take about 330 px: a tall board (the potion flask) shrinks to leave them room.
+    const byHeight = Math.floor((window.innerHeight - 330) / (board.rows + board.toolRows));
+    board.setCell(Math.max(28, Math.min(52, byHeight, Math.floor((width - board.cols * 2) / board.cols))));
   }
 
   function spotlight(): void {

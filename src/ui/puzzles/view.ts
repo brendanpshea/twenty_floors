@@ -10,6 +10,7 @@ import {
   hint,
   isFailed,
   isSolved,
+  MOTE,
   mistakes as stateMistakes,
   prospectiveGrade,
   solve as solveFor,
@@ -353,6 +354,13 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       case 'wards': {
         const marked = state.cells.filter((c) => c === 2 || c === 3).length;
         meter('traps', 'Traps left', String(Math.max(0, state.inst.data.mineCount - marked)));
+        meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
+        break;
+      }
+      case 'potiondrop': {
+        const motes = state.cells.filter((v) => v >= MOTE).length;
+        meter('motes', 'Curses left', String(motes));
+        meter('potions', 'Potions left', String(Math.max(0, state.inst.data.queue.length - state.next)));
         meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
         break;
       }
@@ -750,6 +758,16 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (state.kind === 'picturecross') {
       const i = state.cells.findIndex((v, k) => v === 0 && !state.inst.solution[k]);
       return i < 0 ? null : { type: 'mark', cell: i, value: 1 };
+    }
+    if (state.kind === 'potiondrop') {
+      // The first drop that leaves the board unwinnable.
+      for (const rot of [0, 1, 2, 3] as const) {
+        for (let x = 0; x <= 5; x++) {
+          const m: PuzzleMove = { type: 'drop', x, rot };
+          const next = apply(state, m);
+          if (next !== state && next.mistakes > state.mistakes) return m;
+        }
+      }
     }
     return null;
   }

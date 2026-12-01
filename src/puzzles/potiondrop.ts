@@ -430,10 +430,22 @@ export function canDrop(state: PotionDropState, d: Drop): boolean {
   return !!cap && !state.solved && landing(state.cells, state.inst.data.h, d) !== null;
 }
 
-/** Where the current capsule would come to rest, as flask indices [A, B] (a ghost preview), or null. */
+/**
+ * Where the current capsule's halves would end up if nothing cleared (a ghost preview), as flask indices [A, B], or null: it lands as
+ * a unit, then a half hanging over a lower column falls on down its own column.
+ */
 export function ghostOf(state: PotionDropState, d: Drop): [number, number] | null {
   if (!capsuleAt(state.inst, state.next)) return null;
-  return landing(state.cells, state.inst.data.h, d);
+  const at = landing(state.cells, state.inst.data.h, d);
+  if (!at) return null;
+  const h = state.inst.data.h;
+  const fall = (i: number, other: number): number => {
+    let r = Math.floor(i / POTION_W);
+    const c = i % POTION_W;
+    while (r + 1 < h && state.cells[(r + 1) * POTION_W + c] === 0 && (r + 1) * POTION_W + c !== other) r++;
+    return r * POTION_W + c;
+  };
+  return spanOf(d.rot) === 2 ? [fall(at[0], -1), fall(at[1], -1)] : at;
 }
 
 /**

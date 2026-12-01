@@ -3,12 +3,9 @@ import type { PotionDropInstance, PuzzleMove, PuzzleState } from '../types';
 import type { Tutorial } from './types';
 
 /**
- * Practice potion lock: a flask 6 wide and 9 tall (cells numbered row by row, row 0 on top; colours 1 red, 2 blue, 3 green,
- * 4 gold, 5 purple; M = a curse mote, lower case = a loose potion half):
- *
- *   row 6   R . . . . .
- *   row 7   R . . . g G        (g, G: green half, gold mote ... see the arrays)
- *   row 8   R B B B M G
+ * Practice potion lock: a flask 6 wide and 9 tall (row 0 on top; colours 1 red, 2 blue, 3 green, 4 gold, 5 purple). On the floor
+ * row: a red mote, three blue motes, a green mote, a gold mote. Above them: two more red motes in column 1, two loose green halves
+ * over the green mote (column 5), one more gold mote over the gold one (column 6).
  *
  * Three capsules, three lessons:
  *   1. [purple over green]: stand it up in column 5 so green lands on the green mote and its two green halves: four in a column.
@@ -62,7 +59,7 @@ export const POTIONDROP_TUTORIAL: Tutorial = {
   instance,
   steps: [
     {
-      text: 'The dark blobs are curse motes. Line up four or more of one colour, across or down, and they all clear, motes too. The next potion waits on the right. Turn it until the green half is at the bottom, then drop it in column 5 on the green mote. The green halves above it make four.',
+      text: 'Dark blobs are curse motes. Four or more of one colour in a line clear, motes too. Turn the potion on the right until its green half is at the bottom, then drop it in column 5, onto the green mote.',
       spot: ['col:4', 'act:rotate', 'queue:0'],
       allow: (m) => m.type === 'drop' && m.x === 4 && m.rot === 1,
       nudge: 'Turn the potion upright with the green half at the bottom, and drop it in the lit column.',
@@ -80,13 +77,13 @@ export const POTIONDROP_TUTORIAL: Tutorial = {
       done: 'A vertical clear. Halves that lose what they rested on fall straight down.',
     },
     {
-      text: 'One potion left, and a chain to start. Four reds in column 1 with the red half on top will clear, and the blue half above will fall onto the floor beside the three blue motes. Drop it upright in column 1 with red at the bottom.',
+      text: 'One potion left, and a chain to start. Drop it upright in column 1 with red at the bottom: four reds clear, and the blue half falls onto the floor beside the three blue motes.',
       spot: ['col:0', 'act:rotate', 'queue:0'],
       allow: (m) => m.type === 'drop' && m.x === 0 && m.rot === 1,
       nudge: 'Stand it upright with red at the bottom and blue on top, in the lit column.',
       goal: (s) => s.kind === 'potiondrop' && s.solved,
       show: drops({ x: 0, rot: 1 }),
-      done: 'Chain ×2! The reds cleared, the blue half fell into line and cleared the blue motes too. Every curse is lifted. A real lock is bigger, timed, and has Undo and Hint buttons: place with care.',
+      done: 'Chain ×2! The reds cleared, then the blue half fell into line and cleared the blue motes too. A real lock is bigger and timed, with Undo and Hint.',
     },
   ],
 };

@@ -78,6 +78,15 @@ describe('potion rules: landing', () => {
     expect(at(r.cells, 6, 0)).toBe(0);
   });
 
+  it('the ghost shows a hanging half already fallen to its own support', async () => {
+    const { ghostOf } = await import('./potiondrop');
+    const inst = { ...gen(2, 2), data: { ...gen(2, 2).data, h: 8, start: flask(8, { '7,1': MOTE + 3 }), queue: [[1, 2]] as [number, number][] } };
+    const s = asState(start(inst));
+    expect(ghostOf(s, { x: 0, rot: 0 })).toEqual([7 * W, 6 * W + 1]);
+    expect(ghostOf(s, { x: 3, rot: 1 })).toEqual([6 * W + 3, 7 * W + 3]);
+    expect(ghostOf(s, { x: 5, rot: 0 })).toBeNull();
+  });
+
   it('every distinct placement is offered once; a double-colour capsule has no mirror', () => {
     expect(placements([1, 2]).length).toBe(5 + 5 + 6 + 6);
     expect(placements([2, 2]).length).toBe(5 + 6);

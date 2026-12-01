@@ -2,10 +2,12 @@
 import { EXPLAINERS } from '../../puzzles/explain';
 import type { PuzzleKind } from '../../puzzles/types';
 import { glyph, pipeTile, wardFlag } from './glyphs';
+import { MOTE } from '../../puzzles';
+import { potionPiece } from './potionArt';
 import { h } from './util';
 import { inputText } from '../../input/device';
 
-function xcell(content?: SVGElement | string, cls = ''): HTMLElement {
+function xcell(content?: Element | string, cls = ''): HTMLElement {
   const c = h('span', `tf-pz-xcell ${cls}`.trim());
   if (typeof content === 'string') c.textContent = content;
   else if (content) c.appendChild(content);
@@ -48,6 +50,17 @@ function example(kind: PuzzleKind): HTMLElement {
     case 'picturecross':
       row.append(xcell('4', 'is-clue'), xcell('?', 'is-hidden'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('?', 'is-hidden'));
       caption = 'A 4 in a line of 5 must cover the three middle tiles.';
+      break;
+    case 'potiondrop':
+      row.append(
+        xcell(potionPiece(MOTE + 1), 'is-pdcell'),
+        xcell(potionPiece(1), 'is-pdcell'),
+        xcell(potionPiece(1), 'is-pdcell'),
+        xcell(potionPiece(1), 'is-pdcell'),
+        arrow(),
+        xcell('gone', 'is-pdgone'),
+      );
+      caption = 'A curse mote and three potions of its colour make four in a line: all of them clear.';
       break;
   }
   box.append(row, h('p', 'tf-pz-xcap', inputText(caption)));
