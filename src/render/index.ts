@@ -42,7 +42,7 @@ import { buildProps } from './props';
 import { loadPropModels, onPropModelsReady, packsFor, packsReady } from './propModels';
 import type { PropField } from './props';
 import { lookFor } from './themeLooks';
-import { LIQUID_PARAMS, Ripples } from './liquid';
+import { LIQUID_PARAMS, Ripples, highlightYOnLiquid } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP } from './util';
 
@@ -243,7 +243,9 @@ class RendererImpl implements RendererWithDebug {
   private highlightGround = (x: number, y: number): number => {
     const g = this.groundAt(x, y);
     const p = this.plan;
-    if (p && x >= 0 && y >= 0 && x < p.width && y < p.height && p.kinds[y * p.width + x] === CellKind.Water) return g + (this.look?.ice ? 0.15 : 0.3);
+    if (p && x >= 0 && y >= 0 && x < p.width && y < p.height && p.kinds[y * p.width + x] === CellKind.Water) {
+      return highlightYOnLiquid(g, this.floor?.liquid?.surfaceY[y * p.width + x], !!this.look?.ice);
+    }
     return g;
   };
 

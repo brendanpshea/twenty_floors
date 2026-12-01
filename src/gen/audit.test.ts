@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_WINDOW_TYPES, summarize } from './audit';
+import { MAX_WINDOW_TYPES, poolSpan, summarize } from './audit';
 import { ALL_THEMES, sweep } from './auditSweep';
 import { COMPOSE } from './compose';
 
@@ -40,5 +40,11 @@ describe('room composition audit', () => {
 
   it('does not repeat one arrangement through a floor', () => {
     for (const s of sums) expect(s.repeated, `${s.theme} repeated`).toBeLessThanOrEqual(0.45);
+  });
+});
+
+describe('pool levels audit', () => {
+  it('has no connected pool spanning more than one step (one shared surface, no waterfalls needed)', () => {
+    for (const r of res) expect(poolSpan(r.plan), `${r.score.theme} seed ${r.score.seed}`).toBeLessThanOrEqual(1);
   });
 });

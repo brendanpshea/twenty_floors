@@ -3,6 +3,7 @@ import { placeRugs } from './rugs';
 import { placeHangings } from './hangings';
 import { placeDecals } from './decals';
 import { composePlan } from './compose';
+import { poolLevels } from '../core/pools';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
 import type { FloorPlan, GridPos, LightPlacement, Room, SpawnSlot, ThemeId } from '../core/types';
@@ -74,6 +75,8 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   reserve(exit.x, exit.y, 1);
   props.keepFree[g.idx(entrance.x, entrance.y)] = 1;
   props.keepFree[g.idx(exit.x, exit.y)] = 1;
+
+  flattenPools(g);
 
   const ctx: DecorCtx = {
     grid: g,
@@ -188,6 +191,15 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
 }
 
 // ---------------------------------------------------------------------------
+
+/**
+ * A pool is one water surface: cells two or more steps above its lowest cell cannot be wet, so they become dry floor
+ * (the stepping-stones round a pool's edge). Cells one step up stay as a shallow shelf.
+ */
+export function flattenPools(g: Grid): void {
+  const { id, rise } = poolLevels(g.kinds, g.elev, g.w, g.h);
+  for (let i = 0; i < id.length; i++) if (id[i]! >= 0 && rise[i]! >= 2) g.kinds[i] = K.Floor;
+}
 
 function normalizeElevation(g: Grid): void {
   const n = g.w * g.h;
