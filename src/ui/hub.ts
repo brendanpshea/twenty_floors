@@ -4,7 +4,7 @@ import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
 import { GearView, itemGlyph, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
-import { companionPortraitBase, portraitEl } from './portraits';
+import { companionPortraitBase, loadAtlas, portraitEl } from './portraits';
 import { inputText } from '../input/device';
 import { HUB_TAB_LABEL, hubDots, hubTabForKey, hubTabs, initialHubTab, loadHubTab, saveHubTab, unseenGear, validHubTab } from './hubTabs';
 import type { HubTabId } from './hubTabs';
@@ -105,6 +105,8 @@ export function buildHub(
   function withKeeper(s: { el: HTMLElement }, id: string, label: string): void {
     const title = s.el.querySelector('.tf-panel-title');
     if (!title) return;
+    // The idle warm-up (main.ts) may not have run yet when the hub opens, and the dev preview never runs it: ask now (a no-op if started).
+    void loadAtlas('core');
     title.classList.add('tf-panel-title--keeper');
     title.prepend(portraitEl(id, 44, { round: true, label }));
   }
