@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { roughCells } from './highlights';
+import { liquidKey, roughCells } from './highlights';
 
 describe('rough overlay', () => {
   it('marks move and dash cells on difficult terrain only', () => {
@@ -12,5 +12,15 @@ describe('rough overlay', () => {
     const out = roughCells(cells, new Set([1, 2]), 5);
     expect(out.map((c) => `${c.pos.x},${c.pos.y},${c.style}`)).toEqual(['1,0,move', '2,0,dash']);
     expect(roughCells(cells, undefined, 5)).toEqual([]);
+  });
+});
+
+describe('liquid highlight variants', () => {
+  it('maps busy styles to faint flat water keys and leaves path alone', () => {
+    expect(liquidKey('move')).toBe('lmove');
+    expect(liquidKey('target')).toBe('ltarget');
+    expect(liquidKey('danger')).toBe('ldanger');
+    expect(liquidKey('dash')).toBe('ldash');
+    expect(liquidKey('path')).toBe('path');
   });
 });

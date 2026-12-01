@@ -262,6 +262,11 @@ class RendererImpl implements RendererWithDebug {
     return g;
   };
 
+  private isLiquidCell = (x: number, y: number): boolean => {
+    const p = this.plan;
+    return !!p && x >= 0 && y >= 0 && x < p.width && y < p.height && p.kinds[y * p.width + x] === CellKind.Water;
+  };
+
   /** Plan size for the missile maths (updated per floor, shared with Effects). */
   private readonly mapSize = { w: 0, h: 0 };
 
@@ -519,7 +524,7 @@ class RendererImpl implements RendererWithDebug {
   }
 
   setHighlights(cells: CellHighlight[]): void {
-    this.highlights.set(cells, this.highlightGround, this.hazardRim);
+    this.highlights.set(cells, this.highlightGround, this.hazardRim, this.isLiquidCell);
   }
 
   setRevealed(mask: Uint8Array): void {

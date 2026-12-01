@@ -5,8 +5,16 @@ import { CELL } from './util';
 
 /** 'drop' is internal: a danger marker over a chasm / lava cell (hatched, with downward chevrons), hovering at the rim. */
 /** 'rough' is internal too: a faint dotted overlay on a move / dash cell that is difficult terrain (costs double). */
-type HlKey = HighlightStyle | 'drop' | 'rough';
-const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'dash', 'drop', 'rough'];
+/** 'l'-prefixed keys are the faint flat variants used on liquid cells (see liquidKey). */
+type LiquidKey = 'lmove' | 'ltarget' | 'larea' | 'ldanger' | 'ldash';
+type HlKey = HighlightStyle | 'drop' | 'rough' | LiquidKey;
+const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'dash', 'drop', 'rough', 'lmove', 'ltarget', 'larea', 'ldanger', 'ldash'];
+const zeroCounts = (): Record<HlKey, number> => Object.fromEntries(STYLES.map((k) => [k, 0])) as Record<HlKey, number>;
+
+/** The flat water variant of a highlight style: styles that read as busy outlines over sparkly water get a faint fill (path stays a dot). */
+export function liquidKey(style: HighlightStyle): HlKey {
+  return style === 'move' ? 'lmove' : style === 'target' ? 'ltarget' : style === 'area' ? 'larea' : style === 'danger' ? 'ldanger' : style === 'dash' ? 'ldash' : style;
+}
 
 /** The move / dash highlight cells that lie on difficult terrain (plan.difficult, cell indices): they get the rough overlay on top. */
 export function roughCells(cells: readonly CellHighlight[], difficult: ReadonlySet<number> | undefined, w: number): CellHighlight[] {
@@ -34,6 +42,15 @@ const BASE_ART: Record<HighlightStyle, StyleArt> = {
   danger: { fill: 'rgba(90,0,12,0.34)', line: 'rgba(170,20,30,0.95)', lineWidth: 3, hatch: 'rgba(120,10,20,0.5)' },
   // A path that needs a Dash: gold and hatched, so it never reads as ordinary movement.
   dash: { fill: 'rgba(255,200,60,0.2)', line: 'rgba(255,214,90,1)', lineWidth: 3, hatch: 'rgba(255,214,90,0.5)' },
+};
+
+/** Water variants: low-alpha flat fills, no hatch, only a hairline edge; threat red is kept but subdued. */
+const LIQUID_ART: Record<LiquidKey, StyleArt> = {
+  lmove: { fill: 'rgba(120,185,255,0.2)', line: 'rgba(170,215,255,0.28)', lineWidth: 1 },
+  ldash: { fill: 'rgba(255,205,80,0.2)', line: 'rgba(255,220,120,0.3)', lineWidth: 1 },
+  ltarget: { fill: 'rgba(225,70,60,0.26)', line: 'rgba(235,100,90,0.35)', lineWidth: 1.5 },
+  larea: { fill: 'rgba(255,160,60,0.2)', line: 'rgba(255,180,90,0.28)', lineWidth: 1 },
+  ldanger: { fill: 'rgba(170,30,40,0.26)', line: 'rgba(200,60,60,0.3)', lineWidth: 1 },
 };
 
 const PALETTES: Record<HighlightPalette, Partial<Record<HighlightStyle, Partial<StyleArt>>>> = {
@@ -135,7 +152,8 @@ function makeRoughAtlas(): CanvasTexture {
 function makeAtlas(style: HlKey, palette: HighlightPalette = 'default'): CanvasTexture {
   if (style === 'drop') return makeDropAtlas(palette);
   if (style === 'rough') return makeRoughAtlas();
-  const art: StyleArt = { ...BASE_ART[style as HighlightStyle], ...PALETTES[palette][style as HighlightStyle] };
+  const liquid = style in LIQUID_ART;
+  const art: StyleArt = liquid ? LIQUID_ART[style as LiquidKey] : { ...BASE_ART[style as HighlightStyle], ...PALETTES[palette][style as HighlightStyle] };
   const c = document.createElement('canvas');
   c.width = c.height = T * 4;
   const g = c.getContext('2d')!;
@@ -160,10 +178,11 @@ function makeAtlas(style: HlKey, palette: HighlightPalette = 'default'): CanvasT
       g.restore();
       continue;
     }
-    const inN = m & 1 ? 3 : 0;
-    const inE = m & 2 ? 3 : 0;
-    const inS = m & 4 ? 3 : 0;
-    const inW = m & 8 ? 3 : 0;
+    const edge = liquid ? 0 : 3;
+    const inN = m & 1 ? edge : 0;
+    const inE = m & 2 ? edge : 0;
+    const inS = m & 4 ? edge : 0;
+    const inW = m & 8 ? edge : 0;
     g.fillStyle = art.fill;
     g.fillRect(ox + inW, oy + inN, T - inW - inE, T - inN - inS);
     if (art.hatch) {
@@ -186,12 +205,12 @@ function makeAtlas(style: HlKey, palette: HighlightPalette = 'default'): CanvasT
       g.lineTo(ox + x1, oy + y1);
       g.stroke();
     };
-    const e0 = (m & 8 ? 3 : 0) - (m & 8 ? h : 0);
-    const e1 = T - (m & 2 ? 3 : 0) + (m & 2 ? h : 0);
-    if (m & 1) line(e0, 3 + h, e1, 3 + h);
-    if (m & 4) line(e0, T - 3 - h, e1, T - 3 - h);
-    if (m & 8) line(3 + h, 0, 3 + h, T);
-    if (m & 2) line(T - 3 - h, 0, T - 3 - h, T);
+    const e0 = (m & 8 ? edge : 0) - (m & 8 ? h : 0);
+    const e1 = T - (m & 2 ? edge : 0) + (m & 2 ? h : 0);
+    if (m & 1) line(e0, edge + h, e1, edge + h);
+    if (m & 4) line(e0, T - edge - h, e1, T - edge - h);
+    if (m & 8) line(edge + h, 0, edge + h, T);
+    if (m & 2) line(T - edge - h, 0, T - edge - h, T);
     g.restore();
   }
   const t = new CanvasTexture(c);
@@ -208,17 +227,8 @@ export class Highlights {
   private textures: CanvasTexture[] = [];
   private palette: HighlightPalette = 'default';
   private geos: PlaneGeometry[] = [];
-  private counts: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0, rough: 0 };
-  private occ: Record<HlKey, Uint8Array> = {
-    drop: new Uint8Array(0),
-    rough: new Uint8Array(0),
-    dash: new Uint8Array(0),
-    move: new Uint8Array(0),
-    path: new Uint8Array(0),
-    target: new Uint8Array(0),
-    area: new Uint8Array(0),
-    danger: new Uint8Array(0),
-  };
+  private counts: Record<HlKey, number> = zeroCounts();
+  private occ = Object.fromEntries(STYLES.map((k) => [k, new Uint8Array(0)])) as Record<HlKey, Uint8Array>;
   private w = 0;
   private h = 0;
   private difficult: ReadonlySet<number> | undefined;
@@ -300,12 +310,13 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
    * cells (markers hover there instead of at the pit bottom) and null for ordinary cells; a 'danger' highlight on a hazard
    * cell is drawn as the hatched drop marker.
    */
-  set(cells: CellHighlight[], groundAt: (x: number, y: number) => number, hazardAt?: (x: number, y: number) => number | null): void {
+  set(cells: CellHighlight[], groundAt: (x: number, y: number) => number, hazardAt?: (x: number, y: number) => number | null, liquidAt?: (x: number, y: number) => boolean): void {
     const { w, h } = this;
-    const need: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0, rough: 0 };
+    const need = zeroCounts();
     const keyOf = (c: CellHighlight): { key: HlKey; hy: number | null } => {
       const hy = hazardAt ? hazardAt(c.pos.x, c.pos.y) : null;
-      return { key: hy !== null && c.style === 'danger' ? 'drop' : c.style, hy };
+      if (hy !== null && c.style === 'danger') return { key: 'drop', hy };
+      return { key: liquidAt?.(c.pos.x, c.pos.y) ? liquidKey(c.style) : c.style, hy };
     };
     const rough = roughCells(cells, this.difficult, w);
     const keys = cells.map(keyOf);
@@ -364,6 +375,7 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
   update(time: number): void {
     const pulse = 0.5 + 0.5 * Math.sin(time * 4.5);
     this.mats.get('target')!.opacity = 0.8 + 0.2 * pulse;
+    this.mats.get('ltarget')!.opacity = 0.85 + 0.15 * pulse;
     this.mats.get('area')!.opacity = 0.85 + 0.15 * pulse;
     this.mats.get('danger')!.opacity = 0.8 + 0.2 * Math.sin(time * 3);
     this.mats.get('drop')!.opacity = 0.85 + 0.15 * pulse;

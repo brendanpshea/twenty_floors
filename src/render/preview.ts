@@ -500,6 +500,33 @@ async function setup(): Promise<void> {
     if (walk) for (let i = 0; i < Math.min(4, walk.length - 1); i++) cells.push({ pos: walk[i]!, style: 'path' });
     renderer.setHighlights(cells);
   }
+  // ?waterhl=1: stand the hero on the shore of the biggest pool and show move, dash and threat highlights across the water.
+  if (params.get('waterhl') === '1') {
+    const w = plan.width;
+    let best = -1;
+    let bestN = 0;
+    for (let i = 0; i < plan.kinds.length; i++) {
+      if (plan.kinds[i] !== CellKind.Water) continue;
+      let n = 0;
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (plan.kinds[(((i / w) | 0) + dy) * w + (i % w) + dx] === CellKind.Water) n++;
+      if (n > bestN) { bestN = n; best = i; }
+    }
+    if (best >= 0) {
+      const cx = best % w;
+      const cy = (best / w) | 0;
+      const cells: CellHighlight[] = [];
+      for (let y = cy - 4; y <= cy + 4; y++) for (let x = cx - 4; x <= cx + 4; x++) {
+        if (x < 0 || y < 0 || x >= w || y >= plan.height || plan.kinds[y * w + x] !== CellKind.Water) continue;
+        const style = Math.hypot(x - cx, y - cy) > 3 ? 'dash' : Math.abs(x - (cx - 2)) <= 1 && Math.abs(y - (cy + 1)) <= 1 ? 'target' : 'move';
+        cells.push({ pos: { x, y }, style });
+      }
+      heroCell = { x: cx - 4, y: cy };
+      for (let k = 0; k < 8 && !walkable(heroCell.x, heroCell.y); k++) heroCell = { x: heroCell.x + 1, y: heroCell.y };
+      renderer.placeEntity('hero', heroCell);
+      renderer.setHighlights(cells);
+      renderer.focusCamera({ x: cx, y: cy }, { instant: true });
+    }
+  }
   if (params.get('hazard') === '1') {
     // Danger markers on every chasm / lava cell near the hero, plus a few water cells.
     const cells: CellHighlight[] = [];
