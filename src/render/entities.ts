@@ -753,6 +753,12 @@ export class EntityManager {
     return true;
   }
 
+  /** Where a speech bubble goes: the head, or false when the entity is gone or hidden (fog). */
+  speechPosition(id: string, out: { x: number; y: number; z: number }): boolean {
+    const e = this.entities.get(id);
+    return !!e && e.visible && this.headPosition(id, out);
+  }
+
   position(id: string, out: { x: number; y: number; z: number }): boolean {
     const e = this.entities.get(id);
     if (!e) return false;

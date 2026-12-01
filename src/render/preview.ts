@@ -228,6 +228,19 @@ async function setup(): Promise<void> {
   };
   heroCell = { ...plan.entrance };
   renderer.spawnEntity('hero', { model: params.get('hero') ?? 'hero_knight' }, heroCell, { faction: 'player', size: 'medium' });
+  // ?say=<text> puts a companion (the Sphinx) next to the hero with a speech bubble over it; &sayby=hero lets the hero speak instead.
+  if (params.has('say')) {
+    const near = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: 1, y: 1 }]
+      .map((d) => ({ x: heroCell.x + d.x, y: heroCell.y + d.y }))
+      .find((c) => walkable(c.x, c.y) && !occupied(c.x, c.y)) ?? { ...heroCell };
+    renderer.spawnEntity('companion', { model: 'companion_sphinx', scale: 1.4 }, near, { faction: 'player', size: 'medium' });
+    const speaker = params.get('sayby') ?? 'companion';
+    const text = params.get('say') || 'Trap ahead.';
+    // Said again every 2 s so a shot can catch it (a new line replaces the old); the bubble itself lasts about 2.5 s.
+    const speak = (): void => renderer.say(speaker, text);
+    setTimeout(speak, 600);
+    setInterval(speak, 2000);
+  }
   // The floor's own cast (every monster only for the scripted demo, which names some directly).
   const noMon = params.get('nomon') === '1';
   const cast = noMon ? [] : bestiary ? bestiaryCast() : params.get('gallery') === '1' ? [] : params.get('demo') === '1' ? MONSTERS : MONSTERS.filter((m) => m.themes.includes(plan.theme));

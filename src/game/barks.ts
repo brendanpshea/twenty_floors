@@ -5,7 +5,7 @@ import type { SessionCtx } from './floorState';
 
 /**
  * The companion's short lines on the floor: asks the rules (src/rules/barks.ts) whether it may speak, then shows a speech bubble over
- * the companion (only while it is in view) and writes the log line. Fights, traps, hazards and rests call `say`; exploring calls `calm`.
+ * the companion (only while it is in view). Barks never go in the log. Fights, traps, hazards and rests call `say`; exploring calls `calm`.
  */
 export class BarkDirector {
   readonly mem: BarkMemory;
@@ -47,7 +47,6 @@ export class BarkDirector {
     const bark = tryBark({
       kind,
       companion: { id: rt.def.id, voice: rt.def.voice },
-      name: rt.creature.name,
       mode: this.mode(),
       now: this.now(),
       inCombat: state.mode === 'combat',
@@ -58,10 +57,8 @@ export class BarkDirector {
     });
     if (!bark) return false;
     if (bark.teach) this.learn(bark.teach);
-    this.ctx.say(bark.log);
     // No bubble for a companion the hero cannot see (fog of war).
-    if (state.entityVisible.get('companion') !== false) deps.renderer.floatText('companion', bark.say, 'bark');
-    this.ctx.hud();
+    if (state.entityVisible.get('companion') !== false) deps.renderer.say('companion', bark.say);
     return true;
   }
 

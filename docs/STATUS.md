@@ -17,7 +17,8 @@ https://brendanpshea.github.io/twenty_floors/ on every push to `main`
   themes; from floor 4 the themes vary with the run seed.
 - A companion from floor 2 (Sphinx of Wonder, Pseudodragon or Blink Dog) with
   its own level table, kit and player-chosen stance, and short spoken lines
-  (a setting in the pause menu).
+  (a setting in the pause menu). The lines are speech bubbles over its head
+  (one at a time, about 2.5 s, `Renderer3D.say`), never log entries.
 - Terrain as a weapon: Shove, falls and lava (1d6 per floor depth), slams into
   fire and spikes, prone in water, ice slides, cover. Every theme places push
   targets near its fights.

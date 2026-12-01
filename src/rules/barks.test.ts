@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { BARKS, BARK_KINDS, DEFAULT_POOLS, TEACH_ORDER, type BarkKind, type BarkLine } from '../data/companionBarks';
 import { COMPANIONS } from '../data/companions';
-import { BARK_RULES, logFor, newBarkMemory, tryBark, type BarkMemory, type BarkRequest } from './barks';
+import { BARK_RULES, newBarkMemory, tryBark, type BarkMemory, type BarkRequest } from './barks';
 
 const sphinx = { id: 'sphinx_of_wonder', voice: 'speech' as const };
 const KINDS = Object.keys(BARK_KINDS) as BarkKind[];
 
 function req(over: Partial<BarkRequest> & { mem: BarkMemory }): BarkRequest {
-  return { kind: 'spotTrap', companion: sphinx, name: 'Riddle', mode: 'on', now: 100_000, inCombat: false, taught: [], roll: 0, ...over };
+  return { kind: 'spotTrap', companion: sphinx, mode: 'on', now: 100_000, inCombat: false, taught: [], roll: 0, ...over };
 }
 
 describe('bark data', () => {
-  const lines = (pool: BarkLine[] | undefined): { say: string }[] => (pool ?? []).map((l) => (typeof l === 'string' ? { say: l } : l));
+  const lines = (pool: BarkLine[] | undefined): { say: string }[] => (pool ?? []).map((l) => ({ say: l }));
 
   it('every companion has a pool for every kind, with a voice', () => {
     for (const c of COMPANIONS) {
@@ -43,13 +43,14 @@ describe('bark data', () => {
   });
 });
 
-describe('log lines', () => {
-  it('a speaker says it in quotes with its name; a beast acts it', () => {
-    expect(logFor('Trap ahead.', 'speech', 'Riddle')).toBe('Riddle: "Trap ahead."');
-    expect(logFor({ say: 'Hi.', log: 'Long one.' }, 'speech', 'Riddle')).toBe('Riddle: "Long one."');
-    expect(logFor('*growls*', 'beast', 'Pip')).toBe('Pip growls.');
-    expect(logFor({ say: '!', log: 'growls. Trap ahead.' }, 'beast', 'Pip')).toBe('Pip growls. Trap ahead.');
-    expect(logFor('!', 'beast', 'Pip')).toBe('Pip: !');
+describe('bubble text', () => {
+  it('a bark carries only the bubble text (no log line), and fits a bubble: at most 2 lines of 28 characters', () => {
+    const mem = newBarkMemory(0);
+    const b = tryBark(req({ mem }));
+    expect(b).not.toBeNull();
+    expect(Object.keys(b!).sort()).toEqual(['kind', 'say']);
+    const pools = [...Object.values(BARKS), DEFAULT_POOLS.speech, DEFAULT_POOLS.beast];
+    for (const p of pools) for (const k of KINDS) for (const l of p[k] ?? []) expect(l.length, l).toBeLessThanOrEqual(56);
   });
 });
 
@@ -92,8 +93,8 @@ describe('no repeat', () => {
   it('a one-line pool may repeat (it has nothing else to say)', () => {
     const mem = newBarkMemory(0);
     const c = { id: 'nobody', voice: 'beast' as const };
-    const a = tryBark(req({ mem, kind: 'spotTrap', companion: c, name: 'X' }));
-    const b = tryBark(req({ mem, kind: 'spotTrap', companion: c, name: 'X', now: 300_000 }));
+    const a = tryBark(req({ mem, kind: 'spotTrap', companion: c }));
+    const b = tryBark(req({ mem, kind: 'spotTrap', companion: c, now: 300_000 }));
     expect(a?.say).toBe(b?.say);
   });
 });
