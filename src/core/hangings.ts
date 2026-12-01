@@ -86,7 +86,7 @@ export const HANGINGS: readonly HangingDef[] = [
 export const isWide = (d: Pick<HangingDef, 'w' | 'h' | 'kind'>): boolean => d.kind !== 'shield' && d.w / d.h >= 1.08;
 
 /** Drawn size of a wide piece: a wall is only 1.6 high, so width follows from the height at the image's aspect. */
-export const WIDE_SIZE = { height: 1.02, bottom: 0.46 } as const;
+export const WIDE_SIZE = { height: 1.2, bottom: 0.3 } as const;
 
 export const hangingById = (id: string): HangingDef | undefined => HANGINGS.find((h) => h.id === id);
 
@@ -98,9 +98,9 @@ export const hangingsFor = (theme: ThemeId): HangingDef[] => HANGINGS.filter((h)
  * above the floor. Banners and cloths hang from near the wall top; shields are smaller and sit higher up.
  */
 export const HANGING_SIZE: Record<HangingKind, { height: number; bottom: number }> = {
-  banner: { height: 0.98, bottom: 0.5 },
-  cloth: { height: 0.94, bottom: 0.52 },
-  shield: { height: 0.6, bottom: 0.82 },
+  banner: { height: 1.3, bottom: 0.2 },
+  cloth: { height: 1.24, bottom: 0.24 },
+  shield: { height: 0.8, bottom: 0.62 },
 };
 
 /**
@@ -129,7 +129,7 @@ export const HANGING_TUNING = {
    * Themes whose floors get hangings. The table may name any theme; only these have walls that suit flat hangings (dressed
    * masonry; rough, jagged and foliage walls have wobbling corners and would leave the quad floating or sunk).
    */
-  themes: ['hold', 'crypt', 'library'] as readonly ThemeId[],
+  themes: ['hold', 'crypt', 'library', 'ruin', 'hell'] as readonly ThemeId[],
   /** Chance that an ordinary room gets any (more for preferred purposes, boss halls and entrance halls). */
   roomChance: 0.45,
   preferredBoost: 1.5,

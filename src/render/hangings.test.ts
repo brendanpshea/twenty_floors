@@ -55,7 +55,7 @@ describe('hanging mesh', () => {
         const x = pos.getX(i) - nor.getX(i) * 0.05;
         const z = pos.getZ(i) - nor.getZ(i) * 0.05;
         expect(plan.kinds[Math.floor(z / 2) * plan.width + Math.floor(x / 2)]).toBe(CellKind.Wall);
-        expect(pos.getY(i)).toBeGreaterThan(0.3);
+        expect(pos.getY(i)).toBeGreaterThan(0.15);
       }
       fb.dispose();
     }
@@ -67,8 +67,8 @@ describe('hanging mesh', () => {
     const low = buildFloor(plan, LOOKS[plan.theme], new Fow(plan.width, plan.height), { rich: false });
     expect(low.hangings).toBeNull();
     low.dispose();
-    const none = generateFloor({ seed: 1, depth: 18, theme: 'hell' });
-    const fb = buildFloor(none, LOOKS.hell, new Fow(none.width, none.height), { rich: true });
+    const none = generateFloor({ seed: 1, depth: 18, theme: 'warrens' });
+    const fb = buildFloor(none, LOOKS.warrens, new Fow(none.width, none.height), { rich: true });
     expect(fb.hangings).toBeNull();
     fb.dispose();
   });
