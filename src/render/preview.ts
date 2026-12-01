@@ -392,6 +392,24 @@ async function setup(): Promise<void> {
       renderer.followEntity('hero');
     }
   }
+  // `lock=1` (or `lock=open`): the floor's locked side room (src/gen/lock.ts): the shut door with the hero outside it (or the door gone, the
+  // room's chests inside). Needs a generated floor with a lock: `gen=1&seed=1&depth=5`.
+  const lockMode = params.get('lock');
+  if (lockMode && plan.lock) {
+    const lk = plan.lock;
+    const w = plan.width;
+    plan.spawns.filter((sp) => sp.role === 'chest' && sp.roomId === lk.room).forEach((sp, i) => renderer.spawnEntity(`lockchest${i}`, { model: 'chest' }, sp.pos, { faction: 'ally', size: 'small' }));
+    renderer.spawnEntity('vault', { model: 'chest_boss' }, lk.chest, { faction: 'ally', size: 'small' });
+    const g = lk.gate[0]!;
+    let spot = plan.entrance;
+    // Shut: two cells outside the door. Open: inside, two cells from the vault chest.
+    const inside = lockMode === 'open';
+    for (const [i, d] of bfs(inside ? lk.chest : g, 4)) if (d === 2 && (plan.roomIds[i] === lk.room) === inside && !occupied(i % w, (i / w) | 0)) { spot = { x: i % w, y: (i / w) | 0 }; break; }
+    heroCell = spot;
+    renderer.placeEntity('hero', spot);
+    renderer.followEntity('hero');
+    if (lockMode !== 'open') renderer.setGate?.(lk.gate);
+  }
   if (params.get('sel') === '1') renderer.setEntityState('hero', { selected: true });
   if (params.get('demo') === '1') {
     renderer.setEntityState('goblin_warrior', { hpFraction: 0.45, targetable: true });
