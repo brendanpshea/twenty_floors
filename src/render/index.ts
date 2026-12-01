@@ -434,6 +434,12 @@ class RendererImpl implements RendererWithDebug {
     this.floats.spawn(v.x, v.y, v.z, text, style);
   }
 
+  say(entityId: string, text: string): void {
+    const v = this.tmpV;
+    if (!this.entities.speechPosition(entityId, v)) return;
+    this.floats.spawn(v.x, v.y, v.z, text, 'bark', (out) => this.entities.speechPosition(entityId, out), this.effects.reducedMotion);
+  }
+
   setHighlights(cells: CellHighlight[]): void {
     this.highlights.set(cells, this.highlightGround, this.hazardRim);
   }

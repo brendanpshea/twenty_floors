@@ -1,13 +1,9 @@
 import type { CompanionDef } from '../core/types';
 
 /**
- * What a companion says: short lines in a speech bubble over its head, and in the log. Edit the pools below to change the wording;
- * no code needs to change. Rules for the lines: 1 to 6 words in the bubble, plain and short, a few variants per kind so a repeat is rare.
- *
- * A line is a string, or `{ say, log }`:
- * - Speaking companions (voice 'speech'): the bubble shows `say`; the log shows `Name: "log"` (or `say` when no `log`).
- * - Beasts (voice 'beast', they never talk): the bubble shows `say`, a sound word like "*growls*" or a "!". The log shows
- *   `Name <log>` (a phrase like "growls. Trap ahead.") or, with a plain string "*growls*", `Name growls.`
+ * What a companion says: short lines in a speech bubble over its head (never in the log). Edit the pools below to change the wording;
+ * no code needs to change. Rules for the lines: plain and short (at most 28 characters per line, 2 lines), a few variants per kind so a
+ * repeat is rare. Beasts (voice 'beast') never talk: their lines are a sound word like "*growl*" or a "!".
  */
 export type BarkKind =
   | 'teachStance'
@@ -26,7 +22,7 @@ export type BarkKind =
   | 'heroLow'
   | 'bossDown';
 
-export type BarkLine = string | { say: string; log?: string };
+export type BarkLine = string;
 
 export interface BarkKindDef {
   /** 'core' kinds are kept with chatter on "fewer"; 'extra' kinds only with "on". */
@@ -63,10 +59,10 @@ export type BarkPool = Partial<Record<BarkKind, BarkLine[]>>;
 /** Fallbacks by voice, for a companion with no pool of its own. */
 export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
   speech: {
-    teachStance: [{ say: 'Set my stance below.', log: 'Close, Back, Focus or Guard. Set my stance in the party panel.' }],
-    teachAbility: [{ say: 'I have a trick or two.', log: 'Check my abilities in the party panel.' }],
-    teachDisperse: [{ say: 'If I fall, I vanish.', log: 'If I drop, I disperse. A long rest brings me back.' }],
-    teachRest: [{ say: 'Short rests heal me.', log: 'A short rest heals me to full.' }],
+    teachStance: ['Set my stance below.'],
+    teachAbility: ['I have a trick or two.'],
+    teachDisperse: ['If I fall, I vanish.'],
+    teachRest: ['Short rests heal me.'],
     spotTrap: ['Trap ahead.', 'Careful. A trap.'],
     spotCrack: ['That floor looks weak.'],
     spotIce: ['That ice looks thin.'],
@@ -80,15 +76,15 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     bossDown: ['Well fought!', 'It is done.'],
   },
   beast: {
-    teachStance: [{ say: '*chirp*', log: 'watches you. Set its stance (Close, Back, Focus, Guard) in the party panel.' }],
-    teachAbility: [{ say: '*growl*', log: 'growls. Its abilities are in the party panel.' }],
-    teachDisperse: [{ say: '*whimper*', log: 'whimpers. If it drops, it vanishes until your next long rest.' }],
-    teachRest: [{ say: '*pant*', log: 'pants. A short rest heals it to full.' }],
-    spotTrap: [{ say: '!', log: 'growls. Trap ahead.' }],
-    spotCrack: [{ say: '!', log: 'paws at the floor. It looks weak.' }],
-    spotIce: [{ say: '!', log: 'stops at the ice. It looks thin.' }],
-    spotMonsters: [{ say: '!', log: 'freezes and stares ahead.' }],
-    spotCache: [{ say: '!', log: 'sniffs at something hidden.' }],
+    teachStance: ['*chirp*'],
+    teachAbility: ['*growl*'],
+    teachDisperse: ['*whimper*'],
+    teachRest: ['*pant*'],
+    spotTrap: ['!'],
+    spotCrack: ['!'],
+    spotIce: ['!'],
+    spotMonsters: ['!'],
+    spotCache: ['!'],
     hurt50: ['*whines*'],
     hurt25: ['*whimper*', '*yelp!*'],
     dispersed: ['*yelp*'],
@@ -102,10 +98,10 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
 export const BARKS: Record<string, BarkPool> = {
   // Sphinx of Wonder: a small, kind, slightly formal talker.
   sphinx_of_wonder: {
-    teachStance: [{ say: 'Set my stance below.', log: 'Close, Back, Focus or Guard. Set my stance in the party panel.' }],
-    teachAbility: [{ say: 'I sing wounds closed.', log: 'Healing Word: I heal you from 60 ft, as a bonus action.' }],
-    teachDisperse: [{ say: 'If I fall, I vanish.', log: 'If I drop, I disperse. A long rest brings me back.' }],
-    teachRest: [{ say: 'Short rests heal me fully.', log: 'A short rest heals me to full.' }],
+    teachStance: ['Set my stance below.'],
+    teachAbility: ['I sing wounds closed.'],
+    teachDisperse: ['If I fall, I vanish.'],
+    teachRest: ['Short rests heal me fully.'],
     spotTrap: ['Trap ahead.', 'Careful. A trap.', 'Wait. Something is rigged.'],
     spotCrack: ['Something is off about that floor.', 'That floor looks weak.'],
     spotIce: ['That ice looks thin.', 'Thin ice. Careful.'],
@@ -119,27 +115,27 @@ export const BARKS: Record<string, BarkPool> = {
   },
   // Pseudodragon: understands speech but cannot talk. Chirps, hisses, puffs smoke.
   pseudodragon: {
-    teachStance: [{ say: '*chirp*', log: 'chirps. Set its stance (Close, Back, Focus, Guard) in the party panel.' }],
-    teachAbility: [{ say: '*hiss*', log: 'hisses. Fire Bolt burns from range, so it stays back.' }],
-    teachDisperse: [{ say: '*whimper*', log: 'whimpers. If it drops, it vanishes until your next long rest.' }],
-    teachRest: [{ say: '*puff*', log: 'puffs smoke. A short rest heals it to full.' }],
+    teachStance: ['*chirp*'],
+    teachAbility: ['*hiss*'],
+    teachDisperse: ['*whimper*'],
+    teachRest: ['*puff*'],
     spotTrap: [
-      { say: '!', log: 'hisses. Trap ahead.' },
-      { say: '! *hiss*', log: 'flares its tail at a trap.' },
-      { say: '!', log: 'chirps and points its snout at a trap.' },
+      '!',
+      '! *hiss*',
+      '!',
     ],
     spotCrack: [
-      { say: '!', log: 'hovers over the floor. It looks weak.' },
-      { say: '! *chirp*', log: 'circles a weak patch of floor.' },
+      '!',
+      '! *chirp*',
     ],
     spotIce: [
-      { say: '!', log: 'hovers over the ice. It looks thin.' },
-      { say: '! *hiss*', log: 'snorts at the thin ice.' },
+      '!',
+      '! *hiss*',
     ],
     spotMonsters: [
-      { say: '!', log: 'hisses and stares ahead.' },
-      { say: '! *hiss*', log: 'puffs smoke at something ahead.' },
-      { say: '!', log: 'goes still, eyes narrowed.' },
+      '!',
+      '! *hiss*',
+      '!',
     ],
     hurt50: ['*hiss*', '*chirp!*', '*puff*'],
     hurt25: ['*whimper*', '*shriek!*', '*whine*'],
@@ -150,27 +146,27 @@ export const BARKS: Record<string, BarkPool> = {
   },
   // Blink Dog: a fey hound. Barks, yips and whines.
   blink_dog: {
-    teachStance: [{ say: '*woof*', log: 'woofs. Set its stance (Close, Back, Focus, Guard) in the party panel.' }],
-    teachAbility: [{ say: '*yip!*', log: 'yips. It blinks beside foes and bites for extra damage.' }],
-    teachDisperse: [{ say: '*whimper*', log: 'whimpers. If it drops, it vanishes until your next long rest.' }],
-    teachRest: [{ say: '*pant*', log: 'pants. A short rest heals it to full.' }],
+    teachStance: ['*woof*'],
+    teachAbility: ['*yip!*'],
+    teachDisperse: ['*whimper*'],
+    teachRest: ['*pant*'],
     spotTrap: [
-      { say: '!', log: 'growls. Trap ahead.' },
-      { say: '! *woof*', log: 'barks once at a trap.' },
-      { say: '!', log: 'sniffs the floor and backs away. A trap.' },
+      '!',
+      '! *woof*',
+      '!',
     ],
     spotCrack: [
-      { say: '!', log: 'sniffs the floor and stops. It looks weak.' },
-      { say: '! *whine*', log: 'whines at a weak patch of floor.' },
+      '!',
+      '! *whine*',
     ],
     spotIce: [
-      { say: '!', log: 'stops at the ice. It looks thin.' },
-      { say: '! *whine*', log: 'whines at the thin ice.' },
+      '!',
+      '! *whine*',
     ],
     spotMonsters: [
-      { say: '!', log: 'growls low, ears up.' },
-      { say: '! *growl*', log: 'freezes and stares ahead.' },
-      { say: '!', log: 'sniffs the air. Something ahead.' },
+      '!',
+      '! *growl*',
+      '!',
     ],
     hurt50: ['*whines*', '*yip!*', '*huff*'],
     hurt25: ['*whimper*', '*yelp!*', '*whines*'],

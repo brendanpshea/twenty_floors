@@ -39,6 +39,8 @@ export class FakeRenderer implements Renderer3D {
   quality: QualityLevel = 'medium';
   following: string | null = null;
   floats: { text: string; style: string; at?: string }[] = [];
+  /** Speech bubbles shown, in order. */
+  speech: { at: string; text: string }[] = [];
   pickCb: (p: PickResult) => void = () => undefined;
   hoverCb: (p: PickResult) => void = () => undefined;
   /** The camera yaw keyboard steps are relative to, and the cursor the game asked for. */
@@ -122,6 +124,10 @@ export class FakeRenderer implements Renderer3D {
   floatText(at: string | GridPos, text: string, style: string): void {
     if (typeof at === 'string') this.need(at, 'floatText');
     this.floats.push(typeof at === 'string' ? { text, style, at } : { text, style });
+  }
+  say(entityId: string, text: string): void {
+    this.need(entityId, 'say');
+    this.speech.push({ at: entityId, text });
   }
   setHighlights(cells: CellHighlight[]): void {
     this.highlights = cells;

@@ -1788,7 +1788,7 @@ export interface CellHighlight {
   style: HighlightStyle;
 }
 
-export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info' | 'smite' | 'bark';
+export type FloatTextStyle = 'damage' | 'crit' | 'heal' | 'miss' | 'info' | 'smite';
 
 export interface PickResult {
   /** The grid cell under the pointer, or null if it missed the floor. */
@@ -1882,6 +1882,8 @@ export interface Renderer3D {
   ): void;
   /** Rising text above an entity or cell. */
   floatText(at: string | GridPos, text: string, style: FloatTextStyle): void;
+  /** A speech bubble over an entity that follows it; one at a time (a new line replaces the current one), about 2.5 s. */
+  say(entityId: string, text: string): void;
   /** Replace all cell highlights. Pass [] to clear. */
   setHighlights(cells: CellHighlight[]): void;
   /** Fog of war: one byte per cell, 0 = unseen, 1 = seen. Same indexing as FloorPlan.kinds. */
