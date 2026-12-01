@@ -337,12 +337,10 @@
   font-size: 1.1em;
   line-height: 1.15;
   color: var(--tf-gold-hi);
+  /* One line: the name is cut with an ellipsis only when it truly does not fit. */
   overflow: hidden;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .tf-player-sub {
   flex: none;
@@ -1078,6 +1076,29 @@
   .tf-floor-theme {
     display: none;
   }
+  /* The 40 px portrait takes width: a slightly smaller name and tighter gaps keep "Ranger Brick" on one line. */
+  .tf-player-top {
+    gap: 8px;
+  }
+  .tf-player-head {
+    gap: 6px;
+  }
+  .tf-player-name {
+    font-size: 1.02em;
+  }
+}
+/* Very narrow phones: the name keeps the whole first row; level and chevron drop under it. */
+@media (max-width: 390px) {
+  .tf-player-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .tf-player-name {
+    flex-basis: 100%;
+  }
+  .tf-player-sub {
+    margin-left: auto;
+  }
 }
 
 /* Short screens (phone landscape) */
@@ -1100,8 +1121,13 @@
     font-size: 9px;
   }
   .tf-player-head {
-    flex-wrap: wrap;
-    gap: 0 8px;
+    gap: 6px;
+  }
+  .tf-player-name {
+    font-size: 1.02em;
+  }
+  .tf-player-top {
+    gap: 8px;
   }
   .tf-player {
     padding: 6px 8px;

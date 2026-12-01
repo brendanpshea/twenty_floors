@@ -144,7 +144,23 @@ function hudAction(
   if ((a.id.startsWith('drink_') || a.id.startsWith('use_')) && left !== undefined) out.name = `${a.name} ×${left}`;
   if (a.id.startsWith('drink_')) out.itemId = a.id.slice(6);
   else if (a.id.startsWith('use_')) out.itemId = a.id.slice(4);
+  else {
+    const w = weaponItemIdOf(a.id);
+    if (w) out.itemId = w;
+  }
   return out;
+}
+
+const WEAPON_ACTION_PREFIXES = ['atk_', 'throw_', 'offhand_', 'speed_', 'butt_'];
+
+/** The weapon an attack action is made with (atk_/throw_/offhand_/speed_/butt_ + item id), so the bar can show its painted icon. */
+export function weaponItemIdOf(actionId: string): string | undefined {
+  for (const p of WEAPON_ACTION_PREFIXES) {
+    if (!actionId.startsWith(p)) continue;
+    const id = actionId.slice(p.length);
+    return getItem(id)?.kind === 'weapon' ? id : undefined;
+  }
+  return undefined;
 }
 
 /**
