@@ -2669,3 +2669,31 @@
   border-top: 1px solid var(--tf-line-soft);
   padding-top: 8px;
 }
+
+/* ---------- Painted item icons ---------- */
+
+.tf-item-img {
+  display: block;
+  flex: none;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+.tf-inv-icon .tf-item-img {
+  width: 36px;
+  height: 36px;
+}
+.tf-equip-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.tf-equip-line .tf-item-img {
+  width: 28px;
+  height: 28px;
+}
+.tf-equip-line .tf-equip-v {
+  flex: 1;
+  min-width: 0;
+}
