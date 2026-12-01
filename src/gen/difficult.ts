@@ -14,10 +14,10 @@ export const DIFFICULT = {
   /** Props and decals that make a cell rough. */
   props: ['rubble', 'snow_drift', 'bush', 'reeds', 'vines', 'roots'] as readonly string[],
   decals: ['dust_rubble', 'spider_web'] as readonly string[],
-  maxClusters: 3,
-  clusterSize: 4,
+  maxClusters: 2,
+  clusterSize: 3,
   /** Share of a room's floor cells. */
-  maxShare: 0.08,
+  maxShare: 0.05,
   /** Boss rooms: nothing within this many cells of the centre. */
   bossClear: 3,
 };

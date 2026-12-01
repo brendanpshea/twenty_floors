@@ -114,7 +114,7 @@ function makeRoughAtlas(): CanvasTexture {
     const px = 8 + x * 14 + (y % 2) * 7;
     const py = 8 + y * 14;
     g.beginPath();
-    g.arc(px + 1, py + 1, 3.4, 0, Math.PI * 2);
+    g.arc(px + 1, py + 1, 2.8, 0, Math.PI * 2);
     g.fill();
   }
   g.fillStyle = 'rgba(255,248,225,0.8)';
@@ -122,7 +122,7 @@ function makeRoughAtlas(): CanvasTexture {
     const px = 8 + x * 14 + (y % 2) * 7;
     const py = 8 + y * 14;
     g.beginPath();
-    g.arc(px, py, 2.6, 0, Math.PI * 2);
+    g.arc(px, py, 2.0, 0, Math.PI * 2);
     g.fill();
   }
   const t = new CanvasTexture(c);
@@ -367,7 +367,7 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
     this.mats.get('area')!.opacity = 0.85 + 0.15 * pulse;
     this.mats.get('danger')!.opacity = 0.8 + 0.2 * Math.sin(time * 3);
     this.mats.get('drop')!.opacity = 0.85 + 0.15 * pulse;
-    this.mats.get('rough')!.opacity = 0.55;
+    this.mats.get('rough')!.opacity = 0.35;
   }
 
   dispose(): void {
