@@ -1,0 +1,113 @@
+{
+ "version": 1,
+ "pieces": [
+  {
+   "id": "mussorgsky_old_castle",
+   "title": "Pictures at an Exhibition: The Old Castle",
+   "composer": "Modest Mussorgsky",
+   "slot": "ruin",
+   "licence": "Public domain",
+   "credit": "Wikimedia Commons, File:Il vecchio castello.mid (public domain)",
+   "durationSec": 217.5
+  },
+  {
+   "id": "grieg_ase_death",
+   "title": "The Death of Åse (Peer Gynt, Op. 23 No. 2)",
+   "composer": "Edvard Grieg",
+   "slot": "crypt",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 246",
+   "durationSec": 216
+  },
+  {
+   "id": "grieg_troll_march",
+   "title": "March of the Trolls, Op. 54 No. 3",
+   "composer": "Edvard Grieg",
+   "slot": "warrens, peaks",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 2014",
+   "durationSec": 193.3
+  },
+  {
+   "id": "debussy_snow_dancing",
+   "title": "The Snow Is Dancing (Children's Corner No. 4)",
+   "composer": "Claude Debussy",
+   "slot": "ice",
+   "licence": "CC0",
+   "credit": "Michael Bednarek, Wikimedia Commons (CC0, no credit required; given anyway)",
+   "durationSec": 143.4
+  },
+  {
+   "id": "chopin_sonata35_finale",
+   "title": "Piano Sonata No. 2, Op. 35: Finale (Presto)",
+   "composer": "Frédéric Chopin",
+   "slot": "hell",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1727",
+   "durationSec": 82.5
+  },
+  {
+   "id": "beethoven_tempest_1",
+   "title": "Piano Sonata No. 17 \"Tempest\", Op. 31 No. 2: I",
+   "composer": "Ludwig van Beethoven",
+   "slot": "peaks, boss",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1509",
+   "durationSec": 372.9
+  },
+  {
+   "id": "brahms_op118_no3",
+   "title": "Ballade, Op. 118 No. 3",
+   "composer": "Johannes Brahms",
+   "slot": "hold, boss",
+   "licence": "CC0",
+   "credit": "Michael Bednarek, Wikimedia Commons (CC0, no credit required; given anyway)",
+   "durationSec": 222.6
+  },
+  {
+   "id": "schubert_marche_militaire_1",
+   "title": "Marche militaire No. 1, D. 733 (piano duet, folded to one piano)",
+   "composer": "Franz Schubert",
+   "slot": "hold",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1545",
+   "durationSec": 272
+  },
+  {
+   "id": "liszt_consolation_3",
+   "title": "Consolation No. 3, S. 172",
+   "composer": "Franz Liszt",
+   "slot": "hub",
+   "licence": "CC BY 3.0",
+   "credit": "Mutopia Project piece 1647, Creative Commons Attribution 3.0 (credit the typesetter named on https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1647)",
+   "durationSec": 243
+  },
+  {
+   "id": "debussy_clair_de_lune",
+   "title": "Suite bergamasque: Clair de lune",
+   "composer": "Claude Debussy",
+   "slot": "hub",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1778",
+   "durationSec": 322.5
+  },
+  {
+   "id": "debussy_arabesque_1",
+   "title": "Première Arabesque",
+   "composer": "Claude Debussy",
+   "slot": "hub",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1777",
+   "durationSec": 176.2
+  },
+  {
+   "id": "schubert_impromptu_d899_3",
+   "title": "Impromptu in G-flat, D. 899 No. 3",
+   "composer": "Franz Schubert",
+   "slot": "hub",
+   "licence": "Public Domain",
+   "credit": "Mutopia Project piece 1193",
+   "durationSec": 354.4
+  }
+ ]
+}

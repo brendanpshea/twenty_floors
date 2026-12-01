@@ -111,6 +111,51 @@ for (const p of PIECES) {
   table.append(tr);
 }
 
+interface PoolRow { id: string; title: string; composer: string; slot: string; licence: string; durationSec: number }
+/** Candidate pieces from tools/audio/prep-pool.mjs (public/assets/music/pool.json, files in midi/pool/). Not in PIECES/ASSIGNMENT. */
+async function loadPool(): Promise<void> {
+  const pool = $('pool');
+  try {
+    const res = await fetch(`${base}pool.json`);
+    if (!res.ok) throw new Error(`pool.json ${res.status}`);
+    const rows = ((await res.json()) as { pieces: PoolRow[] }).pieces;
+    pool.textContent = '';
+    for (const p of rows) {
+      const tr = document.createElement('tr');
+      const name = document.createElement('td');
+      name.textContent = `${p.composer}: ${p.title}`;
+      const where = document.createElement('td');
+      where.className = 'small';
+      where.textContent = `${p.slot}, ${Math.floor(p.durationSec / 60)}:${String(Math.round(p.durationSec % 60)).padStart(2, '0')}, ${p.licence}`;
+      const play = document.createElement('td');
+      const b = document.createElement('button');
+      b.textContent = 'Play / stop';
+      b.dataset['piece'] = p.id;
+      const key = `pool:${p.id}`;
+      b.onclick = () =>
+        void toggle(key, b, (e) =>
+          e.startPiece({ kind: 'url', file: `midi/pool/${p.id}.mid` }, {
+            humanize: $<HTMLInputElement>('humanize').checked,
+            seed: 1,
+            fade: 1,
+            gain: 1,
+            onEnd: () => {
+              layers.delete(key);
+              b.classList.remove('on');
+            },
+          }),
+        );
+      play.append(b);
+      tr.append(name, where, play);
+      pool.append(tr);
+    }
+  } catch (e) {
+    pool.textContent = '';
+    err(e);
+  }
+}
+void loadPool();
+
 $('combat').onclick = () => void toggle('combat', $('combat'), (e) => e.startCombat(7, 1.2));
 $('victory').onclick = () => void toggle('victory', $('victory'), (e) => e.startSting('victory', () => $('victory').classList.remove('on')));
 $('defeat').onclick = () => void toggle('defeat', $('defeat'), (e) => e.startSting('defeat', () => $('defeat').classList.remove('on')));
