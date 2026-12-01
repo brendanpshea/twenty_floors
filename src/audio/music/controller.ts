@@ -20,6 +20,9 @@ import {
   type MusicSettings,
 } from './settings';
 import type { QualityTier } from './types';
+import { combatRoot, estimateKey, MIX } from '../mix';
+import type { DuckSpec } from '../mix';
+import { probe } from '../probe';
 
 export type EngineLike = Pick<MusicEngine, 'startPiece' | 'startCombat' | 'startSting' | 'setVolume' | 'setReverb' | 'setPianoSet' | 'duckForSfx' | 'preload' | 'stats' | 'dispose'>;
 
@@ -98,6 +101,7 @@ export class MusicController {
   private combat: Layer | null = null;
   private sting: Layer | null = null;
   private duck = 1;
+  private pieceKey: { tonic: number; minor: boolean } | null = null;
   private timer: unknown = null;
   private preloadTimer: unknown = null;
   private listeners = new Set<() => void>();
@@ -184,8 +188,8 @@ export class MusicController {
     this.director.setMoment(m, this.d.now());
   }
   /** A loud effect played: dip the music for a moment. */
-  duckForSfx(): void {
-    this.engine?.duckForSfx();
+  duckForSfx(spec?: DuckSpec): void {
+    this.engine?.duckForSfx(spec);
   }
 
   private ambience(): void {
@@ -197,6 +201,7 @@ export class MusicController {
     return {
       startPiece: (id, fade) => {
         const tok = ++this.pieceTok;
+        probe('piece', { id, fade });
         void (async () => {
           try {
             const engine = await this.getEngine();
@@ -223,6 +228,7 @@ export class MusicController {
               return;
             }
             this.piece = layer;
+            this.pieceKey = estimateKey(layer.score?.notes ?? []);
             if (this.duck < 1) layer.duck(this.duck, 0.3);
             this.ambience();
           } catch {
@@ -234,6 +240,7 @@ export class MusicController {
         })();
       },
       stopPiece: (fade) => {
+        probe('stopPiece', { fade });
         this.pieceTok++;
         this.piece?.stop(fade);
         this.piece = null;
@@ -241,26 +248,30 @@ export class MusicController {
         this.ambience();
       },
       duckPiece: (gain, seconds) => {
+        probe('duckPiece', { gain, seconds });
         this.duck = gain;
         this.piece?.duck(gain, seconds);
       },
       startCombat: (fade) => {
+        probe('combatOn', { fade });
         const tok = ++this.combatTok;
         void (async () => {
           const engine = await this.getEngine();
           if (!engine || tok !== this.combatTok) return;
-          const layer = await engine.startCombat(hashSeed(String(this.theme)), fade).catch(() => null);
+          const layer = await engine.startCombat(hashSeed(String(this.theme)), fade, combatRoot(this.pieceKey)).catch(() => null);
           if (!layer) return;
           if (tok !== this.combatTok) layer.stop(0.5);
           else this.combat = layer;
         })();
       },
       stopCombat: (fade) => {
+        probe('combatOff', { fade });
         this.combatTok++;
         this.combat?.stop(fade);
         this.combat = null;
       },
       sting: (kind) => {
+        probe('sting', { kind });
         void (async () => {
           try {
             const engine = await this.getEngine();
@@ -403,4 +414,4 @@ export class MusicController {
   }
 }
 
-const DEFAULTS: DirectorConfig = { gapMin: 60, gapMax: 120, firstDelay: [6, 16], afterCombat: [14, 26], duck: 0.35 };
+const DEFAULTS: DirectorConfig = { gapMin: 60, gapMax: 120, firstDelay: [6, 16], afterCombat: [14, 26], duck: MIX.pieceUnderCombat };

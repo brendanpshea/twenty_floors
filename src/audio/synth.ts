@@ -66,14 +66,22 @@ export function buildGraph(ctx: BaseAudioContext, destination: AudioNode, reverb
   conv.buffer = createImpulse(ctx, reverbSeconds);
   const ret = ctx.createGain();
   ret.gain.value = 0.5;
+  // Gentle bus compressor: glues the buses and lets loud effects pull the music down a little by themselves.
   const comp = ctx.createDynamicsCompressor();
-  comp.threshold.value = -8;
-  comp.knee.value = 6;
-  comp.ratio.value = 14;
-  comp.attack.value = 0.003;
-  comp.release.value = 0.2;
+  comp.threshold.value = -18;
+  comp.knee.value = 12;
+  comp.ratio.value = 2.5;
+  comp.attack.value = 0.012;
+  comp.release.value = 0.25;
+  // Brick-wall-ish limiter behind it: catches the peaks only.
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.001;
+  limiter.release.value = 0.08;
   const trim = ctx.createGain();
-  trim.gain.value = 0.5;
+  trim.gain.value = 0.6;
   const master = ctx.createGain();
   master.gain.value = 1;
 
@@ -83,7 +91,8 @@ export function buildGraph(ctx: BaseAudioContext, destination: AudioNode, reverb
   reverbIn.connect(conv);
   conv.connect(ret);
   ret.connect(comp);
-  comp.connect(trim);
+  comp.connect(limiter);
+  limiter.connect(trim);
   trim.connect(master);
   master.connect(destination);
   return { sfx, amb, music, reverbIn, master };

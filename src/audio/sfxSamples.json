@@ -1,0 +1,38 @@
+{
+  "_doc": "Recorded layers for the synth recipes (all CC0, see CREDITS.md). `src` is relative to assets-src/sfx; tools/audio/build-sfx.mjs trims, fades, peak-normalises to -1 dBFS and writes public/assets/sfx/<out>.ogg (opus mono). `db` is the sample level at the master (dB, peak) relative to the recipe's peakDb; `proc` scales the synth recipe underneath (1 = unchanged, 0 = sample only). Groups load lazily: ui + world after unlock, combat on the first fight.",
+  "ui": {
+    "uiClick": { "db": 0, "proc": 0.5, "files": [{ "out": "ui_click_1", "src": "kenney_interface/click_001.ogg", "max": 0.2 }, { "out": "ui_click_2", "src": "kenney_interface/click_002.ogg", "max": 0.2 }] },
+    "uiHover": { "db": 0, "proc": 0.5, "files": [{ "out": "ui_tick", "src": "kenney_interface/tick_001.ogg", "max": 0.15 }] },
+    "uiConfirm": { "db": 0, "proc": 0.4, "files": [{ "out": "ui_confirm", "src": "mousebyte_chimeyui/Chime_Confirm.mp3", "max": 0.9 }] },
+    "uiCancel": { "db": 0, "proc": 0.4, "files": [{ "out": "ui_cancel", "src": "mousebyte_chimeyui/Chime_Cancel.mp3", "max": 0.8 }] },
+    "levelUp": { "db": 0, "proc": 0.8, "files": [{ "out": "level_up", "src": "mousebyte_chimeyui/Chime_LevelUp.mp3", "max": 1.6 }] },
+    "rest": { "db": 0, "proc": 0.7, "files": [{ "out": "rest", "src": "mousebyte_chimeyui/Chime_Sleep.mp3", "max": 1.8 }] }
+  },
+  "world": {
+    "step": { "db": 0, "proc": 0.6, "files": [{ "out": "step_1", "src": "kenney_rpg_audio/footstep00.ogg", "max": 0.25 }, { "out": "step_2", "src": "kenney_rpg_audio/footstep03.ogg", "max": 0.25 }, { "out": "step_3", "src": "kenney_rpg_audio/footstep06.ogg", "max": 0.25 }] },
+    "diceRoll": { "db": 0, "proc": 0.3, "files": [{ "out": "dice_1", "src": "kenney_casino_dice/die-throw-1.ogg", "max": 0.7 }, { "out": "dice_2", "src": "kenney_casino_dice/die-throw-2.ogg", "max": 0.7 }] },
+    "chestOpen": { "db": 0, "proc": 0.7, "files": [{ "out": "chest_open", "src": "kenney_rpg_audio/creak1.ogg", "max": 1.0 }] },
+    "coins": { "db": 0, "proc": 0.5, "files": [{ "out": "coins_1", "src": "rubberduck_80_cc0_rpg/item_coins_01.ogg", "max": 0.7 }, { "out": "coins_2", "src": "kenney_rpg_audio/handleCoins.ogg", "max": 0.7 }] },
+    "stairsUnlock": { "db": 0, "proc": 0.7, "files": [{ "out": "unlock", "src": "vehicle_accessory/keyhole-lockbox-unlock-01.wav", "max": 0.9 }] },
+    "potion": { "db": 0, "proc": 0.6, "files": [{ "out": "potion", "src": "vehicle_accessory/vial-glass-round-uncork-01.wav", "max": 0.7 }] },
+    "descend": { "db": 0, "proc": 0.8, "files": [{ "out": "descend", "src": "kenney_rpg_audio/doorClose_1.ogg", "max": 0.8 }] },
+    "heal": { "db": 0, "proc": 0.6, "files": [{ "out": "heal", "src": "someoneman_cure/Cure3.wav", "max": 1.2 }] },
+    "healSpell": { "db": 0, "proc": 0.6, "files": [{ "out": "heal_spell", "src": "someoneman_cure/Cure1.wav", "max": 1.2 }] }
+  },
+  "combat": {
+    "swing": { "db": 0, "proc": 0.5, "files": [{ "out": "swing_1", "src": "artisticdude_rpg/swing.wav", "max": 0.35 }, { "out": "swing_2", "src": "artisticdude_rpg/swing2.wav", "max": 0.35 }] },
+    "miss": { "db": 0, "proc": 0.5, "files": [{ "out": "miss", "src": "artisticdude_rpg/swing3.wav", "max": 0.35 }] },
+    "hitBlade": { "db": 0, "proc": 0.6, "files": [{ "out": "hit_blade_1", "src": "starninjas_sword/sword_clash.1.ogg", "max": 0.5 }, { "out": "hit_blade_2", "src": "starninjas_sword/sword_clash.4.ogg", "max": 0.5 }] },
+    "hitBlunt": { "db": 0, "proc": 0.6, "files": [{ "out": "hit_blunt_1", "src": "rubberduck_80_cc0_rpg/item_stone_01.ogg", "max": 0.5 }, { "out": "hit_blunt_2", "src": "kenney_rpg_audio/chop.ogg", "max": 0.5 }] },
+    "hitPierce": { "db": 0, "proc": 0.6, "files": [{ "out": "hit_pierce_1", "src": "kenney_rpg_audio/knifeSlice.ogg", "max": 0.4 }, { "out": "hit_pierce_2", "src": "kenney_rpg_audio/knifeSlice2.ogg", "max": 0.4 }] },
+    "crit": { "db": 0, "proc": 0.8, "files": [{ "out": "crit", "src": "starninjas_sword/sword_clash.7.ogg", "max": 0.6 }] },
+    "sneakAttack": { "db": 0, "proc": 0.7, "files": [{ "out": "sneak", "src": "kenney_rpg_audio/knifeSlice.ogg", "max": 0.4 }] },
+    "bite": { "db": 0, "proc": 0.6, "files": [{ "out": "bite_1", "src": "artisticdude_rpg/bite-small.wav", "max": 0.4 }, { "out": "bite_2", "src": "artisticdude_rpg/bite-small2.wav", "max": 0.4 }] },
+    "hurtMonster": { "db": 0, "proc": 0.6, "files": [{ "out": "hurt_monster_1", "src": "rubberduck_80_cc0_rpg/creature_hurt_01.ogg", "max": 0.7 }, { "out": "hurt_monster_2", "src": "rubberduck_80_cc0_rpg/creature_hurt_02.ogg", "max": 0.7 }] },
+    "deathMonster": { "db": 0, "proc": 0.6, "files": [{ "out": "death_monster", "src": "rubberduck_80_cc0_rpg/creature_die_01.ogg", "max": 1.2 }] },
+    "fireHit": { "db": 0, "proc": 0.6, "files": [{ "out": "fire_hit", "src": "rubberduck_80_cc0_rpg/spell_fire_01.ogg", "max": 0.9 }] },
+    "spellCast": { "db": 0, "proc": 0.7, "files": [{ "out": "spell_cast", "src": "rubberduck_80_cc0_rpg/spell_01.ogg", "max": 0.9 }] },
+    "acidHit": { "db": 0, "proc": 0.6, "files": [{ "out": "slime", "src": "rubberduck_80_cc0_rpg/creature_slime_01.ogg", "max": 0.7 }] },
+    "poisonHit": { "db": 0, "proc": 0.6, "files": [{ "out": "slime_2", "src": "rubberduck_80_cc0_rpg/creature_slime_02.ogg", "max": 0.7 }] }
+  }
+}
