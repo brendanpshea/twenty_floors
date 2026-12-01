@@ -599,12 +599,15 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
     markBtn.setAttribute('aria-pressed', String(m === 'mark'));
     openBtn.classList.toggle('is-on', m === 'open');
     markBtn.classList.toggle('is-on', m === 'mark');
+    grid.classList.toggle('is-markmode', m === 'mark');
   }
   setMode('open');
 
   function act(i: number, what: 'open' | 'mark'): void {
     const s = host.state();
-    if (s.kind !== 'wards' || s.cells[i] !== W_HIDDEN) return;
+    if (s.kind !== 'wards') return;
+    const c = s.cells[i];
+    if (!(c === W_HIDDEN || (what === 'mark' && c === W_FLAG))) return;
     lastTapped = i;
     host.dispatch({ type: what === 'open' ? 'open' : 'flag', cell: i });
   }
@@ -653,9 +656,9 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
           const r = Math.floor(i / w) + 1;
           const c = (i % w) + 1;
           const what =
-            s === W_OPEN ? (clue > 0 ? `${clue} nearby` : 'safe, no traps nearby') : s === W_FLAG ? 'marked trap' : s === W_SPRUNG ? 'sprung trap' : 'unopened';
+            s === W_OPEN ? (clue > 0 ? `${clue} nearby` : 'safe, no traps nearby') : s === W_FLAG ? 'marked trap (mark again to remove)' : s === W_SPRUNG ? 'sprung trap' : 'unopened';
           b.setAttribute('aria-label', `Row ${r}, column ${c}: ${what}`);
-          b.setAttribute('aria-disabled', s === W_HIDDEN ? 'false' : 'true');
+          b.setAttribute('aria-disabled', s === W_HIDDEN || s === W_FLAG ? 'false' : 'true');
         }
       });
       if (state.mistakes > lastMistakes && lastTapped >= 0) {

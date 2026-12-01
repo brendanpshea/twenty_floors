@@ -286,6 +286,29 @@ describe('wards', () => {
     expect(mistakes(s)).toBe(2);
   });
 
+  it('marking a marked trap removes the mark; marked tiles cannot be opened, unmarked ones can', () => {
+    const inst = generatePuzzle({ kind: 'wards', seed: 2, difficulty: 4 }) as WardsInstance;
+    let s = start(inst);
+    const trap = inst.solution.findIndex(Boolean);
+    s = apply(s, { type: 'flag', cell: trap });
+    if (s.kind === 'wards') expect(s.cells[trap]).toBe(W_FLAG);
+    // opening a marked tile does nothing (no accidental trap)
+    s = apply(s, { type: 'open', cell: trap });
+    if (s.kind === 'wards') expect(s.cells[trap]).toBe(W_FLAG);
+    expect(mistakes(s)).toBe(0);
+    // marking again lifts the mark, free of charge
+    s = apply(s, { type: 'flag', cell: trap });
+    if (s.kind === 'wards') expect(s.cells[trap]).toBe(W_HIDDEN);
+    expect(mistakes(s)).toBe(0);
+    // now it can be opened (and springs)
+    s = apply(s, { type: 'open', cell: trap });
+    if (s.kind === 'wards') expect(s.cells[trap]).toBe(W_SPRUNG);
+    // a safe unmarked tile opens
+    const safe = s.kind === 'wards' ? s.cells.findIndex((c, i) => c === W_HIDDEN && !inst.solution[i]) : -1;
+    s = apply(s, { type: 'open', cell: safe });
+    if (s.kind === 'wards') expect(s.cells[safe]).toBe(W_OPEN);
+  });
+
   it('opening a zero cascades', () => {
     const inst = generatePuzzle({ kind: 'wards', seed: 11, difficulty: 2 }) as WardsInstance;
     expect(inst.data.start.length).toBeGreaterThan(1);

@@ -320,7 +320,14 @@ export function applyWards(state: WardsState, move: WardsMove): WardsState {
   const { inst } = state;
   if (state.solved) return state;
   const cell = move.cell;
-  if (cell < 0 || cell >= state.cells.length || state.cells[cell] !== W_HIDDEN) return state;
+  if (cell < 0 || cell >= state.cells.length) return state;
+  if (move.type === 'flag' && state.cells[cell] === W_FLAG) {
+    // marking a marked tile lifts the mark (free, never a mistake)
+    const cells = state.cells.slice();
+    cells[cell] = W_HIDDEN;
+    return { ...state, cells, moves: state.moves + 1 };
+  }
+  if (state.cells[cell] !== W_HIDDEN) return state; // a marked tile cannot be opened by accident
   const cells = state.cells.slice();
   const trap = inst.solution[cell] === true;
   let mistakes = state.mistakes;
