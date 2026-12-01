@@ -5,6 +5,7 @@ import { MONSTERS } from '../data/monsters';
 import { generateFloorReport } from '../gen/generate';
 import { dressEncounters } from '../gen/dress';
 import { deathDecalFor } from '../core/decals';
+import type { ProjectileShape } from '../core/projectileShape';
 import { buildEncounters } from '../rules/encounters';
 import { Rng } from '../core/rng';
 import { Draft, autoLights, makeFixture } from './fixtures';
@@ -510,7 +511,7 @@ function fxCells(kind: 'cone' | 'burst' | 'line'): GridPos[] {
 type Elem = EffectElement;
 const fxTable = (): Record<string, () => Promise<unknown>> => {
   const T = fxTarget;
-  const pr = (shape: 'arrow' | 'bolt' | 'javelin' | 'rock' | 'dart' | 'dagger' | 'axe' | 'orb', element: Elem, hit = true, count = 1, extra: { crit?: boolean; glance?: boolean; kills?: boolean } = {}) => () => renderer.playEffect({ kind: 'projectile', from: 'hero', to: T, shape, element, hit, count, ...extra });
+  const pr = (shape: ProjectileShape, element: Elem, hit = true, count = 1, extra: { crit?: boolean; glance?: boolean; kills?: boolean; trail?: Elem; plus?: number; marked?: boolean } = {}) => () => renderer.playEffect({ kind: 'projectile', from: 'hero', to: T, shape, element, hit, count, ...extra });
   const area = (el: Elem, kind: 'cone' | 'burst' | 'line', origin: 'hero' | 'target') => () => renderer.playEffect({ kind: 'area', origin: origin === 'hero' ? heroCell : monsters.get(T)!.cell, cells: fxCells(kind), element: el });
   const aura = (style: 'heal' | 'shield' | 'bless' | 'buff' | 'debuff' | 'teleport') => () => renderer.playEffect({ kind: 'aura', on: 'hero', style });
   const imp = (strength: number) => () => renderer.playEffect({ kind: 'impact', on: T, from: 'hero', strength, element: 'physical' });
@@ -535,6 +536,35 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'orb-cold': pr('orb', 'cold'),
     'orb-necrotic': pr('orb', 'necrotic'),
     'volley-force': pr('dart', 'force', true, 3),
+    // Variety: other shapes by weapon and attack name (src/core/projectileShape.ts).
+    'shot-longbow': pr('arrow', 'physical'),
+    'shot-shortbow': pr('arrowS', 'physical'),
+    'shot-goblin': pr('arrowG', 'physical'),
+    'shot-pistol': pr('shot', 'physical'),
+    'shot-pistol-miss': pr('shot', 'physical', false),
+    'shot-sling': pr('rock', 'physical'),
+    'shot-glob': pr('glob', 'physical'),
+    'shot-glob-miss': pr('glob', 'physical', false),
+    'shot-spit': pr('spit', 'acid'),
+    'shot-spit-miss': pr('spit', 'acid', false),
+    'shot-shard': pr('shard', 'physical'),
+    'shot-feather': pr('feather', 'physical'),
+    'shot-spikes': pr('spike', 'physical', true, 5),
+    'shot-spikes-miss': pr('spike', 'physical', false, 4),
+    'shot-boulder': pr('boulder', 'physical'),
+    'shot-boulder-miss': pr('boulder', 'physical', false),
+    'shot-flame': pr('flame', 'fire'),
+    // Magic and runes: element trails, +N glow, Hunter's Mark glint, Magic Missile darts.
+    'rune-fire': pr('arrow', 'physical', true, 1, { trail: 'fire', plus: 1 }),
+    'rune-cold': pr('arrow', 'physical', true, 1, { trail: 'cold', plus: 1 }),
+    'rune-lightning': pr('bolt', 'physical', true, 1, { trail: 'lightning', plus: 1 }),
+    'rune-force': pr('arrow', 'physical', true, 1, { trail: 'force', plus: 2 }),
+    'rune-poison': pr('arrow', 'physical', true, 1, { trail: 'poison', plus: 1 }),
+    'rune-radiant': pr('arrow', 'physical', true, 1, { trail: 'radiant', plus: 2 }),
+    'plus-1': pr('arrow', 'physical', true, 1, { plus: 1 }),
+    'plus-3': pr('arrow', 'physical', true, 1, { plus: 3 }),
+    'mark-arrow': pr('arrow', 'physical', true, 1, { marked: true }),
+    'magic-missile': pr('dart', 'force', true, 3),
     'beam-cold': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'cold' }),
     'beam-lightning': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'lightning' }),
     'beam-radiant': () => renderer.playEffect({ kind: 'beam', from: 'hero', to: T, element: 'radiant' }),

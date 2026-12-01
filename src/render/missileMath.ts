@@ -3,19 +3,34 @@ import { CELL } from './util';
 
 /** Pure maths for weapon projectiles: flight time, arc, orientation along the velocity, and where a miss lands. No allocation per call. */
 
-export type MissileKind = 'arrow' | 'bolt' | 'stone' | 'dagger' | 'axe' | 'javelin' | 'dart';
-export const MISSILE_KINDS: readonly MissileKind[] = ['arrow', 'bolt', 'stone', 'dagger', 'axe', 'javelin', 'dart'];
+export type MissileKind =
+  | 'arrow' | 'bolt' | 'stone' | 'dagger' | 'axe' | 'javelin' | 'dart'
+  | 'arrowShort' | 'arrowCrude' | 'shot' | 'glob' | 'spit' | 'shard' | 'feather' | 'spike' | 'boulder' | 'flame';
+export const MISSILE_KINDS: readonly MissileKind[] = [
+  'arrow', 'bolt', 'stone', 'dagger', 'axe', 'javelin', 'dart',
+  'arrowShort', 'arrowCrude', 'shot', 'glob', 'spit', 'shard', 'feather', 'spike', 'boulder', 'flame',
+];
 
 /** Effect shape name to missile kind (`rock` is the sling stone). Null for magic orbs. */
 export function missileKindOf(shape: string): MissileKind | null {
   switch (shape) {
     case 'arrow': return 'arrow';
+    case 'arrowS': return 'arrowShort';
+    case 'arrowG': return 'arrowCrude';
     case 'bolt': return 'bolt';
     case 'rock': return 'stone';
     case 'dagger': return 'dagger';
     case 'axe': return 'axe';
     case 'javelin': return 'javelin';
     case 'dart': return 'dart';
+    case 'shot': return 'shot';
+    case 'glob': return 'glob';
+    case 'spit': return 'spit';
+    case 'shard': return 'shard';
+    case 'feather': return 'feather';
+    case 'spike': return 'spike';
+    case 'boulder': return 'boulder';
+    case 'flame': return 'flame';
     default: return null;
   }
 }
@@ -23,7 +38,15 @@ export function missileKindOf(shape: string): MissileKind | null {
 /** Short shots snap in ~0.18 s, long ones take ~0.45 s (distance in world units, 2 per cell). */
 export function flightTime(dist: number, kind: MissileKind): number {
   const t = 0.18 + (0.45 - 0.18) * Math.min(1, Math.max(0, (dist - 4) / 20));
-  return kind === 'bolt' ? t * 0.85 : t;
+  switch (kind) {
+    case 'bolt': return t * 0.85;
+    case 'shot': return t * 0.6;
+    case 'spike': return t * 0.8;
+    case 'flame': return t * 0.9;
+    case 'glob': return t * 1.15;
+    case 'boulder': return t * 1.45;
+    default: return t;
+  }
 }
 
 /** Height of the arc's apex above the straight line: grows with distance, flatter for bolts and darts. */
@@ -31,10 +54,18 @@ export function arcApex(dist: number, kind: MissileKind): number {
   const base = Math.min(2.4, 0.12 + dist * 0.11);
   switch (kind) {
     case 'bolt': return base * 0.22;
+    case 'shot': return base * 0.08;
     case 'dart': return base * 0.45;
+    case 'spike':
+    case 'flame': return base * 0.3;
+    case 'feather': return base * 0.5;
+    case 'spit': return base * 0.7;
     case 'stone': return base * 0.9;
+    case 'glob': return base * 0.85;
     case 'dagger':
-    case 'axe': return base * 0.75;
+    case 'axe':
+    case 'shard': return base * 0.75;
+    case 'boulder': return Math.min(3.2, base * 1.4);
     case 'javelin': return base * 1.05;
     default: return base;
   }

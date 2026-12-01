@@ -23,7 +23,8 @@ import type { EffectAnchor, EffectElement, QualityLevel, VisualEffect } from '..
 import { spellFxOf, type SpellFx, type SpellTravel } from './spellFx';
 import { GeoBuilder } from './gb';
 import { missileKindOf, flightTime, type MissOut } from './missileMath';
-import { Missiles, OUT_GLANCE, OUT_HIT, OUT_MISS } from './missiles';
+import { Missiles, OUT_GLANCE, OUT_HIT, OUT_MISS, newMissileFx, type MissileFx } from './missiles';
+import { PLUS_LIFE, TRAIL_PALE, trailStyleFor } from './missileTrails';
 import { CELL } from './util';
 
 /**
@@ -52,6 +53,8 @@ export interface EffectsHost {
   hitPause(seconds: number): void;
   /** Push the camera a little along a direction. */
   nudge(dx: number, dz: number, amount: number): void;
+  /** Leaves a decal where a splat landed (world x/z). A no-op on the low tier or off plain floor. */
+  decal?(id: string, x: number, z: number, scale?: number): void;
 }
 
 const ELEMENTS: EffectElement[] = ['physical', 'fire', 'cold', 'lightning', 'force', 'acid', 'radiant', 'necrotic', 'poison', 'thunder', 'psychic', 'heal', 'holy', 'arcane', 'hunt'];
@@ -111,7 +114,7 @@ const SHAPES = ['arrow', 'bolt', 'javelin', 'rock', 'dart', 'orb', 'dagger', 'ax
 const AURAS = ['heal', 'shield', 'bless', 'buff', 'debuff', 'teleport'];
 
 const MAX_CELLS = 96;
-const MAX_VOLLEY = 5;
+const MAX_VOLLEY = 6;
 const POOL_PROJ = 8;
 const POOL_SHELL = 3;
 const POOL_RING = 3;
@@ -353,6 +356,7 @@ export class Effects {
   private readonly slots: Slot[] = [];
   private readonly missiles: Missiles;
   private readonly missOut: MissOut = { x: 0, z: 0, wall: false };
+  private readonly mfx: MissileFx = newMissileFx();
   private caps: Caps = CAPS.medium;
   private speed = 1;
   private reduced = false;
@@ -375,7 +379,10 @@ export class Effects {
         groundAt: (x, y) => this.host.groundAt(x, y),
         solid: (x, y) => this.host.solid(x, y),
         mapSize: this.host.mapSize,
-        burst: (k, x, y, z, dx, dz) => this.missileBurst(k, x, y, z, dx, dz),
+        burst: (k, x, y, z, dx, dz, r, g, b) => this.missileBurst(k, x, y, z, dx, dz, r, g, b),
+        spark: (x, y, z, vx, vy, vz, life, r, g, b, grav, drag) => this.sparks.emit(x, y, z, vx, vy, vz, life, r, g, b, grav, drag),
+        glow: (x, y, z, life, r, g, b) => this.glows.emit(x, y, z, 0, 0, 0, life, r, g, b),
+        splat: (kind, x, y, z, dx, dz, hit) => this.missileSplat(kind, x, y, z, dx, dz, hit),
         hitPause: (s) => this.host.hitPause(s),
         nudge: (dx, dz, a) => this.host.nudge(dx, dz, a),
       },
@@ -613,7 +620,7 @@ export class Effects {
       case 'projectile': {
         if (this.host.hidden(fx.from) || this.host.hidden(fx.to)) return false;
         if (!this.host.point(fx.from, 0.58, _a) || !this.host.point(fx.to, 0.62, _b)) return false;
-        const mk = fx.shape === 'dart' && fx.element !== 'physical' ? null : missileKindOf(fx.shape);
+        const mk = missileKindOf(fx.shape);
         if (mk) return this.startMissile(fx, mk, resolve);
         const s = this.alloc(K_PROJ, 1, resolve);
         if (!s) return false;
@@ -816,6 +823,8 @@ export class Effects {
     const tx = _b.x, ty = _b.y, tz = _b.z;
     const flight0 = flightTime(dl, mk);
     let tPass = flight0;
+    const mfx = this.fillMissileFx(fx);
+    if (mk === 'shot' && extras) this.muzzle(sx0, sy0, sz0, dx, dz);
     for (let i = 0; i < s.count; i++) {
       const spread = s.count > 1 ? (i - (s.count - 1) / 2) : 0;
       const sx = sx0 + nx * spread * 0.1;
@@ -830,7 +839,7 @@ export class Effects {
         const d = Math.hypot(ex - sx, ez - sz);
         const dur = flightTime(d, mk);
         tPass = dur;
-        this.missiles.launch(mk, fx.hit ? OUT_HIT : OUT_GLANCE, sx, sy0, sz, ex, ey, ez, dur, i * 0.07, tid, !!fx.crit, kills, false);
+        this.missiles.launch(mk, fx.hit ? OUT_HIT : OUT_GLANCE, sx, sy0, sz, ex, ey, ez, dur, i * 0.07, tid, !!fx.crit, kills, false, mfx);
       } else {
         // A miss runs on past the target and into the floor or the wall behind it, a little to one side.
         const side = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.7);
@@ -842,7 +851,7 @@ export class Effects {
         const dur = flightTime(d, mk);
         // The promise resolves as the shot passes the target, a fraction of the way along its horizontal run.
         tPass = dur * Math.min(1, Math.hypot(tx - sx, tz - sz) / (d || 1));
-        this.missiles.launch(mk, OUT_MISS, sx, sy0, sz, m.x, ey, m.z, dur, i * 0.07, tid, false, false, m.wall);
+        this.missiles.launch(mk, OUT_MISS, sx, sy0, sz, m.x, ey, m.z, dur, i * 0.07, tid, false, false, m.wall, mfx);
       }
     }
     s.flight = tPass;
@@ -851,8 +860,28 @@ export class Effects {
   }
 
   /** Particles for a missile landing: 0 hit, 1 crit, 2 dust, 3 glance spark. */
-  private missileBurst(kind: number, x: number, y: number, z: number, dx: number, dz: number): void {
+  private missileBurst(kind: number, x: number, y: number, z: number, dx: number, dz: number, cr = 1, cg = 1, cb = 1): void {
     const dens = this.caps.density;
+    if (kind === 4) {
+      // Hunter's Mark: a green flash and a few green sparks.
+      this.glows.emit(x, y, z, 0, 0, 0, 0.28, 0.4, 1, 0.3);
+      const n = Math.max(3, Math.round(9 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        this.sparks.emit(x, y, z, Math.cos(a) * 1.8, 0.8 + Math.random() * 1.6, Math.sin(a) * 1.8, 0.3 + Math.random() * 0.2, 0.45, 1, 0.3, 5, 1);
+      }
+      return;
+    }
+    if (kind === 7) {
+      // A bolt of magic or fire ending: a flash and sparks in its own colour.
+      this.glows.emit(x, y, z, 0, 0, 0, 0.2, cr, cg, cb);
+      const n = Math.max(3, Math.round(10 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        this.sparks.emit(x, y, z, Math.cos(a) * 2, 0.4 + Math.random() * 1.6, Math.sin(a) * 2, 0.22 + Math.random() * 0.2, cr, cg, cb, 4, 1);
+      }
+      return;
+    }
     if (kind === 2) {
       const n = Math.max(2, Math.round(5 * dens));
       for (let k = 0; k < n; k++) {
@@ -881,6 +910,108 @@ export class Effects {
       this.glows.emit(x, y, z, 0, 0, 0, 0.25, 1, 0.7, 0.3);
       this.glows.emit(x, y, z, 0, 0, 0, 0.18, 1, 0.95, 0.8);
     }
+  }
+
+  /** A web glob, acid spit or boulder bursting: particles and a floor mark (where the tier has decals). */
+  private missileSplat(kind: string, x: number, y: number, z: number, dx: number, dz: number, hit: boolean): void {
+    const dens = this.caps.density;
+    if (kind === 'glob') {
+      const n = Math.max(4, Math.round(12 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 0.8 + Math.random() * 1.4;
+        this.sparks.emit(x, y, z, Math.cos(a) * v, 0.2 + Math.random() * 1.0, Math.sin(a) * v, 0.35 + Math.random() * 0.2, 0.95, 0.97, 0.88, 3, 2);
+      }
+      this.glows.emit(x, y, z, 0, 0, 0, 0.18, 0.8, 0.85, 0.75);
+      this.host.decal?.('spider_web', x, z, 0.9);
+    } else if (kind === 'spit') {
+      const n = Math.max(4, Math.round(11 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 0.8 + Math.random() * 1.8;
+        this.sparks.emit(x, y, z, Math.cos(a) * v, 0.5 + Math.random() * 1.6, Math.sin(a) * v, 0.3 + Math.random() * 0.2, 0.45, 1, 0.15, 8, 0.5);
+      }
+      this.glows.emit(x, y, z, 0, 0, 0, 0.16, 0.4, 0.9, 0.15);
+      this.host.decal?.('acid_pool', x, z, 0.6);
+    } else {
+      // Boulder: a ring of dust, a few chunks and a thump.
+      const n = Math.max(6, Math.round(16 * dens));
+      for (let k = 0; k < n; k++) {
+        const a = (k / n) * Math.PI * 2 + Math.random() * 0.3;
+        this.sparks.emit(x, y + 0.1, z, Math.cos(a) * 2.6, 0.2 + Math.random() * 0.4, Math.sin(a) * 2.6, 0.5 + Math.random() * 0.2, 0.78, 0.7, 0.56, 0.5, 3);
+      }
+      const m = Math.max(3, Math.round(7 * dens));
+      for (let k = 0; k < m; k++) {
+        const a = Math.random() * Math.PI * 2;
+        this.sparks.emit(x, y, z, Math.cos(a) * 1.6, 2 + Math.random() * 2.4, Math.sin(a) * 1.6, 0.4 + Math.random() * 0.2, 0.6, 0.56, 0.5, 11, 0.4);
+      }
+      this.glows.emit(x, y + 0.1, z, 0, 0, 0, 0.2, 0.7, 0.62, 0.5);
+      this.host.shake(hit ? 0.35 : 0.2);
+      this.host.decal?.('dust_rubble', x, z, 0.7);
+    }
+    void dx;
+    void dz;
+  }
+
+  /** A pistol or musket: a flash at the muzzle, a few sparks forward and a puff of smoke that hangs. */
+  private muzzle(x: number, y: number, z: number, dx: number, dz: number): void {
+    const dens = this.caps.density;
+    const mx = x + dx * 0.55;
+    const mz = z + dz * 0.55;
+    this.glows.emit(mx, y, mz, 0, 0, 0, 0.14, 1, 0.8, 0.4);
+    this.glows.emit(mx, y, mz, 0, 0, 0, 0.08, 1, 0.95, 0.7);
+    const n = Math.max(3, Math.round(7 * dens));
+    for (let k = 0; k < n; k++) {
+      const sp = 3 + Math.random() * 4;
+      this.sparks.emit(mx, y, mz, dx * sp + (Math.random() - 0.5) * 2, (Math.random() - 0.3) * 1.5, dz * sp + (Math.random() - 0.5) * 2, 0.1 + Math.random() * 0.08, 1, 0.85, 0.4, 0, 2);
+    }
+    const sm = Math.max(2, Math.round(6 * dens));
+    for (let k = 0; k < sm; k++) {
+      const sp = 0.5 + Math.random() * 1.1;
+      this.sparks.emit(mx + (Math.random() - 0.5) * 0.15, y + (Math.random() - 0.5) * 0.1, mz + (Math.random() - 0.5) * 0.15, dx * sp + (Math.random() - 0.5) * 0.5, 0.25 + Math.random() * 0.4, dz * sp + (Math.random() - 0.5) * 0.5, 0.7 + Math.random() * 0.4, 0.62, 0.62, 0.64, -0.3, 2.2);
+    }
+  }
+
+  /**
+   * The shot's extras into the scratch record: an element trail for a runed weapon (or a non-weapon element), a faint glow and a
+   * longer pale trail for +N, a tint, the Hunter's Mark glint, and the bolt-of-magic mode for Magic Missile's darts.
+   */
+  private fillMissileFx(fx: Extract<VisualEffect, { kind: 'projectile' }>): MissileFx {
+    const f = this.mfx;
+    f.trail = 0;
+    f.power = 1;
+    f.tr = f.tg = f.tb = 1;
+    f.glow = 0;
+    f.gr = 0.8;
+    f.gg = 0.9;
+    f.gb = 1;
+    f.mark = !!fx.marked;
+    f.magic = fx.shape === 'dart' && fx.element !== 'physical';
+    const plus = Math.max(0, Math.min(3, Math.round(fx.plus ?? 0)));
+    const el = fx.trail && fx.trail !== 'physical' ? fx.trail : fx.element !== 'physical' ? fx.element : undefined;
+    if (f.magic) {
+      // A force dart: the element's colour all through, bright, with a trail and a strong glow.
+      const c = elOf(fx.element) * 3;
+      f.tr = PAL[c]!; f.tg = PAL[c + 1]!; f.tb = PAL[c + 2]!;
+      f.gr = PAL[c]!; f.gg = PAL[c + 1]!; f.gb = PAL[c + 2]!;
+      f.trail = trailStyleFor(fx.element) || 4;
+      f.glow = 2;
+      f.power = 1.1;
+      return f;
+    }
+    if (el) {
+      const c = elOf(el) * 3;
+      f.trail = trailStyleFor(el);
+      // A light tint of the element (the body stays readable), the glow in its colour.
+      f.tr = 1 - 0.5 * (1 - PAL[c]!); f.tg = 1 - 0.5 * (1 - PAL[c + 1]!); f.tb = 1 - 0.5 * (1 - PAL[c + 2]!);
+      f.gr = PAL[c]!; f.gg = PAL[c + 1]!; f.gb = PAL[c + 2]!;
+      f.glow = Math.max(1, plus);
+    } else if (plus > 0) {
+      f.trail = TRAIL_PALE;
+      f.glow = plus;
+    }
+    f.power = PLUS_LIFE[plus]!;
+    return f;
   }
 
   private projTaken(k: number): boolean {
