@@ -14,6 +14,7 @@ import {
   prospectiveGrade,
   solve as solveFor,
   start,
+  tilesLeft,
   timeThresholds,
   withLockBonus,
 } from '../../puzzles';
@@ -24,6 +25,8 @@ import type { BoardSkin } from './boards';
 import { buildCompanion } from './companion';
 import { buildDressing } from './dress';
 import { buildPrize } from './prize';
+import { withScreen } from './screenSpec';
+import { itemIconUrl } from '../itemIcons';
 import { describeHint } from '../../puzzles/hintText';
 import { runeIconSet, wardDecal } from '../../puzzles/dressing';
 import { RunClock } from './clock';
@@ -113,7 +116,7 @@ export function createPuzzleView(root: HTMLElement): PuzzleView {
     active?.finish('skipped');
     active?.dispose();
     active = null;
-    const made = isInstance(spec) ? spec : generatePuzzle(spec);
+    const made = isInstance(spec) ? spec : generatePuzzle(withScreen(spec, opts));
     const inst = opts.lock ? withLockBonus(made, opts.lock) : made;
     return new Promise<PuzzleResult>((resolve) => {
       active = mount(root, inst, opts, (r) => {
@@ -208,6 +211,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     }
     if (inst.kind === 'wards') skin.wardDecal = wardDecal(opts.dressing.theme);
   }
+  if (inst.kind === 'picturecross' && inst.data.picture) skin.pictureUrl = itemIconUrl(inst.data.picture);
   const symbolName = (i: number): string => runeLabel(skin, i) || runeName(i);
   const dressing = opts.dressing ? buildDressing(opts.dressing) : null;
   if (dressing) {
@@ -352,6 +356,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
         meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
         break;
       }
+      case 'picturecross':
+        meter('tiles', 'Tiles to fill', String(tilesLeft(state)));
+        meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
+        break;
       default:
         meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
     }
@@ -562,8 +570,11 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     main.inert = true;
     head.inert = true;
     announce(`${text} ${sub}`);
-    requestAnimationFrame(() => fl.classList.add('is-in'));
-    window.setTimeout(() => resolve(result), (calm ? 600 : 1100) + (opts.lingerMs ?? 0));
+    // A Picture Lock first lets the filled tiles melt into the painted icon, then the flourish comes over it.
+    const melt = inst.kind === 'picturecross' && outcome === 'solved' && skin.pictureUrl ? (calm ? 400 : 1500) : 0;
+    if (melt) window.setTimeout(() => fl.classList.add('is-in'), melt);
+    else requestAnimationFrame(() => fl.classList.add('is-in'));
+    window.setTimeout(() => resolve(result), (calm ? 600 : 1100) + melt + (opts.lingerMs ?? 0));
   }
 
   function hideOverlayQuiet(): void {
@@ -735,6 +746,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       const cells = state.cells;
       const i = state.inst.solution.findIndex((t, k) => t && cells[k] === 0);
       return i < 0 ? null : { type: 'open', cell: i };
+    }
+    if (state.kind === 'picturecross') {
+      const i = state.cells.findIndex((v, k) => v === 0 && !state.inst.solution[k]);
+      return i < 0 ? null : { type: 'mark', cell: i, value: 1 };
     }
     return null;
   }

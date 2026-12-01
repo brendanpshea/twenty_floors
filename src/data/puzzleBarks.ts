@@ -22,7 +22,7 @@ export const PUZZLE_BARKS: Record<string, PuzzleBarkPool> = {
       tumblers: ['Tumblers. Pale pips mean right symbol, wrong place.', 'Try a guess, then read the pips with care.'],
       conduits: ['Pipes. Join them all and leave no end open.', 'Turn the tiles until the power reaches every one.'],
       wards: ['Wards. Each number counts the traps around it.', 'Reason it through. No guessing needed.'],
-      picturecross: ['A picture lock. Each number is a run of filled tiles. A long run in a short line must cover the middle.', 'Fill what the numbers force, cross out what they forbid, and the picture will appear.'],
+      picturecross: ['A picture lock. Numbers are runs of filled tiles.', 'A long run in a short line must cover its middle.'],
     },
     mistake: ['Ah. That was not right.', 'Gently now. Think again.', 'A slip. It happens.'],
     solve: ['Well done. It opens.', 'Splendid. The lock yields.', 'Wisely solved!'],

@@ -45,6 +45,10 @@ function example(kind: PuzzleKind): HTMLElement {
       row.append(xcell('1', 'is-open'), xcell('?', 'is-hidden'), arrow(), xcell('1', 'is-open'), xcell(wardFlag(), 'is-flag'));
       caption = 'A 1 with one unopened neighbour: that one is the trap.';
       break;
+    case 'picturecross':
+      row.append(xcell('4', 'is-clue'), xcell('?', 'is-hidden'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('?', 'is-hidden'));
+      caption = 'A 4 in a line of 5 must cover the three middle tiles.';
+      break;
   }
   box.append(row, h('p', 'tf-pz-xcap', inputText(caption)));
   return box;

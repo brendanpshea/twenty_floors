@@ -294,6 +294,7 @@ export function nextDeduction(state: PictureCrossState): Deduction | null {
   if (state.solved) return null;
   const cells = state.cells.slice();
   const refs = linesOf(inst, cells);
+  let cheapCross: Deduction | null = null;
   for (const level of [1, 2] as const) {
     let best: Deduction | null = null;
     for (const ref of refs) {
@@ -313,8 +314,12 @@ export function nextDeduction(state: PictureCrossState): Deduction | null {
       }
       if (best?.value === 1) break;
     }
-    if (best) return best;
+    // A cross is a lesser hint: when overlap logic offers only crosses, a fill from exact enumeration is worth more.
+    if (best?.value === 1) return best;
+    if (best && level === 1) cheapCross = best;
+    else if (best && !cheapCross) cheapCross = best;
   }
+  if (cheapCross) return cheapCross;
   const cl = clueSet(inst);
   const known = cells.map((v) => v);
   if (propagate(cl, known, 2)) {
