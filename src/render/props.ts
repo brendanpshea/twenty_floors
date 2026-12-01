@@ -12,6 +12,7 @@ import type { PackId } from './propModels';
 import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './crystals';
 import { COMMON_PROPS } from './propsCommon';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
+import { THEME_BUILDERS } from './propsTheme';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1147,8 +1148,7 @@ Object.assign(BUILDERS, {
     g.box(0.9, 0.5, 1.7, p.woodDark, { y: 0.25 });
     g.box(0.7, 0.5, 0.4, p.woodDark, { y: 0.25, z: -0.95, shade: 0.95 }); // wide shoulder end
     g.box(0.72, 0.05, 1.6, p.wood, { y: 0.52, shade: 1.1 }); // lid
-    g.box(0.1, 0.05, 1.0, p.iron, { y: 0.56, shade: 1.2 });
-    g.box(0.5, 0.05, 0.1, p.iron, { y: 0.56, z: -0.3, shade: 1.2 });
+    for (const z of [-0.45, 0.0, 0.45]) g.box(0.74, 0.05, 0.08, p.iron, { y: 0.56, z, shade: 1.2 }); // iron bands (no cross)
     return { lit: g.build(), glow: null };
   },
   // Upright headstone with a rounded top and a worn plinth, about 0.9 wide and 1.3 tall.
@@ -1158,8 +1158,9 @@ Object.assign(BUILDERS, {
     g.box(1.0, 0.14, 0.5, p.stoneDark, { y: 0.07 });
     g.box(0.78, 0.9, 0.22, p.stone, { y: 0.6 });
     g.cyl(0.39, 0.39, 0.22, 8, p.stone, { y: 1.05, rx: Math.PI / 2, shade: 1.05 });
-    g.box(0.07, 0.4, 0.04, p.stoneDark, { y: 0.8, z: 0.12 });
-    g.box(0.3, 0.07, 0.04, p.stoneDark, { y: 0.88, z: 0.12 });
+    g.box(0.5, 0.05, 0.04, p.stoneDark, { y: 0.9, z: 0.12 }); // carved lines of worn text and a border, no symbol
+    g.box(0.4, 0.05, 0.04, p.stoneDark, { y: 0.78, z: 0.12 });
+    g.box(0.5, 0.05, 0.04, p.stoneDark, { y: 0.66, z: 0.12 });
     return { lit: g.build(), glow: null };
   },
   // Little standing lantern, 0.6 tall (lit glass, no light source of its own).
@@ -1176,6 +1177,7 @@ Object.assign(BUILDERS, {
   },
 } satisfies Record<string, Builder>);
 Object.assign(BUILDERS, LANDMARK_BUILDERS);
+Object.assign(BUILDERS, THEME_BUILDERS);
 // Reworked common props (src/render/propsCommon): variant 0 here, the other variants are built per placement group in buildProps.
 for (const [t, c] of Object.entries(COMMON_PROPS)) BUILDERS[t] = (look) => c.build(look, 0);
 
@@ -1213,7 +1215,7 @@ export const PROP_TRI_CAP: Partial<Record<QualityLevel, number>> = { low: 60000,
  * types are left out (in this order, a deterministic share of each type) until it fits. Blocking props, lights, hazards,
  * chests, rest sites and landmarks are never dropped.
  */
-export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'rug'];
+export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'rug', 'candelabra', 'lectern', 'desk'];
 
 const geoTris = (g: BufferGeometry | null | undefined): number => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
 
@@ -1225,7 +1227,16 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
     const variants = activeVariants(type, quality, look.id);
     const keepGlow = MODEL_PROPS[type]?.keepGlow;
     let c = 0;
-    if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
+    const common = COMMON_PROPS[type];
+    if (variants.length === 0 && common && common.variants > 1) {
+      // procedural variants differ in size: count their average
+      for (let vi = 0; vi < common.variants; vi++) {
+        const b: { lit: BufferGeometry | null; glow: BufferGeometry | null } = vi === 0 ? built : common.build(look, vi);
+        c += geoTris(b.lit) + geoTris(b.glow);
+        if (vi > 0) (b.lit?.dispose(), b.glow?.dispose());
+      }
+      c /= common.variants;
+    } else if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
     else {
       for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0) + geoTris(built.accent ?? null);
       c /= variants.length;
@@ -1423,7 +1434,7 @@ export function buildProps(
         const idx = Math.floor(h1 * 1000);
         if (grp.built.glowKind === 'flame') {
           _col.setHex(look.altShare > 0 && hash2(p.pos.x, p.pos.y, 43) < look.altShare ? look.flameAlt : look.flame);
-        } else if (type === 'mushrooms' || type === 'giant_mushroom') _col.setHex(look.mushroom);
+        } else if (type === 'mushrooms' || type === 'giant_mushroom' || type === 'lm_mushroom_tree') _col.setHex(look.mushroom);
         else if (type === 'sigil') _col.setHex(0xff3a12);
         else if (type === 'ashes') _col.setHex(0xff5a18);
         else if (type === 'gold_pile') _col.setHex(0xffd870);
