@@ -42,9 +42,25 @@ export class MusicDirector {
   private combat = false;
   phase: Phase = 'off';
   nextAt = 0;
-  current: { id: string; slot: Slot } | null = null;
+  private cur: { id: string; slot: Slot } | null = null;
+  private readonly changeFns = new Set<(c: { id: string; slot: Slot } | null) => void>();
   lastId: string | null = null;
   private lastEndAt = -1e9;
+
+  /** The piece now playing (or starting), or null. */
+  get current(): { id: string; slot: Slot } | null {
+    return this.cur;
+  }
+  private setCurrent(c: { id: string; slot: Slot } | null): void {
+    const same = this.cur?.id === c?.id && (this.cur === null) === (c === null);
+    this.cur = c;
+    if (!same) for (const f of this.changeFns) f(c);
+  }
+  /** Called whenever the current piece changes (started, ended, stopped). No polling needed. */
+  onChange(fn: (c: { id: string; slot: Slot } | null) => void): () => void {
+    this.changeFns.add(fn);
+    return () => void this.changeFns.delete(fn);
+  }
 
   constructor(
     private readonly backend: DirectorBackend,
@@ -80,7 +96,7 @@ export class MusicDirector {
     if (!on) {
       this.backend.stopPiece(1.5);
       this.backend.stopCombat(1.5);
-      this.current = null;
+      this.setCurrent(null);
       this.phase = 'off';
       return;
     }
@@ -99,7 +115,7 @@ export class MusicDirector {
     if (!this.enabled) return;
     if (this.phase === 'piece' && this.slot() !== prevSlot) {
       this.backend.stopPiece(3);
-      this.current = null;
+      this.setCurrent(null);
       this.phase = 'idle';
       this.lastEndAt = now;
       this.nextAt = now + this.between(...this.cfg.firstDelay);
@@ -118,7 +134,7 @@ export class MusicDirector {
     if (m === 'victory' || m === 'defeat') {
       this.backend.stopPiece(1);
       this.backend.stopCombat(1);
-      this.current = null;
+      this.setCurrent(null);
       this.phase = 'sting';
       this.backend.sting(m);
       return;
@@ -126,7 +142,7 @@ export class MusicDirector {
     if (m === 'boss' || m === 'finale') {
       if (this.phase === 'piece') this.backend.stopPiece(1.5);
       this.backend.stopCombat(1.5);
-      this.current = null;
+      this.setCurrent(null);
       this.phase = 'idle';
       this.nextAt = now + 1.2;
       return;
@@ -134,7 +150,7 @@ export class MusicDirector {
     // Back to exploration.
     if (prev === 'boss' || prev === 'finale') {
       if (this.phase === 'piece') this.backend.stopPiece(3);
-      this.current = null;
+      this.setCurrent(null);
       this.phase = 'idle';
       this.lastEndAt = now;
       this.nextAt = now + this.between(this.cfg.gapMin * 0.4, this.cfg.gapMax * 0.5);
@@ -162,7 +178,7 @@ export class MusicDirector {
   pieceEnded(now: number): void {
     if (this.phase !== 'piece') return;
     this.phase = 'idle';
-    this.current = null;
+    this.setCurrent(null);
     this.lastEndAt = now;
     const bossy = this.moment === 'boss' || this.moment === 'finale';
     this.nextAt = bossy ? now + 3 : now + this.between(this.cfg.gapMin, this.cfg.gapMax);
@@ -183,6 +199,19 @@ export class MusicDirector {
     return pool[Math.floor(this.rng() * pool.length)] ?? null;
   }
 
+  /** Skip to the next piece of this place's playlist now (a fight in progress holds it until the fight ends). */
+  next(now: number): void {
+    if (!this.enabled || this.phase === 'sting' || this.phase === 'off') return;
+    if (this.phase === 'piece') {
+      this.backend.stopPiece(1.5);
+      this.setCurrent(null);
+      this.phase = 'idle';
+      this.lastEndAt = now;
+    }
+    this.nextAt = now;
+    this.update(now);
+  }
+
   update(now: number): void {
     if (!this.enabled || this.phase !== 'idle' || now < this.nextAt) return;
     const bossy = this.moment === 'boss' || this.moment === 'finale';
@@ -195,7 +224,7 @@ export class MusicDirector {
       return;
     }
     this.lastId = id;
-    this.current = { id, slot };
+    this.setCurrent({ id, slot });
     this.phase = 'piece';
     this.backend.startPiece(id, bossy ? 1.5 : 2.5);
     if (this.combat && !bossy) this.backend.duckPiece(this.cfg.duck, 0.5);

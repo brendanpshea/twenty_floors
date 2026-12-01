@@ -13,6 +13,8 @@ export interface MusicSettings {
   volume: number;
   sfxVolume: number;
   humanize: boolean;
+  /** Toast with the title when a piece starts. */
+  showTrackNames: boolean;
   pianoSet: 'piano' | 'pianoFluid';
   /** Per slot: 'auto' (its default list plus shuffled customs), 'shuffle' (everything), or one piece id. */
   assign: Partial<Record<Slot, string>>;
@@ -20,7 +22,7 @@ export interface MusicSettings {
   shuffleCustom: string[];
 }
 
-export const DEFAULT_SETTINGS: MusicSettings = { enabled: null, volume: 0.7, sfxVolume: 1, humanize: true, pianoSet: 'piano', assign: {}, shuffleCustom: [] };
+export const DEFAULT_SETTINGS: MusicSettings = { enabled: null, volume: 0.7, sfxVolume: 1, humanize: true, showTrackNames: true, pianoSet: 'piano', assign: {}, shuffleCustom: [] };
 
 export const musicEnabled = (s: MusicSettings, tier: QualityTier): boolean => s.enabled ?? tier !== 'low';
 
@@ -37,6 +39,7 @@ export function loadSettings(storage: KeyValueStorage | undefined): MusicSetting
     s.volume = num(j.volume, s.volume);
     s.sfxVolume = num(j.sfxVolume, s.sfxVolume);
     if (typeof j.humanize === 'boolean') s.humanize = j.humanize;
+    if (typeof j.showTrackNames === 'boolean') s.showTrackNames = j.showTrackNames;
     if (j.pianoSet === 'pianoFluid') s.pianoSet = 'pianoFluid';
     if (j.assign && typeof j.assign === 'object') {
       for (const slot of SLOTS) {

@@ -3,7 +3,7 @@
 // For every candidate: read the MIDI, keep piano notes only, fold everything to the two hand channels the sampler
 // expects (ch0 right hand "Right hand", ch1 left hand "Left hand", program 0), merge duplicate notes, rescale velocities
 // so the note-weighted velocity RMS matches the shipped pieces, keep the tempo map, copy the pedal to both hands.
-// Writes public/assets/music/midi/pool/<id>.mid, public/assets/music/pool.json (for dev/music-preview.html) and prints
+// Writes public/assets/music/midi/<id>.mid, public/assets/music/pool.json (for dev/music-preview.html) and prints
 // a report (also used to fill docs/MUSIC_POOL.md).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -13,7 +13,7 @@ const { Midi } = pkg;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const RAW = path.join(ROOT, 'assets-src/music/midi_ready');
-const OUT = path.join(ROOT, 'public/assets/music/midi/pool');
+const OUT = path.join(ROOT, 'public/assets/music/midi');
 const SHIPPED = path.join(ROOT, 'public/assets/music/midi');
 const STING = new Set(['chopin_funeral_march_sting.mid']);
 
@@ -38,7 +38,7 @@ const isLeft = (name) => /down|lower|left|lh|bass/i.test(name || '');
 
 function shippedRms() {
   let sum = 0, n = 0;
-  for (const f of fs.readdirSync(SHIPPED).filter((f) => f.endsWith('.mid') && !STING.has(f))) {
+  for (const f of fs.readdirSync(SHIPPED).filter((f) => f.endsWith('.mid') && !STING.has(f) && !POOL.some((p) => `${p.id}.mid` === f))) {
     const m = new Midi(fs.readFileSync(path.join(SHIPPED, f)));
     for (const t of m.tracks) for (const x of t.notes) { sum += x.velocity * x.velocity; n++; }
   }

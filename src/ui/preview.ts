@@ -288,6 +288,12 @@ const SCREENS: Record<string, Runner> = {
     hud = exploreHud();
     pushHud();
   },
+  // The "now playing" note over exploring: ?screen=hud-nowplaying
+  'hud-nowplaying': () => {
+    hud = exploreHud();
+    pushHud();
+    ui.nowPlaying?.({ title: 'Gnossienne No. 2', composer: 'Erik Satie' });
+  },
   // The owner's screen: level-2 Orc Ranger, pseudodragon, potions, Hunter's Mark.
   'hud-ranger': () => {
     hud = rangerHud('explore');
@@ -632,7 +638,17 @@ const SCREENS: Record<string, Runner> = {
   },
   menu: () => {
     // A real controller over an in-memory store and no engine: the Music page is live (settings, own MIDI files).
-    const music = new MusicController({ now: () => 0, tier: () => 'medium', store: memoryStore(), makeEngine: () => Promise.reject(new Error('preview')) }).panel();
+    // ?np=1 plays a pretend piece so the page shows its "Now playing" line (np=liszt shows a credit line).
+    const np = params.get('np');
+    const layer = { stop: () => undefined, duck: () => undefined, setIntensity: () => undefined };
+    const engine = { startPiece: async () => layer, startCombat: async () => layer, startSting: async () => layer, setVolume: () => undefined, setReverb: () => undefined, setPianoSet: () => undefined, duckForSfx: () => undefined, preload: async () => undefined, stats: () => ({}), dispose: () => undefined };
+    const controller = new MusicController({ now: () => 0, tier: () => 'medium', store: memoryStore(), rng: () => (np === 'liszt' ? 0.4 : np === 'gno' ? 0.7 : 0.99), makeEngine: () => (np ? Promise.resolve(engine as never) : Promise.reject(new Error('preview'))) });
+    if (np) {
+      controller.director.setEnabled(true, 0);
+      controller.setTheme(np === 'liszt' ? null : 'crypt');
+      controller.director.update(100);
+    }
+    const music = controller.panel();
     void ui.showMenu({ quality: 'medium', auto: true, depth: 3, muted: false, help: 'guided', speed: 'normal', chatter: 'on', music }).then((r) => say(`menu -> ${JSON.stringify(r)}`));
   },
   death: () => {

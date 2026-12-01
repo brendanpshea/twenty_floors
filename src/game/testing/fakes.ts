@@ -341,6 +341,9 @@ export class FakeAudio implements GameAudio {
   setMoment(m: string): void {
     this.moment = m;
   }
+  onNowPlaying(): () => void {
+    return () => undefined;
+  }
   musicPanel(): null {
     return null;
   }
