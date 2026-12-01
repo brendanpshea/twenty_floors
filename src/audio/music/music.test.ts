@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { Midi } from '@tonejs/midi';
 import { describe, expect, it } from 'vitest';
 import { mulberry32 } from '../helpers';
+import { MIX } from '../mix';
 import { MusicController, type EngineLike } from './controller';
 import { MusicDirector, type DirectorBackend } from './director';
 import { combatLayer, defeatSting, victorySting } from './generated';
@@ -386,9 +387,9 @@ describe('director', () => {
     d.update(30);
     be.log.length = 0;
     d.setCombat(true, 40);
-    expect(be.log).toEqual(['duck:0.35', 'combat+']);
+    expect(be.log).toEqual([`duck:${MIX.pieceUnderCombat}`, 'combat+']);
     d.setCombat(false, 60);
-    expect(be.log).toEqual(['duck:0.35', 'combat+', 'combat-', 'duck:1']);
+    expect(be.log).toEqual([`duck:${MIX.pieceUnderCombat}`, 'combat+', 'combat-', 'duck:1']);
   });
 
   it('combat while idle runs the layer alone and holds the next piece back', () => {
@@ -496,7 +497,7 @@ describe('settings and custom pieces', () => {
     expect(s).toMatchObject({ enabled: false, volume: 0.4, humanize: false, showTrackNames: false, pianoSet: 'pianoFluid' });
     expect(s.assign.crypt).toBe('satie_gymnopedie_1');
     st.m.set('tf-music-prefs', '{not json');
-    expect(loadSettings(st).volume).toBe(0.7);
+    expect(loadSettings(st).volume).toBe(MIX.musicVolume);
     st.m.set('tf-music-prefs', JSON.stringify({ volume: 'loud', enabled: 5 }));
     expect(loadSettings(st).enabled).toBeNull();
     expect(() => saveSettings({ get: () => null, set: () => { throw new Error('full'); } }, loadSettings(undefined))).not.toThrow();
@@ -641,7 +642,7 @@ describe('controller', () => {
     expect(calls.some((x) => x.startsWith('piece:midi/') && ASSIGNMENT.hub.some((id) => x.startsWith(`piece:midi/${id}.mid:true`)))).toBe(true);
     c.setCombat(true);
     await advance(31);
-    expect(calls).toContain('piece.duck:0.35');
+    expect(calls).toContain(`piece.duck:${MIX.pieceUnderCombat}`);
     expect(calls).toContain('combat');
     c.setMoment('victory');
     await advance(32);

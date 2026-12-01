@@ -1,5 +1,6 @@
 /** Music settings (localStorage JSON), playlist resolution and the custom-MIDI store. Small and always bundled. */
 import type { KeyValueStorage } from '../helpers';
+import { MIX } from '../mix';
 import { ASSIGNMENT, PIECES, SLOTS, type Slot } from './pieces';
 import type { QualityTier } from './types';
 
@@ -22,7 +23,7 @@ export interface MusicSettings {
   shuffleCustom: string[];
 }
 
-export const DEFAULT_SETTINGS: MusicSettings = { enabled: null, volume: 0.7, sfxVolume: 1, humanize: true, showTrackNames: true, pianoSet: 'piano', assign: {}, shuffleCustom: [] };
+export const DEFAULT_SETTINGS: MusicSettings = { enabled: null, volume: MIX.musicVolume, sfxVolume: MIX.sfxVolume, humanize: true, showTrackNames: true, pianoSet: 'piano', assign: {}, shuffleCustom: [] };
 
 export const musicEnabled = (s: MusicSettings, tier: QualityTier): boolean => s.enabled ?? tier !== 'low';
 

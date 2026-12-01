@@ -5,6 +5,8 @@
  */
 import { createImpulse } from '../synth';
 import { clamp } from '../helpers';
+import { duckEnvelope, type DuckSpec } from '../mix';
+import { probe } from '../probe';
 import { combatLayer, defeatSting, victorySting } from './generated';
 import { prepareScore } from './humanize';
 import { decodedBytes, programToInstrument, selectSamples } from './instruments';
@@ -122,13 +124,16 @@ export class MusicEngine {
   setPianoSet(set: 'piano' | 'pianoFluid'): void {
     this.pianoSet = set;
   }
-  /** Brief dip under a loud effect. */
-  duckForSfx(amount = 0.72, seconds = 0.4): void {
+  /** Sidechain-style dip under an important effect: down fast, hold, ease back. Keeps the deepest of overlapping ducks. */
+  duckForSfx(spec: DuckSpec = { gain: 0.5, hold: 0.15, release: 0.45 }): void {
     const t = this.ctx.currentTime;
     const p = this.sfxDuck.gain;
+    const e = duckEnvelope(spec);
+    const cur = Math.min(1, Math.max(0, p.value));
+    const floor = Math.min(e.gain, cur);
     p.cancelScheduledValues(t);
-    p.setTargetAtTime(amount, t, 0.02);
-    p.setTargetAtTime(1, t + 0.12, seconds / 3);
+    p.setTargetAtTime(floor, t, e.attack / 3);
+    p.setTargetAtTime(1, t + e.attack + e.hold, e.release / 3);
   }
 
   // ------------------------------------------------------------------ loading
@@ -243,7 +248,7 @@ export class MusicEngine {
   }
 
   /** Starts a prepared score on its own bus. Loads whatever instruments it needs first. */
-  async startScore(score: Score, o: { loop: boolean; fade: number; gain: number; voices?: number; onEnd?: () => void; send?: number }): Promise<Layer | null> {
+  async startScore(score: Score, o: { loop: boolean; fade: number; gain: number; voices?: number; onEnd?: () => void; send?: number; kind?: string }): Promise<Layer | null> {
     if (this.disposed) return null;
     await Promise.all(this.neededInstruments(score).map((id) => this.ensure(id)));
     if (this.disposed) return null;
@@ -303,6 +308,7 @@ export class MusicEngine {
       },
     };
     this.layers.add(layer);
+    probe('layer', { kind: o.kind ?? 'piece', name: score.name ?? '', bpm: score.bpm, node: duckNode, bus });
     player.start();
     return layer;
   }
@@ -310,11 +316,11 @@ export class MusicEngine {
   async startPiece(src: PieceSource, o: { humanize: boolean; seed: number; fade: number; gain: number; onEnd: () => void }): Promise<Layer | null> {
     const raw = await this.loadScore(src);
     const score = prepareScore(raw, { enabled: o.humanize, seed: o.seed });
-    return this.startScore(score, { loop: false, fade: o.fade, gain: o.gain, onEnd: o.onEnd });
+    return this.startScore(score, { loop: false, fade: o.fade, gain: o.gain, onEnd: o.onEnd, kind: 'piece' });
   }
 
-  startCombat(seed: number, fade: number): Promise<Layer | null> {
-    return this.startScore(prepareScore(combatLayer(seed), { enabled: false, seed }), { loop: true, fade, gain: 0.85, voices: this.env.tier === 'low' ? 10 : 16, send: 0.12 });
+  startCombat(seed: number, fade: number, root?: number): Promise<Layer | null> {
+    return this.startScore(prepareScore(combatLayer(seed, root), { enabled: false, seed }), { loop: true, fade, gain: 0.85, voices: this.env.tier === 'low' ? 10 : 16, send: 0.12, kind: 'combat' });
   }
 
   async startSting(kind: 'victory' | 'defeat', onEnd: () => void): Promise<Layer | null> {
@@ -322,13 +328,13 @@ export class MusicEngine {
       // The opening of Chopin's Funeral March (built by tools/audio/build-music.mjs); the generated sting is the fallback.
       try {
         const raw = await this.loadScore({ kind: 'url', file: DEFEAT_STING_FILE });
-        if (raw.notes.length > 8) return await this.startScore(prepareScore(raw, { enabled: true, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd });
+        if (raw.notes.length > 8) return await this.startScore(prepareScore(raw, { enabled: true, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd, kind: 'sting' });
       } catch {
         /* file missing or unreadable: fall through to the generated sting */
       }
     }
     const s = kind === 'victory' ? victorySting() : defeatSting();
-    return this.startScore(prepareScore(s, { enabled: false, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd });
+    return this.startScore(prepareScore(s, { enabled: false, seed: 1 }), { loop: false, fade: 0.05, gain: 0.9, onEnd, kind: 'sting' });
   }
 
   stats(): EngineStats {

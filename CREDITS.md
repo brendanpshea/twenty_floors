@@ -96,6 +96,21 @@ All music is played by the game itself from MIDI files through sampled instrumen
 | Combat layer, victory and generated fallback defeat sting | Written for this game as MIDI events in code (`src/audio/music/generated.ts`) | MIT, like the code | n/a | Fights, victory, defeat |
 | @tonejs/midi (MIDI file parser) | Yotam Mann and contributors | MIT | https://github.com/Tonejs/Midi | Reads the MIDI files |
 
+## Sound effects
+
+Recorded layers in `public/assets/sfx/` (40 short clips, 203 KB) sit under the synthesised effects in `src/audio/recipes.ts`. All are CC0 1.0 (public domain), obtained from OpenGameArt; credit is given anyway. Each clip was trimmed, faded, converted to mono Opus and peak-normalised by `tools/audio/build-sfx.mjs` (table: `src/audio/sfxSamples.json`).
+
+| Pack | Author | Licence | Source |
+|---|---|---|---|
+| 80 CC0 RPG SFX | rubberduck | CC0 1.0 | https://opengameart.org/content/80-cc0-rpg-sfx |
+| 50 RPG sound effects; Interface sounds | Kenney (kenney.nl) | CC0 1.0 | https://opengameart.org/content/50-rpg-sound-effects ; https://opengameart.org/content/interface-sounds |
+| 54 Casino sound effects (dice) | Kenney | CC0 1.0 | https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips |
+| Chimey UI sounds | mousebyte | CC0 1.0 | https://opengameart.org/content/chimey-ui-sounds |
+| Fantasy accessory SFX library | vehicle | CC0 1.0 | https://opengameart.org/content/fantasy-accessory-sfx-library |
+| 20 sword sound effects | StarNinjas | CC0 1.0 | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes |
+| RPG sound pack | artisticdude | CC0 1.0 | https://opengameart.org/content/rpg-sound-pack |
+| Cure magic | someoneman | CC0 1.0 | https://opengameart.org/content/cure-magic |
+
 ## Code
 
 - [three.js](https://threejs.org) (MIT License), including its GLTFLoader and meshopt decoder.

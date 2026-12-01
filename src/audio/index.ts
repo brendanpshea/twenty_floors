@@ -1,5 +1,6 @@
 import type { QualityLevel, ThemeId } from '../core/types';
 import { Ambience } from './ambience';
+import { CAL } from './calibration';
 import { scheduleSfx } from './engine';
 import {
   canRetrigger,
@@ -15,7 +16,10 @@ import {
 import type { MusicEngine } from './music/engine';
 import { MusicController, type MusicPanelApi, type TrackInfo } from './music/controller';
 import type { Moment } from './music/director';
+import { duckSpec, MIX } from './mix';
+import { probe } from './probe';
 import { RECIPES } from './recipes';
+import { groupOf, SampleBank } from './samples';
 import { buildGraph, createNoiseBuffer, type Graph } from './synth';
 import type { PlayOptions, SfxId } from './types';
 
@@ -74,6 +78,8 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
   let noise: AudioBuffer | null = null;
   let ambience: Ambience | null = null;
   let music: MusicController | null = null;
+  let bank: SampleBank | null = null;
+  let bankTimer: ReturnType<typeof setTimeout> | null = null;
   const trackFns = new Set<(t: TrackInfo | null, toast: boolean) => void>();
   let wantTheme: ThemeId | null = null;
   let wantMoment: Moment = 'explore';
@@ -142,7 +148,7 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
         },
         ambienceDuck: (on) => {
           try {
-            g.amb.gain.setTargetAtTime(on ? 0.5 : 1, c.currentTime, 1.5);
+            g.amb.gain.setTargetAtTime(on ? MIX.ambienceUnderMusic : MIX.ambienceAlone, c.currentTime, 1.5);
           } catch {
             /* ignore */
           }
@@ -177,6 +183,14 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
           ctx = new Ctor();
           graph = buildGraph(ctx, ctx.destination);
           noise = createNoiseBuffer(ctx);
+          try {
+            const sb = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';
+            bank = new SampleBank(ctx, `${sb}assets/sfx/`);
+            const b = bank;
+            bankTimer = setTimeout(() => void b.load('ui').then(() => b.load('world')), 1200);
+          } catch {
+            bank = null;
+          }
           graph.master.gain.value = masterGain();
           if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
           syncAmbience();
@@ -203,9 +217,17 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
         const dur = recipeDuration(recipe) + recipe.timeJitter + 0.05;
         if (!voices.tryAcquire(t0, t0 + dur, recipe.prio)) return;
         lastPlayed.set(id, t0);
-        if (recipe.prio >= 2) music?.duckForSfx();
+        probe('sfx', { id, gain: (CAL[id] ?? 1) * clamp(finiteOr(o.volume, 1), 0, 2), prio: recipe.prio });
+        const duck = duckSpec(id);
+        if (duck) music?.duckForSfx(duck);
+        let procMul = 1;
+        if (bank) {
+          const gr = groupOf(id);
+          if (gr && !bank.has(gr)) void bank.load(gr);
+          procMul = bank.play(id, ctx, graph.sfx, t0, rng, { gain: clamp(finiteOr(o.volume, 1), 0, 2), pan: clamp(finiteOr(o.pan, 0), -1, 1), pitch: clamp(finiteOr(o.pitch, 1), 0.25, 4) });
+        }
         scheduleSfx(ctx, graph, noise, id, t0, rng, {
-          volume: o.volume,
+          volume: clamp(finiteOr(o.volume, 1), 0, 2) * procMul,
           pan: o.pan,
           pitch: o.pitch,
         });
@@ -222,6 +244,7 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
 
     setCombat(active) {
       combat = active;
+      if (active) void bank?.load('combat');
       ambience?.setCombat(active);
       music?.setCombat(active);
     },
@@ -255,6 +278,9 @@ export function createAudio(opts: AudioOptions = {}): GameAudio {
       disposed = true;
       try {
         ambience?.dispose();
+        if (bankTimer) clearTimeout(bankTimer);
+        bank?.dispose();
+        bank = null;
         music?.dispose();
         music = null;
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);

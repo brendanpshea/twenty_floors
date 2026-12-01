@@ -8,6 +8,7 @@
  */
 import type { ThemeId } from '../../core/types';
 import type { Rng } from '../helpers';
+import { MIX, STING_CUT_FADE } from '../mix';
 import type { Slot } from './pieces';
 
 export type Moment = 'explore' | 'boss' | 'finale' | 'victory' | 'defeat';
@@ -31,7 +32,7 @@ export interface DirectorConfig {
   duck: number;
 }
 
-export const DEFAULT_DIRECTOR: DirectorConfig = { gapMin: 60, gapMax: 120, firstDelay: [6, 16], afterCombat: [14, 26], duck: 0.35 };
+export const DEFAULT_DIRECTOR: DirectorConfig = { gapMin: 60, gapMax: 120, firstDelay: [6, 16], afterCombat: [14, 26], duck: MIX.pieceUnderCombat };
 
 export type Phase = 'off' | 'idle' | 'piece' | 'sting';
 
@@ -132,8 +133,8 @@ export class MusicDirector {
     this.moment = m;
     if (!this.enabled) return;
     if (m === 'victory' || m === 'defeat') {
-      this.backend.stopPiece(1);
-      this.backend.stopCombat(1);
+      this.backend.stopPiece(STING_CUT_FADE);
+      this.backend.stopCombat(STING_CUT_FADE);
       this.setCurrent(null);
       this.phase = 'sting';
       this.backend.sting(m);
