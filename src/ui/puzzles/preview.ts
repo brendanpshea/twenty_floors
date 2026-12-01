@@ -3,7 +3,7 @@
  * URL params: kind, difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1,
  * theme (floor theme: crypt, hold, hell ...), floor (the floor's seed: picks rug, hanging set, rune icons), comp (sphinx_of_wonder |
  * pseudodragon | blink_dog), hint=1 (use a hint after 600 ms), mistake=1 (make a mistake), item (previewed item id, or gold),
- * plain=1 (plain runes), hold=1 (keep the solved screen).
+ * set (hanging style: heraldic, eastern, machine, mourning, scholar, eldritch, woven, northern, ancient), plain=1 (plain runes), hold=1 (keep the solved screen).
  */
 import { Rng } from '../../core/rng';
 import {
@@ -20,6 +20,7 @@ import {
 import type { PlayerSkill, PuzzleKind, PuzzleResult } from '../../puzzles';
 import type { PuzzleDressing, ThemeId } from '../../core/types';
 import { buildPreview } from '../../puzzles/prize';
+import { HANGINGS } from '../../core/hangings';
 import { itemCatalog } from '../../rules/items';
 import { createPuzzleView } from './view';
 import type { PlayOptions } from './view';
@@ -83,6 +84,9 @@ function say(msg: string): void {
 
 const theme = (params.get('theme') ?? 'crypt') as ThemeId;
 const dressing: PuzzleDressing = { theme, seed: Number(params.get('floor') ?? 3) };
+// set=mourning|heraldic|...: as if the floor had hangings of that style.
+const setParam = params.get('set');
+if (setParam) dressing.hangingIds = HANGINGS.filter((x) => x.set === setParam && x.themes.includes(theme)).map((x) => x.id);
 const companion = params.get('comp') ? { id: params.get('comp') as string, name: params.get('comp') as string } : undefined;
 
 /** A demo preview: a magic sword (or the item asked for) with a second potion as the gold extra. */

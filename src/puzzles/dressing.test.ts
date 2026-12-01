@@ -4,7 +4,7 @@ import type { PuzzleDressing, PuzzleKind, ThemeId } from '../core/types';
 import { COMPANIONS } from '../data/companions';
 import { PUZZLE_BARKS, puzzleBark } from '../data/puzzleBarks';
 import { SPELL_CELLS } from '../ui/spellIconManifest';
-import { dress, dressingSet, pickBanners, pickRug, runeIconSet, SET_PALETTES, WARD_DECALS, wardDecal } from './dressing';
+import { dress, dressingSet, pickBanners, pickRug, runeIconSet, SET_PALETTES, spellRuneName, WARD_DECALS, wardDecal } from './dressing';
 import { describeHint } from './hintText';
 import { RUNE_ICON_ORDERS, SPELL_LOOKALIKES } from './runeIcons';
 import { generatePuzzle, hint, start } from './index';
@@ -91,6 +91,11 @@ describe('rune icons', () => {
         }
       }
     }
+  });
+
+  it('names a rune like a spell: small words stay small', () => {
+    expect(spellRuneName('wall_of_fire')).toBe('Wall of Fire');
+    expect(spellRuneName('chain_lightning')).toBe('Chain Lightning');
   });
 
   it('each theme has several orders and every order holds nine distinct real icons', () => {

@@ -136,7 +136,7 @@ export function runeIconSet(theme: ThemeId, seed: number, n: number): string[] |
 export function spellRuneName(file: string): string {
   return file
     .split('_')
-    .map((w) => (w.length > 0 ? w[0]?.toUpperCase() + w.slice(1) : w))
+    .map((w, i) => (w.length > 0 && (i === 0 || !['of', 'the', 'and'].includes(w)) ? w[0]?.toUpperCase() + w.slice(1) : w))
     .join(' ');
 }
 
