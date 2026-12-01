@@ -12,7 +12,10 @@ interface StyleDef {
   pop: boolean;
 }
 
-const STYLES: Record<FloatTextStyle, StyleDef> = {
+/** The speech bubble is a style of its own: only `say` uses it. */
+type Style = FloatTextStyle | 'bark';
+
+const STYLES: Record<Style, StyleDef> = {
   damage: { fill: '#ffffff', stroke: '#b01818', font: 'bold 60px system-ui, sans-serif', scale: 1.0, life: 1.1, rise: 1.8, pop: false },
   crit: { fill: '#ffd820', stroke: '#8a3a00', font: 'bold 84px system-ui, sans-serif', scale: 1.5, life: 1.4, rise: 2.0, pop: true },
   heal: { fill: '#6af08a', stroke: '#0f4a22', font: 'bold 60px system-ui, sans-serif', scale: 1.0, life: 1.2, rise: 1.7, pop: false },
@@ -44,6 +47,9 @@ interface Item {
   /** Anchor the text was requested at (before stacking offsets). */
   ax: number;
   az: number;
+  /** A speech bubble, and where to find its speaker each frame. */
+  bark: boolean;
+  follow: ((out: { x: number; y: number; z: number }) => boolean) | null;
 }
 
 /** A speech bubble: cream, rounded, a small tail below, the words on up to two lines. */
@@ -95,6 +101,7 @@ function wrapWords(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 /** Pooled canvas-texture billboards for rising, fading text. */
 export class FloatText {
   private pool: Item[] = [];
+  private readonly tmp = { x: 0, y: 0, z: 0 };
 
   constructor(
     private readonly parent: Group,
@@ -110,11 +117,20 @@ export class FloatText {
       sprite.visible = false;
       sprite.renderOrder = 20;
       parent.add(sprite);
-      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, fade: 0.6, x: 0, y: 0, z: 0, ax: 0, az: 0 });
+      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, fade: 0.6, x: 0, y: 0, z: 0, ax: 0, az: 0, bark: false, follow: null });
     }
   }
 
-  spawn(x: number, y: number, z: number, text: string, style: FloatTextStyle): void {
+  spawn(x: number, y: number, z: number, text: string, style: Style, follow?: (out: { x: number; y: number; z: number }) => boolean, reduced = false): void {
+    // One bubble at a time: a new line replaces the current one.
+    if (style === 'bark') {
+      for (const p of this.pool) {
+        if (p.active && p.bark) {
+          p.active = false;
+          p.sprite.visible = false;
+        }
+      }
+    }
     let item = this.pool.find((p) => !p.active);
     if (!item) {
       // Recycle the oldest.
@@ -138,7 +154,7 @@ export class FloatText {
     }
     item.tex.needsUpdate = true;
     // Texts spawned at the same anchor within ~1 s stack upwards and alternate sideways, so each stays readable.
-    const same = this.pool.filter((p) => p !== item && p.active && p.t < 1.0 && Math.abs(p.ax - x) < 0.6 && Math.abs(p.az - z) < 0.6);
+    const same = style === 'bark' ? [] : this.pool.filter((p) => p !== item && p.active && p.t < 1.0 && Math.abs(p.ax - x) < 0.6 && Math.abs(p.az - z) < 0.6);
     const k = same.length;
     // At most ~4 per anchor on screen: the older ones fade out quickly.
     same.sort((a, b) => a.t - b.t);
@@ -151,10 +167,12 @@ export class FloatText {
     item.z = z;
     item.t = 0;
     item.life = def.life;
-    item.rise = def.rise;
+    item.rise = reduced && style === 'bark' ? 0 : def.rise;
+    item.bark = style === 'bark';
+    item.follow = style === 'bark' ? (follow ?? null) : null;
     item.scale = def.scale;
     item.pop = def.pop;
-    item.fade = style === 'bark' ? 0.8 : 0.6;
+    item.fade = style === 'bark' ? (reduced ? 1 : 0.8) : 0.6;
     item.active = true;
     item.mat.opacity = 1;
     item.sprite.visible = true;
@@ -173,6 +191,18 @@ export class FloatText {
         continue;
       }
       const ease = 1 - (1 - u) * (1 - u);
+      if (it.follow) {
+        // The bubble rides along with its speaker.
+        const seen = it.follow(this.tmp);
+        it.sprite.visible = seen;
+        if (seen) {
+          it.x = this.tmp.x;
+          it.y = this.tmp.y + 0.7;
+          it.z = this.tmp.z;
+        }
+        it.sprite.position.x = it.x;
+        it.sprite.position.z = it.z;
+      }
       it.sprite.position.y = it.y + it.rise * ease;
       it.mat.opacity = u < it.fade ? 1 : 1 - (u - it.fade) / (1 - it.fade);
       let s = it.scale;

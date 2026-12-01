@@ -33,7 +33,7 @@ async function floor(opts: { companion?: string; chatter?: 'on' | 'fewer' | 'off
     barks: ctx.barks,
     run,
     advance: (ms: number) => (clock += ms),
-    barkFloats: () => h.renderer.floats.filter((f) => f.style === 'bark'),
+    barkFloats: () => h.renderer.speech.map((x) => ({ ...x, style: 'bark' })),
   };
 }
 type Fl = Awaited<ReturnType<typeof floor>>;
@@ -70,7 +70,7 @@ describe('lessons (the introduction on floor 2)', () => {
     }
     expect(said).toEqual(['Set my stance below.', 'I sing wounds closed.', 'If I fall, I vanish.', 'Short rests heal me fully.']);
     expect(f.st.companion!.state.taught).toEqual(['teachStance', 'teachAbility', 'teachDisperse', 'teachRest']);
-    expect(f.st.log.filter((l) => l.startsWith('Riddle: "')).length).toBe(4);
+    expect(f.st.log.filter((l) => l.startsWith('Riddle')).length).toBe(0);
   });
 
   it('the lessons are saved with the run and are not said again after a reload', async () => {
@@ -99,13 +99,14 @@ describe('lessons (the introduction on floor 2)', () => {
 });
 
 describe('spotting', () => {
-  it('the companion spots a trap its senses beat (Blink Dog passive 15 vs DC 11): a bubble "!", a log line with its name, the trap shown', async () => {
+  it('the companion spots a trap its senses beat (Blink Dog passive 15 vs DC 11): a bubble "!", nothing in the log, the trap shown', async () => {
     const f = await floor({ companion: 'blink_dog' });
     const t = put(f, 'hiddenPit', nearCompanion(f));
     f.ctx.reveal();
     expect(t.spotted).toBe(true);
     expect(f.barkFloats().map((x) => x.text)[0]).toMatch(/^!/);
-    expect(f.st.log.some((l) => /^Riddle .*\./.test(l) && !l.includes('"'))).toBe(true);
+    expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
+    expect(f.barkFloats()[0]?.at).toBe('companion');
   });
 
   it('a speaking companion says it: "Trap ahead." and the like', async () => {
@@ -115,7 +116,7 @@ describe('spotting', () => {
     f.ctx.reveal();
     expect(t.spotted).toBe(true);
     expect(f.barkFloats()[0]?.text).toMatch(/trap|rigged/i);
-    expect(f.st.log.some((l) => l.startsWith('Riddle: "'))).toBe(true);
+    expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
   });
 
   it('is gated by perception: a DC 15 trap stays hidden from the Sphinx (passive 11), and nothing is said', async () => {
@@ -150,12 +151,12 @@ describe('spotting', () => {
     expect(t.spotted).toBe(false);
   });
 
-  it('no bubble while the companion is out of sight (fog of war), but the log line is written', async () => {
+  it('no bubble while the companion is out of sight (fog of war), and never a log line', async () => {
     const f = await floor({ companion: 'blink_dog' });
     f.st.entityVisible.set('companion', false);
     expect(f.barks.say('spotTrap')).toBe(true);
     expect(f.barkFloats()).toHaveLength(0);
-    expect(f.st.log.at(-1)).toMatch(/^Riddle/);
+    expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
   });
 });
 
@@ -243,18 +244,20 @@ describe('settings', () => {
 });
 
 describe('beasts and speakers', () => {
-  it('a beast never speaks words: bubble is "!" or *sound*, the log acts it out', async () => {
+  it('a beast never speaks words: bubble is "!" or *sound*, nothing goes to the log', async () => {
     const f = await floor({ companion: 'pseudodragon' });
     f.barks.say('hurt25');
     f.advance(30_000);
     f.barks.say('spotMonsters');
     for (const b of f.barkFloats()) expect(b.text).toMatch(/^(!|\*[a-z]+[!?]?\*|! \*[a-z]+\*)$/);
-    expect(f.st.log.filter((l) => l.startsWith('Riddle')).every((l) => !l.includes('"'))).toBe(true);
+    expect(f.barkFloats().length).toBe(2);
+    expect(f.st.log.some((l) => /pseudodragon|growl|yelp|whimper/i.test(l))).toBe(false);
   });
 
-  it('the Sphinx speaks in quotes', async () => {
+  it('the Sphinx speaks in a bubble only', async () => {
     const f = await floor();
     f.barks.say('hurt25');
-    expect(f.st.log.at(-1)).toMatch(/^Riddle: ".+"$/);
+    expect(f.barkFloats()).toHaveLength(1);
+    expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
   });
 });

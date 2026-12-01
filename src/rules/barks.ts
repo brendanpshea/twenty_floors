@@ -50,8 +50,6 @@ export function newBarkMemory(now: number): BarkMemory {
 export interface BarkRequest {
   kind: BarkKind;
   companion: Pick<CompanionDef, 'id' | 'voice'>;
-  /** The companion's chosen (or species) name, for the log. */
-  name: string;
   mode: ChatterMode;
   now: number;
   inCombat: boolean;
@@ -68,23 +66,9 @@ export interface Bark {
   kind: BarkKind;
   /** The bubble text. */
   say: string;
-  /** The log line, with the name. */
-  log: string;
   /** Set for a lesson: the id to add to `taught`. */
   teach?: BarkKind;
 }
-
-/** The log line for a line from a pool: `Name: "..."` for a speaker, `Name growls.` for a beast. */
-export function logFor(line: BarkLine, voice: CompanionDef['voice'], name: string): string {
-  const say = typeof line === 'string' ? line : line.say;
-  const log = typeof line === 'string' ? undefined : line.log;
-  if (voice === 'speech') return `${name}: "${log ?? say}"`;
-  if (log !== undefined) return `${name} ${log}`;
-  const emote = /^\*(.+)\*$/.exec(say);
-  return emote ? `${name} ${emote[1]}.` : `${name}: ${say}`;
-}
-
-const sayOf = (line: BarkLine): string => (typeof line === 'string' ? line : line.say);
 
 /** Would the chatter setting let this kind through at all? */
 export function chatterAllows(mode: ChatterMode, kind: BarkKind): boolean {
@@ -128,7 +112,7 @@ export function tryBark(req: BarkRequest): Bark | null {
   mem.lastKey = req.key ?? null;
   mem.recent.push(pick.id);
   if (mem.recent.length > 12) mem.recent.splice(0, mem.recent.length - 12);
-  const bark: Bark = { kind, say: sayOf(line), log: logFor(line, req.companion.voice, req.name) };
+  const bark: Bark = { kind, say: line };
   if (def.teach) bark.teach = kind;
   return bark;
 }
