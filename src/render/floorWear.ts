@@ -399,12 +399,14 @@ export function planMacros(plan: FloorPlan, wear: ResolvedWear, blocked: (cx: nu
       if (plan.roomIds[i] === room.id && plan.kinds[i] === CellKind.Floor) cells.push(i);
     }
     if (cells.length < 12) continue;
+    /** Elevation the current feature is confined to (a crack never runs over a step or ledge); null while picking a start. */
+    let level: number | null = null;
     const ok = (px: number, py: number): boolean => {
       const cx = Math.floor(px);
       const cy = Math.floor(py);
       if (cx < 0 || cy < 0 || cx >= W || cy >= H) return false;
       const i = cy * W + cx;
-      return plan.roomIds[i] === room.id && plan.kinds[i] === CellKind.Floor && !doorNear[i] && !blocked(cx, cy);
+      return plan.roomIds[i] === room.id && plan.kinds[i] === CellKind.Floor && !doorNear[i] && !blocked(cx, cy) && (level === null || plan.elevation[i] === level);
     };
     const style = {
       fissure: { turn: 0.7, len: [0.6, 1.0], forks: 2 },
@@ -449,6 +451,7 @@ export function planMacros(plan: FloorPlan, wear: ResolvedWear, blocked: (cx: nu
       return pts;
     };
     let best: [number, number][] = [];
+    let bestLevel: number | null = null;
     const cxm = (x0 + x1 + 1) / 2;
     const cym = (y0 + y1 + 1) / 2;
     for (let attempt = 0; attempt < 10 && best.length < 10; attempt++) {
@@ -457,6 +460,7 @@ export function planMacros(plan: FloorPlan, wear: ResolvedWear, blocked: (cx: nu
       let sx = 0;
       let sy = 0;
       let tries = 0;
+      level = null;
       do {
         const c = cells[Math.floor(rnd() * cells.length)]!;
         sx = (c % W) + 0.2 + 0.6 * rnd();
@@ -464,13 +468,18 @@ export function planMacros(plan: FloorPlan, wear: ResolvedWear, blocked: (cx: nu
         tries++;
       } while (tries < 24 && (!ok(sx, sy) || (wallStart && !touchesWall(plan, Math.floor(sx), Math.floor(sy)))));
       if (!ok(sx, sy)) continue;
+      level = plan.elevation[Math.floor(sy) * W + Math.floor(sx)]!;
       const toward = Math.atan2(cym - sy, cxm - sx);
       const ang = toward + (rnd() - 0.5) * (kind === 'channel' ? 0.6 : 1.4);
       const maxLen = clamp(longSide * (style.len[0]! + (style.len[1]! - style.len[0]!) * rnd()), 3, 13);
       const pts = walk(sx, sy, ang, maxLen, style.turn);
-      if (pts.length > best.length) best = pts;
+      if (pts.length > best.length) {
+        best = pts;
+        bestLevel = level;
+      }
     }
     if (best.length < 8) continue;
+    level = bestLevel;
     const branches: [number, number][][] = [];
     for (let f = 0; f < style.forks; f++) {
       const at = 2 + Math.floor(rnd() * Math.max(1, best.length - 5));
@@ -481,7 +490,10 @@ export function planMacros(plan: FloorPlan, wear: ResolvedWear, blocked: (cx: nu
       const b = walk(p[0], p[1], ang, best.length * 0.4 * (0.4 + 0.6 * rnd()), style.turn);
       if (b.length >= 3) branches.push(b);
     }
-    out.push({ kind, roomId: room.id, main: best, branches, width: MACRO_WIDTH[kind] });
+    const feat: MacroFeature = { kind, roomId: room.id, main: best, branches, width: MACRO_WIDTH[kind] };
+    // Confined to one level, a walk can end up short: a feature must still span several tiles to be worth drawing.
+    if (featureCells(feat).size < 5) continue;
+    out.push(feat);
   }
   return out;
 }

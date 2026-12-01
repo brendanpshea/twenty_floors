@@ -140,3 +140,25 @@ describe('floor build', () => {
     }
   });
 });
+
+describe('macro features stay on one floor level', () => {
+  it('never crosses an elevation change', async () => {
+    const { generateFloor } = await import('../gen');
+    const { CellKind } = await import('../core/types');
+    let checked = 0;
+    for (const theme of ['warrens', 'depths', 'crypt', 'ruin', 'peaks', 'fungal'] as const) {
+      for (let seed = 1; seed <= 6; seed++) {
+        const plan = generateFloor({ seed, depth: 6, theme });
+        for (const m of planMacros(plan, wearOf(theme), () => false)) {
+          for (const line of [m.main, ...m.branches]) {
+            const lv = new Set(line.map(([x, y]) => plan.elevation[Math.floor(y) * plan.width + Math.floor(x)]));
+            expect(lv.size, `${theme} seed ${seed} ${m.kind}`).toBe(1);
+            for (const [x, y] of line) expect(plan.kinds[Math.floor(y) * plan.width + Math.floor(x)]).toBe(CellKind.Floor);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(10);
+  });
+});
