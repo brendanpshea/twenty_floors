@@ -55,9 +55,10 @@ export function buildSarcophagus(look: ThemeLook, vi = 0): PG {
     L(0.3, 0.08, 0.6, p.stone, { y: lid + 0.065, z: 0.55, shade: 1.2 }); // shroud
   } else if (cfg.fig === 'sword') {
     L(0.3, 0.09, 0.9, p.stone, { y: lid + 0.07, z: 0.1, shade: 1.25 }); // body
-    L(0.045, 0.06, 1.15, p.stoneDark, { y: lid + 0.14, z: 0.2, shade: 1.3 }); // long sword laid down the body
-    L(0.4, 0.06, 0.06, p.stoneDark, { y: lid + 0.14, z: -0.3, shade: 1.3 }); // crossguard
-    L(0.08, 0.08, 0.08, p.stoneDark, { y: lid + 0.14, z: -0.45, shade: 1.3 }); // pommel
+    // sword laid along the figure's side, a little askew: blade, short guard and pommel
+    L(0.05, 0.06, 0.95, p.stoneDark, { x: 0.2, y: lid + 0.12, z: 0.3, ry: 0.12, shade: 1.3 });
+    L(0.2, 0.06, 0.05, p.stoneDark, { x: 0.21, y: lid + 0.12, z: -0.17, ry: 0.12, shade: 1.3 });
+    L(0.07, 0.07, 0.07, p.stoneDark, { x: 0.22, y: lid + 0.12, z: -0.27, shade: 1.3 });
     L(0.3, 0.07, 0.3, p.stone, { y: lid + 0.06, z: 0.62, shade: 1.2 });
   } else {
     L(0.34, 0.08, 1.0, p.stone, { y: lid + 0.065, z: 0.2, shade: 1.2 }); // plain shrouded form

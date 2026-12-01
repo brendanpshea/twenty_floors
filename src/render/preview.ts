@@ -8,7 +8,8 @@ import { deathDecalFor } from '../core/decals';
 import { buildEncounters } from '../rules/encounters';
 import { Rng } from '../core/rng';
 import { Draft, autoLights, makeFixture } from './fixtures';
-import { PROP_TYPES } from './props';
+import { PROP_TYPES, variantCount } from './props';
+import { hash2 } from './util';
 import { MODEL_PROPS, setPropModelsEnabled } from './propModels';
 import { createRenderer } from './index';
 import { SPELL_FX } from './spellFx';
@@ -163,6 +164,28 @@ function galleryPlan(t: ThemeId): FloorPlan {
     only === 'models' ? Object.keys(MODEL_PROPS).flatMap((k) => rep(k, 4)) : only === 'lm' ? PROP_TYPES.filter((k) => k.startsWith('lm_')).flatMap((k) => rep(k, 3)) : only ? only.split(',').flatMap((k) => rep(k, 4)) : PROP_TYPES;
   const cols = Number(params.get('cols') ?? 8);
   const gap = Number(params.get('gap') ?? 2);
+  if (params.get('variants') === '1' && only) {
+    // `variants=1&only=a,b`: one band per type, one placement per procedural variant: a column each, the row nudged until the variant hash picks it
+    const bands = only.split(',').map((type, bi) => {
+      const n = Math.max(1, variantCount(type, quality));
+      const base = 3 + bi * (gap + 4);
+      const cells = Array.from({ length: n }, (_, v) => {
+        const x = 3 + v * gap;
+        let y = base;
+        while (n > 1 && y < base + gap + 3 && Math.min(n - 1, Math.floor(hash2(x, y, 47) * n)) !== v) y++;
+        return { x, y };
+      });
+      return { type, cells };
+    });
+    const w = Math.max(...bands.flatMap((r) => r.cells.map((c) => c.x))) + 4;
+    const h = bands.length * (gap + 4) + 4;
+    const d = new Draft(w, h);
+    d.rect(1, 1, w - 2, h - 2);
+    d.wallsAround();
+    bands.forEach((r) => r.cells.forEach((c) => d.prop(r.type, c.x, c.y, Number(params.get('rot') ?? 0), false)));
+    autoLights(d, t);
+    return d.toPlan(t, { x: 2, y: 2 }, { x: w - 3, y: h - 3 }, 1);
+  }
   const w = cols * gap + 4;
   const h = Math.ceil(types.length / cols) * gap + 4;
   const d = new Draft(w, h);

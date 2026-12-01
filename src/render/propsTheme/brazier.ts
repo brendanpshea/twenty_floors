@@ -52,8 +52,8 @@ export function buildBrazier(look: ThemeLook, vi = 0): PG {
     for (const [x, z, r] of coals) glow.ico(r, 0, 0xffffff, { x, y: 1.22, z, sy: 0.6, shade: 1.5 }); // coals
     flameParts(glow, 1.22, 2.1);
   } else {
-    g.cyl(0.5, 0.5, 0.05, 10, 0x8a8680, { y: 1.2, shade: 1.0 }); // grey ash heaped in the bowl
-    g.ico(0.3, 0, 0x9a968e, { y: 1.24, sy: 0.35, shade: 1.05 });
+    g.cyl(0.5, 0.5, 0.05, 10, 0x6a665e, { y: 1.2, shade: 1.0 }); // grey ash heaped in the bowl
+    g.ico(0.3, 0, 0x7a766e, { y: 1.24, sy: 0.35, shade: 1.05 });
     for (const [x, z, r] of coals) g.ico(r, 0, 0x2a2622, { x, y: 1.26, z, sy: 0.6, shade: 0.9 }); // dead coals
     g.box(0.5, 0.09, 0.09, 0x2a2018, { x: 0.05, y: 1.3, z: 0.05, ry: 0.5, rz: 0.15, shade: 1.0 }); // burnt-out stick
     g.box(0.4, 0.08, 0.08, 0x32261c, { x: -0.1, y: 1.32, z: -0.05, ry: -0.7, rz: -0.1, shade: 1.0 });
