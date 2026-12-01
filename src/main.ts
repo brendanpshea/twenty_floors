@@ -65,6 +65,12 @@ function parseOptions(search: string): GameOptions {
   if (cls) opts.cls = cls;
   const style = q.get('style');
   if (style) opts.style = style;
+  const species = q.get('species');
+  if (species) opts.species = species;
+  const fur = q.get('fur');
+  if (fur) opts.fur = fur;
+  const face = q.get('face');
+  if (face) opts.face = face;
   const spell = q.get('spell');
   if (spell) opts.spell = spell;
   const theme = q.get('theme');

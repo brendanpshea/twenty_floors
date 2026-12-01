@@ -60,6 +60,8 @@ export interface BarkRequest {
   roll: number;
   /** An event this bark belongs to (a room id, a trap id): only one non-major bark per key in a row. */
   key?: string;
+  /** The hero's species id (the 'meetSpecies' remark). */
+  species?: string;
 }
 
 export interface Bark {
@@ -97,7 +99,7 @@ export function tryBark(req: BarkRequest): Bark | null {
   const cooldown = def.major ? BARK_RULES.majorCooldownMs : req.mode === 'fewer' ? BARK_RULES.fewerCooldownMs : BARK_RULES.cooldownMs;
   if (now - mem.lastAt < cooldown) return null;
   if (!def.major && req.key !== undefined && req.key === mem.lastKey) return null;
-  const pool = poolFor(req.companion.id, req.companion.voice, kind);
+  const pool = poolFor(req.companion.id, req.companion.voice, kind, req.species);
   if (pool.length === 0) return null;
   const ids = pool.map((_, i) => `${kind}:${i}`);
   // Avoid the lines used lately, as far as the pool allows (always at least the very last one).

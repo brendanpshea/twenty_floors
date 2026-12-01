@@ -36,9 +36,9 @@ const dummy = (id: string, x: number, y: number, over: Partial<MonsterDef> = {})
 const ofType = <T extends GameEvent['type']>(ev: GameEvent[], t: T): Extract<GameEvent, { type: T }>[] => ev.filter((e): e is Extract<GameEvent, { type: T }> => e.type === t);
 
 describe('species list and creation choices', () => {
-  it('offers the seven species, new ones with the right sub-choices and defaults', () => {
+  it('offers the nine species, new ones with the right sub-choices and defaults', () => {
     const species = getCreationOptions().species;
-    expect(species.map((s) => s.id)).toEqual(['human', 'dwarf', 'elf', 'halfling', 'orc', 'dragonborn', 'tiefling']);
+    expect(species.map((s) => s.id)).toEqual(['human', 'dwarf', 'elf', 'halfling', 'orc', 'dragonborn', 'tiefling', 'hopling', 'whiskerfolk']);
     const dragon = species.find((s) => s.id === 'dragonborn')!;
     expect(dragon.defaultChoices).toEqual({ draconicAncestry: 'red' });
     expect(dragon.choices?.[0]?.options.map((o) => o.id).sort()).toEqual(Object.keys(DRACONIC_ANCESTRY).sort());

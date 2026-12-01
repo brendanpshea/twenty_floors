@@ -6,6 +6,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { AnimName, AssetManifest, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
+import { dressFur } from './furFolk';
 
 interface Loaded {
   scene: Object3D;
@@ -56,7 +57,7 @@ export class ModelCache {
   }
 
   /** Resolves with a model figure for the key, or null if unavailable. */
-  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts'>): Promise<Figure | null> {
+  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur'>): Promise<Figure | null> {
     await this.manifestReady;
     if (this.disposed) return null;
     const entry: ModelEntry | undefined = this.manifest.models[key];
@@ -96,7 +97,7 @@ export class ModelCache {
     await Promise.race([Promise.all(jobs), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
   }
 
-  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts'>): Figure {
+  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur'>): Figure {
     const root = new Group();
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
@@ -146,6 +147,7 @@ export class ModelCache {
         for (const sx of part.mirror ? [1, -1] : [1]) bone.add(buildPart(part, mat, sx));
       }
     }
+    if (extra?.fur) dressFur(inner, extra.fur, mats);
     root.updateMatrixWorld(true);
     const height = Math.max(0.3, new Box3().setFromObject(root).max.y);
     const mixer = new AnimationMixer(inner);

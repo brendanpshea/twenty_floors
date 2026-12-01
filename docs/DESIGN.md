@@ -26,7 +26,7 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 | Rules | SRD 5.2, bent where solo play needs it (see "Solo balance"). |
 | Death | Restart the current floor from its entrance. The run's save is written on floor entry; a mid-floor snapshot (see "Saves") lets a reload pick a live floor up where it was, never a lost fight. |
 | Progression | Clear the floor (defeat its boss) to unlock the stairs. The hub between floors gives the level-up, an apothecary (potions, one curio), a smith (upgrades the gear you own, for gold) and a full rest. |
-| Characters | A real creation engine (species, class, background, abilities), with a small content set to start. |
+| Characters | A real creation engine (species, class, background, abilities), with a small content set to start. Two original fur-folk species (Hopling, Whiskerfolk) join the SRD-style seven, with their own traits and fur colour choice. |
 | Art | Stylized low-poly. Procedural geometry for architecture, free open glTF models for creatures. |
 | Asset licences | CC0 and CC-BY (any version) are both acceptable. Free assets only: no purchased or commissioned packs for now. Creature variety comes from recolouring and kit parts on the rigs we have (see `docs/research/kitbash-findings.md`). |
 | Later floors | Floors 4 to 20 follow `docs/research/roster-options.md`. The final boss on floor 20 is the Adult Red Dragon. |

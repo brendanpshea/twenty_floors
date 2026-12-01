@@ -24,7 +24,9 @@ import {
   rebuildPreserving,
 } from './dom';
 import { faceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
+import { coatForFace, coatFor, furKindOf } from '../core/fur';
 import { createIcon } from './icons';
+import { FUR_KEY } from '../rules/species';
 import { isSpellChoice, spellIconEl } from './spellIcons';
 import { heroFaces, largePortraitEl, loadAtlas, portraitEl, speciesSample } from './portraits';
 import type { Tooltip } from './tooltip';
@@ -226,6 +228,8 @@ export function buildCreation(
       const def = species()?.defaultChoices?.[slot.key] ?? slot.options[0]?.id;
       if (def && !slot.options.some((o) => o.id === choices[slot.key])) choices[slot.key] = def;
     }
+    const hint = coatForFace(portrait);
+    if (hint && species()?.choices?.some((c) => c.key === FUR_KEY)) choices[FUR_KEY] = hint;
   }
 
   /** Default abilities for the class, subclass and style: the standard array and 16/16 in the main ability and Constitution. */
@@ -553,6 +557,9 @@ export function buildCreation(
       b.append(portraitEl(id, 56));
       b.addEventListener('click', () => {
         portrait = id;
+        // A painted face of the fur folk suggests its coat as the default swatch (still changeable below).
+        const hint = coatForFace(id);
+        if (hint) choices[FUR_KEY] = hint;
         refresh();
       });
       row.append(b);
@@ -565,8 +572,26 @@ export function buildCreation(
   function speciesChoicePanel(slot: ChoiceSlot): HTMLElement {
     const panel = h('section', 'tf-panel');
     panel.append(h('h3', 'tf-panel-title', slot.name));
-    const row = h('div', 'tf-skills');
+    const row = h('div', slot.key === FUR_KEY ? 'tf-swatches' : 'tf-skills');
+    const kind = furKindOf(speciesId);
     for (const o of slot.options) {
+      if (slot.key === FUR_KEY && kind) {
+        const coat = coatFor(kind, o.id);
+        const b = h('button', `tf-swatch${choices[slot.key] === o.id ? ' is-selected' : ''}`);
+        b.type = 'button';
+        b.dataset['key'] = `species-choice-${slot.key}-${o.id}`;
+        b.title = o.name;
+        b.setAttribute('aria-label', o.name);
+        b.setAttribute('aria-pressed', String(choices[slot.key] === o.id));
+        const hex = (n: number): string => `#${n.toString(16).padStart(6, '0')}`;
+        b.style.background = coat.mark2 ? `linear-gradient(135deg, ${hex(coat.base)} 40%, ${hex(coat.mark ?? coat.base)} 40% 70%, ${hex(coat.mark2)} 70%)` : coat.mark && coat.pattern !== 'plain' ? `linear-gradient(135deg, ${hex(coat.base)} 55%, ${hex(coat.mark)} 55%)` : hex(coat.base);
+        b.addEventListener('click', () => {
+          choices[slot.key] = o.id;
+          refresh();
+        });
+        row.append(b);
+        continue;
+      }
       row.append(chipToggle(`species-choice-${slot.key}-${o.id}`, o.name, choices[slot.key] === o.id ? 'on' : 'off', () => {
         choices[slot.key] = o.id;
         refresh();
@@ -1053,7 +1078,7 @@ export function buildCreation(
   let lookKey = '';
   function updateLook(): void {
     const sp = speciesId || options.species[0]?.id || '';
-    const key = `${sp}|${classId}|${choices[KIT_KEY] ?? ''}`;
+    const key = `${sp}|${classId}|${choices[KIT_KEY] ?? ''}|${choices[FUR_KEY] ?? ''}|${choices['hoplingSize'] ?? ''}|${portrait}`;
     if (lookFailed || key === lookKey || !sp || !classId || !root.isConnected || getComputedStyle(lookCanvas).display === 'none') return;
     lookKey = key;
     void (async () => {
@@ -1067,14 +1092,14 @@ export function buildCreation(
           };
           lookPreviewVisual = kitVisual;
         }
-        if (lookPreviewVisual) await lookView.show([lookPreviewVisual(sp, classId, choices[KIT_KEY] ?? '')]);
+        if (lookPreviewVisual) await lookView.show([lookPreviewVisual(sp, classId, choices[KIT_KEY] ?? '', choices, portrait)]);
       } catch (err) {
         console.warn('Hero preview unavailable', err);
         lookFailed = true;
       }
     })();
   }
-  let lookPreviewVisual: ((s: string, c: string, p: string) => VisualSpec) | null = null;
+  let lookPreviewVisual: ((s: string, c: string, p: string, ch?: Record<string, string>, face?: string) => VisualSpec) | null = null;
   // Free the GL context when the screen leaves the document.
   const lookWatch = new MutationObserver(() => {
     if (root.isConnected) return;

@@ -21,8 +21,10 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_CLASS=paladin|ranger|wizard_knight measures another class with the same harness (its kit a).
   const fitClass = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_CLASS'];
   const fitKit = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_KIT'];
+  // FIT_SPECIES=hopling|whiskerfolk|... measures another species with the same harness (default human).
+  const fitSpecies = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SPECIES'] ?? 'human';
   let pc = createCharacter(
-    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a') : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a') : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a') : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), 'human', ownStyle(fitKit ?? kit)),
+    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));

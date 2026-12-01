@@ -43,6 +43,7 @@ import {
   type RollMode,
 } from './conditions';
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
+import { SPRING_AWAY_CELLS } from './species';
 import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
@@ -2388,7 +2389,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     log(kind === 'fall' ? `${tgt.name} plunges into the chasm!` : `${tgt.name} is thrown into the lava!`);
     const def = MONSTERS.find((m) => m.id === tgt.defId);
     const minion = tgt.faction === 'enemy' && (def?.role === 'minion' || tgt.level < depth / 4);
-    const amount = TERRAIN_TUNING.minionsDieInFall && minion ? tgt.hp + tgt.tempHp + 999 : rollDice(rng, `${fallDice(depth, kind === 'fall' ? 'fall' : 'lava')}d6`).total;
+    let amount = TERRAIN_TUNING.minionsDieInFall && minion ? tgt.hp + tgt.tempHp + 999 : rollDice(rng, `${fallDice(depth, kind === 'fall' ? 'fall' : 'lava')}d6`).total;
+    // Whiskerfolk Soft Landing: half damage from a fall (lava is not a fall).
+    if (kind === 'fall' && hasFlag(tgt, 'softLanding')) {
+      amount = Math.floor(amount / 2);
+      feature(tgt, 'softLanding', 'Soft Landing', {});
+    }
     dealDamage(tgt, amount, kind === 'fall' ? 'bludgeoning' : 'fire', source?.id, false);
     if (!isAlive(tgt)) return;
     if (TERRAIN_TUNING.fallsTakeTurn) {
@@ -2414,6 +2420,45 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit({ type: 'conditionAdded', creatureId: tgt.id, condition: 'prone' });
     tgt.pos = { x: out.x, y: out.y };
     emit({ type: 'move', creatureId: tgt.id, path: [{ x: out.x, y: out.y }] });
+  }
+
+  /**
+   * Hopling Spring Away (reaction, automatic): hit by a melee attack and left below half its hit points, once per short rest,
+   * the hopling hops up to 10 ft (2 cells) away from the attacker without provoking.
+   */
+  function springAway(tgt: Creature, att: Creature): void {
+    const pool = tgt.resources['springAway'];
+    if (!pool || pool.current <= 0 || !isAlive(tgt) || tgt.downed || isIncapacitated(tgt) || noReaction(tgt) || tgt.hp * 2 >= tgt.maxHp || speedOf(tgt) <= 0) return;
+    if (hasCondition(tgt, 'grappled') || hasCondition(tgt, 'restrained')) return;
+    const free = (p: GridPos): boolean =>
+      nav.inBounds(p) && nav.isWalkable(p) && nav.hazardAt(p) === 'none' && occupiedBy(p, tgt.id) === undefined && liveTrapAt(options.traps, p) === undefined && !(hz && hz.fragileAt(p) !== null);
+    let best: { path: GridPos[]; d: number } | undefined;
+    for (let dx = -2; dx <= 2; dx++) {
+      for (let dy = -2; dy <= 2; dy++) {
+        const dest = { x: tgt.pos.x + dx, y: tgt.pos.y + dy };
+        const d = chebyshev(dest, att.pos);
+        if (d <= chebyshev(tgt.pos, att.pos) || !free(dest)) continue;
+        let path: GridPos[] | undefined;
+        if (chebyshev(dest, tgt.pos) === 1) path = Number.isFinite(nav.stepCost(tgt.pos, dest)) ? [dest] : undefined;
+        else {
+          for (let mx = -1; mx <= 1 && !path; mx++) {
+            for (let my = -1; my <= 1 && !path; my++) {
+              const mid = { x: tgt.pos.x + mx, y: tgt.pos.y + my };
+              if ((mx === 0 && my === 0) || chebyshev(mid, dest) !== 1 || !free(mid)) continue;
+              if (Number.isFinite(nav.stepCost(tgt.pos, mid)) && Number.isFinite(nav.stepCost(mid, dest)) && stepFor(tgt, tgt.pos, mid) + stepFor(tgt, mid, dest) <= SPRING_AWAY_CELLS) path = [mid, dest];
+            }
+          }
+        }
+        if (path && (!best || d > best.d || (d === best.d && path.length < best.path.length))) best = { path, d };
+      }
+    }
+    if (!best) return;
+    pool.current -= 1;
+    reactionUsed.add(tgt.id);
+    tgt.pos = { x: best.path[best.path.length - 1]!.x, y: best.path[best.path.length - 1]!.y };
+    emit({ type: 'move', creatureId: tgt.id, path: best.path.map((p) => ({ x: p.x, y: p.y })) });
+    feature(tgt, 'springAway', 'Spring Away', { targetId: att.id });
+    log(`${tgt.name} springs away from ${att.name}.`);
   }
 
   /** Push a Large-or-smaller target up to 10 ft straight away (Push mastery, Thunderwave). */
@@ -3079,6 +3124,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (!rollSave(tgt, 'con', dc, 'prone')) addCondition(tgt, { condition: 'prone' }, att);
       }
       if (isAlive(tgt) && mfx.includes('mastery:push')) pushTarget(att, tgt);
+      if (dealt > 0 && isAlive(tgt) && a.targeting.kind === 'creature' && a.targeting.melee) springAway(tgt, att);
       if (isAlive(tgt) && hasFlag(att, 'bulwark') && meleeWeapon && !reaction && att.id === turn.creatureId && bulwarkUsed.get(att.id) !== turnKey()) bulwarkShove(att, tgt);
       // Weapon Mastery: Slow (and Ray of Frost) reduce the target's speed by 10 ft until the start of the attacker's next turn.
       if (dealt > 0 && isAlive(tgt) && (mfx.includes('mastery:slow') || fx.includes('rayOfFrostSlow'))) {
@@ -3900,6 +3946,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     // Narrow flight (a timed effect): a step over a chasm or lava costs one cell; the move may not end there (see validateMove).
     if (!Number.isFinite(sc) && hasFlag(c, 'hover') && chebyshev(from, to) === 1 && nav.inBounds(to) && (isDeadly(nav.hazardAt(to)) || (isDeadly(nav.hazardAt(from)) && nav.isWalkable(to)))) return 1;
+    // Hopling Light Feet: difficult terrain from rubble and undergrowth costs nothing extra (shallow water still does).
+    if (sc === 2 && hasFlag(c, 'lightFeet') && nav.hazardAt(to) !== 'water') return 1;
     return sc === 2 && (hasFlag(c, 'flying') || hasFlag(c, 'hover')) ? 1 : sc;
   }
 
@@ -4141,6 +4189,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('heavyFollow')) heavyBonus.delete(c.id);
     if (fx.includes('offhand')) offhandDone.add(c.id);
     if (fx.includes('dash')) turn.movementLeft += speedOf(c);
+    // Whiskerfolk Pounce: extra cells of movement this turn.
+    const pounce = fxVal(a, 'pounce');
+    if (pounce !== undefined) {
+      turn.movementLeft += parseInt(pounce, 10);
+      feature(c, 'pounce', 'Pounce', {});
+      log(`${c.name} pounces!`);
+    }
     // Orc Adrenaline Rush: the Dash also grants temporary hit points (they do not stack with existing ones).
     const adrenaline = fxVal(a, 'adrenaline');
     if (adrenaline !== undefined) {

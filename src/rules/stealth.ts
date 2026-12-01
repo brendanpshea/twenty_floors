@@ -9,6 +9,7 @@ import { getItem } from './items';
 import { skillProficiency } from './expertise';
 import { creatureTactic } from './tactics';
 import { abilityMod } from './util';
+import { LONG_EARS_BONUS, speciesHasFlag, speciesSkills } from './species';
 
 /**
  * Stealth and surprise (SRD 5.2.1, "Surprise" and the Stealth skill), rolled once when an encounter starts.
@@ -40,6 +41,8 @@ export interface StealthHero {
   passivePerception: number;
   /** HOUSE RULE (Stalker): bosses are not always alert to this hero (the `ambushBosses` class feature). */
   stalksBosses?: boolean;
+  /** Hopling Hard to Surprise: an ambush never leaves the hero Surprised. */
+  unsurprisable?: boolean;
 }
 
 /** One monster's side of the contest. */
@@ -75,7 +78,7 @@ export const NO_STEALTH: StealthResult = { surprised: [], heroUnseen: false, bos
 
 /** The skills the hero is trained in: the class picks plus the background's. */
 export function heroSkills(pc: PlayerCharacter): Set<Skill> {
-  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? [])]);
+  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? []), ...speciesSkills(pc.build.speciesId)]);
 }
 
 /** The hero's Stealth bonus, armor penalty and passive Perception (expertise doubles the proficiency, see expertise.ts). */
@@ -87,14 +90,20 @@ export function heroStealthProfile(pc: PlayerCharacter, name: string = pc.build.
     name,
     stealthBonus: abilityMod(ab.dex) + skillProficiency(pc, 'stealth'),
     stealthMode: armor?.stealthDisadvantage ? 'disadvantage' : 'normal',
-    passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc),
+    passivePerception: 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc) + longEars(pc),
     ...(stalks(pc) ? { stalksBosses: true } : {}),
+    ...(speciesHasFlag(pc.build.speciesId, 'hardToSurprise') ? { unsurprisable: true } : {}),
   };
 }
 
 /** Sharp Eyes (feat): +5 to passive Perception and passive Investigation. */
 function sharpEyes(pc: PlayerCharacter): number {
   return hasFeat(pc.build, 'sharp_eyes') ? 5 : 0;
+}
+
+/** Hopling Long Ears: +5 to passive Perception (not Investigation). */
+function longEars(pc: PlayerCharacter): number {
+  return speciesHasFlag(pc.build.speciesId, 'longEars') ? LONG_EARS_BONUS : 0;
 }
 
 /** Whether the hero's class feature lets it surprise bosses (HOUSE RULE, Stalker). */
@@ -109,7 +118,7 @@ export function stalks(pc: PlayerCharacter): boolean {
  */
 export function heroTrapSense(pc: PlayerCharacter): { passive: number; skill: 'Perception' | 'Investigation' } {
   const ab = effectiveAbilities(pc);
-  const perception = 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc);
+  const perception = 10 + abilityMod(ab.wis) + skillProficiency(pc, 'perception') + sharpEyes(pc) + longEars(pc);
   const investigation = 10 + abilityMod(ab.int) + skillProficiency(pc, 'investigation') + sharpEyes(pc);
   return investigation > perception ? { passive: investigation, skill: 'Investigation' } : { passive: perception, skill: 'Perception' };
 }
@@ -175,7 +184,8 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
     const success = best.roll >= hero.passivePerception;
     out.ambush = { id: best.f.id, name: best.f.name, roll: best.roll, success };
     if (success) {
-      out.surprised.push(hero.id, ...party);
+      if (!hero.unsurprisable) out.surprised.push(hero.id);
+      out.surprised.push(...party);
       // They were watching: whatever the hero's roll, the hero is not unseen.
       if (out.heroUnseen) {
         out.heroUnseen = false;

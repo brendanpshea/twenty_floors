@@ -26,6 +26,10 @@ export interface QuickOptions {
   background?: string;
   /** The first-level spell a Magic Initiate background picks. */
   spell?: string;
+  /** A species id (default: the first), its fur coat and the painted face (hero_<species>_<n>). */
+  species?: string;
+  fur?: string;
+  face?: string;
   name?: string;
 }
 
@@ -48,7 +52,7 @@ export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterB
   const options = getCreationOptions();
   const cls = options.classes.find((c) => loose(c.id) === loose(opts.cls ?? 'fighter')) ?? options.classes.find((c) => c.id === 'fighter') ?? options.classes[0];
   const bg = options.backgrounds.find((b) => loose(b.id) === loose(opts.background ?? '')) ?? options.backgrounds[0];
-  const species = options.species[0];
+  const species = options.species.find((x) => x.id === opts.species) ?? options.species[0];
   if (!cls || !bg || !species) throw new Error('No creation options available');
   const def = getClass(cls.id);
   if (!def) throw new Error(`Unknown class: ${cls.id}`);
@@ -70,6 +74,8 @@ export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterB
     if (wanted && slot.options.some((o) => o.id === wanted)) featChoices[slot.key] = wanted;
   }
   const build = buildFromPreset(preset, bg.id, { name: opts.name ?? name, speciesId: species.id, classId: cls.id, featChoices, ...(subclass ? { subclass } : {}) });
+  if (opts.fur && species.choices?.some((c) => c.key === 'fur' && c.options.some((o) => o.id === opts.fur))) build.choices['fur'] = opts.fur;
+  if (opts.face) build.portrait = opts.face;
   const errors = validateBuild(build);
   if (errors.length > 0) throw new Error(`quickBuild is invalid: ${errors.join(' ')}`);
   return build;

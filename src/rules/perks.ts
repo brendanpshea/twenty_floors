@@ -1,5 +1,6 @@
 import type { AbilityScores, Creature, PlayerCharacter, Skill } from '../core/types';
 import { getBackground } from './backgrounds';
+import { speciesSkills } from './species';
 import { abilityMod, proficiencyForLevel } from './util';
 import { skillProficiency } from './expertise';
 
@@ -23,7 +24,7 @@ export const HAGGLE_SKILLS: readonly Skill[] = ['persuasion', 'deception', 'inti
 
 /** The hero's trained skills: class picks plus the background's. */
 export function trainedSkills(pc: PlayerCharacter): Set<Skill> {
-  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? [])]);
+  return new Set<Skill>([...pc.build.skills, ...(getBackground(pc.build.backgroundId)?.skills ?? []), ...speciesSkills(pc.build.speciesId)]);
 }
 
 /** Lock bonuses from the Intelligence modifier. */

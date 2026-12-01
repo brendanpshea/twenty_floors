@@ -17,6 +17,8 @@ const TINTS: Record<string, [string, string]> = {
   orc: ['#4a6a34', '#1a2412'],
   dragonborn: ['#8a3a2e', '#2a1412'],
   tiefling: ['#7a3a74', '#241228'],
+  hopling: ['#8a6a4a', '#2a2018'],
+  whiskerfolk: ['#b8742a', '#2a1a10'],
   sphinx: ['#a07a30', '#2a2010'],
   pseudodragon: ['#3a8a7a', '#122624'],
   blink_dog: ['#4a6aa0', '#141c2c'],
@@ -54,7 +56,9 @@ export function heroFaces(speciesId: string): string[] {
 
 /** The species' sample portrait ("elf"), or the human one for a species with no painting. */
 export function speciesSample(speciesId: string): string {
-  return (SPECIES_IDS as readonly string[]).includes(speciesId) && hasPortrait(speciesId) ? speciesId : 'human';
+  if ((SPECIES_IDS as readonly string[]).includes(speciesId) && hasPortrait(speciesId)) return speciesId;
+  // Species painted only as faces (Hoplings, Whiskerfolk) show their first face.
+  return heroFaces(speciesId)[0] ?? 'human';
 }
 
 /** The portrait a hero uses: the face chosen at creation, else (older saves, damaged data) the species sample. */

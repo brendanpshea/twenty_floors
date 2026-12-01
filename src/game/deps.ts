@@ -45,6 +45,10 @@ export interface GameOptions {
   /** Class and fighting style for a dev-start hero (?cls=paladin&style=dueling). */
   cls?: string;
   style?: string;
+  /** Species, fur coat and painted face of a dev-start hero (?species=hopling&fur=white&face=hero_hopling_4). */
+  species?: string;
+  fur?: string;
+  face?: string;
   /** Magic Initiate level-1 spell for a dev-start hero (?spell=). */
   spell?: string;
   /** Help level of a dev start (?help=guided|standard); autoplay always plays without hints. */
