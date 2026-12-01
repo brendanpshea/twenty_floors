@@ -30,7 +30,7 @@ import { RunClock } from './clock';
 import type { Board } from './boards';
 import { buildExplainerCard } from './explainer';
 import { buildTutorial } from './tutorial';
-import { hourglass, padlock, runeName } from './glyphs';
+import { hourglass, runeName } from './glyphs';
 import { chestEl, chestStateFor, chestTypeFor } from './chestArt';
 import { btn, fmtTime, h, reducedMotion } from './util';
 import { inputText } from '../../input/device';
@@ -533,8 +533,11 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const calm = reducedMotion();
     const fl = h('div', `tf-pz-flourish is-${outcome}${calm ? ' is-calm' : ''}`);
     fl.setAttribute('role', 'status');
-    const lock = padlock();
-    fl.appendChild(lock);
+    // The chest itself, big: open on a solve, pried open when forced or jammed.
+    const big = chestEl(chestTypeFor({ title: titleText, boss: opts.boss, vault: opts.vault }));
+    big.el.classList.add('tf-pz-chest--flourish');
+    big.show(outcome === 'solved' ? 'open' : 'forced', !calm);
+    fl.appendChild(big.el);
     const text =
       outcome === 'failed'
         ? 'The tumblers jam'
@@ -560,7 +563,6 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     head.inert = true;
     announce(`${text} ${sub}`);
     requestAnimationFrame(() => fl.classList.add('is-in'));
-    window.setTimeout(() => lock.classList.add('is-open'), calm ? 0 : 120);
     window.setTimeout(() => resolve(result), (calm ? 600 : 1100) + (opts.lingerMs ?? 0));
   }
 

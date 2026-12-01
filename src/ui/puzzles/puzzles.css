@@ -1943,3 +1943,6 @@
 .tf-pz-prize--flourish .tf-pz-prize-cap {
   font-size: 15px;
 }
+
+/* the big chest on the solve / fail flourish */
+.tf-pz-chest--flourish { width: 128px !important; height: 128px !important; margin: 0 auto 4px; }
