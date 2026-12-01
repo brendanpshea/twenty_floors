@@ -42,6 +42,7 @@ import { buildProps } from './props';
 import { loadPropModels, onPropModelsReady, packsFor, packsReady } from './propModels';
 import type { PropField } from './props';
 import { lookFor } from './themeLooks';
+import { LIQUID_PARAMS, Ripples } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP } from './util';
 
@@ -104,6 +105,7 @@ class RendererImpl implements RendererWithDebug {
   private plan: FloorPlan | null = null;
   private look: ThemeLook | null = null;
   private lavaSurfaceY: number | null = null;
+  private ripples: Ripples | null = null;
   private readonly effects: Effects;
   private revealedMask: Uint8Array | null = null;
   private animSpeed: AnimationSpeed = 'normal';
@@ -162,6 +164,7 @@ class RendererImpl implements RendererWithDebug {
       shadowsOn: () => this.lighting.shadowsEnabled,
       theme: () => this.plan?.theme ?? 'crypt',
       lavaY: () => this.lavaSurfaceY,
+      onStep: (from, to) => this.onEntityStep(from, to),
     });
     this.rig = new CameraRig(canvas);
     this.picker = new Picker(this.rig.camera, canvas, this.entities, this.searchMarkers);
@@ -300,6 +303,8 @@ class RendererImpl implements RendererWithDebug {
    * a burst of embers. Resolves when it is gone. Call `riseEntity` (or setEntityState visible) to bring it back.
    */
   dropEntity(id: string, into: 'fall' | 'lava'): Promise<void> {
+    const at = this.entities.entities.get(id)?.cell;
+    if (at) this.splash(at);
     return this.entities.drop(id, into);
   }
 
@@ -341,8 +346,16 @@ class RendererImpl implements RendererWithDebug {
     const fow = new Fow(plan.width, plan.height);
     this.fow = fow;
     this.fowActive = false;
-    const floor = buildFloor(plan, look, fow, { rich: this.quality !== 'low' });
+    const floor = buildFloor(plan, look, fow, { rich: this.quality !== 'low', quality: this.quality });
     this.floor = floor;
+    if (floor.liquid && this.quality !== 'low') {
+      const rp = new Ripples(14, LIQUID_PARAMS[floor.liquid.kind].foam, floor.liquid.kind === 'sewage' || floor.liquid.kind === 'marsh' ? 0.4 : 0.6);
+      if (['warrens', 'depths', 'sewers', 'fungal', 'hold', 'ruin'].includes(look.id)) {
+        rp.setDrips(floor.liquid.cells, (cx, cy) => this.cellRevealed(cx, cy));
+      }
+      this.ripples = rp;
+      this.scene.add(rp.mesh);
+    }
     floor.decals?.setBlood(this.blood);
     this.scene.add(floor.group);
     this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
@@ -388,7 +401,30 @@ class RendererImpl implements RendererWithDebug {
     this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
   }
 
+  /** A creature stepped between cells: a ring where it enters or leaves a liquid cell. */
+  private onEntityStep(from: GridPos, to: GridPos): void {
+    if (this.quality !== 'low') this.splash(this.isLiquid(to) ? to : this.isLiquid(from) ? from : null);
+  }
+
+  private isLiquid(c: GridPos): boolean {
+    const f = this.floor?.liquid;
+    return !!f && c.x >= 0 && c.y >= 0 && !!this.plan && c.x < this.plan.width && c.y < this.plan.height && f.surfaceY[c.y * this.plan.width + c.x]! === f.surfaceY[c.y * this.plan.width + c.x]!;
+  }
+
+  /** Off-interface: a ring on the liquid in `cell` (a creature entering or leaving, something dropped in). No-op outside liquid cells. */
+  splash(cell: GridPos | null): void {
+    const f = this.floor?.liquid;
+    if (!cell || !f || !this.ripples || !this.plan || !this.isLiquid(cell) || !this.cellRevealed(cell.x, cell.y)) return;
+    const y = f.surfaceY[cell.y * this.plan.width + cell.x]! + 0.05;
+    this.ripples.spawn(cell.x * CELL + CELL / 2, y, cell.y * CELL + CELL / 2);
+  }
+
   private disposeFloor(): void {
+    if (this.ripples) {
+      this.scene.remove(this.ripples.mesh);
+      this.ripples.dispose();
+      this.ripples = null;
+    }
     if (this.props) {
       this.props.dispose();
       this.props = null;
@@ -731,6 +767,7 @@ class RendererImpl implements RendererWithDebug {
     this.entities.update(dt, this.time, this.rig.camera.quaternion);
     this.floats.update(dt * this.floatSpeed);
     this.effects.update(dt);
+    this.ripples?.update(dt, this.time);
     this.highlights.update(this.time);
     this.markers.update(this.time);
     this.trapMarkers.update(this.time);

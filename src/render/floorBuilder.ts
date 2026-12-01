@@ -13,13 +13,15 @@ import {
   PointsMaterial,
 } from 'three';
 import type { WebGLProgramParametersWithUniforms } from 'three';
-import type { FloorPlan } from '../core/types';
+import type { FloorPlan, QualityLevel } from '../core/types';
 import { CellKind } from '../core/types';
 import { Bake } from './bake';
 import { buildRugs, type RugMesh } from './rugs';
 import { buildHangings, type HangingMesh } from './hangings';
 import { buildDecals, type DecalMesh } from './decals';
 import type { Fow } from './fow';
+import { liquidKindOf, makeLavaMaterial, makeLiquidMaterial, shoreAt } from './liquid';
+import type { LiquidKind } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
 import type { MacroFeature, SlabLayout } from './floorWear';
@@ -49,6 +51,8 @@ export interface FloorBuild {
   hangings: HangingMesh | null;
   /** The floor's painted decals (static ones from the plan, fight ones added later): one mesh, one draw call (null when it has none). */
   decals: DecalMesh | null;
+  /** The floor's liquid: its kind and the Water cells with their surface heights (null when there is none or it is ice). */
+  liquid: { kind: LiquidKind; cells: number[]; surfaceY: Float32Array } | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
   wallBase: Float32Array;
   dispose(): void;
@@ -61,9 +65,11 @@ class Buf {
   cell: number[] = [];
   /** Wall base height for the occlusion shader, -999 for non-wall vertices. */
   wb: number[] = [];
+  /** Distance to shore (liquid only; -1 flags a vertex that is not liquid surface, such as a lily pad). */
+  shore: number[] = [];
 }
 
-type V = Float32Array; // x, y, z, r, g, b
+type V = Float32Array; // x, y, z, r, g, b, shore
 type Pt3 = [number, number, number];
 type Band = [number, number, number, number];
 
@@ -107,39 +113,16 @@ const BANDS_CLIFF: Band[] = [
 ];
 const BANDS_RISER: Band[] = [[0, 1, 0.95, 0.7]];
 
-const LAVA_FRAG_HEAD = `#include <common>
-uniform float uTime;
-uniform vec3 uLavaHot;
-uniform vec3 uLavaCrust;
-varying vec2 vLavaP;
-float lvH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float lvN(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(lvH(i), lvH(i + vec2(1.0, 0.0)), f.x), mix(lvH(i + vec2(0.0, 1.0)), lvH(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-float lvF(vec2 p) { return lvN(p) * 0.55 + lvN(p * 2.1 + 5.3) * 0.3 + lvN(p * 4.3 + 11.7) * 0.15; }`;
-const LAVA_FRAG_BODY = `{
-  vec2 q = vLavaP * 0.5 + vec2(uTime * 0.05, uTime * 0.018);
-  vec2 w = vec2(lvF(q + uTime * 0.03), lvF(q.yx + 7.7 - uTime * 0.025));
-  float n = lvF(q * 1.3 + w * 1.6);
-  float crust = smoothstep(0.47, 0.58, n);
-  float edge = smoothstep(0.0, 0.08, abs(n - 0.5));
-  float pulse = 0.9 + 0.1 * sin(uTime * 0.9 + vLavaP.x * 0.6 + vLavaP.y * 0.8);
-  vec3 hot = mix(uLavaHot, vec3(1.0, 0.62, 0.16), smoothstep(0.2, 0.0, n));
-  vec3 lv = hot * (0.72 * pulse);
-  lv += vec3(0.5, 0.25, 0.04) * (1.0 - edge) * (1.0 - crust);
-  lv = mix(lv, uLavaCrust, crust * (0.7 + 0.3 * edge));
-  diffuseColor.rgb *= lv;
-}`;
-
 export interface FloorBuildOptions {
   /** Room-scale extras that cost triangles (macro features, slab layouts). Off on 'low' quality. Default true. */
   rich?: boolean;
+  /** Liquid shading tier. Default: 'medium' when rich, else 'low'. */
+  quality?: QualityLevel;
 }
 
 export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: FloorBuildOptions = {}): FloorBuild {
   const rich = opts.rich !== false;
+  const liquidTier: QualityLevel = opts.quality ?? (rich ? 'medium' : 'low');
   const W = plan.width;
   const H = plan.height;
   const { kinds, elevation } = plan;
@@ -246,10 +229,10 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   }
 
   // ---- emit helpers ------------------------------------------------------
-  const va: V = new Float32Array(6);
-  const vb: V = new Float32Array(6);
-  const vc: V = new Float32Array(6);
-  const vd: V = new Float32Array(6);
+  const va: V = new Float32Array(7);
+  const vb: V = new Float32Array(7);
+  const vc: V = new Float32Array(7);
+  const vd: V = new Float32Array(7);
 
   /** While set, floor vertices are multiplied by the wear tint at their position (smooth across tile boundaries). */
   let tintFn: ((x: number, z: number, o: Float32Array) => void) | null = null;
@@ -301,6 +284,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
       buf.col.push(v[3]!, v[4]!, v[5]!);
       buf.cell.push(cell);
       buf.wb.push(curBase);
+      buf.shore.push(v[6]!);
     }
   };
   const quad = (buf: Buf, a: V, b: V, c: V, d: V, cell: number, hx: number, hy: number, hz: number): void => {
@@ -614,6 +598,9 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     return b;
   };
   const waterBuf = new Buf();
+  const liquidKind = liquidKindOf(look);
+  const liquidCells: number[] = [];
+  const liquidY = new Float32Array(W * H).fill(NaN);
   const glowBuf = new Buf();
   const lavaBuf = new Buf();
   let minElev = 0;
@@ -1278,6 +1265,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
             else if (n > 0.66) c = scale3(c, 1.08);
             const qx = x0 + sx * 0.5;
             const qz = z0 + sy * 0.5;
+            va[6] = vb[6] = vc[6] = vd[6] = 0;
             setV(va, qx, wy, qz, c, 1);
             setV(vb, qx + 0.5, wy, qz, c, 1);
             setV(vc, qx + 0.5, wy, qz + 0.5, c, 1);
@@ -1287,16 +1275,42 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
         }
       } else if (k === CellKind.Water) {
         const wy = elevAt(cx, cy) - 0.2;
-        const a2 = scale3(waterC, 0.9 + 0.2 * hash2(cx, cy, 6));
+        const a2 = [0.92 + 0.16 * hash2(cx, cy, 6), 0.92 + 0.16 * hash2(cx, cy, 6), 0.92 + 0.16 * hash2(cx, cy, 6)];
+        liquidCells.push(cx, cy, x0 + CELL / 2, z0 + CELL / 2, wy);
+        liquidY[idx] = wy;
+        const corners: [V, number, number][] = [[va, 0, 0], [vb, 1, 0], [vc, 1, 1], [vd, 0, 1]];
         for (let sy = 0; sy < 2; sy++) {
           for (let sx = 0; sx < 2; sx++) {
-            const qx = x0 + sx;
-            const qz = z0 + sy;
-            setV(va, qx, wy, qz, a2, 1);
-            setV(vb, qx + 1, wy, qz, a2, 1);
-            setV(vc, qx + 1, wy, qz + 1, a2, 1);
-            setV(vd, qx, wy, qz + 1, a2, 1);
+            for (const [v, ox, oz] of corners) {
+              const qx = x0 + sx + ox;
+              const qz = z0 + sy + oz;
+              setV(v, qx, wy, qz, a2, 1);
+              v[6] = shoreAt(kinds, W, H, qx, qz);
+            }
             quad(waterBuf, va, vb, vc, vd, idx, 0, 1, 0);
+          }
+        }
+        if (liquidKind === 'marsh') {
+          // A few lily pads: small flat discs a hair above the surface (shore -1 = drawn as plain vertex colour).
+          const pads = hash2(cx, cy, 91) < 0.7 ? 1 + Math.floor(hash2(cx, cy, 92) * 3) : 0;
+          for (let pi = 0; pi < pads; pi++) {
+            const px = x0 + 0.35 + hash2(cx, cy, 93 + pi) * (CELL - 0.7);
+            const pz = z0 + 0.35 + hash2(cx, cy, 97 + pi) * (CELL - 0.7);
+            if (shoreAt(kinds, W, H, px, pz) < 0.35) continue;
+            const r = 0.2 + hash2(cx, cy, 101 + pi) * 0.14;
+            const a0 = hash2(cx, cy, 105 + pi) * 6.28;
+            const green = scale3([0.12, 0.34, 0.07], 0.85 + 0.3 * hash2(cx, cy, 109 + pi));
+            const SEG = 7;
+            for (let sgi = 0; sgi < SEG; sgi++) {
+              if (sgi === 0 && hash2(cx, cy, 113 + pi) < 0.6) continue; // the notch
+              const t0 = a0 + (sgi / SEG) * 6.2832;
+              const t1 = a0 + ((sgi + 1) / SEG) * 6.2832;
+              setV(va, px, wy + 0.03, pz, green, 1.05);
+              setV(vb, px + Math.cos(t0) * r, wy + 0.03, pz + Math.sin(t0) * r, green, 0.9);
+              setV(vc, px + Math.cos(t1) * r, wy + 0.03, pz + Math.sin(t1) * r, green, 0.9);
+              va[6] = vb[6] = vc[6] = -1;
+              tri(waterBuf, va, vb, vc, idx, 0, 1, 0);
+            }
           }
         }
       }
@@ -1453,6 +1467,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     g.setAttribute('color', new BufferAttribute(new Float32Array(b.col), 3));
     g.setAttribute('cellIdx', new BufferAttribute(new Float32Array(b.cell), 1));
     g.setAttribute('wbase', new BufferAttribute(new Float32Array(b.wb), 1));
+    g.setAttribute('aShore', new BufferAttribute(new Float32Array(b.shore), 1));
     g.computeBoundingSphere();
     g.computeBoundingBox();
     disposables.push(g);
@@ -1512,17 +1527,11 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   }
 
   if (waterBuf.pos.length) {
-    // Ice themes: an opaque, unanimated sheet with a faint sheen. Everything else: the translucent, rippling water.
-    const wm = look.ice
+    // Ice themes: an opaque, unanimated sheet with a faint sheen. Everything else: the shared liquid material (one draw call).
+    const wm = look.ice || !liquidKind || liquidKind === 'lava'
       ? new MeshLambertMaterial({ vertexColors: true, emissive: 0x1c2c40 })
-      : new MeshLambertMaterial({
-          vertexColors: true,
-          transparent: true,
-          opacity: look.waterOpacity,
-          depthWrite: false,
-          side: DoubleSide,
-        });
-    fow.patch(wm, look.ice ? {} : { water: true });
+      : makeLiquidMaterial(liquidKind, liquidTier, fow, look.waterOpacity / 0.7);
+    if (look.ice || !liquidKind || liquidKind === 'lava') fow.patch(wm, {});
     disposables.push(wm);
     const mesh = new Mesh(toGeo(waterBuf), wm);
     mesh.renderOrder = look.ice ? 0 : 1;
@@ -1533,22 +1542,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   if (glowBuf.pos.length || lavaBuf.pos.length) {
     if (lava && lavaBuf.pos.length) {
       // One extra draw call: a flat animated slag surface over every chasm cell.
-      const lm = new MeshBasicMaterial({ vertexColors: true, fog: false });
-      fow.patch(lm);
-      const fowCompile = lm.onBeforeCompile;
-      const fowKey = lm.customProgramCacheKey();
-      lm.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms, r) => {
-        fowCompile(shader, r);
-        shader.uniforms.uLavaHot = { value: new Color(lava.color) };
-        shader.uniforms.uLavaCrust = { value: new Color(lava.crust) };
-        shader.vertexShader = shader.vertexShader
-          .replace('#include <common>', '#include <common>\nvarying vec2 vLavaP;')
-          .replace('#include <begin_vertex>', '#include <begin_vertex>\nvLavaP = position.xz;');
-        shader.fragmentShader = shader.fragmentShader
-          .replace('#include <common>', LAVA_FRAG_HEAD)
-          .replace('#include <color_fragment>', `#include <color_fragment>\n${LAVA_FRAG_BODY}`);
-      };
-      lm.customProgramCacheKey = () => `${fowKey}-lava`;
+      const lm = makeLavaMaterial(liquidTier, fow, lava.color, lava.crust);
       disposables.push(lm);
       const lmesh = new Mesh(toGeo(lavaBuf), lm);
       lmesh.frustumCulled = false;
@@ -1622,6 +1616,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     rugs,
     hangings,
     decals,
+    liquid: liquidKind && liquidCells.length ? { kind: liquidKind, cells: liquidCells, surfaceY: liquidY } : null,
     wallBase,
     dispose() {
       for (const d of disposables) d.dispose();
