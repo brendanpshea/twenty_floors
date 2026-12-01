@@ -5,12 +5,14 @@ import { getCreationOptions } from '../rules';
 import { casterHud, combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, rangerHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
 import { MusicController } from '../audio/music/controller';
+import { warmPortraits } from './portraits';
 import { OffscreenMarks } from './offscreenMarks';
 import { memoryStore } from '../audio/music/settings';
 
 const rootEl = document.getElementById('ui-root');
 if (!rootEl) throw new Error('#ui-root missing');
 const ui = createUi(rootEl);
+warmPortraits();
 const params = new URLSearchParams(location.search);
 // The creation screen shows the real rules data. ?fake=1 adds a second Fighter subclass, a Paladin and a Ranger (cloned from the Fighter) to check the layout.
 const creationOptions = structuredClone(getCreationOptions());
@@ -254,7 +256,7 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
 type Runner = () => void;
 
 const filledSlots: SaveSlotView[] = [
-  { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, savedAt: '2026-11-27T19:42:00Z' },
+  { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, theme: 'The Stonebound Hold', themeId: 'hold', speciesId: 'dwarf', portrait: 'hero_dwarf_6', savedAt: '2026-11-27T19:42:00Z' },
   { slot: 2, state: 'empty' },
   { slot: 3, state: 'empty' },
 ];
@@ -268,12 +270,25 @@ const SCREENS: Record<string, Runner> = {
     ui.hideHud();
     void ui.showTitle({ slots: [1, 2, 3].map((slot) => ({ slot: slot as 1 | 2 | 3, state: 'empty' as const })) }).then((r) => say(`title -> ${JSON.stringify(r)}`));
   },
+  'title-three': () => {
+    ui.hideHud();
+    void ui
+      .showTitle({
+        slots: [
+          { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, theme: 'The Stonebound Hold', themeId: 'hold', speciesId: 'dwarf', portrait: 'hero_dwarf_6', companion: 'Pip', savedAt: '2026-11-27T19:42:00Z' },
+          { slot: 2, state: 'filled', hero: 'Whisk', className: 'Rogue', level: 3, depth: 3, theme: 'The Sundered Depths', themeId: 'depths', speciesId: 'whiskerfolk', portrait: 'hero_whiskerfolk_2', savedAt: '2026-11-20T10:05:00Z' },
+          { slot: 3, state: 'filled', hero: 'Thistle', className: 'Wizard', level: 12, depth: 13, theme: 'The Foundry', themeId: 'foundry', speciesId: 'hopling', portrait: 'hero_hopling_3', companion: 'Sphinx of Wonder', savedAt: '2026-11-25T08:30:00Z', victories: 1 },
+        ],
+        confirmAction: async () => true,
+      })
+      .then((r) => say(`title -> ${JSON.stringify(r)}`));
+  },
   'title-slots': () => {
     ui.hideHud();
     void ui
       .showTitle({
         slots: [
-          { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, theme: 'The Sunken Crypt', companion: 'Pip', savedAt: '2026-11-27T19:42:00Z' },
+          { slot: 1, state: 'filled', hero: 'Brenna', className: 'Fighter', level: 7, depth: 8, theme: 'The Sunken Crypt', themeId: 'crypt', speciesId: 'elf', portrait: 'hero_elf_3', companion: 'Pip', savedAt: '2026-11-27T19:42:00Z' },
           { slot: 2, state: 'empty' },
           { slot: 3, state: 'damaged' },
         ],

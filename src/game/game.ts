@@ -21,6 +21,7 @@ import { quickCharacter } from './quickBuild';
 import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
 import { ensureQuality } from './quality';
+import { startTitleBackdrop } from './titleBackdrop';
 import { addVictory, deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 import { deleteResume, loadResume } from './resume';
 import type { FloorSnapshot } from './resume';
@@ -203,10 +204,7 @@ export class Game {
         ? { action: 'new', slot: again }
         : auto
         ? { action: 'continue', slot: auto }
-        : await ui.showTitle({
-            slots: describeSlots(storage),
-            confirmAction: (c) => this.confirmSlotAction(c),
-          });
+        : await this.showTitle();
       auto = null;
       again = null;
       if (this.stopped) return;
@@ -257,6 +255,18 @@ export class Game {
       }
       const end = await this.playRun(run, resume);
       if (end === 'again') again = slot;
+    }
+  }
+
+  /** The title: a slow 3D drift behind it on the medium and high tiers (a painted still elsewhere), gone before anything loads. */
+  private async showTitle(): Promise<TitleChoice> {
+    const { renderer, ui, storage } = this.deps;
+    const quality = this.deps.quality?.level ?? 'medium';
+    const backdrop = startTitleBackdrop({ renderer, tier: quality, ...(ui.setTitleLive ? { setLive: (on: boolean) => ui.setTitleLive?.(on) } : {}) });
+    try {
+      return await ui.showTitle({ slots: describeSlots(storage), confirmAction: (c) => this.confirmSlotAction(c) });
+    } finally {
+      await backdrop.stop();
     }
   }
 

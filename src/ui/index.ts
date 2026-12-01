@@ -167,6 +167,10 @@ export function createUi(root: HTMLElement): GameUi {
   return {
     showTitle: (opts) => modal<TitleChoice>((done) => buildTitle(opts.slots, done, opts.confirmAction)),
 
+    setTitleLive: (on: boolean) => {
+      for (const el of screenLayer.querySelectorAll('.tf-screen--title')) el.classList.toggle('is-live', on);
+    },
+
     showCreation: (options: CreationOptions) =>
       modal<CharacterBuild | null>((done) => buildCreation(options, done, tooltip, () => done(null))),
 

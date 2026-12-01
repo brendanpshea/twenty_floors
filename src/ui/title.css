@@ -1,0 +1,603 @@
+/* The opening screen (src/ui/title.ts). Tokens come from .tf-ui in ui.css. */
+
+.tf-screen--title {
+  background: #07060b;
+  transition: background-color 1.4s ease, opacity 240ms ease;
+}
+.tf-screen--title.is-live {
+  background-color: transparent;
+}
+.tf-screen--title.is-howto {
+  background: radial-gradient(ellipse at 50% 0%, #241b2c 0%, #121019 55%, #08070b 100%);
+}
+
+/* ---------- Painted still (also the fallback on the low tier and with reduced motion) ---------- */
+
+.tf-tb {
+  background: none;
+}
+.tf-tb-still {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: linear-gradient(180deg, #07060b 0%, #110c17 46%, #1b1019 100%);
+  transition: opacity 1.4s ease;
+}
+.is-live .tf-tb-still {
+  opacity: 0;
+}
+/* Nine arches, near to far, each in the colour of a band of floors; they shrink and sink toward the glow. */
+.tf-tb-well {
+  position: absolute;
+  inset: 0;
+}
+.tf-tb-ring {
+  --s: calc(118vmin * (1 - var(--r) * 0.9));
+  position: absolute;
+  left: 50%;
+  top: calc(44% + var(--r) * 17%);
+  width: var(--s);
+  height: calc(var(--s) * 1.18);
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  border: 2px solid var(--c);
+  border-radius: 999px 999px 4px 4px;
+  opacity: calc(0.14 + var(--r) * 0.32);
+  box-shadow: inset 0 0 calc(24px + var(--r) * 20px) var(--c);
+}
+.tf-tb-glow {
+  position: absolute;
+  left: 50%;
+  top: 64%;
+  width: 64vmin;
+  height: 40vmin;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(ellipse at center, rgba(255, 176, 88, 0.5), rgba(200, 100, 44, 0.2) 40%, transparent 70%);
+  animation: tf-tb-flicker 5.5s ease-in-out infinite;
+}
+@keyframes tf-tb-flicker {
+  0%,
+  100% {
+    opacity: 0.85;
+  }
+  40% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.72;
+  }
+}
+.tf-tb-dragon {
+  position: absolute;
+  left: 50%;
+  bottom: -8vmin;
+  width: min(88vmin, 760px);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  opacity: 0.26;
+  filter: sepia(0.6) saturate(1.5) brightness(1.05);
+  -webkit-mask-image: radial-gradient(closest-side, #000 50%, transparent 100%);
+  mask-image: radial-gradient(closest-side, #000 50%, transparent 100%);
+  pointer-events: none;
+}
+.tf-tb-banner {
+  position: absolute;
+  top: 0;
+  width: clamp(46px, 7.5vmin, 88px);
+  height: clamp(150px, 36vmin, 330px);
+  background: linear-gradient(180deg, #7c212c, #3e1018 75%, #2c0b11);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 90%, 0 100%);
+  opacity: 0.9;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding-top: 28%;
+  color: var(--tf-gold);
+  box-sizing: border-box;
+}
+.tf-tb-banner::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 6px;
+  background: linear-gradient(90deg, #7d6535, #efd391, #7d6535);
+}
+.tf-tb-banner .tf-icon {
+  width: 46%;
+  height: auto;
+  aspect-ratio: 1;
+  opacity: 0.8;
+}
+.tf-tb-banner--left {
+  left: clamp(84px, 15vw, 240px);
+}
+.tf-tb-banner--right {
+  right: clamp(84px, 15vw, 240px);
+}
+.tf-tb-dim {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 46%, rgba(6, 5, 9, 0.18) 0%, rgba(5, 4, 8, 0.7) 100%);
+  transition: background 1.4s ease;
+}
+.is-live .tf-tb-dim {
+  background: radial-gradient(ellipse at 50% 46%, rgba(6, 5, 9, 0.5) 0%, rgba(5, 4, 8, 0.86) 100%);
+}
+@media (hover: hover) and (pointer: fine) {
+  .is-live .tf-tb-dim {
+    -webkit-backdrop-filter: blur(2px);
+    backdrop-filter: blur(2px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-tb-glow {
+    animation: none;
+  }
+  .tf-screen--title,
+  .tf-tb-still,
+  .tf-tb-dim {
+    transition: none;
+  }
+}
+
+/* ---------- Wordmark ---------- */
+
+.tf-screen--title .tf-title {
+  gap: clamp(8px, 1.8vmin, 18px);
+  z-index: 1;
+  /* Centred when it fits, scrollable from the top when it does not (auto margins, not justify-content). */
+  justify-content: flex-start;
+}
+.tf-screen--title .tf-title-name {
+  margin-top: auto;
+}
+.tf-screen--title .tf-foot {
+  margin-bottom: auto;
+}
+.tf-screen--title .tf-title-name {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(2px, 0.8vmin, 8px);
+  margin: 0;
+  font-family: var(--tf-serif);
+  font-weight: normal;
+  line-height: 1;
+}
+.tf-title-pre {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  font-size: clamp(0.95rem, 3.2vmin, 1.55rem);
+  letter-spacing: 0.9em;
+  text-indent: 0.9em;
+  text-transform: uppercase;
+  color: var(--tf-gold-hi);
+}
+.tf-title-pre::before,
+.tf-title-pre::after {
+  content: '';
+  width: clamp(24px, 9vmin, 96px);
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--tf-gold));
+}
+.tf-title-pre::after {
+  transform: scaleX(-1);
+}
+.tf-title-main {
+  position: relative;
+  font-size: clamp(3.1rem, 15.5vmin, 8.6rem);
+  font-weight: bold;
+  letter-spacing: 0.07em;
+  text-indent: 0.07em;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c9 0%, #f3d27e 26%, #c9a45c 50%, #86672c 70%, #e9c572 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1px rgba(58, 38, 10, 0.55);
+  filter: drop-shadow(0 2px 0 #2f200a) drop-shadow(0 7px 12px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 30px rgba(224, 170, 74, 0.28));
+}
+.tf-title-rule {
+  width: min(360px, 62vw);
+}
+.tf-screen--title .tf-title-pitch {
+  color: #c7bda3;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- Big button ---------- */
+
+.tf-screen--title .tf-title-menu {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: min(340px, 84vw);
+  margin-top: clamp(2px, 1vmin, 10px);
+}
+.tf-btn--cta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-height: 66px;
+  border-color: #f0d28a;
+  background: linear-gradient(180deg, #e7c26c 0%, #c19a45 55%, #9a7430 100%);
+  color: #1b1209;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 8px 28px rgba(224, 170, 74, 0.3),
+    inset 0 1px 0 rgba(255, 244, 205, 0.7);
+}
+.tf-btn--cta:hover:not(:disabled) {
+  background: linear-gradient(180deg, #f3d283 0%, #cfa650 55%, #a97f36 100%);
+  border-color: #fff1c4;
+}
+.tf-cta-label {
+  font-size: clamp(1.15rem, 3vmin, 1.5rem);
+  font-weight: bold;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.tf-cta-sub {
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  color: #3b2a10;
+}
+.tf-btn--quiet {
+  background: rgba(14, 12, 19, 0.6);
+  border-color: var(--tf-line-soft);
+  color: var(--tf-dim);
+  min-height: 44px;
+}
+.tf-btn--quiet:hover:not(:disabled) {
+  color: var(--tf-gold-hi);
+}
+.tf-slots-label {
+  margin: clamp(2px, 1vmin, 10px) 0 -4px;
+  font-size: 0.78rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--tf-dim);
+}
+
+/* ---------- Save slots ---------- */
+
+.tf-screen--title .tf-slots {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  width: min(900px, 94vw);
+  margin-top: 0;
+}
+.tf-screen--title .tf-slot {
+  --band: var(--tf-line);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--tf-line-soft);
+  border-top: 3px solid var(--band);
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(24, 19, 30, 0.88), rgba(10, 8, 14, 0.86));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  text-align: left;
+}
+.tf-screen--title .tf-slot--empty {
+  background: rgba(10, 8, 14, 0.62);
+  border-top-color: var(--tf-line-soft);
+  border-style: dashed;
+}
+.tf-screen--title .tf-slot--damaged {
+  border-color: rgba(226, 74, 80, 0.6);
+  border-top-color: var(--tf-blood-hi);
+}
+.tf-screen--title .tf-slot-num {
+  margin: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tf-dim);
+}
+.tf-slot-main {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  flex: 1;
+}
+.tf-screen--title .tf-slot-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  gap: 1px;
+}
+.tf-slot-face {
+  border-radius: 8px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 0 14px color-mix(in srgb, var(--band) 40%, transparent);
+}
+.tf-slot-face--empty {
+  display: block;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  box-sizing: border-box;
+  border: 1px dashed var(--tf-line-soft);
+  border-radius: 8px;
+  background: radial-gradient(circle at 50% 38%, rgba(255, 255, 255, 0.05), transparent 70%);
+}
+.tf-screen--title .tf-slot-hero {
+  font-size: 1.15rem;
+  line-height: 1.15;
+  color: var(--tf-gold-hi);
+}
+.tf-screen--title .tf-slot-hero--empty {
+  color: var(--tf-dim);
+}
+.tf-screen--title .tf-slot-line {
+  color: #c2b99f;
+  font-size: 0.88rem;
+}
+.tf-slot-floor {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.tf-slot-chip {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--band);
+  box-shadow: 0 0 6px var(--band);
+  transform: translateY(0.05em);
+}
+.tf-screen--title .tf-slot-when {
+  margin-top: 3px;
+  font-size: 0.75rem;
+  color: var(--tf-dim);
+}
+.tf-screen--title .tf-slot-actions {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 6px;
+}
+.tf-screen--title .tf-slot-actions .tf-btn {
+  min-height: 44px;
+  padding: 0.35em 0.4em;
+  font-size: 0.88rem;
+  white-space: nowrap;
+}
+.tf-screen--title .tf-slot--empty .tf-slot-actions,
+.tf-screen--title .tf-slot--damaged .tf-slot-actions {
+  grid-template-columns: 1fr;
+}
+
+/* ---------- Depth ruler: floor 1 to the dragon ---------- */
+
+.tf-ruler {
+  position: absolute;
+  left: clamp(16px, 4vw, 64px);
+  top: clamp(110px, 22vh, 260px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 1;
+}
+.tf-ruler-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 22px;
+  height: clamp(200px, 36vh, 380px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-ruler-notch {
+  position: relative;
+  flex: 1;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: 0.8;
+  transform-origin: left center;
+}
+.tf-ruler-notch.is-ahead {
+  opacity: 0.28;
+}
+.tf-ruler-notch.is-reached {
+  opacity: 1;
+}
+.tf-ruler-notch.is-here {
+  transform: scaleX(1.5);
+  box-shadow: 0 0 12px var(--c);
+}
+.tf-ruler-num {
+  position: absolute;
+  left: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.72rem;
+  line-height: 1;
+  color: #c2b99f;
+  white-space: nowrap;
+}
+.tf-ruler-cap {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--tf-gold);
+}
+
+/* ---------- Company: heroes left of the big button, companions right of it ---------- */
+
+.tf-screen--title .tf-title-menu {
+  position: relative;
+}
+.tf-company {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tf-company-side {
+  position: absolute;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  transform: translateY(-50%);
+}
+.tf-company-side--left {
+  right: calc(100% + 26px);
+  flex-direction: row-reverse;
+}
+.tf-company-side--right {
+  left: calc(100% + 26px);
+}
+.tf-company .tf-portrait {
+  width: 88px;
+  height: 88px;
+  margin-left: -18px;
+  border: 2px solid rgba(201, 164, 92, 0.6);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7);
+  filter: saturate(0.92) brightness(0.9);
+}
+.tf-company-side--left .tf-portrait {
+  margin-left: 0;
+  margin-right: -18px;
+}
+.tf-company-side .tf-portrait:first-child {
+  margin: 0;
+}
+.tf-company-side .tf-portrait:nth-child(2n) {
+  transform: translateY(18px);
+}
+@media (max-width: 1279px) {
+  .tf-company .tf-portrait {
+    transform-origin: center;
+    zoom: 0.8;
+  }
+  .tf-company-side .tf-portrait:nth-child(4) {
+    display: none;
+  }
+}
+
+/* ---------- Footer ---------- */
+
+.tf-screen--title .tf-foot {
+  position: static;
+  margin-top: clamp(4px, 1.5vmin, 14px);
+  padding: 0;
+  color: var(--tf-dim);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+/* ---------- Narrow (phone portrait) and short screens ---------- */
+
+@media (max-width: 899px), (max-height: 659px) {
+  /* The ruler lies down under the wordmark. */
+  .tf-ruler {
+    position: static;
+    transform: none;
+    flex-direction: row;
+    align-items: center;
+    width: min(360px, 100%);
+  }
+  .tf-ruler-list {
+    flex-direction: row;
+    flex: 1;
+    width: auto;
+    height: 14px;
+  }
+  .tf-ruler-notch.is-here {
+    transform: scaleY(1.9);
+    transform-origin: center;
+  }
+  .tf-ruler-num {
+    left: 50%;
+    top: 22px;
+    transform: translateX(-50%);
+  }
+  .tf-ruler {
+    padding-bottom: 14px;
+  }
+}
+@media (max-width: 899px) {
+  .tf-screen--title .tf-title {
+    padding: 24px 16px 56px;
+  }
+}
+@media (max-width: 719px) {
+  .tf-tb-banner {
+    display: none;
+  }
+  .tf-screen--title .tf-slots {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  /* The company in one row above the button. */
+  .tf-company {
+    position: static;
+    order: -1;
+    display: flex;
+    justify-content: center;
+    gap: 0;
+  }
+  .tf-company-side {
+    position: static;
+    transform: none;
+  }
+  .tf-company-side--left {
+    flex-direction: row;
+  }
+  .tf-company .tf-portrait {
+    zoom: 1;
+    transform: scale(0.5) !important;
+    margin: -22px -20px !important;
+  }
+  .tf-company-side .tf-portrait:nth-child(4) {
+    display: block;
+  }
+}
+@media (max-height: 520px) {
+  .tf-company,
+  .tf-tb-banner {
+    display: none;
+  }
+  .tf-slots-label {
+    display: none;
+  }
+  .tf-screen--title .tf-slot-face,
+  .tf-screen--title .tf-slot-face--empty {
+    display: none;
+  }
+}
+
+/* Empty and damaged slots are one line: no portrait box, the button beside the name. */
+.tf-screen--title .tf-slot--empty,
+.tf-screen--title .tf-slot--damaged {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 8px 12px;
+}
+.tf-screen--title .tf-slot--empty .tf-slot-face--empty,
+.tf-screen--title .tf-slot--damaged .tf-slot-face--empty {
+  display: none;
+}
+.tf-screen--title .tf-slot--empty .tf-slot-num,
+.tf-screen--title .tf-slot--damaged .tf-slot-num {
+  flex: 0 0 100%;
+}
+.tf-screen--title .tf-slot--empty .tf-slot-main,
+.tf-screen--title .tf-slot--damaged .tf-slot-main {
+  flex: 1 1 auto;
+  min-width: 4em;
+}
+.tf-screen--title .tf-slot--empty .tf-slot-actions,
+.tf-screen--title .tf-slot--damaged .tf-slot-actions {
+  flex: 0 0 auto;
+}

@@ -69,6 +69,8 @@ export interface RendererWithDebug extends Renderer3D {
   setOverview(on: boolean): void;
   readonly overview: boolean;
   readonly quality: QualityLevel;
+  /** Backdrop mode (the title's slow drift): about 0.7 of a pixel per CSS pixel and no shadows, whatever the tier. Off restores both. */
+  setLite(on: boolean): void;
   /** CSS pixel (client) coordinates of a cell or entity, or null if it is behind the camera. Not part of Renderer3D. */
   project(at: GridPos | string): { x: number; y: number } | null;
   /** Attach the off-screen enemy arrows layer (main.ts builds it in the UI root). Not part of Renderer3D. */
@@ -136,6 +138,8 @@ class RendererImpl implements RendererWithDebug {
   private fps = 0;
   private resizeObs: ResizeObserver;
   private disposed = false;
+  private lite = false;
+  private liteView: { yaw: number; pitch: number; dist: number } | null = null;
   private contextLost = false;
   private hoverPending = false;
   private hoverX = 0;
@@ -307,7 +311,7 @@ class RendererImpl implements RendererWithDebug {
     this.cssW = w;
     this.cssH = h;
     const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
-    this.gl.setPixelRatio(Math.min(dpr, PIXEL_RATIO[this.quality]));
+    this.gl.setPixelRatio(this.lite ? 0.7 : Math.min(dpr, PIXEL_RATIO[this.quality]));
     this.gl.setSize(w, h, false);
     this.rig.resize(w, h);
   }
@@ -318,7 +322,7 @@ class RendererImpl implements RendererWithDebug {
     this.effects.setQuality(this.quality);
     setChestDetail(this.quality !== 'low');
     this.searchMarkers.animated = this.quality !== 'low';
-    this.gl.shadowMap.enabled = high;
+    this.gl.shadowMap.enabled = high && !this.lite;
     if (this.floor) {
       for (const m of this.floor.solids) m.castShadow = false;
       this.floor.floorMaterial.needsUpdate = true;
@@ -824,6 +828,19 @@ class RendererImpl implements RendererWithDebug {
 
   get overview(): boolean {
     return this.rig.overview;
+  }
+
+  setLite(on: boolean): void {
+    if (on === this.lite) return;
+    this.lite = on;
+    // The backdrop turns the camera; the floors that follow get the view the player had.
+    if (on) this.liteView = { yaw: this.rig.yaw, pitch: this.rig.pitch, dist: this.rig.dist };
+    else if (this.liteView) {
+      this.rig.setView(this.liteView, true);
+      this.liteView = null;
+    }
+    this.gl.shadowMap.enabled = this.quality === 'high' && !on;
+    this.resize();
   }
 
   setOverview(on: boolean): void {

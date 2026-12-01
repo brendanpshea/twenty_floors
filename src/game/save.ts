@@ -189,10 +189,15 @@ export function describeSlots(storage: StorageLike): SaveSlotView[] {
       className: getClass(b.classId)?.name ?? b.classId,
       level: save.character.level,
       depth: save.depth,
+      speciesId: b.speciesId,
       ...won,
     };
+    if (typeof b.portrait === 'string') view.portrait = b.portrait;
     const theme = runThemes(save.runSeed)[save.depth - 1];
-    if (theme && THEMES[theme]) view.theme = THEMES[theme].name;
+    if (theme && THEMES[theme]) {
+      view.theme = THEMES[theme].name;
+      view.themeId = theme;
+    }
     if (save.companion) view.companion = save.companion.name ?? getCompanion(save.companion.id)?.name ?? '';
     if (!view.companion) delete view.companion;
     if (save.savedAt) view.savedAt = save.savedAt;

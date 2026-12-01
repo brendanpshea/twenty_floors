@@ -1327,6 +1327,11 @@ export interface SaveSlotView {
   level?: number;
   depth?: number;
   theme?: string;
+  /** The floor's theme id (picks the colour on the title card). */
+  themeId?: ThemeId;
+  /** The hero's species and chosen face (the title card's portrait). */
+  speciesId?: string;
+  portrait?: string;
   companion?: string;
   /** ISO time of the last save (older saves have none). */
   savedAt?: string;
@@ -2449,6 +2454,8 @@ export interface GameUi {
    * and only resolves when it says yes (otherwise the title stays up).
    */
   showTitle(opts: { slots: SaveSlotView[]; confirmAction?: (choice: TitleChoice) => Promise<boolean> }): Promise<TitleChoice>;
+  /** The title's live 3D backdrop is up (true: the painted still fades out) or gone. Optional: headless fakes have no screens. */
+  setTitleLive?(on: boolean): void;
   /** Resolves null when the player backs out to the title. */
   showCreation(options: CreationOptions): Promise<CharacterBuild | null>;
   /** Show the HUD (idempotent) and update it. */
