@@ -59,6 +59,15 @@ export class Prefs {
     this.write('blood', on ? '1' : '0');
   }
 
+  /** "Camera follows enemy turns": pan to an off-screen enemy while it acts (on by default). */
+  followEnemyTurns(): boolean {
+    return this.read('followEnemy') !== '0';
+  }
+
+  setFollowEnemyTurns(on: boolean): void {
+    this.write('followEnemy', on ? '1' : '0');
+  }
+
   private seen(): Set<string> {
     try {
       const raw = this.read('hints');

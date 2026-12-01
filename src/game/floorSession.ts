@@ -4,7 +4,7 @@ import type { KeyAction, KeyLike } from '../input/keymap';
 import { Stepper } from '../input/stepper';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
-import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, UiIntent } from '../core/types';
+import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, ThreatMark, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, dressEncounters, generateFloor } from '../gen';
 import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
@@ -165,6 +165,41 @@ export class FloorSession {
     this.ctx.hud();
     if (snap?.fight) this.resumeFight(snap.fight, fightFallback);
     else if (snap) this.setPrompt('Resumed.', 3000);
+    else if (this.deps.options.fightAt !== undefined) this.safe(this.devFightAtRange(this.deps.options.fightAt));
+  }
+
+  /** Dev (?fightat=N): bring a monster to about N cells (by path) from the hero, in view of nothing in particular, and start the fight. */
+  private async devFightAtRange(range: number): Promise<void> {
+    const state = this.state;
+    const m = state.monsters.find((q) => q.boss && !q.creature.dead) ?? livingMonsters(state)[0];
+    if (!m) return;
+    const from = state.player.pos;
+    const seen = new Map<string, number>([[`${from.x},${from.y}`, 0]]);
+    const queue: GridPos[] = [from];
+    let best: GridPos | null = null;
+    let bestGap = Infinity;
+    for (let i = 0; i < queue.length; i++) {
+      const p = queue[i]!;
+      const d = seen.get(`${p.x},${p.y}`)!;
+      const gap = Math.abs(d - range);
+      if (d >= 2 && gap < bestGap && state.nav.hazardAt(p) === 'none' && !(state.companion && cellDistance(p, state.companion.creature.pos) < 1)) {
+        best = p;
+        bestGap = gap;
+      }
+      if (d >= range) continue;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const n = { x: p.x + dx, y: p.y + dy };
+        const k = `${n.x},${n.y}`;
+        if (seen.has(k) || !state.nav.inBounds(n) || !state.nav.isWalkable(n)) continue;
+        seen.set(k, d + 1);
+        queue.push(n);
+      }
+    }
+    if (!best) return;
+    m.creature.pos = { ...best };
+    this.deps.renderer.placeEntity(m.creature.id, best);
+    setEntityVisible(this.ctx, m.creature.id, true);
+    await this.combat.begin([m]);
   }
 
   private async enterWith(snap: FloorSnapshot | null): Promise<void> {
@@ -628,6 +663,7 @@ export class FloorSession {
         return self.state;
       },
       hud: () => this.pushHud(),
+      followEnemyTurns: () => this.prefs.followEnemyTurns(),
       say: (text) => {
         this.state.log.push(text);
         if (this.state.log.length > 80) this.state.log.splice(0, this.state.log.length - 80);
@@ -675,10 +711,33 @@ export class FloorSession {
     });
     this.addBossChestPrompt(model);
     this.deps.ui.setHud(model);
+    this.updateThreatMarks();
     this.updateHints(model, busy);
     if (this.entered) this.lowHp.update(model, this.state);
     // A quiet moment after something happened: keep the mid-floor snapshot fresh (throttled).
     if (this.entered && !busy && !this.state.finished) this.requestResume();
+  }
+
+  private threatKey = '';
+
+  /** In a fight, the living hostiles the player can see get edge arrows when off screen; outside a fight none. */
+  private updateThreatMarks(): void {
+    const r = this.deps.renderer;
+    if (typeof r.setThreatMarks !== 'function') return;
+    const state = this.state;
+    const marks: ThreatMark[] = [];
+    if (state.mode === 'combat' && !state.finished) {
+      for (const m of state.monsters) {
+        const c = m.creature;
+        if (c.dead || c.hp <= 0 || !state.entityVisible.get(c.id)) continue;
+        const threat = m.boss || m.def?.role === 'boss' ? 'boss' : m.def?.role === 'elite' ? 'elite' : 'normal';
+        marks.push({ id: c.id, threat, defId: c.defId, depth: state.depth, name: c.name });
+      }
+    }
+    const key = marks.map((m) => `${m.id}:${m.threat}`).join(',');
+    if (key === this.threatKey) return;
+    this.threatKey = key;
+    r.setThreatMarks(marks.length > 0 ? marks : null);
   }
 
   /** Tell the renderer (when it can) and the playback pacing how fast animations play. */
@@ -1166,6 +1225,7 @@ export class FloorSession {
           speed: this.state.speed,
           chatter: this.prefs.chatter(),
           blood: this.prefs.blood(),
+          followEnemyTurns: this.prefs.followEnemyTurns(),
         });
         if (result.type === 'quality') {
           if (result.level === 'auto') quality.setAuto();
@@ -1184,6 +1244,9 @@ export class FloorSession {
         } else if (result.type === 'blood') {
           this.prefs.setBlood(result.on);
           this.deps.renderer.setBlood?.(result.on);
+          continue;
+        } else if (result.type === 'followEnemyTurns') {
+          this.prefs.setFollowEnemyTurns(result.on);
           continue;
         } else if (result.type === 'howToPlay') {
           await this.deps.ui.showHowToPlay();

@@ -175,6 +175,8 @@ export interface SessionCtx {
   barks?: import('./barks').BarkDirector;
   /** Await a renderer promise, but never longer than `ms` (hidden tabs pause animation). */
   guard(p: Promise<unknown>, ms?: number): Promise<void>;
+  /** "Camera follows enemy turns" setting (on when absent). */
+  followEnemyTurns?(): boolean;
   /** Resolve the floor's outcome. */
   finish(outcome: FloorOutcome): void;
   /** Rebuild the player Creature from the PlayerCharacter (after rests, loot). */

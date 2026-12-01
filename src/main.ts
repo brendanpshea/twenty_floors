@@ -5,6 +5,7 @@ import { createRenderer } from './render';
 import { THEMES } from './core/themes';
 import type { ThemeId } from './core/types';
 import { createUi } from './ui';
+import { OffscreenMarks } from './ui/offscreenMarks';
 import { QualityController } from './game/quality';
 import { readDeviceHints } from './render/deviceHints';
 import { installInputDetection } from './input/device';
@@ -27,6 +28,8 @@ function parseOptions(search: string): GameOptions {
   if (seed !== undefined) opts.seed = seed >>> 0;
   const depth = num('depth');
   if (depth !== undefined) opts.depth = depth;
+  const fightAt = num('fightat');
+  if (fightAt !== undefined) opts.fightAt = Math.max(2, Math.min(40, Math.round(fightAt)));
   const quality = q.get('quality');
   if (quality === 'low' || quality === 'medium' || quality === 'high') opts.quality = quality;
   if (q.get('autoplay') === '1') {
@@ -112,6 +115,7 @@ function start(): void {
   const renderer = createRenderer(canvas, { quality: quality.level });
   quality.attach(renderer);
   const ui = createUi(root);
+  renderer.attachMarks(new OffscreenMarks(root));
   const audio = createAudio({ storage, tier: () => quality.level });
   audio.onNowPlaying((t, toast) => {
     if (t && toast) ui.nowPlaying?.(t);

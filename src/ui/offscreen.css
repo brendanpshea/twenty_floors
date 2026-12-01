@@ -1,0 +1,82 @@
+/* ---------- Off-screen enemy arrows (src/ui/offscreenMarks.ts) ---------- */
+.tf-offmarks {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+}
+.tf-offmarks[hidden] {
+  display: none;
+}
+.tf-offmark {
+  --om: #d8cfae;
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  will-change: transform;
+}
+.tf-offmark[hidden] {
+  display: none;
+}
+.tf-offmark--elite {
+  --om: #f0aa3a;
+}
+.tf-offmark--boss {
+  --om: #ec5a48;
+}
+.tf-offmark::before {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: rgba(16, 13, 11, 0.82);
+  border: 2px solid var(--om);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.tf-offmark--boss::before {
+  border-width: 3px;
+}
+.tf-offmark__arrow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tf-offmark__arrow::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  top: 14px;
+  border-left: 8px solid var(--om);
+  border-top: 8px solid transparent;
+  border-bottom: 8px solid transparent;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.7));
+}
+.tf-offmark .tf-mport {
+  --mp: 24px;
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  border-radius: 50%;
+  box-shadow: none;
+}
+.tf-offmark__dot {
+  position: absolute;
+  left: 17px;
+  top: 17px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--om);
+}
+.tf-offmark__dot[hidden] {
+  display: none;
+}

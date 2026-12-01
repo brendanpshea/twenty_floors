@@ -79,6 +79,31 @@ export class CameraRig {
   private nudgeZ = 0;
   private attached = false;
   private snapNext = true;
+  /** Counts the player's own camera moves (drag, pinch, wheel, keys): lets the game see that the view was changed by hand. */
+  userMoves = 0;
+
+  /** The farthest the camera may back off (grows in overview). */
+  get maxDist(): number {
+    return this.distMax;
+  }
+
+  get minDist(): number {
+    return DIST_MIN;
+  }
+
+  /** The desired distance (not the eased one). */
+  get wantDist(): number {
+    return this.dist;
+  }
+
+  /** Move the target and the distance together (a framing of several creatures); stops following. */
+  frameTo(x: number, z: number, dist: number, instant: boolean): void {
+    this.target.set(x, 0, z);
+    this.clampTarget();
+    this.dist = clamp(dist, DIST_MIN, this.distMax);
+    this.follow = null;
+    if (instant) this.snapNext = true;
+  }
 
   constructor(private readonly canvas: HTMLCanvasElement) {}
 
@@ -262,6 +287,7 @@ export class CameraRig {
       const ang = Math.atan2(b.y - a.y, b.x - a.x);
       const mx = (a.x + b.x) / 2;
       const my = (a.y + b.y) / 2;
+      this.userMoves++;
       this.dist = clamp(this.dist * (this.pinchDist / d), DIST_MIN, this.distMax);
       this.yaw += angleDiff(this.pinchAng, ang);
       this.panPixels(mx - this.pinchX, my - this.pinchY);
@@ -278,8 +304,11 @@ export class CameraRig {
       }
       return;
     }
-    if (this.gesture === 'pan') this.panPixels(dx, dy);
-    else if (this.gesture === 'rotate') {
+    if (this.gesture === 'pan') {
+      this.userMoves++;
+      this.panPixels(dx, dy);
+    } else if (this.gesture === 'rotate') {
+      this.userMoves++;
       this.yaw -= dx * 0.006;
       this.pitch = clamp(this.pitch + dy * 0.004, PITCH_MIN, this.pitchMax);
     }
@@ -331,6 +360,7 @@ export class CameraRig {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.userMoves++;
     const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1;
     this.dist = clamp(this.dist * Math.exp(e.deltaY * unit * 0.0012), DIST_MIN, this.distMax);
   };
@@ -369,6 +399,7 @@ export class CameraRig {
   update(dt: number): void {
     if (this.keys.size > 0) {
       const held = new Set(this.keys.values());
+      this.userMoves++;
       let kx = 0;
       let kz = 0;
       if (held.has('camPanLeft')) kx -= 1;

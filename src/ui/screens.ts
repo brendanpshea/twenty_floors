@@ -226,7 +226,7 @@ export function buildVictory(info: { floorsCleared: number; summary?: VictorySum
 }
 
 export function buildMenu(
-  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed; chatter?: ChatterMode; blood?: boolean; music?: MusicPanelApi | null },
+  state: { quality: QualityLevel; auto?: boolean; depth: number; muted?: boolean; help?: HelpMode; speed?: AnimationSpeed; chatter?: ChatterMode; blood?: boolean; followEnemyTurns?: boolean; music?: MusicPanelApi | null },
   done: (r: MenuResult) => void,
 ): HTMLElement {
   const root = h('div', 'tf-screen tf-screen--menu');
@@ -366,6 +366,19 @@ export function buildMenu(
             (k) => ({ type: 'blood', on: k === 'on' }),
           )
         : null;
+    const followEnemy =
+      state.followEnemyTurns !== undefined
+        ? row<'on' | 'off'>(
+            'Camera follows enemy turns',
+            [
+              { key: 'on', label: 'On' },
+              { key: 'off', label: 'Off' },
+            ],
+            state.followEnemyTurns ? 'on' : 'off',
+            'followEnemyTurns',
+            (k) => ({ type: 'followEnemyTurns', on: k === 'on' }),
+          )
+        : null;
     const how = button('tf-btn', 'How to play', () => openHowTo(false));
     how.dataset['key'] = 'howto';
     const controls = button('tf-btn', 'Controls', () => openHowTo(true));
@@ -378,6 +391,7 @@ export function buildMenu(
     if (speed) box.append(speed);
     if (chatter) box.append(chatter);
     if (blood) box.append(blood);
+    if (followEnemy) box.append(followEnemy);
     const music = state.music
       ? button('tf-btn', 'Music', () => openMusic(state.music!))
       : null;
