@@ -11,6 +11,8 @@ export interface StorageLike {
 }
 
 export interface GameOptions {
+  /** Dev: on entering, pull the floor's boss (else a monster) to about this many cells from the hero and start a fight (?fightat=). */
+  fightAt?: number;
   /** Fixed run seed (?seed=). */
   seed?: number;
   /** Start a quick-built Fighter directly on this floor, 1 to 20, whatever the milestone (?depth=). */

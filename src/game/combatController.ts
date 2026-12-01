@@ -115,6 +115,7 @@ export class CombatController {
     const { combat, beginOptions, boss } = this.setupFight(monsters);
     // The fight is on: snapshot it now (a reload during the intro rebuilds it, it does not undo it).
     this.afterCommand?.();
+    this.frameOpening(monsters);
     try {
       await deps.delay(PAUSE.intro);
       if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
@@ -129,6 +130,20 @@ export class CombatController {
       this.busy = false;
       this.afterGate();
     }
+  }
+
+  /**
+   * The opening frame: the camera eases out to take in the hero, the companion and every hostile the hero can see (it does not
+   * otherwise move when a fight starts, so an enemy past the edge of the view would stay unseen).
+   */
+  private frameOpening(monsters: MonsterState[]): void {
+    const { state, deps } = this.ctx;
+    if (typeof deps.renderer.frameCombat !== 'function') return;
+    const ids = ['player'];
+    if (state.companion && !state.companion.dispersed) ids.push('companion');
+    for (const m of monsters) if (!m.creature.dead && m.creature.hp > 0 && (state.entityVisible.get(m.creature.id) ?? isEntityVisible(state, m.creature.id))) ids.push(m.creature.id);
+    deps.renderer.frameCombat(ids);
+    this.playback.openingFrame = true;
   }
 
   /**
@@ -441,6 +456,7 @@ export class CombatController {
       this.ctx.say('Victory!');
     }
     deps.renderer.followEntity('player');
+    deps.renderer.releaseCombatFrame?.();
     if (state.stairsOpen && samePos(state.player.pos, state.plan.exit)) this.ctx.prompt(`On the stairs. ${tapWord()} yourself${usesPointer() ? ' or press F' : ''} to descend.`, 6000);
     if (state.depth === 1 && !state.restHintShown && state.player.hp < state.player.maxHp) {
       state.restHintShown = true;

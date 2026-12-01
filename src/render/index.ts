@@ -19,6 +19,7 @@ import type {
 } from '../core/types';
 import { CellKind } from '../core/types';
 import { CameraRig } from './camera';
+import { fitFrame } from './framing';
 import { EntityManager } from './entities';
 import { Effects } from './effects';
 import { setChestDetail } from './standins';
@@ -70,6 +71,8 @@ export interface RendererWithDebug extends Renderer3D {
   readonly quality: QualityLevel;
   /** CSS pixel (client) coordinates of a cell or entity, or null if it is behind the camera. Not part of Renderer3D. */
   project(at: GridPos | string): { x: number; y: number } | null;
+  /** Attach the off-screen enemy arrows layer (main.ts builds it in the UI root). Not part of Renderer3D. */
+  attachMarks(overlay: MarksOverlay): void;
   /** Debug: current yaw (radians), moving flag and cell of an entity. */
   entityInfo(id: string): { yaw: number; targetYaw: number; moving: boolean; cell: GridPos; dead: boolean; baseAnim: string | null } | null;
 }
@@ -77,6 +80,16 @@ export interface RendererWithDebug extends Renderer3D {
 export interface RendererOptions {
   manifestUrl?: string;
   quality?: QualityLevel;
+}
+
+/** What the renderer needs of the off-screen arrows layer (src/ui/offscreenMarks.ts), so render does not import the UI. */
+export interface MarksOverlay {
+  readonly wanted: readonly import('../core/types').ThreatMark[];
+  readonly active: boolean;
+  onPick: ((id: string) => void) | null;
+  setMarks(marks: import('../core/types').ThreatMark[] | null): void;
+  safeRect(w: number, h: number): { left: number; top: number; right: number; bottom: number };
+  update(projected: { id: string; x: number; y: number }[], w: number, h: number): void;
 }
 
 class RendererImpl implements RendererWithDebug {
@@ -520,6 +533,108 @@ class RendererImpl implements RendererWithDebug {
     this.rig.focusOn(pos.x * CELL + CELL / 2, pos.y * CELL + CELL / 2, !!opts?.instant);
   }
 
+  private marks: MarksOverlay | null = null;
+  private markProj: { id: string; x: number; y: number }[] = [];
+  /** The distance before a combat opening frame backed off, and the player's camera moves at that moment. */
+  private preFrame: { dist: number; moves: number } | null = null;
+
+  attachMarks(overlay: MarksOverlay): void {
+    this.marks = overlay;
+    overlay.onPick = (id) => {
+      const p = new Vector3();
+      if (!this.entities.position(id, p)) return;
+      this.followId = null;
+      this.rig.focusOn(p.x, p.z, false);
+    };
+  }
+
+  setThreatMarks(marks: import('../core/types').ThreatMark[] | null): void {
+    this.marks?.setMarks(marks);
+  }
+
+  cameraMoves(): number {
+    return this.rig.userMoves;
+  }
+
+  /** Client position of an entity or cell, not clamped to the viewport and never null (behind the camera it is mirrored back). */
+  private screenOf(at: string | GridPos, out: { x: number; y: number }): boolean {
+    const v = this.tmpV;
+    if (typeof at === 'string') {
+      if (!this.entities.position(at, v)) return false;
+      v.y += 0.9;
+    } else v.set(at.x * CELL + CELL / 2, this.groundAt(at.x, at.y), at.y * CELL + CELL / 2);
+    const cam = this.rig.camera;
+    v.project(cam);
+    let nx = v.x;
+    let ny = v.y;
+    if (v.z > 1) {
+      nx = -nx;
+      ny = -ny;
+    }
+    out.x = ((nx + 1) / 2) * this.cssW;
+    out.y = ((1 - ny) / 2) * this.cssH;
+    return true;
+  }
+
+  isOnScreen(at: string | GridPos): boolean {
+    this.rig.camera.updateMatrixWorld();
+    const p = { x: 0, y: 0 };
+    if (!this.screenOf(at, p)) return true;
+    const r = this.marks?.safeRect(this.cssW, this.cssH) ?? { left: 0, top: 0, right: this.cssW, bottom: this.cssH };
+    return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom && this.tmpV.z <= 1;
+  }
+
+  frameCombat(ids: string[]): void {
+    const v = new Vector3();
+    const at = (id: string): { x: number; z: number; y: number } | null => (this.entities.position(id, v) ? { x: v.x, z: v.z, y: 1.4 } : null);
+    const hero = at('player');
+    if (!hero) return;
+    const comp = ids.includes('companion') ? at('companion') : null;
+    // Hostiles nearest the hero first: if all of them cannot fit, the farthest are given up one at a time.
+    const foes = ids
+      .filter((id) => id !== 'player' && id !== 'companion')
+      .map((id) => at(id))
+      .filter((p): p is { x: number; z: number; y: number } => p !== null)
+      .sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
+    const rig = this.rig;
+    // Fit inside the part of the view the HUD leaves clear (on a phone the panels take much of the lower half).
+    const safe = this.marks?.safeRect(this.cssW, this.cssH);
+    const pad = 0.05;
+    const box = safe
+      ? {
+          left: (safe.left / this.cssW) * 2 - 1 + pad,
+          right: (safe.right / this.cssW) * 2 - 1 - pad,
+          top: 1 - (safe.top / this.cssH) * 2 - pad,
+          bottom: 1 - (safe.bottom / this.cssH) * 2 + pad,
+        }
+      : undefined;
+    const req = (n: number): Parameters<typeof fitFrame>[0] => ({
+      points: [hero, ...(comp ? [comp] : []), ...foes.slice(0, n)],
+      yaw: rig.yaw,
+      pitch: rig.pitch,
+      fov: rig.camera.fov,
+      aspect: rig.camera.aspect,
+      minDist: rig.wantDist,
+      maxDist: rig.maxDist,
+      ...(foes[0] ? { fallback: { a: hero, b: foes[0] } } : {}),
+      ...(box ? { box } : {}),
+    });
+    let res = fitFrame(req(foes.length));
+    for (let n = foes.length - 1; !res.fits && n >= 1; n--) res = fitFrame(req(n));
+    if (!res.fits) res = fitFrame(req(foes.length)); // nothing fits: the middle of the hero and the nearest hostile, as far out as allowed
+    if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
+    this.followId = null;
+    rig.frameTo(res.x, res.z, res.dist, this.effects.reducedMotion);
+    this.preFrame.moves = rig.userMoves;
+  }
+
+  releaseCombatFrame(): void {
+    const p = this.preFrame;
+    this.preFrame = null;
+    if (!p || this.rig.userMoves !== p.moves) return;
+    this.rig.setView({ dist: p.dist }, this.effects.reducedMotion);
+  }
+
   private followId: string | null = null;
   followEntity(id: string | null): void {
     this.followId = id;
@@ -793,8 +908,20 @@ class RendererImpl implements RendererWithDebug {
     this.searchMarkers.update(this.time);
     this.hazardMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
+    if (this.marks?.active) this.updateMarks();
     this.gl.render(this.scene, this.rig.camera);
   };
+
+  private updateMarks(): void {
+    const m = this.marks;
+    if (!m) return;
+    this.rig.camera.updateMatrixWorld();
+    const out = this.markProj;
+    out.length = 0;
+    const p = { x: 0, y: 0 };
+    for (const w of m.wanted) if (this.screenOf(w.id, p)) out.push({ id: w.id, x: p.x, y: p.y });
+    m.update(out, this.cssW, this.cssH);
+  }
 
   private onVisibility = (): void => {
     if (document.hidden) {

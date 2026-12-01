@@ -68,6 +68,15 @@ export const ENEMY_ROUND_BUDGET_MS = 5500;
 const CAMERA_STAY_RANGE = 6;
 
 /**
+ * Whether the camera goes to look at an enemy that is about to act: only when the player wants it ("Camera follows enemy turns"),
+ * and the enemy is out of view (`onScreen`, when the renderer can say; else it is judged by its distance from the hero).
+ */
+export function shouldPanToEnemy(follow: boolean, onScreen: boolean | undefined, distance: number): boolean {
+  if (!follow) return false;
+  return onScreen === undefined ? distance > CAMERA_STAY_RANGE : !onScreen;
+}
+
+/**
  * Plays batches of GameEvents back through the renderer, in order, awaiting
  * animations, and writes the log. Knows nothing about input.
  */
@@ -76,6 +85,8 @@ export class Playback {
   private spellActive = false;
   /** A Teleport (blink) was announced: the next single-cell move is a jump, not a walk. */
   private pendingBlink: string | null = null;
+  /** A fight has just framed its combatants: the first hero turn leaves that view alone. */
+  openingFrame = false;
   /** The camera has left the hero to look at a far-off monster. */
   private camAway = false;
   /** Creatures lying down at 0 HP, unconscious but not dead (HOUSE RULE: Downed, not dead). */
@@ -100,6 +111,16 @@ export class Playback {
 
   endEnemyRound(): void {
     this.pace = null;
+  }
+
+  /**
+   * The acting enemy is out of view and the camera should go and look: always on (unless the player turned "Camera follows
+   * enemy turns" off), judged by what is on screen now when the renderer can say, else by distance from the hero.
+   */
+  private offScreen(id: string, pos: GridPos): boolean {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    return shouldPanToEnemy(this.ctx.followEnemyTurns ? this.ctx.followEnemyTurns() : true, typeof r.isOnScreen === 'function' ? r.isOnScreen(id) : undefined, cellDistance(pos, state.player.pos));
   }
 
   /** The longest to wait on an animation that normally takes ms; share is its part of a turn. */
@@ -710,9 +731,11 @@ export class Playback {
         if (c && !c.dead && isEntityVisible(state, e.creatureId)) {
           r.setEntityState(e.creatureId, { selected: true });
           if (e.creatureId === 'player') {
-            r.followEntity('player');
+            // The first hero turn of a fight keeps the opening frame (every combatant in view) unless the camera has been sent away.
+            if (!this.openingFrame || this.camAway) r.followEntity('player');
+            this.openingFrame = false;
             this.camAway = false;
-          } else if (cellDistance(c.pos, state.player.pos) > CAMERA_STAY_RANGE) {
+          } else if (this.offScreen(e.creatureId, c.pos)) {
             r.focusCamera(c.pos);
             this.camAway = true;
           } else if (this.camAway) {

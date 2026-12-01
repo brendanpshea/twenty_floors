@@ -1842,6 +1842,16 @@ export interface PickResult {
 export type QualityLevel = 'low' | 'medium' | 'high';
 
 /** The 3D view. Implemented in src/render. Knows nothing about rules. */
+/** A hostile the off-screen arrows may point at (src/ui/offscreenMarks.ts). */
+export type Threat = 'normal' | 'elite' | 'boss';
+export interface ThreatMark {
+  id: string;
+  threat: Threat;
+  defId?: string;
+  depth: number;
+  name?: string;
+}
+
 /** How a floor hazard is drawn (see Renderer3D.setHazard). */
 export interface HazardView {
   kind: 'vent' | 'crack' | 'thinIce' | 'mark';
@@ -1974,6 +1984,19 @@ export interface Renderer3D {
   addDecal?(id: import('./decals').DecalId, cell: GridPos): void;
   /** The Blood setting: false hides the blood decals. */
   setBlood?(on: boolean): void;
+  /**
+   * Combat opening frame: ease the camera (cut, with reduced motion) to take in these creatures, backing off up to the zoom limit.
+   * Optional: fakes and previews do nothing.
+   */
+  frameCombat?(ids: string[]): void;
+  /** Whether an entity or cell is inside the part of the view the HUD leaves clear. */
+  isOnScreen?(at: string | GridPos): boolean;
+  /** The hostiles to point at with edge arrows when they are off screen (null or empty outside a fight). */
+  setThreatMarks?(marks: ThreatMark[] | null): void;
+  /** How many times the player has moved the camera by hand (drag, pinch, wheel, keys). */
+  cameraMoves?(): number;
+  /** After a fight: undo the zoom-out of the opening frame, unless the player has zoomed or panned since. */
+  releaseCombatFrame?(): void;
   start(): void;
   stop(): void;
   dispose(): void;
@@ -2459,6 +2482,8 @@ export interface GameUi {
     chatter?: ChatterMode;
     /** Blood decals on or off; the menu shows the row when given. */
     blood?: boolean;
+    /** "Camera follows enemy turns" (on by default); the menu shows the row when given. */
+    followEnemyTurns?: boolean;
     /** Music settings (volume, per-place pieces, own MIDI files); the menu shows a Music page when given. */
     music?: import('../audio/music/controller').MusicPanelApi | null;
   }): Promise<MenuResult>;
@@ -2601,5 +2626,6 @@ export type MenuResult =
   | { type: 'speed'; speed: AnimationSpeed }
   | { type: 'chatter'; mode: ChatterMode }
   | { type: 'blood'; on: boolean }
+  | { type: 'followEnemyTurns'; on: boolean }
   | { type: 'howToPlay' }
   | { type: 'abandon' };
