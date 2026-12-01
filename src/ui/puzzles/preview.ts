@@ -1,6 +1,9 @@
 /**
  * Dev harness for the puzzle view. Open dev/puzzle-preview.html.
- * URL params: kind, difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1.
+ * URL params: kind, difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1,
+ * theme (floor theme: crypt, hold, hell ...), floor (the floor's seed: picks rug, hanging set, rune icons), comp (sphinx_of_wonder |
+ * pseudodragon | blink_dog), hint=1 (use a hint after 600 ms), mistake=1 (make a mistake), item (previewed item id, or gold),
+ * plain=1 (plain runes), hold=1 (keep the solved screen).
  */
 import { Rng } from '../../core/rng';
 import {
@@ -15,6 +18,9 @@ import {
   updateSkill,
 } from '../../puzzles';
 import type { PlayerSkill, PuzzleKind, PuzzleResult } from '../../puzzles';
+import type { PuzzleDressing, ThemeId } from '../../core/types';
+import { buildPreview } from '../../puzzles/prize';
+import { itemCatalog } from '../../rules/items';
 import { createPuzzleView } from './view';
 import type { PlayOptions } from './view';
 
@@ -75,8 +81,36 @@ function say(msg: string): void {
   out.textContent = `${msg}\n${out.textContent ?? ''}`.slice(0, 4000);
 }
 
+const theme = (params.get('theme') ?? 'crypt') as ThemeId;
+const dressing: PuzzleDressing = { theme, seed: Number(params.get('floor') ?? 3) };
+const companion = params.get('comp') ? { id: params.get('comp') as string, name: params.get('comp') as string } : undefined;
+
+/** A demo preview: a magic sword (or the item asked for) with a second potion as the gold extra. */
+function demoPreview(): PlayOptions['preview'] {
+  const want = params.get('item');
+  const sword = itemCatalog().find((i) => i.kind === 'weapon' && (i.baseId ?? i.id) === 'longsword' && i.magicBonus);
+  const potion = itemCatalog().find((i) => i.id === 'potion_healing');
+  const item = want && want !== 'gold' ? itemCatalog().find((i) => i.id === want) : want === 'gold' ? undefined : sword;
+  const loot = (items: { itemId: string; quantity: number }[], gold: number) => ({ gold, items });
+  const main = item ? [{ itemId: item.id, quantity: 1 }] : [];
+  return buildPreview(
+    {
+      gold: loot([...main, { itemId: potion?.id ?? 'potion_healing', quantity: 2 }], 120),
+      silver: loot([...main, { itemId: potion?.id ?? 'potion_healing', quantity: 1 }], 90),
+      bronze: loot(main, 60),
+      none: loot([], 30),
+    },
+    (id) => itemCatalog().find((i) => i.id === id),
+  );
+}
+
 function opts(): PlayOptions {
   return {
+    dressing,
+    ...(companion ? { companion } : {}),
+    ...(params.get('norewards') === '1' ? {} : { preview: demoPreview() }),
+    plainRunes: params.get('plain') === '1',
+    ...(params.get('hold') === '1' ? { lingerMs: 120000 } : {}),
     title: 'Ironbound Chest',
     flavor: 'A cold lock, scratched by earlier thieves.',
     rewards: params.get('norewards') === '1' ? undefined : REWARDS,
@@ -161,5 +195,7 @@ if (kindParam) {
     if (params.get('solved') === '1') view.debug.autoplay(1);
     else if (params.get('mid') === '1') view.debug.autoplay(0.5);
     if (params.get('skip') === '1') window.setTimeout(() => view.debug.openSkipConfirm(), 50);
+    if (params.get('hint') === '1') window.setTimeout(() => view.debug.hint(), 700);
+    if (params.get('mistake') === '1') window.setTimeout(() => view.debug.mistake(), 700);
   }, 400);
 }

@@ -2557,6 +2557,8 @@ export interface PuzzlePrize {
 
 export interface PuzzlePreview {
   main: PuzzlePrize;
+  /** The gold a gold grade pays (a big purse shows a pouch, a small one a pile). */
+  gold: number;
   /** A reward only a gold grade adds (the gold grade's second potion, a better tome roll): shown as a hidden extra. */
   bonus?: PuzzlePrize;
   /** Per grade: whether the main reward and the bonus really are paid (derived from the same loot roll the payout uses). */

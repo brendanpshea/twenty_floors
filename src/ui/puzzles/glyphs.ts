@@ -110,12 +110,13 @@ export function pipeTile(mask: number, st: PipeStyle): SVGSVGElement {
   return svg;
 }
 
-/** Ward mark (a pennant on a staff): a trap the player has marked. */
+/** Ward mark: a small red glint (a four-point sparkle in the warning colour of a trapped cache's glint) on a tile marked as a trap. */
 export function wardFlag(): SVGSVGElement {
-  const svg = svgEl('svg', { viewBox: '0 0 24 24', class: 'tf-pz-glyph', 'aria-hidden': 'true', focusable: 'false' });
-  svg.style.color = '#66cfc1';
-  svg.appendChild(svgEl('path', { d: 'M7 3.5v17', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round' }));
-  svg.appendChild(svgEl('path', { d: 'M7.5 4.5l12 4.5-12 4.5z', fill: 'currentColor', 'fill-opacity': 0.35, stroke: 'currentColor', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+  const svg = svgEl('svg', { viewBox: '0 0 24 24', class: 'tf-pz-glyph tf-pz-glint', 'aria-hidden': 'true', focusable: 'false' });
+  svg.style.color = '#e60a05';
+  svg.appendChild(svgEl('circle', { cx: 12, cy: 12, r: 8.5, fill: 'currentColor', 'fill-opacity': 0.16 }));
+  svg.appendChild(svgEl('path', { d: 'M12 2.5c.7 5.2 1.8 8.8 9.5 9.5-7.7.7-8.8 4.3-9.5 9.5-.7-5.2-1.8-8.8-9.5-9.5C10.2 11.3 11.3 7.7 12 2.5z', fill: 'currentColor', 'fill-opacity': 0.9 }));
+  svg.appendChild(svgEl('circle', { cx: 12, cy: 12, r: 2.2, fill: '#ffd7c8' }));
   return svg;
 }
 

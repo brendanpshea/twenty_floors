@@ -11,13 +11,30 @@ import type {
   WardsInstance,
 } from '../../puzzles/types';
 import { glyph, pipeTile, runeName, wardFlag, wardSprung } from './glyphs';
+import { spellIconEl } from '../spellIcons';
+import { spellRuneName } from '../../puzzles/dressing';
 import { btn, clearNode, h, reducedMotion } from './util';
+import { decalUrl, lazyImage } from './dress';
 import { inputText } from '../../input/device';
 
 export interface BoardHost {
   dispatch(move: PuzzleMove): void;
   state(): PuzzleState;
   say(msg: string): void;
+}
+
+/** The floor's skin for the boards (src/puzzles/dressing.ts): spell icons for the runes, a decal for sprung wards. Absent: the plain glyphs. */
+export interface BoardSkin {
+  /** Spell icon files, one per rune symbol. */
+  runeIcons?: string[];
+  /** Decal name (public/assets/decals) a sprung ward shows once it has loaded. */
+  wardDecal?: string;
+}
+
+/** The display name of rune symbol i (0-based): the skin's spell, else the glyph's name. */
+export function runeLabel(skin: BoardSkin | undefined, i: number): string {
+  const f = skin?.runeIcons?.[i];
+  return f ? spellRuneName(f) : runeName(i);
 }
 
 export interface Board {
@@ -79,7 +96,13 @@ function makeGrid(cols: number, rows: number, cls: string): HTMLElement {
 // Runes
 // ---------------------------------------------------------------------------
 
-function createRunesBoard(inst: RunesInstance, host: BoardHost): Board {
+function runeGlyph(skin: BoardSkin | undefined, i: number): Element {
+  const f = skin?.runeIcons?.[i];
+  const icon = f ? spellIconEl(f, 'tf-pz-runeicon') : null;
+  return icon ?? glyph(i);
+}
+
+function createRunesBoard(inst: RunesInstance, host: BoardHost, skin?: BoardSkin): Board {
   const { n, boxRows, boxCols } = inst.data;
   const el = h('div', 'tf-pz-board');
   const grid = makeGrid(n, n, 'tf-pz-grid--runes');
@@ -114,7 +137,7 @@ function createRunesBoard(inst: RunesInstance, host: BoardHost): Board {
   for (let v = 1; v <= n; v++) {
     const b = btn('tf-pz-key', '', () => place(v));
     b.dataset.spot = `sym:${v}`;
-    b.appendChild(glyph(v - 1));
+    b.appendChild(runeGlyph(skin, v - 1));
     const badge = h('span', 'tf-pz-badge');
     b.appendChild(badge);
     badges.push(badge);
@@ -185,21 +208,21 @@ function createRunesBoard(inst: RunesInstance, host: BoardHost): Board {
         if (shown[i] !== v) {
           shown[i] = v;
           clearNode(b);
-          if (v > 0) b.appendChild(glyph(v - 1));
+          if (v > 0) b.appendChild(runeGlyph(skin, v - 1));
         }
         b.classList.toggle('is-conflict', conflicts.has(i));
         const rr = Math.floor(i / n) + 1;
         const cc = (i % n) + 1;
         b.setAttribute(
           'aria-label',
-          `Row ${rr}, column ${cc}: ${v > 0 ? runeName(v - 1) : 'empty'}${inst.data.givens[i] ? ', fixed' : ''}${conflicts.has(i) ? ', clashes' : ''}`,
+          `Row ${rr}, column ${cc}: ${v > 0 ? runeLabel(skin, v - 1) : 'empty'}${inst.data.givens[i] ? ', fixed' : ''}${conflicts.has(i) ? ', clashes' : ''}`,
         );
       });
       for (let v = 1; v <= n; v++) {
         const left = n - (counts[v] ?? 0);
         (badges[v - 1] as HTMLElement).textContent = left > 0 ? String(left) : '';
         (palBtns[v - 1] as HTMLButtonElement).classList.toggle('is-done', left <= 0);
-        (palBtns[v - 1] as HTMLButtonElement).setAttribute('aria-label', `Carve ${runeName(v - 1)}, ${Math.max(0, left)} still needed`);
+        (palBtns[v - 1] as HTMLButtonElement).setAttribute('aria-label', `Carve ${runeLabel(skin, v - 1)}, ${Math.max(0, left)} still needed`);
       }
       select(sel, false);
     },
@@ -550,12 +573,21 @@ function createConduitsBoard(inst: ConduitsInstance, host: BoardHost): Board {
 // Wards
 // ---------------------------------------------------------------------------
 
-function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
+function createWardsBoard(inst: WardsInstance, host: BoardHost, skin?: BoardSkin): Board {
   const { w, h: rowsN } = inst.data;
   const el = h('div', 'tf-pz-board');
   const grid = makeGrid(w, rowsN, 'tf-pz-grid--wards');
   grid.setAttribute('aria-label', 'Ward grid');
   el.appendChild(grid);
+  // The floor's trap art for sprung wards: fetched lazily; until it arrives (or if it never does) the tile is plain red.
+  if (skin?.wardDecal) {
+    const url = decalUrl(skin.wardDecal);
+    grid.dataset.decal = skin.wardDecal;
+    lazyImage(url, () => {
+      grid.style.setProperty('--pz-decal', `url("${url}")`);
+      grid.classList.add('has-decal');
+    });
+  }
   const cells: HTMLButtonElement[] = [];
   const shown: number[] = new Array<number>(w * rowsN).fill(-9);
   let sel = Math.max(0, inst.data.start[0] ?? 0);
@@ -637,11 +669,15 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
         const clue = inst.data.clues[i] as number;
         const key = s === W_OPEN ? clue : 100 + s;
         if (shown[i] !== key) {
+          const wasHidden = shown[i] === -9 ? false : shown[i] === 100 + W_HIDDEN;
           shown[i] = key;
           clearNode(b);
           b.className = 'tf-pz-cell tf-pz-cell--ward';
           if (s === W_OPEN) {
             b.classList.add('is-open');
+            // Cracked stone opening: each tile's crack is turned a different way, and a tile that has just opened splits open.
+            b.style.setProperty('--pz-crack', String(((i * 7 + (i % w) * 3) % 4) * 90));
+            if (wasHidden && !reducedMotion()) b.classList.add('is-opening');
             if (clue > 0) {
               const num = h('span', `tf-pz-num tf-pz-num--${Math.min(clue, 5)}`, String(clue));
               b.appendChild(num);
@@ -713,21 +749,21 @@ function createWardsBoard(inst: WardsInstance, host: BoardHost): Board {
   };
 }
 
-function build(inst: PuzzleInstance, host: BoardHost): Board {
+function build(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
   switch (inst.kind) {
     case 'runes':
-      return createRunesBoard(inst, host);
+      return createRunesBoard(inst, host, skin);
     case 'tumblers':
       return createTumblersBoard(inst, host);
     case 'conduits':
       return createConduitsBoard(inst, host);
     case 'wards':
-      return createWardsBoard(inst, host);
+      return createWardsBoard(inst, host, skin);
   }
 }
 
-export function createBoard(inst: PuzzleInstance, host: BoardHost): Board {
-  const board = build(inst, host);
+export function createBoard(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
+  const board = build(inst, host, skin);
   board.hinted = (move) => {
     const items = board.el.querySelectorAll<HTMLElement>(move.type === 'reveal' ? '.tf-pz-slot' : '.tf-pz-cell');
     const idx = 'cell' in move ? move.cell : move.type === 'reveal' ? move.index : -1;

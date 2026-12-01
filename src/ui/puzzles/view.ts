@@ -18,12 +18,19 @@ import {
   withLockBonus,
 } from '../../puzzles';
 import type { Grade, PuzzleInstance, PuzzleKind, PuzzleMove, PuzzleResult, PuzzleSpec, PuzzleState } from '../../puzzles';
-import { createBoard } from './boards';
+import type { PuzzleDressing, PuzzlePreview } from '../../core/types';
+import { createBoard, runeLabel } from './boards';
+import type { BoardSkin } from './boards';
+import { buildCompanion } from './companion';
+import { buildDressing } from './dress';
+import { buildPrize } from './prize';
+import { describeHint } from '../../puzzles/hintText';
+import { runeIconSet, wardDecal } from '../../puzzles/dressing';
 import { RunClock } from './clock';
 import type { Board } from './boards';
 import { buildExplainerCard } from './explainer';
 import { buildTutorial } from './tutorial';
-import { hourglass, padlock } from './glyphs';
+import { hourglass, padlock, runeName } from './glyphs';
 import { btn, fmtTime, h, reducedMotion } from './util';
 import { inputText } from '../../input/device';
 
@@ -53,6 +60,16 @@ export interface PlayOptions {
   lock?: { intMod: number; timeMult: number; extraAttempts: number };
   /** Called when the view showed a first-time explainer for this kind. */
   onExplainerShown?: (kind: PuzzleKind) => void;
+  /** The chest's main reward as a silhouette that lights up when the lock opens. */
+  preview?: PuzzlePreview;
+  /** The floor's rug, wall-hanging style, rune icons and ward decal. Absent: the plain look. */
+  dressing?: PuzzleDressing;
+  /** The travelling companion: greets, reacts, gives the hints. Absent: no portrait, a plain hint note. */
+  companion?: { id: string; name: string };
+  /** Plain rune glyphs instead of the painted spell icons. */
+  plainRunes?: boolean;
+  /** Dev: keep the solved screen this long (ms) before resolving (screenshots). */
+  lingerMs?: number;
 }
 
 export interface PuzzleView {
@@ -64,6 +81,10 @@ export interface PuzzleView {
     /** Play this fraction (0..1) of the solver's moves through the normal input path. */
     autoplay(fraction: number): void;
     openSkipConfirm(): void;
+    /** Press the Hint button. */
+    hint(): void;
+    /** Make one wrong move (runes: a clashing rune; wards: open a trap; others: nothing). */
+    mistake(): void;
   };
 }
 
@@ -77,6 +98,8 @@ interface Active {
   finish(outcome: 'skipped'): void;
   autoplay(fraction: number): void;
   openSkip(): void;
+  hint(): void;
+  mistake(): void;
   dispose(): void;
 }
 
@@ -106,6 +129,8 @@ export function createPuzzleView(root: HTMLElement): PuzzleView {
     debug: {
       autoplay: (f) => active?.autoplay(f),
       openSkipConfirm: () => active?.openSkip(),
+      hint: () => active?.hint(),
+      mistake: () => active?.mistake(),
     },
   };
 }
@@ -169,11 +194,36 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   const live = h('div', 'tf-pz-live');
   live.setAttribute('aria-live', 'polite');
 
-  const board: Board = createBoard(inst, {
-    dispatch: (m) => dispatch(m),
-    state: () => state,
-    say: (msg) => announce(msg),
-  });
+  // The floor's skin: spell icons for the runes (unless plain runes are chosen), the trap decal for the wards.
+  const plain = opts.plainRunes === true || storedFlag('tf-pz-plain-runes');
+  const skin: BoardSkin = {};
+  if (opts.dressing) {
+    if (inst.kind === 'runes' && !plain) {
+      const icons = runeIconSet(opts.dressing.theme, opts.dressing.seed, inst.data.n);
+      if (icons) skin.runeIcons = icons;
+    }
+    if (inst.kind === 'wards') skin.wardDecal = wardDecal(opts.dressing.theme);
+  }
+  const symbolName = (i: number): string => runeLabel(skin, i) || runeName(i);
+  const dressing = opts.dressing ? buildDressing(opts.dressing) : null;
+  if (dressing) {
+    dressing.applyTo(panel);
+    panel.classList.add('is-dressed');
+    stage.classList.add('is-dressed');
+    stage.append(dressing.mat, dressing.left, dressing.right, dressing.band);
+  }
+  const prize = opts.preview ? buildPrize(opts.preview) : null;
+  const comp = buildCompanion(opts.companion, () => fit());
+
+  const board: Board = createBoard(
+    inst,
+    {
+      dispatch: (m) => dispatch(m),
+      state: () => state,
+      say: (msg) => announce(msg),
+    },
+    skin,
+  );
   stage.appendChild(board.el);
   if (board.tools) stage.appendChild(board.tools);
 
@@ -234,7 +284,8 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   actions.append(hintBtn, resetBtn);
   const forceBtn = btn('tf-pz-btn tf-pz-btn--danger', 'Force the lock', () => openSkip());
   if (allowSkip) actions.appendChild(forceBtn);
-  side.append(timer, gradesBox, meters, actions);
+  if (prize) side.append(prize.el);
+  side.append(timer, gradesBox, meters, actions, comp.el);
 
   panel.append(head, main);
   wrap.append(panel, live);
@@ -324,7 +375,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     state = apply(state, move);
     if (state === before) return;
     board.update(state);
-    if (stateMistakes(state) > stateMistakes(before)) announce(`Mistake. ${liveMistakes()} so far.`);
+    if (stateMistakes(state) > stateMistakes(before)) {
+      announce(`Mistake. ${liveMistakes()} so far.`);
+      comp.mistake(inst.kind);
+    }
     refresh();
     if (isSolved(state)) finish('solved');
     else if (isFailed(state)) finish('failed');
@@ -339,7 +393,9 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     }
     hintsUsed++;
     board.hinted?.(m);
+    const words = describeHint(state, m, symbolName);
     dispatch(m);
+    comp.hint(words);
     announce(`Hint used. ${hintCostText()}.`);
     refresh();
   }
@@ -466,6 +522,8 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       return;
     }
     refresh();
+    prize?.reveal(result.grade, outcome === 'solved');
+    if (outcome === 'solved') comp.solve(inst.kind);
     const calm = reducedMotion();
     const fl = h('div', `tf-pz-flourish is-${outcome}${calm ? ' is-calm' : ''}`);
     fl.setAttribute('role', 'status');
@@ -485,13 +543,19 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     fl.appendChild(h('div', 'tf-pz-fsub', sub));
     const pay = rewards && outcome === 'solved' && result.grade !== 'none' ? rewards[result.grade] : '';
     if (pay) fl.appendChild(h('div', 'tf-pz-fpay', pay));
+    // The lit reward again, big, on the flourish: the silhouette under the veil would be dimmed.
+    if (prize && outcome === 'solved') {
+      const lit = prize.el.cloneNode(true) as HTMLElement;
+      lit.classList.add('tf-pz-prize--flourish');
+      fl.appendChild(lit);
+    }
     wrap.appendChild(fl);
     main.inert = true;
     head.inert = true;
     announce(`${text} ${sub}`);
     requestAnimationFrame(() => fl.classList.add('is-in'));
     window.setTimeout(() => lock.classList.add('is-open'), calm ? 0 : 120);
-    window.setTimeout(() => resolve(result), calm ? 600 : 1100);
+    window.setTimeout(() => resolve(result), (calm ? 600 : 1100) + (opts.lingerMs ?? 0));
   }
 
   function hideOverlayQuiet(): void {
@@ -521,12 +585,18 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     panel.dataset.compact = compact ? '1' : '0';
     if (compact && head.parentElement !== side) side.insertBefore(head, side.firstChild);
     else if (!compact && head.parentElement !== panel) panel.insertBefore(head, main);
+    // The companion: in the side column, or (tall layout) pinned to the bottom of the panel so it stays in view while the panel scrolls.
+    if (!wide && comp.el.parentElement !== panel) panel.appendChild(comp.el);
+    else if (wide && comp.el.parentElement !== side) side.appendChild(comp.el);
     const maxH = vh - 16;
     panel.style.maxHeight = `${maxH}px`;
     const cs = getComputedStyle(main);
     const pad = parseFloat(cs.paddingLeft) || 12;
     const gap = parseFloat(cs.columnGap) || parseFloat(cs.rowGap) || 12;
     const pw = panel.clientWidth;
+    // The banners beside the board (wide layout) and the band above it (tall) take room from the board.
+    const sideRoom = dressing && wide && !compact ? 2 * 64 : 0;
+    const bandRoom = (dressing && !wide ? dressing.band.offsetHeight + 12 : 0) + (!wide && !comp.el.hidden ? comp.el.offsetHeight : 0);
     let sw: number;
     let sh: number;
     let rows = board.rows + board.toolRows;
@@ -535,11 +605,11 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       sh = maxH - pad * 2 - 2;
       rows = board.rows;
     } else if (wide) {
-      sw = pw - side.offsetWidth - gap - pad * 2;
+      sw = pw - side.offsetWidth - gap - pad * 2 - sideRoom;
       sh = maxH - head.offsetHeight - pad * 2;
     } else {
       sw = pw - pad * 2;
-      sh = maxH - head.offsetHeight - side.offsetHeight - gap - pad * 2;
+      sh = maxH - head.offsetHeight - side.offsetHeight - gap - pad * 2 - bandRoom;
     }
     const byWidth = Math.floor((sw - board.cols * 2 - 8) / board.cols);
     const fitted = Math.min(byWidth, (sh - rows * 2 - 8) / rows, 88);
@@ -604,6 +674,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   requestAnimationFrame(() => {
     fit();
     wrap.classList.add('is-in');
+    comp.greet(inst.kind);
     if (wantsExplainer) {
       opts.onExplainerShown?.(inst.kind);
       openExplainer(true);
@@ -623,9 +694,19 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       for (let i = 0; i < n; i++) dispatch(moves[i] as PuzzleMove);
     },
     openSkip,
+    hint() {
+      if (overlay) hideOverlay();
+      useHint();
+    },
+    mistake() {
+      if (overlay) hideOverlay();
+      const m = wrongMove();
+      if (m) dispatch(m);
+    },
     dispose() {
       window.clearInterval(tick);
       window.clearTimeout(resetTimer);
+      comp.dispose();
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);
@@ -634,7 +715,32 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     },
   };
 
+  /** A move that is certainly a mistake (dev preview only). */
+  function wrongMove(): PuzzleMove | null {
+    if (state.kind === 'runes') {
+      const i = state.grid.findIndex((v, k) => v === 0 && k >= 0);
+      if (i < 0) return null;
+      const right = state.inst.solution[i] as number;
+      return { type: 'place', cell: i, value: (right % state.inst.data.n) + 1 };
+    }
+    if (state.kind === 'wards') {
+      const cells = state.cells;
+      const i = state.inst.solution.findIndex((t, k) => t && cells[k] === 0);
+      return i < 0 ? null : { type: 'open', cell: i };
+    }
+    return null;
+  }
+
   function solveMoves(): PuzzleMove[] {
     return solveFor(inst);
+  }
+}
+
+/** A boolean setting kept in localStorage (a missing or blocked store reads as off). */
+function storedFlag(key: string): boolean {
+  try {
+    return localStorage.getItem(key) === '1';
+  } catch {
+    return false;
   }
 }

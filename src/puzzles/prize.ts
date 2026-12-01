@@ -101,7 +101,7 @@ export function buildPreview(loot: Record<PuzzleGrade, LootLike>, getItem: (id: 
     const mainPaid = main.item ? qty(g, main.item.id) > 0 : loot[g].gold > 0;
     grants[g] = { main: mainPaid, bonus: g === 'gold' && bonus !== undefined };
   }
-  const out: PuzzlePreview = { main, grants };
+  const out: PuzzlePreview = { main, gold: loot.gold.gold, grants };
   if (bonus) out.bonus = bonus;
   return out;
 }
