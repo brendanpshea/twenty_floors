@@ -56,7 +56,9 @@ export function heroFaces(speciesId: string): string[] {
 
 /** The species' sample portrait ("elf"), or the human one for a species with no painting. */
 export function speciesSample(speciesId: string): string {
-  return (SPECIES_IDS as readonly string[]).includes(speciesId) && hasPortrait(speciesId) ? speciesId : 'human';
+  if ((SPECIES_IDS as readonly string[]).includes(speciesId) && hasPortrait(speciesId)) return speciesId;
+  // Species painted only as faces (Hoplings, Whiskerfolk) show their first face.
+  return heroFaces(speciesId)[0] ?? 'human';
 }
 
 /** The portrait a hero uses: the face chosen at creation, else (older saves, damaged data) the species sample. */

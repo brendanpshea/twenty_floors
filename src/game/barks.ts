@@ -53,6 +53,7 @@ export class BarkDirector {
       taught,
       mem: this.mem,
       roll: this.roll(),
+      species: state.pc.build.speciesId,
       ...(opts.key !== undefined ? { key: opts.key } : {}),
     });
     if (!bark) return false;
@@ -84,6 +85,8 @@ export class BarkDirector {
     const { state } = this.ctx;
     const rt = state.companion;
     if (!rt || rt.dispersed || state.mode !== 'explore') return;
+    // Floor 1, once a run: a remark about the hero's species (only the species that have lines).
+    if (state.depth === 1 && !(rt.state.taught ?? []).includes('meetSpecies') && this.say('meetSpecies')) return;
     const next = nextTeach(rt.state.taught ?? []);
     if (next) this.say(next);
   }

@@ -1,5 +1,6 @@
 import {
   BufferAttribute,
+  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
@@ -193,6 +194,7 @@ function furGeometry(src: BufferGeometry, isHead: boolean, coat: Coat, unit: num
 // ---------------------------------------------------------------- parts
 
 const unitSphere = new SphereGeometry(1, 7, 5);
+const unitBox = new BoxGeometry(1, 1, 1);
 const unitCone3 = new ConeGeometry(1, 1, 3);
 
 function lambert(color: number, mats: Material[], extra: { vertexColors?: boolean } = {}): MeshLambertMaterial {
@@ -214,14 +216,14 @@ function blob(mat: Material, pos: [number, number, number], size: [number, numbe
 function catEar(side: number, outer: Material, inner: Material): Group {
   const g = new Group();
   const o = new Mesh(unitCone3, outer);
-  o.scale.set(0.24, 0.56, 0.1);
-  o.position.set(0, 0.28, 0);
+  o.scale.set(0.31, 0.74, 0.12);
+  o.position.set(0, 0.37, 0);
   const i = new Mesh(unitCone3, inner);
-  i.scale.set(0.16, 0.4, 0.07);
-  i.position.set(0, 0.22, 0.05);
+  i.scale.set(0.2, 0.52, 0.08);
+  i.position.set(0, 0.29, 0.06);
   o.castShadow = true;
   g.add(o, i);
-  g.position.set(0.34 * side, 0.84, 0.02);
+  g.position.set(0.34 * side, 0.82, 0.02);
   g.rotation.set(-0.12, 0, -0.32 * side);
   return g;
 }
@@ -229,17 +231,17 @@ function catEar(side: number, outer: Material, inner: Material): Group {
 /** A long rabbit ear: an elongated blob with a warm inner. `flop` lets it hang down the side of the head. */
 function rabbitEar(side: number, outer: Material, inner: Material, flop: boolean): Group {
   const pivot = new Group();
-  const o = blob(outer, [0, 0.55, 0], [0.16, 0.58, 0.06]);
-  const i = blob(inner, [0, 0.55, 0.04], [0.1, 0.45, 0.03]);
+  const o = blob(outer, [0, 0.72, 0], [0.2, 0.76, 0.07]);
+  const i = blob(inner, [0, 0.72, 0.05], [0.12, 0.6, 0.035]);
   pivot.add(o, i);
   pivot.position.set(0.22 * side, 0.88, -0.02);
   pivot.rotation.set(-0.08, 0, flop ? side * 2.05 : -side * 0.14);
   if (flop) {
     // Hanging: shorter reach so it rests at the cheek.
-    o.scale.set(0.15, 0.44, 0.055);
-    o.position.y = 0.4;
-    i.position.y = 0.4;
-    i.scale.set(0.09, 0.32, 0.03);
+    o.scale.set(0.2, 0.55, 0.07);
+    o.position.y = 0.5;
+    i.position.y = 0.5;
+    i.scale.set(0.12, 0.42, 0.035);
   }
   return pivot;
 }
@@ -299,7 +301,7 @@ function whiskers(mat: Material): Group {
   const g = new Group();
   for (const side of [1, -1]) {
     for (let k = 0; k < 3; k++) {
-      const w = new Mesh(unitSphere, mat);
+      const w = new Mesh(unitBox, mat);
       w.scale.set(0.22, 0.008, 0.008);
       w.position.set(0.28 * side, 0.3 + (k - 1) * 0.04, 0.5);
       w.rotation.set(0, side * 0.35, side * (k - 1) * 0.22);

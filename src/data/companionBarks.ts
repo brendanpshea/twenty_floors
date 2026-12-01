@@ -20,7 +20,9 @@ export type BarkKind =
   | 'dispersed'
   | 'returned'
   | 'heroLow'
-  | 'bossDown';
+  | 'bossDown'
+  /** Floor 1, once a run: a remark about the hero's species (SPECIES_BARKS). */
+  | 'meetSpecies';
 
 export type BarkLine = string;
 
@@ -49,6 +51,7 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   returned: { tier: 'core', major: true, teach: false },
   heroLow: { tier: 'extra', major: false, teach: false },
   bossDown: { tier: 'extra', major: false, teach: false },
+  meetSpecies: { tier: 'extra', major: false, teach: true },
 };
 
 /** The order the one-time lessons come in. */
@@ -180,7 +183,24 @@ export const BARKS: Record<string, BarkPool> = {
   },
 };
 
+/** A light remark about the hero's species, said once on floor 1 (companion id -> species id -> lines). */
+export const SPECIES_BARKS: Record<string, Record<string, BarkLine[]>> = {
+  sphinx_of_wonder: {
+    hopling: ['Such fine ears you have.', 'Your ears miss nothing.'],
+    whiskerfolk: ['You walk so softly, friend.', 'Quiet paws. I like it.'],
+  },
+  pseudodragon: {
+    hopling: ['*chirp?* *sniff*', '*puff* *tilts head*'],
+    whiskerfolk: ['*hiss?* *sniff*', '*puff* *wary chirp*'],
+  },
+  blink_dog: {
+    hopling: ['*yip!* *sniff sniff*', '*woof?* *tail wag*'],
+    whiskerfolk: ['*woof?* *eyes the tail*', '*huff* *sniff*'],
+  },
+};
+
 /** The pool for a companion and a kind: its own, else its voice's default. */
-export function poolFor(companionId: string, voice: CompanionDef['voice'], kind: BarkKind): BarkLine[] {
+export function poolFor(companionId: string, voice: CompanionDef['voice'], kind: BarkKind, speciesId?: string): BarkLine[] {
+  if (kind === 'meetSpecies') return (speciesId !== undefined ? SPECIES_BARKS[companionId]?.[speciesId] : undefined) ?? [];
   return BARKS[companionId]?.[kind] ?? DEFAULT_POOLS[voice][kind] ?? [];
 }
