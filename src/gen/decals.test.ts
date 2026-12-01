@@ -97,4 +97,19 @@ describe('decal placement', () => {
     expect(all.has('coin_spill')).toBe(true);
     expect(ids('crypt').has('frost_patch')).toBe(false);
   });
+
+  it('uses the second sheet: hell circles, ice puddles, wet puddles, gems and a lair colour decal', () => {
+    const ids = (t: ThemeId): Set<string> => new Set(floors.filter(([th]) => th === t).flatMap(([th, s, d]) => (plan(th, s, d).decals ?? []).map((x) => x.id)));
+    expect(ids('hell').has('hell_circle')).toBe(true);
+    expect(ids('hell').has('arcane_circle')).toBe(false);
+    expect(ids('ice').has('ice_puddle')).toBe(true);
+    const wet = new Set([...ids('sewers'), ...ids('marsh'), ...ids('depths')]);
+    expect(wet.has('water_puddle')).toBe(true);
+    const all = new Set(themes.flatMap((t) => [...ids(t)]));
+    expect(all.has('gem_scatter')).toBe(true);
+    const lairIds = new Set<string>();
+    for (let seed = 1; seed <= 12; seed++) for (const d of generateFloor({ seed, depth: 20, theme: 'lair' }).decals ?? []) lairIds.add(d.id);
+    expect(['lava_crack', 'lightning_burn', 'poison_mist', 'acid_pool', 'ice_puddle'].some((id) => lairIds.has(id))).toBe(true);
+    for (const id of ['ash_pile', 'tar_puddle', 'bone_scatter', 'dust_rubble']) expect(all.has(id), id).toBe(true);
+  });
 });

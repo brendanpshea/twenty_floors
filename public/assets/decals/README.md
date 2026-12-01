@@ -1,11 +1,13 @@
-# Floor decal textures (being wired into the game)
+# Floor decal textures (wired into the game)
 
-Twelve top-down floor decals cut from a 4 × 4 grid the project owner generated with an image model (30 November 2026).
-The grid's "transparency" was a checkerboard painted into the JPEG; it was removed per pixel (per-square background
-estimate, colour unmixing), then longest side 256 px, WebP.
+Twenty-eight top-down floor decals, cut from two 4 x 4 grids the project owner generated with an image model (first sheet
+30 November 2026, second sheet 1 December 2026 on a magenta key instead of the painted checkerboard). The key was
+removed per pixel (background estimate, colour unmixing), then longest side 256 px, WebP.
 
-blood_pool, blood_smear, scorch_blast, ember_burn, slime_toxic, slime_trail, ichor_splat, frost_patch, moss_patch,
-claw_marks, arcane_circle, coin_spill.
+First sheet: blood_pool, blood_smear, scorch_blast, ember_burn, slime_toxic, slime_trail, ichor_splat, frost_patch,
+moss_patch, claw_marks, arcane_circle, coin_spill.
 
-Left out: water_puddle, ash_pile and dust_rubble (grey or see-through paint over the checkerboard cannot be separated
-cleanly), and the hell ritual circle (a six-pointed star and letter-like glyphs again).
+Second sheet: acid_pool, ash_pile, bone_scatter, dust_rubble, gem_scatter, hell_circle, ice_puddle, lava_crack,
+lightning_burn, poison_mist, potion_spill, sand_drift, spider_web, straw_scatter, tar_puddle, water_puddle.
+
+The table (pixel size, size in cells, dim) is src/core/decals.ts; placement is src/gen/decals.ts and dressEncounters.
