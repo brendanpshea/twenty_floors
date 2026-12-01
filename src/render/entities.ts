@@ -517,6 +517,8 @@ export class EntityManager {
     if (anim === 'death') {
       e.dead = true;
       this.pickDirty = true;
+      // A dying creature drops every ring at once (foot, target and selection), whatever state updates follow.
+      this.hideRings(e);
     }
     const isChest = e.figure.kind === 'chest';
     if (isChest && anim === 'attack') e.chestWantOpen = true;
@@ -598,8 +600,8 @@ export class EntityManager {
       e.searchable = st.searchable;
       this.pickDirty = true;
     }
-    if (st.statuses !== undefined) this.setStatuses(e, st.statuses);
-    if (st.marked !== undefined) this.setMarked(e, st.marked);
+    if (st.statuses !== undefined) this.setStatuses(e, e.dead && st.dead !== false ? [] : st.statuses);
+    if (st.marked !== undefined) this.setMarked(e, st.marked && !(e.dead && st.dead !== false));
     if (st.lost !== undefined) this.setLost(e, st.lost);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));
@@ -620,7 +622,7 @@ export class EntityManager {
         e.ring.scale.setScalar(this.ringScale(e));
         e.root.add(e.ring);
       }
-      if (e.ring) e.ring.visible = st.selected;
+      if (e.ring) e.ring.visible = st.selected && !e.dead;
     }
     if (st.targetable !== undefined && st.targetable !== e.targetable) {
       e.targetable = st.targetable;
@@ -638,10 +640,12 @@ export class EntityManager {
     if (st.hpFraction !== undefined) this.setHp(e, st.hpFraction);
     if (st.dead !== undefined && st.dead !== e.dead) {
       e.dead = st.dead;
-      if (e.footRing) e.footRing.visible = !st.dead && !e.targetable;
       // A dead creature keeps no ring: neither the faint foot ring nor the red target ring.
-      if (e.targetRing) e.targetRing.visible = !st.dead && e.targetable;
-      if (st.dead && e.ring) e.ring.visible = false;
+      if (st.dead) this.hideRings(e);
+      else {
+        if (e.footRing) e.footRing.visible = !e.targetable;
+        if (e.targetRing) e.targetRing.visible = e.targetable;
+      }
       this.setFlashOpacity(e, true);
       if (st.dead && e.figure.kind === 'chest') e.chestWantOpen = true;
       if (st.dead) {
@@ -1304,6 +1308,15 @@ export class EntityManager {
   }
 
   /** Lasting condition and buff markers: replaces the creature's list; the figure returns to solid when Blur or invisibility ends. */
+  /** A dead creature drops every ring and marker: foot, target and selection rings, condition marks, Hunter's Mark. */
+  private hideRings(e: Entity): void {
+    if (e.footRing) e.footRing.visible = false;
+    if (e.targetRing) e.targetRing.visible = false;
+    if (e.ring) e.ring.visible = false;
+    this.setStatuses(e, []);
+    this.setMarked(e, false);
+  }
+
   private setStatuses(e: Entity, ids: string[]): void {
     const next = STATUS_IDS.filter((x) => ids.includes(x));
     if (next.length === e.statuses.length && next.every((x, i) => x === e.statuses[i])) return;
