@@ -1,3 +1,4 @@
+import { sparesDowned } from './sparing';
 import type { ActionDef, CombatApi, Command, Creature, DamageType, GameEvent, GridPos, NavGrid } from '../core/types';
 import { attacksLeft } from './combat';
 import { hasCondition } from './conditions';
@@ -322,7 +323,7 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const known = lastKnown(combat, c);
   // Vanish: a monster that lost track of the hero sees only the other hostile creatures (the companion).
   // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
-  const sparing = c.faction === 'enemy' && combat.creatures().some((o) => o.faction === 'ally' && isAlive(o));
+  const sparing = sparesDowned(c, combat.creatures(), nav);
   let hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o) && !(known && o.id === 'player') && !(sparing && o.downed));
   const occupiedByOther = (p: GridPos): boolean =>
     combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);

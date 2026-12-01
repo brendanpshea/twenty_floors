@@ -1,3 +1,4 @@
+import { sparesDowned } from './sparing';
 import type { Rng } from '../core/rng';
 import type {
   Ability,
@@ -3180,7 +3181,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Pull Out reaches only a friend in the freezing water of broken ice.
         if (def.effects?.includes('pullOut') && (o === att || !icy.has(o.id))) return false;
         // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
-        if (o.downed && !t.friendly && att.faction === 'enemy' && companionStands()) return false;
+        if (o.downed && !t.friendly && att.faction === 'enemy' && companionStands() && sparesDowned(att, all, nav)) return false;
         return sideOk && inReach(att, def, o);
       })
       .map((o) => o.id);
