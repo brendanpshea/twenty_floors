@@ -58,7 +58,9 @@ describe('model-backed props', () => {
     const used = new Set<string>();
     for (const mp of Object.values(MODEL_PROPS)) for (const v of mp.variants) used.add(`${v.pack}/${v.node}`);
     for (const [id, pack] of Object.entries(manifest.packs)) {
-      const unused = pack.models.filter((m) => !used.has(`${id}/${m}`));
+      // retired from use but still in the packed glb until the packs are next rebuilt (tools/assets/build-props.mjs)
+      const RETIRED = new Set(['kn_graveyard/monolith']);
+      const unused = pack.models.filter((m) => !used.has(`${id}/${m}`) && !RETIRED.has(`${id}/${m}`));
       expect(unused, id).toEqual([]);
     }
   });

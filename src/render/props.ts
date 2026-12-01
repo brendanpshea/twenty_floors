@@ -50,7 +50,7 @@ const BUILDERS: Record<string, Builder> = {
       // Floor-detail themes: rubble is scenery, not a pickup or an obstacle. Low, flat chips close to the floor's own
       // colour, so it reads as part of the floor rather than as something to click.
       const a = tintToward(p.stone, look.floorB, 0.55);
-      const b = tintToward(p.stoneDark, look.floorA, 0.45);
+      const b = tintToward(p.stone, look.floorA, 0.3);
       const chips: [number, number, number, number][] = [
         [-0.3, -0.2, 0.23, a], [0.3, 0.1, 0.17, b], [-0.05, 0.38, 0.13, a], [0.12, -0.42, 0.1, b],
         [0.48, -0.35, 0.08, a], [-0.52, 0.22, 0.09, b], [0.05, 0.05, 0.07, a], [-0.35, 0.5, 0.06, b],
@@ -497,7 +497,7 @@ const BUILDERS: Record<string, Builder> = {
   },
   // Tall iron floor candelabra (~1.9 high): tripod foot, shaft, three arms with candles and cold arcane flames.
   candelabra: (look) => {
-    const p = look.prop;
+    const p = { ...look.prop, iron: tintToward(look.prop.iron, 0xc8a24a, 0.75) }; // brass, so it does not vanish into dark floors
     const g = new GeoBuilder();
     const glow = new GeoBuilder();
     g.cyl(0.3, 0.38, 0.1, 6, p.iron, { y: 0.05 });
@@ -613,27 +613,37 @@ const BUILDERS: Record<string, Builder> = {
   },
   // Fat iron pot (~1.1 across, 1.0 high) on three stubby legs, filled to the brim with molten metal.
   crucible: (look) => {
-    const p = look.prop;
+    // A squat iron pot on three legs with a pouring lip, a hoop handle over the top, a ladle laid across the rim and glowing
+    // molten metal inside with a drip down the lip. Iron is lightened so the pot reads against dark foundry floors.
+    const iron = tintToward(look.prop.iron, 0xc0b4a8, 0.4);
     const g = new GeoBuilder();
     const glow = new GeoBuilder();
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.4;
-      g.cyl(0.08, 0.1, 0.36, 5, p.iron, { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, y: 0.16, shade: 0.9 });
-      g.box(0.2, 0.05, 0.2, p.iron, { x: Math.cos(a) * 0.4, z: Math.sin(a) * 0.4, y: 0.03, shade: 0.8 });
+      g.cyl(0.08, 0.1, 0.36, 5, iron, { x: Math.cos(a) * 0.36, z: Math.sin(a) * 0.36, y: 0.16, shade: 0.9 });
+      g.box(0.2, 0.05, 0.2, iron, { x: Math.cos(a) * 0.4, z: Math.sin(a) * 0.4, y: 0.03, shade: 0.8 });
     }
-    g.cyl(0.5, 0.36, 0.2, 10, p.iron, { y: 0.35, shade: 1.4 });
-    g.cyl(0.58, 0.5, 0.45, 10, p.iron, { y: 0.67, shade: 1.7 }); // belly
-    g.cyl(0.54, 0.58, 0.18, 10, p.iron, { y: 0.9, shade: 1.5 });
+    g.cyl(0.5, 0.36, 0.2, 10, iron, { y: 0.35, shade: 1.1 });
+    g.cyl(0.58, 0.5, 0.45, 10, iron, { y: 0.67, shade: 1.3 }); // belly
+    g.cyl(0.54, 0.58, 0.18, 10, iron, { y: 0.9, shade: 1.15 });
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
-      g.box(0.22, 0.09, 0.12, p.iron, { x: Math.cos(a) * 0.52, z: Math.sin(a) * 0.52, y: 0.99, ry: -a + Math.PI / 2, shade: 1.35 }); // rim
+      g.box(0.22, 0.09, 0.12, iron, { x: Math.cos(a) * 0.52, z: Math.sin(a) * 0.52, y: 0.99, ry: -a + Math.PI / 2, shade: 1.1 }); // rim
     }
-    g.box(0.26, 0.08, 0.1, p.iron, { x: 0.68, y: 0.8, shade: 1.2 }); // lugs
-    g.box(0.26, 0.08, 0.1, p.iron, { x: -0.68, y: 0.8, shade: 1.2 });
-    glow.cyl(0.48, 0.48, 0.04, 10, 0xffffff, { y: 0.96, shade: 0.7 }); // molten surface
+    g.box(0.3, 0.1, 0.34, iron, { x: 0.0, y: 0.98, z: -0.62, rx: -0.35, shade: 1.0 }); // pouring lip
+    // hoop handle over the top, tilted back
+    g.box(0.07, 0.62, 0.07, iron, { x: -0.56, y: 1.15, rz: -0.25, shade: 1.0 });
+    g.box(0.07, 0.62, 0.07, iron, { x: 0.56, y: 1.15, rz: 0.25, shade: 1.0 });
+    g.box(1.1, 0.07, 0.07, iron, { y: 1.5, shade: 1.1 });
+    // ladle laid across the rim
+    g.box(0.06, 0.06, 0.95, iron, { x: 0.15, y: 1.06, z: 0.3, ry: 0.5, shade: 0.9 });
+    g.cyl(0.11, 0.08, 0.08, 6, iron, { x: 0.45, y: 1.06, z: 0.7, shade: 1.0 });
+    glow.cyl(0.48, 0.48, 0.04, 10, 0xffffff, { y: 0.96, shade: 0.8 }); // molten surface
     glow.cyl(0.26, 0.26, 0.04, 8, 0xffffff, { x: 0.05, y: 0.975, z: -0.05, shade: 1.0, top: 0xffffff });
     glow.ico(0.1, 0, 0xffffff, { x: -0.2, y: 0.97, z: 0.18, sy: 0.4, shade: 1.2 });
     glow.ico(0.08, 0, 0xffffff, { x: 0.25, y: 0.97, z: 0.2, sy: 0.4, shade: 1.2 });
+    glow.box(0.12, 0.5, 0.04, 0xffffff, { x: 0, y: 0.78, z: -0.74, shade: 1.1 }); // drip down the lip
+    glow.ico(0.1, 0, 0xffffff, { x: 0, y: 0.5, z: -0.8, sy: 0.5, shade: 1.0 }); // puddle
     return { lit: g.build(), glow: glow.build(), glowKind: 'flame' };
   },
   // Neat stack of nine iron bars on a low pallet (~1.3 x 0.9 x 0.6), a couple of them bright.
