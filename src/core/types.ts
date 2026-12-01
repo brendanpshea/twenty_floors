@@ -2536,7 +2536,7 @@ export interface GameUi {
 // Chest lock puzzles (logic in src/puzzles, view in src/ui/puzzles)
 // ---------------------------------------------------------------------------
 
-export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards' | 'picturecross';
+export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards' | 'picturecross' | 'potiondrop';
 
 /** Same spec, same puzzle, always. */
 export interface PuzzleSpec {

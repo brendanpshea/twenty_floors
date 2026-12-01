@@ -8,7 +8,7 @@ import { PUZZLE_KINDS, W_FLAG, W_HIDDEN, W_OPEN, W_SPRUNG } from './types';
 import type { ConduitsInstance, PuzzleInstance, PuzzleKind, PuzzleState, RunesInstance, TumblerGuess, TumblersInstance, WardsInstance } from './types';
 
 const DIFFS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const SEEDS: Record<PuzzleKind, number> = { runes: 25, tumblers: 25, conduits: 12, wards: 15, picturecross: 10 };
+const SEEDS: Record<PuzzleKind, number> = { runes: 25, tumblers: 25, conduits: 12, wards: 15, picturecross: 10, potiondrop: 12 };
 
 function play(inst: PuzzleInstance): PuzzleState {
   let s = start(inst);

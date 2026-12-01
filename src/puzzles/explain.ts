@@ -47,4 +47,12 @@ export const EXPLAINERS: Record<PuzzleKind, Explainer> = {
       'Start with a long run in a short line: it must cover the middle. Every board can be solved by logic alone.',
     ],
   },
+  potiondrop: {
+    title: 'How a Potion Lock works',
+    lines: [
+      'The dark blobs are curse motes. Drop each potion in turn: turn it, aim it at a column and let it fall. The whole queue is shown.',
+      'Four or more of one colour in a line, across or down, clear, motes too. Loose halves fall, and a fall can clear again: a chain.',
+      'Clear every mote before the potions run out. Undo takes the last potion back; dropping one that ruins the board counts as a mistake.',
+    ],
+  },
 };

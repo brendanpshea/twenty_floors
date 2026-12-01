@@ -8,7 +8,7 @@ import type { PuzzleGrade, PuzzleKind } from '../core/types';
 // The shared contracts live in core/types.ts; re-exported here for the puzzle modules.
 export type { PlayerSkill, PuzzleKind, PuzzleResult, PuzzleSpec } from '../core/types';
 
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards', 'picturecross'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards', 'picturecross', 'potiondrop'];
 
 export type Grade = PuzzleGrade;
 export type Outcome = 'solved' | 'skipped' | 'failed';
@@ -126,7 +126,33 @@ export interface PictureCrossInstance extends InstanceBase {
   solution: boolean[];
 }
 
-export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance | PictureCrossInstance;
+export interface PotionDropData {
+  /** Flask width (always 6) and height (10 to 13). */
+  w: number;
+  h: number;
+  /** Colours in play (3 or 4; a decoy fifth shows only in capsules). */
+  colours: number;
+  /** The flask at the start, h * w cells: 0 empty, 1..5 a potion half, 8 + colour a curse mote. Row 0 is the top. */
+  start: number[];
+  /** Every capsule in the order it comes: [half A, half B], colours 1..5. Fully visible to the player. */
+  queue: [number, number][];
+  /** Curse motes at the start. */
+  motes: number;
+  /** Capsules beyond the ones the planned solution needs (how forgiving the queue is). */
+  slack: number;
+  /** The longest chain (clear steps in one drop) the stored solution makes; 2 or more means a chain is needed. */
+  chain: number;
+  /** Search nodes the solver needed to find a solution (a rough measure of how hard the board is to read). */
+  effort: number;
+}
+export interface PotionDropInstance extends InstanceBase {
+  kind: 'potiondrop';
+  data: PotionDropData;
+  /** A drop for the first capsules of the queue that clears every mote (found and verified by the solver). */
+  solution: { x: number; rot: 0 | 1 | 2 | 3 }[];
+}
+
+export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance | PictureCrossInstance | PotionDropInstance;
 
 // ---------------------------------------------------------------------------
 // Moves and states
@@ -140,7 +166,9 @@ export type ConduitsMove =
 export type WardsMove = { type: 'open'; cell: number } | { type: 'flag'; cell: number };
 /** value: 0 clear, 1 fill, 2 cross out (known empty). */
 export type PictureCrossMove = { type: 'mark'; cell: number; value: 0 | 1 | 2 };
-export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove | PictureCrossMove;
+/** Drop the current capsule: x is its leftmost column (0-based), rot 0 flat, 1 upright, 2 flat reversed, 3 upright reversed. Undo takes back the last drop. */
+export type PotionDropMove = { type: 'drop'; x: number; rot: 0 | 1 | 2 | 3 } | { type: 'undo' };
+export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove | PictureCrossMove | PotionDropMove;
 
 export interface RunesState {
   kind: 'runes';
@@ -209,7 +237,43 @@ export interface PictureCrossState {
   solved: boolean;
 }
 
-export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState | PictureCrossState;
+/** What a drop did, for the view to animate. */
+export interface PotionDropTrace {
+  /** Where the capsule's two halves first came to rest (flask indices). */
+  landed: [number, number];
+  /** The clear steps in order: the cells that cleared (indices at that moment) and what they held. */
+  steps: { cleared: number[]; values: number[] }[];
+  chain: number;
+}
+export interface PotionDropSnapshot {
+  cells: number[];
+  next: number;
+  plan: { x: number; rot: 0 | 1 | 2 | 3 }[] | null;
+  dead: boolean;
+}
+export interface PotionDropState {
+  kind: 'potiondrop';
+  inst: PotionDropInstance;
+  /** The flask now (see PotionDropData.start). */
+  cells: number[];
+  /** Index of the capsule to drop next (queue.length when none is left). */
+  next: number;
+  /** Drops that made the board unsolvable (the lock only notices after the fact). */
+  mistakes: number;
+  /** Drops made, undone ones included. */
+  moves: number;
+  solved: boolean;
+  /** A known way to finish from here; null when not known. */
+  plan: { x: number; rot: 0 | 1 | 2 | 3 }[] | null;
+  /** The board is proved unsolvable (or the potions are gone with curses left): undo, or reset. */
+  dead: boolean;
+  /** Boards before each drop, for Undo. */
+  history: PotionDropSnapshot[];
+  /** The last drop's effects. */
+  trace: PotionDropTrace | null;
+}
+
+export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState | PictureCrossState | PotionDropState;
 
 // ---------------------------------------------------------------------------
 // Adaptive skill
