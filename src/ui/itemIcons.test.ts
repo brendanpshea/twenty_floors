@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../data/items';
 import { ARROWS_OF_SLAYING, MAGIC_ITEMS } from '../data/magicItems';
 import { TOMES } from '../data/tomes';
-import { ICON_NAMES, itemIconFor } from './itemIcons';
+import { GOLD_ICONS, ICON_NAMES, itemIconFor } from './itemIcons';
 
 const DIR = 'public/assets/icons';
 const ALL = [...new Map([...ITEMS, ...MAGIC_ITEMS, ...ARROWS_OF_SLAYING, ...TOMES].map((i) => [i.id, i])).values()];
@@ -54,9 +54,9 @@ describe('item icons', () => {
   });
 
   it('every icon file is used by at least one item (unused ones are listed)', () => {
-    const used = new Set(ALL.map((i) => itemIconFor(i)));
+    const used = new Set<string | undefined>([...ALL.map((i) => itemIconFor(i)), ...GOLD_ICONS]);
     const unused = ICON_NAMES.filter((n) => !used.has(n));
     if (unused.length) console.warn(`Unused item icons (${unused.length}): ${unused.join(', ')}`);
-    expect(unused.length).toBeLessThanOrEqual(24);
+    expect(unused.length).toBeLessThanOrEqual(17);
   });
 });

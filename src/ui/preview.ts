@@ -616,6 +616,20 @@ const SCREENS: Record<string, Runner> = {
       .then((r) => say(`victory -> ${r}`));
   },
   banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges'),
+  loot: () => {
+    pushHud();
+    ui.loot({ source: 'chest', gold: 64, items: [{ itemId: 'potion_healing', quantity: 2 }, { itemId: 'longsword_plus1', quantity: 1 }] });
+  },
+  'loot-boss': () => {
+    pushHud();
+    ui.loot({ source: 'boss', gold: 480, items: [{ itemId: 'ring_of_protection', quantity: 1 }, { itemId: 'plate_plus1', quantity: 1 }, { itemId: 'potion_greater_healing', quantity: 3 }, { itemId: 'dagger', quantity: 1 }] });
+  },
+  'loot-queue': () => {
+    pushHud();
+    ui.loot({ source: 'chest', gold: 40, items: [] });
+    ui.loot({ source: 'chest', gold: 25, items: [{ itemId: 'potion_healing', quantity: 1 }] });
+    ui.loot({ source: 'chest', gold: 30, items: [{ itemId: 'potion_healing', quantity: 1 }] });
+  },
   loading: () => {
     ui.setLoading('Descending…');
     window.setTimeout(() => ui.setLoading(null), 2500);

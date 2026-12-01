@@ -26,6 +26,9 @@ export const ICON_NAMES = [
 ] as const;
 export type ItemIconName = (typeof ICON_NAMES)[number];
 
+/** Icons that are not items: the loot pop-up's gold (a pile, or a pouch for a big purse). */
+export const GOLD_ICONS = ['gold_pile', 'coin_pouch'] as const satisfies readonly ItemIconName[];
+
 /** Where the icon files are served from, under the app's base URL (works for a sub-path deploy too). */
 export function itemIconUrl(name: string): string {
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? './';

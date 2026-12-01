@@ -617,3 +617,85 @@
     opacity: 0.8;
   }
 }
+
+/* ---------- Loot pop-up ---------- */
+
+.tf-layer--loot {
+  display: grid;
+  place-items: start center;
+  /* Below the floor label and the initiative strip, above the map and the action bar. */
+  padding: calc(env(safe-area-inset-top, 0px) + 88px) 16px 0;
+}
+.tf-loot {
+  width: min(100%, 300px);
+  padding: 8px 12px 10px;
+  border: 1px solid var(--tf-line);
+  border-radius: var(--tf-radius);
+  background: var(--tf-panel-solid);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: tf-loot-in 220ms ease both;
+}
+.tf-loot-title {
+  font-family: var(--tf-serif);
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--tf-gold-hi);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--tf-line-soft);
+}
+.tf-loot-list {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tf-loot-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--tf-text);
+}
+.tf-loot-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  color: var(--tf-gold-hi);
+}
+.tf-loot-icon svg {
+  width: 24px;
+  height: 24px;
+}
+.tf-loot-name {
+  min-width: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+.tf-loot-row--gold .tf-loot-name {
+  color: var(--tf-gold-hi);
+}
+.tf-loot-rar .tf-loot-name {
+  color: var(--tf-rar);
+}
+@keyframes tf-loot-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-loot {
+    animation: none;
+  }
+}

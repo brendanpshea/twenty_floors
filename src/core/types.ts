@@ -2308,6 +2308,14 @@ export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attun
  * The DOM overlay. Implemented in src/ui. Pure presentation: it renders the
  * models it is given and reports intents. It never imports rules or render.
  */
+/** One pickup batch, for the loot pop-up. The log line is separate. */
+export interface LootEvent {
+  /** Where it came from: an ordinary chest, the boss's hoard, or something else found. */
+  source: 'chest' | 'boss' | 'found';
+  gold: number;
+  items: { itemId: string; quantity: number }[];
+}
+
 export interface GameUi {
   /**
    * The slot picker. For `new` and `delete` the screen first awaits `confirmAction`
@@ -2327,6 +2335,8 @@ export interface GameUi {
   showVictory(info: { floorsCleared: number; summary?: VictorySummary }): Promise<'new' | 'title'>;
   /** Brief centered banner, e.g. "Floor 2: The Forgotten Crypt" or "Combat!". */
   banner(text: string, subtext?: string): void;
+  /** A small pop-up of what was just picked up (gold and items). */
+  loot(event: LootEvent): void;
   /** Full-screen loading veil with a message; call with null to hide. */
   setLoading(message: string | null): void;
   /**
