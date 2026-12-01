@@ -31,8 +31,20 @@ const BOOKCASE: ShelfSpec = {
   rows: [{ y: 0.63, gap: 0.235 }, { y: 0.94, gap: 0.235 }, { y: 1.24, gap: 0.245 }, { y: 1.55, gap: 0.13 }],
 };
 
+/**
+ * The low tier's procedural bookcase frame (props.ts `bookshelfFrame`, books left out): double-sided, so the same openings are
+ * filled on both faces of the central back panel. Rows sit on the frame's four boards, the opening reaching the board above.
+ */
+export const PROC_SHELF = 'Proc';
+const PROC: ShelfSpec = {
+  hw: 0.83,
+  zBack: 0.015,
+  zFront: 0.3,
+  rows: [{ y: 0.19, gap: 0.46 }, { y: 0.72, gap: 0.46 }, { y: 1.25, gap: 0.46 }, { y: 1.78, gap: 0.46 }],
+};
+
 /** Models that get books (the cabinet has doors). */
-const SHELVES: Record<string, ShelfSpec> = { Bookcase_2: BOOKCASE, Bookcase_2_lo: BOOKCASE };
+const SHELVES: Record<string, ShelfSpec> = { Bookcase_2: BOOKCASE, Bookcase_2_lo: BOOKCASE, [PROC_SHELF]: PROC };
 
 export const hasBooks = (node: string): boolean => node in SHELVES;
 
@@ -142,9 +154,8 @@ function extra(s: Soup, kind: number, r: () => number): number {
   return 0.14;
 }
 
-function shelfBooks(theme: ThemeId, quality: QualityLevel, variant: number, spec: ShelfSpec, thick: number): Soup {
+function shelfBooks(theme: ThemeId, quality: QualityLevel, variant: number, spec: ShelfSpec, thick: number, s = new Soup()): Soup {
   const r = rng(hashSeed(theme, quality, variant));
-  const s = new Soup();
   const low = quality === 'low';
   const nRows = spec.rows.length;
   // which row carries the oddity, and the stack
@@ -228,10 +239,19 @@ export function buildBookGeometry(theme: ThemeId, node: string, variant: number,
   if (!spec) return null;
   const budget = BOOK_BUDGET[quality];
   let thick = quality === 'low' ? 1.9 : 1.0;
-  let s = shelfBooks(theme, quality, variant, spec, thick);
-  for (let i = 0; i < 12 && s.pos.length / 9 > budget; i++) {
+  const make = (): Soup => {
+    const s = shelfBooks(theme, quality, variant, spec, thick);
+    if (node === PROC_SHELF) {
+      const from = s.pos.length;
+      shelfBooks(theme, quality, variant + 50, spec, thick, s);
+      s.place(from, { ry: Math.PI }); // the other face of the case
+    }
+    return s;
+  };
+  let s = make();
+  for (let i = 0; i < 16 && s.pos.length / 9 > budget; i++) {
     thick *= 1.1;
-    s = shelfBooks(theme, quality, variant, spec, thick);
+    s = make();
   }
   return s.geo();
 }

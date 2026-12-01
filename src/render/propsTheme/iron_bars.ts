@@ -1,3 +1,4 @@
+import { Color } from 'three';
 import { GeoBuilder } from '../gb';
 import { Soup, bezier, lift, mixc, rgb, tube } from '../procgeoTheme';
 import type { PG, V3 } from '../procgeoTheme';
@@ -10,7 +11,7 @@ const CONFIGS: BarsCfg[] = [
   { bent: [[3, 0.5]], missing: [], rust: 0, skeleton: false },
   { bent: [[2, 0.55], [4, 0.4], [5, -0.4]], missing: [], rust: 0.3, skeleton: false },
   { bent: [[1, 0.6]], missing: [4], rust: 0.8, skeleton: false },
-  { bent: [[3, -0.35]], missing: [], rust: 0.55, skeleton: true },
+  { bent: [[5, -0.35]], missing: [], rust: 0.55, skeleton: true },
 ];
 
 /**
@@ -38,7 +39,7 @@ export function buildIronBars(look: ThemeLook, vi = 0): PG {
       continue;
     }
     if (bentAt.has(i)) continue;
-    g.cyl(0.04, 0.04, 2.0, 6, iron, { x, y: 1.25, shade: 1.1 });
+    g.cyl(0.04, 0.04, 2.0, 5, iron, { x, y: 1.25, shade: 1.1 });
     g.sphere(0.06, 5, 3, iron, { x, y: 0.31, shade: 1.3 }); // socket collars
     g.sphere(0.06, 5, 3, iron, { x, y: 2.19, shade: 1.3 });
   }
@@ -55,17 +56,25 @@ export function buildIronBars(look: ThemeLook, vi = 0): PG {
     g.sphere(0.06, 5, 3, iron, { x: x0, y: 0.31, shade: 1.3 });
   }
   if (cfg.skeleton) {
-    // a prisoner long dead, slumped on the floor behind the bars
-    const bone = p.bone;
-    const z = -0.2;
-    g.box(0.34, 0.1, 0.2, bone, { x: -0.25, y: 0.3, z, ry: 0.2, shade: 1.0 }); // pelvis
-    g.box(0.24, 0.3, 0.14, bone, { x: -0.15, y: 0.5, z, rz: -0.5, shade: 1.05 }); // ribcage, leaning
-    for (const k of [0, 2]) g.box(0.3, 0.03, 0.16, 0xcfc8b0, { x: -0.15 + k * 0.03, y: 0.44 + k * 0.08, z: z + 0.01, rz: -0.5, shade: 1.1 }); // ribs
-    g.sphere(0.1, 6, 4, bone, { x: 0.0, y: 0.68, z, sy: 0.9, shade: 1.15 }); // skull lolling to the side
-    g.box(0.45, 0.06, 0.07, bone, { x: -0.5, y: 0.22, z: z + 0.1, ry: 0.4, shade: 1.0 }); // thigh
-    g.box(0.07, 0.06, 0.4, bone, { x: -0.72, y: 0.1, z: z + 0.25, ry: 0.2, shade: 0.95 }); // shin
-    g.box(0.06, 0.06, 0.38, bone, { x: -0.1, y: 0.2, z: z + 0.14, rx: 0.2, shade: 1.0 }); // arm reaching for the bars
-    g.box(0.1, 0.04, 0.06, 0x6a5a38, { x: 0.35, y: 0.28, z: z + 0.1, shade: 1.0 }); // a rusted shackle link
+    // a prisoner long dead, slumped against the bars between two of them (x -0.45), skull up at the bars and one arm hanging out
+    // through the gap onto the sill; bones lifted toward white so it reads at game zoom
+    const bone = new Color(p.bone).lerp(new Color(0xffffff), 0.4).getHex();
+    const dim = new Color(bone).multiplyScalar(0.82).getHex();
+    const x0 = -0.45, K = 1.6; // about a metre and a half of dead man: x, y and every size scale up, depths (z) keep their place
+    const bx = (w: number, h: number, d: number, col: number, o: { x?: number; y: number; z: number; rx?: number; ry?: number; shade?: number }): void => {
+      g.box(w * K, h * K, d * K, col, { ...o, x: x0 + ((o.x ?? x0) - x0) * K, y: o.y * K });
+    };
+    bx(0.34, 0.14, 0.22, dim, { y: 0.12, z: -0.5, ry: 0.1, shade: 1.0 }); // pelvis
+    bx(0.3, 0.42, 0.2, bone, { y: 0.45, z: -0.42, rx: 0.3, shade: 1.1 }); // ribcage, leaning to the bars
+    bx(0.38, 0.035, 0.24, 0xf8f2e0, { y: 0.4, z: -0.4, rx: 0.3, shade: 1.2 }); // ribs
+    g.sphere(0.16 * K, 6, 3, 0xf6f0de, { x: x0 + 0.06, y: 0.86 * K, z: -0.18, sy: 0.92, shade: 1.25 }); // skull, resting on the bars
+    bx(0.15, 0.08, 0.12, bone, { x: x0 + 0.04, y: 0.73, z: -0.14, shade: 1.1 }); // jaw
+    g.box(0.1, 0.1, 0.03, 0x1a1410, { x: x0 - 0.05, y: 0.9 * K, z: -0.0 }); // sockets
+    g.box(0.1, 0.1, 0.03, 0x1a1410, { x: x0 + 0.17, y: 0.9 * K, z: -0.0 });
+    bx(0.08, 0.08, 0.5, bone, { x: x0 + 0.04, y: 0.58, z: -0.08, rx: -0.5, shade: 1.1 }); // arm reaching through the bars
+    g.box(0.11, 0.11, 0.5, bone, { x: x0 + 0.06, y: 0.5, z: 0.2, rx: -0.4, shade: 1.1 }); // forearm onto the sill
+    g.box(0.16, 0.05, 0.18, 0xf8f2e0, { x: x0 + 0.06, y: 0.34, z: 0.46, ry: 0.3, shade: 1.15 }); // hand
+    for (const sx of [-0.1, 0.12]) bx(0.09, 0.09, 0.46, bone, { x: x0 + sx, y: 0.3, z: -0.32, rx: -0.55, shade: 1.05 }); // thigh, knee up
   }
   return { lit: mergeGeos(g.build(), s.geo()), glow: null };
 }

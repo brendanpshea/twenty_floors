@@ -44,6 +44,17 @@ describe('dragon hoards', () => {
     expect(g.lit.boundingBox!.max.y).toBeLessThan(2.2);
   });
 
+  it('have a small cheap pile at the low tier, and every tier is a low spill', () => {
+    for (const c of ['red', 'white']) {
+      for (let v = 0; v < HOARD_VARIANTS; v++) for (const tier of [0, 1, 2] as HoardTier[]) expect(hoardTris(buildHoard(tier, c, v, 'low')), `low ${c} ${tier}.${v}`).toBeLessThanOrEqual(600);
+    }
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const g = buildHoard(2, 'red', 1, q);
+      g.lit.computeBoundingBox();
+      expect(g.lit.boundingBox!.max.x - g.lit.boundingBox!.min.x).toBeGreaterThan(2.5);
+    }
+  });
+
   it('are sized by room: two large ones in the boss chamber of the last floor, small ones elsewhere', () => {
     const plan = generateFloor({ seed: 3, depth: 20, theme: 'lair' });
     const list = plan.props.filter((p) => p.type === 'gold_pile');
