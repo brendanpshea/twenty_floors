@@ -11,6 +11,7 @@ import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, varia
 import type { PackId } from './propModels';
 import { crystalCluster } from './crystals';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
+import { THEME_BUILDERS } from './propsTheme';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1176,6 +1177,7 @@ Object.assign(BUILDERS, {
   },
 } satisfies Record<string, Builder>);
 Object.assign(BUILDERS, LANDMARK_BUILDERS);
+Object.assign(BUILDERS, THEME_BUILDERS);
 
 /** Every prop type with its own builder (anything else draws as a rock). */
 export const PROP_TYPES: string[] = Object.keys(BUILDERS);
@@ -1398,7 +1400,7 @@ export function buildProps(
         const idx = Math.floor(h1 * 1000);
         if (built.glowKind === 'flame') {
           _col.setHex(look.altShare > 0 && hash2(p.pos.x, p.pos.y, 43) < look.altShare ? look.flameAlt : look.flame);
-        } else if (type === 'mushrooms' || type === 'giant_mushroom') _col.setHex(look.mushroom);
+        } else if (type === 'mushrooms' || type === 'giant_mushroom' || type === 'lm_mushroom_tree') _col.setHex(look.mushroom);
         else if (type === 'sigil') _col.setHex(0xff3a12);
         else if (type === 'ashes') _col.setHex(0xff5a18);
         else if (type === 'gold_pile') _col.setHex(0xffd870);
