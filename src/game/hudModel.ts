@@ -1,7 +1,9 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
-import type { ActionDef, CombatApi, Condition, Creature, Hazard, HelpMode, HudAction, HudInitiativeEntry, HudModel } from '../core/types';
+import type { ActionDef, CombatApi, HudFeatureSource, Condition, Creature, Hazard, HelpMode, HudAction, HudInitiativeEntry, HudModel } from '../core/types';
 import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { featPools } from '../rules/character';
+import { getSpecies, speciesResources } from '../rules/species';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
@@ -17,6 +19,20 @@ function hitDieOf(id: string): number {
 function classNameOf(id: string): string {
   if (!classNames) classNames = new Map(getCreationOptions().classes.map((c) => [c.id, c.name]));
   return classNames.get(id) ?? id;
+}
+
+/** Which source a limited-use pool belongs under in the expanded hero panel: species trait, feat, house rule or class. */
+export function featureSources(state: FloorState): (key: string) => { source: HudFeatureSource; sourceName?: string } {
+  const build = state.pc.build;
+  const species = getSpecies(build.speciesId);
+  const speciesKeys = new Set(species ? Object.keys(speciesResources(species, state.pc.level)) : []);
+  const featKeys = new Set(Object.keys(featPools(build)));
+  return (key) => {
+    if (key === 'lastStand') return { source: 'house' };
+    if (speciesKeys.has(key)) return { source: 'species', ...(species ? { sourceName: species.info.name } : {}) };
+    if (featKeys.has(key) || key.startsWith('spell:')) return { source: 'feat' };
+    return { source: 'class', sourceName: classNameOf(build.classId) };
+  };
 }
 
 /** The explore action for the companion's Prayer of Healing. */
@@ -126,6 +142,8 @@ function hudAction(
   if (left !== undefined) out.usesLeft = left;
   // A consumable from a quick slot is named with its stack: "Potion of Healing ×3".
   if ((a.id.startsWith('drink_') || a.id.startsWith('use_')) && left !== undefined) out.name = `${a.name} ×${left}`;
+  if (a.id.startsWith('drink_')) out.itemId = a.id.slice(6);
+  else if (a.id.startsWith('use_')) out.itemId = a.id.slice(4);
   return out;
 }
 
@@ -171,6 +189,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
   const shownHp = (c: Creature): number => state.shownHp.get(c.id) ?? c.hp;
   const heroHp = inCombat ? shownHp(player) : player.hp;
 
+  const sourceOf = featureSources(state);
   const model: HudModel = {
     mode: inCombat ? 'combat' : 'explore',
     floor: { depth: state.depth, themeName: state.themeName },
@@ -185,12 +204,13 @@ export function buildHudModel(inp: HudInputs): HudModel {
       ac: player.ac,
       conditions: conditionsOf(player).filter((c) => !(player.downed && c === 'unconscious')),
       ...(player.downed ? { down: { successes: player.downed.successes, failures: player.downed.failures, stable: player.downed.stable } } : {}),
+      // Quick-slot potions ("item:...") live on the action bar with their counts, not in the hero panel.
       resources: Object.entries(player.resources)
-        .filter(([key]) => !isHiddenResource(key) && !isSlotKey(key))
-        .map(([, p]) => ({ name: p.name, current: p.current, max: p.max })),
+        .filter(([key]) => !isHiddenResource(key) && !isSlotKey(key) && !key.startsWith('item:'))
+        .map(([key, p]) => ({ name: p.name, current: p.current, max: p.max, ...sourceOf(key) })),
       ...(slotCounts(player.resources).length > 0 ? { slots: slotCounts(player.resources) } : {}),
       ...(player.riders && player.riders.length > 0
-        ? { riders: player.riders.map((r) => ({ id: r.def.id, name: r.def.name, policy: r.policy, hint: riderHint(r.def, r.policy) })) }
+        ? { riders: player.riders.map((r) => ({ id: r.def.id, name: r.def.spell ?? r.def.name, policy: r.policy, hint: riderHint(r.def, r.policy) })) }
         : {}),
       ...(timedView(state.pc).length > 0 ? { timed: timedView(state.pc) } : {}),
       ...(state.prepared.length > 0
@@ -364,6 +384,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
         enabled: o.enabled && !busy && !state.finished,
         selected: false,
       };
+      if (o.target === 'companion') a.forCompanion = true;
       if (!a.enabled) a.disabledReason = busy ? 'Wait' : (o.reason ?? 'Not now');
       model.actions.push(a);
     }

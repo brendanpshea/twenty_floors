@@ -36,8 +36,8 @@ export function riderHint(def: RiderDef, policy: RiderPolicy): string {
   const how =
     policy === 'smart'
       ? mark
-        ? 'Smart skips easy fights.'
-        : 'Smart saves it for crits, bosses, elites, undead, fiends and finishing blows.'
+        ? 'Auto skips easy fights.'
+        : 'Auto saves it for crits, bosses, elites, undead, fiends and finishing blows.'
       : policy === 'always'
         ? mark
           ? 'Always marks a foe.'

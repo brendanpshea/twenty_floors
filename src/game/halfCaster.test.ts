@@ -42,7 +42,7 @@ describe('half-caster HUD', () => {
     ]);
     expect(p?.resources.some((r) => /slots/.test(r.name))).toBe(false);
     expect(p?.resources.some((r) => r.name === 'Free Smite')).toBe(true);
-    expect(p?.riders?.map((r) => [r.id, r.name, r.policy])).toEqual([['smite', 'Smite', 'smart'], ['mark', 'Mark', 'smart']]);
+    expect(p?.riders?.map((r) => [r.id, r.name, r.policy])).toEqual([['smite', 'Smite', 'smart'], ['mark', "Hunter's Mark", 'smart']]);
     expect(p?.riders?.every((r) => r.hint.length > 20 && r.hint.length < 200)).toBe(true);
   });
 

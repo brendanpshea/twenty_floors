@@ -1920,7 +1920,14 @@ export interface HudAction {
   suggested?: boolean;
   /** A healing potion while the hero is badly hurt: the HUD gives it a subtle red glow. */
   urgent?: boolean;
+  /** The item a quick-slot action uses (drink_/use_), so the bar can show its painted icon. */
+  itemId?: string;
+  /** A spell the hero casts on the companion ("Cure Wounds (Pseudodragon)"): the HUD lists it in the companion menu, not the bar. */
+  forCompanion?: boolean;
 }
+
+/** Where a limited-use feature comes from: the hero's class, species, a feat or background spell, or a house rule (Last Stand). */
+export type HudFeatureSource = 'class' | 'species' | 'feat' | 'house';
 
 export interface HudInitiativeEntry {
   id: string;
@@ -1950,8 +1957,9 @@ export interface HudModel {
     tempHp: number;
     ac: number;
     conditions: Condition[];
-    resources: { name: string; current: number; max: number }[];
-    /** Spell slots by spell level, for the pips in the hero panel ("I ●●○ II ●"). Absent for a hero without slots. */
+    /** Limited-use features with pips. `source` says where each comes from, for the headings of the expanded hero panel. */
+    resources: { name: string; current: number; max: number; source?: HudFeatureSource; sourceName?: string }[];
+    /** Spell slots by spell level, for the pips in the hero panel ("Slots I ●●○ II ●"). Absent for a hero without slots. */
     slots?: { level: number; current: number; max: number }[];
     /** Automatic riders (Divine Smite, Hunter's Mark) with the player's policy, for the chips by the action bar. */
     riders?: { id: string; name: string; policy: RiderPolicy; hint: string }[];

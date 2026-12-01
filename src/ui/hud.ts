@@ -18,6 +18,9 @@ import { createIcon, swapIcon } from './icons';
 import { QUICK_ACTIONS, SLOT_ACTIONS, actionFor, isTypingTarget, keyLabel } from '../input/keymap';
 import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } from './actionBar';
 import type { Tooltip, TipContent } from './tooltip';
+import { getItem } from '../rules';
+import { itemGlyph } from './gearView';
+import { HERO_PANEL_PREF, LOG_PREF, readPref, writePref } from './hudPrefs';
 
 // ---------------------------------------------------------------------------
 // Small reusable pieces
@@ -63,6 +66,19 @@ function setHpTag(tag: HTMLElement, band: HpBand, shown: boolean): void {
   setText(tag, on ? 'Low' : '');
 }
 
+/** The plain word on a rider chip: auto (the game decides when it is worth it), always, off. */
+export function riderWord(policy: import('../core/types').RiderPolicy): string {
+  return POLICY_LABEL[policy].toLowerCase();
+}
+
+/** A row of pips for a limited-use feature; past eight uses, plain "n/m". */
+function makePips(current: number, max: number): HTMLElement {
+  if (max > 8) return h('span', 'tf-res-pips is-numeric', `${current}/${max}`);
+  const el = h('span', 'tf-res-pips');
+  for (let i = 0; i < max; i++) el.append(h('span', i < current ? 'tf-pip is-full' : 'tf-pip'));
+  return el;
+}
+
 const BAND_WORD: Record<HpBand, string> = { ok: 'recovered', hurt: 'hurt', low: 'low' };
 
 interface ChipItem {
@@ -94,6 +110,8 @@ interface ActionItem extends ChipItem {
   cost: HTMLElement;
   uses: HTMLElement;
   costKind: string;
+  /** The item whose painted icon the button shows ('' for a line-drawn glyph). */
+  iconKey: string;
   action: HudAction;
 }
 
@@ -186,6 +204,12 @@ export class Hud {
   // player
   private readonly playerName = h('div', 'tf-player-name');
   private readonly playerSub = h('div', 'tf-player-sub');
+  /** Compact view: one row of small pips (spell slots, then limited-use features). */
+  private readonly pipRow = h('div', 'tf-pips');
+  /** Expanded view: class line, "Slots" row and the features grouped by source. */
+  private readonly detailEl = h('div', 'tf-player-detail');
+  private featKey = '';
+  private heroOpen = false;
   private readonly playerBar = makeBar('tf-bar--hp');
   private readonly playerHpText = h('div', 'tf-bar-text');
   private readonly playerHpNum = h('span', 'tf-hp-num');
@@ -200,38 +224,39 @@ export class Hud {
   private readonly playerAcNum = h('span', 'tf-ac-num');
   private readonly playerConds = h('div', 'tf-chips');
   private readonly playerCondList: KeyedList<Condition, ChipItem>;
-  private readonly resEl = h('div', 'tf-resources');
-  /** Spell slots as pips per level: "I ●●○ II ●". */
-  private readonly slotsEl = h('span', 'tf-slots');
   /** The policy chips of the automatic riders (Smite: Smart), by the action bar. */
   private readonly riderEl = h('div', 'tf-riders');
   private riderKey = '';
   private readonly riderBtns = new Map<string, HTMLButtonElement>();
-  private readonly resList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
 
   // companion
   private readonly compEl = h('section', 'tf-comp');
-  private readonly compRow = h('button', 'tf-comp-row');
   private readonly compPortrait = h('span', 'tf-comp-portrait');
   private readonly compName = h('span', 'tf-comp-name');
   private readonly compLv = h('span', 'tf-comp-lv');
-  private readonly compBar = makeBar('tf-bar--hp tf-bar--slim');
+  private readonly compBar = makeBar('tf-bar--hp tf-bar--thin');
   private readonly compHpText = h('div', 'tf-bar-text');
   private readonly compHpNum = h('span', 'tf-hp-num');
   private readonly compHpTag = h('span', 'tf-hp-tag');
-  private readonly compStanceGlyph = h('span', 'tf-comp-stanceglyph');
   private readonly compConds = h('div', 'tf-chips');
   private readonly compCondList: KeyedList<Condition, ChipItem>;
   private readonly compResEl = h('div', 'tf-resources');
   private readonly compResList: KeyedList<{ name: string; current: number; max: number }, PipItem>;
-  private readonly compDowned = h('div', 'tf-comp-downed', 'Dispersed — returns on a long rest');
+  private readonly compDowned = h('div', 'tf-comp-downed', 'Dispersed \u2014 returns on a long rest');
   private readonly compRecall = h('button', 'tf-comp-recall');
   private compRecallHint = '';
   private readonly compCollar = h('div', 'tf-comp-collar');
   private compCollarTip: { name: string; effects: string[] } | null = null;
+  /** The one chip that shows the stance and opens the companion menu (stances, then spells cast on it). */
+  private readonly stanceChip = h('button', 'tf-stance-chip');
+  private readonly stanceChipIcon = h('span', 'tf-stance-chip-icon');
+  private readonly stanceChipText = h('span', 'tf-stance-chip-text');
+  private readonly compMenu = h('div', 'tf-comp-menu');
   private readonly stanceEl = h('div', 'tf-stance');
   private readonly stanceBtns = new Map<CompanionStance, HTMLButtonElement>();
-  private compOpen = false;
+  private readonly compSpellBox = h('div', 'tf-comp-spells');
+  private compSpells: HudAction[] = [];
+  private compSpellSig = '';
   private lastActiveTile = '';
   private readonly timedEl = h('div', 'tf-chips tf-timed');
   /** Vanish: "Hidden" while every enemy has lost track of the hero. */
@@ -257,6 +282,8 @@ export class Hud {
   private readonly logEl = h('section', 'tf-log');
   private readonly logToggle = h('button', 'tf-log-toggle');
   private readonly logList = h('div', 'tf-log-list');
+  /** Collapsed log: the latest entry on one line. */
+  private readonly logTicker = h('span', 'tf-log-ticker');
   private logRendered: string[] = [];
   private logStick = true;
   private logUserToggled = false;
@@ -391,14 +418,13 @@ export class Hud {
 
     const bl = h('div', 'tf-bl');
     this.logToggle.type = 'button';
-    this.logToggle.setAttribute('aria-label', 'Toggle combat log');
+    this.logToggle.dataset['key'] = 'log';
+    this.logToggle.setAttribute('aria-label', 'Message log');
     const logHead = h('div', 'tf-log-head');
-    logHead.append(h('span', 'tf-log-title', 'Log'), createIcon('chevron', 'tf-icon tf-log-chev'));
+    logHead.append(h('span', 'tf-log-title', 'Log'), this.logTicker, createIcon('chevron', 'tf-icon tf-log-chev'));
     this.logToggle.append(logHead);
-    this.logToggle.addEventListener('click', () => {
-      this.logUserToggled = true;
-      this.setLogCollapsed(!this.logEl.classList.contains('is-collapsed'));
-    });
+    this.logToggle.addEventListener('click', () => this.toggleLog());
+    this.tip.attach(this.logToggle, () => ({ title: 'Message log', key: keyLabel('log'), body: this.logEl.classList.contains('is-collapsed') ? 'Tap to read more.' : 'Tap to shrink it to one line.' }));
     this.logList.setAttribute('role', 'log');
     this.logList.setAttribute('aria-live', 'off');
     this.logList.addEventListener('scroll', () => {
@@ -406,33 +432,24 @@ export class Hud {
       this.logStick = l.scrollHeight - l.scrollTop - l.clientHeight < 10;
     });
     this.logEl.append(this.logToggle, this.logList);
-    const smallScreen = window.matchMedia('(max-width: 820px), (max-height: 520px)').matches;
-    this.logEl.classList.toggle('is-collapsed', smallScreen);
-    this.logToggle.setAttribute('aria-expanded', String(!smallScreen));
+    this.setLogCollapsed(readPref(LOG_PREF) !== true, false);
 
     const player = h('section', 'tf-player');
     this.playerEl = player;
+    player.tabIndex = 0;
+    player.setAttribute('role', 'button');
+    player.dataset['key'] = 'hero-panel';
+    const pTop = h('div', 'tf-player-top');
     const acBadge = h('div', 'tf-ac');
     acBadge.append(h('span', 'tf-ac-label', 'AC'), this.playerAcNum);
     const pMain = h('div', 'tf-player-main');
     const pHead = h('div', 'tf-player-head');
-    pHead.append(this.playerName, this.playerSub);
+    pHead.append(this.playerName, this.playerSub, createIcon('chevron', 'tf-icon tf-player-chev'));
     this.playerHpTag.hidden = true;
     this.playerHpText.append(this.playerHpNum, this.playerHpTag);
     this.playerBar.el.append(this.playerHpText);
     this.playerTemp.append(this.playerTempFill);
-    this.hdEl.setAttribute('role', 'img');
-    this.hdEl.append(createIcon('dice'), this.hdDie, this.hdText);
-    this.tip.attach(this.hdEl, () => ({
-      title: `Hit Dice (${this.hdDie.textContent ?? 'd?'})`,
-      sub: this.hdText.textContent ?? undefined,
-      body: 'Short rests spend them, long rests restore them.',
-    }));
-    const statRow = h('div', 'tf-statrow');
-    this.slotsEl.hidden = true;
-    this.slotsEl.setAttribute('role', 'img');
-    this.tip.attach(this.slotsEl, () => ({ title: 'Spell slots', body: 'Casting a spell spends one. A long rest restores them all.' }));
-    statRow.append(this.hdEl, this.slotsEl, this.resEl);
+    this.tip.attach(this.playerTemp, () => ({ title: 'Temporary hit points', body: 'Absorbed before your real hit points. They do not heal and fade at the next rest.' }));
     this.concEl.append(createIcon('stance-focus', 'tf-icon tf-conc-icon'), this.concName, this.concRounds);
     this.tip.attach(this.concEl, () => ({
       title: `Concentrating: ${this.concName.textContent ?? ''}`,
@@ -451,15 +468,10 @@ export class Hud {
       title: 'Down',
       body: 'You are unconscious at 0 HP. At the start of your turn roll a death save: 10 or more is a success, less a failure. Three successes: stable. Three failures: you die. Healing gets you up.',
     }));
-    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.timedEl, statRow);
-    player.append(acBadge, pMain);
+    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.timedEl, this.pipRow, this.detailEl);
+    pTop.append(acBadge, pMain);
+    player.append(pTop);
     this.playerCondList = chipList(this.playerConds);
-    this.resList = new KeyedList(
-      this.resEl,
-      (r) => r.name,
-      (r) => this.createPips(r.name),
-      (item, r) => this.updatePips(item, r.current, r.max),
-    );
     this.buildCompanion();
     this.compCondList = chipList(this.compConds);
     this.compResList = new KeyedList(
@@ -468,7 +480,21 @@ export class Hud {
       (r) => this.createPips(r.name),
       (item, r) => this.updatePips(item, r.current, r.max),
     );
-    bl.append(this.logEl, this.compEl, player);
+    player.append(this.compEl);
+    // Tap the panel to open or close the details (the companion strip has its own controls).
+    player.addEventListener('click', (e) => {
+      if (e.target instanceof Element && e.target.closest('.tf-comp')) return;
+      this.setHeroOpen(!this.heroOpen);
+    });
+    // Enter and Space on the focused panel are this panel's, not the game's (End Turn).
+    player.addEventListener('keydown', (e) => {
+      if (e.target !== player || (e.key !== 'Enter' && e.key !== ' ')) return;
+      e.preventDefault();
+      e.stopPropagation();
+      this.setHeroOpen(!this.heroOpen);
+    });
+    this.setHeroOpen(readPref(HERO_PANEL_PREF) === true, false);
+    bl.append(this.logEl, player);
 
     const bc = h('div', 'tf-bc');
     this.promptEl.setAttribute('role', 'status');
@@ -550,7 +576,7 @@ export class Hud {
       return {
         title: 'Short Rest',
         sub: `${m.shortRestsLeft} left until a long rest`,
-        body: 'Spend Hit Dice to heal. Not with an enemy in view.',
+        body: `Spend Hit Dice (d${m.hitDice.die}, ${m.hitDice.current} of ${m.hitDice.max} left) to heal. Not with an enemy in view.`,
         warn: blocked ? (m.shortRestBlockedReason ?? 'Not available right now.') : undefined,
       };
     });
@@ -569,7 +595,7 @@ export class Hud {
     this.vignette.setAttribute('aria-hidden', 'true');
     this.hpLive.setAttribute('aria-live', 'polite');
     this.hpLive.setAttribute('role', 'status');
-    this.el.append(this.vignette, top, bottom, this.hpLive, this.morePop);
+    this.el.append(this.vignette, top, bottom, this.hpLive, this.morePop, this.compMenu);
 
     document.addEventListener('keydown', (e) => this.onKey(e));
   }
@@ -580,70 +606,181 @@ export class Hud {
 
   private buildCompanion(): void {
     this.compEl.hidden = true;
-    const row = this.compRow;
-    row.type = 'button';
+    const head = h('div', 'tf-comp-head');
     this.compPortrait.append(createIcon('role-healer'));
-    const main = h('span', 'tf-comp-main');
-    const head = h('span', 'tf-comp-head');
-    head.append(this.compName, this.compLv);
+    const chip = this.stanceChip;
+    chip.type = 'button';
+    chip.dataset['key'] = 'stance-chip';
+    chip.setAttribute('aria-haspopup', 'menu');
+    chip.setAttribute('aria-expanded', 'false');
+    chip.append(this.stanceChipIcon, this.stanceChipText, h('span', 'tf-stance-caret', '▾'));
+    chip.addEventListener('click', () => this.toggleCompMenu());
+    chip.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.openCompMenu(true);
+      }
+    });
+    this.tip.attach(chip, () => {
+      const c = this.model?.companion;
+      const s = STANCES.find((x) => x.id === c?.stance);
+      return c && s ? { title: `${c.name}: ${s.label}`, key: keyLabel('stance'), body: `${s.tip}. Tap for stances${this.compSpells.length > 0 ? ' and spells' : ''}.` } : null;
+    });
+    head.append(this.compPortrait, this.compName, this.compLv, chip);
     this.compHpTag.hidden = true;
     this.compHpText.append(this.compHpNum, this.compHpTag);
     this.compBar.el.append(this.compHpText);
-    main.append(head, this.compBar.el);
-    const chev = createIcon('chevron', 'tf-icon tf-comp-chev');
-    row.append(this.compPortrait, main, this.compStanceGlyph, chev);
-    row.addEventListener('click', () => {
-      if (!this.compEl.classList.contains('is-compact')) return;
-      this.compOpen = !this.compOpen;
-      this.compEl.classList.toggle('is-open', this.compOpen);
-      row.setAttribute('aria-expanded', String(this.compOpen));
-    });
-    const more = h('div', 'tf-comp-more');
+    this.compEl.append(head, this.compBar.el, this.compConds, this.compDowned);
+
+    // The menu: the four stances, then what the hero can cast on the companion, then its details.
+    const menu = this.compMenu;
+    menu.hidden = true;
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', 'Companion');
+    this.stanceEl.setAttribute('role', 'group');
+    this.stanceEl.setAttribute('aria-label', 'Companion stance');
+    for (const st of STANCES) {
+      const b = h('button', 'tf-menu-item tf-stance-btn');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitemradio');
+      b.dataset['key'] = `stance-${st.id}`;
+      b.append(createIcon(`stance-${st.id}`), h('span', 'tf-menu-name', st.label), h('span', 'tf-menu-sub', st.tip));
+      b.setAttribute('aria-label', `${st.label}: ${st.tip}`);
+      b.addEventListener('click', () => {
+        this.emit({ type: 'setStance', stance: st.id });
+        this.closeCompMenu(true);
+      });
+      this.stanceBtns.set(st.id, b);
+      this.stanceEl.append(b);
+    }
     this.compCollar.hidden = true;
     this.tip.attach(this.compCollar, () => (this.compCollarTip ? { title: this.compCollarTip.name, body: this.compCollarTip.effects.join('. ') } : null));
     this.compRecall.type = 'button';
     this.compRecall.hidden = true;
     this.compRecall.dataset['key'] = 'recall';
     this.compRecall.addEventListener('click', () => {
-      if (!this.compRecall.disabled) this.emit({ type: 'recallCompanion' });
+      if (!this.compRecall.disabled) {
+        this.emit({ type: 'recallCompanion' });
+        this.closeCompMenu(false);
+      }
     });
     this.tip.attach(this.compRecall, () => ({ title: this.compRecall.textContent ?? 'Recall', body: this.compRecallHint }));
-    more.append(this.compConds, this.compResEl, this.compCollar, this.compDowned, this.compRecall);
-    this.stanceEl.setAttribute('role', 'radiogroup');
-    this.stanceEl.setAttribute('aria-label', 'Companion stance');
-    for (const s of STANCES) {
-      const b = h('button', 'tf-stance-btn');
-      b.type = 'button';
-      b.setAttribute('role', 'radio');
-      b.dataset['key'] = `stance-${s.id}`;
-      b.append(createIcon(`stance-${s.id}`), h('span', undefined, s.label));
-      b.setAttribute('aria-label', `${s.label}: ${s.tip}`);
-      b.addEventListener('click', () => this.emit({ type: 'setStance', stance: s.id }));
-      this.tip.attach(b, () => ({ title: s.label, body: s.tip }));
-      this.stanceBtns.set(s.id, b);
-      this.stanceEl.append(b);
-    }
-    this.compEl.append(row, more, this.stanceEl);
+    this.compSpellBox.hidden = true;
+    menu.append(h('div', 'tf-menu-head', 'Stance'), this.stanceEl, this.compSpellBox, this.compResEl, this.compCollar, this.compRecall);
+    menu.addEventListener('keydown', (e) => {
+      const items = [...menu.querySelectorAll<HTMLButtonElement>('button:not([disabled])')];
+      const at = items.indexOf(document.activeElement as HTMLButtonElement);
+      let next = -1;
+      if (e.key === 'ArrowDown') next = (at + 1) % items.length;
+      else if (e.key === 'ArrowUp') next = (at - 1 + items.length) % items.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = items.length - 1;
+      else if (e.key === 'Tab') {
+        this.closeCompMenu(false);
+        return;
+      }
+      if (next >= 0) {
+        e.preventDefault();
+        items[next]?.focus();
+      }
+    });
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const t = e.target;
+        if (menu.hidden || !(t instanceof Node)) return;
+        if (menu.contains(t) || this.stanceChip.contains(t)) return;
+        this.closeCompMenu(false);
+      },
+      true,
+    );
+    window.addEventListener('resize', () => this.closeCompMenu(false));
+  }
+
+  private toggleCompMenu(): void {
+    if (this.compMenu.hidden) this.openCompMenu(false);
+    else this.closeCompMenu(true);
+  }
+
+  private openCompMenu(focusFirst: boolean): void {
+    if (!this.model?.companion) return;
+    this.closeMore(false);
+    const menu = this.compMenu;
+    menu.hidden = false;
+    const r = this.stanceChip.getBoundingClientRect();
+    menu.style.right = `${Math.max(8, window.innerWidth - r.right)}px`;
+    menu.style.bottom = `${Math.max(8, window.innerHeight - r.top + 8)}px`;
+    this.stanceChip.setAttribute('aria-expanded', 'true');
+    this.tip.hide();
+    if (focusFirst) (menu.querySelector<HTMLElement>('.tf-stance-btn.is-active') ?? menu.querySelector<HTMLElement>('button'))?.focus();
+  }
+
+  private closeCompMenu(refocus: boolean): void {
+    if (this.compMenu.hidden) return;
+    this.compMenu.hidden = true;
+    this.stanceChip.setAttribute('aria-expanded', 'false');
+    if (refocus) this.stanceChip.focus({ preventScroll: true });
+  }
+
+  /** The hero's spells that target the companion ("Cure Wounds (Pseudodragon)"), listed in the companion menu. */
+  private syncCompSpells(spells: HudAction[]): void {
+    this.compSpells = spells;
+    this.compSpellBox.hidden = spells.length === 0;
+    const sig = spells.map((a) => `${a.id}|${a.name}|${a.enabled}|${a.disabledReason ?? ''}`).join(';');
+    if (sig === this.compSpellSig) return;
+    this.compSpellSig = sig;
+    const focusedKey = this.compSpellBox.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset['key'] : undefined;
+    this.compSpellBox.replaceChildren(
+      h('div', 'tf-menu-head', 'Cast on companion'),
+      ...spells.map((a) => {
+        const b = h('button', 'tf-menu-item tf-comp-spell');
+        b.type = 'button';
+        b.dataset['key'] = a.id;
+        b.setAttribute('role', 'menuitem');
+        const icon = h('span', 'tf-act-icon');
+        swapIcon(icon, a.icon);
+        b.append(icon, h('span', 'tf-menu-name', a.name));
+        b.classList.toggle('is-disabled', !a.enabled);
+        if (!a.enabled) b.setAttribute('aria-disabled', 'true');
+        b.setAttribute('aria-label', `${a.name}${!a.enabled && a.disabledReason ? `, unavailable: ${a.disabledReason}` : ''}`);
+        b.addEventListener('click', () => {
+          const cur = this.compSpells.find((x) => x.id === a.id) ?? a;
+          if (!cur.enabled) {
+            this.tip.flash(b);
+            return;
+          }
+          this.closeCompMenu(false);
+          this.emit({ type: 'selectAction', actionId: a.id });
+        });
+        this.tip.attach(b, () => this.actionTip(this.compSpells.find((x) => x.id === a.id) ?? a));
+        return b;
+      }),
+    );
+    if (focusedKey) this.compSpellBox.querySelector<HTMLElement>(`[data-key="${CSS.escape(focusedKey)}"]`)?.focus();
   }
 
   private syncCompanion(m: HudModel): void {
     const c = m.companion;
     this.compEl.hidden = !c;
     this.el.classList.toggle('has-companion', !!c);
-    if (!c) return;
-    const compact = window.matchMedia('(max-width: 820px), (max-height: 520px)').matches;
-    this.compEl.classList.toggle('is-compact', compact);
-    this.compEl.classList.toggle('is-open', compact && this.compOpen);
+    if (!c) {
+      this.closeCompMenu(false);
+      return;
+    }
     this.compEl.classList.toggle('is-downed', c.downed);
     swapIcon(this.compPortrait, `role-${c.role}`);
     setText(this.compName, c.name);
     setText(this.compLv, `Lv ${c.level}`);
     const cBand = c.hpBand ?? hpBand(c.hp, c.maxHp);
     setBar(this.compBar, c.downed || c.maxHp <= 0 ? 0 : c.hp / c.maxHp, c.downed ? 'ok' : cBand, true);
-    setText(this.compHpNum, c.dispersed ? 'Dispersed' : `${c.hp} / ${c.maxHp}`);
+    setText(this.compHpNum, c.dispersed ? '' : `${c.hp}/${c.maxHp}`);
     setHpTag(this.compHpTag, cBand, !c.downed && c.hp > 0);
+    setAttr(this.compBar.el, 'aria-label', c.dispersed ? `${c.name}: dispersed` : `${c.name} hit points ${c.hp} of ${c.maxHp}`);
     this.compEl.classList.toggle('is-low', !c.downed && c.hp > 0 && cBand === 'low');
-    swapIcon(this.compStanceGlyph, `stance-${c.stance}`);
+    const stance = STANCES.find((x) => x.id === c.stance);
+    swapIcon(this.stanceChipIcon, `stance-${c.stance}`);
+    setText(this.stanceChipText, stance?.label ?? c.stance);
+    setAttr(this.stanceChip, 'aria-label', `${c.name} stance: ${stance?.label ?? c.stance}. Open the companion menu`);
     this.compCondList.sync(c.conditions);
     this.compConds.hidden = c.conditions.length === 0;
     this.compResList.sync(c.resources);
@@ -659,13 +796,13 @@ export class Hud {
     this.compCollarTip = c.collar ?? null;
     this.compCollar.hidden = !c.collar;
     setText(this.compCollar, c.collar ? `Collar: ${c.collar.name}` : '');
-    setAttr(this.compRow, 'aria-label', `${c.species ? `${c.name} (${c.species})` : c.name}, ${ROLE_LABEL[c.role]}, level ${c.level}`);
     setAttr(this.compName, 'title', c.species ? `${c.name} (${c.species})` : null);
     for (const [id, b] of this.stanceBtns) {
       const on = id === c.stance;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-checked', String(on));
     }
+    this.syncCompSpells(m.actions.filter((a) => a.forCompanion));
   }
 
   /** The element a hint should point at, or null when it is not on screen. */
@@ -767,7 +904,7 @@ export class Hud {
     }
     this.concEl.classList.toggle('is-on', !!conc);
     this.syncTarget(m);
-    const { bar, more } = splitBarActions(m.actions);
+    const { bar, more } = splitBarActions(m.actions.filter((a) => !a.forCompanion));
     this.actions.sync(bar);
     this.syncMore(more);
     this.actionsEl.classList.toggle('is-many', bar.length > 5);
@@ -795,9 +932,6 @@ export class Hud {
     setText(this.shortBadge, String(m.shortRestsLeft));
     setAttr(this.shortBtn, 'aria-disabled', m.canShortRest ? null : 'true');
     this.shortBtn.classList.toggle('is-disabled', !m.canShortRest);
-    setText(this.hdText, `${m.hitDice.current}/${m.hitDice.max}`);
-    setAttr(this.hdEl, 'aria-label', `Hit Dice d${m.hitDice.die}: ${m.hitDice.current} of ${m.hitDice.max}`);
-    setText(this.hdDie, `d${m.hitDice.die}`);
 
     this.tip.refresh();
   }
@@ -805,7 +939,7 @@ export class Hud {
   private syncPlayer(m: HudModel): void {
     const p = m.player;
     setText(this.playerName, p.name);
-    setText(this.playerSub, `Level ${p.level} ${p.className}`);
+    setText(this.playerSub, `Lv ${p.level}`);
     setText(this.playerAcNum, String(p.ac));
     const band = p.hpBand ?? hpBand(p.hp, p.maxHp);
     setBar(this.playerBar, p.maxHp > 0 ? p.hp / p.maxHp : 0, band, true);
@@ -854,23 +988,78 @@ export class Hud {
       }
       this.timedEl.hidden = timed.length + prepared.length === 0;
     }
-    this.resList.sync(p.resources);
-    this.resEl.hidden = p.resources.length === 0;
-    this.syncSlots(p.slots ?? []);
+    this.syncFeatures(p);
     this.syncRiders(p.riders ?? []);
   }
 
-  /** "I ●●○ II ●": a filled dot for each unspent slot, one group per spell level. */
-  private syncSlots(slots: NonNullable<HudModel['player']['slots']>): void {
-    this.slotsEl.hidden = slots.length === 0;
-    if (slots.length === 0) return;
-    const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-    const text = slots.map((s) => `${roman[s.level] ?? s.level} ${'\u25cf'.repeat(Math.max(0, s.current))}${'\u25cb'.repeat(Math.max(0, s.max - s.current))}`).join('  ');
-    setText(this.slotsEl, text);
-    setAttr(this.slotsEl, 'aria-label', `Spell slots: ${slots.map((s) => `level ${s.level}, ${s.current} of ${s.max}`).join('; ')}`);
+  private setHeroOpen(open: boolean, persist = true): void {
+    this.heroOpen = open;
+    this.playerEl.classList.toggle('is-open', open);
+    this.playerEl.setAttribute('aria-expanded', String(open));
+    this.playerEl.setAttribute('aria-label', open ? 'Hero details, open. Tap to close' : 'Hero details, closed. Tap to open');
+    if (persist) writePref(HERO_PANEL_PREF, open);
   }
 
-  /** One chip per automatic rider: "Smite: Smart". Click (or Enter/Space) cycles Smart, Always, Off. */
+  /**
+   * Spell slots and limited-use features. Compact: one row of small pips. Open: a "Slots" row, then the features under
+   * a heading for where they come from (class, species, feat, house rule), so a species trait is never read as a class one.
+   */
+  private syncFeatures(p: HudModel['player']): void {
+    const slots = p.slots ?? [];
+    const key = JSON.stringify([p.level, p.className, slots, p.resources]);
+    if (key === this.featKey) return;
+    this.featKey = key;
+    const roman = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+    const row = this.pipRow;
+    const detail = this.detailEl;
+    row.replaceChildren();
+    detail.replaceChildren(h('div', 'tf-player-class', `Level ${p.level} ${p.className}`));
+    const group = (label: string, current: number, max: number, body?: string): HTMLElement => {
+      const g = h('span', 'tf-pg');
+      g.setAttribute('role', 'img');
+      g.setAttribute('aria-label', `${label}: ${current} of ${max}`);
+      g.append(makePips(current, max));
+      this.tip.attach(g, () => ({ title: label, sub: `${current} of ${max}`, body }));
+      return g;
+    };
+    for (const s of slots) row.append(group(`Spell slots, level ${s.level}`, s.current, s.max, 'Casting a spell spends one. A long rest restores them all.'));
+    for (const r of p.resources) row.append(group(r.name, r.current, r.max));
+    row.hidden = slots.length + p.resources.length === 0;
+
+    if (slots.length > 0) {
+      const line = h('div', 'tf-res tf-res--slots');
+      line.append(h('span', 'tf-res-label', 'Slots'));
+      for (const s of slots) {
+        const g = h('span', 'tf-slot-level');
+        if (slots.length > 1) g.append(h('span', 'tf-slot-roman', roman[s.level] ?? String(s.level)));
+        g.append(makePips(s.current, s.max));
+        g.setAttribute('role', 'img');
+        g.setAttribute('aria-label', `Level ${s.level} slots: ${s.current} of ${s.max}`);
+        line.append(g);
+      }
+      this.tip.attach(line, () => ({ title: 'Spell slots', body: 'Casting a spell spends one. A long rest restores them all.' }));
+      detail.append(line);
+    }
+    const order: { id: NonNullable<HudModel['player']['resources'][number]['source']>; head: (n?: string) => string }[] = [
+      { id: 'class', head: (n) => (n ? `Class · ${n}` : 'Class') },
+      { id: 'species', head: (n) => (n ? `Species · ${n}` : 'Species') },
+      { id: 'feat', head: () => 'Feat' },
+      { id: 'house', head: () => 'House rule' },
+    ];
+    for (const g of order) {
+      const mine = p.resources.filter((r) => (r.source ?? 'class') === g.id);
+      if (mine.length === 0) continue;
+      detail.append(h('div', 'tf-feat-head', g.head(mine[0]?.sourceName)));
+      for (const r of mine) {
+        const line = h('div', 'tf-res');
+        line.setAttribute('aria-label', `${r.name}: ${r.current} of ${r.max}`);
+        line.append(h('span', 'tf-res-label', r.name), makePips(r.current, r.max));
+        detail.append(line);
+      }
+    }
+  }
+
+  /** One chip per automatic rider: "Hunter's Mark: auto". Click (or Enter/Space) cycles auto, always, off. */
   private syncRiders(riders: NonNullable<HudModel['player']['riders']>): void {
     const key = riders.map((r) => r.id).join('|');
     if (key !== this.riderKey) {
@@ -887,7 +1076,7 @@ export class Hud {
         });
         this.tip.attach(b, () => {
           const cur = this.model?.player.riders?.find((x) => x.id === r.id);
-          return cur ? { title: `${cur.name}: ${POLICY_LABEL[cur.policy]}`, body: cur.hint } : null;
+          return cur ? { title: `${cur.name}: ${riderWord(cur.policy)}`, body: cur.hint } : null;
         });
         this.riderBtns.set(r.id, b);
         this.riderEl.append(b);
@@ -897,9 +1086,9 @@ export class Hud {
     for (const r of riders) {
       const b = this.riderBtns.get(r.id);
       if (!b) continue;
-      setText(b, `${r.name}: ${POLICY_LABEL[r.policy]}`);
+      setText(b, `${r.name}: ${riderWord(r.policy)}`);
       b.dataset['policy'] = r.policy;
-      setAttr(b, 'aria-label', `${r.name}: ${POLICY_LABEL[r.policy]}. ${r.hint}`);
+      setAttr(b, 'aria-label', `${r.name}: ${riderWord(r.policy)}. ${r.hint}`);
     }
   }
 
@@ -1017,9 +1206,14 @@ export class Hud {
   // Log
   // -------------------------------------------------------------------------
 
-  private setLogCollapsed(collapsed: boolean): void {
+  private toggleLog(): void {
+    this.setLogCollapsed(!this.logEl.classList.contains('is-collapsed'));
+  }
+
+  private setLogCollapsed(collapsed: boolean, persist = true): void {
     this.logEl.classList.toggle('is-collapsed', collapsed);
     this.logToggle.setAttribute('aria-expanded', String(!collapsed));
+    if (persist) writePref(LOG_PREF, !collapsed);
     this.scrollLogToEnd(true);
   }
 
@@ -1032,6 +1226,7 @@ export class Hud {
 
   private syncLog(log: string[]): void {
     const MAX = 80;
+    setText(this.logTicker, log[log.length - 1] ?? '');
     const next = log.length > MAX ? log.slice(log.length - MAX) : log;
     const prev = this.logRendered;
     // Find how many lines were appended: the kept part of `next` must equal a suffix of `prev`.
@@ -1156,7 +1351,7 @@ export class Hud {
     const cost = h('span', 'tf-act-cost');
     const uses = h('span', 'tf-act-uses');
     el.append(hotkey, icon, name, cost, uses);
-    const item: ActionItem = { el, hotkey, icon, name, cost, uses, costKind: '', action: a };
+    const item: ActionItem = { el, hotkey, icon, name, cost, uses, costKind: '', iconKey: '', action: a };
     el.addEventListener('click', () => this.activate(item));
     this.tip.attach(el, () => this.actionTip(item.action), () => this.promptEl.parentElement);
     return item;
@@ -1166,7 +1361,18 @@ export class Hud {
     item.action = a;
     const slotAction = SLOT_ACTIONS[index];
     setText(item.hotkey, slotAction ? keyLabel(slotAction) : '');
-    swapIcon(item.icon, a.icon);
+    // Items (potions) show their painted icon; anything else, or an item with none, the line-drawn glyph.
+    const def = a.itemId ? getItem(a.itemId) : undefined;
+    if (def) {
+      if (item.iconKey !== def.id) {
+        item.iconKey = def.id;
+        item.icon.replaceChildren(itemGlyph(def, 34));
+      }
+      if (item.icon.querySelector('.tf-item-img') === null && item.icon.firstElementChild?.tagName === 'svg') item.iconKey = '';
+    } else {
+      item.iconKey = '';
+      swapIcon(item.icon, a.icon);
+    }
     setText(item.name, a.name);
     if (item.costKind !== a.cost) {
       item.costKind = a.cost;
@@ -1357,6 +1563,11 @@ export class Hud {
       e.preventDefault();
       return;
     }
+    if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !this.compMenu.hidden) {
+      this.closeCompMenu(true);
+      e.preventDefault();
+      return;
+    }
     if (e.repeat) return;
     // Keys pressed inside the More menu navigate it.
     if (e.target instanceof Element && e.target.closest('[role="menu"]')) return;
@@ -1391,6 +1602,10 @@ export class Hud {
         e.preventDefault();
         return;
       }
+      case 'log':
+        this.toggleLog();
+        e.preventDefault();
+        return;
       case 'more':
         if (this.moreActions.length > 0) {
           if (this.morePop.hidden) this.openMore(true);

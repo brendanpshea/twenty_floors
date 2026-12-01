@@ -42,6 +42,7 @@ export type KeyAction =
   | 'more'
   | 'dodge'
   | 'stance'
+  | 'log'
   | 'interact'
   | 'rest'
   | 'inventory'
@@ -101,6 +102,7 @@ export const BINDINGS: readonly Binding[] = [
   { id: 'inventory', keys: ['i'], help: { group: 'Panels', text: 'Inventory' } },
   { id: 'character', keys: ['c'], help: { group: 'Panels', text: 'Character and gear' } },
   { id: 'help', keys: ['h', '?'], help: { group: 'Panels', text: 'How to play and this list' } },
+  { id: 'log', keys: ['l'], help: { group: 'Panels', text: 'Show or hide the message log' } },
 
   { id: 'camLeft', keys: ['q'], help: { group: 'Camera', text: 'Turn the camera', keys: 'Q / E' } },
   { id: 'camRight', keys: ['e'] },

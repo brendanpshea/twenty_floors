@@ -133,6 +133,64 @@ export function combatHud(): HudModel {
   };
 }
 
+/** A level-2 Orc Ranger with a pseudodragon companion, potions and Hunter's Mark: the in-dungeon screen as a player sees it. */
+export function rangerHud(mode: 'explore' | 'combat' = 'explore'): HudModel {
+  const base = mode === 'combat' ? combatHud() : exploreHud();
+  const bar = (id: string, name: string, description: string, icon: string, extra: Partial<HudModel['actions'][number]> = {}): HudModel['actions'][number] => ({
+    id, name, description, icon, cost: 'action', enabled: true, selected: false, ...extra,
+  });
+  const potions: HudModel['actions'] = [
+    bar('drink_potion_healing', 'Potion of Healing \u00d73', 'Bonus action: drink to regain 2d4+2 hit points.', 'potion', { cost: 'bonus', usesLeft: 3, itemId: 'potion_healing' }),
+    bar('use_potion_longstrider', 'Potion of Longstrider \u00d71', 'Bonus action: +10 ft speed for 3 fights.', 'potion', { cost: 'bonus', usesLeft: 1, itemId: 'potion_longstrider' }),
+  ];
+  const cureCompanion = bar('cast_cure_wounds_companion', 'Cure Wounds (Pseudodragon)', 'Touch: heal Pseudodragon 2d8 plus your casting modifier. Uses a spell slot.', 'spell', { forCompanion: true });
+  const actions: HudModel['actions'] =
+    mode === 'combat'
+      ? [
+          bar('atk_longbow', 'Longbow', 'Ranged attack: +5 to hit, 1d8+3 piercing damage.', 'ranged'),
+          bar('atk_shortsword', 'Shortsword', 'Melee attack: +5 to hit, 1d6+3 piercing damage.', 'melee'),
+          ...potions,
+          bar('dodge', 'Dodge', 'Attacks against you have disadvantage until your next turn.', 'dodge'),
+          bar('adrenaline_rush', 'Adrenaline Rush', 'Bonus action Dash and temporary hit points.', 'dash', { cost: 'bonus', usesLeft: 2 }),
+        ]
+      : [...potions, cureCompanion];
+  const m: HudModel = {
+    ...base,
+    player: {
+      name: 'Grukk the Wanderer',
+      level: 2,
+      className: 'Ranger',
+      hp: mode === 'combat' ? 14 : 17,
+      maxHp: 20,
+      tempHp: 0,
+      ac: 15,
+      conditions: [],
+      resources: [
+        { name: "Free Hunter's Mark", current: 2, max: 2, source: 'class', sourceName: 'Ranger' },
+        { name: 'Adrenaline Rush', current: 2, max: 2, source: 'species', sourceName: 'Orc' },
+        { name: 'Relentless Endurance', current: 1, max: 1, source: 'species', sourceName: 'Orc' },
+        { name: 'Last Stand', current: 1, max: 1, source: 'house' },
+      ],
+      slots: [{ level: 1, current: 2, max: 3 }],
+      riders: [{ id: 'mark', name: "Hunter's Mark", policy: 'smart', hint: "Hunter's Mark: marks a foe for extra 1d6 damage. Auto skips easy fights. Click to change." }],
+    },
+    actions,
+    hitDice: { current: 2, max: 2, die: 10 },
+  };
+  if (mode === 'combat' && m.combat) {
+    m.combat = {
+      ...m.combat,
+      initiative: [
+        { id: 'player', name: 'Grukk the Wanderer', faction: 'player', hpFraction: 0.7, active: true, dead: false },
+        { id: 'boss', name: 'Goblin Boss', faction: 'enemy', hpFraction: 0.42, active: false, dead: false },
+        { id: 'archer', name: 'Goblin Archer', faction: 'enemy', hpFraction: 1, active: false, dead: false },
+        { id: 'companion', name: 'Pseudodragon', faction: 'ally', hpFraction: 0.7, active: false, dead: false },
+      ],
+    };
+  }
+  return withCompanion(m, 'pseudodragon');
+}
+
 // ---------------------------------------------------------------------------
 // Hub
 // ---------------------------------------------------------------------------
