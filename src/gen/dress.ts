@@ -728,8 +728,8 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
     const room = plan.rooms[roomId];
     const bonyRoom = ['ossuary', 'tomb', 'den', 'nest', 'larder', 'reliquary', 'hoard', 'prison'].includes(room?.purpose ?? '');
     const budget = Math.max(3, Math.floor(load.floor * COMPOSE.share));
-    if (load.cells >= budget || load.types.size >= COMPOSE.types) continue;
-    const allow = Math.min(3, budget - load.cells);
+    const allow = Math.min(3, budget - load.cells, COMPOSE.types + 2 - load.types.size);
+    if (allow <= 0) continue;
     const cells: number[] = [];
     for (let i = 0; i < w * h; i++) if (plan.roomIds[i] === roomId && free(i, roomId)) cells.push(i);
     if (cells.length === 0) continue;

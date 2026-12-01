@@ -38,6 +38,7 @@ export function trapCandidates(plan: FloorPlan): { passage: GridPos[]; room: Gri
   const roleOf = new Map(plan.rooms.map((r) => [r.id, r.role]));
   const blockedProp = new Set(plan.props.filter((p) => p.blocking).map((p) => p.pos.y * w + p.pos.x));
   const anyProp = new Set(plan.props.map((p) => p.pos.y * w + p.pos.x));
+  for (const i of plan.clutterCleared ?? []) anyProp.add(i);
   const slots = plan.spawns.map((s) => s.pos);
   const hazardCells = new Set((plan.hazards ?? []).map((h) => h.pos.y * w + h.pos.x));
   const chests = plan.spawns.filter((s) => s.role === 'chest' || s.role === 'boss').map((s) => s.pos);

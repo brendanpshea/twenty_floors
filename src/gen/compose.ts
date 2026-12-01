@@ -19,7 +19,7 @@ import { THEME_DRESS, VIGNETTES } from './dressData';
  *  - Layers: no decal stacked on a decal, none under a prop, at most COMPOSE.decals per room (floor textures included).
  *  - No two rooms of a floor keep the same set of types.
  *
- * Only non-blocking props and decals are ever removed, so walking, sight, cover, chests, caches (chosen after), hazards, rest
+ * Only non-blocking props and decals are ever removed, so walking, sight, cover, chests, caches, hazards, rest
  * spots, lights and the landmark are untouched. Deterministic by the rng it is given.
  */
 
@@ -87,6 +87,8 @@ export function composePlan(plan: FloorPlan, rng: Rng): void {
   const td = THEME_DRESS[plan.theme];
   const lightAt = new Set(plan.lights.map((l) => l.pos.y * W + l.pos.x));
   const special = [plan.entrance, plan.exit, ...plan.restSpots, ...plan.spawns.filter((s) => s.role === 'chest').map((s) => s.pos)].map((p) => p.y * W + p.x);
+  const cacheAt = new Set((plan.caches ?? []).map((c) => c.pos.y * W + c.pos.x));
+  const chestAt = plan.spawns.filter((s) => s.role === 'chest').map((s) => s.pos.y * W + s.pos.x);
   const hazardAt = (plan.hazards ?? []).map((h) => h.pos.y * W + h.pos.x);
   const floorBy = new Map<number, number>();
   for (let i = 0; i < plan.kinds.length; i++) if (plan.kinds[i] === CellKind.Floor && (plan.roomIds[i] as number) >= 0) floorBy.set(plan.roomIds[i] as number, (floorBy.get(plan.roomIds[i] as number) ?? 0) + 1);
@@ -102,14 +104,14 @@ export function composePlan(plan: FloorPlan, rng: Rng): void {
     const i = p.pos.y * W + p.pos.x;
     const room = plan.roomIds[i] as number;
     if (room < 0) continue;
-    const keep = p.blocking || KEEP_TYPES.has(p.type) || lightAt.has(i) || special.some((s) => cheb(s, i, W) <= 1);
+    const keep = p.blocking || KEEP_TYPES.has(p.type) || lightAt.has(i) || cacheAt.has(i) || special.some((s) => cheb(s, i, W) <= 1);
     push(room, { kind: 'prop', ref: p, type: p.type, i, x: p.pos.x + 0.5, y: p.pos.y + 0.5, r: 0.5, tex: false, aff: 1, keep });
   }
   for (const d of plan.decals ?? []) {
     const i = Math.floor(d.y) * W + Math.floor(d.x);
     const room = plan.roomIds[i] as number;
     if (room < 0) continue;
-    const keep = CIRCLE_DECALS.has(d.id) || hazardAt.some((h) => cheb(h, i, W) <= 1);
+    const keep = CIRCLE_DECALS.has(d.id) || hazardAt.some((h) => cheb(h, i, W) <= 1) || ((d.id === 'coin_spill' || d.id === 'gem_scatter') && chestAt.some((c) => cheb(c, i, W) <= 2));
     push(room, { kind: 'decal', ref: d, type: d.id, i, x: d.x, y: d.y, r: d.s * 0.3, tex: TEXTURE_DECALS.has(d.id), aff: 1, keep });
   }
 
@@ -227,6 +229,7 @@ export function composePlan(plan: FloorPlan, rng: Rng): void {
       else dropDecals.add(c.ref);
     }
   }
+  if (dropProps.size) plan.clutterCleared = [...dropProps].map((p) => p.pos.y * W + p.pos.x);
   if (dropProps.size) plan.props = plan.props.filter((p) => !dropProps.has(p));
   if (plan.decals && dropDecals.size) plan.decals = plan.decals.filter((d) => !dropDecals.has(d));
 }

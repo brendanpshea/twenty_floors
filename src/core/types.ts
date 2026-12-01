@@ -211,6 +211,8 @@ export interface FloorPlan {
    * other floor.
    */
   lair?: LairInfo;
+  /** Cells of loose clutter that src/gen/compose.ts took off the floor; the trap pass still treats them as occupied, so a cosmetic pass never moves a trap. Not part of any save. */
+  clutterCleared?: number[];
   /** The locked side room and where its key is (src/gen/lock.ts). Absent on a floor with none. */
   lock?: LockedRoom;
 }
