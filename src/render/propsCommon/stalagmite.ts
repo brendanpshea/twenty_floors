@@ -41,7 +41,7 @@ export function stalagmite(look: ThemeLook, variant: number): CommonGeo {
   parts.push(blob(0.5, mixHex(p.stone, p.stoneDark, 0.5), 5 + variant, { y: 0.0, sy: 0.22, sx: 1.2, amp: 0.25, floor: -0.2, under: 0.7 }));
   const g = new GeoBuilder();
   // wet spot on the floor where the water drips
-  g.cyl(0.34, 0.38, 0.012, 9, mixHex(p.stoneDark, 0x30405a, 0.5), { x: -0.55, z: 0.5, y: 0.006, sx: 1.2, shade: 0.9 });
+  g.cyl(0.24, 0.27, 0.012, 9, mixHex(p.stoneDark, 0x40506a, 0.4), { x: -0.55, z: 0.5, y: 0.006, sx: 1.2, shade: 1.0 });
   g.ico(0.04, 0, wet, { x: -0.55, z: 0.5, y: 0.03, sy: 0.7, shade: 1.3 });
   parts.push(g.build() as BufferGeometry);
   return { lit: mergeGeos(parts), glow: null };
