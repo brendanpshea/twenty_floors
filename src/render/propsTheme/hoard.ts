@@ -15,20 +15,23 @@ export type DragonTint = 'red' | 'blue' | 'green' | 'black' | 'white';
 export type HoardTier = 0 | 1 | 2;
 
 export interface HoardSpec {
-  /** Radius and height of the dune. */
+  /** Radius and height of the dune (a low spill: height about a third of the radius at most). */
   R: number;
   H: number;
-  /** Polar grid (angular segments, rings) per quality. */
-  ns: [number, number];
-  nr: [number, number];
+  /** Polar grid (angular segments, rings) per quality (low, medium, high). */
+  ns: [number, number, number];
+  nr: [number, number, number];
   gems: [number, number];
-  coins: [number, number];
+  /** Coins lying on the dune, and loose ones on the floor round it, per quality. */
+  on: [number, number, number];
+  loose: [number, number, number];
+  coinR: number;
 }
 
 const SPEC: Record<HoardTier, HoardSpec> = {
-  0: { R: 0.85, H: 0.36, ns: [14, 18], nr: [6, 8], gems: [2, 3], coins: [2, 3] },
-  1: { R: 1.15, H: 0.52, ns: [18, 24], nr: [8, 11], gems: [3, 5], coins: [3, 5] },
-  2: { R: 1.7, H: 0.78, ns: [24, 34], nr: [11, 18], gems: [6, 9], coins: [6, 9] },
+  0: { R: 0.8, H: 0.24, ns: [9, 12, 14], nr: [3, 4, 5], gems: [2, 3], on: [14, 26, 36], loose: [8, 15, 18], coinR: 0.1 },
+  1: { R: 1.05, H: 0.32, ns: [10, 14, 18], nr: [3, 5, 7], gems: [4, 6], on: [20, 40, 62], loose: [10, 18, 22], coinR: 0.105 },
+  2: { R: 1.5, H: 0.44, ns: [12, 18, 24], nr: [4, 7, 10], gems: [7, 10], on: [28, 60, 100], loose: [12, 24, 30], coinR: 0.11 },
 };
 
 /** Variants per tier (distinct seeds), per dragon colour. */
@@ -127,7 +130,7 @@ function box(s: Soup, x0: number, x1: number, y0: number, y1: number, z0: number
 /** A sword's hilt and a bit of blade, standing along +y from its blade end. */
 function hilt(s: Soup, iron: number, gold: number): void {
   const m = hex(iron), g = hex(gold);
-  box(s, -0.045, 0.045, -0.4, 0, -0.008, 0.008, m); // blade stub
+  box(s, -0.045, 0.045, -0.22, 0, -0.008, 0.008, m); // blade stub
   box(s, -0.16, 0.16, 0, 0.045, -0.03, 0.03, g); // crossguard
   lathe(s, [[0.024, 0.045], [0.024, 0.2]], 5, { color: () => hex(0x4a2e1c) }); // grip
   const from = s.pos.length;
@@ -142,19 +145,21 @@ function shield(s: Soup, iron: number, trim: number, seg: number): void {
   lathe(s, [[0.12, 0.1], [0.1, 0.2], [0.0, 0.25]], Math.max(6, seg >> 1), { color: () => mixc(m, [1, 1, 1], 0.2) });
 }
 
-function coin(s: Soup, col: RGB, seg: number): void {
-  const r = 0.085, h = 0.025;
+/** A coin about the origin: a hexagonal disc lying in xz, top at y h. Flat shaded with a little per-facet glint; sides only when asked (leaning coins). */
+function coin(s: Soup, col: RGB, r: number, sides: boolean, rnd: () => number, phase = 0): void {
+  const h = r * 0.2;
   const top: V3[] = [], bot: V3[] = [];
-  for (let k = 0; k < seg; k++) {
-    const a = (k / seg) * Math.PI * 2;
-    top.push([Math.cos(a) * r, h, Math.sin(a) * r]);
-    bot.push([Math.cos(a) * r, 0, Math.sin(a) * r]);
+  for (let k = 0; k < 6; k++) {
+    const a = phase + (k / 6) * Math.PI * 2, rr = r * (0.92 + 0.16 * rnd());
+    top.push([Math.cos(a) * rr, h, Math.sin(a) * rr]);
+    bot.push([Math.cos(a) * rr, 0, Math.sin(a) * rr]);
   }
-  const hi = mixc(col, [1, 1, 1], 0.25);
-  for (let k = 1; k < seg - 1; k++) s.tri(top[0]!, top[k + 1]!, top[k]!, hi);
-  for (let k = 0; k < seg; k++) {
-    const k2 = (k + 1) % seg;
-    s.quad(bot[k2]!, bot[k]!, top[k]!, top[k2]!, scalec(col, 0.7));
+  for (let k = 1; k < 5; k++) s.tri(top[0]!, top[k + 1]!, top[k]!, scalec(col, 0.9 + 0.25 * rnd()));
+  if (!sides) return;
+  const edge = scalec(col, 0.62);
+  for (let k = 0; k < 6; k++) {
+    const k2 = (k + 1) % 6;
+    s.quad(bot[k2]!, bot[k]!, top[k]!, top[k2]!, edge);
   }
 }
 
@@ -167,32 +172,44 @@ interface Dune {
   outline: (a: number) => number;
 }
 
+/** A low, wide, irregular spill: lobed outline with a long tail, flat at the rim, lumpy on top. */
 function makeDune(R: number, H: number, seed: number): Dune {
-  const lumps = Array.from({ length: 3 }, (_, i) => {
-    const a = hash2(seed, i, 5) * Math.PI * 2;
-    return { x: Math.cos(a) * R * 0.35, z: Math.sin(a) * R * 0.35, k: 0.25 + hash2(seed, i, 6) * 0.3, w: R * (0.38 + hash2(seed, i, 7) * 0.2) };
+  const tailA = hash2(seed, 1, 3) * Math.PI * 2;
+  const lobes = [0, 1, 2].map((i) => ({ a: hash2(seed, i, 4) * Math.PI * 2, k: 0.18 + hash2(seed, i, 5) * 0.2 }));
+  const angd = (a: number, b: number): number => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+  const core = (a: number): number => {
+    let v = 0.72 + 0.22 * noise3(Math.cos(a) * 1.6 + seed, Math.sin(a) * 1.6, 0.5, seed);
+    for (const l of lobes) v += l.k * Math.exp(-((angd(a, l.a) / 0.5) ** 2));
+    return R * v;
+  };
+  const outline = (a: number): number => core(a) + R * 0.85 * Math.exp(-((angd(a, tailA) / 0.3) ** 2));
+  const lumps = Array.from({ length: 4 }, (_, i) => {
+    const a = hash2(seed, i, 6) * Math.PI * 2;
+    return { x: Math.cos(a) * R * 0.3, z: Math.sin(a) * R * 0.3, k: 0.22 + hash2(seed, i, 7) * 0.3, w: R * (0.3 + hash2(seed, i, 8) * 0.18) };
   });
-  const outline = (a: number): number => R * (0.86 + 0.28 * noise3(Math.cos(a) * 1.4 + seed, Math.sin(a) * 1.4, 0.5, seed));
   const at = (x: number, z: number): number => {
-    const r = Math.hypot(x, z);
-    const Ro = outline(Math.atan2(z, x));
-    const t = r / Ro;
+    const a = Math.atan2(z, x);
+    const Ro = outline(a);
+    const t = Math.hypot(x, z) / Ro;
     if (t >= 1) return -0.02;
-    let h = H * Math.pow(1 - t * t, 0.8) * (0.75 + 0.5 * noise3(x * 1.1 + 3, z * 1.1, 1.5, seed));
-    for (const l of lumps) h += H * l.k * Math.exp(-((x - l.x) ** 2 + (z - l.z) ** 2) / (l.w * l.w)) * (1 - t * 0.5);
-    h += (noise3(x * 3.4, z * 3.4, 2.2, seed + 1) - 0.5) * 0.3 * H * (1 - t * t) + (noise3(x * 8, z * 8, 4.1, seed + 2) - 0.5) * 0.12 * H * (1 - t);
-    return Math.max(-0.02, h * (1 - Math.pow(t, 6)) - 0.02 * Math.pow(t, 4));
+    const prof = (1 - t) * (1 - t) * (1 + 2 * t); // flat at the rim and the crest
+    const thin = Math.pow(core(a) / Ro, 1.3); // the tail is a low ridge
+    let h = H * prof * thin * (0.7 + 0.5 * noise3(x * 1.1 + 3, z * 1.1, 1.5, seed));
+    for (const l of lumps) h += H * l.k * Math.exp(-((x - l.x) ** 2 + (z - l.z) ** 2) / (l.w * l.w)) * (1 - t) * thin;
+    h += (noise3(x * 3.2, z * 3.2, 2.2, seed + 1) - 0.5) * 0.35 * H * (1 - t);
+    return Math.max(0, h) - 0.01;
   };
   return { R, H, at, outline };
 }
 
+/** The base under the coins: a dark lumpy skin (coins hide most of it, the gaps read as hollows). */
 function dune(s: Soup, d: Dune, pal: Palette, ns: number, nr: number, seed: number): void {
   const stops = pal.coin.map(hex);
   const cols = (x: number, z: number, y: number): RGB => {
     const e = 0.22;
-    const curv = y - (d.at(x + e, z) + d.at(x - e, z) + d.at(x, z + e) + d.at(x, z - e)) / 4; // + ridge, - hollow
-    const t = 0.42 + curv * 4.5 + (y / d.H - 0.4) * 0.25 + (noise3(x * 9, z * 9, 7, seed) - 0.5) * 0.16;
-    return ramp(stops, Math.max(0, Math.min(1, t)));
+    const curv = y - (d.at(x + e, z) + d.at(x - e, z) + d.at(x, z + e) + d.at(x, z - e)) / 4;
+    const t = 0.08 + curv * 3 + (y / d.H) * 0.22 + (noise3(x * 9, z * 9, 7, seed) - 0.5) * 0.14;
+    return ramp(stops, Math.max(0, Math.min(0.55, t)));
   };
   const grid: { p: V3; c: RGB }[][] = [];
   for (let i = 0; i <= nr; i++) {
@@ -208,13 +225,10 @@ function dune(s: Soup, d: Dune, pal: Palette, ns: number, nr: number, seed: numb
   }
   let n = 0;
   const flat = (...v: { p: V3; c: RGB }[]): void => {
-    const m = scalec(mixc(mixc(v[0]!.c, v[1]!.c, 0.5), v[2]!.c, 0.34), 0.82 + 0.36 * hash2(seed, n++, 9)); // one colour per facet, with glints
+    const m = scalec(mixc(mixc(v[0]!.c, v[1]!.c, 0.5), v[2]!.c, 0.34), 0.75 + 0.4 * hash2(seed, n++, 9));
     s.tri(v[0]!.p, v[1]!.p, v[2]!.p, m);
   };
-  for (let k = 0; k < ns; k++) {
-    const k2 = (k + 1) % ns;
-    flat(grid[0]![0]!, grid[1]![k2]!, grid[1]![k]!);
-  }
+  for (let k = 0; k < ns; k++) flat(grid[0]![0]!, grid[1]![(k + 1) % ns]!, grid[1]![k]!);
   for (let i = 1; i < nr; i++) {
     for (let k = 0; k < ns; k++) {
       const k2 = (k + 1) % ns;
@@ -233,9 +247,9 @@ export interface HoardGeo {
 
 const cache = new Map<string, HoardGeo>();
 
-/** The geometry of one hoard variant, cached and shared (callers that hand it to a disposing owner must clone it). Fine detail at `high`. */
+/** The geometry of one hoard variant, cached and shared (callers that hand it to a disposing owner must clone it). Fine detail at `high`, a cheap pile at `low`. */
 export function hoardGeometry(tier: HoardTier, colour: string | undefined, variant: number, quality: QualityLevel): HoardGeo {
-  const key = `${tier}/${colour ?? 'red'}/${variant}/${quality === 'high' ? 'h' : 'm'}`;
+  const key = `${tier}/${colour ?? 'red'}/${variant}/${quality}`;
   let out = cache.get(key);
   if (!out) cache.set(key, (out = buildHoard(tier, colour, variant, quality)));
   return out;
@@ -244,25 +258,49 @@ export function hoardGeometry(tier: HoardTier, colour: string | undefined, varia
 /** One hoard variant, uncached. */
 export function buildHoard(tier: HoardTier, colour: string | undefined, variant: number, quality: QualityLevel): HoardGeo {
   const fine = quality === 'high';
+  const low = quality === 'low';
   const sp = SPEC[tier];
   const pal = palOf(colour);
   const seed = 1000 + tier * 97 + variant * 13 + ((colour ?? 'red').charCodeAt(0) | 0) * 7;
-  const q = fine ? 1 : 0;
+  const q = low ? 0 : fine ? 2 : 1;
   const r = rng(seed);
   const s = new Soup();
   const d = makeDune(sp.R, sp.H, seed);
   dune(s, d, pal, sp.ns[q]!, sp.nr[q]!, seed);
+  const stops = pal.coin.map(hex);
+
+  // coins over the dune: flat discs lying on the surface (a few tilted or standing), bright on the crest, with glints
+  const nOn = sp.on[q]!;
+  const cr = sp.coinR * (low ? 1.3 : 1);
+  for (let i = 0; i < nOn; i++) {
+    const a = r() * Math.PI * 2, rr = Math.sqrt(r()) * d.outline(a) * 0.96;
+    const x = Math.cos(a) * rr, z = Math.sin(a) * rr;
+    const y = d.at(x, z);
+    const e = 0.15;
+    const sx = (d.at(x + e, z) - d.at(x - e, z)) / (2 * e), sz = (d.at(x, z + e) - d.at(x, z - e)) / (2 * e);
+    const lean = r() < 0.18 ? 0.9 + r() * 0.5 : 0.3;
+    const rx = -Math.atan(sz) + (r() - 0.5) * 2 * lean, rz = Math.atan(sx) + (r() - 0.5) * 2 * lean;
+    const glint = r() < 0.1;
+    const u = glint ? 1 : Math.min(1, 0.3 + 0.55 * r() + (y / d.H) * 0.25 - (rr / d.outline(a)) * 0.15);
+    const col = ramp(stops.slice(1), glint ? 1 : u * 0.85);
+    const from = s.pos.length;
+    coin(s, col, cr * (0.8 + 0.5 * r()), !low && lean > 0.8, r, r() * 1.05);
+    s.place(from, { x, y: Math.max(0, y) + 0.005, z, rx, rz });
+  }
 
   // objects, dart-thrown onto the surface (largest first so they find room)
-  const cand = poissonDisc(r, 90, d.R * 0.82, 0.16);
+  const cand: [number, number][] = [];
+  for (let i = 0; i < 140; i++) {
+    const a = r() * Math.PI * 2, rr = Math.sqrt(r()) * d.outline(a) * 0.85;
+    cand.push([Math.cos(a) * rr, Math.sin(a) * rr]);
+  }
   const placed: { x: number; z: number; r: number }[] = [];
   const spot = (radius: number, prefer: 'high' | 'any' = 'any'): { x: number; y: number; z: number } | null => {
     let best: { x: number; y: number; z: number; sc: number } | null = null;
     for (const [x, z] of cand) {
-      if (Math.hypot(x, z) > d.outline(Math.atan2(z, x)) * 0.86 - radius * 0.4) continue;
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < p.r + radius)) continue;
       const y = d.at(x, z);
-      const sc = prefer === 'high' ? y + r() * 0.15 : r();
+      const sc = prefer === 'high' ? y + r() * 0.1 : r();
       if (!best || sc > best.sc) best = { x, y, z, sc };
     }
     if (best) placed.push({ x: best.x, z: best.z, r: radius });
@@ -276,42 +314,57 @@ export function buildHoard(tier: HoardTier, colour: string | undefined, variant:
     const t = o.tilt ?? 0.5;
     s.place(from, { x: p.x, y: p.y - (o.sink ?? 0) + (o.lift ?? 0), z: p.z, rx: (r() - 0.5) * 2 * t, rz: (r() - 0.5) * 2 * t, ry: o.yaw ?? r() * 6.28, s: o.k ?? 1 });
   };
-  const seg = fine ? 8 : 6;
+  const seg = low ? 5 : fine ? 8 : 6;
   const gold = pal.gold, silver = pal.silver;
-  if (tier === 2) {
-    obj((z) => shield(z, 0x7a3a2a, gold, fine ? 12 : 9), 0.6, { sink: 0.22, tilt: 0.75, k: 0.8 });
-    obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.05, tilt: 0.55, k: 2.0 });
+  const hl = (c: number, tilt = 0.7, k = 1.6): void => obj((z) => hilt(z, c, gold), 0.12, { sink: 0.0, tilt, lift: 0.32, k });
+  const crownO = (): void => obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.04, tilt: 0.55, k: tier === 2 ? 2.0 : 1.9 });
+  const shieldO = (k: number): void => obj((z) => shield(z, 0x7a3a2a, gold, low ? 7 : fine ? 12 : 9), 0.6, { sink: 0.2 * k, tilt: 0.8, k });
+  if (low) {
+    if (tier === 2) { shieldO(0.7); crownO(); hl(silver); }
+    else if (tier === 1) { if (variant === 1) hl(silver); else crownO(); }
+    else if (variant === 1) hl(silver);
+    else if (variant === 2) crownO();
+  } else if (tier === 2) {
+    shieldO(0.8);
+    crownO();
     obj((z) => goblet(z, gold, seg), 0.13, { prefer: 'high', sink: 0.1, tilt: 0.5, k: 1.6 });
     obj((z) => goblet(z, silver, seg), 0.13, { sink: 0.1, tilt: 0.7, k: 1.6 });
-    obj((z) => hilt(z, silver, gold), 0.12, { prefer: 'high', sink: 0.0, tilt: 0.7, lift: 0.3, k: 1.5 });
-    obj((z) => hilt(z, 0x8a8e98, gold), 0.12, { sink: 0.0, tilt: 0.9, lift: 0.3, k: 1.5 });
+    hl(silver, 0.75, 1.7);
+    hl(0x8a8e98, 0.75, 1.6);
+    hl(0x6a6e78, 0.75, 1.5);
   } else if (tier === 1) {
     obj((z) => goblet(z, variant === 1 ? silver : gold, seg), 0.13, { prefer: 'high', sink: 0.1, tilt: 0.5, k: 1.5 });
-    if (variant !== 1) obj((z) => crown(z, gold, pickGem(pal, r), seg + 2), 0.26, { prefer: 'high', sink: 0.05, tilt: 0.55, k: 2.0 });
-    else obj((z) => hilt(z, silver, gold), 0.12, { sink: 0.0, tilt: 0.8, lift: 0.3, k: 1.5 });
-  } else if (variant === 0) obj((z) => goblet(z, gold, seg - 1), 0.13, { sink: 0.1, tilt: 0.6, k: 1.5 });
-  else if (variant === 1) obj((z) => hilt(z, silver, gold), 0.12, { sink: 0.0, tilt: 0.8, lift: 0.3, k: 1.5 });
-  else obj((z) => crown(z, gold, pickGem(pal, r), seg), 0.26, { sink: 0.05, tilt: 0.6, k: 2.0 });
-  const nGems = sp.gems[0] + Math.floor(r() * (sp.gems[1] - sp.gems[0] + 1));
+    if (variant !== 1) crownO();
+    else shieldO(0.5);
+    hl(silver, 0.75);
+    if (variant === 2) hl(0x8a8e98, 0.75);
+  } else {
+    if (variant === 0) obj((z) => goblet(z, gold, seg - 1), 0.13, { sink: 0.1, tilt: 0.6, k: 1.5 });
+    else if (variant === 2) crownO();
+    hl(silver, 0.75, 1.5);
+  }
+  const nGems = low ? 2 + tier : sp.gems[0] + Math.floor(r() * (sp.gems[1] - sp.gems[0] + 1));
   for (let i = 0; i < nGems; i++) {
     const gr = 0.11 + r() * 0.08 + tier * 0.02;
     const col = pickGem(pal, r);
     obj((z) => gem(z, gr, col, fine), gr * 1.2, { prefer: i % 3 === 0 ? 'high' : 'any', sink: gr * 0.2, tilt: 0.7 });
   }
-  // coins: a few lean on the slopes, the rest are loose round the base
-  const coinCol = mixc(hex(pal.coin[1]!), hex(pal.coin[2]!), 0.5);
-  const nCoins = sp.coins[0] + Math.floor(r() * (sp.coins[1] - sp.coins[0] + 1));
-  for (let i = 0; i < nCoins; i++) {
+  // loose coins on the floor round the base, a few leaning or in little drifts
+  const nLoose = sp.loose[q]!;
+  for (let i = 0; i < nLoose; i++) {
     const a = r() * Math.PI * 2;
-    const rr = d.outline(a) * (0.9 + r() * 0.45);
+    const rr = d.outline(a) * (0.95 + r() * 0.5);
+    const lean = i % 5 === 0;
+    const col = ramp(stops.slice(1), 0.25 + 0.6 * r());
     const from = s.pos.length;
-    coin(s, mixc(coinCol, hex(pal.coin[1]!), r() * 0.6), 6);
-    s.place(from, { x: Math.cos(a) * rr, y: 0.0, z: Math.sin(a) * rr, ry: r() * 6.28, rz: i % 3 === 0 ? 0.25 : 0, s: 1.4 });
+    coin(s, col, cr * (0.9 + 0.5 * r()), lean && !low, r, r() * 1.05);
+    s.place(from, { x: Math.cos(a) * rr, y: 0.0, z: Math.sin(a) * rr, rz: lean ? 0.3 + r() * 0.5 : 0, rx: lean ? (r() - 0.5) * 0.6 : 0, ry: r() * 6.28 });
   }
+  for (let i = 1; i < s.pos.length; i += 3) if (s.pos[i]! < -0.04) s.pos[i] = -0.04; // nothing sticks out under the floor
   const lit = s.geo()!;
   // sparkles: tiny octahedra on the highest ridge points (unlit, so they read as glints)
   let glow: BufferGeometry | null = null;
-  if (tier > 0 || fine) {
+  if (!low && (tier > 0 || fine)) {
     const gs = new Soup(true);
     const n = tier === 2 ? 6 : tier === 1 ? 4 : 2;
     const pts = poissonDisc(rng(seed + 5), 40, d.R * 0.7, d.R * 0.45).map(([x, z]) => ({ x, z, y: d.at(x, z) })).sort((a, b) => b.y - a.y).slice(0, n);
@@ -323,7 +376,7 @@ export function buildHoard(tier: HoardTier, colour: string | undefined, variant:
         gs.tri([0, rr * 1.3, 0], e[(k + 1) % 4]!, e[k]!, [1, 1, 1]);
         gs.tri([0, -rr * 1.3, 0], e[k]!, e[(k + 1) % 4]!, [1, 1, 1]);
       }
-      gs.place(from, { x: p.x, y: p.y + 0.02, z: p.z, ry: p.x * 7 });
+      gs.place(from, { x: p.x, y: p.y + 0.06, z: p.z, ry: p.x * 7 });
     }
     glow = gs.geo();
   }

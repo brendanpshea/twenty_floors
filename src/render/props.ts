@@ -14,7 +14,7 @@ import { COMMON_PROPS } from './propsCommon';
 import type { CommonProp } from './propsCommon/shared';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { THEME_BUILDERS, THEME_VARIANTS } from './propsTheme';
-import { bookMeshes, bookTris, hasBooks } from './propsTheme/bookshelfBooks';
+import { PROC_SHELF, bookMeshes, bookTris, hasBooks } from './propsTheme/bookshelfBooks';
 import { hoardAvgTris, hoardGroups } from './propsTheme/hoard';
 import { CELL, hash2, propScatter } from './util';
 
@@ -34,6 +34,52 @@ const flameParts = (g: GeoBuilder, x: number, y: number, z: number, s = 1): void
   g.cone(0.08 * s, 0.3 * s, 5, 0xffffff, { x: x + 0.02 * s, y: y + 0.17 * s, z, rz: 0.2, shade: 1.9 });
   g.cone(0.07 * s, 0.26 * s, 5, 0xffffff, { x: x - 0.05 * s, y: y + 0.13 * s, z: z + 0.03, rz: -0.35, shade: 1.3 });
 };
+
+/** Tall double-sided bookcase (long axis along X, ~1.9 x 0.7 x 2.4): panelled frame, 4 shelves; with `spines` baked rows of book spines, without them the empty frame (the low tier fills it with propsTheme/bookshelfBooks.ts). */
+export function buildBookshelf(look: ThemeLook, spines: boolean): PropGeo {
+  const p = look.prop;
+  const g = new GeoBuilder();
+  const L = 1.9;
+  const D = 0.7;
+  g.box(L, 0.14, D, p.woodDark, { y: 0.07 }); // plinth
+  g.box(L, 0.1, D, p.woodDark, { y: 2.35 }); // cornice
+  g.box(L + 0.06, 0.05, D + 0.06, p.wood, { y: 2.42, shade: 1.1 }); // cap
+  for (const x of [-L / 2 + 0.05, L / 2 - 0.05]) g.box(0.1, 2.3, D, p.wood, { x, y: 1.25 }); // end panels
+  g.box(L - 0.2, 2.2, 0.05, p.woodDark, { y: 1.25 }); // central back panel
+  const spine = [0x7a3a3a, 0x3a5272, 0x3e6050, 0x86703c, 0x5e4268, 0x8c7c5c, 0x4a4a58];
+  const bottoms = [0.14, 0.67, 1.2, 1.73];
+  const x0 = -L / 2 + 0.1;
+  const x1 = L / 2 - 0.1;
+  for (let sh = 0; sh < 4; sh++) {
+    const yb = bottoms[sh]!;
+    g.box(L - 0.2, 0.05, D - 0.04, p.wood, { y: yb + 0.025, shade: 1.1 }); // board
+    for (const side of [-1, 1]) {
+      let x = x0 + 0.04;
+      let i = sh * 7 + (side > 0 ? 3 : 0);
+      while (x < x1 - 0.12) {
+        const hv = (i * 37 + 11) % 17;
+        const w = (0.14 + (hv % 4) * 0.055) * 1.7; // fewer, wider books (a library holds dozens of these)
+        if (x + w > x1 - 0.03) break;
+        i++;
+        if (hv === 5 || hv === 11) {
+          x += 0.2; // gap
+          continue;
+        }
+        const h = 0.34 + (hv % 5) * 0.026;
+        const lean = hv === 7 ? 0.22 : 0;
+        g.box(w, h, 0.27, spine[(hv + sh * 2 + (side > 0 ? 1 : 0)) % spine.length]!, {
+          x: x + w / 2,
+          z: side * 0.17,
+          y: yb + 0.05 + h / 2,
+          rz: lean,
+          shade: 0.85 + (hv % 3) * 0.12,
+        });
+        x += w + 0.005;
+      }
+    }
+  }
+  return { lit: g.build(), glow: null };
+}
 
 const BUILDERS: Record<string, Builder> = {
   torch: (look) => {
@@ -399,51 +445,8 @@ const BUILDERS: Record<string, Builder> = {
     g.cyl(0.06, 0.06, 0.04, 8, 0xa82a22, { y: 1.35, z: 0.3, rx: Math.PI / 2 });
     return { lit: g.build(), glow: null };
   },
-  // Tall double-sided bookcase (long axis along X, ~1.9 x 0.7 x 2.4): panelled frame, 4 shelves of book spines.
-  bookshelf: (look) => {
-    const p = look.prop;
-    const g = new GeoBuilder();
-    const L = 1.9;
-    const D = 0.7;
-    g.box(L, 0.14, D, p.woodDark, { y: 0.07 }); // plinth
-    g.box(L, 0.1, D, p.woodDark, { y: 2.35 }); // cornice
-    g.box(L + 0.06, 0.05, D + 0.06, p.wood, { y: 2.42, shade: 1.1 }); // cap
-    for (const x of [-L / 2 + 0.05, L / 2 - 0.05]) g.box(0.1, 2.3, D, p.wood, { x, y: 1.25 }); // end panels
-    g.box(L - 0.2, 2.2, 0.05, p.woodDark, { y: 1.25 }); // central back panel
-    const spine = [0x7a3a3a, 0x3a5272, 0x3e6050, 0x86703c, 0x5e4268, 0x8c7c5c, 0x4a4a58];
-    const bottoms = [0.14, 0.67, 1.2, 1.73];
-    const x0 = -L / 2 + 0.1;
-    const x1 = L / 2 - 0.1;
-    for (let sh = 0; sh < 4; sh++) {
-      const yb = bottoms[sh]!;
-      g.box(L - 0.2, 0.05, D - 0.04, p.wood, { y: yb + 0.025, shade: 1.1 }); // board
-      for (const side of [-1, 1]) {
-        let x = x0 + 0.04;
-        let i = sh * 7 + (side > 0 ? 3 : 0);
-        while (x < x1 - 0.12) {
-          const hv = (i * 37 + 11) % 17;
-          const w = (0.14 + (hv % 4) * 0.055) * 1.7; // fewer, wider books (a library holds dozens of these)
-          if (x + w > x1 - 0.03) break;
-          i++;
-          if (hv === 5 || hv === 11) {
-            x += 0.2; // gap
-            continue;
-          }
-          const h = 0.34 + (hv % 5) * 0.026;
-          const lean = hv === 7 ? 0.22 : 0;
-          g.box(w, h, 0.27, spine[(hv + sh * 2 + (side > 0 ? 1 : 0)) % spine.length]!, {
-            x: x + w / 2,
-            z: side * 0.17,
-            y: yb + 0.05 + h / 2,
-            rz: lean,
-            shade: 0.85 + (hv % 3) * 0.12,
-          });
-          x += w + 0.005;
-        }
-      }
-    }
-    return { lit: g.build(), glow: null };
-  },
+  // Tall double-sided bookcase: see buildBookshelf.
+  bookshelf: (look) => buildBookshelf(look, true),
   // Reading desk (long axis along X, ~1.6 x 1.0 x 0.85): slanted top, open book, inkwell and quill, side panels.
   desk: (look) => {
     const p = look.prop;
@@ -1237,13 +1240,24 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
   let total = 0;
   let bookTotal = 0;
   for (const [type, list] of byType) {
-    if (type === 'gold_pile' && quality !== 'low') {
+    if (type === 'gold_pile') {
       const hc = hoardAvgTris(plan, list, quality);
       per.set(type, hc);
       total += hc * list.length;
       continue;
     }
     const built = builtOf(type);
+    if (type === 'bookshelf' && quality === 'low') {
+      // empty frame plus the low book variants (droppable first, like the model bookcases' contents)
+      const frame = buildBookshelf(look, false);
+      const bk = bookTris(look.id, PROC_SHELF, quality);
+      const c = geoTris(frame.lit) + bk;
+      frame.lit?.dispose();
+      per.set(type, c);
+      total += c * list.length;
+      bookTotal += bk * list.length;
+      continue;
+    }
     const variants = activeVariants(type, quality, look.id);
     const keepGlow = MODEL_PROPS[type]?.keepGlow;
     let c = 0;
@@ -1403,9 +1417,13 @@ export function buildProps(
         const [col, bk] = k.split(':').map(Number) as [number, number];
         groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, built, cry: cryKit.geo(col, bk), cryColor: col });
       }
-    } else if (type === 'gold_pile' && quality !== 'low') {
+    } else if (type === 'gold_pile') {
       // dragon hoards (propsTheme/hoard.ts): a coin dune with treasure in it, sized by room, tinted by the dragon
       for (const h of hoardGroups(plan, list, quality)) groups.push({ items: h.items, model: null, pack: null, label: h.label, boost: 1, built: { lit: h.lit, glow: h.glow, glowKind: 'steady' } });
+    } else if (type === 'bookshelf' && quality === 'low' && !noBooks) {
+      // low tier: the empty procedural frame with the generated low book variants instanced over it (propsTheme/bookshelfBooks.ts)
+      built.lit?.dispose();
+      groups.push({ items: list, model: null, pack: null, label: `bookshelf:${PROC_SHELF}`, boost: 1, built: buildBookshelf(look, false) });
     } else if (variants.length === 0 && common && nv > 1) {
       // procedural variants: one geometry per variant index, picked per cell by hash
       const per: PropPlacement[][] = Array.from({ length: nv }, () => []);
@@ -1492,7 +1510,7 @@ export function buildProps(
       parent.add(m);
       meshes.push(m);
     }
-    if (lit && isModel && type === 'bookshelf' && !noBooks && hasBooks(grp.label.slice(type.length + 1))) {
+    if (lit && (isModel || grp.label === `bookshelf:${PROC_SHELF}`) && type === 'bookshelf' && !noBooks && hasBooks(grp.label.slice(type.length + 1))) {
       // generated books in the bookcase openings (propsTheme/bookshelfBooks.ts), instanced with the shelf's own matrices
       for (const bm of bookMeshes(lit, grp.label.slice(type.length + 1), items, look.id, quality, litMat)) {
         parent.add(bm);
