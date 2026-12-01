@@ -119,6 +119,49 @@
 }
 .tf-pz-headtext {
   min-width: 0;
+  flex: 1;
+}
+/* The painted chest: a fixed box (no shift), a neutral blob until the atlas has loaded. */
+.tf-pz-chest {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 14px;
+  background-color: rgba(255, 255, 255, 0.05);
+  background-repeat: no-repeat;
+  background-size: var(--tf-csize);
+  background-position: var(--tf-cpos);
+  transform-origin: 50% 85%;
+}
+.tf-atlas-chests .tf-pz-chest {
+  background-color: transparent;
+  background-image: var(--tf-atlas-chests);
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+}
+.tf-pz-chest.is-pop {
+  animation: tf-pz-chestpop 0.42s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes tf-pz-chestpop {
+  0% { transform: scale(0.88); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@media (min-width: 720px) {
+  .tf-pz-chest {
+    width: 96px;
+    height: 96px;
+  }
+}
+@media (max-height: 520px) {
+  .tf-pz-chest {
+    width: 44px;
+    height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-pz-chest.is-pop {
+    animation: none;
+  }
 }
 .tf-pz-kicker {
   font-size: 11px;

@@ -108,6 +108,20 @@ function demoPreview(): PlayOptions['preview'] {
   );
 }
 
+/** ?chest=wood|iron|boss|vault: the chest's title and picture. */
+function chestOpts(): Pick<PlayOptions, 'title' | 'boss' | 'vault'> {
+  switch (params.get('chest')) {
+    case 'wood':
+      return { title: 'Locked Book Chest' };
+    case 'boss':
+      return { title: "The Warden's Hoard", boss: true };
+    case 'vault':
+      return { title: 'Vault Chest', vault: true };
+    default:
+      return { title: 'Ironbound Chest' };
+  }
+}
+
 function opts(): PlayOptions {
   return {
     dressing,
@@ -115,7 +129,7 @@ function opts(): PlayOptions {
     ...(params.get('norewards') === '1' ? {} : { preview: demoPreview() }),
     plainRunes: params.get('plain') === '1',
     ...(params.get('hold') === '1' ? { lingerMs: 120000 } : {}),
-    title: 'Ironbound Chest',
+    ...chestOpts(),
     flavor: 'A cold lock, scratched by earlier thieves.',
     rewards: params.get('norewards') === '1' ? undefined : REWARDS,
     seenKinds: [...seen],

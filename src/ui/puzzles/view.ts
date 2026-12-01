@@ -31,6 +31,7 @@ import type { Board } from './boards';
 import { buildExplainerCard } from './explainer';
 import { buildTutorial } from './tutorial';
 import { hourglass, padlock, runeName } from './glyphs';
+import { chestEl, chestStateFor, chestTypeFor } from './chestArt';
 import { btn, fmtTime, h, reducedMotion } from './util';
 import { inputText } from '../../input/device';
 
@@ -54,6 +55,8 @@ export interface PlayOptions {
   seenKinds?: readonly PuzzleKind[];
   /** A boss chest: gilded frame and a "boss's hoard" line. */
   boss?: boolean;
+  /** The locked-room vault chest (picks its painting). */
+  vault?: boolean;
   /** Show the explainer even if the kind was seen (dev). */
   forceExplainer?: boolean;
   /** The hero's Intelligence bonus (rules perks.lockBonus): stretches the gold and silver windows and allows more tries. */
@@ -184,7 +187,8 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     headText.appendChild(chip);
   }
   const helpBtn = btn('tf-pz-icon', '?', () => openExplainer(false), 'How this lock works');
-  head.append(headText, helpBtn);
+  const chest = chestEl(chestTypeFor({ title: titleText, boss: opts.boss, vault: opts.vault }));
+  head.append(chest.el, headText, helpBtn);
 
   const main = h('div', 'tf-pz-main');
   const stage = h('div', 'tf-pz-stage');
@@ -517,8 +521,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     clock.stop();
     finished = true;
     window.clearInterval(tick);
+    chest.show(chestStateFor({ outcome }), outcome === 'solved' && !reducedMotion());
     if (outcome === 'skipped') {
-      resolve(result);
+      if (opts.lingerMs) window.setTimeout(() => resolve(result), opts.lingerMs);
+      else resolve(result);
       return;
     }
     refresh();
