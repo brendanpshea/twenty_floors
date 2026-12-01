@@ -1148,8 +1148,7 @@ Object.assign(BUILDERS, {
     g.box(0.9, 0.5, 1.7, p.woodDark, { y: 0.25 });
     g.box(0.7, 0.5, 0.4, p.woodDark, { y: 0.25, z: -0.95, shade: 0.95 }); // wide shoulder end
     g.box(0.72, 0.05, 1.6, p.wood, { y: 0.52, shade: 1.1 }); // lid
-    g.box(0.1, 0.05, 1.0, p.iron, { y: 0.56, shade: 1.2 });
-    g.box(0.5, 0.05, 0.1, p.iron, { y: 0.56, z: -0.3, shade: 1.2 });
+    for (const z of [-0.45, 0.0, 0.45]) g.box(0.74, 0.05, 0.08, p.iron, { y: 0.56, z, shade: 1.2 }); // iron bands (no cross)
     return { lit: g.build(), glow: null };
   },
   // Upright headstone with a rounded top and a worn plinth, about 0.9 wide and 1.3 tall.
@@ -1159,8 +1158,9 @@ Object.assign(BUILDERS, {
     g.box(1.0, 0.14, 0.5, p.stoneDark, { y: 0.07 });
     g.box(0.78, 0.9, 0.22, p.stone, { y: 0.6 });
     g.cyl(0.39, 0.39, 0.22, 8, p.stone, { y: 1.05, rx: Math.PI / 2, shade: 1.05 });
-    g.box(0.07, 0.4, 0.04, p.stoneDark, { y: 0.8, z: 0.12 });
-    g.box(0.3, 0.07, 0.04, p.stoneDark, { y: 0.88, z: 0.12 });
+    g.box(0.5, 0.05, 0.04, p.stoneDark, { y: 0.9, z: 0.12 }); // carved lines of worn text and a border, no symbol
+    g.box(0.4, 0.05, 0.04, p.stoneDark, { y: 0.78, z: 0.12 });
+    g.box(0.5, 0.05, 0.04, p.stoneDark, { y: 0.66, z: 0.12 });
     return { lit: g.build(), glow: null };
   },
   // Little standing lantern, 0.6 tall (lit glass, no light source of its own).

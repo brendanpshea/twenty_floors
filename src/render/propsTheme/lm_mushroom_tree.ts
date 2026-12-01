@@ -26,7 +26,7 @@ export function buildMushroomTree(_look: ThemeLook, seed = 9): PG {
     tube(lit, root, [0.13, 0.1, 0.05], 4, { color: (t) => [0.7 - 0.2 * t, 0.66 - 0.2 * t, 0.58 - 0.2 * t] });
   }
   // the cap, growing from the trunk's top
-  addMushroom(lit, glow, { x: 0.05, z: 0, h: 0.02, R: 1.65, kind: 'dome', seed: seed + 1, y: 3.0, lean: 0, spots: 11, stalkSeg: 3, capSeg: 12, stalkR: 0.3 });
+  addMushroom(lit, glow, { x: 0.05, z: 0, h: 0.02, R: 1.4, kind: 'dome', seed: seed + 1, y: 3.0, lean: 0, spots: 11, stalkSeg: 3, capSeg: 12, stalkR: 0.3 });
   // shelf fungi spiralling up the trunk: glowing half-discs, bright on top, dark underneath
   const nSh = 7;
   for (let i = 0; i < nSh; i++) {
