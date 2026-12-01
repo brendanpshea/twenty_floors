@@ -10,7 +10,7 @@ export interface AtlasInfo {
 
 export const ATLASES = {
   core: { file: 'thumbs-core.webp', width: 384, height: 384 },
-  heroes: { file: 'thumbs-heroes.webp', width: 768, height: 672 },
+  heroes: { file: 'thumbs-heroes.webp', width: 768, height: 864 },
 } as const satisfies Record<string, AtlasInfo>;
 
 export type AtlasName = keyof typeof ATLASES;
@@ -89,4 +89,20 @@ export const CELLS: Record<string, { atlas: AtlasName; x: number; y: number }> =
   hero_tiefling_7: { atlas: 'heroes', x: 480, y: 576 },
   hero_tiefling_8: { atlas: 'heroes', x: 576, y: 576 },
   hero_tiefling_9: { atlas: 'heroes', x: 672, y: 576 },
+  hero_hopling_1: { atlas: 'heroes', x: 0, y: 672 },
+  hero_hopling_2: { atlas: 'heroes', x: 96, y: 672 },
+  hero_hopling_3: { atlas: 'heroes', x: 192, y: 672 },
+  hero_hopling_4: { atlas: 'heroes', x: 288, y: 672 },
+  hero_hopling_5: { atlas: 'heroes', x: 384, y: 672 },
+  hero_hopling_6: { atlas: 'heroes', x: 480, y: 672 },
+  hero_hopling_7: { atlas: 'heroes', x: 576, y: 672 },
+  hero_hopling_8: { atlas: 'heroes', x: 672, y: 672 },
+  hero_whiskerfolk_1: { atlas: 'heroes', x: 0, y: 768 },
+  hero_whiskerfolk_2: { atlas: 'heroes', x: 96, y: 768 },
+  hero_whiskerfolk_3: { atlas: 'heroes', x: 192, y: 768 },
+  hero_whiskerfolk_4: { atlas: 'heroes', x: 288, y: 768 },
+  hero_whiskerfolk_5: { atlas: 'heroes', x: 384, y: 768 },
+  hero_whiskerfolk_6: { atlas: 'heroes', x: 480, y: 768 },
+  hero_whiskerfolk_7: { atlas: 'heroes', x: 576, y: 768 },
+  hero_whiskerfolk_8: { atlas: 'heroes', x: 672, y: 768 },
 };

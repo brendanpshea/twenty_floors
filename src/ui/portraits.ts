@@ -17,6 +17,8 @@ const TINTS: Record<string, [string, string]> = {
   orc: ['#4a6a34', '#1a2412'],
   dragonborn: ['#8a3a2e', '#2a1412'],
   tiefling: ['#7a3a74', '#241228'],
+  hopling: ['#8a6a4a', '#2a2018'],
+  whiskerfolk: ['#b8742a', '#2a1a10'],
   sphinx: ['#a07a30', '#2a2010'],
   pseudodragon: ['#3a8a7a', '#122624'],
   blink_dog: ['#4a6aa0', '#141c2c'],

@@ -45,7 +45,7 @@ describe('portrait atlas manifest', () => {
 
   it('keeps the atlases small', () => {
     expect(readFileSync(DIR + ATLASES.core.file).length).toBeLessThan(65_000);
-    expect(readFileSync(DIR + ATLASES.heroes.file).length).toBeLessThan(200_000);
+    expect(readFileSync(DIR + ATLASES.heroes.file).length).toBeLessThan(260_000);
   });
 
   it('has a face set for every species and a portrait for every companion', () => {

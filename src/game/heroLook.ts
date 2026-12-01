@@ -1,4 +1,5 @@
 import type { PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
+import { coatFor, furKindOf, FLOPPY_FACES, type FurSpec } from '../core/fur';
 import { CLASSES } from '../rules/classes';
 import { getItem } from '../rules/items';
 
@@ -12,6 +13,8 @@ export interface HeroLook {
   /** Skin colour for the head mesh, when the species has one. */
   headTint?: number;
   attachments: VisualPart[];
+  /** Fur, ears, muzzle and tail (Whiskerfolk, Hoplings). */
+  fur?: FurSpec;
 }
 
 export type HeroBody = 'hero_knight' | 'hero_barbarian' | 'hero_rogue';
@@ -66,6 +69,8 @@ const SPECIES_LOOK: Record<string, SpeciesLook> = {
     parts: [{ shape: 'cone', bone: 'head', pos: [0.55, 0.62, 0], size: [0.1, 0.5, 0.1], rot: [0, 0, -1.2], color: 0xf0c0a0, mirror: true }],
   },
   halfling: { height: 0.75, width: 0.75 },
+  whiskerfolk: { height: 0.97, width: 0.93 },
+  hopling: { height: 0.78, width: 0.8 },
   orc: {
     height: 1.08,
     width: 1.1,
@@ -98,10 +103,20 @@ const FALLBACK: SpeciesLook = { height: 1, width: 1 };
 /** The hero's look: a pure function of the character (species id + gear). Unknown species get human proportions. */
 export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroLook {
   const sp = SPECIES_LOOK[pc.build.speciesId] ?? FALLBACK;
+  const kind = furKindOf(pc.build.speciesId);
+  const choices = pc.build.choices ?? {};
+  // Hopling Medium: a taller build than the Small default.
+  const medium = pc.build.speciesId === 'hopling' && choices['hoplingSize'] === 'medium';
+  const height = medium ? 0.95 : sp.height;
+  const face = typeof pc.build.portrait === 'string' ? /_(\d+)$/.exec(pc.build.portrait) : null;
+  const fur: FurSpec | undefined = kind
+    ? { kind, coat: coatFor(kind, choices['fur']).id, ...(kind === 'rabbit' && face && FLOPPY_FACES.has(Number(face[1])) ? { flop: true } : {}) }
+    : undefined;
   return {
     model: hasBow(pc) ? 'hero_rogue_bow' : heroBody(pc),
-    scale: sp.height,
-    widthScale: sp.width / sp.height,
+    scale: height,
+    widthScale: (medium ? 0.95 : sp.width) / height,
+    ...(fur ? { fur } : {}),
     ...(sp.headTint !== undefined ? { headTint: sp.headTint } : {}),
     attachments: (sp.parts ?? []).map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
   };
@@ -116,6 +131,7 @@ export function heroVisual(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): Vis
     widthScale: l.widthScale,
     ...(l.headTint !== undefined ? { headTint: l.headTint } : {}),
     ...(l.attachments.length ? { parts: l.attachments } : {}),
+    ...(l.fur ? { fur: l.fur } : {}),
   };
 }
 
@@ -127,13 +143,13 @@ export function presetEquipment(classId: string, presetId: string): PlayerCharac
 }
 
 /** The look of a hero that does not exist yet: a species and a class preset. */
-export function previewVisual(speciesId: string, classId: string, presetId: string): VisualSpec {
-  return heroVisual({ build: { speciesId } as PlayerCharacter['build'], equipped: presetEquipment(classId, presetId) });
+export function previewVisual(speciesId: string, classId: string, presetId: string, choices: Record<string, string> = {}, portrait?: string): VisualSpec {
+  return heroVisual({ build: { speciesId, choices, ...(portrait ? { portrait } : {}) } as unknown as PlayerCharacter['build'], equipped: presetEquipment(classId, presetId) });
 }
 
 /** The look of a hero that does not exist yet: a species and a starting kit of the class (what the creation preview shows). */
-export function kitVisual(speciesId: string, classId: string, kitId: string): VisualSpec {
+export function kitVisual(speciesId: string, classId: string, kitId: string, choices: Record<string, string> = {}, portrait?: string): VisualSpec {
   const cls = CLASSES.find((c) => c.id === classId) ?? CLASSES[0];
   const kit = cls?.kits.find((k) => k.id === kitId) ?? cls?.kits[0];
-  return heroVisual({ build: { speciesId } as PlayerCharacter['build'], equipped: { ...kit?.equipped } });
+  return heroVisual({ build: { speciesId, choices, ...(portrait ? { portrait } : {}) } as unknown as PlayerCharacter['build'], equipped: { ...kit?.equipped } });
 }

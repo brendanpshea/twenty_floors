@@ -606,6 +606,8 @@ export interface VisualSpec {
   headTint?: number;
   /** Small primitives kit-bashed onto the figure (horns, tusks, a tail). */
   parts?: VisualPart[];
+  /** Fur, ears, muzzle and tail of the folk species (src/render/furFolk.ts). */
+  fur?: import('./fur').FurSpec;
 }
 
 /** A low-poly primitive attached to a bone of a model. Positions and sizes are in the model's own (unscaled) units. */

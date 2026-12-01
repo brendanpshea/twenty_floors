@@ -2,7 +2,7 @@
 """Pack the painted portraits (public/assets/portraits/*.webp, 256x256) into two small atlases of 96x96 cells.
 
   thumbs-core.webp    the 16 companion, keeper, boss and species portraits
-  thumbs-heroes.webp  the 56 hero faces (hero_<species>_<n>)
+  thumbs-heroes.webp  the 72 hero faces (hero_<species>_<n>)
 
 Also writes src/ui/portraitManifest.ts (id -> atlas, x, y). Run from the repo root:  python3 tools/assets/build-portraits.py
 The 256 px originals stay where they are, for the few large views.
@@ -19,13 +19,14 @@ OUT_TS = ROOT / 'src' / 'ui' / 'portraitManifest.ts'
 CELL = 96
 QUALITY = {"thumbs-core": 76, "thumbs-heroes": 68}
 SPECIES = ['human', 'dwarf', 'elf', 'halfling', 'orc', 'dragonborn', 'tiefling']
+HERO_SPECIES = SPECIES + ['hopling', 'whiskerfolk']
 CORE = ['sphinx', 'sphinx_alarmed', 'pseudodragon', 'pseudodragon_alarmed', 'blink_dog', 'blink_dog_alarmed',
         'smith', 'apothecary', 'dragon'] + SPECIES
 
 
 def hero_ids():
     out = []
-    for sp in SPECIES:
+    for sp in HERO_SPECIES:
         found = sorted(int(m.group(1)) for p in DIR.glob(f'hero_{sp}_*.webp') if (m := re.fullmatch(rf'hero_{sp}_(\d+)\.webp', p.name)))
         out += [f'hero_{sp}_{n}' for n in found]
     return out
@@ -48,8 +49,8 @@ def pack(name, ids, cols):
 
 def main():
     heroes = hero_ids()
-    if len(CORE) != 16 or len(heroes) != 56:
-        sys.exit(f'expected 16 core and 56 hero portraits, found {len(CORE)} and {len(heroes)}')
+    if len(CORE) != 16 or len(heroes) != 72:
+        sys.exit(f'expected 16 core and 72 hero portraits, found {len(CORE)} and {len(heroes)}')
     core_size, core_cells = pack('thumbs-core', CORE, 4)
     hero_size, hero_cells = pack('thumbs-heroes', heroes, 8)
     lines = [

@@ -1,4 +1,5 @@
 import type { ChoiceSlot, DamageType, ResourcePool, Size, Skill, SpeciesInfo } from '../core/types';
+import { CATS, RABBITS, type Coat } from '../core/fur';
 import { clone, flagPool, proficiencyForLevel } from './util';
 
 /** Data-driven species. Only traits that have an effect in this game are listed. */
@@ -112,9 +113,9 @@ const LEGACY_SLOT: ChoiceSlot = {
 
 /** Fur colour choice (a swatch row at creation); the ids are read by src/game/heroLook.ts. */
 export const FUR_KEY = 'fur';
-const furSlot = (options: [string, string][]): ChoiceSlot => ({ key: FUR_KEY, name: 'Fur', options: options.map(([id, name]) => ({ id, name, description: `${name} fur.` })) });
-const CAT_FUR = furSlot([['ginger', 'Ginger'], ['tabby', 'Grey tabby'], ['black', 'Black'], ['cream', 'Cream'], ['calico', 'Calico']]);
-const RABBIT_FUR = furSlot([['brown', 'Brown'], ['white', 'White'], ['grey', 'Grey'], ['patched', 'Black and white'], ['sandy', 'Sandy']]);
+const furSlot = (coats: Record<string, Coat>): ChoiceSlot => ({ key: FUR_KEY, name: 'Fur', options: Object.values(coats).map((c) => ({ id: c.id, name: c.name, description: `${c.name} fur.` })) });
+const CAT_FUR = furSlot(CATS);
+const RABBIT_FUR = furSlot(RABBITS);
 
 const HERO_VISUAL = { model: 'hero_knight' };
 
