@@ -1,0 +1,83 @@
+import type { PuzzleKind } from '../core/types';
+
+/**
+ * What the companion says in the corner of a lock puzzle (src/ui/puzzles/view.ts): a greeting per kind of lock the first time it opens,
+ * a word after a mistake (its alarmed face shows), a cheer on solving, and a lead-in for a hint. Short plain lines, a few per companion
+ * so a repeat is rare. Sphinx of Wonder: wise and kind. Pseudodragon: cheeky. Blink Dog: eager. Edit the lines freely; no code changes.
+ */
+export interface PuzzleBarkPool {
+  greet: Record<PuzzleKind, string[]>;
+  mistake: string[];
+  solve: string[];
+  /** Said before the hint's own words ("Look at row 2."). */
+  hint: string[];
+  /** The player forced the lock. */
+  skip: string[];
+}
+
+export const PUZZLE_BARKS: Record<string, PuzzleBarkPool> = {
+  sphinx_of_wonder: {
+    greet: {
+      runes: ['Runes. Each must stand once in every row, column and block.', 'A rune lock. Count what each line still lacks.'],
+      tumblers: ['Tumblers. Pale pips mean right symbol, wrong place.', 'Try a guess, then read the pips with care.'],
+      conduits: ['Pipes. Join them all and leave no end open.', 'Turn the tiles until the power reaches every one.'],
+      wards: ['Wards. Each number counts the traps around it.', 'Reason it through. No guessing needed.'],
+    },
+    mistake: ['Ah. That was not right.', 'Gently now. Think again.', 'A slip. It happens.'],
+    solve: ['Well done. It opens.', 'Splendid. The lock yields.', 'Wisely solved!'],
+    hint: ['Perhaps this.', 'Consider this.', 'Look here, friend.'],
+    skip: ['Brute force, then. Very well.', 'Forcing it? A pity.'],
+  },
+  pseudodragon: {
+    greet: {
+      runes: ['*chirp* Easy. Put the shiny pictures in order.', '*puff* Runes. Do not repeat yourself.'],
+      tumblers: ['*hiss* Guess the code. Try not to take all day.', '*chirp* Pips tell you how close. Mostly.'],
+      conduits: ['*puff* Pipes! Even I can plug those.', '*chirp* Twist them till it all connects.'],
+      wards: ['*hiss* Traps. I would not step there.', '*puff* Numbers tell you where not to poke.'],
+    },
+    mistake: ['*hiss* Oops.', '*snort* Smooth. Really.', '*chirp* Not that one!'],
+    solve: ['*chirp* Told you it was easy!', '*puff* Not bad for a big one.', '*chirp* Loot time!'],
+    hint: ['*puff* Fine. Here.', '*chirp* Need a hand? There.', '*snort* Try this.'],
+    skip: ['*snort* Just smash it. Rude.', '*hiss* Cheating. I like it.'],
+  },
+  blink_dog: {
+    greet: {
+      runes: ['*woof!* Runes! Fill them all in!', '*yip!* One of each in every line!'],
+      tumblers: ['*woof!* Guess the code! Guess!', '*yip!* The pips will tell us!'],
+      conduits: ['*woof!* Pipes! Connect them all!', '*yip!* Turn, turn, turn!'],
+      wards: ['*woof!* Careful! Traps! Numbers help!', '*yip!* Dig where it is safe!'],
+    },
+    mistake: ['*whine* Oh no!', '*yelp!* Wrong one!', '*whimper* Try again!'],
+    solve: ['*woof woof!* You did it!', '*yip!* Open! Open!', '*woof!* Best lock ever!'],
+    hint: ['*woof!* Here! Here!', '*yip!* Try this one!', '*woof!* I smell the answer!'],
+    skip: ['*woof* Smash! Okay!', '*yip* Quick way!'],
+  },
+};
+
+/** For a companion without a pool of its own. */
+export const DEFAULT_PUZZLE_BARKS: PuzzleBarkPool = {
+  greet: {
+    runes: ['A rune lock. One of each in every line.'],
+    tumblers: ['A tumbler lock. Guess the code.'],
+    conduits: ['A pipe lock. Connect every tile.'],
+    wards: ['A ward lock. Numbers count the traps.'],
+  },
+  mistake: ['That was a mistake.', 'Careful.'],
+  solve: ['Opened!', 'Well done!'],
+  hint: ['Try this.', 'Look here.'],
+  skip: ['Forcing it, then.'],
+};
+
+export type PuzzleBarkKind = 'greet' | 'mistake' | 'solve' | 'hint' | 'skip';
+
+/** The pool of a companion (its own, else the default). */
+export function puzzlePoolFor(companionId: string): PuzzleBarkPool {
+  return PUZZLE_BARKS[companionId] ?? DEFAULT_PUZZLE_BARKS;
+}
+
+/** One line for an event, picked by `n` (a counter or seed) so a repeat rotates through the pool. */
+export function puzzleBark(companionId: string, kind: PuzzleBarkKind, puzzle: PuzzleKind, n: number): string {
+  const pool = puzzlePoolFor(companionId);
+  const lines = kind === 'greet' ? pool.greet[puzzle] : pool[kind];
+  return lines[Math.abs(n) % lines.length] ?? '';
+}
