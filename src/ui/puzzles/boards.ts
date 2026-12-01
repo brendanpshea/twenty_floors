@@ -17,6 +17,7 @@ import { btn, clearNode, h, reducedMotion } from './util';
 import { decalUrl, lazyImage } from './dress';
 import { inputText } from '../../input/device';
 import { createPictureBoard } from './pictureBoard';
+import { createPotionBoard } from './potionBoard';
 
 export interface BoardHost {
   dispatch(move: PuzzleMove): void;
@@ -766,11 +767,14 @@ function build(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
       return createWardsBoard(inst, host, skin);
     case 'picturecross':
       return createPictureBoard(inst, host, skin);
+    case 'potiondrop':
+      return createPotionBoard(inst, host);
   }
 }
 
 export function createBoard(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
   const board = build(inst, host, skin);
+  if (board.hinted) return board;
   board.hinted = (move) => {
     const items = board.el.querySelectorAll<HTMLElement>(move.type === 'reveal' ? '.tf-pz-slot' : '.tf-pz-cell');
     const idx = 'cell' in move ? move.cell : move.type === 'reveal' ? move.index : -1;

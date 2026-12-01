@@ -12,4 +12,7 @@ export { feedback, isValidGuess } from './tumblers';
 export { TUTORIALS } from './tutorials';
 export type { Tutorial, TutorialStep } from './tutorials';
 export { PICTURE_SIDES, DENSITY as PICTURE_DENSITY, generatePictureCross, nextDeduction, lineDone, tilesLeft, pictureSide } from './picturecross';
+export { generatePotionDrop, potionDropPar, canDrop, ghostOf, planFrom, describeDrop, potionColourName, POTION_HEIGHTS, POTION_MOTES, POTION_SLACK, POTION_COLOURS_BY_LEVEL } from './potiondrop';
+export { POTION_W, MOTE, colourOf, isMote, dropCapsule, solvePotion, motesLeft, landing, spanOf, maxX, placements } from './potion';
+export type { Drop as PotionDrop, Capsule as PotionCapsule } from './potion';
 export { rate as rateNonogram, countSolutions as countNonogramSolutions } from './nonogram';

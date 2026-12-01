@@ -556,6 +556,55 @@ them, so the tuning does not count them.
   mistake model, hints, grading, skill, kind mix, difficulty mapping), `src/ui/puzzles/screenSpec.test.ts`, and the shared contract
   tests in `kinds.test.ts` and `tutorials.test.ts` cover the new kind. Dev preview: `dev/puzzle-preview.html?kind=picturecross`.
 
+## Potion Lock: the sixth chest lock (1 December 2026)
+
+- **What it is.** `potiondrop` is a turn-based, Dr. Mario-like puzzle. A flask 6 columns wide (10 to 13 tall) holds fixed **curse
+  motes** (dark glossy blobs ringed in their colour). A **queue** of two-colour capsules is shown in full beside the flask (the current
+  one big, the rest small, a count underneath). Each turn the player picks a column and one of four rotations and drops the capsule.
+  No randomness during play. Goal: clear every mote before the queue runs out.
+- **Rules as built** (`src/puzzles/potion.ts`, pure). Cells: empty, a potion half (colour 1..5) or a mote (8 + colour). A capsule falls
+  as a unit until one half rests on the floor, a mote or a half (it must fit: an upright capsule needs two free rows, a flat one a
+  free cell over each of its two columns). Then, in this order and repeated: any horizontal or vertical line of four or more cells of one
+  colour (motes and halves alike) clears together; every loose half falls straight down on its own (no glue between the halves of a
+  capsule once landed); a flat capsule hanging over a lower column falls in that column. Each clear step is a **chain** link
+  ("Chain x2" shows). Motes never fall and support what rests on them. Rotations: 0 flat A left, 1 upright A on top, 2 flat B left,
+  3 upright B on top; `x` is the left column.
+- **Solver.** `solvePotion`: depth-first over (x, rotation) for each capsule in queue order, a memo of boards proved dead, a per-colour
+  supply check (motes + halves of a colour in the flask and the rest of the queue must reach four, and at least one half), moves
+  ordered by motes cleared then by lines that hold a mote. A returned plan is a proof of solvability. It takes a node budget and says
+  `solved`, `unsolvable` (proved) or `unknown` (budget out); `noChains` forbids multi-step clears (used to prove a chain is needed).
+- **Generator** (`src/puzzles/potiondrop.ts`). Builds from the solution backwards: it lays out *groups* of motes that one planned
+  capsule clears (3 in a line or column and a half to finish; a pair and a same-colour capsule, or later two capsules each leaving
+  its other half; two adjacent stacks and one flat two-colour capsule; a chain: three reds on the floor, three blues beside them,
+  one blue-over-red capsule). Groups are dropped rigidly onto what is already there (stacking grows with difficulty, so the order of
+  the queue matters), each checked for a landing pocket and for no accidental line. The planned capsules go in the queue top-down with
+  a few neighbours swapped, spare capsules are added (decoy colours, a 5th colour at d6+), and the solver must prove the whole queue
+  (budget 300 nodes, else the candidate is thrown away). The stored solution is the shortest winning prefix; `slack` is what is left.
+  d8+ must also fail with `noChains`. Last resort: a two-mote board. Same spec, same board.
+- **Difficulty 1..10.** Height 10, 10, 10, 11, 11, 12, 12, 13, 13, 13. Motes 2, 3, 4, 5, 6, 6, 7, 8, 9, 10. Colours 3, 3, 3, 3, 4 x 6
+  (a decoy 5th only in capsules from d6). Slack capsules asked for 5, 4, 4, 3, 3, 2, 2, 1, 1, 0. Chain required from d8. In practice
+  the top levels are tight (3 to 5 capsules) and win by reading the stacks and the order, not by breadth of search.
+- **Par and grading.** Par seconds `70 + 10 x motes + 30 (chain) + 2 x (queue - 5)`, clamped to 90..240 (d1 about 1.5 min, d10 about
+  3.5 min). One mistake is allowed for gold. Moves are not counted. A **mistake** is a drop after which the solver proves the board can
+  no longer be won (or the potions ran out with motes left); it is counted once, only when the board turns from winnable to dead, and
+  the lock says so (red flask, "No way to win from here. Undo the last potion", the companion reacts). **Undo** takes back the last
+  drop and is free, but a counted mistake stays counted. The check uses a small node budget; when it runs out the drop is given the
+  benefit of the doubt. The state remembers a known winning plan so following it costs no search. **Hint** re-solves from the
+  current board and words the next drop plainly ("Drop the next potion upright in column 3, red on top and blue below."); on a dead
+  board it says to Undo (and applying it undoes).
+- **Art and input** (`potionArt.ts`, `potionBoard.ts`, CSS at the end of `puzzles.css`). Halves are glossy pills in the potion palette
+  (red, blue, green, gold, purple) and every colour has its own glyph (circle, drop, leaf, diamond, square); motes are dark blobs with
+  the glyph in a coloured ring. A dashed ghost shows where the capsule will rest (a hanging half already fallen). Pieces fall in and
+  clearing cells pop (reduced motion: instant). Mouse: hover aims, click drops; touch: tap a column to aim, tap it again (or Drop) to
+  drop; Turn button or tap the capsule to rotate; keyboard: arrows left and right move, up or X rotate, Z rotates back, down, Space
+  or Enter drop, Backspace undoes.
+- **Practice and help.** `tutorials/potiondrop.ts`: three steps on a 6 x 9 flask (a one-mote clear that needs a turn, a vertical
+  clear, a chain). Explainer card, companion lines for all three companions, `?puzzle=potiondrop` forces the kind, the dev preview is
+  `dev/puzzle-preview.html?kind=potiondrop`.
+- **Tests.** `src/puzzles/potiondrop.test.ts` (landing, walls, gravity, clearing, chains, solver soundness and unsolvability proofs,
+  generator solvable at all 10 levels over 12 seeds, determinism, table, hints along a valid path, mistakes, undo, grading, skill),
+  plus the shared contract tests in `kinds.test.ts` and `tutorials.test.ts`.
+
 ## Monster conditions the engine gained (27 November 2026)
 
 - **Several conditions from one hit.** `ActionDef.alsoApplies` lists further

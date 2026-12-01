@@ -2130,3 +2130,341 @@
 .tf-pz-panel[data-compact='1'] .tf-pz-pc-tip {
   display: none;
 }
+
+/* ---------------------------------------------------------------------------
+   Potion Lock (potionBoard.ts, potionArt.ts): a flask of curse motes, the queue beside it, a ghost where the potion will land.
+   --------------------------------------------------------------------------- */
+.tf-pz-board--pd {
+  --pd-size: var(--pz-cell);
+}
+.tf-pd-wrap {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: calc(var(--pz-cell) * 0.3);
+}
+.tf-pd-flask {
+  position: relative;
+  display: grid;
+  flex: none;
+  padding: 4px 4px 6px;
+  border: 2px solid rgba(150, 214, 220, 0.5);
+  border-radius: 8px 8px calc(var(--pz-cell) * 0.6) calc(var(--pz-cell) * 0.6);
+  background: linear-gradient(180deg, rgba(60, 120, 130, 0.08), rgba(60, 120, 130, 0.24)), #0d0b14;
+  box-shadow: inset 0 0 20px rgba(120, 200, 210, 0.13), 0 3px 12px rgba(0, 0, 0, 0.55);
+  touch-action: manipulation;
+}
+.tf-pd-flask.is-dead {
+  border-color: rgba(226, 74, 80, 0.7);
+}
+.tf-pd-flask.is-solved {
+  border-color: var(--tf-gold-hi);
+  box-shadow: inset 0 0 24px rgba(239, 211, 145, 0.3), 0 0 14px rgba(239, 211, 145, 0.45);
+}
+.tf-pd-cell {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(190, 235, 240, 0.09) 0 1.5px, transparent 2.5px);
+}
+.tf-pd-piece {
+  position: absolute;
+  inset: 2px;
+  display: block;
+  border-radius: 24%;
+  background: radial-gradient(circle at 32% 26%, var(--pd-hi) 0 10%, var(--pd-c) 46%, var(--pd-lo) 100%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.2), 0 1px 2px rgba(0, 0, 0, 0.55);
+}
+.tf-pd-piece::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  top: 9%;
+  width: 34%;
+  height: 16%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transform: rotate(-24deg);
+}
+.tf-pd-piece.is-mote {
+  border-radius: 44% 56% 48% 52% / 54% 46% 56% 44%;
+  background: radial-gradient(circle at 50% 56%, #2d2336 0 38%, #0b0810 100%);
+  box-shadow: inset 0 0 0 2px var(--pd-c), 0 0 7px var(--pd-c), inset 0 -4px 6px rgba(0, 0, 0, 0.6);
+}
+.tf-pd-piece.is-mote::after {
+  left: 18%;
+  top: 14%;
+  width: 26%;
+  height: 12%;
+  background: rgba(255, 255, 255, 0.34);
+}
+.tf-pd-glyph {
+  position: absolute;
+  inset: 17%;
+  width: 66%;
+  height: 66%;
+  z-index: 1;
+}
+.tf-pd-piece.is-landing {
+  animation: tf-pd-land 260ms cubic-bezier(0.3, 0.7, 0.5, 1);
+}
+@keyframes tf-pd-land {
+  from {
+    transform: translateY(calc(var(--pd-fall, -3) * var(--pz-cell)));
+  }
+  to {
+    transform: none;
+  }
+}
+.tf-pd-ghost {
+  position: relative;
+  z-index: 4;
+  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+}
+.tf-pd-ghost[hidden] {
+  display: none;
+}
+.tf-pd-ghost .tf-pd-piece {
+  opacity: 0.5;
+  outline: 2px dashed var(--pd-c);
+  outline-offset: -2px;
+}
+.tf-pd-col {
+  z-index: 3;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+}
+.tf-pd-col.is-aim {
+  background: linear-gradient(180deg, rgba(239, 211, 145, 0), rgba(239, 211, 145, 0.12));
+  box-shadow: inset 0 0 0 1px rgba(239, 211, 145, 0.28);
+}
+.tf-pd-col:focus-visible {
+  outline: 2px solid var(--tf-gold-hi);
+  outline-offset: -2px;
+}
+.tf-pz .tf-pd-col.is-spot {
+  outline-offset: -2px;
+}
+.tf-pd-fx {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  pointer-events: none;
+  min-width: 0;
+  min-height: 0;
+}
+.tf-pd-pop {
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 16%, var(--pd-hi) 18% 38%, var(--pd-c) 40% 60%, transparent 63%);
+  animation: tf-pd-pop 460ms ease-out both;
+}
+.tf-pd-pop.is-mote {
+  box-shadow: 0 0 14px var(--pd-c);
+}
+@keyframes tf-pd-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}
+.tf-pd-chain {
+  grid-area: 3 / 1 / 5 / -1;
+  place-self: center;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-family: var(--tf-serif);
+  font-weight: 700;
+  font-size: calc(var(--pz-cell) * 0.5);
+  color: #1a1206;
+  background: linear-gradient(180deg, var(--tf-gold-hi), var(--tf-gold));
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+  animation: tf-pd-chain 1500ms ease-out both;
+}
+@keyframes tf-pd-chain {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+/* the queue */
+.tf-pd-queue {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  width: calc(var(--pz-cell) * 2.4);
+  flex: none;
+}
+.tf-pd-qlabel {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--tf-dim);
+}
+.tf-pd-now {
+  display: grid;
+  place-items: center;
+  min-height: calc(var(--pz-cell) * 2.1);
+  padding: 4px;
+  border: 1px solid var(--tf-gold-lo);
+  border-radius: 10px;
+  background: var(--tf-ink-2);
+  cursor: pointer;
+}
+.tf-pd-now:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.tf-pd-now:focus-visible {
+  outline: 2px solid var(--tf-gold-hi);
+}
+.tf-pd-empty {
+  font-size: 12px;
+  color: var(--tf-faint);
+}
+.tf-pd-then {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 4px;
+  justify-items: center;
+}
+.tf-pd-item {
+  display: grid;
+  place-items: center;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.tf-pd-qcount {
+  font-size: 12px;
+  color: var(--tf-dim);
+}
+.tf-pd-capsule {
+  display: inline-grid;
+  --pd-size: calc(var(--pz-cell) * 0.9);
+}
+.tf-pd-capsule--small {
+  --pd-size: calc(var(--pz-cell) * 0.4);
+}
+.tf-pd-capsule.is-flat {
+  grid-template-columns: var(--pd-size) var(--pd-size);
+}
+.tf-pd-capsule.is-upright {
+  grid-template-rows: var(--pd-size) var(--pd-size);
+}
+.tf-pd-capsule .tf-pd-piece {
+  position: relative;
+  inset: auto;
+  width: var(--pd-size);
+  height: var(--pd-size);
+}
+.tf-pd-piece.is-join-left {
+  border-radius: 46% 10% 10% 46%;
+}
+.tf-pd-piece.is-join-right {
+  border-radius: 10% 46% 46% 10%;
+}
+.tf-pd-piece.is-join-top {
+  border-radius: 46% 46% 10% 10%;
+}
+.tf-pd-piece.is-join-bottom {
+  border-radius: 10% 10% 46% 46%;
+}
+/* controls */
+.tf-pz-tools-pd {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.tf-pd-toolrow {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+.tf-pd-tool {
+  min-width: 84px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--tf-line);
+  border-radius: 8px;
+  background: var(--tf-ink-2);
+  color: var(--tf-text);
+  cursor: pointer;
+}
+.tf-pd-tool--drop {
+  background: linear-gradient(180deg, #4a3d1f, #2d2514);
+  color: var(--tf-gold-hi);
+  font-weight: 600;
+}
+.tf-pd-tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tf-pd-tool.is-hint {
+  box-shadow: 0 0 0 3px rgba(239, 211, 145, 0.55);
+}
+.tf-pz .tf-pd-tool.is-spot {
+  outline-offset: 1px;
+}
+.tf-pd-status {
+  min-height: 1.3em;
+  margin: 2px 0 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--tf-dim);
+}
+.tf-pd-status.is-dead {
+  color: var(--tf-blood-hi);
+}
+.tf-pd-tip {
+  max-width: 34em;
+}
+.tf-pz-panel[data-compact='1'] .tf-pd-tip {
+  display: none;
+}
+.tf-pz-xcell.is-pdcell {
+  position: relative;
+  padding: 0;
+  background: #0d0b14;
+}
+.tf-pz-xcell.is-pdgone {
+  font-size: 12px;
+  color: var(--tf-faint);
+  border-style: dashed;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-pd-piece.is-landing,
+  .tf-pd-pop,
+  .tf-pd-chain {
+    animation: none;
+  }
+}
