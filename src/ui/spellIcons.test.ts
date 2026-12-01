@@ -1,12 +1,12 @@
-import { readdirSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SPELLS } from '../data/spells';
 import { ITEM_ONLY_SPELLS } from '../data/itemSpells';
 import { SPELL_ATLAS, SPELL_CELL, SPELL_CELLS } from './spellIconManifest';
 import { SPELL_ICON_ALIASES, spellCellStyle, spellIconFile, spellIdOfAction } from './spellIcons';
 
-const DIR = join(__dirname, '..', '..', 'public', 'assets', 'spells');
+const ASSETS = new URL('../../public/assets/', import.meta.url).pathname;
+const DIR = `${ASSETS}spells/`;
 const files = readdirSync(DIR).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
 
 /** Spells the player can cast or see that deliberately have no painted icon (none today). */
@@ -27,7 +27,7 @@ describe('spell icons', () => {
   });
 
   it('the atlas is one small file', () => {
-    const size = statSync(join(DIR, '..', SPELL_ATLAS.file)).size;
+    const size = readFileSync(ASSETS + SPELL_ATLAS.file).length;
     expect(size).toBeLessThan(150 * 1024);
   });
 

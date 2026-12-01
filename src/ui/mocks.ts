@@ -145,7 +145,7 @@ export function rangerHud(mode: 'explore' | 'combat' = 'explore'): HudModel {
     bar('drink_potion_healing', 'Potion of Healing \u00d73', 'Bonus action: drink to regain 2d4+2 hit points.', 'potion', { cost: 'bonus', usesLeft: 3, itemId: 'potion_healing' }),
     bar('use_potion_longstrider', 'Potion of Longstrider \u00d71', 'Bonus action: +10 ft speed for 3 fights.', 'potion', { cost: 'bonus', usesLeft: 1, itemId: 'potion_longstrider' }),
   ];
-  const cureCompanion = bar('cast_cure_wounds_companion', 'Cure Wounds (Pseudodragon)', 'Touch: heal Pseudodragon 2d8 plus your casting modifier. Uses a spell slot.', 'spell', { forCompanion: true });
+  const cureCompanion = bar('cast_heal:cure_wounds:companion', 'Cure Wounds (Pseudodragon)', 'Touch: heal Pseudodragon 2d8 plus your casting modifier. Uses a spell slot.', 'spell', { forCompanion: true });
   const actions: HudModel['actions'] =
     mode === 'combat'
       ? [
@@ -191,6 +191,42 @@ export function rangerHud(mode: 'explore' | 'combat' = 'explore'): HudModel {
     };
   }
   return withCompanion(m, 'pseudodragon');
+}
+
+/** A level-5 Cleric mid-fight with a spell-heavy bar (painted spell icons) and the pseudodragon, whose menu lists Cure Wounds. */
+export function casterHud(): HudModel {
+  const m = rangerHud('combat');
+  const sp = (id: string, name: string, description: string, extra: Partial<HudModel['actions'][number]> = {}): HudModel['actions'][number] => ({
+    id: `spell_${id}`, name, description, icon: 'spell', cost: 'action', enabled: true, selected: false, ...extra,
+  });
+  m.player = {
+    ...m.player,
+    name: 'Mirel',
+    className: 'Cleric',
+    level: 5,
+    maxHp: 38,
+    hp: 26,
+    ac: 18,
+    resources: [],
+    riders: undefined,
+    slots: [{ level: 1, current: 3, max: 4 }, { level: 2, current: 2, max: 3 }, { level: 3, current: 1, max: 2 }],
+  };
+  m.actions = [
+    sp('sacred_flame', 'Sacred Flame', 'Dexterity save DC 14: 2d8 radiant.'),
+    sp('guiding_bolt', 'Guiding Bolt', 'Ranged spell attack +6: 4d6 radiant. The next attack on it has advantage.', { usesLeft: 3 }),
+    sp('cure_wounds', 'Cure Wounds', 'Touch: heal 2d8 + 3.', { usesLeft: 3 }),
+    sp('healing_word', 'Healing Word', 'Bonus action: heal 2d4 + 3 at range.', { cost: 'bonus', usesLeft: 3 }),
+    sp('shield_of_faith', 'Shield of Faith', 'Bonus action: +2 AC for 10 rounds (concentration).', { cost: 'bonus', usesLeft: 3 }),
+    sp('spiritual_weapon', 'Spiritual Weapon', 'Bonus action: a floating weapon strikes for 1d8 + 3 force.', { cost: 'bonus', usesLeft: 2 }),
+    sp('hold_person', 'Hold Person', 'Wisdom save DC 14 or paralysed (concentration).', { usesLeft: 2, enabled: false, disabledReason: 'Needs a humanoid target.' }),
+    sp('spirit_guardians', 'Spirit Guardians', 'Radiant spirits circle you: 3d8 to foes that end their turn near.', { usesLeft: 1 }),
+    { id: 'atk_mace', name: 'Mace', description: 'Melee attack: +5 to hit, 1d6+3 bludgeoning.', icon: 'melee', cost: 'action', enabled: true, selected: false },
+    { id: 'dodge', name: 'Dodge', description: 'Attacks against you have disadvantage until your next turn.', icon: 'dodge', cost: 'action', enabled: true, selected: false },
+    { id: 'spell_blade_ward', name: 'Blade Ward', description: 'Resistance to weapon damage until your next turn.', icon: 'spell', cost: 'action', enabled: true, selected: false },
+    { id: 'cast_heal:cure_wounds:companion', name: 'Cure Wounds (Pseudodragon)', description: 'Touch: heal Pseudodragon 2d8 plus your casting modifier. Uses a spell slot.', icon: 'spell', cost: 'action', enabled: true, selected: false, forCompanion: true },
+    { id: 'cast_heal:prayer_of_healing:companion', name: 'Prayer of Healing (Pseudodragon)', description: 'Heal 2d8 plus your casting modifier. Uses a spell slot.', icon: 'spell', cost: 'action', enabled: false, disabledReason: 'No slot left.', selected: false, forCompanion: true },
+  ];
+  return m;
 }
 
 // ---------------------------------------------------------------------------
@@ -582,6 +618,35 @@ function levelFourFeats(): FeatOffer[] {
 }
 
 export function levelUpFor(level: number): NonNullable<HubModel['levelUp']> {
+  if (level === 9) {
+    const sp = (id: string, name: string, description: string): { id: string; name: string; description: string } => ({ id, name, description });
+    return {
+      fromLevel: 8,
+      toLevel: 9,
+      hpGain: 7,
+      featureSummaries: ['Level 3 spells: you gain a spell slot of level 3.', 'You learn a new cantrip and two spells.'],
+      choices: [
+        {
+          key: 'cantrip_new',
+          name: 'New cantrip',
+          options: [
+            sp('sacred_flame', 'Sacred Flame', 'Dexterity save: 2d8 radiant damage, ignores cover.'),
+            sp('produce_flame', 'Produce Flame', 'A flame in your hand lights the way, or hurls for 2d8 fire.'),
+            sp('starry_wisp', 'Starry Wisp', 'Ranged spell attack: 2d8 radiant damage, and the target glows.'),
+          ],
+        },
+        {
+          key: 'spell_a',
+          name: 'New spell',
+          group: 'lu_spell',
+          options: [
+            'bless', 'cure_wounds', 'guiding_bolt', 'healing_word', 'inflict_wounds', 'shield_of_faith', 'spirit_guardians', 'spiritual_weapon',
+            'aid', 'lesser_restoration', 'revivify', 'beacon_of_hope', 'hold_person', 'prayer_of_healing',
+          ].map((id) => sp(id, id.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()), 'Pick it to read what it does.')),
+        },
+      ],
+    };
+  }
   if (level === 7) {
     return {
       fromLevel: 6,
