@@ -74,6 +74,20 @@ export function spreadMarks(marks: { x: number; y: number }[], r: Rect, gap: num
   }
 }
 
+/**
+ * Keep arrows clear of a tip banner: a box in the top half pushes the rect's top below it, a box in the bottom half pulls its
+ * bottom above it. The result never collapses below `minSpan` tall. A null box (no tip up) leaves the rect alone. Pure.
+ */
+export function avoidBox(r: Rect, box: Rect | null, h: number, size: number, minSpan = 48): Rect {
+  if (!box) return r;
+  const pad = size / 2 + 4;
+  const out = { ...r };
+  if ((box.top + box.bottom) / 2 < h / 2) out.top = Math.max(r.top, box.bottom + pad);
+  else out.bottom = Math.min(r.bottom, box.top - pad);
+  if (out.bottom - out.top < minSpan) return r;
+  return out;
+}
+
 /** One enemy as the renderer sees it this frame: where it is on screen, in client pixels (may be outside the viewport). */
 export interface ProjectedMark {
   id: string;
@@ -151,7 +165,17 @@ export class OffscreenMarks {
     const side = SIZE / 2 + 8;
     const top = this.hudBand.top + SIZE / 2 + 4;
     const bottom = this.hudBand.bottom - SIZE / 2 - 4;
-    return { left: side, top, right: Math.max(side + 1, w - side), bottom: Math.max(top + 1, bottom) };
+    const base = { left: side, top, right: Math.max(side + 1, w - side), bottom: Math.max(top + 1, bottom) };
+    // The tip banner comes and goes quickly, so it is read every call (a query, plus one rect while it is up).
+    return avoidBox(base, this.tipBox(), h, SIZE);
+  }
+
+  /** The tip banner on screen, if one is up (not one fading out). */
+  private tipBox(): Rect | null {
+    const el = typeof document !== 'undefined' ? document.querySelector('.tf-hintbox:not(.is-out)') : null;
+    if (!el || el.getClientRects().length === 0) return null;
+    const r = el.getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
   }
 
   /** Per frame: place an arrow for each projected enemy that is outside the safe rectangle, hide the rest. */

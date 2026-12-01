@@ -16,6 +16,8 @@ export interface HintDef {
   id: string;
   /** 'control' hints show in both modes; 'concept' hints only in guided mode. */
   kind: 'control' | 'concept';
+  /** True for hints about fighting: only these may show (or stay up) during combat; the rest are exploration tips. */
+  combat?: boolean;
   text: (c: HintContext) => string;
   anchor?: HintRequest['anchor'] | ((c: HintContext) => HintRequest['anchor']);
   title?: string;
@@ -29,6 +31,10 @@ const inCombatTurn = (c: HintContext): boolean => c.model.mode === 'combat' && c
 const exploring = (c: HintContext): boolean => c.model.mode === 'explore' && c.state.mode === 'explore';
 const actionChosen = (c: HintContext): boolean => c.model.actions.some((a) => a.selected) || c.model.combat?.actionAvailable === false;
 const seenEnemy = (c: HintContext): boolean => c.state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && c.state.entityVisible.get(m.creature.id) === true);
+/** Hints that are not about fighting are hidden while a fight is on, so the top of the screen stays free for the off-screen enemy arrows. */
+export function hintAllowedNow(def: Pick<HintDef, 'combat'>, inCombat: boolean): boolean {
+  return !inCombat || def.combat === true;
+}
 const pct = (n: number): string => `${Math.round(n * 100)}%`;
 
 export const HINTS: HintDef[] = [
@@ -52,6 +58,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'firstTurn',
     kind: 'control',
+    combat: true,
     text: () => 'Lit tiles are where you can walk. Pick an action, then a target.',
     anchor: 'actionBar',
     when: (c) => inCombatTurn(c),
@@ -60,6 +67,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'endTurn',
     kind: 'control',
+    combat: true,
     text: () => 'Done? End Turn.',
     anchor: 'endTurn',
     when: (c) => inCombatTurn(c) && c.model.combat?.actionAvailable === false,
@@ -93,6 +101,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'hitChance',
     kind: 'concept',
+    combat: true,
     text: (c) => `${pct(c.model.target?.hitChance ?? 0)} chance to hit this target.`,
     anchor: 'target',
     when: (c) => inCombatTurn(c) && c.model.target?.hitChance !== undefined,
@@ -101,6 +110,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'bonusAction',
     kind: 'concept',
+    combat: true,
     text: () => 'Second Wind is a bonus action. Use it alongside your action.',
     anchor: { actionId: 'second_wind' },
     when: (c) => inCombatTurn(c) && c.model.combat?.bonusAvailable === true && c.model.actions.some((a) => a.id === 'second_wind' && a.enabled),
@@ -109,6 +119,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'lowHp',
     kind: 'concept',
+    combat: true,
     text: () => 'Badly hurt. Drink a potion or use Second Wind.',
     anchor: (c) => ({ actionId: c.model.actions.find((a) => a.id.startsWith('drink_') && a.enabled)?.id ?? 'second_wind' }),
     when: (c) => inCombatTurn(c) && c.model.player.hp * 2 < c.model.player.maxHp,
@@ -125,6 +136,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'shove',
     kind: 'concept',
+    combat: true,
     text: () => 'Enemy at an edge. Shove can push it off for heavy damage.',
     anchor: { actionId: 'shove' },
     when: (c) => inCombatTurn(c) && c.edgeShove,
@@ -133,6 +145,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'cover',
     kind: 'concept',
+    combat: true,
     text: (c) => `${c.model.target?.cover === 5 ? 'Three-quarters' : 'Half'} cover: +${c.model.target?.cover} Armor Class.`,
     anchor: 'target',
     when: (c) => inCombatTurn(c) && (c.model.target?.cover ?? 0) > 0,
@@ -141,6 +154,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'role',
     kind: 'concept',
+    combat: true,
     text: (c) =>
       c.model.target?.tactic === 'archer'
         ? 'Archers shoot from range. Close in or break line of sight.'
@@ -156,6 +170,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'lastStand',
     kind: 'concept',
+    combat: true,
     text: () => 'Last Stand: you survived at 1 HP. It returns next floor.',
     anchor: 'player',
     when: (c) => c.state.noticed.has('lastStand'),
@@ -164,6 +179,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'regeneration',
     kind: 'concept',
+    combat: true,
     text: () => 'Regenerates each turn. Fire or acid stops it for a turn.',
     anchor: 'target',
     when: (c) => c.model.target !== undefined && c.state.monsters.some((m) => !m.creature.dead && m.creature.name === c.model.target?.name && (m.creature.regenStoppedBy?.length ?? 0) > 0),
@@ -202,12 +218,14 @@ export class HintDirector {
 
   /** Called with fresh state: take away a hint whose thing was done, then offer the first hint that fits the moment. */
   update(c: HintContext, quiet: boolean): void {
-    if (this.showing && this.showing.def.done(c)) this.clear(this.showing.id);
+    const inCombat = c.model.mode === 'combat';
+    if (this.showing && (this.showing.def.done(c) || !hintAllowedNow(this.showing.def, inCombat))) this.clear(this.showing.id);
     if (quiet || this.showing || this.prefs.tipsOff()) return;
     if (this.now() - this.lastShown < this.gapMs) return;
     const guided = this.mode() === 'guided';
     for (const def of HINTS) {
       if (def.kind === 'concept' && !guided) continue;
+      if (!hintAllowedNow(def, inCombat)) continue;
       if (this.prefs.hintSeen(def.id) || !def.when(c)) continue;
       this.show(def, c);
       return;

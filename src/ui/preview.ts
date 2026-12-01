@@ -5,6 +5,7 @@ import { getCreationOptions } from '../rules';
 import { casterHud, combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, rangerHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
 import { MusicController } from '../audio/music/controller';
+import { OffscreenMarks } from './offscreenMarks';
 import { memoryStore } from '../audio/music/settings';
 
 const rootEl = document.getElementById('ui-root');
@@ -589,6 +590,21 @@ const SCREENS: Record<string, Runner> = {
         (r) => say(`hint -> ${r}`),
       );
     }, 250);
+  },
+  // The tip banner and the off-screen enemy arrows together (they must not overlap).
+  'hud-hint-arrows': () => {
+    SCREENS['hud-hint']?.();
+    const marks = new OffscreenMarks(rootEl);
+    marks.setMarks([
+      { id: 'a', threat: 'normal', defId: 'goblin_warrior', depth: 2, name: 'Goblin' },
+      { id: 'b', threat: 'elite', defId: 'skeleton', depth: 2, name: 'Skeleton' },
+    ]);
+    const tick = (): void => {
+      const w = window.innerWidth;
+      marks.update([{ id: 'a', x: w * 0.5, y: -300 }, { id: 'b', x: w + 200, y: 220 }], w, window.innerHeight);
+      requestAnimationFrame(tick);
+    };
+    tick();
   },
   'hud-suggest': () => {
     hud = combatHud();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { edgeMark, insideRect, spreadMarks } from './offscreenMarks';
+import { avoidBox, edgeMark, insideRect, spreadMarks } from './offscreenMarks';
 import { shouldPanToEnemy } from '../game/playback';
 import { Prefs } from '../game/prefs';
 
@@ -78,5 +78,22 @@ describe('camera follows enemy turns', () => {
     expect(prefs.followEnemyTurns()).toBe(true);
     prefs.setFollowEnemyTurns(false);
     expect(prefs.followEnemyTurns()).toBe(false);
+  });
+});
+
+describe('avoidBox', () => {
+  it('pushes the top below a tip banner in the top half', () => {
+    const r = avoidBox(R, { left: 8, top: 60, right: 412, bottom: 140 }, 700, 44);
+    expect(r.top).toBe(140 + 26);
+    expect(r.bottom).toBe(R.bottom);
+  });
+  it('pulls the bottom above a tip in the bottom half', () => {
+    const r = avoidBox(R, { left: 8, top: 560, right: 412, bottom: 640 }, 700, 44);
+    expect(r.bottom).toBe(560 - 26);
+    expect(r.top).toBe(R.top);
+  });
+  it('leaves the rect alone with no tip, or when it would collapse', () => {
+    expect(avoidBox(R, null, 700, 44)).toBe(R);
+    expect(avoidBox(R, { left: 0, top: 60, right: 400, bottom: 640 }, 1400, 44)).toBe(R);
   });
 });
