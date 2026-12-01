@@ -121,8 +121,9 @@ function addShard(v: Verts, theme: Color, sh: Shard, r: () => number): void {
   };
   const tri = (a: number[], ta: number, b: number[], tb: number, c: number[], tc: number, shade: number): void => {
     push(a, ta, shade);
-    push(b, tb, shade);
+    // the rings run clockwise seen from above, so emit c before b to get outward-facing (counter-clockwise) triangles
     push(c, tc, shade);
+    push(b, tb, shade);
   };
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
