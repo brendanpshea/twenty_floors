@@ -1,0 +1,2814 @@
+{
+ "floors": {
+  "aboleth": [
+   10,
+   20
+  ],
+  "adult_black_dragon": [
+   20
+  ],
+  "adult_blue_dragon": [
+   20
+  ],
+  "adult_green_dragon": [
+   15,
+   17,
+   19,
+   20
+  ],
+  "adult_red_dragon": [
+   20
+  ],
+  "adult_silver_dragon": [
+   17
+  ],
+  "adult_white_dragon": [
+   12,
+   13,
+   16,
+   17,
+   20
+  ],
+  "air_elemental": [
+   6,
+   7,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "ancient_red_dragon": [
+   20
+  ],
+  "animated_armor": [
+   2,
+   3,
+   5,
+   6,
+   7
+  ],
+  "animated_flying_sword": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "archmage": [
+   13,
+   15
+  ],
+  "arena_champion": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "assassin": [
+   12,
+   13
+  ],
+  "awakened_tree": [
+   3,
+   5,
+   6,
+   7,
+   8
+  ],
+  "azer_sentinel": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "balor": [
+   18
+  ],
+  "bandit": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "bandit_captain": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "banshee_queen": [
+   16,
+   17,
+   18,
+   19
+  ],
+  "barbed_devil": [
+   15,
+   16,
+   17,
+   19
+  ],
+  "basilisk": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12,
+   13,
+   14,
+   15
+  ],
+  "battle_mage": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "bearded_devil": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "behir": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "berserker": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "black_dragon_wyrmling": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "black_pudding": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "blackguard": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "bone_colossus": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "bone_devil": [
+   11,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "brown_bear": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "bugbear_stalker": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12
+  ],
+  "bugbear_warrior": [
+   2,
+   3,
+   5,
+   6,
+   7
+  ],
+  "bulette": [
+   6,
+   8,
+   9,
+   10
+  ],
+  "centaur_trooper": [
+   3,
+   5,
+   6,
+   7,
+   8
+  ],
+  "chain_devil": [
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "chimera": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19
+  ],
+  "chuul": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "clay_golem": [
+   10,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "cloaker": [
+   7,
+   8,
+   9,
+   11,
+   12,
+   13,
+   15
+  ],
+  "cloud_giant": [
+   11,
+   12,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "crocodile": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "cultist": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "cultist_fanatic": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "darkmantle": [
+   2,
+   3,
+   4
+  ],
+  "death_dog": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "death_knight": [
+   18,
+   19,
+   20
+  ],
+  "dire_wolf": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "djinni": [
+   11,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "doppelganger": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "dragonblessed_kobold_black": [
+   20
+  ],
+  "dragonblessed_kobold_blue": [
+   20
+  ],
+  "dragonblessed_kobold_green": [
+   20
+  ],
+  "dragonblessed_kobold_red": [
+   20
+  ],
+  "dragonblessed_kobold_white": [
+   20
+  ],
+  "dragonsworn_knight": [
+   11,
+   15,
+   16,
+   17,
+   20
+  ],
+  "dread_captain": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "drider": [
+   8,
+   9,
+   10,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19
+  ],
+  "druid": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "dryad": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "earth_elemental": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "efreeti": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "erinyes": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "ettercap": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "ettin": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "fire_elemental": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "fire_giant": [
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "flesh_golem": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "frost_giant": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "gargoyle": [
+   2,
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "gelatinous_cube": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "ghast": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "ghost": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "ghoul": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "giant_ape": [
+   7,
+   8,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "giant_boar": [
+   3,
+   5,
+   6,
+   7,
+   8
+  ],
+  "giant_constrictor_snake": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "giant_crocodile": [
+   6,
+   8,
+   9,
+   10,
+   11
+  ],
+  "giant_eagle": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "giant_frog": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "giant_goat": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "giant_rat": [
+   1,
+   2,
+   3
+  ],
+  "giant_spider": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "giant_toad": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "giant_vulture": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "gibbering_mouther": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "glabrezu": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "gladiator": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "goblin_boss": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "goblin_minion": [
+   1,
+   2,
+   3
+  ],
+  "goblin_warrior": [
+   1,
+   2
+  ],
+  "gorgon": [
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "grave_champion": [
+   11,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "gray_ooze": [
+   2,
+   3,
+   4
+  ],
+  "green_hag": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "grick": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "griffon": [
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "grimlock": [
+   1,
+   4
+  ],
+  "guard": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "guard_captain": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "guardian_naga": [
+   11,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "half_dragon": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   20
+  ],
+  "harpy": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "hell_hound": [
+   9,
+   10,
+   11
+  ],
+  "hezrou": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "hill_giant": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "hippogriff": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "hobgoblin_captain": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12
+  ],
+  "hobgoblin_warrior": [
+   2,
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "horned_devil": [
+   16,
+   17,
+   18,
+   19
+  ],
+  "hydra": [
+   9,
+   10,
+   11,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "ice_devil": [
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "ice_mephit": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "imp": [
+   7,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "incubus": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   15,
+   16,
+   17
+  ],
+  "invisible_stalker": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "iron_golem": [
+   17,
+   18,
+   19,
+   20
+  ],
+  "knight": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12
+  ],
+  "kobold_scalewarden_black": [
+   20
+  ],
+  "kobold_scalewarden_blue": [
+   20
+  ],
+  "kobold_scalewarden_green": [
+   20
+  ],
+  "kobold_scalewarden_red": [
+   20
+  ],
+  "kobold_scalewarden_white": [
+   20
+  ],
+  "kobold_trapwright_black": [
+   20
+  ],
+  "kobold_trapwright_blue": [
+   20
+  ],
+  "kobold_trapwright_green": [
+   20
+  ],
+  "kobold_trapwright_red": [
+   20
+  ],
+  "kobold_trapwright_white": [
+   20
+  ],
+  "kobold_warrior": [
+   20
+  ],
+  "kobold_wyrmcaller_black": [
+   20
+  ],
+  "kobold_wyrmcaller_blue": [
+   20
+  ],
+  "kobold_wyrmcaller_green": [
+   20
+  ],
+  "kobold_wyrmcaller_red": [
+   20
+  ],
+  "kobold_wyrmcaller_white": [
+   20
+  ],
+  "lamia": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "mage": [
+   5,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "magma_mephit": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "mammoth": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "manticore": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12,
+   13,
+   14,
+   15
+  ],
+  "marilith": [
+   16,
+   17,
+   19
+  ],
+  "medusa": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19
+  ],
+  "merrow": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "minotaur_skeleton": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "mummy": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "mummy_lord": [
+   17,
+   18,
+   19,
+   20
+  ],
+  "nalfeshnee": [
+   16,
+   17,
+   18,
+   19
+  ],
+  "night_hag": [
+   4,
+   5,
+   8,
+   9,
+   10
+  ],
+  "nightblade": [
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "ochre_jelly": [
+   1,
+   2,
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "ogre": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "ogre_zombie": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "oni": [
+   8,
+   12,
+   13
+  ],
+  "otyugh": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "owlbear": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   12,
+   13,
+   14,
+   15
+  ],
+  "phase_spider": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "pirate": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "pirate_captain": [
+   6,
+   10,
+   11,
+   12,
+   13
+  ],
+  "polar_bear": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "priest": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "priest_acolyte": [
+   1
+  ],
+  "purple_worm": [
+   16,
+   17
+  ],
+  "rakshasa": [
+   12,
+   13,
+   17,
+   18,
+   19
+  ],
+  "red_dragon_wyrmling": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   20
+  ],
+  "remorhaz": [
+   10,
+   11,
+   14,
+   15,
+   16,
+   17,
+   18,
+   20
+  ],
+  "roc": [
+   11,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "roper": [
+   6,
+   8,
+   9,
+   10
+  ],
+  "rug_of_smothering": [
+   7,
+   8,
+   9,
+   10
+  ],
+  "saber_toothed_tiger": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "salamander": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "satyr": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "scout": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "sea_hag": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "shadow": [
+   2,
+   3,
+   4
+  ],
+  "shambling_mound": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "shield_guardian": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "skeleton": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "specter": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "sphinx_of_lore": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "spirit_naga": [
+   10,
+   11,
+   12,
+   13,
+   15
+  ],
+  "stirge": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "stone_giant": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "stone_golem": [
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "storm_giant": [
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "swarm_of_bats": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ],
+  "swarm_of_crawling_claws": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "swarm_of_venomous_snakes": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "tiger": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "tough_boss": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "treant": [
+   9,
+   10,
+   12,
+   13,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "troll": [
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "vampire": [
+   16,
+   17,
+   18,
+   19
+  ],
+  "vampire_familiar": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "vampire_spawn": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "violet_fungus": [
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "vrock": [
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "warlord": [
+   11,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "warrior_veteran": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   12
+  ],
+  "water_elemental": [
+   8,
+   9
+  ],
+  "werebear": [
+   7,
+   8
+  ],
+  "wereboar": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11
+  ],
+  "wererat": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "weretiger": [
+   5,
+   6,
+   7,
+   8
+  ],
+  "werewolf": [
+   3,
+   5,
+   6,
+   7,
+   8
+  ],
+  "white_dragon_wyrmling": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "wight": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15
+  ],
+  "wight_lord": [
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
+  "will_o_wisp": [
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10
+  ],
+  "winter_wolf": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14
+  ],
+  "wolf": [
+   1,
+   2
+  ],
+  "worg": [
+   2,
+   3,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13
+  ],
+  "wraith": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
+  ],
+  "wyvern": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19,
+   20
+  ],
+  "xorn": [
+   6,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "young_black_dragon": [
+   8,
+   9,
+   10,
+   11,
+   20
+  ],
+  "young_blue_dragon": [
+   20
+  ],
+  "young_brass_dragon": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "young_bronze_dragon": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "young_copper_dragon": [
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16
+  ],
+  "young_gold_dragon": [
+   11,
+   15,
+   16,
+   17,
+   20
+  ],
+  "young_green_dragon": [
+   8,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20
+  ],
+  "young_red_dragon": [
+   11,
+   15,
+   16,
+   17,
+   20
+  ],
+  "young_silver_dragon": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18
+  ],
+  "young_white_dragon": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   20
+  ],
+  "zombie": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7
+  ]
+ },
+ "monsters": [
+  {
+   "id": "aboleth",
+   "name": "Aboleth"
+  },
+  {
+   "id": "adult_black_dragon",
+   "name": "Adult Black Dragon"
+  },
+  {
+   "id": "adult_blue_dragon",
+   "name": "Adult Blue Dragon"
+  },
+  {
+   "id": "adult_green_dragon",
+   "name": "Adult Green Dragon"
+  },
+  {
+   "id": "adult_red_dragon",
+   "name": "Adult Red Dragon"
+  },
+  {
+   "id": "adult_silver_dragon",
+   "name": "Adult Silver Dragon"
+  },
+  {
+   "id": "adult_white_dragon",
+   "name": "Adult White Dragon"
+  },
+  {
+   "id": "air_elemental",
+   "name": "Air Elemental"
+  },
+  {
+   "id": "ancient_red_dragon",
+   "name": "Ancient Red Dragon"
+  },
+  {
+   "id": "ancient_white_dragon",
+   "name": "Ancient White Dragon"
+  },
+  {
+   "id": "animated_armor",
+   "name": "Animated Armor"
+  },
+  {
+   "id": "animated_flying_sword",
+   "name": "Animated Flying Sword"
+  },
+  {
+   "id": "archmage",
+   "name": "Archmage"
+  },
+  {
+   "id": "arena_champion",
+   "name": "Arena Champion"
+  },
+  {
+   "id": "assassin",
+   "name": "Assassin"
+  },
+  {
+   "id": "awakened_tree",
+   "name": "Awakened Tree"
+  },
+  {
+   "id": "azer_sentinel",
+   "name": "Azer Sentinel"
+  },
+  {
+   "id": "balor",
+   "name": "Balor"
+  },
+  {
+   "id": "bandit",
+   "name": "Bandit"
+  },
+  {
+   "id": "bandit_captain",
+   "name": "Bandit Captain"
+  },
+  {
+   "id": "banshee_queen",
+   "name": "Banshee Queen"
+  },
+  {
+   "id": "barbed_devil",
+   "name": "Barbed Devil"
+  },
+  {
+   "id": "basilisk",
+   "name": "Basilisk"
+  },
+  {
+   "id": "battle_mage",
+   "name": "Battle Mage"
+  },
+  {
+   "id": "bearded_devil",
+   "name": "Bearded Devil"
+  },
+  {
+   "id": "behir",
+   "name": "Behir"
+  },
+  {
+   "id": "berserker",
+   "name": "Berserker"
+  },
+  {
+   "id": "black_dragon_wyrmling",
+   "name": "Black Dragon Wyrmling"
+  },
+  {
+   "id": "black_pudding",
+   "name": "Black Pudding"
+  },
+  {
+   "id": "blackguard",
+   "name": "Blackguard"
+  },
+  {
+   "id": "bone_colossus",
+   "name": "Bone Colossus"
+  },
+  {
+   "id": "bone_devil",
+   "name": "Bone Devil"
+  },
+  {
+   "id": "brown_bear",
+   "name": "Brown Bear"
+  },
+  {
+   "id": "bugbear_stalker",
+   "name": "Bugbear Stalker"
+  },
+  {
+   "id": "bugbear_warrior",
+   "name": "Bugbear Warrior"
+  },
+  {
+   "id": "bulette",
+   "name": "Bulette"
+  },
+  {
+   "id": "centaur_trooper",
+   "name": "Centaur Trooper"
+  },
+  {
+   "id": "chain_devil",
+   "name": "Chain Devil"
+  },
+  {
+   "id": "chimera",
+   "name": "Chimera"
+  },
+  {
+   "id": "chuul",
+   "name": "Chuul"
+  },
+  {
+   "id": "clay_golem",
+   "name": "Clay Golem"
+  },
+  {
+   "id": "cloaker",
+   "name": "Cloaker"
+  },
+  {
+   "id": "cloud_giant",
+   "name": "Cloud Giant"
+  },
+  {
+   "id": "crocodile",
+   "name": "Crocodile"
+  },
+  {
+   "id": "cultist",
+   "name": "Cultist"
+  },
+  {
+   "id": "cultist_fanatic",
+   "name": "Cultist Fanatic"
+  },
+  {
+   "id": "darkmantle",
+   "name": "Darkmantle"
+  },
+  {
+   "id": "death_dog",
+   "name": "Death Dog"
+  },
+  {
+   "id": "death_knight",
+   "name": "Death Knight"
+  },
+  {
+   "id": "dire_wolf",
+   "name": "Dire Wolf"
+  },
+  {
+   "id": "djinni",
+   "name": "Djinni"
+  },
+  {
+   "id": "doppelganger",
+   "name": "Doppelganger"
+  },
+  {
+   "id": "dragonblessed_kobold_black",
+   "name": "Dragonblessed Kobold"
+  },
+  {
+   "id": "dragonblessed_kobold_blue",
+   "name": "Dragonblessed Kobold"
+  },
+  {
+   "id": "dragonblessed_kobold_green",
+   "name": "Dragonblessed Kobold"
+  },
+  {
+   "id": "dragonblessed_kobold_red",
+   "name": "Dragonblessed Kobold"
+  },
+  {
+   "id": "dragonblessed_kobold_white",
+   "name": "Dragonblessed Kobold"
+  },
+  {
+   "id": "dragonsworn_knight",
+   "name": "Dragonsworn Knight"
+  },
+  {
+   "id": "dread_captain",
+   "name": "Dread Captain"
+  },
+  {
+   "id": "drider",
+   "name": "Drider"
+  },
+  {
+   "id": "druid",
+   "name": "Druid"
+  },
+  {
+   "id": "dryad",
+   "name": "Dryad"
+  },
+  {
+   "id": "earth_elemental",
+   "name": "Earth Elemental"
+  },
+  {
+   "id": "efreeti",
+   "name": "Efreeti"
+  },
+  {
+   "id": "erinyes",
+   "name": "Erinyes"
+  },
+  {
+   "id": "ettercap",
+   "name": "Ettercap"
+  },
+  {
+   "id": "ettin",
+   "name": "Ettin"
+  },
+  {
+   "id": "fire_elemental",
+   "name": "Fire Elemental"
+  },
+  {
+   "id": "fire_giant",
+   "name": "Fire Giant"
+  },
+  {
+   "id": "flesh_golem",
+   "name": "Flesh Golem"
+  },
+  {
+   "id": "frost_giant",
+   "name": "Frost Giant"
+  },
+  {
+   "id": "gargoyle",
+   "name": "Gargoyle"
+  },
+  {
+   "id": "gelatinous_cube",
+   "name": "Gelatinous Cube"
+  },
+  {
+   "id": "ghast",
+   "name": "Ghast"
+  },
+  {
+   "id": "ghost",
+   "name": "Ghost"
+  },
+  {
+   "id": "ghoul",
+   "name": "Ghoul"
+  },
+  {
+   "id": "giant_ape",
+   "name": "Giant Ape"
+  },
+  {
+   "id": "giant_boar",
+   "name": "Giant Boar"
+  },
+  {
+   "id": "giant_constrictor_snake",
+   "name": "Giant Constrictor Snake"
+  },
+  {
+   "id": "giant_crocodile",
+   "name": "Giant Crocodile"
+  },
+  {
+   "id": "giant_eagle",
+   "name": "Giant Eagle"
+  },
+  {
+   "id": "giant_frog",
+   "name": "Giant Frog"
+  },
+  {
+   "id": "giant_goat",
+   "name": "Giant Goat"
+  },
+  {
+   "id": "giant_rat",
+   "name": "Giant Rat"
+  },
+  {
+   "id": "giant_spider",
+   "name": "Giant Spider"
+  },
+  {
+   "id": "giant_toad",
+   "name": "Giant Toad"
+  },
+  {
+   "id": "giant_vulture",
+   "name": "Giant Vulture"
+  },
+  {
+   "id": "gibbering_mouther",
+   "name": "Gibbering Mouther"
+  },
+  {
+   "id": "glabrezu",
+   "name": "Glabrezu"
+  },
+  {
+   "id": "gladiator",
+   "name": "Gladiator"
+  },
+  {
+   "id": "goblin_boss",
+   "name": "Goblin Boss"
+  },
+  {
+   "id": "goblin_minion",
+   "name": "Goblin Minion"
+  },
+  {
+   "id": "goblin_warrior",
+   "name": "Goblin Warrior"
+  },
+  {
+   "id": "gorgon",
+   "name": "Gorgon"
+  },
+  {
+   "id": "grave_champion",
+   "name": "Grave Champion"
+  },
+  {
+   "id": "gray_ooze",
+   "name": "Gray Ooze"
+  },
+  {
+   "id": "green_hag",
+   "name": "Green Hag"
+  },
+  {
+   "id": "grick",
+   "name": "Grick"
+  },
+  {
+   "id": "griffon",
+   "name": "Griffon"
+  },
+  {
+   "id": "grimlock",
+   "name": "Grimlock"
+  },
+  {
+   "id": "guard",
+   "name": "Guard"
+  },
+  {
+   "id": "guard_captain",
+   "name": "Guard Captain"
+  },
+  {
+   "id": "guardian_naga",
+   "name": "Guardian Naga"
+  },
+  {
+   "id": "half_dragon",
+   "name": "Half-Dragon"
+  },
+  {
+   "id": "harpy",
+   "name": "Harpy"
+  },
+  {
+   "id": "hell_hound",
+   "name": "Hell Hound"
+  },
+  {
+   "id": "hezrou",
+   "name": "Hezrou"
+  },
+  {
+   "id": "hill_giant",
+   "name": "Hill Giant"
+  },
+  {
+   "id": "hippogriff",
+   "name": "Hippogriff"
+  },
+  {
+   "id": "hobgoblin_captain",
+   "name": "Hobgoblin Captain"
+  },
+  {
+   "id": "hobgoblin_warrior",
+   "name": "Hobgoblin Warrior"
+  },
+  {
+   "id": "horned_devil",
+   "name": "Horned Devil"
+  },
+  {
+   "id": "hydra",
+   "name": "Hydra"
+  },
+  {
+   "id": "ice_devil",
+   "name": "Ice Devil"
+  },
+  {
+   "id": "ice_mephit",
+   "name": "Ice Mephit"
+  },
+  {
+   "id": "imp",
+   "name": "Imp"
+  },
+  {
+   "id": "incubus",
+   "name": "Incubus"
+  },
+  {
+   "id": "invisible_stalker",
+   "name": "Invisible Stalker"
+  },
+  {
+   "id": "iron_golem",
+   "name": "Iron Golem"
+  },
+  {
+   "id": "knight",
+   "name": "Knight"
+  },
+  {
+   "id": "kobold_scalewarden_black",
+   "name": "Kobold Scalewarden"
+  },
+  {
+   "id": "kobold_scalewarden_blue",
+   "name": "Kobold Scalewarden"
+  },
+  {
+   "id": "kobold_scalewarden_green",
+   "name": "Kobold Scalewarden"
+  },
+  {
+   "id": "kobold_scalewarden_red",
+   "name": "Kobold Scalewarden"
+  },
+  {
+   "id": "kobold_scalewarden_white",
+   "name": "Kobold Scalewarden"
+  },
+  {
+   "id": "kobold_trapwright_black",
+   "name": "Kobold Trapwright"
+  },
+  {
+   "id": "kobold_trapwright_blue",
+   "name": "Kobold Trapwright"
+  },
+  {
+   "id": "kobold_trapwright_green",
+   "name": "Kobold Trapwright"
+  },
+  {
+   "id": "kobold_trapwright_red",
+   "name": "Kobold Trapwright"
+  },
+  {
+   "id": "kobold_trapwright_white",
+   "name": "Kobold Trapwright"
+  },
+  {
+   "id": "kobold_warrior",
+   "name": "Kobold Warrior"
+  },
+  {
+   "id": "kobold_wyrmcaller_black",
+   "name": "Kobold Wyrmcaller"
+  },
+  {
+   "id": "kobold_wyrmcaller_blue",
+   "name": "Kobold Wyrmcaller"
+  },
+  {
+   "id": "kobold_wyrmcaller_green",
+   "name": "Kobold Wyrmcaller"
+  },
+  {
+   "id": "kobold_wyrmcaller_red",
+   "name": "Kobold Wyrmcaller"
+  },
+  {
+   "id": "kobold_wyrmcaller_white",
+   "name": "Kobold Wyrmcaller"
+  },
+  {
+   "id": "lamia",
+   "name": "Lamia"
+  },
+  {
+   "id": "lich",
+   "name": "Lich"
+  },
+  {
+   "id": "mage",
+   "name": "Mage"
+  },
+  {
+   "id": "magma_mephit",
+   "name": "Magma Mephit"
+  },
+  {
+   "id": "mammoth",
+   "name": "Mammoth"
+  },
+  {
+   "id": "manticore",
+   "name": "Manticore"
+  },
+  {
+   "id": "marilith",
+   "name": "Marilith"
+  },
+  {
+   "id": "medusa",
+   "name": "Medusa"
+  },
+  {
+   "id": "merrow",
+   "name": "Merrow"
+  },
+  {
+   "id": "minotaur_skeleton",
+   "name": "Minotaur Skeleton"
+  },
+  {
+   "id": "mummy",
+   "name": "Mummy"
+  },
+  {
+   "id": "mummy_lord",
+   "name": "Mummy Lord"
+  },
+  {
+   "id": "nalfeshnee",
+   "name": "Nalfeshnee"
+  },
+  {
+   "id": "night_hag",
+   "name": "Night Hag"
+  },
+  {
+   "id": "nightblade",
+   "name": "Nightblade"
+  },
+  {
+   "id": "ochre_jelly",
+   "name": "Ochre Jelly"
+  },
+  {
+   "id": "ogre",
+   "name": "Ogre"
+  },
+  {
+   "id": "ogre_zombie",
+   "name": "Ogre Zombie"
+  },
+  {
+   "id": "oni",
+   "name": "Oni"
+  },
+  {
+   "id": "otyugh",
+   "name": "Otyugh"
+  },
+  {
+   "id": "owlbear",
+   "name": "Owlbear"
+  },
+  {
+   "id": "phase_spider",
+   "name": "Phase Spider"
+  },
+  {
+   "id": "pirate",
+   "name": "Pirate"
+  },
+  {
+   "id": "pirate_captain",
+   "name": "Pirate Captain"
+  },
+  {
+   "id": "pit_fiend",
+   "name": "Pit Fiend"
+  },
+  {
+   "id": "polar_bear",
+   "name": "Polar Bear"
+  },
+  {
+   "id": "priest",
+   "name": "Priest"
+  },
+  {
+   "id": "priest_acolyte",
+   "name": "Priest Acolyte"
+  },
+  {
+   "id": "purple_worm",
+   "name": "Purple Worm"
+  },
+  {
+   "id": "rakshasa",
+   "name": "Rakshasa"
+  },
+  {
+   "id": "red_dragon_wyrmling",
+   "name": "Red Dragon Wyrmling"
+  },
+  {
+   "id": "remorhaz",
+   "name": "Remorhaz"
+  },
+  {
+   "id": "roc",
+   "name": "Roc"
+  },
+  {
+   "id": "roper",
+   "name": "Roper"
+  },
+  {
+   "id": "rug_of_smothering",
+   "name": "Animated Rug of Smothering"
+  },
+  {
+   "id": "saber_toothed_tiger",
+   "name": "Saber-Toothed Tiger"
+  },
+  {
+   "id": "salamander",
+   "name": "Salamander"
+  },
+  {
+   "id": "satyr",
+   "name": "Satyr"
+  },
+  {
+   "id": "scout",
+   "name": "Scout"
+  },
+  {
+   "id": "sea_hag",
+   "name": "Sea Hag"
+  },
+  {
+   "id": "shadow",
+   "name": "Shadow"
+  },
+  {
+   "id": "shambling_mound",
+   "name": "Shambling Mound"
+  },
+  {
+   "id": "shield_guardian",
+   "name": "Shield Guardian"
+  },
+  {
+   "id": "skeleton",
+   "name": "Skeleton"
+  },
+  {
+   "id": "specter",
+   "name": "Specter"
+  },
+  {
+   "id": "sphinx_of_lore",
+   "name": "Sphinx of Lore"
+  },
+  {
+   "id": "spirit_naga",
+   "name": "Spirit Naga"
+  },
+  {
+   "id": "stirge",
+   "name": "Stirge"
+  },
+  {
+   "id": "stone_giant",
+   "name": "Stone Giant"
+  },
+  {
+   "id": "stone_golem",
+   "name": "Stone Golem"
+  },
+  {
+   "id": "storm_giant",
+   "name": "Storm Giant"
+  },
+  {
+   "id": "swarm_of_bats",
+   "name": "Swarm of Bats"
+  },
+  {
+   "id": "swarm_of_crawling_claws",
+   "name": "Swarm of Crawling Claws"
+  },
+  {
+   "id": "swarm_of_venomous_snakes",
+   "name": "Swarm of Venomous Snakes"
+  },
+  {
+   "id": "tiger",
+   "name": "Tiger"
+  },
+  {
+   "id": "tough_boss",
+   "name": "Tough Boss"
+  },
+  {
+   "id": "treant",
+   "name": "Treant"
+  },
+  {
+   "id": "troll",
+   "name": "Troll"
+  },
+  {
+   "id": "vampire",
+   "name": "Vampire"
+  },
+  {
+   "id": "vampire_familiar",
+   "name": "Vampire Familiar"
+  },
+  {
+   "id": "vampire_spawn",
+   "name": "Vampire Spawn"
+  },
+  {
+   "id": "violet_fungus",
+   "name": "Violet Fungus"
+  },
+  {
+   "id": "vrock",
+   "name": "Vrock"
+  },
+  {
+   "id": "warlord",
+   "name": "Warlord"
+  },
+  {
+   "id": "warrior_veteran",
+   "name": "Warrior Veteran"
+  },
+  {
+   "id": "water_elemental",
+   "name": "Water Elemental"
+  },
+  {
+   "id": "werebear",
+   "name": "Werebear"
+  },
+  {
+   "id": "wereboar",
+   "name": "Wereboar"
+  },
+  {
+   "id": "wererat",
+   "name": "Wererat"
+  },
+  {
+   "id": "weretiger",
+   "name": "Weretiger"
+  },
+  {
+   "id": "werewolf",
+   "name": "Werewolf"
+  },
+  {
+   "id": "white_dragon_wyrmling",
+   "name": "White Dragon Wyrmling"
+  },
+  {
+   "id": "wight",
+   "name": "Wight"
+  },
+  {
+   "id": "wight_lord",
+   "name": "Wight Lord"
+  },
+  {
+   "id": "will_o_wisp",
+   "name": "Will-o'-Wisp"
+  },
+  {
+   "id": "winter_wolf",
+   "name": "Winter Wolf"
+  },
+  {
+   "id": "wolf",
+   "name": "Wolf"
+  },
+  {
+   "id": "worg",
+   "name": "Worg"
+  },
+  {
+   "id": "wraith",
+   "name": "Wraith"
+  },
+  {
+   "id": "wyvern",
+   "name": "Wyvern"
+  },
+  {
+   "id": "xorn",
+   "name": "Xorn"
+  },
+  {
+   "id": "young_black_dragon",
+   "name": "Young Black Dragon"
+  },
+  {
+   "id": "young_blue_dragon",
+   "name": "Young Blue Dragon"
+  },
+  {
+   "id": "young_brass_dragon",
+   "name": "Young Brass Dragon"
+  },
+  {
+   "id": "young_bronze_dragon",
+   "name": "Young Bronze Dragon"
+  },
+  {
+   "id": "young_copper_dragon",
+   "name": "Young Copper Dragon"
+  },
+  {
+   "id": "young_gold_dragon",
+   "name": "Young Gold Dragon"
+  },
+  {
+   "id": "young_green_dragon",
+   "name": "Young Green Dragon"
+  },
+  {
+   "id": "young_red_dragon",
+   "name": "Young Red Dragon"
+  },
+  {
+   "id": "young_silver_dragon",
+   "name": "Young Silver Dragon"
+  },
+  {
+   "id": "young_white_dragon",
+   "name": "Young White Dragon"
+  },
+  {
+   "id": "zombie",
+   "name": "Zombie"
+  }
+ ]
+}
