@@ -205,6 +205,7 @@ const PRACTICE_NAME: Record<PuzzleKind, string> = {
   wards: 'Ward Lock',
   picturecross: 'Picture Lock',
   potiondrop: 'Potion Lock',
+  strongbox: 'Strongbox Lock',
 };
 
 /** The Controls list, generated from the keymap (src/input/keymap.ts). */

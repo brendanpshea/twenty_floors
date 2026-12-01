@@ -3,6 +3,7 @@ import { CONDUITS_TUTORIAL } from './conduits';
 import { PICTURECROSS_TUTORIAL } from './picturecross';
 import { POTIONDROP_TUTORIAL } from './potiondrop';
 import { RUNES_TUTORIAL } from './runes';
+import { STRONGBOX_TUTORIAL } from './strongbox';
 import { TUMBLERS_TUTORIAL } from './tumblers';
 import type { Tutorial } from './types';
 import { WARDS_TUTORIAL } from './wards';
@@ -17,4 +18,5 @@ export const TUTORIALS: Record<PuzzleKind, Tutorial> = {
   wards: WARDS_TUTORIAL,
   picturecross: PICTURECROSS_TUTORIAL,
   potiondrop: POTIONDROP_TUTORIAL,
+  strongbox: STRONGBOX_TUTORIAL,
 };

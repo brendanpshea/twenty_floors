@@ -55,7 +55,7 @@ export interface GameOptions {
   help?: HelpMode;
   /** Animation speed (?speed=normal|fast|skip). */
   speed?: AnimationSpeed;
-  /** Force the lock puzzle kind of every chest (?puzzle=runes|tumblers|conduits|wards|picturecross|potiondrop). */
+  /** Force the lock puzzle kind of every chest (?puzzle=runes|tumblers|conduits|wards|picturecross|potiondrop|strongbox). */
   puzzle?: PuzzleKind;
   /** Force the lock puzzle difficulty, 1 to 10 (?puzzlelevel=). */
   puzzleLevel?: number;

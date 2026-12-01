@@ -8,7 +8,7 @@ import type { PuzzleGrade, PuzzleKind } from '../core/types';
 // The shared contracts live in core/types.ts; re-exported here for the puzzle modules.
 export type { PlayerSkill, PuzzleKind, PuzzleResult, PuzzleSpec } from '../core/types';
 
-export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards', 'picturecross', 'potiondrop'];
+export const PUZZLE_KINDS: readonly PuzzleKind[] = ['runes', 'tumblers', 'conduits', 'wards', 'picturecross', 'potiondrop', 'strongbox'];
 
 export type Grade = PuzzleGrade;
 export type Outcome = 'solved' | 'skipped' | 'failed';
@@ -152,7 +152,48 @@ export interface PotionDropInstance extends InstanceBase {
   solution: { x: number; rot: 0 | 1 | 2 | 3 }[];
 }
 
-export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance | PictureCrossInstance | PotionDropInstance;
+/** One piece of a Strongbox Packing lock. */
+export interface StrongboxPiece {
+  /** The piece as the tray shows it: [row, col] cells, normalised so the smallest row and column are 0. */
+  cells: [number, number][];
+  /** Plain name of the shape: "L-shaped", "plus", "square" ... */
+  shape: string;
+  /** A piece that is already in the box (an anchor): it cannot be moved. */
+  fixed: boolean;
+  /** What it is made of ("ruby", "oak", "gold coins"), or for a fixed piece the painted item it stands for ("sword"). */
+  look: string;
+  /** Index into the art's 12 looks (colour, pattern and glyph), or the painted icon name of a fixed piece. */
+  art: number | string;
+}
+/** Where a piece lies in the box: its tray shape turned `rot` quarter turns clockwise after an optional flip (left to right), whose top-left corner is at (r, c). */
+export interface StrongboxPlacement {
+  piece: number;
+  r: number;
+  c: number;
+  rot: 0 | 1 | 2 | 3;
+  flip: boolean;
+}
+export interface StrongboxData {
+  w: number;
+  h: number;
+  /** Tray pieces and fixed ones together. */
+  pieces: StrongboxPiece[];
+  /** Pieces may be flipped over (from mid difficulty). */
+  flips: boolean;
+  /** Distinct ways the free pieces fill the box (a lower bound when `exact` is false: more solutions means an easier board). */
+  solutions: number;
+  exact: boolean;
+  /** Search nodes the solver needed to find the first solution. */
+  effort: number;
+}
+export interface StrongboxInstance extends InstanceBase {
+  kind: 'strongbox';
+  data: StrongboxData;
+  /** The planned filling: one placement per piece, in piece order (fixed pieces: where they sit). */
+  solution: StrongboxPlacement[];
+}
+
+export type PuzzleInstance = RunesInstance | TumblersInstance | ConduitsInstance | WardsInstance | PictureCrossInstance | PotionDropInstance | StrongboxInstance;
 
 // ---------------------------------------------------------------------------
 // Moves and states
@@ -168,7 +209,12 @@ export type WardsMove = { type: 'open'; cell: number } | { type: 'flag'; cell: n
 export type PictureCrossMove = { type: 'mark'; cell: number; value: 0 | 1 | 2 };
 /** Drop the current capsule: x is its leftmost column (0-based), rot 0 flat, 1 upright, 2 flat reversed, 3 upright reversed. Undo takes back the last drop. */
 export type PotionDropMove = { type: 'drop'; x: number; rot: 0 | 1 | 2 | 3 } | { type: 'undo' };
-export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove | PictureCrossMove | PotionDropMove;
+/** Put a piece in the box (moving it when it is already there), take it out, or take the last change back. */
+export type StrongboxMove =
+  | { type: 'pack'; piece: number; r: number; c: number; rot: 0 | 1 | 2 | 3; flip: boolean }
+  | { type: 'unpack'; piece: number }
+  | { type: 'undo' };
+export type PuzzleMove = RunesMove | TumblersMove | ConduitsMove | WardsMove | PictureCrossMove | PotionDropMove | StrongboxMove;
 
 export interface RunesState {
   kind: 'runes';
@@ -273,7 +319,32 @@ export interface PotionDropState {
   trace: PotionDropTrace | null;
 }
 
-export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState | PictureCrossState | PotionDropState;
+export interface StrongboxSnapshot {
+  placed: (StrongboxPlacement | null)[];
+  order: number[];
+  plan: StrongboxPlacement[] | null;
+  dead: boolean;
+}
+export interface StrongboxState {
+  kind: 'strongbox';
+  inst: StrongboxInstance;
+  /** Per piece: where it lies in the box, or null while it is in the tray. Fixed pieces are always placed. */
+  placed: (StrongboxPlacement | null)[];
+  /** Tray pieces in the order they went into the box (the last one is the one a hint suggests taking out). */
+  order: number[];
+  /** Placements that made the box unsolvable (the lock only notices after the fact). */
+  mistakes: number;
+  /** Pieces placed or taken out, undone ones included. */
+  moves: number;
+  solved: boolean;
+  /** A known way to fill the box from here (placements of the pieces still in the tray); null when not known. */
+  plan: StrongboxPlacement[] | null;
+  /** The pieces in the box cannot all be part of a filling (proved by the solver): take one out, or undo. */
+  dead: boolean;
+  history: StrongboxSnapshot[];
+}
+
+export type PuzzleState = RunesState | TumblersState | ConduitsState | WardsState | PictureCrossState | PotionDropState | StrongboxState;
 
 // ---------------------------------------------------------------------------
 // Adaptive skill
