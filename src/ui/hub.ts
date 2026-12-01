@@ -4,6 +4,7 @@ import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
 import { GearView, itemGlyph, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
+import { isSpellChoice, spellIconEl } from './spellIcons';
 import { companionPortraitBase, loadAtlas, portraitEl } from './portraits';
 import { inputText } from '../input/device';
 import { HUB_TAB_LABEL, hubDots, hubTabForKey, hubTabs, initialHubTab, loadHubTab, saveHubTab, unseenGear, validHubTab } from './hubTabs';
@@ -118,6 +119,7 @@ export function buildHub(
     const g = h('div', 'tf-cards tf-cards--compact');
     g.setAttribute('role', 'radiogroup');
     g.setAttribute('aria-label', slot.name);
+    const isSpellSlot = isSpellChoice(slot);
     for (const o of slot.options) {
       const on = picks[slot.key] === o.id;
       const where = taken(slot, o.id);
@@ -130,6 +132,8 @@ export function buildHub(
       const hd = h('div', 'tf-card-head');
       const tick = h('span', 'tf-card-tick');
       tick.append(createIcon('check'));
+      const ico = isSpellSlot ? spellIconEl(o.id, 'tf-spell-icon--card') : null;
+      if (ico) hd.append(ico);
       hd.append(h('span', 'tf-card-title', o.name), tick);
       const dsc = h('p', 'tf-card-desc');
       dsc.append(termify(o.description));
@@ -149,6 +153,7 @@ export function buildHub(
   function listPicker(slot: ChoiceSlot, taken: Taken): HTMLElement {
     const wrap = h('div', 'tf-picker');
     const rows: { el: HTMLButtonElement; name: string }[] = [];
+    const isSpellSlot = isSpellChoice(slot);
     if (slot.options.length > 12) {
       const input = h('input', 'tf-input tf-picker-search');
       input.type = 'search';
@@ -185,7 +190,11 @@ export function buildHub(
       r.dataset['key'] = `lu-${slot.key}-${o.id}`;
       const tick = h('span', 'tf-picker-tick');
       tick.append(createIcon('check'));
-      r.append(h('span', 'tf-picker-name', o.name), where ? h('span', 'tf-picker-note', `Chosen ${where}`) : tick);
+      const nameBox = h('span', 'tf-picker-label');
+      const ico = isSpellSlot ? spellIconEl(o.id, 'tf-spell-icon--row') : null;
+      if (ico) nameBox.append(ico);
+      nameBox.append(h('span', 'tf-picker-name', o.name));
+      r.append(nameBox, where ? h('span', 'tf-picker-note', `Chosen ${where}`) : tick);
       r.addEventListener('click', () => {
         if (where) return;
         picks[slot.key] = o.id;

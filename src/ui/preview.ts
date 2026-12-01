@@ -2,7 +2,7 @@
 import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, UiIntent } from '../core/types';
 import { createUi } from './index';
 import { getCreationOptions } from '../rules';
-import { combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, rangerHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
+import { casterHud, combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, rangerHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
 import { MusicController } from '../audio/music/controller';
 import { memoryStore } from '../audio/music/settings';
@@ -289,6 +289,10 @@ const SCREENS: Record<string, Runner> = {
   // The owner's screen: level-2 Orc Ranger, pseudodragon, potions, Hunter's Mark.
   'hud-ranger': () => {
     hud = rangerHud('explore');
+    pushHud();
+  },
+  'hud-caster-combat': () => {
+    hud = casterHud();
     pushHud();
   },
   'hud-ranger-combat': () => {
