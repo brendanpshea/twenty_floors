@@ -100,9 +100,9 @@ export function combatHud(): HudModel {
       bonusAvailable: true,
       initiative: [
         { id: 'player', name: 'Aldric', faction: 'player', hpFraction: 0.77, active: true, dead: false },
-        { id: 'boss', name: 'Goblin Boss', faction: 'enemy', hpFraction: 0.42, active: false, dead: false },
-        { id: 'archer', name: 'Goblin Archer', faction: 'enemy', hpFraction: 1, active: false, dead: false },
-        { id: 'goblin', name: 'Goblin', faction: 'enemy', hpFraction: 0, active: false, dead: true },
+        { id: 'boss', name: 'Goblin Boss', faction: 'enemy', hpFraction: 0.42, active: false, dead: false, defId: 'goblin_boss' },
+        { id: 'archer', name: 'Goblin Archer', faction: 'enemy', hpFraction: 1, active: false, dead: false, defId: 'goblin_warrior' },
+        { id: 'goblin', name: 'Goblin', faction: 'enemy', hpFraction: 0, active: false, dead: true, defId: 'goblin_warrior' },
         { id: 'wolf', name: 'Wolf', faction: 'ally', hpFraction: 0.8, active: false, dead: false },
       ],
     },
@@ -120,6 +120,8 @@ export function combatHud(): HudModel {
       ac: 17,
       conditions: ['frightened'],
       description: 'The biggest goblin. Hits hard.',
+      defId: 'goblin_boss',
+      instanceId: 'boss',
       hitChance: 0.65,
     },
     log: baseLog,
@@ -182,8 +184,8 @@ export function rangerHud(mode: 'explore' | 'combat' = 'explore'): HudModel {
       ...m.combat,
       initiative: [
         { id: 'player', name: 'Grukk the Wanderer', faction: 'player', hpFraction: 0.7, active: true, dead: false },
-        { id: 'boss', name: 'Goblin Boss', faction: 'enemy', hpFraction: 0.42, active: false, dead: false },
-        { id: 'archer', name: 'Goblin Archer', faction: 'enemy', hpFraction: 1, active: false, dead: false },
+        { id: 'boss', name: 'Goblin Boss', faction: 'enemy', hpFraction: 0.42, active: false, dead: false, defId: 'goblin_boss' },
+        { id: 'archer', name: 'Goblin Archer', faction: 'enemy', hpFraction: 1, active: false, dead: false, defId: 'goblin_warrior' },
         { id: 'companion', name: 'Pseudodragon', faction: 'ally', hpFraction: 0.7, active: false, dead: false },
       ],
     };

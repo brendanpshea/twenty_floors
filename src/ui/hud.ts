@@ -21,6 +21,7 @@ import type { Tooltip, TipContent } from './tooltip';
 import { getItem } from '../rules';
 import { itemGlyph } from './gearView';
 import { companionPortraitId, heroPortraitId, setPortrait } from './portraits';
+import { ensureMonsterAtlas, setMonsterPortrait, warmMonsterAtlas } from './monsterPortraits';
 import { HERO_PANEL_PREF, LOG_PREF, readPref, writePref } from './hudPrefs';
 
 // ---------------------------------------------------------------------------
@@ -120,6 +121,8 @@ interface TileItem extends ChipItem {
   el: HTMLButtonElement;
   letter: HTMLElement;
   glyph: HTMLElement;
+  /** An enemy's woodcut portrait in place of its letter (hidden for a monster with none). */
+  face: HTMLElement;
   count: HTMLElement;
   bar: Bar;
   entry: HudInitiativeEntry;
@@ -182,6 +185,9 @@ export class Hud {
 
   // target
   private readonly targetEl = h('aside', 'tf-target');
+  /** The enemy's woodcut portrait beside its name (hidden for a monster with none). */
+  private readonly targetPortrait = h('span', 'tf-mport tf-mport--target');
+  private portraitDepth = -1;
   private readonly targetName = h('div', 'tf-target-name');
   private readonly targetAc = h('div', 'tf-ac tf-ac--small');
   private readonly targetAcNum = h('span', 'tf-ac-num');
@@ -414,7 +420,12 @@ export class Hud {
     this.pushLine.append(createIcon('warn'), this.pushText);
     this.hitLabel.append(termSpan('Hit chance', 'hit chance'));
     this.targetHit.append(this.hitLabel, this.hitVal);
-    this.targetEl.append(tHead, this.targetBar.el, this.targetConds, this.targetTags, this.pushLine, this.targetDesc, this.targetHit);
+    this.targetPortrait.hidden = true;
+    const tMain = h('div', 'tf-target-main');
+    const tCol = h('div', 'tf-target-col');
+    tCol.append(tHead, this.targetBar.el);
+    tMain.append(this.targetPortrait, tCol);
+    this.targetEl.append(tMain, this.targetConds, this.targetTags, this.pushLine, this.targetDesc, this.targetHit);
     this.targetCondList = chipList(this.targetConds);
 
     top.append(tl, this.initWrap, this.targetEl);
@@ -912,6 +923,12 @@ export class Hud {
     this.el.classList.toggle('is-combat', combat);
     this.el.classList.toggle('is-explore', !combat);
 
+    // Monster portraits: this floor's atlas warms up when the floor starts (idle, low priority); a fight needs it now.
+    if (m.floor.depth !== this.portraitDepth) {
+      this.portraitDepth = m.floor.depth;
+      warmMonsterAtlas(m.floor.depth);
+    }
+    if (combat) ensureMonsterAtlas(m.floor.depth);
     setText(this.floorNum, `Floor ${m.floor.depth}`);
     setText(this.floorTheme, ` · ${m.floor.themeName}`);
 
@@ -1179,6 +1196,7 @@ export class Hud {
     const friendly = t.faction !== undefined ? t.faction === 'ally' || t.faction === 'player' : !!m.companion && m.companion.name === t.name;
     this.targetEl.classList.toggle('is-friendly', friendly);
     setText(this.targetName, t.name);
+    setMonsterPortrait(this.targetPortrait, friendly ? undefined : t.defId, t.instanceId ?? t.name, m.floor.depth, 'target');
     setText(this.targetAcNum, String(t.ac));
     const tFrac = t.maxHp > 0 ? t.hp / t.maxHp : 0;
     setBar(this.targetBar, tFrac, hpBandOf(tFrac));
@@ -1301,8 +1319,10 @@ export class Hud {
     const bar = makeBar('tf-bar--mini');
     const count = h('span', 'tf-tile-count');
     count.hidden = true;
-    el.append(letter, glyph, count, bar.el);
-    const item: TileItem = { el, letter, glyph, count, bar, entry: e };
+    const face = h('span', 'tf-mport tf-mport--tile');
+    face.hidden = true;
+    el.append(letter, glyph, face, count, bar.el);
+    const item: TileItem = { el, letter, glyph, face, count, bar, entry: e };
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
       title: item.entry.count ? `${item.entry.name} \u00d7${item.entry.count}` : item.entry.name,
@@ -1319,7 +1339,9 @@ export class Hud {
     const label = tileLabel(e.name, e.faction);
     setText(item.letter, label);
     item.letter.dataset['len'] = String(label.length);
-    item.letter.hidden = !!comp;
+    const hasFace = e.faction === 'enemy' && setMonsterPortrait(item.face, e.defId, e.id, this.model?.floor.depth ?? 1, 'tile');
+    if (!hasFace) item.face.hidden = true;
+    item.letter.hidden = !!comp || hasFace;
     item.glyph.hidden = !comp;
     item.count.hidden = !e.count;
     setText(item.count, e.count ? `\u00d7${e.count}` : '');

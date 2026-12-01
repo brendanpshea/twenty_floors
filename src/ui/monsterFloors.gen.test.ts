@@ -74,6 +74,6 @@ describe.runIf(process.env['GEN_MONSTER_FLOORS'])('monster floors', () => {
     const out: Record<string, number[]> = {};
     for (const id of [...floors.keys()].sort()) out[id] = [...floors.get(id)!].sort((a, b) => a - b);
     const all = MONSTERS.map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.id.localeCompare(b.id));
-    writeFileSync(OUT, JSON.stringify({ floors: out, monsters: all }, null, 1) + '\n');
+    writeFileSync(OUT.pathname, JSON.stringify({ floors: out, monsters: all }, null, 1) + '\n');
   });
 });

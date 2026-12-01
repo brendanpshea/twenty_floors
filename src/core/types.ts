@@ -1985,6 +1985,8 @@ export interface HudInitiativeEntry {
   ambush?: boolean;
   /** A swarm shown as one tile: how many of its creatures are still standing. */
   count?: number;
+  /** An enemy's monster data id: picks its woodcut portrait (src/ui/monsterPortraits.ts), with `id` as the instance. */
+  defId?: string;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */
@@ -2090,6 +2092,9 @@ export interface HudModel {
     hitChance?: number;
     /** A runed weapon's spell on this target: "Fireball will fire" or why it is held. */
     rune?: string;
+    /** An enemy: its monster data id and instance id (creature id), which pick its woodcut portrait. */
+    defId?: string;
+    instanceId?: string;
   };
   /** Newest last. The HUD shows the tail. */
   log: string[];
