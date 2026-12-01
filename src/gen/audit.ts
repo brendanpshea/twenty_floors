@@ -1,3 +1,4 @@
+import { maxPoolRise } from '../core/pools';
 import { CellKind, type FloorPlan } from '../core/types';
 import { rugFootprint } from './rugs';
 
@@ -102,6 +103,14 @@ export function roomItems(plan: FloorPlan): Map<number, Item[]> {
     add(room, { kind: 'decal', type: d.id, i, x: d.x, y: d.y, r: d.s * 0.3, tex: TEXTURE_DECALS.has(d.id) });
   }
   return by;
+}
+
+/**
+ * Pool levels: the most steps any cell of a connected pool stands above the pool's lowest cell. Up to 1 is a shallow shelf under
+ * one shared surface; more would need a waterfall (the generator never makes one: it dries such cells instead), so the audit wants <= 1.
+ */
+export function poolSpan(plan: FloorPlan): number {
+  return maxPoolRise(plan.kinds, plan.elevation, plan.width, plan.height);
 }
 
 export function scoreFloor(plan: FloorPlan): FloorScore {

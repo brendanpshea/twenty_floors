@@ -41,23 +41,29 @@ export interface TrailStyle {
   speed: number;
   grav: number;
   plife: number;
-  /** The ribbon zig-zags (lightning). */
+  /** The ribbon zig-zags (lightning): sideways offset in world units, re-rolled every JITTER_DT seconds. */
   jitter: number;
+  /** 0..1: how far the ribbon's centre line is mixed towards white (a bright core inside the coloured edge). */
+  core: number;
 }
+/** Seconds between re-rolls of a zig-zag trail's offsets. */
+export const JITTER_DT = 0.05;
 
 export const TRAIL_NONE = 0;
 export const TRAIL_STYLES: readonly TrailStyle[] = [
-  { name: 'none', r: 0, g: 0, b: 0, w: 0, life: 0, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0 },
-  { name: 'fire', r: 1.0, g: 0.42, b: 0.05, w: 0.1, life: 0.25, rate: 70, pr: 1.0, pg: 0.55, pb: 0.12, speed: 0.5, grav: -1.4, plife: 0.45, jitter: 0 },
-  { name: 'cold', r: 0.4, g: 0.78, b: 1.0, w: 0.09, life: 0.25, rate: 60, pr: 0.85, pg: 0.97, pb: 1.0, speed: 0.6, grav: 0.8, plife: 0.55, jitter: 0 },
-  { name: 'lightning', r: 0.5, g: 0.55, b: 1.0, w: 0.085, life: 0.2, rate: 50, pr: 0.9, pg: 0.9, pb: 1.0, speed: 3.2, grav: 0, plife: 0.1, jitter: 0.3 },
-  { name: 'violet', r: 0.6, g: 0.25, b: 0.95, w: 0.1, life: 0.3, rate: 36, pr: 0.7, pg: 0.4, pb: 1.0, speed: 0.3, grav: 0, plife: 0.5, jitter: 0 },
-  { name: 'green', r: 0.25, g: 0.85, b: 0.12, w: 0.09, life: 0.25, rate: 45, pr: 0.45, pg: 1.0, pb: 0.2, speed: 0.2, grav: 7, plife: 0.55, jitter: 0 },
-  { name: 'gold', r: 1.0, g: 0.78, b: 0.15, w: 0.1, life: 0.25, rate: 55, pr: 1.0, pg: 0.9, pb: 0.45, speed: 0.7, grav: 0, plife: 0.5, jitter: 0 },
-  { name: 'pale', r: 0.8, g: 0.9, b: 1.0, w: 0.06, life: 0.3, rate: 24, pr: 0.9, pg: 0.95, pb: 1.0, speed: 0.4, grav: 0, plife: 0.4, jitter: 0 },
-  { name: 'streak', r: 0.62, g: 0.6, b: 0.56, w: 0.045, life: 0.12, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0 },
-  { name: 'puff', r: 0.55, g: 0.55, b: 0.55, w: 0.04, life: 0.14, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0 },
+  { name: 'none', r: 0, g: 0, b: 0, w: 0, life: 0, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
+  { name: 'fire', r: 1.0, g: 0.42, b: 0.05, w: 0.1, life: 0.25, rate: 70, pr: 1.0, pg: 0.55, pb: 0.12, speed: 0.5, grav: -1.4, plife: 0.45, jitter: 0, core: 0.35 },
+  { name: 'cold', r: 0.4, g: 0.78, b: 1.0, w: 0.09, life: 0.25, rate: 60, pr: 0.85, pg: 0.97, pb: 1.0, speed: 0.6, grav: 0.8, plife: 0.55, jitter: 0, core: 0.35 },
+  { name: 'lightning', r: 0.05, g: 0.22, b: 0.95, w: 0.2, life: 0.2, rate: 70, pr: 0.8, pg: 0.92, pb: 1.0, speed: 3.6, grav: 0, plife: 0.14, jitter: 0.3, core: 0.85 },
+  { name: 'violet', r: 0.6, g: 0.25, b: 0.95, w: 0.1, life: 0.3, rate: 36, pr: 0.7, pg: 0.4, pb: 1.0, speed: 0.3, grav: 0, plife: 0.5, jitter: 0, core: 0.3 },
+  { name: 'green', r: 0.25, g: 0.85, b: 0.12, w: 0.09, life: 0.25, rate: 45, pr: 0.45, pg: 1.0, pb: 0.2, speed: 0.2, grav: 7, plife: 0.55, jitter: 0, core: 0.3 },
+  { name: 'gold', r: 1.0, g: 0.78, b: 0.15, w: 0.1, life: 0.25, rate: 55, pr: 1.0, pg: 0.9, pb: 0.45, speed: 0.7, grav: 0, plife: 0.5, jitter: 0, core: 0.35 },
+  { name: 'pale', r: 0.8, g: 0.9, b: 1.0, w: 0.06, life: 0.3, rate: 24, pr: 0.9, pg: 0.95, pb: 1.0, speed: 0.4, grav: 0, plife: 0.4, jitter: 0, core: 0.2 },
+  { name: 'streak', r: 0.62, g: 0.6, b: 0.56, w: 0.045, life: 0.12, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
+  { name: 'puff', r: 0.55, g: 0.55, b: 0.55, w: 0.04, life: 0.14, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0 },
+  { name: 'mark', r: 0.08, g: 0.75, b: 0.08, w: 0.07, life: 0.24, rate: 0, pr: 0, pg: 0, pb: 0, speed: 0, grav: 0, plife: 0, jitter: 0, core: 0.55 },
 ];
+export const TRAIL_MARK = 10;
 export const TRAIL_PALE = 7;
 export const TRAIL_STREAK = 8;
 
@@ -84,6 +90,12 @@ export function trailStyleFor(element: string | undefined): number {
 /** The ribbon's colour strength by the weapon's +N (0 for a plain weapon): a runed trail is brighter, +N alone is faint. */
 export const PLUS_LIFE = [1, 1.25, 1.55, 1.9];
 
+/** A repeatable offset in -1..1 for (slot, sample, roll, axis): the zig-zag shape of a lightning ribbon until the roll changes. */
+export function jitterOffset(slot: number, sample: number, roll: number, axis: number): number {
+  const x = Math.sin(slot * 91.7 + sample * 12.9898 + roll * 78.233 + axis * 37.719) * 43758.5453;
+  return (x - Math.floor(x)) * 2 - 1;
+}
+
 export class Trails {
   readonly mesh: Mesh;
   private readonly S: number;
@@ -101,6 +113,8 @@ export class Trails {
   private readonly geo: BufferGeometry;
   private readonly mat: MeshBasicMaterial;
   private seq = 0;
+  private jclock = 0;
+  private jroll = 0;
   private limit = 0;
   private live = 0;
 
@@ -116,16 +130,20 @@ export class Trails {
     this.acc = new Float32Array(S);
     this.used = new Uint8Array(S);
     this.order = new Uint32Array(S);
-    this.verts = new Float32Array(S * N * 2 * 3);
-    this.cols = new Float32Array(S * N * 2 * 4);
-    const idx = new Uint16Array(S * (N - 1) * 6);
+    this.verts = new Float32Array(S * N * 3 * 3);
+    this.cols = new Float32Array(S * N * 3 * 4);
+    const idx = new Uint16Array(S * (N - 1) * 12);
     let o = 0;
     for (let s = 0; s < S; s++) {
-      const base = s * N * 2;
+      const base = s * N * 3;
       for (let j = 0; j < N - 1; j++) {
-        const a = base + j * 2;
-        idx[o++] = a; idx[o++] = a + 1; idx[o++] = a + 2;
-        idx[o++] = a + 1; idx[o++] = a + 3; idx[o++] = a + 2;
+        // Rows of three (left edge, centre, right edge) per sample: four triangles join one row to the next.
+        const a = base + j * 3;
+        const b = a + 3;
+        idx[o++] = a; idx[o++] = a + 1; idx[o++] = b;
+        idx[o++] = a + 1; idx[o++] = b + 1; idx[o++] = b;
+        idx[o++] = a + 1; idx[o++] = a + 2; idx[o++] = b + 1;
+        idx[o++] = a + 2; idx[o++] = b + 2; idx[o++] = b + 1;
       }
     }
     this.geo = new BufferGeometry();
@@ -201,8 +219,8 @@ export class Trails {
     this.used[s] = 0;
     this.n[s] = 0;
     this.live = Math.max(0, this.live - 1);
-    const o = s * TRAIL_SAMPLES * 8;
-    this.cols.fill(0, o, o + TRAIL_SAMPLES * 8);
+    const o = s * TRAIL_SAMPLES * 12;
+    this.cols.fill(0, o, o + TRAIL_SAMPLES * 12);
   }
 
   clear(): void {
@@ -214,6 +232,11 @@ export class Trails {
     if (this.live === 0) {
       this.mesh.visible = false;
       return;
+    }
+    this.jclock += dt;
+    if (this.jclock >= JITTER_DT) {
+      this.jclock %= JITTER_DT;
+      this.jroll++;
     }
     const N = TRAIL_SAMPLES;
     const v = this.verts;
@@ -242,13 +265,6 @@ export class Trails {
             this.pos[a + 2] = this.pos[b + 2]!;
           }
           this.age[base + 1] = 0;
-          if (st.jitter > 0 && n > 2) {
-            // Lightning: the frozen point jumps sideways, so the ribbon zig-zags.
-            const a = (base + 1) * 3;
-            this.pos[a] = this.pos[a]! + (Math.random() - 0.5) * st.jitter * 2;
-            this.pos[a + 1] = this.pos[a + 1]! + (Math.random() - 0.5) * st.jitter * 2;
-            this.pos[a + 2] = this.pos[a + 2]! + (Math.random() - 0.5) * st.jitter * 2;
-          }
         }
       }
       while (n > 0 && this.age[base + n - 1]! > life) n--;
@@ -257,15 +273,15 @@ export class Trails {
         this.release(s);
         continue;
       }
-      // Vertices: a strip across the travel direction (horizontal side vector).
+      // Vertices: a strip across the travel direction (horizontal side vector), three rows: left edge, centre line, right edge.
       for (let j = 0; j < N; j++) {
-        const vo = (base + j) * 6;
-        const co = (base + j) * 8;
+        const vo = (base + j) * 9;
+        const co = (base + j) * 12;
         if (j >= n) {
           // Past the tail: collapsed onto the last live point (a stale position would draw a line to it), fully clear.
-          const lo = (base + n - 1) * 6;
-          for (let q = 0; q < 6; q++) v[vo + q] = v[lo + q]!;
-          c[co + 3] = c[co + 7] = 0;
+          const lo = (base + n - 1) * 9;
+          for (let q = 0; q < 9; q++) v[vo + q] = v[lo + q]!;
+          c[co + 3] = c[co + 7] = c[co + 11] = 0;
           continue;
         }
         const p = (base + j) * 3;
@@ -279,17 +295,35 @@ export class Trails {
         const sz = l > 1e-4 ? dx / l : 0;
         const f = Math.max(0, 1 - this.age[base + j]! / life);
         const w = st.w * (0.25 + 0.75 * f) * (0.8 + 0.2 * this.power[s]!);
-        v[vo] = this.pos[p]! + sx * w;
-        v[vo + 1] = this.pos[p + 1]!;
-        v[vo + 2] = this.pos[p + 2]! + sz * w;
-        v[vo + 3] = this.pos[p]! - sx * w;
-        v[vo + 4] = this.pos[p + 1]!;
-        v[vo + 5] = this.pos[p + 2]! - sz * w;
-        const al = Math.min(0.95, f * f * (0.55 + 0.2 * this.power[s]!));
-        c[co] = c[co + 4] = st.r;
-        c[co + 1] = c[co + 5] = st.g;
-        c[co + 2] = c[co + 6] = st.b;
-        c[co + 3] = c[co + 7] = al;
+        let px = this.pos[p]!;
+        let py = this.pos[p + 1]!;
+        let pz = this.pos[p + 2]!;
+        if (st.jitter > 0 && j > 0 && j + 1 < n) {
+          // Zig-zag: each sample is pushed off the line by a hash of (slot, sample, roll); the roll changes every JITTER_DT.
+          const amp = st.jitter * (0.4 + 0.6 * Math.min(1, j / 3));
+          const side = jitterOffset(s, j, this.jroll, 0) * amp;
+          px += sx * side;
+          pz += sz * side;
+          py += jitterOffset(s, j, this.jroll, 1) * amp * 0.6;
+        }
+        v[vo] = px + sx * w;
+        v[vo + 1] = py;
+        v[vo + 2] = pz + sz * w;
+        v[vo + 3] = px;
+        v[vo + 4] = py;
+        v[vo + 5] = pz;
+        v[vo + 6] = px - sx * w;
+        v[vo + 7] = py;
+        v[vo + 8] = pz - sz * w;
+        const al = Math.min(0.97, f * f * (0.55 + 0.2 * this.power[s]!) * (1 + 0.5 * st.core));
+        c[co] = c[co + 8] = st.r;
+        c[co + 1] = c[co + 9] = st.g;
+        c[co + 2] = c[co + 10] = st.b;
+        c[co + 3] = c[co + 11] = al;
+        c[co + 4] = st.r + (1 - st.r) * st.core;
+        c[co + 5] = st.g + (1 - st.g) * st.core;
+        c[co + 6] = st.b + (1 - st.b) * st.core;
+        c[co + 7] = Math.min(1, al * (1 + 0.5 * st.core));
       }
     }
     this.mesh.visible = this.live > 0;

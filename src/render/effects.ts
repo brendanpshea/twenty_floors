@@ -863,12 +863,13 @@ export class Effects {
   private missileBurst(kind: number, x: number, y: number, z: number, dx: number, dz: number, cr = 1, cg = 1, cb = 1): void {
     const dens = this.caps.density;
     if (kind === 4) {
-      // Hunter's Mark: a green flash and a few green sparks.
-      this.glows.emit(x, y, z, 0, 0, 0, 0.28, 0.4, 1, 0.3);
-      const n = Math.max(3, Math.round(9 * dens));
+      // Hunter's Mark: a clear green flash (a big glow, a hot core and a ring of sparks) and green sparks.
+      this.glows.emit(x, y, z, 0, 0, 0, 0.38, 0.3, 1, 0.2);
+      this.glows.emit(x, y, z, 0, 0, 0, 0.2, 0.85, 1, 0.6);
+      const n = Math.max(4, Math.round(12 * dens));
       for (let k = 0; k < n; k++) {
-        const a = Math.random() * Math.PI * 2;
-        this.sparks.emit(x, y, z, Math.cos(a) * 1.8, 0.8 + Math.random() * 1.6, Math.sin(a) * 1.8, 0.3 + Math.random() * 0.2, 0.45, 1, 0.3, 5, 1);
+        const a = (k / n) * Math.PI * 2;
+        this.sparks.emit(x, y, z, Math.cos(a) * 2.4, 0.4 + Math.random() * 1.6, Math.sin(a) * 2.4, 0.3 + Math.random() * 0.2, 0.3, 1, 0.2, 4, 1);
       }
       return;
     }

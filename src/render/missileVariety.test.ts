@@ -140,7 +140,7 @@ describe('trail pool', () => {
       t.update(0.01);
     }
     expect(t.active).toBe(1);
-    expect((t.mesh.geometry.getAttribute('position').array as Float32Array).length).toBe(TRAIL_TIERS.high.slots * TRAIL_SAMPLES * 6);
+    expect((t.mesh.geometry.getAttribute('position').array as Float32Array).length).toBe(TRAIL_TIERS.high.slots * TRAIL_SAMPLES * 9);
   });
 });
 

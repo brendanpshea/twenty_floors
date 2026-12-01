@@ -1,7 +1,7 @@
 import { InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3, type BufferGeometry, type Group } from 'three';
 import type { QualityLevel } from '../core/types';
 import { GeoBuilder } from './gb';
-import { TRAIL_STREAK, TRAIL_STYLES, TRAIL_TIERS, Trails } from './missileTrails';
+import { TRAIL_MARK, TRAIL_STREAK, TRAIL_STYLES, TRAIL_TIERS, Trails } from './missileTrails';
 import { MISSILE_KINDS, arcApex, ballisticPos, ballisticVel, missPoint, orientAlong, type MissOut, type MissileKind } from './missileMath';
 import { CELL } from './util';
 
@@ -62,6 +62,10 @@ export const MISSILE_TIERS: Record<QualityLevel, Tier> = {
   medium: { pool: 56, spent: 24, dust: true, extras: true, trails: true },
   low: { pool: 24, spent: 12, dust: false, extras: false, trails: false },
 };
+
+/** Hunter's Mark glint: sparks in the ring round the arrowhead, and the ring's radius in world units. */
+export const MARK_RING = 6;
+export const MARK_RING_R = 0.25;
 
 /** How a missile ends: sticks in what it hits, bursts into a mark (web, acid, rubble), or just vanishes in a burst. */
 type Impact = 'stick' | 'splat' | 'vanish';
@@ -256,6 +260,7 @@ export class Missiles {
   private readonly tslot = new Int8Array(this.cap).fill(-1);
   private readonly tstyle = new Uint8Array(this.cap);
   private readonly acc = new Float32Array(this.cap);
+  private mphase = 0;
   private readonly tpow = new Float32Array(this.cap).fill(1);
   private readonly ent: (string | null)[] = new Array<string | null>(this.cap).fill(null);
   private readonly counts = new Uint16Array(MISSILE_KINDS.length);
@@ -386,7 +391,7 @@ export class Missiles {
     this.tint[i * 3 + 1] = tg;
     this.tint[i * 3 + 2] = tb;
     if (this.tier.trails && !this.noFx) {
-      this.tstyle[i] = fx.trail > 0 ? fx.trail : BUILTIN_TRAIL[kind];
+      this.tstyle[i] = fx.mark ? TRAIL_MARK : fx.trail > 0 ? fx.trail : BUILTIN_TRAIL[kind];
       this.glow[i] = fx.glow;
       this.glowc[i * 3] = fx.gr;
       this.glowc[i * 3 + 1] = fx.gg;
@@ -517,9 +522,27 @@ export class Missiles {
         const tx = p.x + (this._v.x / l) * h;
         const ty = p.y + (this._v.y / l) * h;
         const tz = p.z + (this._v.z / l) * h;
-        for (let g = 0; g < 4; g++) host.spark(tx + (Math.random() - 0.5) * 0.1, ty + (Math.random() - 0.5) * 0.1, tz + (Math.random() - 0.5) * 0.1, 0, 0, 0, 0.1, 0.35, 1.0, 0.22, 0, 0);
-        host.spark(tx, ty, tz, 0, 0, 0, 0.07, 0.8, 1.0, 0.6, 0, 0);
-        host.glow?.(tx, ty, tz, 0.08, 0.3, 0.85, 0.2);
+        // A small bright ring (sparks spread round the travel axis) with a halo and a hot centre, so it reads on pale floors too.
+        const nx = this._v.x / l;
+        const ny = this._v.y / l;
+        const nz = this._v.z / l;
+        let ux = -nz;
+        let uz = nx;
+        const ul = Math.hypot(ux, uz);
+        if (ul < 1e-3) { ux = 1; uz = 0; } else { ux /= ul; uz /= ul; }
+        // w = n x u (n is unit, u horizontal and perpendicular to it)
+        const wx = ny * uz;
+        const wy = nz * ux - nx * uz;
+        const wz = -ny * ux;
+        const ph = this.mphase = (this.mphase + 0.9) % 6.2832;
+        for (let g = 0; g < MARK_RING; g++) {
+          const a = ph + (g / MARK_RING) * 6.2832;
+          const ca = Math.cos(a) * MARK_RING_R;
+          const sa = Math.sin(a) * MARK_RING_R;
+          host.spark(tx + ux * ca + wx * sa, ty + wy * sa, tz + uz * ca + wz * sa, 0, 0, 0, 0.1, 0.3, 1.0, 0.2, 0, 0);
+        }
+        host.spark(tx, ty, tz, 0, 0, 0, 0.08, 0.85, 1.0, 0.65, 0, 0);
+        host.glow?.(tx, ty, tz, 0.1, 0.25, 0.95, 0.15);
         if (Math.random() < 0.5) host.spark(tx, ty, tz, (Math.random() - 0.5) * 1.6, Math.random() * 1.4, (Math.random() - 0.5) * 1.6, 0.28, 0.4, 1.0, 0.25, 2, 1);
       }
     }

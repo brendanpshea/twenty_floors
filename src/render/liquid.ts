@@ -12,6 +12,8 @@ import {
 import type { WebGLProgramParametersWithUniforms } from 'three';
 import type { QualityLevel } from '../core/types';
 import { CellKind } from '../core/types';
+import { poolCellClass } from '../core/pools';
+import type { PoolCellClass } from '../core/pools';
 import { CELL } from './util';
 import { timeUniform } from './fow';
 import type { Fow } from './fow';
@@ -45,7 +47,7 @@ export interface LiquidParams {
 export const LIQUID_PARAMS: Record<LiquidKind, LiquidParams> = {
   water: { shallow: 0x6fc0c8, deep: 0x1c4f78, foam: 0xe8f6ff, sky: 0xbfe0ff, alphaShallow: 0.42, alphaDeep: 0.82, bump: 0.65, spec: 0.8, glow: 0 },
   sewage: { shallow: 0x7c8a4a, deep: 0x2e3a1a, foam: 0xb8b078, sky: 0x8a9a6a, alphaShallow: 0.7, alphaDeep: 0.95, bump: 0.45, spec: 0.12, glow: 0 },
-  marsh: { shallow: 0x6a8a48, deep: 0x22331a, foam: 0xa8c07a, sky: 0x9ab87a, alphaShallow: 0.7, alphaDeep: 0.95, bump: 0.4, spec: 0.1, glow: 0 },
+  marsh: { shallow: 0x587648, deep: 0x1a2a1a, foam: 0xa8c07a, sky: 0x9ab87a, alphaShallow: 0.7, alphaDeep: 0.95, bump: 0.4, spec: 0.1, glow: 0 },
   acid: { shallow: 0xa8f040, deep: 0x2a8a22, foam: 0xf0ffa0, sky: 0xc8ff80, alphaShallow: 0.8, alphaDeep: 0.95, bump: 0.8, spec: 0.8, glow: 0.35 },
   lava: { shallow: 0xff8a20, deep: 0xff4a08, foam: 0xffd060, sky: 0xff9a40, alphaShallow: 1, alphaDeep: 1, bump: 0, spec: 0, glow: 1 },
 };
@@ -56,6 +58,39 @@ export const LIQUID_KINDS: readonly LiquidKind[] = ['water', 'sewage', 'marsh', 
 export function liquidKindOf(look: { liquid?: LiquidKind; ice?: unknown }): LiquidKind | null {
   if (look.ice) return null;
   return look.liquid ?? 'water';
+}
+
+/** Water bed below a cell's floor level, and the surface below the lowest cell's level. */
+export const WATER_BED_DEPTH = 0.45;
+export const WATER_SURFACE_DROP = 0.2;
+
+export interface PoolCellHeights {
+  cls: PoolCellClass;
+  /** The pool's shared surface Y (the same for every cell of a pool). */
+  surface: number;
+  /** The visible floor under (or, for an island, in place of) the water. */
+  bed: number;
+}
+
+/**
+ * Heights of one pool cell: every cell of a pool shares one surface (its lowest cell's level minus a small drop); a cell one step
+ * above that is a shelf just under the surface, higher ones are islands standing at their own floor level.
+ */
+export function poolCellHeights(elev: number, minElev: number, step: number): PoolCellHeights {
+  const surface = minElev * step - WATER_SURFACE_DROP;
+  const cls = poolCellClass(Math.round(elev - minElev));
+  const own = elev * step;
+  return { cls, surface, bed: cls === 'water' ? own - WATER_BED_DEPTH : cls === 'shelf' ? surface - 0.12 : own };
+}
+
+/**
+ * Y the highlight quad is given for a water cell (the highlighter adds its own 0.07): on the pool's shared surface, so it is
+ * never buried or hovering; islands (no surface) and ice follow the floor instead.
+ */
+export function highlightYOnLiquid(ground: number, surfaceY: number | undefined, ice: boolean): number {
+  if (ice) return ground + 0.15;
+  if (surfaceY !== undefined && surfaceY === surfaceY) return surfaceY + 0.02;
+  return ground;
 }
 
 const isLiquidKind = (k: number): boolean => k === CellKind.Water;
@@ -130,6 +165,14 @@ float lqN(vec2 p) {
 float lqF(vec2 p) { return lqN(p) * 0.6 + lqN(p * 2.07 + 5.3) * 0.4; }
 `;
 
+/** Marsh film: smoothstep edges on the fbm value (mean about 0.5), giving roughly 35-50% coverage with soft edges. */
+export const MARSH_FILM_EDGE: [number, number] = [0.52, 0.66];
+/** Slow bounded sway shared by the film pattern and the lily pads (GLSL source, used in both stages). */
+const MARSH_DRIFT = `vec2 lqDrift(float t) { return vec2(sin(t * 0.15) * 0.55 + sin(t * 0.063) * 0.25, sin(t * 0.11 + 1.3) * 0.3); }`;
+export function marshDrift(t: number): [number, number] {
+  return [Math.sin(t * 0.15) * 0.55 + Math.sin(t * 0.063) * 0.25, Math.sin(t * 0.11 + 1.3) * 0.3];
+}
+
 const FRAG_HEAD = `#include <common>
 uniform float uTime;
 uniform vec3 uLqShallow;
@@ -140,6 +183,7 @@ uniform vec4 uLqA; // alphaShallow, alphaDeep, bump, spec
 varying float vShore;
 varying vec3 vLqP;
 ${NOISE}
+${MARSH_DRIFT}
 float lqHeight(vec2 p, float t) {
   return lqN(p * 1.7 + vec2(t * 0.35, t * 0.21)) * 0.6 + lqN(p * 3.1 + vec2(-t * 0.42, t * 0.3) + 9.1) * 0.4;
 }`;
@@ -216,10 +260,26 @@ if (vShore >= 0.0) {
   col += vec3(0.1, 0.25, 0.02) * (0.5 + 0.5 * sin(t * 0.8 + P.x * 0.9 + P.y * 0.7));`);
   } else if (kind === 'marsh') {
     lines.push(`
-  float fm = lqF(P * 1.15 + vec2(t * 0.02, -t * 0.015));
-  float film = smoothstep(0.46, 0.54, fm) * (1.0 - smoothstep(0.78, 0.9, lqN(P * 3.3 + 4.0)));
-  col = mix(col, vec3(0.28, 0.5, 0.16) * (0.8 + 0.4 * lqN(P * 5.0)), film * 0.85);
+  vec2 mD = ${full ? 'lqDrift(t)' : 'vec2(0.0)'};
+  vec2 mP = P - mD;
+  float fm = lqF(mP * 0.9 + 3.7);
+  float film = smoothstep(${MARSH_FILM_EDGE[0].toFixed(2)}, ${MARSH_FILM_EDGE[1].toFixed(2)}, fm) * (1.0 - smoothstep(0.8, 0.95, lqN(mP * 2.6 + 4.0)));
+  film *= 0.75 + 0.25 * lqN(mP * 6.0);
+  col = mix(col, vec3(0.3, 0.52, 0.17) * (0.8 + 0.4 * lqN(mP * 5.0)), film * 0.8);
   alpha = mix(alpha, 1.0, film * 0.8);`);
+    if (full) {
+      lines.push(`
+  vec2 bc = floor(P * 2.5);
+  vec2 bf = fract(P * 2.5) - 0.5;
+  float bh = lqH(bc + 11.0);
+  float bph = fract(t * (0.12 + 0.1 * bh) + bh * 9.0);
+  vec2 bo = vec2(lqH(bc + 3.3), lqH(bc + 8.1)) * 0.5 - 0.25;
+  float bd = length(bf - bo);
+  float blive = step(0.82, bh) * (1.0 - film);
+  float bub = smoothstep(0.07, 0.03, bd) * smoothstep(0.0, 0.1, bph) * (1.0 - smoothstep(0.82, 1.0, bph)) * blive;
+  lqAdd += vec3(0.55, 0.7, 0.45) * bub * 0.6;
+  alpha = mix(alpha, 1.0, bub * 0.5);`);
+    }
   }
   if (kind === 'acid') lines.push('  col += uLqShallow * 0.1;');
   lines.push(`
@@ -264,7 +324,8 @@ export function makeLiquidMaterial(kind: Exclude<LiquidKind, 'lava'>, tier: Qual
     shader.uniforms.uLqA = { value: [P.alphaShallow * opacityScale, P.alphaDeep * opacityScale, P.bump, P.spec] };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aShore;\nvarying float vShore;\nvarying vec3 vLqP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvShore = aShore;\nvLqP = position;');
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvShore = aShore;\nvLqP = position;${kind === 'marsh' && tier !== 'low' ? '\nif (aShore < 0.0) transformed.xz += lqDrift(uTime);' : ''}`);
+    if (kind === 'marsh' && tier !== 'low') shader.vertexShader = shader.vertexShader.replace('#include <common>', `#include <common>\n${MARSH_DRIFT}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', FRAG_HEAD)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${colorCode}`)

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { generateFloor } from '../gen/generate';
 import { CellKind } from '../core/types';
 import type { QualityLevel, ThemeId } from '../core/types';
+import { maxPoolRise, poolLevels } from '../core/pools';
 import { Fow } from './fow';
 import { buildFloor } from './floorBuilder';
-import { LIQUID_KINDS, SHORE_RANGE, makeLavaMaterial, makeLiquidMaterial, shoreAt, shoreDistances } from './liquid';
+import { MARSH_FILM_EDGE, LIQUID_KINDS, SHORE_RANGE, highlightYOnLiquid, marshDrift, poolCellHeights, makeLavaMaterial, makeLiquidMaterial, shoreAt, shoreDistances } from './liquid';
 import { LOOKS, lookFor } from './themeLooks';
 
 const W = CellKind.Water;
@@ -104,5 +105,65 @@ describe('liquid on a built floor', () => {
     const fb = buildFloor(plan, LOOKS.ice, new Fow(plan.width, plan.height), { quality: 'medium' });
     expect(fb.liquid).toBeNull();
     fb.dispose();
+  });
+});
+
+describe('pools across elevation', () => {
+  // 4x1 strip of water at elevations 2,2,3,5 with floor round it
+  const kinds = new Uint8Array([F, W, W, W, W, F]);
+  const elev = new Uint8Array([2, 2, 2, 3, 5, 5]);
+  it('gives every cell of a connected pool the lowest cell as its surface', () => {
+    const lv = poolLevels(kinds, elev, 6, 1);
+    expect(lv.id[1]).toBe(lv.id[4]);
+    expect(lv.minElev[lv.id[1]!]).toBe(2);
+    expect(Array.from(lv.rise)).toEqual([0, 0, 0, 1, 3, 0]);
+    expect(maxPoolRise(kinds, elev, 6, 1)).toBe(3);
+    const ys = [1, 2, 3, 4].map((i) => poolCellHeights(elev[i]!, 2, 1).surface);
+    expect(new Set(ys).size).toBe(1);
+  });
+  it('separates pools split by dry cells', () => {
+    const k = new Uint8Array([W, F, W]);
+    const lv = poolLevels(k, new Uint8Array([0, 0, 4]), 3, 1);
+    expect(lv.id[0]).not.toBe(lv.id[2]);
+    expect(lv.rise[2]).toBe(0);
+  });
+  it('makes a shelf under the surface and an island above it', () => {
+    const open = poolCellHeights(2, 2, 1);
+    const shelf = poolCellHeights(3, 2, 1);
+    const isle = poolCellHeights(5, 2, 1);
+    expect([open.cls, shelf.cls, isle.cls]).toEqual(['water', 'shelf', 'island']);
+    expect(open.bed).toBeLessThan(open.surface);
+    expect(shelf.bed).toBeLessThan(shelf.surface);
+    expect(isle.bed).toBeGreaterThan(isle.surface);
+  });
+  it('puts highlights on the shared surface, or the floor for an island and ice', () => {
+    expect(highlightYOnLiquid(1, 1.8, false)).toBeCloseTo(1.82);
+    expect(highlightYOnLiquid(4, NaN, false)).toBe(4);
+    expect(highlightYOnLiquid(1, 1.8, true)).toBeCloseTo(1.15);
+  });
+  it('builds every pool of a generated floor at one surface height', () => {
+    const plan = generateFloor({ seed: 1, depth: 6, theme: 'marsh' });
+    const built = buildFloor(plan, LOOKS.marsh, new Fow(plan.width, plan.height), {});
+    const lv = poolLevels(plan.kinds, plan.elevation, plan.width, plan.height);
+    const seen = new Map<number, number>();
+    for (let i = 0; i < plan.kinds.length; i++) {
+      const y = built.liquid?.surfaceY[i];
+      if (lv.id[i]! < 0 || y === undefined || y !== y) continue;
+      const prev = seen.get(lv.id[i]!);
+      if (prev === undefined) seen.set(lv.id[i]!, y);
+      else expect(y).toBeCloseTo(prev);
+    }
+    expect(seen.size).toBeGreaterThan(0);
+  });
+});
+
+describe('marsh film', () => {
+  it('keeps the film patchy with soft edges and a bounded drift', () => {
+    expect(MARSH_FILM_EDGE[1] - MARSH_FILM_EDGE[0]).toBeGreaterThanOrEqual(0.1);
+    expect(MARSH_FILM_EDGE[0]).toBeGreaterThanOrEqual(0.5);
+    let maxD = 0;
+    for (let t = 0; t < 600; t += 1) maxD = Math.max(maxD, Math.hypot(...marshDrift(t)));
+    expect(maxD).toBeGreaterThan(0.4);
+    expect(maxD).toBeLessThan(1.2);
   });
 });

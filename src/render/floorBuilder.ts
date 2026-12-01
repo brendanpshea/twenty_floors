@@ -20,7 +20,8 @@ import { buildRugs, type RugMesh } from './rugs';
 import { buildHangings, type HangingMesh } from './hangings';
 import { buildDecals, type DecalMesh } from './decals';
 import type { Fow } from './fow';
-import { liquidKindOf, makeLavaMaterial, makeLiquidMaterial, shoreAt } from './liquid';
+import { poolLevels } from '../core/pools';
+import { liquidKindOf, makeLavaMaterial, makeLiquidMaterial, poolCellHeights, shoreAt } from './liquid';
 import type { LiquidKind } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
@@ -133,11 +134,23 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     x < 0 || y < 0 || x >= W || y >= H ? CellKind.Void : kinds[y * W + x]!;
   const isWalkKind = (k: number): boolean => k === CellKind.Floor || k === CellKind.Door || k === CellKind.Water;
   const elevAt = (x: number, y: number): number => elevation[y * W + x]! * STEP;
+  // One surface per connected pool (not for ice, which stays a per-cell sheet): shelves and islands where the floor rises.
+  const pools = look.ice ? null : poolLevels(kinds, elevation, W, H);
+  const poolAt = (x: number, y: number): ReturnType<typeof poolCellHeights> | null => {
+    if (!pools) return null;
+    const i = y * W + x;
+    const p = pools.id[i]!;
+    return p < 0 ? null : poolCellHeights(elevation[i]!, pools.minElev[p]!, STEP);
+  };
+  /** Kinds with island cells counted as dry land (shore distance and foam follow the real water's edge). */
+  const wetKinds = pools ? Uint8Array.from(kinds as ArrayLike<number>, (k, i) => (pools.id[i]! >= 0 && pools.rise[i]! >= 2 ? CellKind.Floor : k)) : kinds;
 
   /** Standing surface height of a walkable cell (water bed for water). */
   const surface = (x: number, y: number): number => {
     const e = elevAt(x, y);
-    return kindAt(x, y) === CellKind.Water ? e - WATER_DEPTH : e;
+    if (kindAt(x, y) !== CellKind.Water) return e;
+    const ph = poolAt(x, y);
+    return ph ? ph.bed : e - WATER_DEPTH;
   };
 
   const style = look.wallStyle;
@@ -220,8 +233,16 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
         groundY[i] = elevAt(x, y) + 0.04;
         topH[i] = elevAt(x, y) + 0.04;
       } else if (k === CellKind.Water) {
-        groundY[i] = look.ice ? elevAt(x, y) - 0.15 : elevAt(x, y) - WATER_DEPTH * 0.7; // on the ice sheet, or wading
-        topH[i] = elevAt(x, y) - 0.2;
+        const ph = poolAt(x, y);
+        if (ph && ph.cls === 'island') {
+          groundY[i] = topH[i] = ph.bed + 0.04;
+        } else if (ph) {
+          groundY[i] = ph.bed + 0.3 * (ph.cls === 'shelf' ? 0.4 : 1); // wading (a shelf is shallower)
+          topH[i] = ph.surface;
+        } else {
+          groundY[i] = look.ice ? elevAt(x, y) - 0.15 : elevAt(x, y) - WATER_DEPTH * 0.7; // on the ice sheet, or wading
+          topH[i] = elevAt(x, y) - 0.2;
+        }
       } else if (k === CellKind.Wall) {
         topH[i] = wallTop(x, y);
       }
@@ -1225,7 +1246,8 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
           }
         }
         if (!bands) continue;
-        side(buf, idx, [o0[0], g, o0[1]], [o1[0], g, o1[1]], o0, o1, bot, bot, bands, mix3(alb, stoneC, 0.35), DIRS[d]![0], DIRS[d]![1], 0.1);
+        const wet = isWalkKind(nk) && nk === CellKind.Water && k !== CellKind.Water && pools !== null && poolAt(nx, ny)!.cls !== 'island';
+        side(buf, idx, [o0[0], g, o0[1]], [o1[0], g, o1[1]], o0, o1, bot, bot, bands, wet ? scale3(mix3(alb, stoneC, 0.35), 0.62) : mix3(alb, stoneC, 0.35), DIRS[d]![0], DIRS[d]![1], 0.1);
       }
       tintFn = null;
       if (k === CellKind.Door) {
@@ -1273,8 +1295,9 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
             quad(waterBuf, va, vb, vc, vd, idx, 0, 1, 0);
           }
         }
-      } else if (k === CellKind.Water) {
-        const wy = elevAt(cx, cy) - 0.2;
+      } else if (k === CellKind.Water && poolAt(cx, cy)!.cls !== 'island') {
+        const ph = poolAt(cx, cy)!;
+        const wy = ph.surface;
         const a2 = [0.92 + 0.16 * hash2(cx, cy, 6), 0.92 + 0.16 * hash2(cx, cy, 6), 0.92 + 0.16 * hash2(cx, cy, 6)];
         liquidCells.push(cx, cy, x0 + CELL / 2, z0 + CELL / 2, wy);
         liquidY[idx] = wy;
@@ -1285,7 +1308,8 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
               const qx = x0 + sx + ox;
               const qz = z0 + sy + oz;
               setV(v, qx, wy, qz, a2, 1);
-              v[6] = shoreAt(kinds, W, H, qx, qz);
+              v[6] = shoreAt(wetKinds, W, H, qx, qz);
+              if (ph.cls === 'shelf') v[6] = Math.min(v[6]!, 0.45); // shallow: light, clear water over the floor
             }
             quad(waterBuf, va, vb, vc, vd, idx, 0, 1, 0);
           }
@@ -1296,7 +1320,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
           for (let pi = 0; pi < pads; pi++) {
             const px = x0 + 0.35 + hash2(cx, cy, 93 + pi) * (CELL - 0.7);
             const pz = z0 + 0.35 + hash2(cx, cy, 97 + pi) * (CELL - 0.7);
-            if (shoreAt(kinds, W, H, px, pz) < 0.35) continue;
+            if (shoreAt(wetKinds, W, H, px, pz) < 0.35) continue;
             const r = 0.2 + hash2(cx, cy, 101 + pi) * 0.14;
             const a0 = hash2(cx, cy, 105 + pi) * 6.28;
             const green = scale3([0.12, 0.34, 0.07], 0.85 + 0.3 * hash2(cx, cy, 109 + pi));

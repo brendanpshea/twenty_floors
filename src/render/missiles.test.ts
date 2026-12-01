@@ -184,3 +184,22 @@ describe('Missiles pool', () => {
     expect(b.pauses).toBe(0);
   });
 });
+
+describe('Hunter\'s Mark and lightning trails', () => {
+  it('has a thin bright green mark trail and a jagged bright blue-white lightning core', async () => {
+    const { TRAIL_MARK, TRAIL_STYLES, JITTER_DT, jitterOffset, trailStyleFor } = await import('./missileTrails');
+    const mark = TRAIL_STYLES[TRAIL_MARK]!;
+    expect(mark.g).toBeGreaterThan(mark.r * 3);
+    expect(mark.core).toBeGreaterThan(0.4);
+    const bolt = TRAIL_STYLES[trailStyleFor('lightning')]!;
+    expect(bolt.b).toBeGreaterThan(0.9);
+    expect(bolt.core).toBeGreaterThanOrEqual(0.8);
+    expect(bolt.jitter).toBeGreaterThan(0.1);
+    expect(bolt.w).toBeGreaterThanOrEqual(0.1);
+    expect(JITTER_DT).toBeLessThanOrEqual(0.08);
+    // The zig-zag is stable within a roll and different between rolls.
+    expect(jitterOffset(2, 5, 7, 0)).toBe(jitterOffset(2, 5, 7, 0));
+    expect(jitterOffset(2, 5, 7, 0)).not.toBe(jitterOffset(2, 5, 8, 0));
+    for (let j = 0; j < 20; j++) expect(Math.abs(jitterOffset(1, j, 3, 1))).toBeLessThanOrEqual(1);
+  });
+});
