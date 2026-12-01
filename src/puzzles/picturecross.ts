@@ -108,6 +108,36 @@ function repair(start: readonly boolean[], side: number, rng: Rng, maxToggles: n
   return null;
 }
 
+/** How well a measured level meets the wanted one (higher is better): a deeper board than wanted beats a shallower one. */
+function fit(level: number, want: number): number {
+  if (want === 1) return level === 1 ? 2 : 0;
+  return level >= want ? 2 : level === want - 1 ? 1 : 0;
+}
+
+/**
+ * Try a few small variations of a repaired picture (a tile or two toggled at its edge, never more than about one tile in twelve away
+ * from the stored silhouette) and keep the one whose logic depth is closest to what the difficulty asks for.
+ */
+function tune(base: Repaired, stored: readonly boolean[], side: number, want: number, rng: Rng): Repaired {
+  let best = base;
+  const limit = Math.max(2, Math.floor(stored.length / 12));
+  for (let attempt = 0; attempt < 24 && fit(best.level, want) < 2; attempt++) {
+    const mask = base.mask.slice();
+    const flips = 1 + (attempt % 4);
+    for (let k = 0; k < flips; k++) {
+      const edge = edgeCells(mask, side);
+      const i = rng.pick(edge.length ? edge : mask.map((_, j) => j));
+      mask[i] = !mask[i];
+    }
+    if (mask.filter((v, i) => v !== stored[i]).length > limit) continue;
+    const r = repair(mask, side, rng, 8);
+    if (!r) continue;
+    if (r.mask.filter((v, i) => v !== stored[i]).length > limit) continue;
+    if (fit(r.level, want) > fit(best.level, want)) best = r;
+  }
+  return best;
+}
+
 /** A left-right mirrored scatter, for a board with no picture (or one the table lacks). */
 function abstractMask(side: number, rng: Rng): boolean[] {
   const mask = new Array<boolean>(side * side).fill(false);
@@ -139,13 +169,17 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
   let found: Repaired | null = null;
   let shown: string | null = null;
   const stored = pictureMask(picture, side);
+  // The depth of logic a board should need: easy ones read off the overlaps, hard ones need exact lines and what-ifs.
+  const wantLevel = difficulty <= 3 ? 1 : difficulty <= 7 ? 2 : 3;
   if (stored) {
-    found = repair(stored, side, rng.fork('picture'), 40);
-    if (found) shown = picture;
+    const pr = rng.fork('picture');
+    found = repair(stored, side, pr, 40);
+    if (found) {
+      shown = picture;
+      found = tune(found, stored, side, wantLevel, pr.fork('tune'));
+    }
   }
   const abstractRng = rng.fork('abstract');
-  // Abstract boards can be chosen by the depth of logic they need: easy ones read off the overlaps, hard ones need more.
-  const wantLevel = difficulty <= 3 ? 1 : difficulty <= 6 ? 2 : 3;
   for (let attempt = 0; attempt < 24 && !found; attempt++) {
     const r = repair(abstractMask(side, abstractRng), side, abstractRng, 30);
     if (r && (r.level >= wantLevel || attempt >= 12)) found = r;

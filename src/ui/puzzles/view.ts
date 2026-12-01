@@ -633,7 +633,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const byWidth = Math.floor((sw - board.cols * 2 - 8) / board.cols);
     const fitted = Math.min(byWidth, (sh - rows * 2 - 8) / rows, 88);
     // Never below 40 px when the width allows it: the panel scrolls instead of shrinking the targets.
-    const cell = Math.max(Math.floor(fitted), Math.min(MIN_CELL, byWidth), 28);
+    const cell = Math.max(Math.floor(fitted), Math.min(board.minCell ?? MIN_CELL, byWidth), 28);
     board.setCell(cell);
   }
   const onResize = (): void => fit();

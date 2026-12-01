@@ -132,6 +132,10 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
 - **All treasure is in chests, and chests are locked by puzzles.** Generated
   logic puzzles with one solution, sized to a per-player rating. The timer
   sets the quality of the loot. A puzzle can be skipped for a reduced reward.
+  Five kinds (rune grid, tumblers, conduits, wards, picture-cross), each with
+  a unique solution, an adaptive 1..10 rating per kind and a guided practice
+  lesson. The picture-cross lock draws the chest's own reward: its filled
+  tiles become the item's painted icon when the lock opens.
 - **Gold has to buy more than healing potions.** SRD gear with tactical uses
   (oil, alchemist's fire, holy water, caltrops, nets), spell scrolls, other
   potions, services; limited stock and limited carrying.

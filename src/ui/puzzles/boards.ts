@@ -49,6 +49,8 @@ export interface Board {
   rows: number;
   /** Extra rows taken by `tools` when they sit under the board. */
   toolRows: number;
+  /** Smallest tile (px) the view may fit before it lets the panel scroll. Default 40; a dense board (clue numbers) takes less. */
+  minCell?: number;
   setCell(px: number): void;
   update(state: PuzzleState): void;
   focus(): void;

@@ -414,3 +414,29 @@ describe('grading, skill and the kind mix', () => {
     }
   });
 });
+
+describe('difficulty mapping', () => {
+  const share = (d: number, pick: (level: number) => boolean): number => {
+    let hit = 0;
+    let n = 0;
+    for (const [i, name] of PICTURE_NAMES.entries()) {
+      if (i % 3) continue;
+      n++;
+      if (pick(gen(7 + i, d, { picture: name }).data.level)) hit++;
+    }
+    return hit / n;
+  };
+
+  it('easy boards read off the overlaps; hard ones mostly need exact lines or what-ifs', () => {
+    for (const d of [1, 2, 3]) expect(share(d, (l) => l === 1), `d${d}`).toBeGreaterThan(0.75);
+    for (const d of [4, 6, 8, 10]) expect(share(d, (l) => l >= 2), `d${d}`).toBeGreaterThan(0.6);
+  });
+
+  it('the stored level is what the solver measures', () => {
+    for (const d of [2, 5, 9]) {
+      const inst = gen(3, d, { picture: 'shield_round' });
+      const r = rate(clues(inst));
+      expect(r.level === 0 ? 3 : r.level).toBe(inst.data.level);
+    }
+  });
+});
