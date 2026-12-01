@@ -13,6 +13,7 @@ import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './cryst
 import { COMMON_PROPS } from './propsCommon';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { THEME_BUILDERS } from './propsTheme';
+import { hoardAvgTris, hoardGroups } from './propsTheme/hoard';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1219,10 +1220,16 @@ export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack
 
 const geoTris = (g: BufferGeometry | null | undefined): number => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
 
-function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) => ReturnType<Builder>, look: ThemeLook, quality: QualityLevel, cap: number): void {
+function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) => ReturnType<Builder>, look: ThemeLook, quality: QualityLevel, cap: number, plan: FloorPlan): void {
   const per = new Map<string, number>();
   let total = 0;
   for (const [type, list] of byType) {
+    if (type === 'gold_pile' && quality !== 'low') {
+      const hc = hoardAvgTris(plan, list, quality);
+      per.set(type, hc);
+      total += hc * list.length;
+      continue;
+    }
     const built = builtOf(type);
     const variants = activeVariants(type, quality, look.id);
     const keepGlow = MODEL_PROPS[type]?.keepGlow;
@@ -1293,7 +1300,7 @@ export function buildProps(
   };
   const cap = PROP_TRI_CAP[quality];
   if (cap) {
-    capProps(byType, builtOf, look, quality, cap);
+    capProps(byType, builtOf, look, quality, cap, plan);
     for (const [t, b] of builtCache) if (!byType.has(t)) (b.lit?.dispose(), b.glow?.dispose());
   }
 
@@ -1367,6 +1374,9 @@ export function buildProps(
         const [col, bk] = k.split(':').map(Number) as [number, number];
         groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, built, cry: cryKit.geo(col, bk), cryColor: col });
       }
+    } else if (type === 'gold_pile' && quality !== 'low') {
+      // dragon hoards (propsTheme/hoard.ts): a coin dune with treasure in it, sized by room, tinted by the dragon
+      for (const h of hoardGroups(plan, list, quality)) groups.push({ items: h.items, model: null, pack: null, label: h.label, boost: 1, built: { lit: h.lit, glow: h.glow, glowKind: 'steady' } });
     } else if (variants.length === 0 && common && common.variants > 1) {
       // procedural variants: one geometry per variant index, picked per cell by hash
       const per: PropPlacement[][] = Array.from({ length: common.variants }, () => []);
