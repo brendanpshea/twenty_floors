@@ -20,6 +20,7 @@ import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } 
 import type { Tooltip, TipContent } from './tooltip';
 import { getItem } from '../rules';
 import { itemGlyph } from './gearView';
+import { companionPortraitId, heroPortraitId, setPortrait } from './portraits';
 import { HERO_PANEL_PREF, LOG_PREF, readPref, writePref } from './hudPrefs';
 
 // ---------------------------------------------------------------------------
@@ -232,6 +233,10 @@ export class Hud {
   // companion
   private readonly compEl = h('section', 'tf-comp');
   private readonly compPortrait = h('span', 'tf-comp-portrait');
+  /** The companion's painted face inside the portrait slot (hidden for a companion with none: the role icon shows). */
+  private readonly compFace = h('span');
+  private readonly compIcon = h('span', 'tf-comp-role');
+  private readonly playerFace = h('span', 'tf-player-face');
   private readonly compName = h('span', 'tf-comp-name');
   private readonly compLv = h('span', 'tf-comp-lv');
   private readonly compBar = makeBar('tf-bar--hp tf-bar--thin');
@@ -470,7 +475,7 @@ export class Hud {
       body: 'You are unconscious at 0 HP. At the start of your turn roll a death save: 10 or more is a success, less a failure. Three successes: stable. Three failures: you die. Healing gets you up.',
     }));
     pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.timedEl, this.pipRow, this.detailEl);
-    pTop.append(acBadge, pMain);
+    pTop.append(this.playerFace, acBadge, pMain);
     player.append(pTop);
     this.playerCondList = chipList(this.playerConds);
     this.buildCompanion();
@@ -608,7 +613,9 @@ export class Hud {
   private buildCompanion(): void {
     this.compEl.hidden = true;
     const head = h('div', 'tf-comp-head');
-    this.compPortrait.append(createIcon('role-healer'));
+    this.compFace.hidden = true;
+    this.compIcon.append(createIcon('role-healer'));
+    this.compPortrait.append(this.compIcon, this.compFace);
     const chip = this.stanceChip;
     chip.type = 'button';
     chip.dataset['key'] = 'stance-chip';
@@ -772,7 +779,12 @@ export class Hud {
       return;
     }
     this.compEl.classList.toggle('is-downed', c.downed);
-    swapIcon(this.compPortrait, `role-${c.role}`);
+    swapIcon(this.compIcon, `role-${c.role}`);
+    const face = companionPortraitId(c.id, c.hp, c.maxHp, c.downed || c.dispersed);
+    this.compFace.hidden = !face;
+    this.compIcon.hidden = !!face;
+    this.compPortrait.classList.toggle('has-face', !!face);
+    if (face) setPortrait(this.compFace, face, 30, { round: true });
     setText(this.compName, c.name);
     setText(this.compLv, `Lv ${c.level}`);
     const cBand = c.hpBand ?? hpBand(c.hp, c.maxHp);
@@ -948,6 +960,7 @@ export class Hud {
 
   private syncPlayer(m: HudModel): void {
     const p = m.player;
+    setPortrait(this.playerFace, heroPortraitId({ speciesId: p.speciesId ?? '', ...(p.portrait ? { portrait: p.portrait } : {}) }), 40, { round: true });
     setText(this.playerName, p.name);
     setText(this.playerSub, `Lv ${p.level}`);
     setText(this.playerAcNum, String(p.ac));

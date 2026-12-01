@@ -1207,6 +1207,8 @@ export interface CharacterBuild {
    * score and 2 to its cap of 20 (see finalAbilities). Absent in older saves: none read.
    */
   tomes?: Partial<Record<Ability, number>>;
+  /** The hero's painted face (a portrait id such as "hero_elf_3", chosen at creation). Absent in older saves: the species sample is used. */
+  portrait?: string;
 }
 
 export interface ItemStack {
@@ -1304,6 +1306,9 @@ export interface RunStats {
 /** The run summary on the victory screen. */
 export interface VictorySummary {
   hero: string;
+  /** The hero's species and chosen face, for the victory portrait. */
+  speciesId?: string;
+  portrait?: string;
   className: string;
   speciesName: string;
   level: number;
@@ -1952,6 +1957,9 @@ export interface HudModel {
   floor: { depth: number; themeName: string };
   player: {
     name: string;
+    /** For the round portrait beside the name: the build's species and chosen face (absent in older saves). */
+    speciesId?: string;
+    portrait?: string;
     level: number;
     className: string;
     hp: number;

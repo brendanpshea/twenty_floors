@@ -2697,3 +2697,59 @@
   flex: 1;
   min-width: 0;
 }
+
+/* ---------- Creation: faces ---------- */
+.tf-faces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tf-face {
+  appearance: none;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: none;
+  cursor: pointer;
+  line-height: 0;
+}
+.tf-face.is-selected {
+  border-color: var(--tf-gold-hi);
+  box-shadow: 0 0 10px rgba(239, 211, 145, 0.35);
+}
+.tf-face:focus-visible {
+  outline: 2px solid var(--tf-teal-hi);
+  outline-offset: 1px;
+}
+.tf-create-portrait {
+  display: block;
+  margin: 0 auto 10px;
+  border-radius: 14px;
+}
+
+/* ---------- Keeper and companion portraits ---------- */
+.tf-panel-title--keeper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.tf-card--compact .tf-card-glyph.has-face,
+.tf-card-glyph.has-face {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  line-height: 0;
+}
+
+/* ---------- Victory: dragon and hero faces ---------- */
+.tf-end-faces {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+}
+.tf-end-faces .tf-portrait {
+  max-width: 40vw;
+  height: auto !important;
+  aspect-ratio: 1;
+}

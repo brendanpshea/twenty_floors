@@ -23,8 +23,9 @@ import {
   prettifyId,
   rebuildPreserving,
 } from './dom';
-import { KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
+import { faceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
 import { createIcon } from './icons';
+import { heroFaces, largePortraitEl, loadAtlas, portraitEl } from './portraits';
 import type { Tooltip } from './tooltip';
 
 const STEP_LABELS = ['Class', 'Style', 'Species', 'Background', 'Name'] as const;
@@ -92,9 +93,13 @@ export function buildCreation(
   const stdValues = [...options.standardArray].sort((a, b) => b - a);
   const pb = options.pointBuy;
   const classCardList = classCards(options.classes);
+  // Creation needs the faces now: fetch the hero atlas (a warm-up on the title screen may already have it).
+  void loadAtlas('heroes');
 
   let step = 0;
   let speciesId = '';
+  /** The hero's face (a portrait id), always one of the species' faces once a species is picked. */
+  let portrait = '';
   let classId = '';
   let subclassId = '';
   let backgroundId = '';
@@ -211,6 +216,7 @@ export function buildCreation(
   function pickSpecies(id: string): void {
     if (speciesId !== id) for (const slot of species()?.choices ?? []) delete choices[slot.key];
     speciesId = id;
+    portrait = faceFor(id, portrait);
     for (const slot of species()?.choices ?? []) {
       const def = species()?.defaultChoices?.[slot.key] ?? slot.options[0]?.id;
       if (def && !slot.options.some((o) => o.id === choices[slot.key])) choices[slot.key] = def;
@@ -382,6 +388,7 @@ export function buildCreation(
     return {
       name: name.trim(),
       speciesId,
+      ...(portrait ? { portrait } : {}),
       classId: c?.id ?? classId,
       backgroundId,
       baseAbilities: base,
@@ -510,8 +517,34 @@ export function buildCreation(
       }),
     );
     const out = [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
+    if (speciesId) out.push(facePanel());
     for (const slot of species()?.choices ?? []) out.push(speciesChoicePanel(slot));
     return out;
+  }
+
+  /** The faces of the chosen species as a row of small portraits (one atlas image serves them all), the first preselected. */
+  function facePanel(): HTMLElement {
+    const panel = h('section', 'tf-panel');
+    panel.append(h('h3', 'tf-panel-title', 'Face'));
+    const row = h('div', 'tf-faces');
+    row.setAttribute('role', 'radiogroup');
+    row.setAttribute('aria-label', 'Face');
+    heroFaces(speciesId).forEach((id, i) => {
+      const b = h('button', `tf-face${id === portrait ? ' is-selected' : ''}`);
+      b.type = 'button';
+      b.dataset['key'] = `face-${id}`;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(id === portrait));
+      b.setAttribute('aria-label', `Face ${i + 1}`);
+      b.append(portraitEl(id, 56));
+      b.addEventListener('click', () => {
+        portrait = id;
+        refresh();
+      });
+      row.append(b);
+    });
+    panel.append(row);
+    return panel;
   }
 
   /** A species sub-choice (ancestry, legacy) as a row of compact chips, the default preselected. */
@@ -946,6 +979,11 @@ export function buildCreation(
     }
     right.append(grid);
     sheet.append(left, right);
+    if (portrait) {
+      const big = largePortraitEl(portrait, 128, `${sp?.name ?? 'Hero'} portrait`);
+      big.classList.add('tf-create-portrait');
+      out.push(big);
+    }
     out.push(nameRow, sheet);
     return out;
   }

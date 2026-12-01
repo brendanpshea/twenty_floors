@@ -195,6 +195,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
     floor: { depth: state.depth, themeName: state.themeName },
     player: {
       name: state.pc.build.name,
+      speciesId: state.pc.build.speciesId,
+      ...(state.pc.build.portrait ? { portrait: state.pc.build.portrait } : {}),
       level: state.pc.level,
       className: classNameOf(state.pc.build.classId),
       hp: heroHp,

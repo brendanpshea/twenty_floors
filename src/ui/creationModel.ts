@@ -1,6 +1,7 @@
 /** Pure creation logic, driven only by `CreationOptions` (so classes added to the rules show up without UI changes). */
 import { defaultAbilityPlan, type AbilityPlan } from '../core/abilityPlan';
 import type { ChoiceOption, ClassInfo } from '../core/types';
+import { defaultFace, heroFaces } from './portraits';
 
 export const STYLE_KEY = 'fightingStyle';
 export const KIT_KEY = 'startingKit';
@@ -54,4 +55,9 @@ export function kitIdsForStyle(cls: ClassInfo, styleId: string | undefined): str
 /** Default ability plan for a class card and style. */
 export function planFor(cls: ClassInfo, subclassId: string | undefined, styleId: string | undefined, standardArray?: readonly number[]): AbilityPlan {
   return defaultAbilityPlan(cls, subclassId, styleId, standardArray);
+}
+
+/** The face to keep when the species is (re)picked: the current one if it belongs to the species, else the species' first face. */
+export function faceFor(speciesId: string, current: string): string {
+  return heroFaces(speciesId).includes(current) ? current : defaultFace(speciesId);
 }

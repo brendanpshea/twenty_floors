@@ -1229,6 +1229,21 @@
   flex: none;
   color: var(--tf-teal-hi);
 }
+.tf-comp-portrait.has-face {
+  line-height: 0;
+}
+.tf-comp-role {
+  display: grid;
+  place-items: center;
+}
+.tf-comp-role[hidden],
+.tf-comp-portrait [hidden] {
+  display: none;
+}
+.tf-player-face {
+  flex: none;
+  align-self: center;
+}
 .tf-comp-portrait .tf-icon {
   width: 14px;
   height: 14px;

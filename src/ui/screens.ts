@@ -1,3 +1,4 @@
+import { dragonTint, heroPortraitId, largePortraitEl, largeUrl } from './portraits';
 import type { AnimationSpeed, ChatterMode, HelpMode, MenuResult, QualityLevel, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
 import type { MusicPanelApi } from '../audio/music/controller';
 import { buildHowTo } from './help';
@@ -182,6 +183,20 @@ export function buildVictory(info: { floorsCleared: number; summary?: VictorySum
   }
   const note = h('p', 'tf-end-note', 'Gold enough to be worth all twenty floors. The dungeon is quiet at last.');
   box.append(icon, title, h('div', 'tf-rule'), line, note);
+  if (sum?.dragon) {
+    // The dragon, tinted toward this run's colour, beside the hero's face: the only large portraits on the victory screen.
+    const faces = h('div', 'tf-end-faces');
+    const dragon = largePortraitEl('dragon', 152, `The ${sum.dragon} Dragon`);
+    dragon.classList.add('tf-portrait--dragon');
+    const tint = dragonTint(sum.dragon);
+    if (tint) {
+      dragon.style.setProperty('--tf-tint', tint.color);
+      dragon.style.setProperty('--tf-mask', `url("${largeUrl('dragon')}")`);
+      if (tint.filter) dragon.style.filter = tint.filter;
+    }
+    faces.append(dragon, largePortraitEl(heroPortraitId({ speciesId: sum.speciesId ?? '', ...(sum.portrait ? { portrait: sum.portrait } : {}) }), 104, sum.hero));
+    box.insertBefore(faces, title);
+  }
   if (sum) {
     const list = h('dl', 'tf-sum');
     const row = (k: string, v: string): void => {

@@ -4,6 +4,7 @@ import { button, clear, h, prettifyId, rebuildPreserving } from './dom';
 import { termify } from './glossary';
 import { GearView, itemGlyph, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
+import { companionPortraitBase, portraitEl } from './portraits';
 import { inputText } from '../input/device';
 
 export function buildHub(
@@ -71,6 +72,14 @@ export function buildHub(
     const b = h('div', 'tf-hub-sec-body');
     el.append(b);
     return { el, body: b };
+  }
+
+  /** A keeper's portrait in the header of a merchant section. */
+  function withKeeper(s: { el: HTMLElement }, id: string, label: string): void {
+    const title = s.el.querySelector('.tf-panel-title');
+    if (!title) return;
+    title.classList.add('tf-panel-title--keeper');
+    title.prepend(portraitEl(id, 44, { round: true, label }));
   }
 
   type Taken = (slot: ChoiceSlot, optionId: string) => 'above' | 'below' | null;
@@ -412,7 +421,12 @@ export function buildHub(
       pick.title = `${c.name}: ${c.summaries.join(' ')}`;
       const hd = h('div', 'tf-card-head');
       const glyph = h('span', 'tf-card-glyph tf-comp-glyph');
-      glyph.append(createIcon(`role-${c.role}`));
+      const face = companionPortraitBase(c.id);
+      if (face) {
+        glyph.classList.add('has-face');
+        glyph.append(portraitEl(face, 40, { round: true }));
+      }
+      else glyph.append(createIcon(`role-${c.role}`));
       const tick = h('span', 'tf-card-tick');
       tick.append(createIcon('check'));
       const given = on ? model.companionName : undefined;
@@ -580,6 +594,7 @@ export function buildHub(
 
   function shopSection(): HTMLElement {
     const s = section('Apothecary');
+    withKeeper(s, 'apothecary', 'The apothecary');
     if (model.haggle && model.haggle.percent > 0) {
       const chip = h('span', 'tf-chip tf-haggle', `Haggling: ${model.haggle.percent}% off`);
       chip.title = model.haggle.tooltip;
@@ -693,6 +708,7 @@ export function buildHub(
 
   function smithSection(): HTMLElement {
     const s = section('Smith');
+    withKeeper(s, 'smith', 'The smith');
     const sm = model.smith;
     if (!sm) {
       s.body.append(h('p', 'tf-hint', 'The smith is away.'));

@@ -83,6 +83,8 @@ export function victorySummary(pc: PlayerCharacter, companion: CompanionState | 
   const best = bestItemOf(pc);
   const out: VictorySummary = {
     hero: b.name,
+    speciesId: b.speciesId,
+    ...(b.portrait ? { portrait: b.portrait } : {}),
     className: getClass(b.classId)?.name ?? b.classId,
     speciesName: getSpecies(b.speciesId)?.info.name ?? b.speciesId,
     level: pc.level,
