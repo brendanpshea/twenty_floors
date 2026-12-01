@@ -11,8 +11,9 @@ import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, varia
 import type { PackId } from './propModels';
 import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './crystals';
 import { COMMON_PROPS } from './propsCommon';
+import type { CommonProp } from './propsCommon/shared';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
-import { THEME_BUILDERS } from './propsTheme';
+import { THEME_BUILDERS, THEME_VARIANTS } from './propsTheme';
 import { CELL, hash2, propScatter } from './util';
 
 interface PropGeo {
@@ -1181,6 +1182,16 @@ Object.assign(BUILDERS, THEME_BUILDERS);
 // Reworked common props (src/render/propsCommon): variant 0 here, the other variants are built per placement group in buildProps.
 for (const [t, c] of Object.entries(COMMON_PROPS)) BUILDERS[t] = (look) => c.build(look, 0);
 
+/** Every prop type that has several procedural variants (common + theme-specific); variant 0 is also the plain BUILDERS entry. */
+export const VARIANT_PROPS: Record<string, CommonProp> = { ...COMMON_PROPS, ...THEME_VARIANTS };
+
+/** How many variant geometries of a type are built: the low tier keeps at most two to limit geometry memory. */
+export function variantCount(type: string, quality: QualityLevel): number {
+  const vp = VARIANT_PROPS[type];
+  if (!vp) return 0;
+  return quality === 'low' ? Math.min(vp.variants, 2) : vp.variants;
+}
+
 /** Every prop type with its own builder (anything else draws as a rock). */
 export const PROP_TYPES: string[] = Object.keys(BUILDERS);
 
@@ -1227,15 +1238,16 @@ function capProps(byType: Map<string, PropPlacement[]>, builtOf: (type: string) 
     const variants = activeVariants(type, quality, look.id);
     const keepGlow = MODEL_PROPS[type]?.keepGlow;
     let c = 0;
-    const common = COMMON_PROPS[type];
-    if (variants.length === 0 && common && common.variants > 1) {
+    const common = VARIANT_PROPS[type];
+    const nv = variantCount(type, quality);
+    if (variants.length === 0 && common && nv > 1) {
       // procedural variants differ in size: count their average
-      for (let vi = 0; vi < common.variants; vi++) {
+      for (let vi = 0; vi < nv; vi++) {
         const b: { lit: BufferGeometry | null; glow: BufferGeometry | null } = vi === 0 ? built : common.build(look, vi);
         c += geoTris(b.lit) + geoTris(b.glow);
         if (vi > 0) (b.lit?.dispose(), b.glow?.dispose());
       }
-      c /= common.variants;
+      c /= nv;
     } else if (variants.length === 0) c = geoTris(built.lit) + geoTris(built.glow);
     else {
       for (const v of variants) c += geoTris(variantGeometry(v)) + (keepGlow ? geoTris(built.glow) : 0) + geoTris(built.accent ?? null);
@@ -1353,7 +1365,8 @@ export function buildProps(
     const mp = MODEL_PROPS[type];
     // Which model variant each placement uses (stable per cell); no variants: one procedural group.
     const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number; built: ReturnType<Builder>; cry?: BufferGeometry; cryColor?: number }[] = [];
-    const common = COMMON_PROPS[type];
+    const common = VARIANT_PROPS[type];
+    const nv = variantCount(type, quality);
     if (type === 'crystal') {
       // seed-bucket x palette variants from crystals.ts (cached geometry, glow/rim material, base glow discs)
       cryKit ??= createCrystalKit(look, quality, fow);
@@ -1367,10 +1380,10 @@ export function buildProps(
         const [col, bk] = k.split(':').map(Number) as [number, number];
         groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, built, cry: cryKit.geo(col, bk), cryColor: col });
       }
-    } else if (variants.length === 0 && common && common.variants > 1) {
+    } else if (variants.length === 0 && common && nv > 1) {
       // procedural variants: one geometry per variant index, picked per cell by hash
-      const per: PropPlacement[][] = Array.from({ length: common.variants }, () => []);
-      for (const p of list) per[Math.min(common.variants - 1, Math.floor(hash2(p.pos.x, p.pos.y, 47) * common.variants))]!.push(p);
+      const per: PropPlacement[][] = Array.from({ length: nv }, () => []);
+      for (const p of list) per[Math.min(nv - 1, Math.floor(hash2(p.pos.x, p.pos.y, 47) * nv))]!.push(p);
       per.forEach((items, vi) => {
         if (items.length) groups.push({ items, model: null, pack: null, label: `${type}#${vi}`, boost: 1, built: vi === 0 ? built : common.build(look, vi) });
       });

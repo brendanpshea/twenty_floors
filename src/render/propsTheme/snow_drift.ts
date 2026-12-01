@@ -1,4 +1,4 @@
-import { Soup, noise3, ramp, rgb } from '../procgeoTheme';
+import { Soup, noise3, ramp, rgb, rng } from '../procgeoTheme';
 import type { PG, RGB, V3 } from '../procgeoTheme';
 import type { ThemeLook } from '../themeLooks';
 
@@ -12,12 +12,16 @@ export function buildSnowDrift(_look: ThemeLook, seed = 2): PG {
   const s = new Soup();
   const N = 10;
   const wind = 0.6 + seed * 0.3;
+  const rr = rng(seed * 7 + 5);
+  const l1 = [0.45 + (rr() - 0.5) * 0.4, -0.35 + (rr() - 0.5) * 0.4, 0.2 + 0.2 * rr(), 0.3 + 0.2 * rr()] as const;
+  const l2 = [-0.5 + (rr() - 0.5) * 0.4, 0.4 + (rr() - 0.5) * 0.4, 0.1 + 0.2 * rr(), 0.28 + 0.14 * rr()] as const;
+  const peak = 0.4 + 0.2 * rr();
   const wx = Math.cos(wind), wz = Math.sin(wind);
   const height = (x: number, z: number): number => {
     const lobe = (cx: number, cz: number, a: number, w: number): number => a * Math.exp(-((x - cx) ** 2 + (z - cz) ** 2) / (w * w));
     // stretched along the wind: lee-side tails
     const along = x * wx + z * wz, across = -x * wz + z * wx;
-    const base = 0.5 * Math.exp(-((along / 1.0) ** 2 + (across / 0.62) ** 2)) + lobe(0.45, -0.35, 0.3, 0.42) + lobe(-0.5, 0.4, 0.2, 0.34);
+    const base = peak * Math.exp(-((along / 1.0) ** 2 + (across / 0.62) ** 2)) + lobe(l1[0], l1[1], l1[2], l1[3]) + lobe(l2[0], l2[1], l2[2], l2[3]);
     const ripple = 1 + 0.09 * Math.sin(along * 12 + 3 * noise3(x * 2, z * 2, 0, seed)) * Math.min(1, base * 4);
     return Math.max(0, base * ripple - 0.012);
   };
