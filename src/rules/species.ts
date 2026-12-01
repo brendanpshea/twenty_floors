@@ -255,7 +255,7 @@ export const SPECIES: SpeciesDef[] = [
         'Long Ears: +5 to passive Perception.',
         'Hard to Surprise: an ambush never catches you flat-footed.',
         'Spring Away: once per short rest, when a melee hit leaves you below half HP, you hop up to 10 ft away without provoking.',
-        'Light Feet: rubble and undergrowth never slow you.',
+        'Light Feet: rubble, undergrowth, drifts and webs never slow you (shallow water still does).',
       ],
       visual: HERO_VISUAL,
       choices: [

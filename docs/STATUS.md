@@ -35,6 +35,13 @@ Dev URL parameters: `?depth=N`, `?level=N`, `?theme=<id>`, `?seed=N`,
 `?preset=`, `?background=`, `?spell=`, `?companion=`, `?stance=`,
 `?reveal=1`, `?peace=1`, `?floors=N`.
 
+## Difficult terrain (1 December 2026)
+
+Rubble, undergrowth, snow drifts and floor webs now cost 2 movement (`FloorPlan.difficult`, `src/gen/difficult.ts`, placed last in `post.ts`; cap
+3 clusters / 8% of a room; protected cells and an ordinary-ground path kept). Light Feet, fliers and hoverers ignore it. The move / dash highlight
+draws a dotted overlay (internal `rough` style in `src/render/highlights.ts`) on difficult cells in range. Regenerated from the seed; no save change.
+There is no per-cell hover tooltip in the game yet, so the "costs double movement" line is not shown anywhere beyond the overlay.
+
 ## Searchable caches and bodies (1 December 2026)
 
 HOUSE RULE (the SRD has Search and Investigation but no stashes). Rules in `src/rules/search.ts` (`CACHE_RULE`), placement `src/gen/caches.ts` (stored on `FloorPlan.caches`, own rng stream, so same seed = same caches), play `src/game/search.ts`, glint `src/render/searchMarks.ts`.

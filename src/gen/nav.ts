@@ -5,7 +5,7 @@ import { PROP_OBSTACLE } from './obstacles';
 import { FloorHazards } from '../core/hazards';
 import { LairFx } from '../core/lair';
 
-/** 0 = blocked, 1 = normal, 2 = water. Blocking props make a cell blocked. */
+/** 0 = blocked, 1 = normal, 2 = water or difficult terrain (plan.difficult). Blocking props make a cell blocked. */
 export function buildCost(plan: FloorPlan): Uint8Array {
   const n = plan.width * plan.height;
   const cost = new Uint8Array(n);
@@ -13,6 +13,7 @@ export function buildCost(plan: FloorPlan): Uint8Array {
     const k = plan.kinds[i];
     cost[i] = k === CellKind.Floor || k === CellKind.Door ? 1 : k === CellKind.Water ? 2 : 0;
   }
+  if (plan.difficult) for (const i of plan.difficult) if (cost[i] === 1) cost[i] = 2;
   for (const p of plan.props) {
     if (p.blocking && p.pos.x >= 0 && p.pos.y >= 0 && p.pos.x < plan.width && p.pos.y < plan.height) {
       cost[p.pos.y * plan.width + p.pos.x] = 0;

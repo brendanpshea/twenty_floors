@@ -305,6 +305,44 @@ async function setup(): Promise<void> {
     heroCell = { ...c };
     renderer.placeEntity('hero', c);
   }
+  // ?rough=1: stand the hero in the room with the most difficult terrain and show a 6-step movement highlight (difficult cells cost 2).
+  if (params.get('rough') === '1' && plan.difficult?.length) {
+    const w = plan.width;
+    const byRoom = new Map<number, number[]>();
+    for (const i of plan.difficult) byRoom.set(plan.roomIds[i] as number, [...(byRoom.get(plan.roomIds[i] as number) ?? []), i]);
+    const best = [...byRoom.values()].sort((a, b) => b.length - a.length)[0]!;
+    const mx = best.reduce((a, i) => a + (i % w), 0) / best.length;
+    const my = best.reduce((a, i) => a + ((i / w) | 0), 0) / best.length;
+    const diff = new Set(plan.difficult);
+    let bestCell = heroCell;
+    let bestD = 1e9;
+    for (const [i] of bfs(plan.entrance)) {
+      if (diff.has(i) || occupied(i % w, (i / w) | 0) || plan.roomIds[i] !== plan.roomIds[best[0]!]) continue;
+      const d = Math.hypot((i % w) - mx - 1.5, ((i / w) | 0) - my);
+      if (d < bestD) { bestD = d; bestCell = { x: i % w, y: (i / w) | 0 }; }
+    }
+    heroCell = bestCell;
+    renderer.placeEntity('hero', bestCell);
+    const dist = new Map<number, number>([[bestCell.y * w + bestCell.x, 0]]);
+    const q = [bestCell.y * w + bestCell.x];
+    for (let qi = 0; qi < q.length; qi++) {
+      const cur = q[qi]!;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        const nx = (cur % w) + dx, ny = ((cur / w) | 0) + dy;
+        if ((!dx && !dy) || !walkable(nx, ny) || occupied(nx, ny)) continue;
+        if (dx && dy && (!walkable((cur % w) + dx, (cur / w) | 0) || !walkable(cur % w, ((cur / w) | 0) + dy))) continue;
+        const ni = ny * w + nx;
+        const nd = dist.get(cur)! + (diff.has(ni) ? 2 : 1);
+        if (nd > 6 || (dist.get(ni) ?? 99) <= nd) continue;
+        dist.set(ni, nd);
+        q.push(ni);
+      }
+    }
+    const cells: CellHighlight[] = [];
+    for (const [i, d] of dist) if (d > 0) cells.push({ pos: { x: i % w, y: (i / w) | 0 }, style: 'move' });
+    renderer.setHighlights(cells);
+    renderer.focusCamera(bestCell, { instant: true });
+  }
   if (params.get('herolm') === '1') {
     // `herolm=1&at=landmark`: stand the hero two cells from the floor's landmark (a free cell, toward the camera).
     const lmc = plan.props.find((p) => p.type.startsWith('lm_'))?.pos;

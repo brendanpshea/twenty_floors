@@ -404,7 +404,7 @@ class RendererImpl implements RendererWithDebug {
     this.applyQuality();
     this.entities.refreshGround();
     this.highlights.setPalette(look.highlight ?? 'default');
-    this.highlights.setGrid(plan.width, plan.height);
+    this.highlights.setGrid(plan.width, plan.height, plan.difficult);
     this.highlights.set([], this.highlightGround, this.hazardRim);
     // KayKit prop models come after the floor is playable and the hero is in: procedural props stand in, then swap.
     void warm.then(() => this.fetchPropModels());

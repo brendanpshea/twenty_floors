@@ -4,8 +4,15 @@ import type { CellHighlight, HighlightStyle } from '../core/types';
 import { CELL } from './util';
 
 /** 'drop' is internal: a danger marker over a chasm / lava cell (hatched, with downward chevrons), hovering at the rim. */
-type HlKey = HighlightStyle | 'drop';
-const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'dash', 'drop'];
+/** 'rough' is internal too: a faint dotted overlay on a move / dash cell that is difficult terrain (costs double). */
+type HlKey = HighlightStyle | 'drop' | 'rough';
+const STYLES: HlKey[] = ['move', 'path', 'target', 'area', 'danger', 'dash', 'drop', 'rough'];
+
+/** The move / dash highlight cells that lie on difficult terrain (plan.difficult, cell indices): they get the rough overlay on top. */
+export function roughCells(cells: readonly CellHighlight[], difficult: ReadonlySet<number> | undefined, w: number): CellHighlight[] {
+  if (!difficult || difficult.size === 0) return [];
+  return cells.filter((c) => (c.style === 'move' || c.style === 'dash') && difficult.has(c.pos.y * w + c.pos.x));
+}
 const T = 64;
 
 interface StyleArt {
@@ -97,9 +104,38 @@ function makeDropAtlas(palette: HighlightPalette): CanvasTexture {
   return t;
 }
 
+/** A single faint tile of dots on a loose diagonal grid: reads as scattered ground without hiding the floor art. */
+function makeRoughAtlas(): CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = T * 4;
+  const g = c.getContext('2d')!;
+  g.fillStyle = 'rgba(8,6,4,0.5)';
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const px = 8 + x * 14 + (y % 2) * 7;
+    const py = 8 + y * 14;
+    g.beginPath();
+    g.arc(px + 1, py + 1, 3.4, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(255,248,225,0.8)';
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    const px = 8 + x * 14 + (y % 2) * 7;
+    const py = 8 + y * 14;
+    g.beginPath();
+    g.arc(px, py, 2.6, 0, Math.PI * 2);
+    g.fill();
+  }
+  const t = new CanvasTexture(c);
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.generateMipmaps = false;
+  return t;
+}
+
 function makeAtlas(style: HlKey, palette: HighlightPalette = 'default'): CanvasTexture {
   if (style === 'drop') return makeDropAtlas(palette);
-  const art: StyleArt = { ...BASE_ART[style], ...PALETTES[palette][style] };
+  if (style === 'rough') return makeRoughAtlas();
+  const art: StyleArt = { ...BASE_ART[style as HighlightStyle], ...PALETTES[palette][style as HighlightStyle] };
   const c = document.createElement('canvas');
   c.width = c.height = T * 4;
   const g = c.getContext('2d')!;
@@ -172,9 +208,10 @@ export class Highlights {
   private textures: CanvasTexture[] = [];
   private palette: HighlightPalette = 'default';
   private geos: PlaneGeometry[] = [];
-  private counts: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0 };
+  private counts: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0, rough: 0 };
   private occ: Record<HlKey, Uint8Array> = {
     drop: new Uint8Array(0),
+    rough: new Uint8Array(0),
     dash: new Uint8Array(0),
     move: new Uint8Array(0),
     path: new Uint8Array(0),
@@ -184,6 +221,7 @@ export class Highlights {
   };
   private w = 0;
   private h = 0;
+  private difficult: ReadonlySet<number> | undefined;
 
   constructor(private readonly parent: Group) {
     for (const s of STYLES) {
@@ -230,7 +268,8 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
   }
 
   /** Tell the highlighter the grid size (call on floor load). */
-  setGrid(w: number, h: number): void {
+  setGrid(w: number, h: number, difficult?: readonly number[]): void {
+    this.difficult = difficult?.length ? new Set(difficult) : undefined;
     this.w = w;
     this.h = h;
     for (const s of STYLES) this.occ[s] = new Uint8Array(w * h);
@@ -263,12 +302,17 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
    */
   set(cells: CellHighlight[], groundAt: (x: number, y: number) => number, hazardAt?: (x: number, y: number) => number | null): void {
     const { w, h } = this;
-    const need: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0 };
+    const need: Record<HlKey, number> = { move: 0, path: 0, target: 0, area: 0, danger: 0, dash: 0, drop: 0, rough: 0 };
     const keyOf = (c: CellHighlight): { key: HlKey; hy: number | null } => {
       const hy = hazardAt ? hazardAt(c.pos.x, c.pos.y) : null;
       return { key: hy !== null && c.style === 'danger' ? 'drop' : c.style, hy };
     };
+    const rough = roughCells(cells, this.difficult, w);
     const keys = cells.map(keyOf);
+    for (const c of rough) {
+      cells = [...cells, { ...c, style: 'rough' as HighlightStyle }];
+      keys.push({ key: 'rough', hy: null });
+    }
     for (const k of keys) need[k.key]++;
     for (const s of STYLES) {
       let m = this.meshes.get(s)!;
@@ -278,6 +322,7 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
       this.occ[s].fill(0);
     }
     cells.forEach((c, ci) => {
+      if (keys[ci]!.key === 'rough') return;
       if (c.pos.x >= 0 && c.pos.y >= 0 && c.pos.x < w && c.pos.y < h) this.occ[keys[ci]!.key][c.pos.y * w + c.pos.x] = 1;
     });
     for (let ci = 0; ci < cells.length; ci++) {
@@ -292,11 +337,11 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
       a[o + 4] = 0; a[o + 5] = 1; a[o + 6] = 0; a[o + 7] = 0;
       a[o + 8] = 0; a[o + 9] = 0; a[o + 10] = 1; a[o + 11] = 0;
       a[o + 12] = c.pos.x * CELL + CELL / 2;
-      a[o + 13] = hy !== null ? hy + (style === 'drop' ? 0.4 : 0.1) : groundAt(c.pos.x, c.pos.y) + 0.07;
+      a[o + 13] = hy !== null ? hy + (style === 'drop' ? 0.4 : 0.1) : groundAt(c.pos.x, c.pos.y) + (style === 'rough' ? 0.075 : 0.07);
       a[o + 14] = c.pos.y * CELL + CELL / 2;
       a[o + 15] = 1;
       let mask = 0;
-      if (style !== 'path' && style !== 'drop') {
+      if (style !== 'path' && style !== 'drop' && style !== 'rough') {
         const g = this.occ[style];
         const x = c.pos.x;
         const y = c.pos.y;
@@ -322,6 +367,7 @@ vMapUv = (vMapUv + vec2(mod(aTile, 4.0), 3.0 - floor(aTile / 4.0))) * 0.25;
     this.mats.get('area')!.opacity = 0.85 + 0.15 * pulse;
     this.mats.get('danger')!.opacity = 0.8 + 0.2 * Math.sin(time * 3);
     this.mats.get('drop')!.opacity = 0.85 + 0.15 * pulse;
+    this.mats.get('rough')!.opacity = 0.55;
   }
 
   dispose(): void {

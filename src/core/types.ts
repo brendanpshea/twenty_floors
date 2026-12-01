@@ -214,6 +214,8 @@ export interface FloorPlan {
   lair?: LairInfo;
   /** Cells of loose clutter that src/gen/compose.ts took off the floor; the trap pass still treats them as occupied, so a cosmetic pass never moves a trap. Not part of any save. */
   clutterCleared?: number[];
+  /** Difficult terrain (src/gen/difficult.ts): sorted cell indices (y * width + x) of floor cells under rubble, undergrowth, drifts or webs. They cost 2 movement (buildCost). Regenerated from the seed, never saved. Absent: none. */
+  difficult?: number[];
   /** The locked side room and where its key is (src/gen/lock.ts). Absent on a floor with none. */
   lock?: LockedRoom;
 }

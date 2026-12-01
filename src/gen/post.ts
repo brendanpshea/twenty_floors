@@ -3,6 +3,7 @@ import { placeRugs } from './rugs';
 import { placeHangings } from './hangings';
 import { placeDecals } from './decals';
 import { composePlan } from './compose';
+import { placeDifficult } from './difficult';
 import { poolLevels } from '../core/pools';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
@@ -187,6 +188,8 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // Room composition: clutter budget, one story per room, clusters instead of stragglers (src/gen/compose.ts).
   composePlan(plan, rng.fork('compose'));
   if (plan.decals && plan.decals.length === 0) delete plan.decals;
+  // Difficult terrain (src/gen/difficult.ts): the cells under the rubble, undergrowth, drifts and webs that survived composition.
+  placeDifficult(plan, rng.fork('difficult'));
   return plan;
 }
 

@@ -9,6 +9,7 @@ import { themeForDepth } from '../core/themes';
 import type { Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor, placeTraps } from '../gen';
+import { DIFFICULT } from '../gen/difficult';
 import {
   buildEncounters,
   castOutOfCombat,
@@ -580,7 +581,7 @@ function finishWith(result: FloorResult, cur: PlayerCharacter, startPotions: num
 
 const floorCache = new Map<string, { plan: FloorPlan; nav: NavGrid }>();
 function floorFor(runSeed: number, depth: number, theme?: ThemeId): { plan: FloorPlan; nav: NavGrid } {
-  const key = `${runSeed}:${depth}:${theme ?? ''}:${HAZARD_TUNING.enabled ? 'h' : ''}`;
+  const key = `${runSeed}:${depth}:${theme ?? ''}:${HAZARD_TUNING.enabled ? 'h' : ''}${DIFFICULT.enabled ? 'd' : ''}`;
   let hit = floorCache.get(key);
   if (!hit) {
     if (floorCache.size > 400) floorCache.clear();
