@@ -699,3 +699,58 @@
     animation: none;
   }
 }
+
+/* ---------- Painted portraits (src/ui/portraits.ts): one atlas image, one cell per box ---------- */
+.tf-portrait {
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  border-radius: 8px;
+  border: 1px solid var(--tf-line);
+  background-color: #1a1620;
+  background-image: var(--tf-pgrad);
+  background-repeat: no-repeat;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.tf-portrait--round {
+  border-radius: 50%;
+}
+/* Once an atlas is decoded its cell goes over the gradient (which shows through the transparent painting). */
+:root.tf-atlas-core .tf-portrait[data-atlas='core'],
+:root.tf-atlas-heroes .tf-portrait[data-atlas='heroes'] {
+  background-repeat: no-repeat, no-repeat;
+  background-size: var(--tf-psize), auto;
+  background-position: var(--tf-ppos), 0 0;
+}
+:root.tf-atlas-core .tf-portrait[data-atlas='core'] {
+  background-image: var(--tf-atlas-core), var(--tf-pgrad);
+}
+:root.tf-atlas-heroes .tf-portrait[data-atlas='heroes'] {
+  background-image: var(--tf-atlas-heroes), var(--tf-pgrad);
+}
+.tf-portrait--large img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.tf-portrait.is-gone {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+/* The dragon, tinted toward the run's colour: an overlay masked to the painting. */
+.tf-portrait--dragon {
+  position: relative;
+  border-radius: 12px;
+}
+.tf-portrait--dragon::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--tf-tint, transparent);
+  mix-blend-mode: color;
+  opacity: 0.85;
+  -webkit-mask: var(--tf-mask) center / cover no-repeat;
+  mask: var(--tf-mask) center / cover no-repeat;
+}
