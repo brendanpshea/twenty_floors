@@ -88,6 +88,8 @@ export interface ThemeLook {
    * the lowest floor (replacing the far-below glow), with `color` as the hot slag and `crust` the cooled patches.
    */
   lava?: { color: number; crust: number; depth: number };
+  /** Which liquid fills this theme's Water cells (src/render/liquid.ts). Default 'water'; ignored when `ice` is set. */
+  liquid?: 'water' | 'sewage' | 'marsh' | 'acid';
   moteColor: number;
   moteCount: number;
   /** Flame colour pairs for torch/brazier/campfire (outer, core). */
@@ -187,6 +189,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   sewers: {
     id: 'sewers',
+    liquid: 'sewage',
     detail: { slabs: true, crack: 0x1c1e12, rim: 0xb8b494, grime: 0x7c8466, grimeDepth: 1.05, shadow: 0x5c6048, joint: 0x36521f, wear: { worn: 0.8, edge: 0.9, damp: 1.6, ambientDamp: 0.4, dampColor: 0x769a50, soot: 0.2, macro: 0.6, macroKinds: { channel: 3, roots: 1, fissure: 1 }, layouts: { classic: 3, bond: 3, flag: 1, border: 2 } } },
     highlight: 'green',
     wallStyle: 'dressed',
@@ -600,6 +603,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
   },
   marsh: {
     id: 'marsh',
+    liquid: 'marsh',
     detail: { slabs: false, crack: 0x1e1c12, rim: 0x9a9470, grime: 0x6c6450, grimeDepth: 1.0, shadow: 0x585a44, crackRate: 0, wear: { worn: 0.8, edge: 0.6, damp: 1.6, ambientDamp: 0.4, dampColor: 0x6e8c50, soot: 0.1, macro: 0.35, macroKinds: { roots: 1, channel: 1 }, layouts: { plain: 1 } } },
     highlight: 'green',
     wallStyle: 'foliage',
@@ -707,6 +711,7 @@ const LAIR_VARIANTS: Record<string, Partial<ThemeLook>> = {
     prop: { stone: 0xb09a70, stoneDark: 0x7a6844, wood: 0x6a5238, woodDark: 0x40301f, iron: 0x3c4450, bone: 0xe8dcc0, clay: 0xa08a60 },
   },
   green: {
+    liquid: 'acid',
     highlight: 'green',
     floorA: 0x4c5e3a,
     floorB: 0x627848,
@@ -730,6 +735,7 @@ const LAIR_VARIANTS: Record<string, Partial<ThemeLook>> = {
     prop: { stone: 0x6a7a58, stoneDark: 0x3a4630, wood: 0x4a3a22, woodDark: 0x2a2012, iron: 0x2a3030, bone: 0xdcd8b8, clay: 0x6a6a44, leaf: 0x3f7a2e, leafLight: 0x7ac058 },
   },
   black: {
+    liquid: 'acid',
     highlight: 'green',
     floorA: 0x2c3532,
     floorB: 0x3c4844,

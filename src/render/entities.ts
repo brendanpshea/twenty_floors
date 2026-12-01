@@ -186,6 +186,8 @@ export interface EntityHost {
   theme(): ThemeId;
   /** World Y of the lava surface, or null on floors without lava. */
   lavaY?(): number | null;
+  /** A creature has just arrived at cell `to` coming from `from` (liquid ripples). */
+  onStep?(from: GridPos, to: GridPos): void;
 }
 
 /** Owns all entities: spawning, movement, procedural and clip animation, overlays. */
@@ -891,8 +893,11 @@ export class EntityManager {
         if (dist <= remain) {
           pos.set(tx, ty, tz);
           remain -= dist;
+          const fromX = e.cell.x;
+          const fromY = e.cell.y;
           e.cell.x = cell.x;
           e.cell.y = cell.y;
+          this.host.onStep?.({ x: fromX, y: fromY }, cell);
           e.curIndex++;
           e.segStarted = false;
           if (e.curIndex >= job.path.length) {
