@@ -9,6 +9,7 @@ import { GeoBuilder } from './gb';
 import type { ThemeLook } from './themeLooks';
 import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
+import { crystalCluster } from './crystals';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { CELL, hash2, propScatter } from './util';
 
@@ -51,22 +52,27 @@ const BUILDERS: Record<string, Builder> = {
       const a = tintToward(p.stone, look.floorB, 0.55);
       const b = tintToward(p.stoneDark, look.floorA, 0.45);
       const chips: [number, number, number, number][] = [
-        [-0.3, -0.2, 0.17, a], [0.3, 0.1, 0.14, b], [-0.05, 0.38, 0.12, a], [0.12, -0.42, 0.1, b],
+        [-0.3, -0.2, 0.23, a], [0.3, 0.1, 0.17, b], [-0.05, 0.38, 0.13, a], [0.12, -0.42, 0.1, b],
         [0.48, -0.35, 0.08, a], [-0.52, 0.22, 0.09, b], [0.05, 0.05, 0.07, a], [-0.35, 0.5, 0.06, b],
       ];
       chips.forEach(([x, z, r, c], i) => g.ico(r, 0, c, { x, y: r * 0.25, z, sy: 0.4, ry: i * 1.3, rx: i * 0.3, shade: 0.95 + 0.05 * (i % 2) }));
       return { lit: g.build(), glow: null };
     }
-    const rocks: [number, number, number, number, number][] = [
-      [-0.3, 0.12, -0.2, 0.3, p.stone],
-      [0.35, 0.1, 0.1, 0.24, p.stoneDark],
-      [-0.1, 0.1, 0.4, 0.22, p.stone],
-      [0.1, 0.08, -0.45, 0.18, p.stoneDark],
-      [0.5, 0.06, -0.4, 0.14, p.stone],
-      [-0.55, 0.07, 0.25, 0.15, p.stoneDark],
+    // three sizes of irregular rock: two big, three medium, a scatter of chips
+    const lite = tintToward(p.stone, 0xffffff, 0.15);
+    const rocks: [number, number, number, number, number, number, number][] = [
+      [-0.28, 0.2, -0.18, 0.38, p.stone, 1.25, 0.8],
+      [0.38, 0.14, 0.12, 0.3, lite, 0.9, 1.2],
+      [-0.1, 0.1, 0.42, 0.22, p.stoneDark, 1.3, 0.8],
+      [0.1, 0.09, -0.48, 0.2, lite, 1.0, 1.0],
+      [0.52, 0.07, -0.4, 0.15, p.stone, 1.2, 0.9],
+      [-0.58, 0.07, 0.28, 0.16, lite, 0.9, 1.3],
+      [0.62, 0.04, 0.5, 0.09, p.stoneDark, 1, 1],
+      [-0.5, 0.04, -0.6, 0.08, p.stone, 1, 1],
+      [0.2, 0.04, 0.62, 0.08, lite, 1, 1],
     ];
-    rocks.forEach(([x, y, z, r, c], i) =>
-      g.ico(r, 0, c, { x, y, z, sy: 0.7, ry: i * 1.3, rx: i * 0.4, shade: 0.9 + 0.1 * (i % 3) }),
+    rocks.forEach(([x, y, z, r, c, sx, sz], i) =>
+      g.ico(r, 0, c, { x, y, z, sx, sy: 0.75, sz, ry: i * 1.3, rx: i * 0.4, shade: 0.9 + 0.1 * (i % 3) }),
     );
     return { lit: g.build(), glow: null };
   },
@@ -539,20 +545,9 @@ const BUILDERS: Record<string, Builder> = {
     return { lit: g.build(), glow: null };
   },
   crystal: (look) => {
-    const glow = new GeoBuilder();
-    const defs: [number, number, number, number, number, number][] = [
-      [0, 0, 1.3, 0.28, 0, 0],
-      [0.4, 0.25, 0.85, 0.2, 0.25, -0.15],
-      [-0.35, 0.3, 0.7, 0.18, -0.2, 0.2],
-      [0.05, -0.45, 0.6, 0.16, 0.3, 0.1],
-    ];
-    for (const [x, z, h, r, rz, rx] of defs) {
-      glow.octa(r, 0xffffff, { x, z, y: h * 0.5, sy: h / r / 1.4, rz, rx, shade: 1.0, top: 0xffffff });
-      glow.octa(r * 0.5, 0xffffff, { x, z, y: h * 0.5, sy: h / r / 1.9, rz, rx, shade: 1.6 });
-    }
-    const lit = new GeoBuilder();
-    lit.cone(0.55, 0.18, 6, look.prop.stoneDark, { y: 0.09 });
-    return { lit: lit.build(), glow: glow.build(), glowKind: 'steady' };
+    // Druse of faceted shards on a rock base (see crystals.ts); the glow part is tinted per instance with the theme's crystal colour.
+    const c = crystalCluster(7, tintToward(look.prop.stoneDark, 0x5a5672, 0.4));
+    return { lit: c.lit, glow: c.glow, glowKind: 'steady' };
   },
   broken_pillar: (look) => {
     const p = look.prop;
@@ -664,17 +659,23 @@ const BUILDERS: Record<string, Builder> = {
   },
   // Authored for a chasm edge on the north (-Z) side: an iron stake and a chain hanging over the lip.
   chain: (look) => {
-    const p = look.prop;
+    // A wall bracket with a ring bolt, a hanging chain of alternating links (flat and edge-on) ending in an open shackle, and
+    // a few links coiled on the floor. Iron is lightened so the thin parts stay visible in dim light.
+    const iron = tintToward(look.prop.iron, 0xb0b8c8, 0.5);
     const g = new GeoBuilder();
-    g.cyl(0.07, 0.09, 0.5, 6, p.iron, { x: -0.35, y: 0.25, z: -0.75 });
-    g.cyl(0.16, 0.16, 0.05, 6, p.iron, { x: -0.35, y: 0.5, z: -0.75, rx: Math.PI / 2 });
-    g.box(0.3, 0.05, 0.3, p.iron, { x: -0.35, y: 0.03, z: -0.75, shade: 0.8 });
-    for (let i = 0; i < 10; i++) {
-      const y = 0.45 - i * 0.35;
-      g.box(0.07, 0.32, 0.05, p.iron, { x: -0.35, y, z: -1.08 - Math.min(i, 4) * 0.01, ry: (i % 2) * 1.57, shade: 0.85 + 0.1 * (i % 2) });
+    const z = -0.9;
+    g.box(0.5, 0.36, 0.1, iron, { y: 2.0, z: z - 0.05, shade: 0.8 }); // wall plate
+    g.cyl(0.13, 0.13, 0.08, 8, iron, { y: 2.0, z: z + 0.04, rx: Math.PI / 2, shade: 1.1 }); // ring bolt
+    for (let i = 0; i < 9; i++) {
+      const y = 1.85 - i * 0.2;
+      if (i % 2 === 0) g.box(0.12, 0.26, 0.05, iron, { y, z, shade: 1.0 });
+      else g.box(0.05, 0.26, 0.12, iron, { y, z, shade: 0.8 });
     }
-    g.box(0.3, 0.05, 0.05, p.iron, { x: -0.35, y: 0.55, z: -0.92, rx: 0.4 });
-    for (let i = 0; i < 6; i++) g.box(0.07, 0.05, 0.12, p.iron, { x: -0.2 + i * 0.12, y: 0.04, z: -0.6 + Math.sin(i) * 0.12, ry: i, shade: 0.9 });
+    // shackle: two cuffs joined by a short bar
+    g.box(0.3, 0.07, 0.1, iron, { y: 0.0 + 0.1, z: z + 0.02, shade: 0.9 });
+    g.cyl(0.14, 0.14, 0.1, 8, iron, { x: -0.18, y: 0.2, z: z + 0.02, rx: Math.PI / 2, shade: 1.0 });
+    g.cyl(0.14, 0.14, 0.1, 8, iron, { x: 0.18, y: 0.2, z: z + 0.02, rx: Math.PI / 2, shade: 1.0 });
+    for (let i = 0; i < 7; i++) g.box(0.12, 0.05, 0.2, iron, { x: -0.3 + i * 0.12, y: 0.03, z: z + 0.35 + Math.sin(i * 1.3) * 0.15, ry: i * 0.9, shade: 0.9 });
     return { lit: g.build(), glow: null };
   },
   // Old twisted tree (~3 high, one cell): flared roots, knotted leaning trunk, bare boughs, a few small leaf clusters high up.
@@ -1175,6 +1176,11 @@ const ROCK: Builder = (look) => {
   g.ico(0.2, 0, look.prop.stoneDark, { x: 0.4, y: 0.1, z: 0.2, sy: 0.7 });
   return { lit: g.build(), glow: null };
 };
+
+/** Build one prop type's procedural geometry (lit + glow parts); used by tests and tools. */
+export function buildPropGeo(type: string, look: ThemeLook): { lit: BufferGeometry | null; glow: BufferGeometry | null } {
+  return (BUILDERS[type] ?? ROCK)(look);
+}
 
 const JITTER_YAW = new Set(['skull_pile', 'sack', 'pot', 'scorch', 'slime', 'ashes', 'candles', 'rubble', 'bones', 'book_pile', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'urn', 'crystal', 'barrel', 'crate', 'campfire', 'brazier', 'gnarled_tree', 'bush', 'gold_pile', 'standing_stone', 'reeds', 'boulder']);
 const SCALE_JITTER = new Set(['standing_stone', 'reeds', 'boulder', 'gnarled_tree', 'bush', 'rubble', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'crystal', 'urn', 'gold_pile']);

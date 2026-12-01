@@ -366,7 +366,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
     altShare: 0.35,
     crystal: [0xb070ff, 0x40e0ff],
     mushroom: 0x66ffe0,
-    prop: { stone: 0x5e5a78, stoneDark: 0x3a3750, wood: 0x4a3a52, woodDark: 0x2e2438, iron: 0x34364a, bone: 0xc8c4d8, clay: 0x584468 },
+    prop: { stone: 0x8a86aa, stoneDark: 0x625e82, wood: 0x6a5a6e, woodDark: 0x463a54, iron: 0x5a5e7c, bone: 0xd8d4e6, clay: 0x7a6490 },
   },
   foundry: {
     id: 'foundry',

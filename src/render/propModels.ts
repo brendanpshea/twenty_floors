@@ -111,7 +111,7 @@ export const MODEL_PROPS: Record<string, ModelProp> = {
   // Landmarks (one per floor, see src/gen/dress.ts)
   lm_tent: { variants: [K('kn_survival', 'war_tent', 1)], keepGlow: true },
   lm_mausoleum: { variants: [K('kn_graveyard', 'mausoleum', 1.6)] },
-  lm_obelisk: { variants: [K('kn_graveyard', 'monolith', 1.25, { boost: 0.55 })], keepGlow: true },
+  // lm_obelisk: drawn procedurally (propsLandmarks.ts); the Kenney monolith read as a dark navy box
   lm_fountain: { variants: [K('kn_town', 'fountain-round-detail', 1.6, { boost: 1.5 }), K('kn_town', 'fountain-square', 1.6, { high: true })] },
   lm_siege: { variants: [K('kn_castle', 'siege-catapult', 1.9), K('kn_castle', 'siege-trebuchet', 1.8), K('kn_castle', 'siege-ballista', 2.0, { high: true })] },
   lm_reading: { variants: [Q('rotunda', 1)], keepGlow: true },

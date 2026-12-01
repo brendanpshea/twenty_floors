@@ -113,24 +113,37 @@ export const LANDMARK_BUILDERS: Record<string, B> = {
     return { lit: g.build(), glow: null };
   },
   lm_obelisk: (look) => {
-    // A dark monolith on a stone base with a glowing crystal over it and a lit orb on each short pillar (all drawn 1.25 times
-    // the monolith composite's game units, like its model variant).
+    // A carved obelisk: two-step plinth, a four-sided tapering shaft with lighter trim bands and a pyramidion, glowing runes on
+    // every face, a floating crystal above it and a glowing crystal on each short pillar. Colours stay mid-tone so it reads in dim light.
     const p = look.prop;
     const k = 1.25;
     const g = new GeoBuilder();
-    const dark = 0x2c3050;
-    g.box(3.0 * k, 0.5 * k, 2.4 * k, p.stoneDark, { y: 0.25 * k });
-    g.box(2.2 * k, 0.5 * k, 1.8 * k, p.stone, { y: 0.75 * k });
-    g.cyl(0.55 * k, 0.95 * k, 3.6 * k, 4, dark, { y: 3.0 * k, ry: Math.PI / 4, shade: 1.0 });
-    g.cone(0.58 * k, 0.9 * k, 4, 0x3a4068, { y: 5.25 * k, ry: Math.PI / 4 });
+    const shaft = 0x6a76a4;
+    const trim = 0x98a4cc;
+    g.box(3.0 * k, 0.4 * k, 2.4 * k, p.stoneDark, { y: 0.2 * k, shade: 1.1 });
+    g.box(2.5 * k, 0.4 * k, 2.0 * k, p.stone, { y: 0.6 * k, shade: 1.0 });
+    g.box(1.7 * k, 0.3 * k, 1.7 * k, trim, { y: 0.95 * k, shade: 0.9 }); // shaft foot block
+    g.cyl(0.5 * k, 0.8 * k, 3.4 * k, 4, shaft, { y: 2.8 * k, ry: Math.PI / 4, shade: 1.0, top: 0x8a96c0 });
+    for (const [y, r] of [[1.6, 0.76], [2.7, 0.66], [3.8, 0.56]] as const) g.cyl((r + 0.04) * k, (r + 0.04) * k, 0.14 * k, 4, trim, { y: y * k, ry: Math.PI / 4 }); // trim bands
+    g.cone(0.52 * k, 0.9 * k, 4, trim, { y: 5.0 * k, ry: Math.PI / 4, shade: 1.1 }); // pyramidion
     const pillars = [[-2.1, -1.5, 2.0], [2.1, -1.3, 1.5], [-2.0, 1.7, 1.75], [2.1, 1.6, 1.3]] as const;
-    for (const [x, z, h] of pillars) g.box(0.5 * k, h * k, 0.5 * k, p.stoneDark, { x: x * k, z: z * k, y: (h * k) / 2, ry: x });
+    for (const [x, z, h] of pillars) {
+      g.box(0.62 * k, 0.18 * k, 0.62 * k, p.stoneDark, { x: x * k, z: z * k, y: 0.09 * k });
+      g.box(0.46 * k, h * k, 0.46 * k, p.stone, { x: x * k, z: z * k, y: (h * k) / 2 + 0.1, ry: x, shade: 1.0 });
+      g.box(0.6 * k, 0.12 * k, 0.6 * k, trim, { x: x * k, z: z * k, y: (h + 0.1) * k, ry: x });
+    }
     const glow = new GeoBuilder();
-    glow.octa(0.5 * k, 0xffffff, { y: 6.3 * k, sy: 1.5 });
-    for (const [x, z, h] of pillars) glow.octa(0.22 * k, 0xffffff, { x: x * k, z: z * k, y: (h + 0.35) * k, sy: 1.4 });
-    for (const [y, w] of [[2.0, 0.5], [2.9, 0.4], [3.8, 0.3]] as const) {
-      glow.box(w * k, 0.1 * k, 0.06, 0xffffff, { y: y * k, z: (0.7 - (y - 2) * 0.1) * k });
-      glow.box(0.06, 0.1 * k, w * k, 0xffffff, { y: y * k, x: (0.7 - (y - 2) * 0.1) * k });
+    glow.octa(0.42 * k, 0xffffff, { y: 6.3 * k, sy: 1.6 });
+    glow.octa(0.2 * k, 0xffffff, { x: 0.6 * k, y: 5.9 * k, sy: 1.5, shade: 0.8 });
+    glow.octa(0.2 * k, 0xffffff, { x: -0.6 * k, y: 6.0 * k, sy: 1.5, shade: 0.8 });
+    for (const [x, z, h] of pillars) glow.octa(0.2 * k, 0xffffff, { x: x * k, z: z * k, y: (h + 0.55) * k, sy: 1.5 });
+    // runes: a vertical groove and three glyph bars per face, following the taper
+    for (const [y, w] of [[1.9, 0.5], [2.6, 0.42], [3.3, 0.34], [4.0, 0.26]] as const) {
+      const off = (0.66 - (y - 1.1) * 0.088) * k;
+      glow.box(w * k, 0.09 * k, 0.06, 0xffffff, { y: y * k, z: off });
+      glow.box(w * k, 0.09 * k, 0.06, 0xffffff, { y: y * k, z: -off });
+      glow.box(0.06, 0.09 * k, w * k, 0xffffff, { y: y * k, x: off });
+      glow.box(0.06, 0.09 * k, w * k, 0xffffff, { y: y * k, x: -off });
     }
     return { lit: g.build(), glow: glow.build(), glowKind: 'steady', accent: null };
   },
