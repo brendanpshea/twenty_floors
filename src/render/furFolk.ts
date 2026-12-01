@@ -257,7 +257,8 @@ function catTail(coat: Coat, mats: Material[]): Mesh {
   const aT = new Float32Array(pos.count);
   const base = new Color(coat.base);
   const dark = new Color(coat.mark ?? coat.base);
-  const tip = new Color(coat.pattern === 'tabby' || coat.pattern === 'stripe' ? (coat.mark ?? coat.base) : coat.belly);
+  // The tip stays the coat colour (a pale belly tip read as a mismatched tail on bulky bodies).
+  const tip = new Color(coat.pattern === 'tabby' || coat.pattern === 'stripe' ? (coat.mark ?? coat.base) : coat.base);
   const centre = new Vector3();
   const v = new Vector3();
   const c = new Color();
