@@ -19,8 +19,8 @@ import {
   syncFromCreature,
   trapDefOf,
   type TrapInstance,
-  type TrapId,
 } from '../rules';
+import type { TrapId } from '../data/traps';
 import { companionPassive } from './companionSenses';
 import { cellDistance } from './fog';
 import type { CacheState, FloorState, SessionCtx } from './floorState';

@@ -36,7 +36,9 @@ import {
   trapEffectText,
   type TrapInstance,
   perksOf,
+  CACHE_RULE,
 } from '../rules';
+import { cacheAtPick, cacheInfo, searchCache, searchable } from './search';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
@@ -70,6 +72,8 @@ interface Goal {
   restId?: string;
   /** Offer to disarm this trap on arrival. */
   trapId?: string;
+  /** Search this cache or body on arrival. */
+  cacheId?: string;
 }
 
 export interface ExploreHooks {
@@ -164,7 +168,8 @@ export class Explore {
     }
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
     // A spotted trap under the pointer: what it does and how to disarm it.
-    const info = pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell)) : null;
+    const found = cacheAtPick(state, pick);
+    const info = pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null;
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -196,6 +201,11 @@ export class Explore {
       (pick.cell ? state.chests.find((c) => samePos(c.pos, pick.cell as GridPos)) : undefined);
     if (chest) {
       if (isSeen(state, chest.pos)) await this.approachChest(chest.id);
+      return;
+    }
+    const cache = cacheAtPick(state, pick);
+    if (cache) {
+      await this.approachCache(cache.id);
       return;
     }
     const site =
@@ -280,6 +290,8 @@ export class Explore {
     if (chest) return this.openChest(chest.id);
     const site = state.restSites.find((r) => !r.used && cellDistance(here, r.pos) <= 1);
     if (site) return this.approachRest(site.id);
+    const near = state.caches.find((c) => searchable(c) && cellDistance(here, c.pos) <= 1);
+    if (near) return this.searchHere(near.id);
     const trap = state.traps.find((t) => t.spotted && !t.spent && cellDistance(here, t.pos) <= 1);
     if (trap) return this.disarm(trap.id);
     if (samePos(here, state.plan.exit)) {
@@ -287,20 +299,22 @@ export class Explore {
       return;
     }
     // Nothing next to the hero: the nearest thing worth walking to.
-    let best: { id: string; kind: 'chest' | 'rest'; len: number } | null = null;
-    const consider = (id: string, kind: 'chest' | 'rest', pos: GridPos): void => {
+    let best: { id: string; kind: 'chest' | 'rest' | 'cache'; len: number } | null = null;
+    const consider = (id: string, kind: 'chest' | 'rest' | 'cache', pos: GridPos): void => {
       if (!isSeen(state, pos)) return;
       const a = this.approachCell(pos);
       if (a && (!best || a.path.length < best.len)) best = { id, kind, len: a.path.length };
     };
     for (const c of state.chests) if (!c.opened) consider(c.id, 'chest', c.pos);
     for (const r of state.restSites) if (!r.used) consider(r.id, 'rest', r.pos);
-    const pick = best as { id: string; kind: 'chest' | 'rest'; len: number } | null;
+    for (const c of state.caches) if (searchable(c)) consider(c.id, 'cache', c.pos);
+    const pick = best as { id: string; kind: 'chest' | 'rest' | 'cache'; len: number } | null;
     if (!pick) {
       this.ctx.prompt('Nothing to use here.', 1800);
       return;
     }
     if (pick.kind === 'chest') await this.approachChest(pick.id);
+    else if (pick.kind === 'cache') await this.approachCache(pick.id);
     else await this.approachRest(pick.id);
   }
 
@@ -322,6 +336,7 @@ export class Explore {
     if (!cell) return '';
     if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
     if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
+    if (cacheAtPick(state, pick)) return 'pointer';
     if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
     const trap = spottedTrapAt(state, cell);
     if (trap && !trap.spent) return 'pointer';
@@ -358,6 +373,36 @@ export class Explore {
       return;
     }
     await this.walk({ cell: best.cell, chestId });
+  }
+
+  /** Walk next to a noticed cache or body and search it. */
+  async approachCache(cacheId: string): Promise<void> {
+    const { state } = this.ctx;
+    const c = state.caches.find((x) => x.id === cacheId);
+    if (!c || !searchable(c) || state.mode !== 'explore') return;
+    if (cellDistance(state.player.pos, c.pos) <= 1) {
+      await this.searchHere(cacheId);
+      return;
+    }
+    const best = this.approachCell(c.pos);
+    if (!best) {
+      this.ctx.prompt("Can't reach it.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, cacheId });
+  }
+
+  /** Search the cache or body next to the hero (src/game/search.ts). */
+  async searchHere(cacheId: string): Promise<void> {
+    const { state } = this.ctx;
+    const c = state.caches.find((x) => x.id === cacheId);
+    if (!c || this.occupied) return;
+    this.puzzleOpen = true;
+    try {
+      await searchCache(this.ctx, { play: (e) => this.hooks.play(e), nextDisarm: () => this.disarms++ }, c);
+    } finally {
+      this.puzzleOpen = false;
+    }
   }
 
   /** The nearest free cell next to `pos` that the hero can walk to, with its path length. */
@@ -498,6 +543,7 @@ export class Explore {
     if (arrived?.chestId) await this.openChest(arrived.chestId);
     if (arrived?.restId) await this.restAt(arrived.restId);
     if (arrived?.trapId) await this.disarm(arrived.trapId);
+    if (arrived?.cacheId) await this.searchHere(arrived.cacheId);
     this.ctx.hud();
   }
 
@@ -613,10 +659,14 @@ export class Explore {
     const fit = lootFitFor(state.pc, state.companion?.state);
     // Stat tomes (boss chest only): the run's pity counter and the ability this hero needs most, fixed before the lock so the promised words match the payout.
     const tome = boss ? { pity: state.tomePity, ability: neededTomeAbility(syncFromCreature(state.pc, state.player)) } : undefined;
-    const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome);
+    // Caches and bodies hold a share of the floor's gold and one consumable (src/rules/search.ts): the chests pay that much less.
+    const hasCaches = (state.plan.caches?.length ?? 0) > 0;
+    const first = !boss && state.chests.filter((c) => !c.boss)[0]?.id === chestId;
+    const cache = hasCaches ? { cacheShare: CACHE_RULE.goldShare, ...(first ? { noConsumable: true } : {}) } : undefined;
+    const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome, cache);
     if (state.finished) return;
     chest.opened = true;
-    const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit, tome);
+    const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit, tome, cache);
     // The pity counter moves with the opened boss chest: back to 0 when a tome drops, else one more (it is kept when the floor is cleared).
     if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
@@ -692,7 +742,7 @@ export class Explore {
    * is updated from the result. The bot and headless runs never see a puzzle: they get silver, which is what an
    * instantly opened chest paid, so the economy keeps its tuned baseline.
    */
-  private async lockPuzzle(chest: ChestState, boss: boolean, ordinary: number, lootRng: () => Rng, fit: (item: ItemDef) => number, tome?: TomeRoll): Promise<PuzzleGrade> {
+  private async lockPuzzle(chest: ChestState, boss: boolean, ordinary: number, lootRng: () => Rng, fit: (item: ItemDef) => number, tome?: TomeRoll, cache?: { cacheShare?: number; noConsumable?: boolean }): Promise<PuzzleGrade> {
     const { state, deps } = this.ctx;
     if (deps.options.autoplay) return 'silver';
     const skill = this.ctx.puzzleSkill();
@@ -704,7 +754,7 @@ export class Explore {
     const req: PuzzleRequest = {
       spec,
       title: boss ? (bossName ? `The ${bossName}'s Hoard` : "The Warden's Hoard") : (CHEST_NAMES[state.plan.theme] ?? 'Ironbound Chest'),
-      rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit, tome),
+      rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit, tome, cache),
     };
     if (boss) req.boss = true;
     const { lock } = perksOf(state.pc);
