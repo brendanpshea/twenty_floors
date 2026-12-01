@@ -777,6 +777,10 @@
   object-fit: contain;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.6));
 }
+.tf-act-icon .tf-spell-icon {
+  --tf-spell-sz: calc(var(--tf-act) * 0.52);
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
 .tf-act-name {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -1955,6 +1959,12 @@
 .tf-more-item .tf-act-icon .tf-icon {
   width: 22px;
   height: 22px;
+}
+.tf-more-item .tf-act-icon .tf-spell-icon {
+  --tf-spell-sz: 24px;
+}
+.tf-comp-spell .tf-act-icon .tf-spell-icon {
+  --tf-spell-sz: 24px;
 }
 .tf-more-name {
   flex: 1;

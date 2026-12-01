@@ -15,6 +15,7 @@ import {
 } from './dom';
 import { attachTerm, lookup, setTermText, termSpan } from './glossary';
 import { createIcon, swapIcon } from './icons';
+import { setSpellIcon, spellIdOfAction } from './spellIcons';
 import { QUICK_ACTIONS, SLOT_ACTIONS, actionFor, isTypingTarget, keyLabel } from '../input/keymap';
 import { DODGE_KEY, MORE_ACTION_IDS, MORE_KEY, dodgeHintText, splitBarActions } from './actionBar';
 import type { Tooltip, TipContent } from './tooltip';
@@ -167,6 +168,11 @@ const TACTICS: Record<MonsterTactic, { label: string; icon: string; tip: string 
 };
 
 const ROLE_LABEL = { healer: 'Healer', blaster: 'Blaster', skirmisher: 'Skirmisher' } as const;
+
+/** A bar or menu button's icon: the painted spell icon when the action casts a spell that has one, else the line-drawn glyph. */
+function setActionIcon(holder: HTMLElement, a: HudAction): void {
+  setSpellIcon(holder, spellIdOfAction(a.id), () => swapIcon(holder, a.icon));
+}
 
 export class Hud {
   readonly el: HTMLElement;
@@ -760,7 +766,7 @@ export class Hud {
         b.dataset['key'] = a.id;
         b.setAttribute('role', 'menuitem');
         const icon = h('span', 'tf-act-icon');
-        swapIcon(icon, a.icon);
+        setActionIcon(icon, a);
         b.append(icon, h('span', 'tf-menu-name', a.name));
         b.classList.toggle('is-disabled', !a.enabled);
         if (!a.enabled) b.setAttribute('aria-disabled', 'true');
@@ -1416,7 +1422,7 @@ export class Hud {
       if (item.icon.querySelector('.tf-item-img') === null && item.icon.firstElementChild?.tagName === 'svg') item.iconKey = '';
     } else {
       item.iconKey = '';
-      swapIcon(item.icon, a.icon);
+      setActionIcon(item.icon, a);
     }
     setText(item.name, a.name);
     if (item.costKind !== a.cost) {
@@ -1444,6 +1450,7 @@ export class Hud {
     const slotAction = slot >= 0 ? SLOT_ACTIONS[slot] : undefined;
     return {
       title: a.name,
+      spell: spellIdOfAction(a.id),
       key: slotAction ? keyLabel(slotAction) : a.id === 'dodge' ? DODGE_KEY : undefined,
       cost: a.cost,
       sub: a.usesLeft !== undefined ? `${a.usesLeft} use${a.usesLeft === 1 ? '' : 's'} left` : undefined,
@@ -1536,7 +1543,7 @@ export class Hud {
     el.dataset['key'] = a.id;
     el.setAttribute('role', 'menuitem');
     const icon = h('span', 'tf-act-icon');
-    swapIcon(icon, a.icon);
+    setActionIcon(icon, a);
     const cost = h('span', 'tf-more-cost');
     cost.append(costMarker(a.cost));
     el.append(icon, h('span', 'tf-more-name', a.name), cost);

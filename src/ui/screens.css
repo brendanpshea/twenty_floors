@@ -1650,6 +1650,18 @@
   text-align: left;
   cursor: pointer;
 }
+.tf-picker-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.tf-spell-icon--row {
+  --tf-spell-sz: 32px;
+}
+.tf-spell-icon--card {
+  --tf-spell-sz: 34px;
+}
 .tf-picker-row[hidden] {
   display: none;
 }

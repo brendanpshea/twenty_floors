@@ -1,6 +1,7 @@
 import type { ActionCost } from '../core/types';
 import { COST_LABEL, clear, costMarker, h } from './dom';
 import { GLOSSARY, findTerms, titleCase } from './glossary';
+import { spellIconEl } from './spellIcons';
 
 export interface TipContent {
   title: string;
@@ -12,6 +13,8 @@ export interface TipContent {
   body?: string;
   /** Shown in red, e.g. why something is disabled. */
   warn?: string;
+  /** A spell id: its painted icon (if it has one) goes before the title. */
+  spell?: string;
 }
 
 const LONG_PRESS_MS = 420;
@@ -141,7 +144,13 @@ export class Tooltip {
     }
     clear(this.el);
     const head = h('div', 'tf-tip-head');
-    head.append(h('span', 'tf-tip-title', c.title));
+    const title = h('span', 'tf-tip-title', c.title);
+    const icon = c.spell ? spellIconEl(c.spell, 'tf-spell-icon--tip') : null;
+    if (icon) {
+      const wrap = h('span', 'tf-tip-titlewrap');
+      wrap.append(icon, title);
+      head.append(wrap);
+    } else head.append(title);
     if (c.key) head.append(h('kbd', 'tf-tip-key', c.key));
     if (c.cost) {
       const tag = h('span', 'tf-tip-cost');

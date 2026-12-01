@@ -10,6 +10,7 @@ import { readDeviceHints } from './render/deviceHints';
 import { installInputDetection } from './input/device';
 import { isTypingTarget } from './input/keymap';
 import { warmPortraits } from './ui/portraits';
+import { warmSpellIcons } from './ui/spellIcons';
 import { registerServiceWorker } from './sw';
 
 function parseOptions(search: string): GameOptions {
@@ -149,4 +150,5 @@ function start(): void {
 start();
 // After the first screen: portraits at low priority, and (production only) the asset cache.
 warmPortraits();
+warmSpellIcons();
 registerServiceWorker();

@@ -25,6 +25,7 @@ import {
 } from './dom';
 import { faceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
 import { createIcon } from './icons';
+import { isSpellChoice, spellIconEl } from './spellIcons';
 import { heroFaces, largePortraitEl, loadAtlas, portraitEl, speciesSample } from './portraits';
 import type { Tooltip } from './tooltip';
 
@@ -58,6 +59,8 @@ const RANDOM_NAMES = [
 
 interface CardSpec {
   key: string;
+  /** A spell id: its painted icon replaces the letter glyph. */
+  spell?: string;
   title: string;
   description: string;
   bullets?: string[];
@@ -415,7 +418,8 @@ export function buildCreation(
       glyph.classList.add('has-face');
       glyph.append(portraitEl(spec.portrait, 40, { round: true }));
     }
-    head.append(glyph, h('span', 'tf-card-title', spec.title));
+    const spellImg = spec.spell ? spellIconEl(spec.spell, 'tf-spell-icon--card') : null;
+    head.append(spellImg ?? glyph, h('span', 'tf-card-title', spec.title));
     const tick = h('span', 'tf-card-tick');
     tick.append(createIcon('check'));
     head.append(tick);
@@ -848,9 +852,11 @@ export function buildCreation(
   }
 
   function slotCards(slots: ChoiceSlot[], slot: ChoiceSlot, compact: boolean, onEdit?: () => void): HTMLElement {
+    const spells = isSpellChoice(slot);
     const cards = slot.options.map((o) => {
       const where = takenElsewhere(slots, slot, o.id);
       return card({
+        ...(spells ? { spell: o.id } : {}),
         key: `choice-${slot.key}-${o.id}`,
         title: o.name,
         description: o.description,
