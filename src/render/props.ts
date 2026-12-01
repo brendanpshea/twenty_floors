@@ -9,7 +9,7 @@ import { GeoBuilder } from './gb';
 import type { ThemeLook } from './themeLooks';
 import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
 import type { PackId } from './propModels';
-import { crystalCluster } from './crystals';
+import { createCrystalKit, crystalBucket, crystalPreviewGeometry } from './crystals';
 import { LANDMARK_BUILDERS } from './propsLandmarks';
 import { CELL, hash2, propScatter } from './util';
 
@@ -545,9 +545,8 @@ const BUILDERS: Record<string, Builder> = {
     return { lit: g.build(), glow: null };
   },
   crystal: (look) => {
-    // Druse of faceted shards on a rock base (see crystals.ts); the glow part is tinted per instance with the theme's crystal colour.
-    const c = crystalCluster(7, tintToward(look.prop.stoneDark, 0x5a5672, 0.4));
-    return { lit: c.lit, glow: c.glow, glowKind: 'steady' };
+    // One cluster as a single geometry (tests/tools); buildProps draws crystals through crystals.ts variants and material.
+    return { lit: crystalPreviewGeometry(look), glow: null };
   },
   broken_pillar: (look) => {
     const p = look.prop;
@@ -1319,6 +1318,7 @@ export function buildProps(
   };
   const geos: BufferGeometry[] = [];
   const meshes: InstancedMesh[] = [];
+  let cryKit: ReturnType<typeof createCrystalKit> | undefined;
 
   const texMats = new Map<PackId, MeshLambertMaterial>();
   const modelMat = (pack: PackId): MeshLambertMaterial => {
@@ -1338,8 +1338,21 @@ export function buildProps(
     const variants = activeVariants(type, quality, look.id);
     const mp = MODEL_PROPS[type];
     // Which model variant each placement uses (stable per cell); no variants: one procedural group.
-    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number }[] = [];
-    if (variants.length === 0) groups.push({ items: list, model: null, pack: null, label: type, boost: 1 });
+    const groups: { items: PropPlacement[]; model: ReturnType<typeof variantGeometry> | null; pack: PackId | null; label: string; boost: number; cry?: BufferGeometry; cryColor?: number }[] = [];
+    if (type === 'crystal') {
+      // seed-bucket x palette variants from crystals.ts (cached geometry, glow/rim material, base glow discs)
+      cryKit ??= createCrystalKit(look, quality, fow);
+      const byKey = new Map<string, PropPlacement[]>();
+      for (const p of list) {
+        const col = cryKit.palette[Math.floor(hash2(p.pos.x, p.pos.y, 41) * 1000) % cryKit.palette.length]!;
+        const k = `${col}:${crystalBucket(hash2(p.pos.x, p.pos.y, 48))}`;
+        (byKey.get(k) ?? (byKey.set(k, []), byKey.get(k)!)).push(p);
+      }
+      for (const [k, items] of byKey) {
+        const [col, bk] = k.split(':').map(Number) as [number, number];
+        groups.push({ items, model: null, pack: null, label: `crystal:${k}`, boost: 1, cry: cryKit.geo(col, bk), cryColor: col });
+      }
+    } else if (variants.length === 0) groups.push({ items: list, model: null, pack: null, label: type, boost: 1 });
     else {
       const per: PropPlacement[][] = variants.map(() => []);
       for (const p of list) per[Math.min(variants.length - 1, Math.floor(hash2(p.pos.x, p.pos.y, 44) * variants.length))]!.push(p);
@@ -1351,9 +1364,9 @@ export function buildProps(
     const items = grp.items;
     const n = items.length;
     const isModel = !!grp.model;
-    const litGeo = isModel ? grp.model! : built.lit;
-    const glowGeo = isModel && !mp?.keepGlow ? null : built.glow;
-    const lit = litGeo ? new InstancedMesh(litGeo, isModel ? modelMat(grp.pack!) : litMat, n) : null;
+    const litGeo = grp.cry ?? (isModel ? grp.model! : built.lit);
+    const glowGeo = grp.cry || (isModel && !mp?.keepGlow) ? null : built.glow;
+    const lit = litGeo ? new InstancedMesh(litGeo, grp.cry ? cryKit!.material : isModel ? modelMat(grp.pack!) : litMat, n) : null;
     const glow = glowGeo ? new InstancedMesh(glowGeo, built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
     const accent = isModel && built.accent ? new InstancedMesh(built.accent, litMat, n) : null;
     if (built.accent) geos.push(built.accent);
@@ -1381,6 +1394,7 @@ export function buildProps(
       lit?.setMatrixAt(i, _o.matrix);
       glow?.setMatrixAt(i, _o.matrix);
       accent?.setMatrixAt(i, _o.matrix);
+      if (grp.cry) cryKit!.base?.add(_o.matrix, grp.cryColor!);
       if (lit) {
         bake.sample(_o.position.x, _o.position.z, _S);
         if (isModel) {
@@ -1420,6 +1434,12 @@ export function buildProps(
     }
   }
 
+  const cryBase = cryKit?.base?.build(fow);
+  if (cryBase) {
+    parent.add(cryBase);
+    meshes.push(cryBase);
+  }
+
   const stats: PropField['stats'] = { meshes: meshes.length, instances: 0, tris: 0, groups: [] };
   for (const m of meshes) {
     stats.instances += m.count;
@@ -1441,6 +1461,7 @@ export function buildProps(
       flameMat.dispose();
       steadyMat.dispose();
       for (const m of texMats.values()) m.dispose();
+      cryKit?.dispose();
     },
   };
 }
