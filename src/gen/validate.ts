@@ -1,4 +1,5 @@
 import { validateRugs } from './rugs';
+import { validateHangings } from './hangings';
 import { validateDecals } from './decals';
 import type { FloorPlan, GridPos } from '../core/types';
 import { CellKind } from '../core/types';
@@ -428,6 +429,7 @@ export function validateFloor(plan: FloorPlan): string[] {
   }
 
   for (const m of validateRugs(plan)) fail(m);
+  for (const m of validateHangings(plan)) fail(m);
   for (const m of validateDecals(plan)) fail(m);
 
   // Props and lights.

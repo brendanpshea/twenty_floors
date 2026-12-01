@@ -1,5 +1,6 @@
 import { placeHazards } from './hazards';
 import { placeRugs } from './rugs';
+import { placeHangings } from './hangings';
 import { placeDecals } from './decals';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
 import type { Rng } from '../core/rng';
@@ -168,6 +169,9 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // Floor decals (the old flat scorch and slime props become decals here; stains may lie over rugs).
   placeDecals(plan, rng.fork('decals'));
   if (plan.decals && plan.decals.length === 0) delete plan.decals;
+  // Wall hangings (after everything else, own rng stream; they read the props and move nothing).
+  const hangings = placeHangings(plan, rng.fork('hangings'));
+  if (hangings.length) plan.hangings = hangings;
   return plan;
 }
 

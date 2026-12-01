@@ -13,6 +13,7 @@ import type { FloorHazards, PlacedHazard } from './hazards';
 import type { LairInfo } from './lair';
 import type { PlacedDecal } from './decals';
 import type { PlacedRug } from './rugs';
+import type { PlacedHanging } from './hangings';
 
 // ---------------------------------------------------------------------------
 // Grid and world
@@ -162,6 +163,8 @@ export interface FloorPlan {
    * movement or sight. Absent on floors without any.
    */
   rugs?: PlacedRug[];
+  /** Wall hangings (src/core/hangings.ts, placed by src/gen/hangings.ts): painted banners, cloths and shields on wall faces of hold, crypt and library floors. Pure decoration. Absent on floors without any. */
+  hangings?: PlacedHanging[];
   /** Floor decals (src/core/decals.ts, placed by src/gen/decals.ts and dressEncounters): painted stains and marks on the floor. Pure decoration. */
   decals?: PlacedDecal[];
   /**
