@@ -1,9 +1,10 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial } from 'three';
+import { AdditiveBlending, NormalBlending, BufferAttribute, BufferGeometry, CanvasTexture, CylinderGeometry, Group, Mesh, MeshBasicMaterial, Points, PointsMaterial } from 'three';
 import type { GridPos, SearchMarkView } from '../core/types';
 import { CELL } from './util';
 
 const GOLD = [1.0, 0.82, 0.4] as const;
-const WARN = [1.0, 0.22, 0.18] as const;
+/** Trapped: drawn with normal blending (additive reads near-white on a bright floor), so it stays a saturated red. */
+const WARN = [0.9, 0.04, 0.02] as const;
 const SPARKS = 5;
 
 /** A soft round spark with a small cross, so the points read as a glint and not as squares. */
@@ -48,6 +49,7 @@ export class SearchMarkers {
   private proxyGeo = new CylinderGeometry(0.55, 0.55, 1, 8);
   private proxyMat = new MeshBasicMaterial({ visible: false });
   private mat = new PointsMaterial({ size: 0.42, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, map: softDot() });
+  private warnMat = new PointsMaterial({ size: 0.5, vertexColors: true, transparent: true, blending: NormalBlending, depthWrite: false, fog: false, map: this.mat.map });
   /** False on the low tier: a steady glint, no twinkle. */
   animated = true;
 
@@ -70,7 +72,7 @@ export class SearchMarkers {
     geo.setAttribute('position', new BufferAttribute(pos, 3));
     const color = new BufferAttribute(new Float32Array(SPARKS * 3), 3);
     geo.setAttribute('color', color);
-    const points = new Points(geo, this.mat);
+    const points = new Points(geo, view.trapped ? this.warnMat : this.mat);
     points.renderOrder = 4;
     points.frustumCulled = false;
     g.add(points);
@@ -118,7 +120,8 @@ export class SearchMarkers {
     const arr = it.color.array as Float32Array;
     for (let i = 0; i < SPARKS; i++) {
       const k = this.animated ? Math.max(0, Math.sin(time * 2.2 + (it.phase[i] as number))) ** 3 : 0.55;
-      const b = 0.15 + 0.85 * k;
+      // additive gold dims toward black (invisible); the red one is opaque-ish, so it only breathes between dark and full red
+      const b = it.tint === WARN ? 0.65 + 0.35 * k : 0.15 + 0.85 * k;
       arr[i * 3] = it.tint[0] * b;
       arr[i * 3 + 1] = it.tint[1] * b;
       arr[i * 3 + 2] = it.tint[2] * b;
@@ -137,5 +140,6 @@ export class SearchMarkers {
     this.proxyMat.dispose();
     this.mat.map?.dispose();
     this.mat.dispose();
+    this.warnMat.dispose();
   }
 }
