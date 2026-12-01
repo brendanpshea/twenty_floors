@@ -18,6 +18,7 @@ export type BarkKind =
   | 'spotCrack'
   | 'spotIce'
   | 'spotMonsters'
+  | 'spotCache'
   | 'hurt50'
   | 'hurt25'
   | 'dispersed'
@@ -45,6 +46,7 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   spotCrack: { tier: 'core', major: true, teach: false },
   spotIce: { tier: 'core', major: true, teach: false },
   spotMonsters: { tier: 'core', major: true, teach: false },
+  spotCache: { tier: 'extra', major: false, teach: false },
   hurt50: { tier: 'extra', major: false, teach: false },
   hurt25: { tier: 'core', major: true, teach: false },
   dispersed: { tier: 'core', major: true, teach: false },
@@ -69,6 +71,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotCrack: ['That floor looks weak.'],
     spotIce: ['That ice looks thin.'],
     spotMonsters: ['Something ahead.', 'We are not alone.'],
+    spotCache: ['Look there.', 'Something is hidden there.'],
     hurt50: ['I am hurt.', 'That stung.'],
     hurt25: ['I cannot take much more.', 'Badly hurt!'],
     dispersed: ['I cannot stay...'],
@@ -85,6 +88,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotCrack: [{ say: '!', log: 'paws at the floor. It looks weak.' }],
     spotIce: [{ say: '!', log: 'stops at the ice. It looks thin.' }],
     spotMonsters: [{ say: '!', log: 'freezes and stares ahead.' }],
+    spotCache: [{ say: '!', log: 'sniffs at something hidden.' }],
     hurt50: ['*whines*'],
     hurt25: ['*whimper*', '*yelp!*'],
     dispersed: ['*yelp*'],

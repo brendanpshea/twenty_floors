@@ -22,6 +22,30 @@ export interface ChestState {
   boss?: boolean;
 }
 
+/**
+ * A searchable cache (a prop of the floor's plan) or a fallen foe's body (src/game/search.ts). Bodies are always noticed; a cache is
+ * noticed when passive Perception reaches its DC. Searched is forever (it is in the resume snapshot).
+ */
+export interface CacheState {
+  /** `cache_<index in plan.caches>` or `body_<creature id>`. */
+  id: string;
+  kind: 'cache' | 'body';
+  /** Index in plan.caches (caches only). */
+  index?: number;
+  pos: GridPos;
+  /** What it is, for the log and the hover line ('crate'; 'Fallen Goblin Boss'). */
+  label: string;
+  /** The Investigation DC (a cache's hide DC; a body's is lower). */
+  dc: number;
+  noticed: boolean;
+  searched: boolean;
+  /** A rigged cache's one-shot trap (kept here, not on the floor's trap list). Spent once sprung or disarmed. */
+  trap?: TrapInstance;
+  /** Bodies: the fallen creature's id (its model lies on the cell), and whether it was the boss or an elite. */
+  monsterId?: string;
+  big?: boolean;
+}
+
 export interface RestSiteState {
   id: string;
   pos: GridPos;
@@ -57,6 +81,8 @@ export interface FloorState {
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
   companion: CompanionRuntime | null;
   chests: ChestState[];
+  /** Searchable caches (from the plan) and bodies (after fights). */
+  caches: CacheState[];
   restSites: RestSiteState[];
   /** The floor's traps, rolled per attempt (src/gen/traps.ts), hidden until spotted. */
   traps: TrapInstance[];

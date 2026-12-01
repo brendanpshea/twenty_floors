@@ -30,6 +30,7 @@ import { companionLook, companionScoutExtra } from './companionSenses';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
+import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 import { lairSpec, lairTitle } from '../core/lair';
 import { detectHazards, newHazardVisuals, seedHazardVisuals, syncHazards } from './hazards';
@@ -218,6 +219,7 @@ export class FloorSession {
       chests: plan.spawns
         .filter((s) => s.role === 'chest')
         .map((s, i) => ({ id: `chest_${i}`, pos: { ...s.pos }, opened: false })),
+      caches: makeCaches(plan, theme),
       restSites: [],
       traps: makeTraps(plan, floorRng, this.attempt, theme),
       trapRng: trapRngFor(floorRng, this.attempt),
@@ -322,6 +324,7 @@ export class FloorSession {
     }
     (plan.restSpots ?? []).forEach((pos) => this.addRestSite(pos));
     if (snap) this.showRestored(snap.base);
+    showCaches(this.ctx);
     this.ctx.reveal();
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
@@ -344,7 +347,10 @@ export class FloorSession {
     const r = this.deps.renderer;
     for (const id of this.spawned) r.removeEntity(id);
     this.spawned.clear();
-    if (this.state && this.ctx) for (const t of this.state.traps) showTrap(this.ctx, t, true);
+    if (this.state && this.ctx) {
+      for (const t of this.state.traps) showTrap(this.ctx, t, true);
+      for (const c of this.state.caches) r.removeSearchMark?.(c.id);
+    }
     this.combat?.detach();
     this.entered = false;
     this.lastMask = new Uint8Array(0);
@@ -362,6 +368,8 @@ export class FloorSession {
       opened: st.chests.filter((c) => c.opened).map((c) => c.id),
       restUsed: st.restSites.flatMap((r, i) => (r.used ? [i] : [])),
       traps: [],
+      caches: st.caches.filter((c) => c.kind === 'cache').map((c) => cacheBits(c, trapBits)),
+      bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       seen: encodeSeen(st.seen),
       shortRestsLeft: st.shortRestsLeft,
@@ -426,6 +434,19 @@ export class FloorSession {
       if (!t) throw new Error(`The snapshot has a trap ${i} the floor does not`);
       applyTrapBits(t, bits, charges);
     }
+    // Caches (plan order) and bodies (rebuilt from the fallen creature); a snapshot from before they existed has neither.
+    const bits = Array.isArray(base.caches) ? base.caches : [];
+    st.caches.filter((c) => c.kind === 'cache').forEach((c, i) => {
+      const b = bits[i];
+      if (typeof b === 'number') applyCacheBits(c, b, (t, tb) => applyTrapBits(t, tb, (tb & 4) !== 0 ? 0 : 1));
+    });
+    for (const [id, searched] of Array.isArray(base.bodies) ? base.bodies : []) {
+      const m = st.monsters.find((x) => x.creature.id === id);
+      if (!m) throw new Error(`The snapshot has a body ${id} the floor does not`);
+      const body = makeBody(st, id, m.creature.name, m.creature.pos, m.boss || m.def?.role === 'boss' || m.def?.role === 'elite');
+      body.searched = searched === 1;
+      st.caches.push(body);
+    }
     st.nav.hazards?.restore(Array.isArray(base.hazards) ? base.hazards : []);
     seedHazardVisuals(st);
     if (!st.revealAll) st.seen = decodeSeen(base.seen, st.plan.width * st.plan.height);
@@ -461,7 +482,7 @@ export class FloorSession {
     for (const t of st.traps) showTrap(this.ctx, t);
     for (const m of st.monsters) {
       const c = m.creature;
-      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0 });
+      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0, searchable: st.caches.some((b) => b.monsterId === c.id && !b.searched) });
       else if (c.hp < c.maxHp) r.setEntityState(c.id, { hpFraction: c.hp / c.maxHp });
     }
     r.setEntityState('player', { hpFraction: st.player.maxHp > 0 ? st.player.hp / st.player.maxHp : 1 });
@@ -741,6 +762,7 @@ export class FloorSession {
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
     detectTraps(this.ctx);
+    lookForCaches(this.ctx);
     detectHazards(this.ctx);
     syncHazards(this.ctx);
     companionLook(this.ctx);
@@ -806,6 +828,7 @@ export class FloorSession {
     for (const c of this.state.chests) r.removeEntity(c.id);
     for (const rs of this.state.restSites) r.removeEntity(rs.id);
     for (const t of this.state.traps) showTrap(this.ctx, t, true);
+    for (const c of this.state.caches) r.removeSearchMark?.(c.id);
   }
 
   // ---------------------------------------------------------------- input

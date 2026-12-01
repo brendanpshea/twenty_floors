@@ -2023,6 +2023,29 @@ export interface ChestLootOptions {
    * tome would raise (see neededTomeAbility). Omitted: no tome, as before.
    */
   tome?: { pity: number; ability: Ability };
+  /**
+   * Searchable caches and bodies hold this share of the floor's chest gold (src/rules/search.ts): each chest pays that much less gold,
+   * so the floor's treasure stays what the economy expects. Omitted: all of it.
+   */
+  cacheShare?: number;
+  /** This ordinary chest holds no consumable (the floor's caches hold one in its place). */
+  noConsumable?: boolean;
+}
+
+/**
+ * One consumable of `depth`: the strongest healing potion on sale there (with chance `healingShare`, always when no other potion is
+ * open), else a potion, oil or bottled spell of one family drawn evenly. Chests and searchable caches share it.
+ */
+export function drawConsumable(depth: number, rng: Rng, healingShare: number): ItemStack | null {
+  const heal = healingPotionsAt(depth).at(-1);
+  const elixirs = elixirsAt(depth, 1);
+  const families = [...new Set(elixirs.map(elixirFamily))];
+  if (heal && (families.length === 0 || rng.chance(healingShare))) return { itemId: heal.id, quantity: 1 };
+  if (families.length > 0) {
+    const f = families[rng.int(0, families.length - 1)] as string;
+    return { itemId: pickElixir(elixirs.filter((i) => elixirFamily(i) === f), f, rng).id, quantity: 1 };
+  }
+  return null;
 }
 
 /**
@@ -2038,7 +2061,7 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
   const n = opts.chestsOnFloor;
   const roll = rng.int(c.goldMin + c.goldPerDepthMin * depth, c.goldMax + c.goldPerDepthMax * depth);
   const share = n === undefined ? 1 : 1 / (Math.max(1, n) + BOSS_CHEST_FACTOR);
-  const gold = Math.round(roll * g.gold * share * (boss ? BOSS_CHEST_FACTOR : 1));
+  const gold = Math.round(roll * g.gold * share * (boss ? BOSS_CHEST_FACTOR : 1) * (1 - (opts.cacheShare ?? 0)));
   const items: ItemStack[] = [];
   // The boss chest: a Potion of Healing and a second one half the time (a gold grade always).
   if (boss) items.push({ itemId: 'potion_healing', quantity: opts.grade === 'gold' || rng.chance(0.5) ? 2 : 1 });
@@ -2100,15 +2123,10 @@ export function chestLoot(depth: number, rng: Rng, opts: ChestLootOptions = {}):
   // An ordinary chest without a magic find holds a consumable (always at silver or gold, 60% at bronze, none when forced):
   // a healing potion of the depth's strongest kind (CHEST_RULE.healingShare) or another potion or oil, one family drawn
   // evenly. The cheap bottled spells are in chests from floor 1. A gold grade sometimes adds a second healing potion.
-  if (g.item > 0 && rng.chance(g.item)) {
+  if (g.item > 0 && opts.noConsumable !== true && rng.chance(g.item)) {
     const heal = healingPotionsAt(depth).at(-1);
-    const elixirs = elixirsAt(depth, 1);
-    const families = [...new Set(elixirs.map(elixirFamily))];
-    if (heal && (families.length === 0 || rng.chance(c.healingShare))) items.push({ itemId: heal.id, quantity: 1 });
-    else if (families.length > 0) {
-      const f = families[rng.int(0, families.length - 1)] as string;
-      items.push({ itemId: pickElixir(elixirs.filter((i) => elixirFamily(i) === f), f, rng).id, quantity: 1 });
-    }
+    const found = drawConsumable(depth, rng, c.healingShare);
+    if (found) items.push(found);
     if (heal && rng.chance(c.extraPotionChance * (g.potionExtra / 0.25))) {
       const have = items.find((x) => x.itemId === heal.id);
       if (have) have.quantity += 1;
