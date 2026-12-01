@@ -49,6 +49,8 @@ let hud: HudModel = combatHud();
 let enemyTimer = 0;
 
 function pushHud(): void {
+  const heroName = params.get('hero');
+  if (heroName) hud.player.name = heroName;
   ui.setHud(structuredClone(hud));
 }
 

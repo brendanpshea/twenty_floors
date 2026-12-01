@@ -992,6 +992,8 @@ export class Hud {
     const p = m.player;
     setPortrait(this.playerFace, heroPortraitId({ speciesId: p.speciesId ?? '', ...(p.portrait ? { portrait: p.portrait } : {}) }), 40, { round: true });
     setText(this.playerName, p.name);
+    this.playerName.classList.toggle('is-long', p.name.length > 14);
+    setAttr(this.playerName, 'title', p.name.length > 14 ? p.name : null);
     setText(this.playerSub, `Lv ${p.level}`);
     setText(this.playerAcNum, String(p.ac));
     const band = p.hpBand ?? hpBand(p.hp, p.maxHp);
