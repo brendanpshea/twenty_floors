@@ -157,6 +157,7 @@ describe('chest lock puzzles', () => {
     const req = h.ui.puzzles[0];
     expect(req?.boss).toBe(true);
     expect(req?.title).toContain(boss.creature.name);
+    expect(h.ui.loots.map((l) => l.source)).toEqual(['boss']);
   });
 
   it('?puzzle= and ?puzzlelevel= force the kind and the difficulty', async () => {

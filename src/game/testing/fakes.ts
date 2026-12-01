@@ -8,6 +8,7 @@ import type {
   GearIntent,
   GearModel,
   GameUi,
+  LootEvent,
   GridPos,
   HelpMode,
   HintRequest,
@@ -181,6 +182,8 @@ export class FakeUi implements GameUi {
   huds: HudModel[] = [];
   onHud: (m: HudModel) => void = () => undefined;
   banners: string[] = [];
+  /** Every loot pop-up event, in order. */
+  loots: LootEvent[] = [];
   hubModels: HubModel[] = [];
   deaths: { depth: number; killedBy: string }[] = [];
   victories = 0;
@@ -256,6 +259,9 @@ export class FakeUi implements GameUi {
   }
   banner(text: string): void {
     this.banners.push(text);
+  }
+  loot(event: LootEvent): void {
+    this.loots.push(event);
   }
   setLoading(message: string | null): void {
     this.loading = message;

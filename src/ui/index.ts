@@ -25,6 +25,7 @@ import { Hud } from './hud';
 import { buildHub } from './hub';
 import { buildInventory } from './inventory';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
+import { LootToast } from './lootToast';
 import { Tooltip } from './tooltip';
 import { enableArrowFocus } from './focusNav';
 
@@ -41,12 +42,13 @@ export function createUi(root: HTMLElement): GameUi {
   const hudLayer = h('div', 'tf-layer tf-layer--hud');
   const screenLayer = h('div', 'tf-layer tf-layer--screen');
   const bannerLayer = h('div', 'tf-layer tf-layer--banner');
+  const lootLayer = h('div', 'tf-layer tf-layer--loot');
   const hintLayer = h('div', 'tf-layer tf-layer--hint');
   const confirmLayer = h('div', 'tf-layer tf-layer--confirm');
   const puzzleLayer = h('div', 'tf-layer tf-layer--puzzle');
   const tipLayer = h('div', 'tf-layer tf-layer--tip');
   const loading = new LoadingVeil();
-  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
+  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, lootLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
   root.append(ui);
 
   // Arrow keys move focus between controls in screens and dialogs (Tab works as before).
@@ -61,6 +63,7 @@ export function createUi(root: HTMLElement): GameUi {
   let intentCb: (i: UiIntent) => void = () => undefined;
   let screenOpen = false;
 
+  const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const hud = new Hud(
     tooltip,
     (i) => intentCb(i),
@@ -254,6 +257,8 @@ export function createUi(root: HTMLElement): GameUi {
     showVictory: (info) => modal<'new' | 'title'>((done) => buildVictory(info, done)),
 
     banner: (text, subtext) => showBanner(bannerLayer, text, subtext),
+
+    loot: (event) => lootToast.show(event),
 
     setLoading: (message) => {
       loading.set(message);

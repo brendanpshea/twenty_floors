@@ -646,6 +646,7 @@ export class Explore {
     deps.renderer.floatText(chest.id, `+${loot.gold} gold`, 'info');
     if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, 'Potion found', 'heal');
     this.ctx.say(`${state.pc.build.name} finds ${names.join(' and ')}.`);
+    deps.ui.loot({ source: boss ? 'boss' : 'chest', gold: loot.gold, items: loot.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
     this.ctx.hud();
     await this.offerEquipNow(loot.items.map((i) => i.itemId));
     if (loot.items.length > 0) {
