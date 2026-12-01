@@ -6,6 +6,21 @@ import { GearView, itemGlyph, itemStat, rarityClass } from './gearView';
 import { createIcon } from './icons';
 import { companionPortraitBase, portraitEl } from './portraits';
 import { inputText } from '../input/device';
+import { HUB_TAB_LABEL, hubDots, hubTabForKey, hubTabs, initialHubTab, loadHubTab, saveHubTab, unseenGear, validHubTab } from './hubTabs';
+import type { HubTabId } from './hubTabs';
+
+/** Pack items the player has looked at in a Gear tab, kept across hub visits in this session so the dot means "found since". */
+const seenGear = new Set<string>();
+
+/** Two panes (shop and pack side by side) when the screen is wide and tall enough to show both without scrolling to reach the shop. */
+const WIDE = '(min-width: 1100px) and (min-height: 640px)';
+function isWide(): boolean {
+  try {
+    return typeof matchMedia === 'function' && matchMedia(WIDE).matches;
+  } catch {
+    return false;
+  }
+}
 
 export function buildHub(
   initial: HubModel,
@@ -22,8 +37,8 @@ export function buildHub(
   const expanded = new Set<string>();
   /** Companion cards with their Details open. */
   const compDetails = new Set<string>();
-  /** The merchant panel's tab, and what is waiting for a Confirm (a smith upgrade by its key, a sale of something in use by its item id). */
-  let tab: 'apothecary' | 'smith' = 'apothecary';
+  /** The open section, and what is waiting for a Confirm (a smith upgrade by its key, a sale of something in use by its item id). */
+  let tab: HubTabId = initialHubTab(initial, loadHubTab());
   let pendingUpgrade: string | null = null;
   let pendingSell: string | null = null;
 
@@ -53,17 +68,29 @@ export function buildHub(
   }
   const gear = new GearView({ model: gearOf, intent: (i: GearIntent) => { if (i.type !== 'drink') intent(i); }, rerender: () => render(), collarWhere: 'in the Companion section' });
 
+  /** Title on the left, a compact character summary (who, HP, AC, gold) on the right: always visible. */
   function renderHead(): void {
     clear(head);
     const t = h('div', 'tf-hub-titles');
-    t.append(
-      h('h1', 'tf-hub-title', 'A Moment of Rest'),
-      h('p', 'tf-hub-sub', `${model.characterSummary.name} rests before floor ${model.nextDepth}.`),
-    );
-    const gold = h('div', 'tf-gold');
-    gold.setAttribute('aria-label', `${model.character.gold} gold`);
-    gold.append(createIcon('coin', 'tf-icon tf-gold-icon'), h('span', 'tf-gold-num', String(model.character.gold)), h('span', 'tf-gold-label', 'gold'));
-    head.append(t, gold);
+    t.append(h('h1', 'tf-hub-title', 'A Moment of Rest'), h('p', 'tf-hub-sub', `Before floor ${model.nextDepth}`));
+    const ch = model.character;
+    const sum = model.characterSummary;
+    const who = h('div', 'tf-hub-who');
+    who.append(h('span', 'tf-hub-who-name', sum.name), h('span', 'tf-hub-who-sub', `${sum.speciesName} ${sum.className} \u00b7 Lv ${ch.level}`));
+    const chips = h('div', 'tf-hub-chips');
+    const chip = (k: string, v: string, cls = ''): HTMLElement => {
+      const e = h('span', `tf-hub-chip ${cls}`.trim());
+      e.append(h('span', 'tf-hub-chip-k', k), h('span', 'tf-hub-chip-v', v));
+      return e;
+    };
+    const gold = chip('', String(ch.gold), 'tf-gold');
+    gold.setAttribute('aria-label', `${ch.gold} gold`);
+    gold.prepend(createIcon('coin', 'tf-icon tf-gold-icon'));
+    gold.querySelector('.tf-hub-chip-k')?.remove();
+    chips.append(chip('HP', `${ch.hp}/${ch.maxHp}`), chip('AC', String(sum.ac)), gold);
+    const card = h('div', 'tf-hub-summary');
+    card.append(who, chips);
+    head.append(t, card);
   }
 
   function section(title: string, cls = ''): { el: HTMLElement; body: HTMLElement } {
@@ -509,9 +536,9 @@ export function buildHub(
     return row;
   }
 
-  function characterSection(): HTMLElement {
-    const s = section('Character');
-    gear.character(s.body);
+  function gearSection(): HTMLElement {
+    const s = section('Gear and pack');
+    gear.character(s.body, { summary: false });
     return s.el;
   }
 
@@ -793,28 +820,58 @@ export function buildHub(
     return s.el;
   }
 
-  /** The apothecary and the smith: one panel, two tabs. */
-  function merchantSection(): HTMLElement {
-    const wrap = h('div', 'tf-merchant');
-    const bar = h('div', 'tf-tabs');
+  function selectTab(id: HubTabId, focus = false): void {
+    if (tab === id) return;
+    tab = id;
+    saveHubTab(id);
+    closePending();
+    render();
+    if (focus) root.querySelector<HTMLElement>(`[data-key="hub-tab-${id}"]`)?.focus();
+  }
+
+  /** The section bar: one button per section, a dot where something new is waiting. Arrows, Home/End and 1 to 9 switch. */
+  function tabBar(): HTMLElement {
+    const bar = h('div', 'tf-tabs tf-hub-tabs');
     bar.setAttribute('role', 'tablist');
-    for (const [id, label] of [['apothecary', 'Apothecary'], ['smith', 'Smith']] as const) {
-      const b = h('button', `tf-tab${tab === id ? ' is-selected' : ''}`, label);
+    bar.setAttribute('aria-label', 'Rest sections');
+    const ids = hubTabs(model);
+    const dots = hubDots(model, seenGear, tab);
+    ids.forEach((id, n) => {
+      const on = tab === id;
+      const b = h('button', `tf-tab${on ? ' is-selected' : ''}`);
       b.type = 'button';
       b.setAttribute('role', 'tab');
-      b.setAttribute('aria-selected', String(tab === id));
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
       b.dataset['key'] = `hub-tab-${id}`;
-      b.addEventListener('click', () => {
-        if (tab === id) return;
-        tab = id;
-        closePending();
-        render();
-      });
+      b.append(h('span', 'tf-tab-label', HUB_TAB_LABEL[id]));
+      if (dots.has(id)) {
+        const dot = h('span', 'tf-tab-dot');
+        dot.setAttribute('role', 'img');
+        dot.setAttribute('aria-label', 'something new');
+        b.append(dot);
+      }
+      b.title = inputText(`${HUB_TAB_LABEL[id]} (${n + 1})`);
+      b.addEventListener('click', () => selectTab(id));
       bar.append(b);
-    }
-    wrap.append(bar, tab === 'smith' ? smithSection() : shopSection());
-    return wrap;
+    });
+    return bar;
   }
+
+  // Number keys switch sections unless a text field has the keys; arrows, Home and End on the bar itself (the arrow-focus helper stays out of it).
+  root.addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    const t = e.target as HTMLElement | null;
+    const onBar = !!t?.closest?.('[role="tablist"]');
+    const typing = t instanceof HTMLInputElement ? !['button', 'checkbox', 'radio'].includes(t.type) : t instanceof HTMLTextAreaElement || t instanceof HTMLSelectElement;
+    const isDigit = /^[1-9]$/.test(e.key);
+    if (typing || (!onBar && !isDigit)) return;
+    const next = hubTabForKey(hubTabs(model), tab, e.key);
+    if (!next) return;
+    e.preventDefault();
+    e.stopPropagation();
+    selectTab(next, onBar);
+  });
 
   // Esc cancels a smith confirmation (with none open, Esc goes on to the screen's own handling).
   // Esc also closes a companion's open Details when focus is inside that card.
@@ -862,25 +919,55 @@ export function buildHub(
     foot.append(hint, go);
   }
 
+  function renderPane(id: HubTabId): HTMLElement {
+    switch (id) {
+      case 'levelup':
+        return levelUpSection() ?? h('div');
+      case 'smith':
+        return smithSection();
+      case 'gear':
+        return gearSection();
+      case 'companion':
+        return companionSection() ?? h('div');
+      default:
+        return shopSection();
+    }
+  }
+
   function render(): void {
+    tab = validHubTab(model, tab);
+    if (tab === 'gear') for (const id of unseenGear(model, seenGear)) seenGear.add(id);
     renderHead();
     rebuildPreserving(body, root, () => {
       clear(body);
-      const grid = h('div', 'tf-hub-grid');
-      const left = h('div', 'tf-hub-col');
-      const lu = levelUpSection();
-      if (lu) left.append(lu);
-      left.append(characterSection());
-      const right = h('div', 'tf-hub-col');
-      const comp = companionSection();
-      if (comp) right.append(comp);
-      // The merchant gets the full width under the character and the companion, so a long list never leaves one side empty.
-      const shop = h('div', 'tf-hub-wide');
-      shop.append(merchantSection());
-      grid.append(left, right, shop);
-      body.append(grid);
+      body.append(tabBar());
+      // Wide and landscape: a shop beside the pack. Otherwise one section at a time.
+      const split = isWide() && (tab === 'apothecary' || tab === 'smith');
+      if (split) {
+        const grid = h('div', 'tf-hub-split');
+        const left = h('div', 'tf-hub-pane');
+        left.append(renderPane(tab));
+        const right = h('div', 'tf-hub-pane');
+        right.append(gearSection());
+        grid.append(left, right);
+        body.append(grid);
+      } else {
+        const one = h('div', 'tf-hub-single');
+        one.append(renderPane(tab));
+        body.append(one);
+      }
     });
     renderFoot();
+  }
+
+  // Cross the wide/narrow line (rotate, resize): redraw.
+  try {
+    const mq = typeof matchMedia === 'function' ? matchMedia(WIDE) : null;
+    mq?.addEventListener?.('change', () => {
+      if (!finished) render();
+    });
+  } catch {
+    /* no matchMedia */
   }
 
   render();

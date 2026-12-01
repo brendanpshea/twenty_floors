@@ -71,7 +71,7 @@ export class GearView {
   constructor(private readonly o: GearViewOptions) {}
 
   /** Stats, equipment, worn items, quick slots and the pack, appended to `into`. */
-  character(into: HTMLElement): void {
+  character(into: HTMLElement, opts: { summary?: boolean } = {}): void {
     const model = this.o.model();
     const intent = this.o.intent;
     const ch = model.character;
@@ -93,7 +93,8 @@ export class GearView {
     };
     stats.append(stat('HP', `${ch.hp}/${ch.maxHp}`), stat('AC', String(sum.ac)));
     top.append(who, stats);
-    into.append(top);
+    // The hub keeps its own always-visible summary, so its Gear tab leaves this block out.
+    if (opts.summary !== false) into.append(top);
     // Stat tomes read: a quiet line, "Strength 22 (tome)".
     if (model.tomes && model.tomes.length > 0) {
       const line = h('p', 'tf-hint tf-tomes', model.tomes.map((t) => `${t.name} ${t.score} (tome${t.read > 1 ? ` ×${t.read}` : ''})`).join(' · '));
