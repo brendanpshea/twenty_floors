@@ -202,6 +202,7 @@ const item = (d: Omit<ItemDef, 'description'> & { description: string }): ItemDe
 export const shopItems: ItemDef[] = [
   item({
     id: 'longsword_1',
+    baseId: 'longsword',
     name: 'Longsword +1',
     kind: 'weapon',
     description: 'A finely balanced blade, magically keen. +1 to attack and damage rolls.',
@@ -251,7 +252,7 @@ export const shopItems: ItemDef[] = [
     armor: { category: 'medium', baseAc: 14, dexCap: 2 },
   }),
   item({
-    id: 'plate_armor',
+    id: 'plate',
     name: 'Plate Armor',
     kind: 'armor',
     description: 'Full plate. The best armor coin can buy.',
@@ -287,6 +288,7 @@ const ownedItems: ItemDef[] = [
   }),
   item({
     id: 'scimitar_1',
+    baseId: 'scimitar',
     name: 'Scimitar +1',
     kind: 'weapon',
     description: 'A curved blade that hums faintly when drawn.',
@@ -663,7 +665,7 @@ const COMPARES: Record<string, ItemComparison> = {
     ],
     replaces: ['Shortsword', 'Scimitar +1'],
   },
-  plate_armor: {
+  plate: {
     verdict: 'upgrade',
     summary: '+6 AC over your studded leather',
     changes: [
@@ -755,7 +757,7 @@ const PACK_ITEMS: ItemDef[] = [
     magicBonus: 0,
   }),
   item({
-    id: 'potion_flying',
+    id: 'potion_of_flying',
     name: 'Potion of Flying',
     kind: 'consumable',
     description: 'You hover above the ground for a while.',
@@ -768,7 +770,7 @@ const EFFECTS: Record<string, string[]> = {
   cloak_protection: ['+1 to Armor Class', '+1 to all saving throws'],
   ring_fire_resistance: ['Resistance to fire damage'],
   boots_elvenkind: ['Advantage on stealth checks'],
-  potion_flying: ['Flies for 3 fights'],
+  potion_of_flying: ['Flies for 3 fights'],
   potion_healing: ['Restores 2d4+2 hit points'],
 };
 
@@ -777,8 +779,8 @@ export function withPack(m: HubModel): HubModel {
   for (const it of PACK_ITEMS) m.items[it.id] = it;
   const ch = m.character;
   const have = (id: string): boolean => ch.inventory.some((s) => s.itemId === id);
-  for (const id of ['cloak_protection', 'ring_fire_resistance', 'boots_elvenkind', 'potion_flying']) {
-    if (!have(id)) ch.inventory.push({ itemId: id, quantity: id === 'potion_flying' ? 2 : 1 });
+  for (const id of ['cloak_protection', 'ring_fire_resistance', 'boots_elvenkind', 'potion_of_flying']) {
+    if (!have(id)) ch.inventory.push({ itemId: id, quantity: id === 'potion_of_flying' ? 2 : 1 });
   }
   ch.worn ??= { cloak: 'cloak_protection', feet: 'boots_elvenkind', ring: 'ring_fire_resistance' };
   ch.attuned ??= ['cloak_protection'];
@@ -835,7 +837,7 @@ export function makeSmithHubModel(): HubModel {
   const defs: ItemDef[] = [
     item({ id: 'longsword_plus1', name: 'Longsword +1', kind: 'weapon', description: 'A finely balanced blade. +1 to attack and damage rolls.', cost: 315, magicBonus: 1, baseId: 'longsword', rarity: 'uncommon', weapon: { category: 'martial', melee: true, damage: { dice: '1d8', type: 'slashing' }, versatileDice: '1d10', properties: ['versatile'] } }),
     item({ id: 'studded_leather_plus1', name: 'Studded Leather +1', kind: 'armor', description: 'Tough leather reinforced with rivets. +1 to Armor Class.', cost: 345, magicBonus: 1, baseId: 'studded_leather', rarity: 'rare', armor: { category: 'light', baseAc: 12 } }),
-    item({ id: 'runed_shortsword_guiding_bolt', name: 'Runed Shortsword of Guiding Bolt', kind: 'weapon', description: 'A rune glows in the blade.', cost: 400, rarity: 'uncommon', weapon: { category: 'martial', melee: true, damage: { dice: '1d6', type: 'piercing' }, properties: ['finesse', 'light'] } }),
+    item({ id: 'runed_shortsword_guiding_bolt', baseId: 'shortsword', name: 'Runed Shortsword of Guiding Bolt', kind: 'weapon', description: 'A rune glows in the blade.', cost: 400, rarity: 'uncommon', weapon: { category: 'martial', melee: true, damage: { dice: '1d6', type: 'piercing' }, properties: ['finesse', 'light'] } }),
     item({ id: 'ring_of_protection', name: 'Ring of Protection', kind: 'wondrous', description: '+1 to AC and saving throws.', cost: 1500, rarity: 'rare', slot: 'ring', attunement: true }),
     item({ id: 'potion_greater_healing', name: 'Potion of Greater Healing', kind: 'consumable', description: 'A deep red draught.', cost: 150, consumable: { effect: 'heal', dice: '4d4+4' } }),
     item({ id: 'cloak_of_protection', name: 'Cloak of Protection', kind: 'wondrous', description: '+1 to AC and saving throws.', cost: 400, rarity: 'uncommon', slot: 'cloak', attunement: true }),

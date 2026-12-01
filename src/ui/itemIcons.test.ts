@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { ITEMS } from '../data/items';
 import { ARROWS_OF_SLAYING, MAGIC_ITEMS } from '../data/magicItems';
 import { TOMES } from '../data/tomes';
+import { shopStock } from '../rules/character';
+import { makeSmithHubModel, withComparisons, makeHubModel, shopItems } from './mocks';
 import { GOLD_ICONS, ICON_NAMES, itemIconFor } from './itemIcons';
 
 const DIR = 'public/assets/icons';
@@ -58,5 +60,24 @@ describe('item icons', () => {
     const unused = ICON_NAMES.filter((n) => !used.has(n));
     if (unused.length) console.warn(`Unused item icons (${unused.length}): ${unused.join(', ')}`);
     expect(unused.length).toBeLessThanOrEqual(17);
+  });
+
+  it('every base weapon, armour, shield and potion has a painted icon (no deliberate exceptions)', () => {
+    for (const it of ITEMS) {
+      if (it.kind === 'weapon' || it.kind === 'armor' || it.kind === 'shield' || (it.kind === 'consumable' && it.id.startsWith('potion_'))) {
+        expect(itemIconFor(it), it.id).toBeDefined();
+      }
+    }
+  });
+
+  it('everything the shop can stock, at every depth, has a painted icon', () => {
+    for (let depth = 1; depth <= 20; depth++) for (const it of shopStock(depth)) if (!NO_ICON.test(it.id)) expect(itemIconFor(it), `${it.id} @${depth}`).toBeDefined();
+  });
+
+  it('the dev UI preview mock items use real ids, so they resolve too', () => {
+    const m = makeSmithHubModel();
+    const hub = withComparisons(makeHubModel());
+    for (const it of [...shopItems, ...Object.values(m.items), ...Object.values(hub.items)]) expect(itemIconFor(it), it.id).toBeDefined();
+    expect(itemIconFor(shopItems.find((i) => i.name === 'Plate Armor')!)).toBe('plate');
   });
 });
