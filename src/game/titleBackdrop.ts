@@ -72,6 +72,7 @@ export function startTitleBackdrop(deps: TitleBackdropDeps): TitleBackdrop {
   let stopped = false;
   let raf = 0;
   let loading: Promise<void> = Promise.resolve();
+  let lit = false;
 
   const begin = (): void => {
     if (stopped) return;
@@ -84,11 +85,9 @@ export function startTitleBackdrop(deps: TitleBackdropDeps): TitleBackdrop {
       }
       if (stopped) return;
       r.setLite(true);
+      lit = true;
       await r.loadFloor(plan);
-      if (stopped) {
-        r.setLite(false);
-        return;
-      }
+      if (stopped) return;
       const c = pickRoom(plan);
       const t0 = performance.now();
       const frame = (): void => {
@@ -113,7 +112,7 @@ export function startTitleBackdrop(deps: TitleBackdropDeps): TitleBackdrop {
       cancelAnimationFrame(raf);
       deps.setLive?.(false);
       await loading;
-      r.setLite(false);
+      if (lit) r.setLite(false);
     },
   };
 }
