@@ -139,8 +139,8 @@ const appliesAny = (h: Creature, conditions: string[]): boolean =>
   h.actions.some((a) => (a.applies !== undefined && conditions.includes(a.applies.condition)) || (a.alsoApplies ?? []).some((e) => conditions.includes(e.condition)));
 
 /**
- * Threat potions, a bonus action (the dust, an action) while the matching foe is in the fight: Freedom (Draught of Loose Limbs, Oil of
- * Slipperiness) against a foe that paralyzes, restrains, grapples or slows; Protection (Warding Draught) against aberrations,
+ * Threat potions, a bonus action (the dust, an action) while the matching foe is in the fight: Freedom (Potion of Freedom of Movement, Oil of
+ * Slipperiness) against a foe that paralyzes, restrains, grapples or slows; Protection (Potion of Protection from Evil and Good) against aberrations,
  * celestials, elementals, fey, fiends and undead that charm or frighten (or a boss of those types, or two of them); the Dust of
  * Appearance thrown at an invisible foe within 20 ft. Each is used once.
  */
