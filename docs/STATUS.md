@@ -569,16 +569,16 @@ them, so the tuning does not count them.
   bare names as keys, every other source is `folder/name` (`monsters/aboleth`, `decals/moss_patch`, `silhouettes/sil_owl`).
 - **Reveal.** The solved board fades into the picture's own painting (`pictureUrl`, `skin.pictureUrl`); a silhouette has no painting,
   so it is drawn in a gilded gradient through a CSS mask (`.tf-pz-pc-art.is-gilded`).
-- **Masks** (`tools/gen_picture_masks.py`, GENERATED `src/puzzles/pictureMasks.ts`, about 184 KB in one file, so no lazy split).
+- **Masks** (`tools/gen_picture_masks.py`, GENERATED `src/puzzles/pictureMasks.ts`, about 192 KB in one file, so no lazy split).
   Subject map per source: alpha for cut-outs; for full-bleed paintings (spell icons) the colour contrast (Lab) against the border
   colour, kept only when it is one clean blob clear of the frame (51 of 80 spells). Tile score = coverage + darkness + edge strength
   (three weights tried), best cut-off inside 40-65 % by IoU, despeckle (isolated tiles out, single holes in). Kept at a size only if
   the silhouette is informative (not a rectangle, not most of the frame, not a bust cut by the frame), IoU of the smoothly upscaled
   mask against the silhouette is above a size threshold (0.62 at 5 up to 0.80 at 15), it beats the best generic shape (ellipse,
   box, diamond) by a margin, and it is not a plain blob (perimeter / 4 sqrt(area), runs per line). Silhouettes only need the IoU.
-  Pool after filtering at sizes 5/6/7/8/9/10/12/13/15 (every extracted source has a mask before filtering: 544): items
+  Pool after filtering at sizes 5/6/7/8/9/10/12/13/15 (every extracted source has a mask before filtering: 576): items
   10/16/30/34/42/45/51/49/59, monsters 3/4/7/8/13/12/14/14/14, heroes 1-3, decals 0/0/1/2/6/6/5/4/9, spells 3/0/3/4/6/7/12/9/11,
-  hangings 2/1/5/7/9/10/6/10/12, rugs 0/0/0/1/4/4/3/3/5, chests 0, silhouettes 13/14/14/14/14/14/14/14/14.
+  hangings 2/1/5/7/9/10/6/10/12, rugs 0/0/0/1/4/4/3/3/5, chests 0, silhouettes (48 now) 38/41/43/45/41/41/42/45/45.
 - **Colour mode** (Color Picross). Difficulty 8-10 on a board of at least 10 x 10 (a screen that can show 9 gets 10 x 10, tiles
   down to 24 px; one that can show less keeps one colour). Colour maps are precomputed for 10/12/13/15 (`PICTURE_COLORS`: palette
   of 2-3 colours from k-means in Lab on the subject pixels, 2 bits a tile; 379 pictures including about 140 monster and 87 hero
