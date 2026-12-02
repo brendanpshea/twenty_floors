@@ -36,6 +36,7 @@ export const SET_PALETTES: Record<HangingSet, SetPalette> = {
   eldritch: { name: 'Eldritch', frame: '#0d1a1c', cloth: '#2c4a52', trim: '#7fe0c0', glow: '#b48cf0', pattern: 'runes' },
   woven: { name: 'Woven', frame: '#2a1c10', cloth: '#7a5632', trim: '#d6a85c', glow: '#f0c878', pattern: 'weave' },
   northern: { name: 'Northern', frame: '#121c28', cloth: '#3a566e', trim: '#b6d6ec', glow: '#d6ecff', pattern: 'knots' },
+  tidal: { name: 'Tidal', frame: '#0c1c1e', cloth: '#2f6a68', trim: '#c8a868', glow: '#8ff0e0', pattern: 'waves' },
   ancient: { name: 'Ancient', frame: '#2a1a14', cloth: '#9a5a3a', trim: '#e0b080', glow: '#ffcf9a', pattern: 'stripes' },
 };
 
@@ -53,7 +54,7 @@ const FALLBACK_SET: Partial<Record<ThemeId, HangingSet>> = {
   ice: 'northern',
 };
 
-const SET_ORDER: readonly HangingSet[] = ['heraldic', 'eastern', 'machine', 'mourning', 'scholar', 'eldritch', 'woven', 'northern', 'ancient'];
+const SET_ORDER: readonly HangingSet[] = ['heraldic', 'eastern', 'machine', 'mourning', 'scholar', 'eldritch', 'woven', 'northern', 'ancient', 'tidal'];
 
 export interface Dressed {
   set: HangingSet;

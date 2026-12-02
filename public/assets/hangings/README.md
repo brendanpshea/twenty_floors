@@ -15,5 +15,7 @@ Style sets (a floor picks ONE and uses only that set's pieces):
 - scholar: tapestry_star_map, tapestry_medallion
 - machine: banner_gear, banner_gear_scorched, banner_chevrons, banner_golem, banner_anvil, cloth_shapes, tapestry_forge_city, plaque_gears, banner_deco_sun (also library)
 - eldritch: banner_eyes, banner_strider, banner_jellyfish_torn, cloth_loop_stair, cloth_lone_door, tapestry_city_inverted, plaque_tentacle_moon (hell; a rare extra in libraries)
+- tidal: banner_kraken_pearl, tapestry_sunken_colonnade, shield_wave_bronze, cloth_scales_bell (Drowned Temple)
+- ancient (Sunken Necropolis, fifth sheet): frieze_procession, banner_scarab, plaque_lion_stone, banner_lozenge_gold
 
 Data: `src/core/hangings.ts` (`HANGINGS`: id, file, pixel size, themes, kind, set). A file needs a row (a test checks both ways).

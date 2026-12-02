@@ -9,7 +9,7 @@ import type { ThemeId } from './types';
 
 export type HangingKind = 'banner' | 'shield' | 'cloth';
 
-export type HangingSet = 'machine' | 'eldritch' | 'heraldic' | 'eastern' | 'woven' | 'northern' | 'mourning' | 'ancient' | 'scholar';
+export type HangingSet = 'machine' | 'eldritch' | 'heraldic' | 'eastern' | 'woven' | 'northern' | 'mourning' | 'ancient' | 'scholar' | 'tidal';
 
 export interface HangingDef {
   id: string;
@@ -80,6 +80,15 @@ export const HANGINGS: readonly HangingDef[] = [
   { id: 'cloth_lone_door', file: 'cloth_lone_door.webp', w: 235, h: 256, themes: ['hell', 'drowned'], kind: 'cloth', set: 'eldritch' },
   { id: 'banner_jellyfish_torn', file: 'banner_jellyfish_torn.webp', w: 207, h: 256, themes: ['hell', 'library', 'drowned'], kind: 'banner', set: 'eldritch' },
   { id: 'tapestry_city_inverted', file: 'tapestry_city_inverted.webp', w: 256, h: 209, themes: ['hell', 'drowned'], kind: 'cloth', set: 'eldritch' },
+  // Fifth sheet (2 December 2026): the Drowned Temple's tidal set and the Sunken Necropolis's tomb pieces (ancient set).
+  { id: 'banner_kraken_pearl', file: 'banner_kraken_pearl.webp', w: 150, h: 256, themes: ['drowned'], kind: 'banner', set: 'tidal' },
+  { id: 'tapestry_sunken_colonnade', file: 'tapestry_sunken_colonnade.webp', w: 256, h: 174, themes: ['drowned'], kind: 'cloth', set: 'tidal' },
+  { id: 'shield_wave_bronze', file: 'shield_wave_bronze.webp', w: 253, h: 256, themes: ['drowned'], kind: 'shield', set: 'tidal' },
+  { id: 'cloth_scales_bell', file: 'cloth_scales_bell.webp', w: 172, h: 256, themes: ['drowned'], kind: 'cloth', set: 'tidal' },
+  { id: 'frieze_procession', file: 'frieze_procession.webp', w: 256, h: 86, themes: ['necropolis'], kind: 'shield', set: 'ancient', weight: 1.3 },
+  { id: 'banner_scarab', file: 'banner_scarab.webp', w: 143, h: 256, themes: ['necropolis'], kind: 'banner', set: 'ancient', weight: 1.3 },
+  { id: 'plaque_lion_stone', file: 'plaque_lion_stone.webp', w: 222, h: 256, themes: ['necropolis'], kind: 'shield', set: 'ancient', weight: 1.3 },
+  { id: 'banner_lozenge_gold', file: 'banner_lozenge_gold.webp', w: 158, h: 256, themes: ['necropolis'], kind: 'banner', set: 'ancient', weight: 1.3 },
 ];
 
 /** Wide pieces (tapestries, silks) are drawn larger and want a run of wall two or more cells long. Shields and plaques stay small. */
@@ -118,7 +127,7 @@ export const HANGING_PURPOSES: Partial<Record<ThemeId, readonly string[]>> = {
 };
 
 /** Per theme: how likely a set is picked relative to 1 (default 1). The eldritch pieces are a rare extra in libraries. */
-export const HANGING_SET_WEIGHT: Partial<Record<ThemeId, Partial<Record<HangingSet, number>>>> = { library: { eldritch: 0.3 } };
+export const HANGING_SET_WEIGHT: Partial<Record<ThemeId, Partial<Record<HangingSet, number>>>> = { library: { eldritch: 0.3 }, drowned: { tidal: 2 }, necropolis: { ancient: 2 } };
 
 /** Room purposes that never get one (broken or overgrown rooms). */
 export const NO_HANGING_PURPOSES: readonly string[] = ['sanded', 'ruined_stacks', 'collapsed', 'rot', 'overgrown', 'toppled', 'rockfall'];

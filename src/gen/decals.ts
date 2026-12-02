@@ -239,9 +239,20 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
       near('sand_drift', 0.7, 2, (i) => wallN(i) + rg.next());
       near('dust_rubble', 0.3, 1, (i) => wallN(i) + rg.next());
       if (purpose === 'burial' || purpose === 'embalming' || purpose === 'reliquary') near('bone_scatter', 0.4, 1, (i) => wallN(i) + rg.next());
+      near('sand_spill', 0.35, 1, (i) => wallN(i) + rg.next());
+      near('beetle_trail', 0.2, 1);
+      if (boss || purpose === 'reliquary' || purpose === 'frieze') near('gilded_seal', boss ? 0.8 : 0.3, 1, (i) => -wallN(i) + rg.next());
+      near('tile_mosaic_broken', 0.15, 1, (i) => -wallN(i) + rg.next());
     }
     if (theme === 'ice') near('ice_puddle', 0.4, 2);
-    if (theme === 'drowned') near('dust_rubble', 0.3, 1, (i) => wallN(i) + rg.next());
+    if (theme === 'drowned') {
+      near('dust_rubble', 0.2, 1, (i) => wallN(i) + rg.next());
+      near('silt_algae', 0.4, 2, (i) => nearKind(i, CellKind.Water) * 2 + rg.next());
+      near('barnacle_crust', 0.35, 2, (i) => wallN(i) + rg.next());
+      near('kelp_tangle', 0.3, 1, (i) => nearKind(i, CellKind.Water) * 2 + rg.next());
+      near('silt_streak', 0.25, 1);
+      near('tile_mosaic_broken', boss ? 0.7 : 0.15, 1, (i) => -wallN(i) + rg.next());
+    }
     // A web in a corner (crypt, depths and forest stand for the cave-like themes).
     if ((theme === 'crypt' || theme === 'depths' || theme === 'forest') && rg.chance(0.25)) scatter('spider_web', cells.filter((i) => cornerN(i) >= 2), 1, rg);
     if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());

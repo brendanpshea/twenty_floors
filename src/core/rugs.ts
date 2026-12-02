@@ -65,6 +65,11 @@ export const RUGS: readonly RugDef[] = [
   { id: 'net_seaweed', file: 'net_seaweed.webp', w: 256, h: 180, themes: ['sewers', 'marsh', 'drowned'], slots: ['landmark', 'room'], size: [3, 4], tint: false },
   { id: 'neutral_grey', file: 'neutral_grey.webp', w: 256, h: 173, themes: ['depths', 'sewers', 'hold', 'library', 'foundry', 'ice', 'ruin', 'peaks', 'necropolis'], slots: ['room'], size: [3, 4], tint: true, weight: 0.5 },
   { id: 'moss_olive', file: 'moss_olive.webp', w: 256, h: 166, themes: ['sewers', 'marsh', 'fungal', 'ruin'], slots: ['landmark', 'room'], size: [3, 4], tint: true },
+  // Third set (2 December 2026): the Drowned Temple's and the Sunken Necropolis's own rugs.
+  { id: 'mosaic_waves', file: 'mosaic_waves.webp', w: 253, h: 256, themes: ['drowned'], slots: ['boss', 'landmark', 'room'], size: [3, 4], bossSize: [4, 5], tint: false, weight: 2 },
+  { id: 'reed_mat', file: 'reed_mat.webp', w: 256, h: 233, themes: ['drowned', 'necropolis'], slots: ['room'], size: [2, 3], tint: true },
+  { id: 'glyph_runner', file: 'glyph_runner.webp', w: 123, h: 256, themes: ['necropolis'], slots: ['boss', 'room'], size: [4, 5], bossSize: [3, 6], tint: false, weight: 1.5 },
+  { id: 'reed_round', file: 'reed_round.webp', w: 252, h: 256, themes: ['necropolis', 'drowned'], slots: ['landmark', 'room'], size: [2, 3], tint: true },
 ];
 
 export const rugById = (id: string): RugDef | undefined => RUGS.find((r) => r.id === id);

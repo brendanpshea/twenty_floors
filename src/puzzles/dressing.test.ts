@@ -53,7 +53,7 @@ describe('floor dressing', () => {
     }
   });
 
-  it('all nine sets have their own palette, hangings with existing files, and a pattern', () => {
+  it('all ten sets have their own palette, hangings with existing files, and a pattern', () => {
     const colours = new Set<string>();
     for (const [set, p] of Object.entries(SET_PALETTES)) {
       colours.add(p.cloth + p.trim);
@@ -63,7 +63,7 @@ describe('floor dressing', () => {
       }
       expect(p.name.toLowerCase()).toBe(set);
     }
-    expect(colours.size).toBe(9);
+    expect(colours.size).toBe(10);
   });
 
   it('every theme has fallback style and banners', () => {

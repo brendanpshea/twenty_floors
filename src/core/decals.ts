@@ -11,7 +11,8 @@ import type { CreatureType, ThemeId } from './types';
 
 export type DecalId =
   | 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill'
-  | 'acid_pool' | 'ash_pile' | 'bone_scatter' | 'dust_rubble' | 'gem_scatter' | 'hell_circle' | 'ice_puddle' | 'lava_crack' | 'lightning_burn' | 'poison_mist' | 'potion_spill' | 'sand_drift' | 'spider_web' | 'straw_scatter' | 'tar_puddle' | 'water_puddle';
+  | 'acid_pool' | 'ash_pile' | 'bone_scatter' | 'dust_rubble' | 'gem_scatter' | 'hell_circle' | 'ice_puddle' | 'lava_crack' | 'lightning_burn' | 'poison_mist' | 'potion_spill' | 'sand_drift' | 'spider_web' | 'straw_scatter' | 'tar_puddle' | 'water_puddle'
+  | 'silt_algae' | 'barnacle_crust' | 'kelp_tangle' | 'silt_streak' | 'gilded_seal' | 'beetle_trail' | 'tile_mosaic_broken' | 'sand_spill';
 
 export interface DecalDef {
   id: DecalId;
@@ -56,6 +57,15 @@ export const DECALS: readonly DecalDef[] = [
   { id: 'straw_scatter', file: 'straw_scatter.webp', w: 256, h: 249, size: [1.0, 1.5], dim: 0.8 },
   { id: 'tar_puddle', file: 'tar_puddle.webp', w: 256, h: 240, size: [1, 1.6], dim: 0.8 },
   { id: 'water_puddle', file: 'water_puddle.webp', w: 256, h: 210, size: [1, 1.6], dim: 0.85 },
+  // Third sheet (2 December 2026): Drowned Temple and Sunken Necropolis floor marks.
+  { id: 'silt_algae', file: 'silt_algae.webp', w: 256, h: 247, size: [1.3, 2], dim: 0.8 },
+  { id: 'barnacle_crust', file: 'barnacle_crust.webp', w: 256, h: 250, size: [0.9, 1.4], dim: 0.8 },
+  { id: 'kelp_tangle', file: 'kelp_tangle.webp', w: 256, h: 254, size: [1.1, 1.6], dim: 0.8 },
+  { id: 'silt_streak', file: 'silt_streak.webp', w: 256, h: 254, size: [1.5, 2.2], dim: 0.8 },
+  { id: 'gilded_seal', file: 'gilded_seal.webp', w: 256, h: 256, size: [1.6, 2.2], dim: 0.85 },
+  { id: 'beetle_trail', file: 'beetle_trail.webp', w: 256, h: 255, size: [1.2, 1.7], dim: 0.85 },
+  { id: 'tile_mosaic_broken', file: 'tile_mosaic_broken.webp', w: 256, h: 255, size: [1.5, 2.2], dim: 0.85 },
+  { id: 'sand_spill', file: 'sand_spill.webp', w: 256, h: 254, size: [1.3, 1.9], dim: 0.85 },
 ];
 
 export const decalById = (id: string): DecalDef | undefined => DECALS.find((d) => d.id === id);

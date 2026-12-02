@@ -11,3 +11,5 @@ Second sheet: acid_pool, ash_pile, bone_scatter, dust_rubble, gem_scatter, hell_
 lightning_burn, poison_mist, potion_spill, sand_drift, spider_web, straw_scatter, tar_puddle, water_puddle.
 
 The table (pixel size, size in cells, dim) is src/core/decals.ts; placement is src/gen/decals.ts and dressEncounters.
+
+Third sheet (Drowned Temple, Sunken Necropolis): silt_algae, barnacle_crust, kelp_tangle, silt_streak, gilded_seal, beetle_trail, tile_mosaic_broken, sand_spill.
