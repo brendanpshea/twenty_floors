@@ -330,6 +330,10 @@ export interface NavGrid {
    * Only grids made by `createNavGrid` have it.
    */
   convertCell?(p: GridPos, to: 'chasm' | 'water' | 'plain'): void;
+  /** The walkable cells of the floor's boss room (for lair actions), when the plan has one. */
+  readonly bossRoomCells?: readonly GridPos[];
+  /** Make these cells difficult terrain (cost 2) or ordinary again, on THIS grid only (lair actions: slick ice, roots, slime). */
+  setSlow?(cells: readonly GridPos[], on: boolean): void;
   /**
    * Close (true) or open (false) a locked door over these cells on THIS grid only: closed, they are neither walkable nor see-through
    * (the cells themselves can still be seen from outside). Only grids made by `createNavGrid` have it.
@@ -778,6 +782,38 @@ export interface MonsterLegendary {
   resistance?: number;
 }
 
+/**
+ * One SRD lair action, as data (src/rules/lairActions.ts runs it). It is announced on one lair turn (the `area` is marked on the board and a line
+ * is logged) and lands on the next, so the hero can step out. Everything after `area` is optional and stacks: a save, damage, a condition,
+ * a shove, ground left behind, a summon.
+ */
+export interface LairAction {
+  id: string;
+  name: string;
+  /** Logged and floated when it is announced ("Ice cracks overhead..."). */
+  warn: string;
+  /** Logged when it lands. */
+  lands?: string;
+  /** The tint of the marks and the effect. */
+  element: DamageType;
+  /** Where it falls: bursts around the hero's side, a line from the boss, or nowhere (a summon). */
+  area?:
+    | { shape: 'burst'; radius: number; count?: number }
+    | { shape: 'line'; length: number }
+    /** Cells in the boss's reach (a lash, a tether): a burst around the boss itself. */
+    | { shape: 'around'; radius: number };
+  save?: { ability: Ability; dc: number; halfOnSave?: boolean };
+  damage?: { dice: Dice; type: DamageType };
+  /** Applied to those who fail the save (everyone in the area when there is no save). */
+  condition?: { condition: Condition; rounds: number; saveEnds?: boolean };
+  /** Forced movement of those who fail the save: toward the boss (negative) or away (positive), in cells. */
+  shove?: number;
+  /** What the area leaves for `rounds` rounds: difficult ground, and/or a hurt or a condition for whoever starts a turn in it or steps into it. */
+  ground?: { rounds: number; difficult?: boolean; slick?: boolean; save?: { ability: Ability; dc: number; halfOnSave?: boolean }; damage?: { dice: Dice; type: DamageType }; condition?: { condition: Condition; rounds: number }; label: string };
+  /** A scaled spirit (src/rules/summon.ts templates) that joins the boss's side. */
+  summon?: { template: string; level: number; name: string; count?: number };
+}
+
 export interface MonsterDef {
   id: string;
   name: string;
@@ -847,6 +883,8 @@ export interface MonsterDef {
    * to the nearest other creature within 3 cells), 'corrode' (a failed save lowers the target's AC by 1 for the fight), 'cloud' (a 2-cell
    * haze for 1 round: Constitution save or Poisoned).
    */
+  /** SRD lair actions (docs/BOSS_KITS.md, "Lair actions"): while this boss lives and fights in its boss room, one is announced each round on Initiative count 20. */
+  lair?: { actions: LairAction[] };
   deathBurst?: {
     label: string;
     radius: number;
@@ -1699,7 +1737,7 @@ export type GameEvent =
    * announced for the next round and lingering zones (`primed` while they only warn). 'strike': these cells were hit now (effect, then
    * the saves and damage follow as ordinary events). 'tremor': the lair shakes; `primed` announces it for the next round. 'clear': nothing left.
    */
-  | { type: 'lairFx'; fx: 'show' | 'strike' | 'tremor' | 'clear'; marks?: LairMarkView[]; cells?: GridPos[]; element?: DamageType; primed?: boolean }
+  | { type: 'lairFx'; fx: 'show' | 'strike' | 'tremor' | 'clear'; marks?: LairMarkView[]; cells?: GridPos[]; element?: DamageType; primed?: boolean; label?: string }
   | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
   | { type: 'conditionRemoved'; creatureId: string; condition: Condition }
@@ -1803,6 +1841,13 @@ export interface CombatApi {
   heroHidden(): boolean;
   /** The hero's Stealth numbers when the Vanish rule is on (see CombatOptions.heroStealth). */
   readonly heroStealth: { bonus: number; mode: 'normal' | 'advantage' | 'disadvantage' } | undefined;
+  /**
+   * The boss's lair acts each round on Initiative count 20 (src/rules/lairActions.ts): the number of creatures in `order` that act before it, or
+   * undefined when no lair is at work in this fight. The HUD draws a "Lair" chip at that place.
+   */
+  readonly lairAt: number | undefined;
+  /** What the lair has announced and not yet landed, for the HUD. */
+  readonly lairNext: string | undefined;
   /** Cells the active creature can still walk to this turn (includes its own cell at cost 0). */
   reachable(): ReachableCell[];
   /**
@@ -2195,6 +2240,8 @@ export interface HudInitiativeEntry {
   defId?: string;
   /** This foe carries the floor's key (a gold key badge on its tile); it drops it when it falls. */
   key?: boolean;
+  /** The boss's lair, acting on Initiative count 20: a small "Lair" chip, not a creature. The text is its tooltip (what it has announced). */
+  lair?: string;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */

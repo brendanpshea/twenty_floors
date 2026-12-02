@@ -137,6 +137,22 @@
   --tf-faction: #7fb2e6;
   background: linear-gradient(180deg, rgba(30, 52, 80, 0.9), rgba(13, 22, 34, 0.95));
 }
+/* The boss's lair on Initiative count 20: a small violet chip, not a creature. */
+.tf-tile--lair {
+  --tf-faction: #b78cff;
+  width: 40px;
+  height: 30px;
+  padding: 0;
+  cursor: default;
+  background: linear-gradient(180deg, rgba(58, 30, 86, 0.92), rgba(24, 12, 38, 0.96));
+}
+.tf-tile--lair .tf-bar {
+  display: none;
+}
+.tf-tile--lair .tf-tile-letter {
+  font-size: 0.8em;
+  letter-spacing: 0.02em;
+}
 .tf-tile-letter {
   font-family: var(--tf-serif);
   font-size: 1.25em;

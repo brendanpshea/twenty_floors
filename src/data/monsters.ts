@@ -22,6 +22,7 @@ import { TOUGH_DEPTHS } from './monsters/toughDepths';
 import { TOUGH_SEWERS_HOLD } from './monsters/toughSewersHold';
 import { TOUGH_WARRENS } from './monsters/toughWarrens';
 import { addLateBossToughness } from './monsters/lateBosses';
+import { addLairActions } from './monsters/lairActions';
 
 const BASE_MONSTERS: MonsterDef[] = [
   {
@@ -3608,7 +3609,7 @@ export const MAGIC_ACTION_NAMES: ReadonlySet<string> = new Set([
   'Spirit Guardians', 'Thunderwave', 'Vitriolic Sphere', 'Wall of Fire', 'Faerie Fire',
 ]);
 
-const TAGGED_MONSTERS: MonsterDef[] = addLateBossToughness(BASE_MONSTERS).map((m) => ({
+const TAGGED_MONSTERS: MonsterDef[] = addLairActions(addLateBossToughness(BASE_MONSTERS)).map((m) => ({
   ...m,
   actions: m.actions.map((a) => (MAGIC_ACTION_NAMES.has(a.name) && !a.effects?.includes('magic') ? { ...a, effects: [...(a.effects ?? []), 'magic'] } : a)),
 }));

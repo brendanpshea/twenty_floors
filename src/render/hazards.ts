@@ -35,7 +35,7 @@ const BRIMSTONE = 0xffd23a;
 const FROST = 0x9fdcff;
 
 /** The tint of each damage type of the dragon's lair effects. */
-const ELEMENT_TINT: Record<string, number> = { fire: FIRE, cold: FROST, lightning: 0x5f98ff, poison: 0x7ad04a, acid: 0xb4e03a, bludgeoning: 0xb8ac98 };
+const ELEMENT_TINT: Record<string, number> = { fire: FIRE, cold: FROST, lightning: 0x5f98ff, poison: 0x7ad04a, acid: 0xb4e03a, bludgeoning: 0xb8ac98, necrotic: 0xa070e0, psychic: 0xe070c0, thunder: 0xc8c8d8, force: 0xd0a0ff, radiant: 0xffe890, piercing: 0xd8e8f0 };
 
 /** The tint of a vent's breath. */
 function breath(view: HazardView): number {

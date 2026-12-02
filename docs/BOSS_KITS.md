@@ -211,3 +211,89 @@ Misses: floor 9 (-11, the room budget jumps in chunks), floor 10 (+8), 12 (+18, 
 **Run times:** one whole-floor sweep of floors 3-20 at 60 runs took about 2 minutes (four passes in all: baseline, first ramp, one re-tune, one confirmation); a boss-room check of ten cells at 40 fights about 45 seconds.
 
 **Tests changed deliberately:** `balance.test.ts` measures floor 12 at its tuned depthScale (at a multiplier of 1 the clay golem floor with the ramp gave 15%, bound 0.2; the real game never plays it untuned); a second spirit of one kind in a fight is lettered ("Grave Spirit B", `combat.ts`) after the smoke test caught two spirits with one name on the initiative strip; `bossKits.test.ts` no longer requires creature-bane bosses to be kit-free; `data.test.ts` skips the spell effects of `monster_call_*` / `monster_power_word*` actions.
+
+## Lair actions (floors 10-19)
+
+SRD lair actions, as data, for the bosses that have them. While such a boss lives and the fight is in its boss room (the boss in the room, a hero-side
+creature in it too), the lair takes **one turn a round on Initiative count 20**, losing ties: after every creature that rolled 20 or more, so
+usually first in the round. It shows on the initiative strip as a small violet **Lair** chip (its tooltip names what it has announced). On its
+turn it **lands what it announced on the last lair turn, then announces the next**: a different action each time (the 5e rule, never the same one
+twice running), its cells **marked on the board** (the lair hazard marks of `src/render/hazards.ts`, bright squares with a core) and a line logged and
+floated ("Ice cracks overhead..."). So the hero always has a full turn to step out. Monsters ignore it and are never hurt by it; the hero bot and the
+companion keep off the marked cells (and off ground that bites) with the hazard avoidance of `src/rules/hazardView.ts` (`combat.unsafeCell`, `evacuate`).
+The boss does not stand in its own marks' way: it is never a victim.
+
+Code: `MonsterDef.lair` and `LairAction` in `src/core/types.ts`; the tunables, `pickLairAction` in `src/rules/lairActions.ts` (`LAIR_ACTIONS`: `mode`
+'on'/'off', `dcBonus`, `damageFactor`, `aimChance`, `scatter`); the engine `lairTurn` / `lairTurnIfDue` / `lairLand` / `lairGroundHit` in `src/rules/combat.ts`
+(the pseudo-turn is placed in `nextLiving` and the begin loop by the count-20 slot, `combat.lairAt`); the data in `src/data/monsters/lairActions.ts`
+(`LAIR_ACTION_LISTS`, attached to the bestiary in `src/data/monsters.ts`); `NavGrid.bossRoomCells` and `NavGrid.setSlow` (difficult ground) in `src/gen/nav.ts`;
+chip in `src/game/hudModel.ts`, `src/ui/hud.ts`; playback in `src/game/playback.ts` (`lairFx`, reused from the floor-20 lair: `show` marks, `strike` effect).
+Tests: `src/rules/lairActions.test.ts`. Measurement: `src/balance/lairActions.test.ts` (opt-in, below), `src/balance/lairShot.test.ts` (screenshot data).
+
+**An action is data** (`LairAction`): where it falls (`area`: a burst of radius r around the hero's side, `count` bursts; a line from the boss; a burst around
+the boss), what it does to those in the cells (`save`, `damage`, a `condition`, a `shove` toward or away from the boss) and what it leaves
+(`ground`: difficult terrain for N rounds, slick ice that trips on a failed Dex save, a hurt or a condition for whoever starts a turn there or steps in,
+once a turn for each patch), or a `summon` (a scaled spirit from the summon system, `docs/SUMMONS.md`: no cells, only the warning, the spirit rises on the next lair
+turn; none is called when the boss already has `SUMMON_CAP` spirits). DC about the creature's own (DMG guidance), damage 2d10 to 3d10 for dragons and the lich,
+2d8 to 3d8 for the aboleth and the vampire.
+
+| Boss | Floors it holds (themes) | Lair actions (DC) |
+|---|---|---|
+| Adult white dragon | ice 12, 13, 16 | Freezing Fog (CON 19, 3d8 cold, slows the ground 2 rounds), Falling Ice (3 bursts, DEX 19, 2d10 piercing), Slick Ice (2 patches, trips on a failed DEX save, 3 rounds) |
+| Adult silver dragon | ice 17 | Freezing Fog (CON 20), Icy Wind (a line of 8, STR 20, 2d10 cold, pushed 3 and prone) |
+| Adult green dragon | ruin 15, 17, 19 | Grasping Roots (2 bursts, STR 18 or restrained, slows ground 3 rounds), Wall of Thorns (a line of 6, DEX 18, 2d10 piercing, thorny ground 1d8), Luring Mist (WIS 18 or pulled 4 cells toward the dragon) |
+| Adult red dragon | lair 20 (not used, see below) | Magma Eruption (3 bursts, DEX 21, 3d10 fire, burning ground 2d6), Tremor (DEX 21 or prone), Volcanic Gas (CON 21 or poisoned, lingering gas) |
+| Aboleth | marsh 10, sewers | Grasping Slime (STR 16 or restrained, slows ground), Tentacle Lash (a line of 5, STR 16, 3d8), Psychic Drain (WIS 16, 3d8 psychic), Slime Spirit (summons an aberrant spirit) |
+| Lich | ruin 18 | Life Drain (2 bursts, CON 20, 3d10 necrotic), Spectral Hand (STR 20 or restrained, 2d8 force), Stilled Air (WIS 20 or slowed) |
+| Mummy lord | ruin 14, 16 | Whirling Sand (CON 17, 2d8, blinded), Dread of the Tomb (WIS 17 or frightened), Grasping Hands (STR 17 or restrained, slows ground) |
+| Vampire | ruin 13 | Grasping Shadows (STR 17 or restrained, slows ground), Chill Mist (slows ground, 2d6 necrotic a turn, CON 17 half), Bat Swarm (summons a Wild spirit as a bat swarm) |
+
+Not done: **wall cells** (blocked cells for N rounds; the thorns and ice are difficult, damaging ground instead of a wall), a real **silence** for the lich
+(there is no silence condition; Stilled Air slows), the **floor-20 dragons** (the lair floor keeps its own system, `src/core/lair.ts`, `lairRound`: five
+strikes a round plus colour effects, a different shape from one action a round; `lairBoss` returns nothing when the plan has `hazards.lair`, so a floor-20
+dragon never gets both. The adult red dragon's actions are therefore only in the data and the unit tests until a red dragon is a floor boss elsewhere).
+The undead (lich, mummy lord, vampire) now also list the `ruin` theme (`EXTRA_THEMES` in the data file) so they can be floor bosses there.
+
+**Floors changed** (`src/rules/encounterTable.ts`): ruin 13 treant to vampire, ruin 14 cloud giant to mummy lord, ruin 16 storm giant to mummy lord, ruin 18 storm
+giant to lich (ruin 12, 15, 17, 19 keep their bosses). The fixed run gets the mummy lord on floor 16 and keeps the green dragon on 17; the others show in randomized runs.
+Escort scales for the mummy lord floors were cut (14: 1.84 to 1.0, 16: 1.31 to 0.8): a CR 15 undead with legendary actions is its own wall.
+New creature banes (`CREATURE_BANES`): lich Potion of Speed, then Protection from Evil and Good; mummy lord Heroism, then Resistance (Necrotic); vampire Protection
+from Evil and Good, then Heroism. (Mummies are vulnerable to fire, but there is no fire consumable to hand the hero: Alchemist's Fire and a radiant weapon do not exist as items.)
+
+**Ramp replaced** (`LATE_BOSS.perBoss`, a key `id@depth` beats `id`): the raw late-boss ramp (hit points, flat damage, DC, attack) is cut on these bosses so the lair does the work:
+white dragon 0.5 (0.25 at 12, 0.3 at 13, 0.6 at 16), silver 0.9, green 0.8, aboleth 0.7, vampire 0.5, mummy lord 0.15 (0 at 14, 0.1 at 16), lich 0.6. The steps table was
+re-tuned for floors 10 (14 to 12), 12 (17 to 18) and 13 (13 to 15) and `depthScale` for floors 9 (0.73 to 0.7), 12 (0.4 to 0.45) and 13 (0.4 to 0.5).
+The floor-20 lair got its own lift: adult hit points 1.15 to 1.4, stalactites 5 to 7 a round, brood 1-2 to 1-3 young dragons.
+
+**Floor clears** (expert hero + Blink Dog, kits at 0.7, seeds 4000 + depth, 60 runs a cell, one sweep of floors 3-20 about 2 minutes; "before" is the state at the start of this
+pass, measured the same way; the target is 72 - 1.4 x (floor - 3)):
+
+| Floor | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| target | 72 | 71 | 69 | 68 | 66 | 65 | 64 | 62 | 61 | 59 | 58 | 57 | 55 | 54 | 52 | 51 | 50 | 47 |
+| before | 72 | 68 | 67 | 68 | 65 | 67 | 52 | 70 | 58 | 77 | 70 | 57 | 57 | 55 | 57 | 52 | 55 | 62 |
+| after | 72 | 68 | 67 | 68 | 65 | 67 | 72 | 63 | 58 | 58 | 58 | 57 | 57 | 52 | 58 | 52 | 55 | 42 |
+
+Floor 9 stays 8 high: its room budget jumps in chunks (0.715 and 0.72 give 72, 0.725 gives 52), so no `depthScale` lands in between. Floor 20 is 5 low (45 at 100 runs); it needed the brood and the stalactites, boss hit points alone moved it only 63 to 55 at twice the hit points.
+
+**Boss room only** (fresh, rested hero, 40 fights, seeds 700+, `LAIRACTIONS=1 npx vitest run src/balance/lairActions.test.ts`, about 80 s; "lair off" is the same
+boss with the reduced ramp but no lair actions; the bane is the first creature bane in the pack):
+
+| Boss | Floor | Lair off | Lair, no bane | With bane | First bane |
+|---|---|---|---|---|---|
+| Adult white dragon | ice 12 | 70% | 40% | 70% | Heroism |
+| Adult white dragon | ice 16 | 63% | 55% | 63% | Heroism (Speed: 80%) |
+| Adult silver dragon | ice 17 | 93% | 75% | 83% | Heroism (Speed: 93%) |
+| Adult green dragon | ruin 15 | 78% | 35% | 53% | Heroism (Speed: 73%) |
+| Adult green dragon | ruin 17 | 75% | 53% | 68% | Heroism (Speed: 80%) |
+| Aboleth | marsh 10 | 75% | 38% | 73% | Protection from Evil and Good |
+| Vampire | ruin 13 | 68% | 23% | 50% | Protection from Evil and Good |
+| Mummy lord | ruin 14 | 43% | 35% | 78% | Heroism |
+| Mummy lord | ruin 16 | 83% | 70% | 78% | Heroism |
+| Lich | ruin 18 | 80% | 65% | 83% | Speed (Protection: 60%) |
+
+The lair costs the hero 10 to 40 points (it spends its turns stepping out). The dragons' Heroism bane (a fear answer) is weaker than Speed against the lair; the lists put Heroism first for
+the Frightful Presence, which the lair does not change. Silver 17 and the white 16 / mummy 16 / lich 18 rooms are soft without a bane (55 to 75%), within noise of the 50-65% aim.
+
+**Run times:** the main pass (three boss-room runs of 10 cells at 40 fights, five whole-floor sweeps at 60 runs of 7 to 18 floors, a handful of floor 20 runs at 100) about 25 minutes of
+compute in all; each boss-room run about 80 s, a full sweep about 2.3 minutes.

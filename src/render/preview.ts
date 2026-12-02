@@ -527,6 +527,24 @@ async function setup(): Promise<void> {
       renderer.focusCamera({ x: cx, y: cy }, { instant: true });
     }
   }
+  // `lairshot=<json>`: a lair action as the fight shows it (see src/balance/lairShot.test.ts, which writes the json from a real fight): the boss and
+  // hero, the marks announced or left on the floor, and (`effect`) the landing effect a moment after load.
+  const lairShot = params.get('lairshot');
+  if (lairShot) {
+    const d = JSON.parse(lairShot) as { boss: { id: string; cell: GridPos }; hero: GridPos; marks: { cell: GridPos; kind: 'strike' | 'zone'; element: string; primed: boolean; label: string }[]; effect?: { cells: GridPos[]; element: string; at: number } };
+    const def = MONSTERS.find((m) => m.id === d.boss.id);
+    if (def) renderer.spawnEntity('lair_boss', def.visual, d.boss.cell, { faction: 'enemy', size: def.size });
+    heroCell = d.hero;
+    renderer.placeEntity('hero', heroCell);
+    d.marks.forEach((m, i) => renderer.setHazard?.(`ls_${i}`, m.cell, { kind: 'mark', markKind: m.kind, element: m.element as never, primed: m.primed, label: m.label }));
+    if (d.effect) {
+      const fx = d.effect;
+      window.setTimeout(() => {
+        if (fx.cells.length > 0) void renderer.hazardEffect?.(fx.cells.length === 1 ? 'collapse' : 'ventErupt', fx.cells, { element: fx.element });
+      }, fx.at);
+    }
+    renderer.focusCamera({ x: Math.round((d.boss.cell.x + d.hero.x) / 2), y: Math.round((d.boss.cell.y + d.hero.y) / 2) }, { instant: true });
+  }
   if (params.get('hazard') === '1') {
     // Danger markers on every chasm / lava cell near the hero, plus a few water cells.
     const cells: CellHighlight[] = [];

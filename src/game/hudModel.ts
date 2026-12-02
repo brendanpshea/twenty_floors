@@ -74,6 +74,19 @@ export interface HudInputs {
  * A swarm shares one Initiative count (GROUP_INITIATIVE_MIN or more of a kind), so its tiles sit side by side: show the run as one
  * tile ("Giant Rat x6", the living ones, health as their average) instead of ten portraits. Tapping it selects the first of them.
  */
+/** The boss's lair acts on count 20: a small "Lair" chip stands where it falls in the order (after `lairAt` creatures of it). */
+function withLairChip(combat: CombatApi, entries: HudInitiativeEntry[]): HudInitiativeEntry[] {
+  const at = combat.lairAt;
+  if (at === undefined) return entries;
+  const chip: HudInitiativeEntry = { id: 'lair', name: 'Lair', faction: 'enemy', hpFraction: 0, active: false, dead: false, lair: combat.lairNext ?? 'The lair acts on count 20, once a round.' };
+  const at0 = combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id);
+  const rank = new Map(at0.map((id, i) => [id, i] as const));
+  const k = entries.findIndex((e) => (rank.get(e.id) ?? 0) >= at);
+  const out = entries.slice();
+  out.splice(k < 0 ? out.length : k, 0, chip);
+  return out;
+}
+
 function collapseCrowds(combat: CombatApi, entries: HudInitiativeEntry[]): HudInitiativeEntry[] {
   const kinds = new Map<string, number>();
   for (const c of combat.creatures()) if (c.faction === 'enemy') kinds.set(c.defId, (kinds.get(c.defId) ?? 0) + 1);
@@ -301,7 +314,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       actionAvailable: playerTurn && (!combat.turn.actionUsed || attacksLeft(combat) > 0),
       bonusAvailable: playerTurn && !combat.turn.bonusUsed,
       // Before the fight has begun the engine has rolled no order yet: show everyone who is in it.
-      initiative: collapseCrowds(combat, (combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id)).flatMap((id) => {
+      initiative: collapseCrowds(combat, withLairChip(combat, (combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id)).flatMap((id) => {
         const c = combat.creature(id);
         if (!c) return [];
         const dead = state.shownDead.has(id);
@@ -325,7 +338,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             ...(combat.round <= 1 && combat.surprised.includes(id) && !dead ? { surprised: true } : {}),
           },
         ];
-      })),
+      }))),
     };
     const perAction = player.resources['_attacks']?.current ?? 1;
     // Action unused with an enemy next to the hero: End Turn hints at Dodge.

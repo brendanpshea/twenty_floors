@@ -552,6 +552,9 @@ export const CREATURE_BANES: Record<string, CreatureBane> = {
   cloud_giant: bruiser(),
   fire_giant: bruiser(),
   rakshasa: fiendish(),
+  lich: { banes: ['potion_of_speed', 'potion_of_protection'], hint: 'Notes warn the boss drains life and holds foes in spectral hands. Speed or a ward against the undead helps.', danger: 'It drains life and holds you fast.', nudge: 'It quickens you.' },
+  mummy_lord: { banes: ['potion_of_heroism', 'potion_of_resistance_necrotic'], hint: 'Notes warn the boss fills the tomb with dread. Nerve, or a ward against necrotic force, helps.', danger: 'It fills the tomb with dread.', nudge: 'It shrugs off the dread.' },
+  vampire: { banes: ['potion_of_protection', 'potion_of_heroism'], hint: 'Notes warn the boss charms and calls shadow and bats. A ward against the undead, or nerve, helps.', danger: 'It charms and binds with shadow.', nudge: 'It turns the charm.' },
   archmage: { banes: ['potion_of_resistance_force', 'potion_of_speed'], hint: 'Notes warn the boss hurls bolts of force and stuns with a word. A ward against force, or speed to reach it, helps.', danger: 'Four bolts of force a turn.', nudge: 'It dulls the bolts.' },
 };
 
@@ -660,15 +663,26 @@ export const LATE_BOSS = {
   dc: 0.4,
   /** Attack bonus per floor past 9. */
   hit: 0.3,
-  /** Per-boss multiplier on the whole bump (default 1). */
-  perBoss: {} as Record<string, number>,
+  /**
+   * Per-boss multiplier on the whole bump (default 1; a key `id@depth` beats `id`). The bosses with lair actions (src/data/monsters/lairActions.ts) take a
+   * fraction: their difficulty comes from the lair, not from raw numbers. The depth keys are there because the steps below were tuned on the golem floors.
+   */
+  perBoss: {
+    adult_white_dragon: 0.5, 'adult_white_dragon@12': 0.25, 'adult_white_dragon@13': 0.3, 'adult_white_dragon@16': 0.6,
+    adult_silver_dragon: 0.9,
+    adult_green_dragon: 0.8,
+    aboleth: 0.7,
+    vampire: 0.5,
+    mummy_lord: 0.15, 'mummy_lord@14': 0, 'mummy_lord@16': 0.1,
+    lich: 0.6,
+  } as Record<string, number>,
   /** Effective floors past 9 by depth (the bump is linear in this; the golem floors 10-13 need more than one a floor). */
-  steps: { 10: 10.5, 11: 12, 12: 17, 13: 13, 14: 6, 15: 8.5, 16: 10.5, 17: 8.5, 18: 7.5, 19: 11 } as Record<number, number>,
+  steps: { 10: 12, 11: 12, 12: 18, 13: 15, 14: 6, 15: 8.5, 16: 10.5, 17: 8.5, 18: 7.5, 19: 11 } as Record<number, number>,
 };
 
 export function toughenLateBoss(boss: Creature, depth: number): void {
   if (KIT_CONTROL.mode === 'off' || depth < LATE_BOSS.from || depth > LATE_BOSS.to) return;
-  const k = LATE_BOSS.perBoss[boss.defId] ?? 1;
+  const k = LATE_BOSS.perBoss[`${boss.defId}@${depth}`] ?? LATE_BOSS.perBoss[boss.defId] ?? 1;
   const over = (LATE_BOSS.steps[depth] ?? depth - 9) * k;
   boss.maxHp = Math.round(boss.maxHp * (1 + LATE_BOSS.hp * over));
   boss.hp = boss.maxHp;

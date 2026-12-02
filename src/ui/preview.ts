@@ -434,6 +434,20 @@ const SCREENS: Record<string, Runner> = {
     }
     pushHud();
   },
+  // The boss's lair on Initiative count 20: ?screen=hud-lair (a "Lair" chip stands in the order; &warn=0 for no announcement, &round=n).
+  'hud-lair': () => {
+    hud = combatHud();
+    if (hud.combat) {
+      const warn = params.get('warn') === '0' ? undefined : 'Ice cracks overhead…';
+      hud.combat.round = Number(params.get('round') ?? 3);
+      hud.combat.initiative = [
+        { id: 'lair', name: 'Lair', faction: 'enemy', hpFraction: 0, active: false, dead: false, lair: warn ?? 'The lair acts on count 20, once a round.' },
+        ...hud.combat.initiative,
+      ];
+    }
+    if (params.get('warn') !== '0') hud.log = [...hud.log, 'Ice cracks overhead…'];
+    pushHud();
+  },
   // The action bar with the More menu open: ?screen=hud-more&click=.tf-act--more
   'hud-more': () => {
     hud = combatHud();

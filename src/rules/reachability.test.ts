@@ -18,7 +18,6 @@ import { makePlan } from './testing/fixtures';
 const NEVER_APPEARS: Record<string, string> = {
   imp: 'CR 1 hell escort filler: hell is floors 15-19 only, and from floor 15 escort extras must be CR 3+ (ENCOUNTER_TUNING.escortExtraStrongFrom). Option: a summoned familiar of a hell caster.',
   kobold_warrior: 'CR 1/8: the strength floor of floor 20 (src/rules/lairEncounters.ts) and the no-weak-filler rule for escorts from floor 15 (ENCOUNTER_TUNING.escortExtraStrongFrom) leave no place for it; the final floor fields the house kobolds instead.',
-  lich: 'CR 21 boss; the library floors (7-15) have tuned bosses of CR 6-12. Option: a lair-depth floor boss, or a final-floor variant.',
   pit_fiend: 'CR 20 boss; hell floors (15-19) end on a balor (CR 19). Option: a floor 20 alternative to the lair, or replace the balor on floor 19.',
   ancient_white_dragon: 'CR 20 boss; ice floors end by 18. Option: lair floor variant.',
   ancient_red_dragon: 'CR 24 boss; the lair (floor 20) boss is the adult red dragon (CR 17) by balance. Option: a harder lair variant after a win.',

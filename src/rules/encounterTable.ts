@@ -137,12 +137,12 @@ export const THEME_TUNING: ThemeTuning = {
   },
   ruin: {
     12: { budget: 5097, boss: 'treant', bossScale: 3.44, modelClear: 0.65 },
-    13: { budget: 8322, boss: 'treant', bossScale: 3.77, modelClear: 0.60 },
-    14: { budget: 8543, boss: 'cloud_giant', bossScale: 1.84, modelClear: 0.65 },
+    13: { budget: 8322, boss: 'vampire', bossScale: 3.77, modelClear: 0.60 },
+    14: { budget: 8543, boss: 'mummy_lord', bossScale: 1.0, modelClear: 0.65 },
     15: { budget: 9883, boss: 'adult_green_dragon', bossScale: 1.45, modelClear: 0.84 },
-    16: { budget: 13680, boss: 'storm_giant', bossScale: 1.31, modelClear: 0.73 },
+    16: { budget: 13680, boss: 'mummy_lord', bossScale: 0.8, modelClear: 0.73 },
     17: { budget: 14804, boss: 'adult_green_dragon', bossScale: 2.89, modelClear: 0.71 },
-    18: { budget: 18408, boss: 'storm_giant', bossScale: 1.14, modelClear: 0.81 },
+    18: { budget: 18408, boss: 'lich', bossScale: 1.14, modelClear: 0.81 },
     19: { budget: 16605, boss: 'adult_green_dragon', bossScale: 1.59, modelClear: 0.73 },
   },
   hell: {

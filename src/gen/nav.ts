@@ -142,6 +142,9 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
   // Cells turned into a chasm (1) or open water (2) during play by a collapsing floor or breaking ice (plan.hazards): this grid only.
   let over: Uint8Array | null = null;
   let cost0: Uint8Array | null = null;
+  // Cells made difficult for a while by a lair action (setSlow), and the boss room's cells (built on first use).
+  const slowed = new Set<number>();
+  let bossCells: GridPos[] | null = null;
 
   // A copy of the kinds with a locked door's cells as walls, while one is shut (setGate): sight stops at the door.
   let sight: Uint8Array | null = null;
@@ -420,6 +423,27 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
         const i = p.y * w + p.x;
         cost[i] = closed ? 0 : (cost0[i] as number);
         sight[i] = closed ? CellKind.Wall : (kinds[i] as number);
+      }
+    },
+    get bossRoomCells(): readonly GridPos[] {
+      if (bossCells === null) {
+        bossCells = [];
+        const boss = plan.rooms.find((r) => r.role === 'boss');
+        if (boss) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (plan.roomIds[y * w + x] === boss.id && plan.kinds[y * w + x] === CellKind.Floor) bossCells.push({ x, y });
+      }
+      return bossCells;
+    },
+    setSlow: (cells, on) => {
+      for (const p of cells) {
+        if (!inb(p)) continue;
+        const i = p.y * w + p.x;
+        if (on && cost[i] === 1) {
+          cost[i] = 2;
+          slowed.add(i);
+        } else if (!on && slowed.has(i)) {
+          if (cost[i] === 2) cost[i] = 1;
+          slowed.delete(i);
+        }
       }
     },
     convertCell: (p, to) => {

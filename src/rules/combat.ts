@@ -15,6 +15,8 @@ import type {
   Faction,
   GameEvent,
   GridPos,
+  LairAction,
+  LairMarkView,
   NavGrid,
   MonsterRole,
   MonsterDef,
@@ -58,6 +60,7 @@ import { SUMMON_CAP, casterProfile, getSummonSpec, isSummon, makeSummon, planSum
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
+import { LAIR_ACTIONS, burstCells, lairActionThreatens, pickLairAction } from './lairActions';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -147,6 +150,8 @@ export interface CombatOptions {
    * beats LOSES TRACK of it (see `lostTrack`). Omitted: no vanish.
    */
   heroStealth?: { bonus: number; mode: RollMode };
+  /** The boss room's cells for lair actions (default: the nav grid's `bossRoomCells`). For tests. */
+  lairRoom?: readonly GridPos[];
 }
 
 /**
@@ -733,6 +738,195 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     });
   }
 
+  // ------------------------------------------------------------------ lair actions (src/rules/lairActions.ts, docs/BOSS_KITS.md)
+
+  const lairRoomCells: readonly GridPos[] = options.lairRoom ?? nav.bossRoomCells ?? [];
+  const lairRoomKeys = new Set(lairRoomCells.map((p) => p.y * nav.width + p.x));
+  const inLairRoom = (p: GridPos): boolean => lairRoomKeys.has(p.y * nav.width + p.x);
+  /** The pseudo-turn's place in the initiative order: this many creatures act before it (count 20, losing ties). */
+  let lairSlot: number | undefined;
+  let lairFiredRound = -1;
+  let lairLastId: string | undefined;
+  let lairPending: { action: LairAction; bossId: string; cells: GridPos[] } | undefined;
+  const lairGround: { id: number; action: LairAction; cells: GridPos[]; until: number; srcId: string }[] = [];
+  let lairGroundSeq = 0;
+  const lairHitKey = new Map<string, string>();
+  const lairDefOf = (c: Creature): LairAction[] | undefined => (c.faction === 'enemy' && c.resources['_boss'] !== undefined ? MONSTERS.find((m) => m.id === c.defId)?.lair?.actions : undefined);
+
+  /** The boss whose lair is at work: alive, in its boss room, with a hero-side creature in the room too (never on the floor-20 lair, which has its own system). */
+  function lairBoss(): Creature | undefined {
+    if (LAIR_ACTIONS.mode === 'off' || lairSlot === undefined || hz?.lair || lairRoomKeys.size === 0) return undefined;
+    const boss = all.find((c) => isAlive(c) && !isSummon(c) && lairDefOf(c) !== undefined && inLairRoom(c.pos));
+    return boss && all.some((o) => isAlive(o) && isFriendlySide(o) && inLairRoom(o.pos)) ? boss : undefined;
+  }
+
+  const lairDc = (dc: number): number => dc + LAIR_ACTIONS.dcBonus;
+
+  /** Make the ground's difficult cells so (and ordinary again when their time is up). */
+  function lairSlowSync(): void {
+    if (!nav.setSlow) return;
+    for (const g of lairGround) nav.setSlow(g.cells, false);
+    for (const g of lairGround) if (g.action.ground?.difficult && g.until >= round) nav.setSlow(g.cells, true);
+  }
+
+  function lairMarks(): LairMarkView[] {
+    const marks: LairMarkView[] = [];
+    if (lairPending) for (const p of lairPending.cells) marks.push({ cell: { x: p.x, y: p.y }, kind: 'strike', element: lairPending.action.element, primed: true, label: lairPending.action.name });
+    for (const g of lairGround) if (g.until >= round) for (const p of g.cells) marks.push({ cell: { x: p.x, y: p.y }, kind: 'zone', element: g.action.element, primed: false, label: g.action.ground?.label ?? g.action.name });
+    return marks;
+  }
+
+  /** Everything gone: the fight is over, or the lair has nobody to act on. */
+  function lairClear(): void {
+    const had = lairPending !== undefined || lairGround.length > 0;
+    lairPending = undefined;
+    for (const g of lairGround) nav.setSlow?.(g.cells, false);
+    lairGround.length = 0;
+    if (had) emit({ type: 'lairFx', fx: 'clear' });
+  }
+
+  /** What a lair action does to one creature standing in its cells. */
+  function lairEffect(boss: Creature, a: LairAction, t: Creature, origin: GridPos): void {
+    if (!isAlive(t) || (!a.save && !a.damage && !a.condition && !a.shove)) return;
+    let saved = false;
+    if (a.save) saved = rollSave(t, a.save.ability, lairDc(a.save.dc), a.condition?.condition, { origin });
+    if (a.damage) {
+      const raw = Math.round(rollDice(rng, a.damage.dice).total * LAIR_ACTIONS.damageFactor);
+      const half = a.save?.halfOnSave === true;
+      const dmg = trapIO.areaDamage ? trapIO.areaDamage(t, raw, saved, half) : saved ? (half ? Math.floor(raw / 2) : 0) : raw;
+      log(`${t.name} is caught by ${a.name}.`);
+      if (dmg > 0 || !saved) dealDamage(t, dmg, a.damage.type, boss.id, false);
+    } else if (!saved) log(`${t.name} is caught by ${a.name}.`);
+    if (!isAlive(t) || saved) return;
+    if (a.condition) {
+      const sv = a.save;
+      addCondition(t, { condition: a.condition.condition, ...(a.condition.rounds > 0 ? { rounds: a.condition.rounds } : {}), ...(a.condition.saveEnds && sv ? { saveEnds: { ability: sv.ability, dc: lairDc(sv.dc) } } : {}) }, boss);
+    }
+    if (a.shove) forcedMove(t, boss, Math.sign(t.pos.x - boss.pos.x) * Math.sign(a.shove), Math.sign(t.pos.y - boss.pos.y) * Math.sign(a.shove), Math.abs(a.shove));
+  }
+
+  /** Ground left by a lair action touches a creature that starts its turn on it or steps onto it (once a turn for each patch). */
+  function lairGroundHit(c: Creature, at: GridPos): void {
+    for (const g of lairGround) {
+      const spec = g.action.ground;
+      if (!spec || g.until < round || !isAlive(c) || c.faction === 'enemy' || !g.cells.some((p) => sameCell(p, at))) continue;
+      const key = `${c.id}|${g.id}`;
+      if (lairHitKey.get(key) === turnKey()) continue;
+      lairHitKey.set(key, turnKey());
+      const boss = byId.get(g.srcId) as Creature;
+      if (spec.slick && !airborne(c) && !hasCondition(c, 'prone')) {
+        if (!rollSave(c, spec.save?.ability ?? 'dex', lairDc(spec.save?.dc ?? 14))) {
+          addCondition(c, { condition: 'prone' }, boss);
+          log(`${c.name} slips on the ${spec.label}.`);
+        }
+        continue;
+      }
+      if (!spec.damage && !spec.condition) continue;
+      const saved = spec.save ? rollSave(c, spec.save.ability, lairDc(spec.save.dc), spec.condition?.condition) : false;
+      if (spec.damage) {
+        const raw = Math.round(rollDice(rng, spec.damage.dice).total * LAIR_ACTIONS.damageFactor);
+        const dmg = saved ? (spec.save?.halfOnSave ? Math.floor(raw / 2) : 0) : raw;
+        log(`${c.name} is caught in the ${spec.label}.`);
+        if (dmg > 0 || !saved) dealDamage(c, dmg, spec.damage.type, g.srcId, false);
+      }
+      if (isAlive(c) && !saved && spec.condition) addCondition(c, { condition: spec.condition.condition, rounds: spec.condition.rounds }, boss);
+    }
+  }
+
+  /** The cells an action will cover, aimed at the hero's side (null: nowhere to put it). */
+  function lairAim(boss: Creature, a: LairAction, heroes: Creature[]): GridPos[] | null {
+    const area = a.area;
+    if (!area) return [];
+    const ok = (p: GridPos): boolean => nav.inBounds(p) && nav.isWalkable(p) && inLairRoom(p);
+    const cells = new Map<number, GridPos>();
+    const put = (list: GridPos[]): void => {
+      for (const p of list) cells.set(p.y * nav.width + p.x, p);
+    };
+    if (area.shape === 'around') put(burstCells(boss.pos, area.radius, (p) => ok(p) && !sameCell(p, boss.pos)));
+    else if (area.shape === 'line') {
+      const target = (rng.pick(heroes) as Creature).pos;
+      put(computeAreaCells(nav, boss.pos, target, 0, { shape: 'line', size: area.length }).filter(inLairRoom));
+    } else {
+      const centres: GridPos[] = [];
+      for (let i = 0; i < (area.count ?? 1); i++) {
+        const anchor = (rng.pick(heroes) as Creature).pos;
+        let centre: GridPos | undefined = rng.chance(LAIR_ACTIONS.aimChance) ? { x: anchor.x, y: anchor.y } : undefined;
+        if (!centre) {
+          const near = lairRoomCells.filter((p) => chebyshev(p, anchor) <= LAIR_ACTIONS.scatter && !centres.some((q) => sameCell(q, p)));
+          centre = near.length > 0 ? (rng.pick(near) as GridPos) : { x: anchor.x, y: anchor.y };
+        }
+        centres.push(centre);
+        put(burstCells(centre, area.radius, ok));
+      }
+    }
+    return cells.size > 0 ? [...cells.values()] : null;
+  }
+
+  /** The summon of a lair action: scaled spirits answer on the boss's side (the summon system, src/rules/summon.ts). */
+  function lairSummon(boss: Creature, a: LairAction): void {
+    const s = a.summon;
+    if (!s) return;
+    const fake: ActionDef = { id: 'lair_summon', name: a.name, description: a.warn, icon: 'special', cost: 'free', targeting: { kind: 'self' } };
+    for (let i = 0; i < (s.count ?? 1); i++) castSummon(boss, fake, `aid:${s.template}:${s.level}:0:${s.name}`);
+  }
+
+  /** What was announced lands. */
+  function lairLand(boss: Creature, p: { action: LairAction; cells: GridPos[] }): void {
+    const a = p.action;
+    log(a.lands ?? `${a.name}!`);
+    if (p.cells.length > 0) {
+      emit({ type: 'lairFx', fx: 'strike', cells: p.cells.map((c) => ({ x: c.x, y: c.y })), element: a.element, label: a.name });
+      const origin = boss.pos;
+      const hit = all.filter((o) => isAlive(o) && o.faction !== 'enemy' && p.cells.some((c) => sameCell(c, o.pos)));
+      for (const t of hit) lairEffect(boss, a, t, origin);
+      if (a.ground) lairGround.push({ id: ++lairGroundSeq, action: a, cells: p.cells, until: round + a.ground.rounds, srcId: boss.id });
+    }
+    if (a.summon && isAlive(boss)) lairSummon(boss, a);
+  }
+
+  /** The boss's lair takes its turn: what was announced lands, the next action is announced. */
+  function lairTurn(): void {
+    const boss = lairBoss();
+    if (!boss) {
+      lairClear();
+      return;
+    }
+    const actions = lairDefOf(boss) as LairAction[];
+    if (lairPending && lairPending.bossId === boss.id) lairLand(boss, lairPending);
+    lairPending = undefined;
+    for (let i = lairGround.length - 1; i >= 0; i--) if ((lairGround[i] as { until: number }).until < round) lairGround.splice(i, 1);
+    lairSlowSync();
+    if (checkOver()) return;
+    const heroes = all.filter((o) => isAlive(o) && isFriendlySide(o) && inLairRoom(o.pos));
+    if (heroes.length > 0 && round >= LAIR_ACTIONS.firstRound) {
+      for (let tries = 0; tries < 3 && !lairPending; tries++) {
+        // A boss with three spirits at its side calls no more.
+        const a = pickLairAction(sideSummons(boss).length >= SUMMON_CAP ? actions.filter((x) => !x.summon) : actions, lairLastId, rng);
+        if (!a) break;
+        const cells = lairAim(boss, a, heroes);
+        if (!cells) continue;
+        lairLastId = a.id;
+        lairPending = { action: a, bossId: boss.id, cells };
+        log(a.warn);
+      }
+    }
+    emit({ type: 'lairFx', fx: 'show', marks: lairMarks(), ...(lairPending ? { label: lairPending.action.warn } : {}) });
+  }
+
+  /** The lair's turn, if it falls at this place in the order and has not acted this round (round 0, the hero's ambush turn, has none). */
+  function lairTurnIfDue(position: number): void {
+    if (lairSlot === undefined || lairSlot !== Math.min(position, order.length) || lairFiredRound === round || round < 1) return;
+    lairFiredRound = round;
+    lairTurn();
+  }
+
+  /** A cell a hero-side creature should not end a move on: marked for the next lair turn, or ground that bites. */
+  function lairThreatAt(c: Creature, p: GridPos): boolean {
+    if (c.faction === 'enemy' || lairSlot === undefined) return false;
+    if (lairPending && lairActionThreatens(lairPending.action) && lairPending.cells.some((q) => sameCell(q, p))) return true;
+    return lairGround.some((g) => g.until >= round && lairActionThreatens(g.action) && g.cells.some((q) => sameCell(q, p)));
+  }
+
   /** The start of a round: vents due to erupt now do, then the vents that erupt at the start of the next round glow. */
   /**
    * HOUSE RULE (no stalled fights): a hero who stays hidden for `HUNT_NOISE_ROUNDS` rounds in a row gives itself away by the
@@ -810,6 +1004,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    * only the ones it has noticed; monsters know their lair), and the zone of a vent that is glowing (unless the vent's element cannot hurt it).
    */
   function unsafeToEnd(c: Creature, p: GridPos): boolean {
+    if (lairThreatAt(c, p)) return true;
     if (!hz) return false;
     if (!airborne(c)) {
       const fr = hz.fragileAt(p);
@@ -1895,6 +2090,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       while (at < order.length && summonMeta.get(order[at] as string)?.summonerId === c.id) at++;
       order.splice(at, 0, s.id);
       if (at <= idx) idx++;
+      if (lairSlot !== undefined && at <= lairSlot) lairSlot++;
       made.push(s);
       emit({ type: 'summon', creatureId: s.id, summonerId: c.id, at: { x: pos.x, y: pos.y }, creature: s });
     });
@@ -3897,6 +4093,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       lair.reset();
       emit({ type: 'lairFx', fx: 'clear' });
     }
+    lairClear();
     emit({ type: 'combatEnd', winner });
     return true;
   }
@@ -3997,6 +4194,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Continuing damage from conditions: on the holder's own turn, then for every creature held by this one on the source's turn.
     applyOngoing(c, 'targetTurnStart', c);
     if (groundFx.length > 0 && isAlive(c)) groundHit(c, c.pos);
+    if (lairGround.length > 0 && isAlive(c)) lairGroundHit(c, c.pos);
     for (const holder of all) if (holder !== c && isAlive(c)) applyOngoing(holder, 'sourceTurnStart', c);
     if (!isAlive(c)) return false;
     // Thin ice that broke: freezing water, cold damage at the start of each of the creature's turns.
@@ -4328,11 +4526,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     for (let step = 0; step < order.length + 1; step++) {
       idx += 1;
       if (idx >= order.length) {
+        lairTurnIfDue(order.length);
+        if (over) return undefined;
         idx = 0;
         round += 1;
         emit({ type: 'roundStart', round });
         hazardRound();
       }
+      lairTurnIfDue(idx);
+      if (over) return undefined;
       const cand = byId.get(order[idx] as string) as Creature;
       if (isAlive(cand)) return cand;
     }
@@ -4357,8 +4559,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         idx = -1;
       }
       const next = nextLiving();
-      // An eruption at the start of the round may have ended the fight.
-      if (hz && checkOver()) return;
+      // An eruption at the start of the round (or the lair) may have ended the fight.
+      if ((hz || lairSlot !== undefined) && checkOver()) return;
       if (!next) return;
       if (startTurn(next) || skipped >= MAX_SKIPPED_TURNS) return;
       skipped += 1;
@@ -4522,6 +4724,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (groundFx.length > 0) {
         flush();
         groundHit(c, next);
+        if (!isAlive(c) || c.downed) break;
+      }
+      if (lairGround.length > 0) {
+        flush();
+        lairGroundHit(c, next);
         if (!isAlive(c) || c.downed) break;
       }
       const trap = liveTrapAt(options.traps, next);
@@ -5037,6 +5244,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           a.i - b.i,
       );
       for (const r of rolled) order.push(r.c.id);
+      // The boss's lair acts on count 20, losing ties: after every creature that rolled 20 or more.
+      if (all.some((c) => lairDefOf(c) !== undefined)) lairSlot = rolled.filter((r) => r.total >= 20).length;
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
       // Boss kit: the boss's trick is named as the fight opens (the kit's own text: src/rules/bossKits.ts).
@@ -5067,12 +5276,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       for (;;) {
         idx += 1;
         if (idx >= order.length) {
+          lairTurnIfDue(order.length);
+          if (over) break;
           idx = 0;
           round += 1;
           emit({ type: 'roundStart', round });
           hazardRound();
-          if (hz && checkOver()) break;
+          if ((hz || lairSlot !== undefined) && checkOver()) break;
         }
+        lairTurnIfDue(idx);
+        if (over) break;
         const cand = byId.get(order[idx] as string) as Creature;
         if (!isAlive(cand)) continue;
         if (startTurn(cand) || skipped >= MAX_SKIPPED_TURNS) break;
@@ -5117,9 +5330,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       return out;
     },
+    get lairAt() {
+      return lairBoss() ? lairSlot : undefined;
+    },
+    get lairNext() {
+      return lairPending?.action.warn;
+    },
     safeReach: false,
     unsafeCell(p: GridPos): boolean {
-      if (!hz || !began || over) return false;
+      if ((!hz && lairSlot === undefined) || !began || over) return false;
       return unsafeToEnd(active(), p);
     },
     reachable(): ReachableCell[] {
@@ -5131,7 +5350,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           blocked: (p) => (occupiedBy(p, c.id) !== undefined && !stepsThrough(c, occupiedBy(p, c.id))) || trapBlocks(c, p),
         })
         .filter((r) => !(r.pos.x === c.pos.x && r.pos.y === c.pos.y) && !occupiedBy(r.pos, c.id));
-      return api.safeReach && hz ? cells.filter((r) => !unsafeToEnd(c, r.pos)) : cells;
+      return api.safeReach && (hz || lairSlot !== undefined) ? cells.filter((r) => !unsafeToEnd(c, r.pos)) : cells;
     },
 
     availableActions(): ActionDef[] {

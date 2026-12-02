@@ -1360,10 +1360,12 @@ export class Hud {
     key.append(createIcon('key'));
     el.append(letter, glyph, face, count, key, bar.el);
     const item: TileItem = { el, letter, glyph, face, count, key, bar, entry: e };
-    el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
+    el.addEventListener('click', () => {
+      if (!item.entry.lair) this.emit({ type: 'selectCreature', creatureId: item.entry.id });
+    });
     this.tip.attach(el, () => ({
       title: item.entry.count ? `${item.entry.name} \u00d7${item.entry.count}` : item.entry.name,
-      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}${item.entry.key ? ' · Carries the key' : ''}`,
+      sub: item.entry.lair ? item.entry.lair : item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}${item.entry.key ? ' · Carries the key' : ''}`,
     }));
     return item;
   }
@@ -1371,9 +1373,9 @@ export class Hud {
   private updateTile(item: TileItem, e: HudInitiativeEntry): void {
     item.entry = e;
     const comp = e.faction === 'ally' && this.model?.companion?.name === e.name ? this.model.companion : undefined;
-    const cls = `tf-tile tf-tile--${e.faction}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}${e.surprised ? ' is-surprised' : ''}`;
+    const cls = `tf-tile tf-tile--${e.faction}${e.lair ? ' tf-tile--lair' : ''}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}${e.surprised ? ' is-surprised' : ''}`;
     if (item.el.className !== cls) item.el.className = cls;
-    const label = tileLabel(e.name, e.faction);
+    const label = e.lair ? 'Lair' : tileLabel(e.name, e.faction);
     setText(item.letter, label);
     item.letter.dataset['len'] = String(label.length);
     const hasFace = e.faction === 'enemy' && setMonsterPortrait(item.face, e.defId, e.id, this.model?.floor.depth ?? 1, 'tile');

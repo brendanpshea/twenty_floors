@@ -183,7 +183,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   // Retuned for the longer floors (one short rest per long rest, 1-2 more fights; 29 November 2026): quick passes of 12 runs a
   // floor with the shield Fighter, Paladin, Ranger archer and Wizard Knight put floors 4-18 and 20 at about 60-80% first-attempt
   // clears on average. Floors 15 and 19 sit near 85% and barely respond to the scale (their bosses decide them).
-  depthScale: [1, 1, 1, 0.55, 0.5, 0.68, 0.95, 0.83, 0.73, 0.95, 0.68, 0.4, 0.4, 0.39, 0.53, 0.62, 0.6, 1.1, 1.08, 0.69],
+  depthScale: [1, 1, 1, 0.55, 0.5, 0.68, 0.95, 0.83, 0.7, 0.95, 0.68, 0.45, 0.5, 0.39, 0.53, 0.62, 0.6, 1.1, 1.08, 0.69],
   combatFactorByDepth: [0.65, 0.52, 0.47],
   richEscortsFromDepth: 6,
   // Found by the reachability audit (src/rules/reachability.test.ts): each of these monsters has the theme but never passed the cast

@@ -629,6 +629,10 @@ export class Playback {
     const r = deps.renderer;
     if (e.fx === 'show' || e.fx === 'clear') {
       this.showLair(e.fx === 'show' ? e.marks ?? [] : []);
+      // A lair action announced: the warning floats over the marked cells.
+      const seenMark = e.fx === 'show' && e.label ? (e.marks ?? []).find((m) => m.primed && isSeen(state, m.cell)) : undefined;
+      if (e.label && seenMark) r.floatText(seenMark.cell, e.label, 'info');
+      else if (e.label && e.fx === 'show' && !(e.marks ?? []).some((m) => m.primed)) r.floatText(state.player.pos, e.label, 'info');
       return;
     }
     if (e.fx === 'tremor') {
@@ -639,9 +643,9 @@ export class Playback {
     const cells = e.cells ?? [];
     const first = cells[0];
     if (!first || !cells.some((p) => isSeen(state, p)) || typeof r.hazardEffect !== 'function') return;
-    deps.audio.play(e.element === 'lightning' ? 'thunderHit' : e.element === 'cold' ? 'coldHit' : e.element === 'acid' || e.element === 'poison' ? 'coldHit' : 'fireHit');
+    deps.audio.play(e.element === 'lightning' || e.element === 'thunder' || e.element === 'bludgeoning' ? 'thunderHit' : e.element === 'cold' || e.element === 'acid' || e.element === 'poison' || e.element === 'necrotic' || e.element === 'psychic' ? 'coldHit' : 'fireHit');
     const mid = cells[Math.floor(cells.length / 2)] ?? first;
-    r.floatText(mid, e.element === 'bludgeoning' ? 'Rockfall!' : e.element === 'lightning' ? 'Lightning!' : 'Strike!', 'damage');
+    r.floatText(mid, e.label ?? (e.element === 'bludgeoning' ? 'Rockfall!' : e.element === 'lightning' ? 'Lightning!' : 'Strike!'), 'damage');
     await this.ctx.guard(r.hazardEffect(cells.length === 1 ? 'collapse' : 'ventErupt', cells, e.element ? { element: e.element } : {}), 900);
   }
 
