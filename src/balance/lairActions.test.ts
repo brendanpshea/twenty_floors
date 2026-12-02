@@ -20,9 +20,10 @@ export const LAIR_FLOORS: Array<{ theme: ThemeId; depth: number; boss: string }>
   { theme: 'ruin', depth: 17, boss: 'adult_green_dragon' },
   { theme: 'marsh', depth: 10, boss: 'aboleth' },
   { theme: 'ruin', depth: 13, boss: 'vampire' },
-  { theme: 'ruin', depth: 14, boss: 'mummy_lord' },
-  { theme: 'ruin', depth: 16, boss: 'mummy_lord' },
-  { theme: 'ruin', depth: 18, boss: 'lich' },
+  { theme: 'necropolis', depth: 14, boss: 'mummy_lord' },
+  { theme: 'necropolis', depth: 16, boss: 'mummy_lord' },
+  { theme: 'necropolis', depth: 18, boss: 'lich' },
+  { theme: 'necropolis', depth: 17, boss: 'lich' },
 ];
 
 function winRate(theme: ThemeId, depth: number, n: number, lair: boolean, bane?: string): number {

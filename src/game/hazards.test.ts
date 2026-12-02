@@ -10,7 +10,8 @@ import { makeHarness } from './testing/fakes';
 /** A peaceful deep floor (no fight triggers) with the whole floor in view. */
 async function floor(opts: { depth: number; seed?: number; wis?: number; int?: number; level?: number }) {
   const seed = opts.seed ?? 3;
-  const h = makeHarness({ reveal: true, peace: true, depth: opts.depth, seed }, {});
+  // Floor 14 of seed 3 is an ice floor (pinned: the run plan changes whenever a theme is added to the pool).
+  const h = makeHarness({ reveal: true, peace: true, depth: opts.depth, seed, ...(opts.depth === 14 && seed === 3 ? { theme: 'ice' as const } : {}) }, {});
   const pc = quickCharacter(opts.level ?? opts.depth);
   if (opts.wis !== undefined) pc.build.baseAbilities.wis = opts.wis;
   if (opts.int !== undefined) pc.build.baseAbilities.int = opts.int;

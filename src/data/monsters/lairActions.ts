@@ -73,8 +73,8 @@ export const LAIR_ACTION_LISTS: Record<string, LairAction[]> = {
   ],
 };
 
-/** Crypt bosses that also haunt the ruin (the late floors); they need the theme to be picked as a floor's boss. */
-const EXTRA_THEMES: Record<string, ThemeId[]> = { lich: ['ruin'], mummy_lord: ['ruin'], vampire: ['ruin'] };
+/** Crypt bosses that also haunt the late floors: the vampire the ruin, the mummy lord and the lich the necropolis. They need the theme to be picked as a floor's boss. */
+const EXTRA_THEMES: Record<string, ThemeId[]> = { lich: ['necropolis'], mummy_lord: ['necropolis'], vampire: ['ruin'] };
 
 export function addLairActions(defs: MonsterDef[]): MonsterDef[] {
   return defs.map((m) => {

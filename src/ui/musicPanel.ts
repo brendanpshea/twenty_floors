@@ -19,6 +19,7 @@ const SLOT_LABEL: Record<Slot, string> = {
   forest: 'Forest',
   marsh: 'Marsh',
   peaks: 'Peaks',
+  necropolis: 'Necropolis',
   boss: 'Boss fights',
   finale: 'Final fight',
 };

@@ -1,3 +1,4 @@
+import { THEME_BUILDERS } from '../render/propsTheme';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
@@ -37,9 +38,11 @@ const manifest = JSON.parse(readFileSync(new URL('../../public/assets/manifest.j
 const propSource = readFileSync(new URL('../render/props.ts', import.meta.url), 'utf8');
 const BUILDERS_AT = propSource.indexOf('const BUILDERS');
 const landmarkSource = readFileSync(new URL('../render/propsLandmarks.ts', import.meta.url), 'utf8');
-const KNOWN_PROPS = new Set(
-  [...(propSource.slice(BUILDERS_AT) + landmarkSource).matchAll(/^ {2}(\w+): \(/gm)].map((m) => m[1] as string),
-);
+const KNOWN_PROPS = new Set([
+  ...[...(propSource.slice(BUILDERS_AT) + landmarkSource).matchAll(/^ {2}(\w+): \(/gm)].map((m) => m[1] as string),
+  // Theme props built in src/render/propsTheme (the necropolis's have no older stand-in in props.ts).
+  ...Object.keys(THEME_BUILDERS),
+]);
 
 interface Failure {
   theme: ThemeId;

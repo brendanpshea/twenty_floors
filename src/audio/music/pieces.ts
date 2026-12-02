@@ -59,7 +59,7 @@ export const PIECES: readonly PieceDef[] = [
 export type Slot = ThemeId | 'hub' | 'boss' | 'finale';
 
 export const SLOTS: readonly Slot[] = [
-  'hub', 'warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'boss', 'finale',
+  'hub', 'warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'necropolis', 'boss', 'finale',
 ];
 
 /** Default playlists. Empty = no piece for this place yet (ambience and the combat layer only). */
@@ -73,6 +73,7 @@ export const ASSIGNMENT: Record<Slot, readonly string[]> = {
   library: ['bach_wtc1_prelude_c_minor_bwv847', 'schumann_kinderszenen_traumerei', 'bach_goldberg_aria'],
   ice: ['chopin_prelude_op28_no15', 'grieg_elegie_op47_no7', 'debussy_snow_dancing'],
   ruin: ['chopin_prelude_op28_no20', 'grieg_elegie_op47_no7', 'mussorgsky_old_castle'],
+  necropolis: ['satie_gnossienne_1', 'satie_gnossienne_2', 'satie_gnossienne_3', 'grieg_ase_death'],
   warrens: ['grieg_hall_of_the_mountain_king_op46_no4', 'mussorgsky_pictures_gnomus', 'grieg_troll_march'],
   peaks: ['grieg_hall_of_the_mountain_king_op46_no4', 'grieg_troll_march', 'beethoven_tempest_1'],
   forest: ['schumann_kinderszenen_gluckes_genug'],

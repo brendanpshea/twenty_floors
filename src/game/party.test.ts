@@ -19,7 +19,10 @@ function partyRun(level: number, companionId: string, seed = 5, depth = 4): RunS
 }
 
 async function enter(level: number, companionId: string, options: GameOptions = {}, seed = 5, depth = 4) {
-  const h = makeHarness({ reveal: true, ...options });
+  // Floor 4 of run seed 5 is a fungal floor and of seed 6 a sewer (pinned: the run plan changes whenever a theme is added to the pool).
+  const floor4 = { 5: 'fungal', 6: 'sewers' } as const;
+  const pin = depth === 4 && (seed === 5 || seed === 6) ? { depth, theme: floor4[seed] } : {};
+  const h = makeHarness({ reveal: true, ...pin, ...options });
   const s = new FloorSession(h.deps, partyRun(level, companionId, seed, depth), 1);
   await s.enter();
   return { h, s };

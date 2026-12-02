@@ -83,6 +83,11 @@ export const THEMES: Record<ThemeId, ThemeInfo> = {
     name: 'The Windswept Heights',
     tagline: 'Ledges and rope bridges over a long drop, and a wind that wants you off them.',
   },
+  necropolis: {
+    id: 'necropolis',
+    name: 'The Sunken Necropolis',
+    tagline: 'Tomb halls choked with sand, gilded dead, and a floor that is not always there.',
+  },
 };
 
 export const TOTAL_FLOORS = 20;
@@ -151,6 +156,7 @@ export const THEME_RANGE: Record<ThemeId, [minDepth: number, maxDepth: number]> 
   ruin: [12, 19],
   hell: [15, 19],
   lair: [20, 20],
+  necropolis: [14, 19],
 };
 
 export interface RunPlanOptions {

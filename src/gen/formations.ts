@@ -786,6 +786,7 @@ const BASE_WEIGHTS: Record<ThemeId, Partial<Record<FormationName, number>>> = {
   forest: { shieldWall: 0.8, snipers: 0.8, ambush: 1.8, camp: 1.3, gauntlet: 0.6, pincer: 1.3 },
   marsh: { shieldWall: 0.6, snipers: 0.6, ambush: 1.8, camp: 1.0, gauntlet: 0.6, pincer: 1.3 },
   peaks: { shieldWall: 1.0, snipers: 1.8, ambush: 0.6, camp: 0.8, gauntlet: 1.0, pincer: 1.0 },
+  necropolis: { shieldWall: 1.2, snipers: 0.8, ambush: 1.6, camp: 0.5, gauntlet: 1.4, pincer: 1.0 },
 };
 
 /** How much a boss of this theme keeps a retinue (throne) rather than ruling a patch of ground alone (lair). */
@@ -805,6 +806,7 @@ const THRONE_SHARE: Record<ThemeId, number> = {
   forest: 0.3,
   marsh: 0.3,
   peaks: 0.4,
+  necropolis: 0.8,
 };
 
 const BUILDERS: Record<Exclude<FormationName, 'throne' | 'lair' | 'scattered'>, Builder> = {

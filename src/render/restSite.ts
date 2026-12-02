@@ -26,9 +26,9 @@ export function buildRestSite(theme: ThemeId): Figure {
   const lit = new GeoBuilder();
   const flame = new GeoBuilder();
   const ember = new GeoBuilder();
-  const stoneC = theme === 'peaks' ? 0xa4aab4 : theme === 'marsh' ? 0x7c8070 : theme === 'forest' ? 0x9a9a8c : theme === 'hell' ? 0x6a3a3c : theme === 'lair' ? 0x6e6258 : theme === 'ruin' ? 0x8c9480 : theme === 'ice' ? 0xa4b0be : theme === 'foundry' ? 0x6e6a74 : theme === 'depths' ? 0x6f7482 : theme === 'crypt' ? 0x9aa2b2 : theme === 'sewers' ? 0x8a8468 : theme === 'library' ? 0x9aa4b4 : theme === 'fungal' ? 0x7a7494 : 0x8a8070;
-  const stoneD = theme === 'peaks' ? 0x70788a : theme === 'marsh' ? 0x4e5446 : theme === 'forest' ? 0x68685c : theme === 'hell' ? 0x3a1c20 : theme === 'lair' ? 0x3e342e : theme === 'ruin' ? 0x5c6650 : theme === 'ice' ? 0x6c7a8e : theme === 'foundry' ? 0x423e48 : theme === 'depths' ? 0x4a4e5c : theme === 'crypt' ? 0x6a7282 : theme === 'sewers' ? 0x5a5640 : theme === 'library' ? 0x64708a : theme === 'fungal' ? 0x4c4868 : 0x5c5246;
-  const flameColor = theme === 'hell' ? 0xff5a2a : theme === 'lair' ? 0xffa030 : theme === 'library' ? 0x9ad0ff : theme === 'fungal' ? 0x70f0c8 : theme === 'warrens' || theme === 'hold' || theme === 'ice' || theme === 'foundry' || theme === 'ruin' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' ? 0xffa040 : theme === 'crypt' || theme === 'sewers' ? 0xffc468 : 0xffd890;
+  const stoneC = theme === 'necropolis' ? 0xb89a68 : theme === 'peaks' ? 0xa4aab4 : theme === 'marsh' ? 0x7c8070 : theme === 'forest' ? 0x9a9a8c : theme === 'hell' ? 0x6a3a3c : theme === 'lair' ? 0x6e6258 : theme === 'ruin' ? 0x8c9480 : theme === 'ice' ? 0xa4b0be : theme === 'foundry' ? 0x6e6a74 : theme === 'depths' ? 0x6f7482 : theme === 'crypt' ? 0x9aa2b2 : theme === 'sewers' ? 0x8a8468 : theme === 'library' ? 0x9aa4b4 : theme === 'fungal' ? 0x7a7494 : 0x8a8070;
+  const stoneD = theme === 'necropolis' ? 0x6a5236 : theme === 'peaks' ? 0x70788a : theme === 'marsh' ? 0x4e5446 : theme === 'forest' ? 0x68685c : theme === 'hell' ? 0x3a1c20 : theme === 'lair' ? 0x3e342e : theme === 'ruin' ? 0x5c6650 : theme === 'ice' ? 0x6c7a8e : theme === 'foundry' ? 0x423e48 : theme === 'depths' ? 0x4a4e5c : theme === 'crypt' ? 0x6a7282 : theme === 'sewers' ? 0x5a5640 : theme === 'library' ? 0x64708a : theme === 'fungal' ? 0x4c4868 : 0x5c5246;
+  const flameColor = theme === 'hell' ? 0xff5a2a : theme === 'lair' ? 0xffa030 : theme === 'library' ? 0x9ad0ff : theme === 'fungal' ? 0x70f0c8 : theme === 'warrens' || theme === 'hold' || theme === 'ice' || theme === 'foundry' || theme === 'ruin' || theme === 'necropolis' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' ? 0xffa040 : theme === 'crypt' || theme === 'sewers' ? 0xffc468 : 0xffd890;
   const flameAt = (x: number, y: number, z: number, s: number): void => {
     flame.cone(0.13 * s, 0.4 * s, 6, 0xffffff, { x, y: y + 0.2 * s, z });
     flame.cone(0.08 * s, 0.28 * s, 5, 0xffffff, { x: x + 0.02, y: y + 0.16 * s, z, shade: 1.8 });
@@ -86,7 +86,7 @@ export function buildRestSite(theme: ThemeId): Figure {
     emberAt(0.95, 0.46, 0.7, 0.04);
     flameTop = 1.0;
     tall = true;
-  } else if (theme === 'warrens' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' || theme === 'lair' || theme === 'fungal' || theme === 'foundry' || theme === 'ruin') {
+  } else if (theme === 'warrens' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' || theme === 'lair' || theme === 'fungal' || theme === 'foundry' || theme === 'ruin' || theme === 'necropolis') {
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
       lit.ico(0.16, 0, i % 2 ? stoneC : stoneD, { x: Math.cos(a) * 0.5, z: Math.sin(a) * 0.5, y: 0.09, sy: 0.7, ry: i });
@@ -225,7 +225,7 @@ export function buildRestSite(theme: ThemeId): Figure {
     root,
     parts: {},
     materials: [bodyMat],
-    height: tall ? 1.7 : theme === 'warrens' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' || theme === 'lair' || theme === 'fungal' || theme === 'hold' || theme === 'ice' || theme === 'foundry' || theme === 'ruin' ? 0.9 : 1.6,
+    height: tall ? 1.7 : theme === 'warrens' || theme === 'forest' || theme === 'marsh' || theme === 'peaks' || theme === 'lair' || theme === 'fungal' || theme === 'hold' || theme === 'ice' || theme === 'foundry' || theme === 'ruin' || theme === 'necropolis' ? 0.9 : 1.6,
     kind: 'rest',
     tick,
     dispose() {

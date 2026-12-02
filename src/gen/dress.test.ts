@@ -7,7 +7,7 @@ import { NEI4, NEI8 } from './grid';
 import { PROP_OBSTACLE } from './obstacles';
 import { PROP_BLOCKING, propAllowed, validateFloor } from './validate';
 
-const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'forest', 'marsh', 'peaks', 'hell', 'lair', 'ruin'];
+const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'forest', 'marsh', 'peaks', 'hell', 'lair', 'ruin', 'necropolis'];
 const SEEDS = [3, 11];
 
 const floors = THEMES.flatMap((theme) => SEEDS.map((seed, k) => ({ theme, seed, depth: 1 + ((seed * 7 + k * 9 + THEMES.indexOf(theme)) % 20) })));

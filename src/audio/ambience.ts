@@ -1042,9 +1042,60 @@ const BEDS: Record<ThemeId, BedDef> = {
       ];
     },
   },
+  necropolis: {
+    verb: 0.45,
+    build(rig, out) {
+      // Dry draught down long halls: a band-passed hiss with a slowly wandering cutoff, and a lower breath under it.
+      const wind = rig.gain(0.45, out);
+      rig.lfo(0.04, 0.22, wind.gain);
+      rig.lfo(0.09, 0.1, wind.gain);
+      const bp = rig.filter('bandpass', 900, 0.8, wind);
+      rig.lfo(0.05, 260, bp.frequency);
+      rig.noiseLoop(rig.filter('lowpass', 2400, 0.5, bp));
+      // A low drone on a minor third, thin and dry.
+      const pad = rig.gain(0.09, rig.filter('lowpass', 520, 0.5, out));
+      rig.lfo(0.06, 0.03, pad.gain);
+      rig.osc('triangle', 82.4, pad);
+      rig.osc('triangle', 98, pad, 4);
+      rig.osc('sine', 41.2, rig.gain(0.12, out));
+    },
+    events(emit, rng) {
+      return [
+        {
+          // Sand trickling somewhere: a soft, long, high shower of noise.
+          minGap: 9, maxGap: 26, firstDelay: [3, 9],
+          fire: (t) => {
+            emit([noise('bandpass', between(rng, 3200, 5200), 0, between(rng, 0.9, 1.8), 0.2, { a: 0.1, r: 0.7, q: 0.6 })], 0.5, t, between(rng, -0.8, 0.8));
+          },
+        },
+        {
+          // Beetles scuttling: a quick run of tiny dry ticks.
+          minGap: 14, maxGap: 40, firstDelay: [8, 18],
+          fire: (t) => {
+            const layers: Layer[] = [];
+            const n = 6 + Math.floor(rng() * 8);
+            let at = 0;
+            for (let i = 0; i < n; i++) {
+              layers.push(noise('bandpass', between(rng, 3800, 6200), at, 0.03, between(rng, 0.2, 0.45), { a: 0.002, r: 0.02, q: 1.4 }));
+              at += between(rng, 0.03, 0.11);
+            }
+            emit(layers, 0.3, t, between(rng, -0.8, 0.8));
+          },
+        },
+        {
+          // A far, low bell somewhere in the halls.
+          minGap: 34, maxGap: 80, firstDelay: [14, 30],
+          fire: (t) => {
+            const f = hz([40, 43, 47][Math.floor(rng() * 3)]!);
+            emit(bell(f, 0, 6, 0.7), 0.85, t, between(rng, -0.4, 0.4));
+          },
+        },
+      ];
+    },
+  },
 };
 
-export const THEMES: readonly ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks'];
+export const THEMES: readonly ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'necropolis'];
 
 const LOOKAHEAD = 1.5;
 const TICK_MS = 400;

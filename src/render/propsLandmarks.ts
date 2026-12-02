@@ -1,6 +1,7 @@
 import { GeoBuilder } from './gb';
 import type { BufferGeometry } from 'three';
 import type { ThemeLook } from './themeLooks';
+import { buildTombGate } from './propsTheme/lm_tomb_gate';
 
 /**
  * Procedural stand-ins for the landmark props (one large centrepiece per floor, see src/gen/dress.ts) and for the
@@ -28,6 +29,7 @@ const flame = (g: GeoBuilder, x: number, y: number, z: number, s: number): void 
 const LANTERNS = [[-1.0, 2.7, 0.5], [0.9, 3.8, -0.2], [-0.4, 4.5, 0.6]] as const;
 
 export const LANDMARK_BUILDERS: Record<string, B> = {
+  lm_tomb_gate: (look) => buildTombGate(look),
   cauldron: (look) => {
     const p = look.prop;
     const g = new GeoBuilder();

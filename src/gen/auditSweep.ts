@@ -6,9 +6,9 @@ import { scoreFloor, type FloorScore } from './audit';
 import { dressEncounters } from './dress';
 import { generateFloorReport } from './generate';
 
-export const ALL_THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'forest', 'marsh', 'peaks', 'hell', 'lair', 'ruin'];
+export const ALL_THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'forest', 'marsh', 'peaks', 'hell', 'lair', 'ruin', 'necropolis'];
 /** The depth a theme normally sits at (the audit also tries other offsets). */
-export const HOME_DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9 };
+export const HOME_DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9, necropolis: 17 };
 
 /** A floor as the game plays it: generated, then dressed after its rolled monsters (like floorSession and preview.ts?enc=1). */
 export function gamePlan(theme: ThemeId, seed: number, depth: number): FloorPlan {

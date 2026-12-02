@@ -67,14 +67,17 @@ export function trapCandidates(plan: FloorPlan): { passage: GridPos[]; room: Gri
 /** Roll the floor's traps. Deterministic for a given plan and rng. */
 export function placeTraps(plan: FloorPlan, rng: Rng): TrapSpot[] {
   const [lo, hi] = trapCountRange(plan.depth);
-  const want = rng.int(lo, hi);
+  // The necropolis is the trapped floor: a trap more than the depth gives, nearly all of them in its long corridors.
+  const tomb = plan.theme === 'necropolis';
+  const want = rng.int(lo, hi) + (tomb ? 1 : 0);
+  const roomShare = tomb ? 0.12 : ROOM_SHARE;
   const pool = trapCandidates(plan);
   const kinds = trapsForDepth(plan.depth).map((d) => d.id);
   const out: TrapSpot[] = [];
   const used = new Set<TrapId>();
   const far = (p: GridPos): boolean => out.every((t) => cheb(t.pos, p) >= MIN_SPACING);
   for (let n = 0; n < want; n++) {
-    const wantRoom = rng.chance(ROOM_SHARE);
+    const wantRoom = rng.chance(roomShare);
     const order = wantRoom ? [pool.room, pool.passage] : [pool.passage, pool.room];
     let pos: GridPos | undefined;
     for (const cells of order) {

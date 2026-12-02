@@ -3,6 +3,8 @@ import { CellKind } from '../core/types';
 import { planRunThemes, themeForDepth } from '../core/themes';
 import { MONSTERS } from '../data/monsters';
 import { generateFloorReport } from '../gen/generate';
+import { placeTraps } from '../gen';
+import { trapVariant } from '../data/traps';
 import { dressEncounters } from '../gen/dress';
 import { deathDecalFor } from '../core/decals';
 import type { ProjectileShape } from '../core/projectileShape';
@@ -21,8 +23,8 @@ const statsEl = document.getElementById('stats') as HTMLPreElement;
 const barEl = document.getElementById('bar') as HTMLDivElement;
 if (params.get('shot') === '1') document.body.classList.add('shot');
 
-const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks'];
-const THEME_DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9 };
+const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'necropolis'];
+const THEME_DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9, necropolis: 17 };
 const QUALITIES: QualityLevel[] = ['low', 'medium', 'high'];
 let theme: ThemeId = (THEMES.includes(params.get('theme') as ThemeId) ? params.get('theme') : 'crypt') as ThemeId;
 let quality: QualityLevel = (QUALITIES.includes(params.get('quality') as QualityLevel) ? params.get('quality') : 'medium') as QualityLevel;
@@ -51,6 +53,7 @@ let setPiece = '';
 let wantPiece = params.get('piece');
 let overview = params.get('overview') === '1';
 let heroCell: GridPos = { x: 0, y: 0 };
+let trapSpots: ReturnType<typeof placeTraps> = [];
 let chestCellG: GridPos = { x: 0, y: 0 };
 let fogOn = params.get('fog') === '1';
 let revealed = new Uint8Array(0);
@@ -432,6 +435,12 @@ async function setup(): Promise<void> {
   monsters.set('chest', { hp: 1, max: 1, cell: chestCell });
   revealed = new Uint8Array(plan.width * plan.height);
   setFog(fogOn);
+  // `traps=1`: the floor's traps, shown as spotted (`at=trap&trapN=<n>` points the camera at one).
+  trapSpots = [];
+  if (params.get('traps') === '1') {
+    trapSpots = placeTraps(plan, new Rng(seed).fork('traps'));
+    trapSpots.forEach((t, i) => renderer.setTrap?.(`trap_${i}`, t.pos, { kind: t.kind, damageType: trapVariant(t.kind, theme).damageType, sprung: false }));
+  }
   // `search=1`: glints over the plan's first caches (the second one trapped) and a fallen goblin's body (src/render/searchMarks.ts).
   if (params.get('search') === '1') {
     const cs = plan.caches ?? [];
@@ -829,7 +838,7 @@ function applyOrbit(): void {
     const d = ds[Number(params.get('decalN') ?? 0)];
     if (d) propRoom = { x: Math.floor(d.x), y: Math.floor(d.y) };
   }
-  const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
+  const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'trap' ? trapSpots[Number(params.get('trapN') ?? 0)]?.pos : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
   const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : null);
   const hero = plan.entrance;
   const presets: Record<string, { yaw: number; pitch: number; dist: number }> = {

@@ -1,7 +1,12 @@
 import type { ThemeLook } from '../themeLooks';
 import type { PG } from '../procgeoTheme';
 import type { CommonProp } from '../propsCommon/shared';
+import { buildBier } from './bier';
 import { buildBrazier } from './brazier';
+import { buildBundlePillar } from './bundle_pillar';
+import { buildBurialCase } from './burial_case';
+import { buildBurialGoods } from './burial_goods';
+import { buildCanopicJar } from './canopic_jar';
 import { buildDesk } from './desk';
 import { buildDragonBones } from './dragon_bones';
 import { buildDummy } from './dummy';
@@ -19,9 +24,12 @@ import { buildMushrooms } from './mushrooms';
 import { buildPalisade } from './palisade';
 import { buildPipe } from './pipe';
 import { buildReeds } from './reeds';
+import { buildSandDrift } from './sand_drift';
 import { buildSarcophagus } from './sarcophagus';
+import { buildScarabCluster } from './scarab_cluster';
 import { buildSigil } from './sigil';
 import { buildSnowDrift } from './snow_drift';
+import { buildStele } from './stele';
 import { buildStatue } from './statue';
 import { buildVines } from './vines';
 
@@ -50,6 +58,15 @@ export const THEME_BUILDERS: Record<string, (look: ThemeLook) => PG> = {
   ice_spike: buildIceSpike,
   snow_drift: buildSnowDrift,
   lm_ice_spire: buildIceSpire,
+  // The necropolis (floors 14-19)
+  canopic_jar: buildCanopicJar,
+  sand_drift: buildSandDrift,
+  bundle_pillar: buildBundlePillar,
+  burial_case: buildBurialCase,
+  stele: buildStele,
+  burial_goods: buildBurialGoods,
+  scarab_cluster: buildScarabCluster,
+  bier: buildBier,
 };
 
 const seeded = (fn: (look: ThemeLook, seed: number) => PG, seeds: number[]): CommonProp => ({ variants: seeds.length, build: (look, vi) => fn(look, seeds[vi % seeds.length]!) });
@@ -74,4 +91,12 @@ export const THEME_VARIANTS: Record<string, CommonProp> = {
   vines: seeded(buildVines, [17, 18, 29, 42]),
   ice_spike: seeded(buildIceSpike, [4, 5, 12, 19]),
   snow_drift: seeded(buildSnowDrift, [2, 3, 7, 10]),
+  canopic_jar: { variants: 4, build: buildCanopicJar },
+  sand_drift: seeded(buildSandDrift, [2, 3, 7, 10]),
+  bundle_pillar: { variants: 4, build: buildBundlePillar },
+  burial_case: { variants: 4, build: buildBurialCase },
+  stele: { variants: 3, build: buildStele },
+  burial_goods: { variants: 3, build: buildBurialGoods },
+  scarab_cluster: seeded(buildScarabCluster, [4, 5, 9, 14]),
+  bier: { variants: 3, build: buildBier },
 };

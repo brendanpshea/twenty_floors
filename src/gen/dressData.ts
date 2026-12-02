@@ -70,6 +70,7 @@ export const LANDMARKS: Record<ThemeId, string> = {
   hell: 'lm_cauldron',
   lair: 'lm_hoard',
   ruin: 'lm_statue',
+  necropolis: 'lm_tomb_gate',
 };
 
 export const VIGNETTES: Record<string, Vignette> = {
@@ -245,6 +246,40 @@ export const VIGNETTES: Record<string, Vignette> = {
     anchor: 'corner',
     pieces: [{ t: 'boulder', alt: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', o: 1 }, { t: 'snow_drift', a: 1, o: 1, p: 0.5 }, { t: 'boulder', a: 2, p: 0.5, alt: 'rubble' }, { t: 'gnarled_tree', a: 3, p: 0.4, alt: 'snow_drift' }, { t: 'boulder', a: 3, o: 1, p: 0.3, alt: 'rubble' }, { t: 'snow_drift', a: 2, o: 2, p: 0.5 }],
   },
+  // The necropolis
+  jars: {
+    anchor: 'wall',
+    pieces: [{ t: 'canopic_jar', alt: 'candles' }, { t: 'canopic_jar', a: 1, alt: 'candles' }, { t: 'canopic_jar', a: 2, p: 0.8, alt: 'candles' }, { t: 'burial_goods', o: 1, p: 0.5, alt: 'candles' }, { t: 'canopic_jar', a: 3, p: 0.5, alt: 'candles' }, { t: 'sand_drift', a: -1, p: 0.4 }],
+  },
+  cases: {
+    anchor: 'wall',
+    pieces: [{ t: 'burial_case', rot: 'out', alt: 'bones' }, { t: 'burial_case', a: 2, rot: 'out', p: 0.85, alt: 'bones' }, { t: 'canopic_jar', a: 1, o: 1, p: 0.5, alt: 'candles' }, { t: 'burial_case', a: 4, rot: 'out', p: 0.5, alt: 'bones' }, { t: 'scarab_cluster', o: 1, a: 3, p: 0.5 }, { t: 'sand_drift', a: -1, o: 1, p: 0.4 }],
+  },
+  stelae: {
+    anchor: 'wall',
+    pieces: [{ t: 'stele', rot: 'out', alt: 'rubble' }, { t: 'stele', a: 2, rot: 'out', p: 0.8, alt: 'rubble' }, { t: 'brazier', o: 1, a: 1, p: 0.6, alt: 'candles' }, { t: 'stele', a: 4, rot: 'out', p: 0.5, alt: 'rubble' }, { t: 'burial_goods', o: 1, a: 3, p: 0.4 }],
+  },
+  biers: {
+    anchor: 'wall',
+    pieces: [{ t: 'bier', rot: 'along', alt: 'bones' }, { t: 'brazier', a: 2, alt: 'candles' }, { t: 'brazier', a: -2, p: 0.6, alt: 'candles' }, { t: 'burial_goods', o: 2, p: 0.6 }, { t: 'canopic_jar', a: 3, o: 1, p: 0.5, alt: 'candles' }, { t: 'scarab_cluster', a: -1, o: 2, p: 0.4 }],
+  },
+  sarcophagi: {
+    anchor: 'corner',
+    pieces: [{ t: 'sarcophagus', rot: 'along', alt: 'bones' }, { t: 'canopic_jar', a: 2, alt: 'candles' }, { t: 'stele', o: 1, a: 3, p: 0.5, alt: 'rubble' }, { t: 'sarcophagus', a: 4, rot: 'along', p: 0.5, alt: 'bones' }, { t: 'burial_goods', o: 2, a: 1, p: 0.5 }, { t: 'scarab_cluster', o: 1, p: 0.4 }],
+  },
+  offerings: {
+    anchor: 'wall',
+    pieces: [{ t: 'burial_goods' }, { t: 'canopic_jar', a: 1, alt: 'candles' }, { t: 'brazier', a: -1, p: 0.6, alt: 'candles' }, { t: 'burial_goods', a: 2, p: 0.6 }, { t: 'rug', o: 1, p: 0.4 }],
+  },
+  sandfall: {
+    anchor: 'corner',
+    pieces: [{ t: 'sand_drift' }, { t: 'sand_drift', a: 1 }, { t: 'sand_drift', o: 1 }, { t: 'broken_pillar', a: 1, o: 1, p: 0.5, alt: 'rubble' }, { t: 'scarab_cluster', a: 2, p: 0.5 }, { t: 'sand_drift', a: 2, o: 1, p: 0.5 }],
+    scatter: { t: ['sand_drift', 'bones'], n: [0, 1], r: 2 },
+  },
+  beetles: {
+    anchor: 'open',
+    pieces: [{ t: 'scarab_cluster' }, { t: 'sand_drift', a: 1, p: 0.6 }, { t: 'bones', o: 1, p: 0.6 }, { t: 'scarab_cluster', a: -1, o: -1, p: 0.6 }, { t: 'skull_pile', a: 1, o: 1, p: 0.4 }],
+  },
   cage: {
     anchor: 'wall',
     pieces: [{ t: 'cage', alt: 'chain', rot: 'out' }, { t: 'bones', o: 1 }, { t: 'skull_pile', a: 1, o: 1, p: 0.5 }, { t: 'chain', a: 1, rot: 'wall', p: 0.6 }, { t: 'cage', a: 2, p: 0.6, alt: 'chain' }, { t: 'bones', a: 2, o: 1, p: 0.5 }, { t: 'iron_bars', a: 4, p: 0.4, alt: 'chain', rot: 'along' }],
@@ -337,6 +372,17 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
     purposes: [{ id: 'hoard', w: 1.1, v: ['hoard', 'bonepile'], density: 1.0, light: L(0xffc850, 1.1) }, P.den(1.1), P.ossuary(0.8), P.collapsed(0.7)],
     touch: ['bones', 'rubble'],
     mirror: false,
+  },
+  necropolis: {
+    purposes: [
+      { id: 'burial', w: 1.3, v: ['sarcophagi', 'cases', 'jars'], density: 1.0, light: L(0xffc070, 1.0) },
+      { id: 'embalming', w: 0.9, v: ['biers', 'jars', 'offerings'], density: 1.1, light: L(0xffb060, 1.05) },
+      { id: 'frieze', w: 0.9, v: ['stelae', 'offerings'], density: 0.9, light: L(0x70d8c8, 1.0) },
+      { id: 'sanded', w: 1, v: ['sandfall', 'beetles', 'collapse'], density: 0.8, light: L(0xe0c080, 0.9) },
+      { id: 'reliquary', w: 0.7, v: ['offerings', 'jars', 'stelae'], density: 1.1, light: L(0xffd070, 1.1), roles: NOFIGHT },
+    ],
+    touch: ['sand_drift', 'bones', 'scarab_cluster'],
+    mirror: true,
   },
   ruin: {
     purposes: [{ id: 'overgrown', w: 1.2, v: ['overgrowth', 'mushpatch', 'graves'], density: 1.1, light: L(0x90d090, 0.95) }, { id: 'toppled', w: 1, v: ['toppled', 'collapse'], density: 0.9, light: L(0xd8c8a8, 0.95) }, P.camp(0.8), P.shrine(0.7)],

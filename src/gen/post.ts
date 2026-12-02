@@ -587,6 +587,7 @@ const LIGHT_DEFS: Record<string, { color: number; intensity: [number, number]; r
   lm_reading: { color: 0xffd890, intensity: [1, 1.3], radius: [5.5, 6.5] },
   lm_works: { color: 0xff7a2a, intensity: [1.5, 1.8], radius: [6.5, 7.5] },
   lm_ice_spire: { color: 0x66ccff, intensity: [1.4, 1.7], radius: [6.5, 7.5] },
+  lm_tomb_gate: { color: 0x58d8c8, intensity: [1.1, 1.4], radius: [6, 7] },
   lm_dead_tree: { color: 0x7affb0, intensity: [1, 1.3], radius: [5.5, 6.5] },
   lm_great_tree: { color: 0xc8ff90, intensity: [0.9, 1.2], radius: [5.5, 6.5] },
 };

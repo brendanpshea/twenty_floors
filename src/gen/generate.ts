@@ -16,6 +16,7 @@ import { genHold } from './themes/hold';
 import { genIce } from './themes/ice';
 import { genLair } from './themes/lair';
 import { genLibrary } from './themes/library';
+import { genNecropolis } from './themes/necropolis';
 import { genRuin } from './themes/ruin';
 import { genSewers } from './themes/sewers';
 import { genWarrens } from './themes/warrens';
@@ -112,6 +113,9 @@ export function generateFloorReport(opts: GenerateOptions): GenerateReport {
           break;
         case 'sewers':
           layout = genSewers(graph, layoutRng);
+          break;
+        case 'necropolis':
+          layout = genNecropolis(graph, layoutRng);
           break;
       }
       const info: FinalizeReport = { restTiers: [] };

@@ -1212,8 +1212,8 @@ export function buildPropGeo(type: string, look: ThemeLook): { lit: BufferGeomet
   return (BUILDERS[type] ?? ROCK)(look);
 }
 
-const JITTER_YAW = new Set(['skull_pile', 'sack', 'pot', 'scorch', 'slime', 'ashes', 'candles', 'rubble', 'bones', 'book_pile', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'urn', 'crystal', 'barrel', 'crate', 'campfire', 'brazier', 'gnarled_tree', 'bush', 'gold_pile', 'standing_stone', 'reeds', 'boulder']);
-const SCALE_JITTER = new Set(['standing_stone', 'reeds', 'boulder', 'gnarled_tree', 'bush', 'rubble', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'crystal', 'urn', 'gold_pile']);
+const JITTER_YAW = new Set(['skull_pile', 'sack', 'pot', 'scorch', 'slime', 'ashes', 'candles', 'rubble', 'bones', 'book_pile', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'urn', 'crystal', 'barrel', 'crate', 'campfire', 'brazier', 'gnarled_tree', 'bush', 'gold_pile', 'standing_stone', 'reeds', 'boulder', 'sand_drift', 'scarab_cluster', 'burial_goods']);
+const SCALE_JITTER = new Set(['standing_stone', 'reeds', 'boulder', 'gnarled_tree', 'bush', 'rubble', 'stalagmite', 'ice_spike', 'snow_drift', 'mushrooms', 'giant_mushroom', 'crystal', 'urn', 'gold_pile', 'sand_drift', 'scarab_cluster', 'canopic_jar']);
 
 export interface PropField {
   group: Group | null;
@@ -1231,7 +1231,7 @@ export const PROP_TRI_CAP: Partial<Record<QualityLevel, number>> = { low: 60000,
  * types are left out (in this order, a deterministic share of each type) until it fits. Blocking props, lights, hazards,
  * chests, rest sites and landmarks are never dropped.
  */
-export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'snow_drift', 'reeds', 'bush', 'bookshelf_books', 'rug', 'candelabra', 'lectern', 'desk'];
+export const PROP_DROP_ORDER = ['bones', 'skull_pile', 'book_pile', 'pot', 'sack', 'planks', 'rubble', 'candles', 'cobweb', 'chain', 'sigil', 'vines', 'mushrooms', 'scarab_cluster', 'snow_drift', 'sand_drift', 'burial_goods', 'reeds', 'bush', 'bookshelf_books', 'rug', 'candelabra', 'lectern', 'desk'];
 
 const geoTris = (g: BufferGeometry | null | undefined): number => (g ? (g.index ? g.index.count : g.getAttribute('position').count) / 3 : 0);
 

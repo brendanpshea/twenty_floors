@@ -68,7 +68,7 @@ describe('lair actions as data', () => {
   it('the bosses of the brief all have lair actions, and the undead haunt the ruin', () => {
     for (const id of ['adult_white_dragon', 'adult_green_dragon', 'adult_red_dragon', 'adult_silver_dragon', 'aboleth', 'lich', 'mummy_lord', 'vampire']) expect(def(id).lair, id).toBeDefined();
     for (const id of ['lich', 'mummy_lord', 'vampire']) {
-      expect(def(id).themes).toContain('ruin');
+      expect(def(id).themes).toContain(id === 'vampire' ? 'ruin' : 'necropolis');
       expect(def(id).role).toBe('boss');
     }
   });

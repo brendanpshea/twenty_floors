@@ -22,6 +22,7 @@ export const RUNE_FAMILIES: Record<ThemeId, readonly string[]> = {
   marsh: ['poison', 'necrotic'],
   peaks: ['cold', 'lightning'],
   ruin: ['force', 'necrotic'],
+  necropolis: ['necrotic', 'force'],
   sewers: ['poison', 'illusion'],
   warrens: ['nature', 'fire'],
 };
@@ -89,6 +90,11 @@ export const RUNE_ICON_ORDERS: Record<ThemeId, readonly (readonly string[])[]> =
     ['armor_of_agathys', 'thunderwave', 'cone_of_cold', 'chill_touch', 'call_lightning', 'ice_storm', 'ray_of_frost', 'ball_lightning', 'ice_knife'],
   ],
   ruin: [
+    ['hold_person', 'inflict_wounds', 'spiritual_weapon', 'magic_missile', 'ray_of_sickness', 'shield', 'true_strike', 'chill_touch', 'misty_step'],
+    ['true_strike', 'inflict_wounds', 'hold_person', 'shield', 'ray_of_sickness', 'spiritual_weapon', 'mage_armor', 'chill_touch', 'misty_step'],
+    ['magic_missile', 'inflict_wounds', 'spiritual_weapon', 'hold_person', 'ray_of_sickness', 'shield', 'true_strike', 'chill_touch', 'misty_step'],
+  ],
+  necropolis: [
     ['hold_person', 'inflict_wounds', 'spiritual_weapon', 'magic_missile', 'ray_of_sickness', 'shield', 'true_strike', 'chill_touch', 'misty_step'],
     ['true_strike', 'inflict_wounds', 'hold_person', 'shield', 'ray_of_sickness', 'spiritual_weapon', 'mage_armor', 'chill_touch', 'misty_step'],
     ['magic_missile', 'inflict_wounds', 'spiritual_weapon', 'hold_person', 'ray_of_sickness', 'shield', 'true_strike', 'chill_touch', 'misty_step'],

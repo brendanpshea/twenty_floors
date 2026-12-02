@@ -12,7 +12,7 @@ import { buildCost } from './nav';
 export const DIFFICULT = {
   enabled: true,
   /** Props and decals that make a cell rough. */
-  props: ['rubble', 'snow_drift', 'bush', 'reeds', 'vines', 'roots'] as readonly string[],
+  props: ['rubble', 'snow_drift', 'sand_drift', 'bush', 'reeds', 'vines', 'roots'] as readonly string[],
   decals: ['dust_rubble', 'spider_web'] as readonly string[],
   maxClusters: 2,
   clusterSize: 3,

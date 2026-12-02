@@ -141,6 +141,7 @@ export const MODEL_TINT: Record<ThemeId, number> = {
   forest: 0xc0d0aa,
   marsh: 0xbccaa8,
   peaks: 0xdfe3f0,
+  necropolis: 0xf0dcb8,
 };
 
 /** Banner cloth colours per theme (the model is cream; instance colour does the dyeing). */
@@ -160,6 +161,7 @@ export const BANNER_COLORS: Record<ThemeId, number[]> = {
   forest: [0x2a6a2a, 0x6a4a2a],
   marsh: [0x3a6a4a, 0x5a5a2a],
   peaks: [0x2a4a8a, 0x8a2a2a],
+  necropolis: [0x2a6a6a, 0x8a3a22],
 };
 
 interface Pack {
