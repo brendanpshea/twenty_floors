@@ -25,32 +25,71 @@ const breath = (id: string, name: string, description: string, shape: 'cone' | '
   damage: [{ dice, type }],
 });
 
-/** Scale colours, muted: the body tint, a darker shade for ridges and the horn colour. */
+/** Scale colours: the body (`tint`), a darker shade for ridges and the jaw line, the pale throat, the horn colour and the eye. Bright but not cartoon. */
 const SCALES = {
-  white: { tint: 0xb4cad6, dark: 0x6d8796, horn: 0xeee8d8 },
-  green: { tint: 0x7fa86a, dark: 0x3b5e30, horn: 0xdcd6a8 },
-  red: { tint: 0xc0634a, dark: 0x6e2a1f, horn: 0xe6dac0 },
-  blue: { tint: 0x6f90bd, dark: 0x2f4a76, horn: 0xe4e0c8 },
-  black: { tint: 0x59616a, dark: 0x1f242a, horn: 0xc6c4b4 },
+  white: { tint: 0xdcecf6, dark: 0x8fb0c6, belly: 0xf6fbff, horn: 0xf2ecd8, eye: 0x7fe0ff },
+  green: { tint: 0x3fae55, dark: 0x1d6a33, belly: 0xc8dc8a, horn: 0xe6dfae, eye: 0xffd83a },
+  red: { tint: 0xd8452c, dark: 0x8a1f14, belly: 0xf0b070, horn: 0xe8dcc0, eye: 0xffc83a },
+  blue: { tint: 0x3f78d8, dark: 0x1c3f8c, belly: 0xa8c8f0, horn: 0xe4e0c8, eye: 0xfff070 },
+  black: { tint: 0x426a5a, dark: 0x16201c, belly: 0x7aa88a, horn: 0xc6c4b4, eye: 0x7dff3c },
 } as const;
 type Scale = keyof typeof SCALES;
 
-/** A dragonborn head and tail on a humanoid rig: a long snout and brow ridge, swept-back horns, a small frill and a thick tapering tail. */
-function dragonHead(c: Scale, size = 1): VisualPart[] {
+/** Options for `dragonHead`: horn size, a neck frill or a row of crest spines. */
+interface HeadOpts {
+  horns?: number;
+  frill?: boolean;
+  crest?: boolean;
+}
+
+/**
+ * A whole dragonborn head from parts (the rig's own head is hidden): domed skull, a long chunky snout over a pale lower jaw with a dark mouth
+ * line, brow ridges, glowing eyes, cheek spines, big swept-back horns, and an optional neck frill or crest. Head-bone space: +y up, +z forward.
+ */
+function dragonHead(c: Scale, o: HeadOpts = {}): VisualPart[] {
+  const s = SCALES[c];
+  const h = o.horns ?? 1;
+  const g = 0.3;
+  const out: VisualPart[] = [
+    { shape: 'sphere', bone: 'head', pos: [0, 0.3, -0.02], size: [0.37, 0.34, 0.4], color: s.tint, glow: g },
+    // The snout: a wide base and a narrower tip, a dark mouth line, the pale lower jaw, nostrils.
+    { shape: 'box', bone: 'head', pos: [0, 0.3, 0.42], size: [0.36, 0.2, 0.34], color: s.tint, glow: g },
+    { shape: 'box', bone: 'head', pos: [0, 0.27, 0.7], size: [0.26, 0.16, 0.3], color: s.tint, glow: g },
+    { shape: 'box', bone: 'head', pos: [0, 0.175, 0.58], size: [0.3, 0.04, 0.6], color: s.dark },
+    { shape: 'box', bone: 'head', pos: [0, 0.12, 0.5], size: [0.28, 0.09, 0.56], color: s.belly, glow: 0.2 },
+    { shape: 'box', bone: 'head', pos: [0.07, 0.3, 0.86], size: [0.05, 0.05, 0.04], color: s.dark, mirror: true },
+    // Brow ridges over glowing eyes.
+    { shape: 'box', bone: 'head', pos: [0.17, 0.46, 0.27], size: [0.17, 0.07, 0.34], rot: [0.1, 0, -0.25], color: s.dark, mirror: true },
+    { shape: 'sphere', bone: 'head', pos: [0.2, 0.39, 0.32], size: [0.06, 0.06, 0.05], color: s.eye, glow: 1, mirror: true },
+    // Cheek spines and big swept-back horns.
+    { shape: 'cone', bone: 'head', pos: [0.33, 0.2, 0.0], size: [0.06, 0.3, 0.06], rot: [0.3, 0, -1.2], color: s.horn, mirror: true },
+    { shape: 'cone', bone: 'head', pos: [0.2, 0.62, -0.22], size: [0.11 * h, 0.8 * h, 0.11 * h], rot: [-1.2, 0, -0.4], color: s.horn, glow: 0.15, mirror: true },
+    { shape: 'cone', bone: 'head', pos: [0.1, 0.62, 0.12], size: [0.05, 0.3, 0.05], rot: [-0.3, 0, -0.3], color: s.horn, mirror: true },
+  ];
+  if (o.frill) out.push({ shape: 'box', bone: 'head', pos: [0, 0.36, -0.4], size: [0.7, 0.4, 0.05], rot: [0.5, 0, 0], color: s.dark, glow: 0.2 });
+  if (o.crest) for (const z of [-0.2, -0.38, -0.56]) out.push({ shape: 'cone', bone: 'head', pos: [0, 0.6 - (z + 0.2) * 0.1, z], size: [0.07, 0.3, 0.07], rot: [-0.5, 0, 0], color: s.dark });
+  return out;
+}
+
+/** The thick tapering tail, off the back of the hips and dragging a little. */
+function dragonTail(c: Scale, len = 1.4): VisualPart[] {
   const s = SCALES[c];
   return [
-    // A scaled crown over the rig's hair, the long snout with its brow ridge, swept-back horns, a frill and the tail.
-    { shape: 'sphere', bone: 'head', pos: [0, 0.42, -0.06], size: [0.6, 0.52, 0.62], color: s.tint },
-    { shape: 'box', bone: 'head', pos: [0, 0.26, 0.58], size: [0.34, 0.26, 0.42], color: s.tint },
-    { shape: 'box', bone: 'head', pos: [0, 0.46, 0.46], size: [0.5, 0.08, 0.3], color: s.dark },
-    { shape: 'cone', bone: 'head', pos: [0.3, 0.78, -0.12], size: [0.11 * size, 0.6 * size, 0.11 * size], rot: [-0.9, 0, -0.35], color: s.horn, mirror: true },
-    { shape: 'box', bone: 'head', pos: [0, 0.5, -0.74], size: [0.7, 0.5, 0.06], color: s.dark },
-    { shape: 'cone', bone: 'hips', pos: [0, 0.08, -0.5], size: [0.2, 1.2, 0.2], rot: [-1.9, 0, 0], color: s.tint },
+    { shape: 'cone', bone: 'hips', pos: [0, -0.08, -0.15 - len * 0.45], size: [0.3, len, 0.3], rot: [-1.78, 0, 0], color: s.tint, glow: 0.3 },
+    { shape: 'cone', bone: 'hips', pos: [0, 0.05, -0.15 - len * 0.4], size: [0.07, 0.3, 0.07], rot: [-1.0, 0, 0], color: s.dark },
   ];
 }
 
-/** The visual of a Scaleborn: a humanoid body tinted its colour, the dragonborn head and tail, and class gear from `extra`. */
-const dragonborn = (model: string, c: Scale, scale: number, extra: VisualPart[] = []): VisualSpec => ({ model, tint: SCALES[c].tint, headTint: SCALES[c].tint, scale, parts: [...dragonHead(c), ...extra] });
+/** A dragonborn on a humanoid rig: the rig's body, its head hidden and rebuilt from parts, a tail, bare arms in scale colour, and class gear from `extra`. */
+const dragonborn = (model: string, c: Scale, scale: number, o: { head?: HeadOpts; hide?: string[]; bare?: string[]; extra?: VisualPart[] } = {}): VisualSpec => ({
+  model,
+  tint: SCALES[c].tint,
+  headTint: SCALES[c].tint,
+  scale,
+  hide: ['_head', ...(o.hide ?? [])],
+  bare: o.bare ?? [],
+  parts: [...dragonHead(c, o.head), ...dragonTail(c), ...(o.extra ?? [])],
+});
 
 export const SCALEBORN_MONSTERS: MonsterDef[] = [
   // CR 3, a white-scaled ranger of the ice. Two arrows a round, a marked quarry, and a volley that rains on a whole knot of foes.
@@ -118,8 +157,21 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('frost_breath', 'Frost Breath', 'A cone of freezing breath.', 'cone', 3, 'con', 13, '3d6', 'cold'),
     ],
     deathBurst: { label: 'Frost Shatter', radius: 1, save: 'dex', dc: 13, damage: '2d6', type: 'cold', after: 'ice' },
-    // A hood over the brow and the bow of the rogue-archer body.
-    visual: dragonborn('hero_rogue_bow', 'white', 1.0, [{ shape: 'sphere', bone: 'head', pos: [0, 0.12, -0.08], size: [0.36, 0.42, 0.4], color: 0x4a5560 }]),
+    // A fur-trimmed hood and mantle over the rogue-archer body with its own bow, and a quiver of white-fletched arrows on the back.
+    visual: dragonborn('hero_rogue_bow', 'white', 1.18, {
+      hide: ['cape'],
+      bare: ['arm'],
+      extra: [
+        { shape: 'sphere', bone: 'head', pos: [0, 0.34, -0.17], size: [0.46, 0.44, 0.44], color: 0x6a5238 },
+        { shape: 'sphere', bone: 'head', pos: [0, 0.02, -0.02], size: [0.46, 0.14, 0.44], color: 0xeef3f6, glow: 0.3 },
+        { shape: 'sphere', bone: 'chest', pos: [0, 0.2, -0.02], size: [0.52, 0.17, 0.4], color: 0xf0f4f7, glow: 0.3 },
+        { shape: 'sphere', bone: 'chest', pos: [0.3, 0.12, 0], size: [0.18, 0.15, 0.2], color: 0xe6ecf0, glow: 0.3, mirror: true },
+        { shape: 'box', bone: 'chest', pos: [0, -0.2, -0.2], size: [0.66, 0.9, 0.05], rot: [0.1, 0, 0], color: 0x6a5238 },
+        { shape: 'box', bone: 'chest', pos: [0, -0.08, -0.3], size: [0.5, 0.3, 0.12], color: 0x7a5a3a },
+        { shape: 'box', bone: 'chest', pos: [0.14, 0.28, -0.3], size: [0.14, 0.5, 0.14], rot: [0, 0, 0.25], color: 0x5a4028 },
+        { shape: 'cone', bone: 'chest', pos: [0.2, 0.56, -0.3], size: [0.05, 0.16, 0.05], color: 0xf4f6f8, mirror: true },
+      ],
+    }),
     themes: ['ice', 'peaks'],
     role: 'standard',
     tactic: 'archer',
@@ -194,12 +246,21 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('venom_breath', 'Venom Breath', 'A cone of green, stinging vapour.', 'cone', 3, 'con', 13, '4d6', 'poison'),
     ],
     deathBurst: { label: 'Choke Cloud', radius: 2, save: 'con', dc: 13, damage: '1d6', type: 'poison', after: 'cloud' },
-    // A rapier, and a cape and a feathered cap.
-    visual: dragonborn('rogue_navy', 'green', 1.0, [
-      { shape: 'box', bone: 'hips', pos: [0, 0.5, -0.3], size: [0.5, 0.9, 0.05], color: 0x7a2c3a },
-      { shape: 'box', bone: 'head', pos: [0, 0.55, 0], size: [0.46, 0.1, 0.46], color: 0x3a3048 },
-      { shape: 'cone', bone: 'head', pos: [0.18, 0.7, -0.1], size: [0.04, 0.5, 0.04], rot: [-0.5, 0, -0.5], color: 0xe8e0d0 },
-    ]),
+    // The navy rogue's coat with a rapier, a long green cape and a feathered hat with a wide brim.
+    visual: dragonborn('rogue_navy', 'green', 1.18, {
+      head: { crest: true },
+      hide: ['cape', 'knife'],
+      bare: ['arm'],
+      extra: [
+        { shape: 'box', bone: 'chest', pos: [0, -0.1, -0.24], size: [0.7, 0.95, 0.06], rot: [0.12, 0, 0], color: 0x2a7a3c },
+        { shape: 'box', bone: 'chest', pos: [0, 0.22, -0.02], size: [0.68, 0.14, 0.42], color: 0x2a7a3c },
+        { shape: 'sphere', bone: 'head', pos: [0, 0.64, -0.02], size: [0.52, 0.05, 0.52], rot: [0.12, 0, 0.1], color: 0x1f6a30 },
+        { shape: 'sphere', bone: 'head', pos: [0, 0.74, -0.04], size: [0.3, 0.2, 0.3], color: 0x1f6a30 },
+        { shape: 'cone', bone: 'head', pos: [0.2, 0.82, -0.3], size: [0.05, 0.6, 0.05], rot: [-1.2, 0, -0.5], color: 0xe8e0d0 },
+        { shape: 'box', bone: 'handR', pos: [0, -0.44, 0.33], size: [0.035, 1.1, 0.035], rot: [2.5, 0, 0], color: 0xe4e8ec, glow: 0.4 },
+        { shape: 'box', bone: 'handR', pos: [0, -0.06, 0.04], size: [0.26, 0.05, 0.05], color: 0xd8b84a, glow: 0.3 },
+      ],
+    }),
     themes: ['ruin', 'peaks', 'hell'],
     role: 'standard',
     tactic: 'leader',
@@ -259,8 +320,21 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('ember_breath', 'Ember Breath', 'A cone of roaring flame.', 'cone', 3, 'dex', 14, '3d6', 'fire'),
     ],
     deathBurst: { label: 'Ember Collapse', radius: 1, save: 'dex', dc: 14, damage: '2d6', type: 'fire', after: 'burning' },
-        // The barbarian body with its axe, bare-chested; no extra gear.
-    visual: dragonborn('barb_red', 'red', 1.05),
+    // The barbarian body without shield, hat or cape: bare scaly chest with crossed straps, a loincloth, and a great axe.
+    visual: dragonborn('barb_red', 'red', 1.25, {
+      head: { horns: 1.15, crest: true },
+      hide: ['shield', 'hat', 'cape', 'axe'],
+      bare: ['body', 'arm'],
+      extra: [
+        { shape: 'box', bone: 'chest', pos: [0, 0.08, 0.2], size: [0.12, 0.72, 0.04], rot: [0, 0, 0.7], color: 0x4a2c1a },
+        { shape: 'box', bone: 'chest', pos: [0, 0.08, 0.2], size: [0.12, 0.72, 0.04], rot: [0, 0, -0.7], color: 0x4a2c1a },
+        { shape: 'box', bone: 'hips', pos: [0, 0.05, 0], size: [0.56, 0.1, 0.4], color: 0x4a2c1a },
+        { shape: 'box', bone: 'hips', pos: [0, -0.2, 0.19], size: [0.3, 0.3, 0.04], color: 0x6a3a22 },
+        { shape: 'box', bone: 'handR', pos: [0, -0.45, 0], size: [0.08, 1.7, 0.08], color: 0x7a5a34 },
+        { shape: 'box', bone: 'handR', pos: [0, -1.15, 0.2], size: [0.07, 0.4, 0.5], color: 0xc8ccd4, glow: 0.25 },
+        { shape: 'box', bone: 'handR', pos: [0, -1.15, -0.1], size: [0.09, 0.14, 0.16], color: 0x8a8e96 },
+      ],
+    }),
     themes: ['peaks', 'ruin', 'hell'],
     role: 'standard',
     tactic: 'brute',
@@ -337,10 +411,17 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('storm_breath', 'Storm Breath', 'A crackling line of lightning.', 'line', 6, 'dex', 14, '4d6', 'lightning'),
     ],
     deathBurst: { label: 'Arc Release', radius: 3, save: 'dex', dc: 14, damage: '2d8', type: 'lightning', after: 'arc' },
-    // A hooded monk body with no weapon in hand, in blue scales and a headband.
-    visual: dragonborn('rogue_shade', 'blue', 1.0, [
-      { shape: 'box', bone: 'head', pos: [0, 0.45, 0], size: [0.46, 0.08, 0.46], color: 0xd6cbb0 },
-    ]),
+    // A bare-headed monk in a simple tunic with wrapped fists; no weapon.
+    visual: dragonborn('rogue_brown', 'blue', 1.2, {
+      head: { frill: true, horns: 1.1 },
+      hide: ['cape', 'knife'],
+      bare: ['arm'],
+      extra: [
+        { shape: 'sphere', bone: 'handR', pos: [0, 0.02, 0.02], size: [0.17, 0.17, 0.17], color: 0xe6d8b4 },
+        { shape: 'sphere', bone: 'handL', pos: [0, 0.02, 0.02], size: [0.17, 0.17, 0.17], color: 0xe6d8b4 },
+        { shape: 'box', bone: 'hips', pos: [0, 0.14, 0], size: [0.54, 0.1, 0.4], color: 0xc8b890 },
+      ],
+    }),
     themes: ['peaks', 'ruin', 'hell'],
     role: 'standard',
     tactic: 'brute',
@@ -369,11 +450,22 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       {
         id: 'multiattack',
         name: 'Multiattack',
-        description: 'Two bolts of acid.',
+        description: 'A bolt of acid and a spray of it that no armour turns aside.',
         icon: 'special',
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 48 },
-        multiattack: ['acid_bolt', 'acid_bolt'],
+        multiattack: ['acid_bolt', 'corrosive_spray'],
+      },
+      {
+        id: 'corrosive_spray',
+        name: 'Corrosive Spray',
+        description: 'A spatter of black acid at one creature within 120 feet: Dexterity save, half damage on a success (it cares nothing for armour).',
+        icon: 'spell',
+        cost: 'action',
+        targeting: { kind: 'creature', melee: false, range: 24 },
+        save: { ability: 'dex', dc: 15, halfOnSave: true },
+        damage: [{ dice: '6d8', type: 'acid' }],
+        effects: ['magic'],
       },
       {
         id: 'acid_bolt',
@@ -412,8 +504,17 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('acid_breath', 'Acid Breath', 'A line of black, spitting acid.', 'line', 6, 'dex', 15, '5d6', 'acid'),
     ],
     deathBurst: { label: 'Acid Spray', radius: 1, save: 'dex', dc: 15, damage: '2d4', type: 'acid', after: 'corrode' },
-    // Robes: the hatless mage body with its wand, a high collar behind the head.
-    visual: dragonborn('mage_priest', 'black', 1.0, [{ shape: 'box', bone: 'head', pos: [0, -0.08, -0.22], size: [0.6, 0.35, 0.1], color: 0x2c2430 }]),
+    // Dark robes with a high collar, and a glowing acid orb in the hand.
+    visual: dragonborn('mage_cultist', 'black', 1.2, {
+      head: { horns: 1.2, crest: true },
+      hide: ['wand', 'hat'],
+      extra: [
+        { shape: 'box', bone: 'head', pos: [0, 0.12, -0.2], size: [0.72, 0.6, 0.1], rot: [-0.25, 0, 0], color: 0x1c1626 },
+        { shape: 'box', bone: 'head', pos: [0.3, 0.02, 0.0], size: [0.08, 0.4, 0.4], rot: [0, 0, -0.25], color: 0x1c1626, mirror: true },
+        { shape: 'sphere', bone: 'handR', pos: [0, 0.1, 0.3], size: [0.2, 0.2, 0.2], color: 0x7dff3c, glow: 1 },
+        { shape: 'sphere', bone: 'handR', pos: [0, 0.1, 0.3], size: [0.28, 0.28, 0.28], color: 0x4ad02a, glow: 0.7 },
+      ],
+    }),
     themes: ['ruin', 'hell', 'peaks'],
     role: 'standard',
     tactic: 'caster',

@@ -38,6 +38,16 @@ function buildPart(part: VisualPart, mat: MeshLambertMaterial, side: number): Me
   return m;
 }
 
+/** The bone a part rides on: hero rigs name them 'head', 'hips', 'chest' and 'handslot.r' (loader-sanitised to 'handslotr'); goblin rigs capitalise. */
+function boneFor(root: Object3D, bone: VisualPart['bone']): Object3D | undefined {
+  const names = bone === 'handR' ? ['handslotr', 'handslot.r', 'Handslotr'] : bone === 'handL' ? ['handslotl', 'handslot.l', 'Handslotl'] : [bone, bone.charAt(0).toUpperCase() + bone.slice(1)];
+  for (const n of names) {
+    const o = root.getObjectByName(n);
+    if (o) return o;
+  }
+  return undefined;
+}
+
 /** Loads the asset manifest and glTF models, caching per URL. Any failure yields null (use a stand-in). */
 export class ModelCache {
   private manifest: AssetManifest = { models: {} };
@@ -57,7 +67,7 @@ export class ModelCache {
   }
 
   /** Resolves with a model figure for the key, or null if unavailable. */
-  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur'>): Promise<Figure | null> {
+  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare'>): Promise<Figure | null> {
     await this.manifestReady;
     if (this.disposed) return null;
     const entry: ModelEntry | undefined = this.manifest.models[key];
@@ -97,7 +107,7 @@ export class ModelCache {
     await Promise.race([Promise.all(jobs), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
   }
 
-  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur'>): Figure {
+  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare'>): Figure {
     const root = new Group();
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
@@ -136,13 +146,34 @@ export class ModelCache {
         for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) (m as Material & { color?: Color }).color?.multiply(skin);
       });
     }
+    // Hidden rig pieces (a shield, a hat, a head to be rebuilt from parts) and bare body meshes painted flat in the scale colour.
+    if (extra?.hide?.length || extra?.bare?.length) {
+      const hide = (extra.hide ?? []).map((h) => h.toLowerCase());
+      const bare = (extra.bare ?? []).map((h) => h.toLowerCase());
+      inner.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const n = mesh.name.toLowerCase();
+        if (hide.some((h) => n.includes(h))) mesh.visible = false;
+        else if (extra.headTint !== undefined && bare.some((h) => n.includes(h))) {
+          for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+            const std = m as Material & { color?: Color; map?: unknown; emissive?: Color };
+            std.map = null;
+            std.color?.set(extra.headTint);
+            std.emissive?.set(extra.headTint).multiplyScalar(0.22);
+            std.needsUpdate = true;
+          }
+        }
+      });
+    }
     // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
     if (extra?.parts?.length) {
       for (const part of extra.parts) {
         // Hero rigs name the bones 'head' and 'hips'; the goblin rigs 'Head' and 'Hips'.
-        const bone = inner.getObjectByName(part.bone) ?? inner.getObjectByName(part.bone.charAt(0).toUpperCase() + part.bone.slice(1));
+        const bone = boneFor(inner, part.bone);
         if (!bone) continue;
         const mat = new MeshLambertMaterial({ color: part.color });
+        if (part.glow) mat.emissive = new Color(part.color).multiplyScalar(part.glow);
         mats.push(mat);
         for (const sx of part.mirror ? [1, -1] : [1]) bone.add(buildPart(part, mat, sx));
       }
