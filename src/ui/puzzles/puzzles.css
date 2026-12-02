@@ -2137,7 +2137,10 @@
   font-size: 0.75em;
   opacity: 0.8;
 }
-.tf-pz-swatch.is-on {
+.tf-pz-segbtn.tf-pz-swatch.is-on,
+.tf-pz-segbtn.tf-pz-swatch[aria-pressed='true'] {
+  background: var(--chip);
+  color: var(--chip-ink);
   border-color: #fff;
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
 }
