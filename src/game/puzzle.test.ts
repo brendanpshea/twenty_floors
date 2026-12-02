@@ -44,10 +44,10 @@ async function open(s: FloorSession, h: { renderer: { placeEntity(id: string, p:
 }
 
 /** Caches and bodies take a share of the floor's gold, and the first ordinary chest's consumable (src/rules/search.ts). */
-const cacheOpts = (st: { plan: { caches?: unknown[]; lock?: unknown }; chests: { boss?: boolean; vault?: boolean; id: string }[] }, id = st.chests[0]?.id) => {
+const cacheOpts = (st: { plan: { caches?: unknown[]; lock?: { kind: string } }; chests: { boss?: boolean; vault?: boolean; key?: boolean; id: string }[] }, id = st.chests[0]?.id) => {
   const caches = (st.plan.caches?.length ?? 0) > 0;
   const share = (caches ? CACHE_RULE.goldShare : 0) + (st.plan.lock?.kind === 'vault' ? VAULT_RULE.goldShare : 0);
-  return share > 0 ? { cacheShare: share, ...(caches && st.chests.filter((c) => !c.boss && !c.vault)[0]?.id === id ? { noConsumable: true } : {}) } : undefined;
+  return share > 0 ? { cacheShare: share, ...(caches && st.chests.filter((c) => !c.boss && !c.vault && !c.key)[0]?.id === id ? { noConsumable: true } : {}) } : undefined;
 };
 
 describe('chest lock puzzles', () => {
