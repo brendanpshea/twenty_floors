@@ -19,11 +19,17 @@ const LEGENDARY: Record<string, MonsterLegendary> = {
   erinyes: { options: [], resistance: 1 },
 };
 
+/** Caster-boss defences (MonsterDef.features: Shield, Counterspell, Misty Step; SRD 5e spell slots become uses a fight). Only the lich for now. */
+const FEATURES: Record<string, NonNullable<MonsterDef['features']>> = {
+  lich: { shield: { uses: 2 }, counterspell: { uses: 1 }, mistyStep: { uses: 2 } },
+};
+
 export function addLateBossToughness(defs: MonsterDef[]): MonsterDef[] {
   return defs.map((m) => {
     const spells = SPELLS[m.id];
     const legendary = LEGENDARY[m.id];
-    if (!spells && !legendary) return m;
-    return { ...m, ...(spells ? { actions: [...m.actions, ...spells()] } : {}), ...(legendary && !m.legendary ? { legendary } : {}) };
+    const features = FEATURES[m.id];
+    if (!spells && !legendary && !features) return m;
+    return { ...m, ...(features ? { features: { ...m.features, ...features } } : {}), ...(spells ? { actions: [...m.actions, ...spells()] } : {}), ...(legendary && !m.legendary ? { legendary } : {}) };
   });
 }

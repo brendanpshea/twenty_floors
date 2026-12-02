@@ -2314,6 +2314,25 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return (t.resources[(a.uses as NonNullable<ActionDef['uses']>).resource]?.current ?? 0) >= (a.uses as NonNullable<ActionDef['uses']>).amount;
   }
 
+  /**
+   * Counterspell (MonsterDef.features.counterspell, SRD): a creature that can see a hostile caster within 60 ft uses its reaction to stop a spell
+   * slot spell. Level 3 or less is countered; a higher one needs d20 + the counterspeller's Intelligence modifier against DC 10 + the spell's level.
+   * The caster's action and slot are spent. Returns true when the spell fails.
+   */
+  function tryCounterspell(caster: Creature, level: number): boolean {
+    const cs = all.find((o) => o !== caster && (o.resources['_counterspell']?.current ?? 0) > 0 && isAlive(o) && !isIncapacitated(o) && !noReaction(o) && areHostile(o, caster) && chebyshev(o.pos, caster.pos) <= 12 && nav.hasLineOfSight(o.pos, caster.pos));
+    if (!cs) return false;
+    (cs.resources['_counterspell'] as { current: number }).current -= 1;
+    reactionUsed.add(cs.id);
+    feature(cs, 'counterspell', 'Counterspell', { targetId: caster.id });
+    if (level > 3 && rng.int(1, 20) + abilityMod(cs.abilities.int) < 10 + level) {
+      log(`${cs.name} tries to counter your spell, but it fails.`);
+      return false;
+    }
+    log(caster.faction === 'player' ? `${cs.name} counters your spell!` : `${cs.name} counters ${caster.name}'s spell!`);
+    return true;
+  }
+
   function castShield(t: Creature): void {
     const a = t.actions.find((x) => x.effects?.includes('shield')) as ActionDef;
     if (a.slot) {
@@ -2327,7 +2346,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     shielded.add(t.id);
     t.ac += 5;
     feature(t, 'shield', 'Shield', { amount: 5 });
-    log(`${t.name} casts Shield! (+5 AC until the start of their next turn)`);
+    log(t.faction === 'enemy' ? `${t.name} raises a shimmering shield.` : `${t.name} casts Shield! (+5 AC until the start of their next turn)`);
   }
 
   function wakeSleeper(t: Creature): void {
@@ -4812,6 +4831,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (cost === 'bonus') turn.bonusUsed = true;
     if (a.uses && !precasting) (c.resources[a.uses.resource] as { current: number }).current -= a.uses.amount;
+    let spellLevel = a.slot?.level ?? 0;
     if (a.slot && precasting) {
       // Prepared out of combat: the slot is already spent; the level it was cast at scales the spell.
       if (prepaidLevel !== null && prepaidLevel > a.slot.level && a.upcast) a = upcastAction(a, prepaidLevel - a.slot.level);
@@ -4820,10 +4840,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const level = lowestSlot(c.resources, a.slot.level);
       if (level !== null) {
         spendSlot(c.resources, level);
+        spellLevel = level;
         // Only when no slot of the spell's own level was left: the higher slot scales the spell.
         if (level > a.slot.level && a.upcast) a = upcastAction(a, level - a.slot.level);
       }
     }
+    if (!precasting && spellLevel > 0 && isSpellAction(a) && tryCounterspell(c, spellLevel)) return;
     if (a.recharge !== undefined) {
       let set = spentRecharge.get(c.id);
       if (!set) spentRecharge.set(c.id, (set = new Set()));

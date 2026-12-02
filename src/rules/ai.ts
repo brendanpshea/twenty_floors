@@ -381,6 +381,12 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     if (shouldGoReckless(combat, c, hostiles)) return { type: 'action', actionId: RECKLESS_ID };
   }
 
+  // Misty Step (MonsterDef.features.mistyStep): a caster with a foe in melee reach teleports to a cell out of reach with a line of sight to cast from.
+  if (c.faction === 'enemy' && !turn.bonusUsed && !turn.actionUsed && adjacent) {
+    const step = mistyStepCommand(combat, nav, c, hostiles, occupiedByOther);
+    if (step) return step;
+  }
+
   // Bonus actions of monsters (a heal, a gaze, a spiritual weapon): used when sensible, before the main action.
   if (c.faction === 'enemy' && !turn.bonusUsed) {
     const special = specialBonusCommand(combat, nav, c, hostiles);
@@ -629,6 +635,28 @@ function bonusCommand(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Cr
   if (pick.targetId !== undefined) cmd.targetId = pick.targetId;
   if (pick.point !== undefined) cmd.point = pick.point;
   return cmd;
+}
+
+/** Misty Step away from melee: the best open cell within 30 ft that no foe can reach in one step and from which a foe is in sight (within 60 ft). */
+export function mistyStepCommand(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[], occupied: (p: GridPos) => boolean): Command | null {
+  const a = c.actions.find((x) => x.effects?.includes('teleport') && x.cost === 'bonus');
+  if (!a || !combat.canUse(a.id).ok || a.targeting.kind !== 'point') return null;
+  const range = a.targeting.range;
+  let best: { pos: GridPos; score: number } | undefined;
+  for (let y = c.pos.y - range; y <= c.pos.y + range; y++) {
+    for (let x = c.pos.x - range; x <= c.pos.x + range; x++) {
+      const p = { x, y };
+      if (!nav.inBounds(p) || !nav.isWalkable(p) || occupied(p) || !nav.hasLineOfSight(c.pos, p)) continue;
+      const dists = hostiles.map((h) => chebyshev(p, h.pos));
+      const nearest = Math.min(...dists);
+      if (nearest < 3) continue;
+      const sighted = hostiles.filter((h) => chebyshev(p, h.pos) <= 12 && nav.hasLineOfSight(p, h.pos)).length;
+      if (sighted === 0) continue;
+      const score = Math.min(nearest, 6) * 2 + sighted - jitter(`${c.id}@${x},${y}`, combat.round) * 0.1;
+      if (!best || score > best.score) best = { pos: p, score };
+    }
+  }
+  return best ? { type: 'action', actionId: a.id, point: best.pos } : null;
 }
 
 function retreatCell(
