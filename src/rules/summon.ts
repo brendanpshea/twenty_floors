@@ -1,0 +1,405 @@
+import type { ActionDef, Creature, CreatureType, DamageType, GridPos, MonsterAura, MonsterDef, NavGrid, Size, TraitId, VisualSpec } from '../core/types';
+import { MONSTERS } from '../data/monsters';
+import { chebyshev, flagPool } from './util';
+import { instantiateMonster } from './monster';
+
+/*
+ * Real summoning (see docs/SUMMONS.md). A summon is a creature spawned into the current fight by an action with the effect
+ * `summon:<specId>` (an item, a monster feature, later a spell). The combat engine (combat.ts, `castSummon`) places it, rolls it into the
+ * initiative right after its summoner and dismisses it when the fight ends, it is slain, the summoner's concentration breaks or the
+ * summoner falls. This file is the data and the pure helpers: spirit templates (one creature per cast, scaled by casting level and caster),
+ * summon specs, the depth caps and the placement of the new creatures.
+ */
+
+/** At most this many summoned creatures stand on one side at once. */
+export const SUMMON_CAP = 3;
+
+/** Hidden creature flag on every summoned creature; its pool name is the summoner's id. */
+export const SUMMON_FLAG = '_summon';
+
+/** True for a summoned creature. */
+export const isSummon = (c: Pick<Creature, 'resources'>): boolean => c.resources[SUMMON_FLAG] !== undefined;
+
+/** The id of the creature that summoned this one (undefined when it is no summon). */
+export const summonerOf = (c: Pick<Creature, 'resources'>): string | undefined => c.resources[SUMMON_FLAG]?.name;
+
+/**
+ * Depth cap, scaled mode: a summon's spell level is min(the item's or feature's level, depthLevelCap(depth)). The cap is half the depth,
+ * rounded down, between 1 and 9: floors 1-3 level 1, floor 4 level 2, floor 10 level 5, floor 18 and beyond level 9 (measured: the
+ * "one more than half" first tried lifted a 25% boss fight to 63% at floor 4). Below a template's own base level the stat formulas simply
+ * continue downwards (level 1 minimum).
+ */
+export function depthLevelCap(depth: number): number {
+  return Math.max(1, Math.min(9, Math.floor(Math.max(1, depth) / 2)));
+}
+
+/**
+ * Depth cap, monsters mode (Bag of Tricks, Horn of Valhalla, Golden Lions): the highest challenge rating a summoned stat block may have
+ * is half the depth, rounded down (never below 1/2). A creature above it is swapped for the strongest one of its list that fits (the
+ * weakest of the list when none does).
+ */
+export function summonCrCap(depth: number): number {
+  return Math.max(0.5, Math.floor(Math.max(1, depth) / 2));
+}
+
+// ----------------------------------------------------------------------------------------------- scaled templates
+
+/*
+ * Spirit templates: ONE creature per cast whose numbers come from the casting level L and the caster (the shape of the 2024 "Summon"
+ * spells; names and text here are original). For a template at level L, cast by a caster with spell attack A and spell save DC D:
+ *   Armor Class     acBase + L
+ *   Hit points      hpBase + hpPerLevel x (L - baseLevel)             (never below 10)
+ *   Multiattack     floor(L / 2) attacks (one at L 1-3, two at 4-5, three at 6-7, four at 8-9)
+ *   To hit          A (the caster's spell attack bonus); every DC the spirit uses is D
+ *   Damage per hit  template dice + L
+ *   Special         exactly one per template (`special`), built in `scaledDef`
+ * A player spell will call `planSummon` with the slot level and the caster's numbers; items use a fixed caster profile.
+ */
+
+export type TemplateId = 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water';
+
+/** The one special ability of a template. */
+export type SpecialId = 'packTactics' | 'frighteningTouch' | 'feyStep' | 'cinderBurst' | 'ironBody' | 'elementAura';
+
+export interface Template {
+  id: TemplateId;
+  /** The creature's name ("Wild Spirit"). */
+  name: string;
+  /** The template's own spell name for a later player spell ("Call Wild Spirit"). */
+  spell: string;
+  /** The lowest level it is cast at (hit point scaling starts there). */
+  baseLevel: number;
+  size: Size;
+  type: CreatureType;
+  abilities: { str: number; dex: number; con: number; int: number; wis: number; cha: number };
+  speedFt: number;
+  acBase: number;
+  hpBase: number;
+  hpPerLevel: number;
+  attack: { name: string; text: string; dice: string; type: DamageType };
+  special: SpecialId;
+  /** The element of an elemental's aura (its damage type). */
+  element?: DamageType;
+  visual: VisualSpec;
+  description: string;
+}
+
+export const TEMPLATES: Record<TemplateId, Template> = {
+  wild: {
+    id: 'wild', name: 'Wild Spirit', spell: 'Call Wild Spirit', baseLevel: 2, size: 'large', type: 'beast', speedFt: 40,
+    abilities: { str: 18, dex: 12, con: 16, int: 4, wis: 14, cha: 6 }, acBase: 11, hpBase: 30, hpPerLevel: 5,
+    attack: { name: 'Rend', text: 'The spirit tears at a foe.', dice: '1d8', type: 'piercing' },
+    special: 'packTactics', visual: { model: 'wolf_dire', scale: 1.1 }, description: 'A spirit of the wild in the shape of a hunting beast. Advantage against a foe one of its friends is next to.',
+  },
+  grave: {
+    id: 'grave', name: 'Grave Spirit', spell: 'Call Grave Spirit', baseLevel: 3, size: 'medium', type: 'undead', speedFt: 30,
+    abilities: { str: 12, dex: 16, con: 15, int: 4, wis: 10, cha: 9 }, acBase: 11, hpBase: 30, hpPerLevel: 10,
+    attack: { name: 'Grave Touch', text: 'A cold touch that chills the mind.', dice: '1d8', type: 'necrotic' },
+    special: 'frighteningTouch', visual: { model: 'skeleton', scale: 1 }, description: 'A restless dead thing. A hit frightens the target until the end of its next turn.',
+  },
+  glimmer: {
+    id: 'glimmer', name: 'Glimmer Spirit', spell: 'Call Glimmer Spirit', baseLevel: 3, size: 'small', type: 'fey', speedFt: 40,
+    abilities: { str: 13, dex: 17, con: 14, int: 14, wis: 11, cha: 16 }, acBase: 12, hpBase: 30, hpPerLevel: 10,
+    attack: { name: 'Glimmer Blade', text: 'A quick cut of bright light.', dice: '1d6', type: 'force' },
+    special: 'feyStep', visual: { model: 'goblin_minion', scale: 1 }, description: 'A bright fey sprite. As a bonus action it steps 30 ft to a free cell it can see.',
+  },
+  cinder: {
+    id: 'cinder', name: 'Cinder Spirit', spell: 'Call Cinder Spirit', baseLevel: 4, size: 'medium', type: 'fiend', speedFt: 40,
+    abilities: { str: 16, dex: 15, con: 15, int: 6, wis: 10, cha: 10 }, acBase: 12, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Scorching Claw', text: 'A claw of living flame.', dice: '1d8', type: 'fire' },
+    special: 'cinderBurst', visual: { model: 'imp', scale: 1.3 }, description: 'A small hell-spirit. When it falls it bursts in flame around it.',
+  },
+  clockwork: {
+    id: 'clockwork', name: 'Clockwork Spirit', spell: 'Call Clockwork Spirit', baseLevel: 4, size: 'medium', type: 'construct', speedFt: 30,
+    abilities: { str: 18, dex: 10, con: 18, int: 10, wis: 10, cha: 5 }, acBase: 13, hpBase: 40, hpPerLevel: 15,
+    attack: { name: 'Iron Fist', text: 'A heavy blow of animated metal.', dice: '1d8', type: 'bludgeoning' },
+    special: 'ironBody', visual: { model: 'knight_dark', scale: 1 }, description: 'A spirit bound into metal. It resists bludgeoning, piercing and slashing damage.',
+  },
+  element_air: {
+    id: 'element_air', name: 'Air Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
+    abilities: { str: 14, dex: 15, con: 17, int: 4, wis: 10, cha: 16 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
+    attack: { name: 'Slam', text: 'A gust of crackling air strikes a foe.', dice: '1d10', type: 'lightning' }, element: 'lightning',
+    special: 'elementAura', visual: { model: 'shadow', scale: 1.3 }, description: 'A spirit of storm and wind. Crackling air burns the foes around it.',
+  },
+  element_earth: {
+    id: 'element_earth', name: 'Earth Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
+    abilities: { str: 18, dex: 8, con: 17, int: 4, wis: 10, cha: 5 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
+    attack: { name: 'Slam', text: 'A fist of stone batters a foe.', dice: '1d10', type: 'bludgeoning' }, element: 'bludgeoning',
+    special: 'elementAura', visual: { model: 'elemental_earth', scale: 1 }, description: 'A spirit of stone. Shards fly off it and cut the foes around it.',
+  },
+  element_fire: {
+    id: 'element_fire', name: 'Fire Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
+    abilities: { str: 10, dex: 17, con: 16, int: 4, wis: 10, cha: 5 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
+    attack: { name: 'Slam', text: 'A burning limb scorches a foe.', dice: '1d10', type: 'fire' }, element: 'fire',
+    special: 'elementAura', visual: { model: 'mephit_fire', scale: 1.8 }, description: 'A spirit of flame. Heat scorches the foes around it.',
+  },
+  element_water: {
+    id: 'element_water', name: 'Water Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
+    abilities: { str: 18, dex: 14, con: 18, int: 4, wis: 10, cha: 5 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
+    attack: { name: 'Slam', text: 'A crashing wave strikes a foe.', dice: '1d10', type: 'cold' }, element: 'cold',
+    special: 'elementAura', visual: { model: 'slime_cyan', scale: 1.1 }, description: 'A spirit of tide and ice. Cold bites the foes around it.',
+  },
+};
+
+/** The caster numbers a summon is built from: spell attack bonus and spell save DC. */
+export interface CasterProfile {
+  attack: number;
+  dc: number;
+}
+
+/** A creature's own profile: spell attack = proficiency + its best mental modifier (at least +2); DC = 8 + that. Monsters and heroes alike. */
+export function casterProfile(c: Pick<Creature, 'abilities' | 'proficiencyBonus'>): CasterProfile {
+  const mod = (n: number): number => Math.floor((n - 10) / 2);
+  const attack = c.proficiencyBonus + Math.max(2, mod(c.abilities.int), mod(c.abilities.wis), mod(c.abilities.cha));
+  return { attack, dc: 8 + attack };
+}
+
+/**
+ * Tuning (the one measured pass, docs/SUMMONS.md): hit points of a scaled spirit are the template's formula times `hpScale`. At 1 the
+ * formulas are the plain base + per-level ones and the items lifted a floor-10 boss fight from 15% to 55-90%.
+ */
+export const SUMMON_TUNING = { hpScale: 0.7 };
+
+/** The numbers of a template at a spell level (see the table above). */
+export function templateStats(t: Template, level: number): { ac: number; hp: number; attacks: number; damage: string } {
+  const lv = Math.max(1, Math.floor(level));
+  return {
+    ac: t.acBase + lv,
+    hp: Math.max(10, Math.round((t.hpBase + t.hpPerLevel * (lv - t.baseLevel)) * SUMMON_TUNING.hpScale)),
+    attacks: Math.max(1, Math.floor(lv / 2)),
+    damage: `${t.attack.dice}+${lv}`,
+  };
+}
+
+// ----------------------------------------------------------------------------------------------------------- specs
+
+/** One scaled creature: a template at `level` (capped by the depth). Attack bonus and DC come from the caster (or a fixed profile). */
+export interface ScaledSpec {
+  mode: 'scaled';
+  id: string;
+  /** Short line for the log: what is called. */
+  label: string;
+  template: TemplateId;
+  /** A fixed caster profile (an item); omitted: the summoner's own. */
+  caster?: CasterProfile;
+  /** The spell level of the item or feature before the depth cap. */
+  level: number;
+  /** A name for the summoned creature (default: the template's). */
+  name?: string;
+  visual?: VisualSpec;
+  size?: Size;
+  concentration: boolean;
+}
+
+/**
+ * Real stat blocks from the monster list (an item that calls a pack or a named beast). `slots` are chains, strongest first: each slot
+ * summons the first creature of its chain within the depth's challenge cap (the weakest when none is). `random`: ONE slot is drawn from
+ * `slots` instead of all of them (Bag of Tricks). `bonusPerExtra`: slots beyond the room under the cap add this many temporary hit points to each
+ * creature that does come (Horn of Valhalla).
+ */
+export interface MonstersSpec {
+  mode: 'monsters';
+  id: string;
+  label: string;
+  slots: string[][];
+  random?: boolean;
+  bonusPerExtra?: number;
+  concentration: boolean;
+}
+
+export type SummonSpec = ScaledSpec | MonstersSpec;
+
+const scaled = (s: Omit<ScaledSpec, 'mode' | 'concentration'> & { concentration?: boolean }): ScaledSpec => ({ mode: 'scaled', concentration: false, ...s });
+const pack = (s: Omit<MonstersSpec, 'mode' | 'concentration'> & { concentration?: boolean }): MonstersSpec => ({ mode: 'monsters', concentration: false, ...s });
+
+/** Fixed caster profiles of the items, by rarity of the item (the same spell attack and DC every hero gets from it). */
+export const ITEM_CASTER = {
+  uncommon: { attack: 6, dc: 14 },
+  rare: { attack: 7, dc: 15 },
+  veryRare: { attack: 9, dc: 17 },
+} as const satisfies Record<string, CasterProfile>;
+
+/** The SRD Bag of Tricks tables (d8), with the beasts the game has. Gray: small beasts; rust: middling; tan: the big ones. */
+export const BAG_TABLES: Record<'gray' | 'rust' | 'tan', string[]> = {
+  gray: ['giant_rat', 'giant_frog', 'wolf', 'giant_goat', 'crocodile', 'giant_spider', 'dire_wolf', 'brown_bear'],
+  rust: ['giant_rat', 'wolf', 'giant_frog', 'giant_goat', 'giant_boar', 'tiger', 'saber_toothed_tiger', 'brown_bear'],
+  tan: ['wolf', 'crocodile', 'brown_bear', 'tiger', 'giant_boar', 'polar_bear', 'saber_toothed_tiger', 'giant_constrictor_snake'],
+};
+
+/** Every summon spec the items use (item passives name one). Monster features and tests build their own with `aidSpec`. */
+export const SUMMON_SPECS: Record<string, SummonSpec> = {
+  // Elemental Gem: an elemental spirit at level 4.
+  gem_air: scaled({ id: 'gem_air', label: 'An air spirit answers', template: 'element_air', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_earth: scaled({ id: 'gem_earth', label: 'An earth spirit answers', template: 'element_earth', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_fire: scaled({ id: 'gem_fire', label: 'A fire spirit answers', template: 'element_fire', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_water: scaled({ id: 'gem_water', label: 'A water spirit answers', template: 'element_water', level: 4, caster: ITEM_CASTER.uncommon }),
+  // Bag of Tricks: one beast from the colour's table.
+  bag_gray: pack({ id: 'bag_gray', label: 'A beast tumbles from the bag', slots: BAG_TABLES.gray.map((m) => [m]), random: true }),
+  bag_rust: pack({ id: 'bag_rust', label: 'A beast tumbles from the bag', slots: BAG_TABLES.rust.map((m) => [m]), random: true }),
+  bag_tan: pack({ id: 'bag_tan', label: 'A beast tumbles from the bag', slots: BAG_TABLES.tan.map((m) => [m]), random: true }),
+  // Figurines of Wondrous Power: one scaled spirit in the animal's own name and look, or a real pair or trio.
+  figurine_onyx_dog: scaled({ id: 'figurine_onyx_dog', label: 'The Onyx Dog wakes', template: 'wild', level: 3, name: 'Onyx Dog', visual: { model: 'wolf_hell', scale: 0.9 }, size: 'medium', caster: ITEM_CASTER.rare }),
+  figurine_silver_raven: scaled({ id: 'figurine_silver_raven', label: 'The Silver Raven wakes', template: 'wild', level: 2, name: 'Silver Raven', visual: { model: 'birb_grey', scale: 0.8 }, size: 'small', caster: ITEM_CASTER.uncommon }),
+  figurine_bronze_griffon: scaled({ id: 'figurine_bronze_griffon', label: 'The Bronze Griffon wakes', template: 'wild', level: 4, name: 'Bronze Griffon', visual: { model: 'birb_gold', scale: 1.3 }, caster: ITEM_CASTER.rare }),
+  figurine_marble_elephant: scaled({ id: 'figurine_marble_elephant', label: 'The Marble Elephant wakes', template: 'clockwork', level: 5, name: 'Marble Elephant', visual: { model: 'beast_mammoth', scale: 1 }, size: 'huge', caster: ITEM_CASTER.veryRare }),
+  figurine_ivory_goats: pack({ id: 'figurine_ivory_goats', label: 'The Ivory Goats wake', slots: [['giant_boar', 'giant_goat'], ['giant_goat'], ['giant_goat']] }),
+  figurine_golden_lions: pack({ id: 'figurine_golden_lions', label: 'The Golden Lions wake', slots: [['tiger', 'wolf'], ['tiger', 'wolf']] }),
+  // Horn of Valhalla: spirit warriors (2, 3, 4 and 5 called; only three can stand, the rest lend their strength).
+  horn_silver: pack({ id: 'horn_silver', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 2 }, () => ['berserker', 'pirate', 'scout', 'bandit']) }),
+  horn_brass: pack({ id: 'horn_brass', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 3 }, () => ['berserker', 'pirate', 'scout', 'bandit']) }),
+  horn_bronze: pack({ id: 'horn_bronze', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 4 }, () => ['berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 5 }),
+  horn_iron: pack({ id: 'horn_iron', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 5 }, () => ['berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 5 }),
+};
+
+/** Template ids a monster feature may name. */
+export const isTemplateId = (id: string): id is TemplateId => Object.prototype.hasOwnProperty.call(TEMPLATES, id);
+
+/** The spec of a monster's Summon Aid feature: one scaled ally of `template` at `level` (caster numbers from the monster), tied to its concentration when asked. */
+export function aidSpec(template: TemplateId, level: number, concentration: boolean, name?: string): ScaledSpec {
+  return { mode: 'scaled', id: `aid:${template}:${level}:${concentration ? 1 : 0}${name ? `:${name}` : ''}`, label: 'An ally answers the call', template, level, concentration, ...(name ? { name } : {}) };
+}
+
+/** The spec an action's `summon:<id>` effect names: a registered one, or an inline `aid:` one. */
+export function getSummonSpec(id: string): SummonSpec | undefined {
+  const known = SUMMON_SPECS[id];
+  if (known) return known;
+  const m = /^aid:([a-z_]+):(\d+):([01])(?::(.+))?$/.exec(id);
+  if (m && isTemplateId(m[1] as string)) return aidSpec(m[1] as TemplateId, Number(m[2]), m[3] === '1', m[4]);
+  return undefined;
+}
+
+// ------------------------------------------------------------------------------------------------------- building
+
+/**
+ * A scaled summon's stat block as a MonsterDef (so the ordinary creature builder and every engine path work for it), at spell level `level`
+ * for a caster with `caster` numbers: Armor Class, hit points, attacks, damage and its one special ability from the template (see the table above).
+ */
+export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile): MonsterDef {
+  const t = TEMPLATES[spec.template];
+  const st = templateStats(t, level);
+  const lv = Math.max(1, Math.floor(level));
+  const half = Math.max(1, Math.floor(lv / 2));
+  const atk: ActionDef = {
+    id: 'summon_attack', name: t.attack.name, description: t.attack.text, icon: 'melee', cost: 'action',
+    targeting: { kind: 'creature', melee: true, range: 1 }, attack: { bonus: caster.attack }, damage: [{ dice: st.damage, type: t.attack.type }],
+  };
+  const actions: ActionDef[] = [atk];
+  const traits: TraitId[] = [];
+  const auras: MonsterAura[] = [];
+  const resistances: DamageType[] = [];
+  const immunities: DamageType[] = [];
+  let deathBurst: MonsterDef['deathBurst'];
+  switch (t.special) {
+    case 'packTactics':
+      traits.push('packTactics');
+      break;
+    case 'frighteningTouch':
+      atk.applies = { condition: 'frightened', rounds: 1 };
+      break;
+    case 'feyStep':
+      actions.push({
+        id: 'blink', name: 'Fey Step', description: 'Bonus action: step to a free cell you can see within 30 ft. The next attack this turn has advantage.', icon: 'dash', cost: 'bonus',
+        targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, effects: ['blink'],
+      });
+      break;
+    case 'cinderBurst':
+      immunities.push('fire');
+      deathBurst = { label: 'Cinder burst', radius: 1, save: 'dex', dc: caster.dc, damage: `${Math.max(2, lv)}d4`, type: 'fire' };
+      break;
+    case 'ironBody':
+      resistances.push('bludgeoning', 'piercing', 'slashing');
+      break;
+    case 'elementAura':
+      auras.push({
+        id: 'element_aura', name: 'Element aura', description: `Foes next to the spirit take ${t.element} damage at the end of its turn (save for half).`, radius: 1, trigger: 'ownerTurnEnd',
+        save: { ability: 'con', dc: caster.dc }, damage: [{ dice: `${half}d4`, type: t.element as DamageType }], halfOnSave: true, magical: true,
+      });
+      if (t.element === 'fire' || t.element === 'cold' || t.element === 'lightning') immunities.push(t.element);
+      break;
+  }
+  if (st.attacks > 1) {
+    actions.unshift({
+      id: 'multiattack', name: 'Multiattack', description: `${st.attacks} attacks.`, icon: 'special', cost: 'action',
+      targeting: { kind: 'creature', melee: true, range: 1 }, multiattack: Array.from({ length: st.attacks }, () => 'summon_attack'),
+    });
+  }
+  return {
+    id: `summon_${t.id}`, name: spec.name ?? t.name, size: spec.size ?? t.size, type: t.type, cr: Math.max(0.125, lv / 2), xp: 0,
+    ac: st.ac, hp: st.hp, hpDice: '1d1', speedFt: t.speedFt, abilities: { ...t.abilities }, proficiencyBonus: Math.max(2, caster.attack - 2),
+    saveProficiencies: [], resistances, vulnerabilities: [], immunities, conditionImmunities: [],
+    traits, actions, visual: { ...(spec.visual ?? t.visual) }, themes: [], role: 'standard', description: t.description,
+    ...(auras.length > 0 ? { auras } : {}), ...(deathBurst ? { deathBurst } : {}),
+  };
+}
+
+/** The monster of a chain that fits the depth's challenge cap: the first one at or under it, else the last (weakest). */
+export function fitFromChain(chain: string[], depth: number): MonsterDef | undefined {
+  const cap = summonCrCap(depth);
+  const defs = chain.map((id) => MONSTERS.find((m) => m.id === id)).filter((d): d is MonsterDef => d !== undefined);
+  return defs.find((d) => d.cr <= cap) ?? defs[defs.length - 1];
+}
+
+/**
+ * A random table entry (Bag of Tricks) that fits the cap: the rolled beast, or when it is too strong the strongest of the table that fits
+ * (the weakest when none does).
+ */
+export function fitFromTable(table: string[], roll: number, depth: number): MonsterDef | undefined {
+  const cap = summonCrCap(depth);
+  const defs = table.map((id) => MONSTERS.find((m) => m.id === id)).filter((d): d is MonsterDef => d !== undefined);
+  const rolled = defs[roll % defs.length];
+  if (rolled && rolled.cr <= cap) return rolled;
+  const fits = defs.filter((d) => d.cr <= cap).sort((a, b) => b.cr - a.cr);
+  return fits[0] ?? [...defs].sort((a, b) => a.cr - b.cr)[0];
+}
+
+/** What a spec calls at a depth. */
+export interface SummonPlan {
+  defs: { def: MonsterDef; scaledLevel?: number }[];
+  /** Slots that did not fit under the cap on the side (`bonusPerExtra` turns them into hit points). */
+  extra: number;
+}
+
+/** Plan a summon: `room` is how many more may stand on the side, `roll` picks the table entry of a random spec, `caster` is the summoner's own profile (a spec's fixed one wins). */
+export function planSummon(spec: SummonSpec, depth: number, room: number, roll: number, caster: CasterProfile): SummonPlan {
+  if (spec.mode === 'scaled') {
+    const level = Math.min(spec.level, depthLevelCap(depth));
+    return { defs: room > 0 ? [{ def: scaledDef(spec, level, spec.caster ?? caster), scaledLevel: level }] : [], extra: 0 };
+  }
+  const chosen = spec.random ? [spec.slots[roll % spec.slots.length] as string[]] : spec.slots;
+  const defs: SummonPlan['defs'] = [];
+  for (const chain of chosen) {
+    const def = spec.random && chain.length === 1 ? fitFromTable(spec.slots.map((s) => s[0] as string), roll, depth) : fitFromChain(chain, depth);
+    if (def) defs.push({ def });
+  }
+  const extra = Math.max(0, defs.length - Math.max(0, room));
+  return { defs: defs.slice(0, Math.max(0, room)), extra };
+}
+
+/** One summoned creature: the stat block as a creature of the summoner's side, flagged as a summon. */
+export function makeSummon(def: MonsterDef, id: string, pos: GridPos, summoner: Pick<Creature, 'id' | 'faction'>): Creature {
+  const c = instantiateMonster(def, id, pos);
+  c.faction = summoner.faction === 'enemy' ? 'enemy' : 'ally';
+  c.resources[SUMMON_FLAG] = { ...flagPool(summoner.id), name: summoner.id };
+  return c;
+}
+
+// --------------------------------------------------------------------------------------------------- placement
+
+/**
+ * Free cells for `n` new creatures near `near` (the summoner): walkable, no hazard, not occupied, reachable by a walk from `near` of at
+ * most 6 steps, nearest first, ties toward the foes (so they appear between the summoner and the fight), then by position (deterministic).
+ */
+export function summonCells(nav: NavGrid, near: GridPos, n: number, taken: (p: GridPos) => boolean, toward?: GridPos): GridPos[] {
+  const out: { p: GridPos; d: number; f: number }[] = [];
+  const R = 5;
+  for (let dy = -R; dy <= R; dy++) {
+    for (let dx = -R; dx <= R; dx++) {
+      const p = { x: near.x + dx, y: near.y + dy };
+      if ((dx === 0 && dy === 0) || !nav.inBounds(p) || !nav.isWalkable(p) || nav.hazardAt(p) !== 'none' || taken(p)) continue;
+      if (!nav.findPath(near, p, { maxCost: 6 })) continue;
+      out.push({ p, d: chebyshev(near, p), f: toward ? chebyshev(toward, p) : 0 });
+    }
+  }
+  out.sort((a, b) => a.d - b.d || a.f - b.f || a.p.y - b.p.y || a.p.x - b.p.x);
+  return out.slice(0, n).map((o) => o.p);
+}

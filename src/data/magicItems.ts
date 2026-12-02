@@ -81,6 +81,11 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   potion_of_flying: 0.5,
   oil_of_slipperiness: 0.5,
   dust_of_appearance: 0.5, // situational
+  // Summon items: allies for one fight (see docs/SUMMONS.md). Consumed ones at half, once-a-floor ones a little under list.
+  elemental_gem: 0.5,
+  horn_of_valhalla: 0.5,
+  bag_of_tricks: 0.75,
+  figurine_of_wondrous_power: 0.75,
   potion_of_heroism: 0.5,
   potion_of_growth: 0.5,
   // A bottled spell of level 1 to 4: priced like a low Spell Scroll, well under a true potion of its rarity.
@@ -1935,6 +1940,78 @@ function build(): MagicFamily[] {
         description: 'Throw it at a spot within 20 ft: invisible creatures in the 10-ft cloud become visible and cannot hide or turn invisible for 10 rounds.',
       }),
     ]),
+  );
+
+
+  // Summon items (src/rules/summon.ts, docs/SUMMONS.md). Worn from the pack like a wand. The Elemental Gem and the Horn of Valhalla are used up;
+  // the Bag of Tricks and the Figurines work once a floor (back on taking the stairs, not from a rest). One summon item a fight.
+  const gemColours: [string, string, string, ItemRarity][] = [
+    ['air', 'Blue Sapphire', 'air', 'uncommon'],
+    ['earth', 'Yellow Diamond', 'earth', 'uncommon'],
+    ['fire', 'Red Corundum', 'fire', 'uncommon'],
+    ['water', 'Emerald', 'water', 'uncommon'],
+  ];
+  families.push(
+    fam('elemental_gem', 'Elemental Gem', gemColours.map(([el, stone, , rarity]) =>
+      wondrous({
+        id: `elemental_gem_${el}`,
+        name: `Elemental Gem (${stone})`,
+        family: 'elemental_gem',
+        rarity,
+        attunement: false,
+        passives: [{ type: 'summonItem', spec: `gem_${el}`, use: 'consumed' }],
+        description: `Once, in a fight: a ${el} spirit fights for you until the fight ends. The gem is used up.`,
+      }),
+    )),
+  );
+  const bags: [string, string][] = [['gray', 'Gray'], ['rust', 'Rust'], ['tan', 'Tan']];
+  families.push(
+    fam('bag_of_tricks', 'Bag of Tricks', bags.map(([colour, label]) =>
+      wondrous({
+        id: `bag_of_tricks_${colour}`,
+        name: `Bag of Tricks (${label})`,
+        family: 'bag_of_tricks',
+        rarity: 'uncommon',
+        attunement: false,
+        passives: [{ type: 'summonItem', spec: `bag_${colour}`, use: 'floor' }],
+        description: 'Once a floor, in a fight: a random beast tumbles out and fights for you until the fight ends.',
+      }),
+    )),
+  );
+  const figurines: [string, string, ItemRarity, string][] = [
+    ['onyx_dog', 'Onyx Dog', 'rare', 'A hound of black stone'],
+    ['silver_raven', 'Silver Raven', 'uncommon', 'A silver raven'],
+    ['ivory_goats', 'Ivory Goats', 'rare', 'Three ivory goats'],
+    ['bronze_griffon', 'Bronze Griffon', 'rare', 'A bronze griffon'],
+    ['golden_lions', 'Golden Lions', 'rare', 'Two golden lions'],
+    ['marble_elephant', 'Marble Elephant', 'veryRare', 'A marble elephant'],
+  ];
+  families.push(
+    fam('figurine_of_wondrous_power', 'Figurine of Wondrous Power', figurines.map(([key, name, rarity, what]) =>
+      wondrous({
+        id: `figurine_${key}`,
+        name: `Figurine of Wondrous Power (${name})`,
+        family: 'figurine_of_wondrous_power',
+        rarity,
+        attunement: false,
+        passives: [{ type: 'summonItem', spec: `figurine_${key}`, use: 'floor' }],
+        description: `Once a floor, in a fight: ${what.toLowerCase()} comes alive and fights for you until the fight ends.`,
+      }),
+    )),
+  );
+  const horns: [string, string, number, ItemRarity][] = [['silver', 'Silver', 2, 'rare'], ['brass', 'Brass', 3, 'rare'], ['bronze', 'Bronze', 4, 'veryRare'], ['iron', 'Iron', 5, 'legendary']];
+  families.push(
+    fam('horn_of_valhalla', 'Horn of Valhalla', horns.map(([key, label, n, rarity]) =>
+      wondrous({
+        id: `horn_of_valhalla_${key}`,
+        name: `Horn of Valhalla (${label})`,
+        family: 'horn_of_valhalla',
+        rarity,
+        attunement: false,
+        passives: [{ type: 'summonItem', spec: `horn_${key}`, use: 'consumed' }],
+        description: `Once, in a fight: ${n} spirit warriors answer the horn until the fight ends (three at most can stand; the rest lend their strength). The horn is used up.`,
+      }),
+    )),
   );
 
   // ORIGINAL (not in the SRD): weapons of slaying for other creature types.

@@ -358,6 +358,8 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   // Boss kit tricks (src/rules/bossKits.ts) are opened with as soon as they can be used, before the role logic.
   const kit = kitCommand(combat, nav, c, hostiles);
   if (kit) return kit;
+  const aid = summonAidCommand(combat, c);
+  if (aid) return aid;
   const adjacent = hostiles.some((h) => chebyshev(c.pos, h.pos) <= 1);
   const options = c.actions.filter((a) => isOffense(a));
   const rangedOptions = options.filter((a) => isRangedOption(c, a) && combat.canUse(a.id).ok);
@@ -651,6 +653,14 @@ function retreatCell(
  * Run the active creature's whole turn with the AI. Loops chooseCommand and
  * execute until the turn passes; a hard cap forces endTurn.
  */
+/** Summon Aid (MonsterDef.features.summonAid): the monster spends its action to call its ally once the trigger is met ('bloodied': half hit points or fewer; 'start': at once). */
+function summonAidCommand(combat: CombatApi, c: Creature): Command | null {
+  if (c.faction !== 'enemy' || combat.turn.actionUsed) return null;
+  const trigger = c.resources['_summonAid']?.name;
+  if (trigger === undefined || (trigger === 'bloodied' && c.hp * 2 > c.maxHp) || !combat.canUse('summon_aid').ok) return null;
+  return { type: 'action', actionId: 'summon_aid' };
+}
+
 export function runAiTurn(combat: CombatApi, nav: NavGrid): GameEvent[] {
   return runTurnWith(combat, (cb) => {
     // A monster that broke through thin ice (and was shoved there) climbs out first.

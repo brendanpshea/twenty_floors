@@ -187,6 +187,7 @@ export class CombatController {
     const { state } = this.ctx;
     state.mode = 'combat';
     state.targetId = null;
+    state.summons.length = 0;
     this.mode = 'move';
     this.selectedActionId = null;
     // A dispersed companion is away until a long rest: not placed, not in the initiative.
@@ -448,6 +449,12 @@ export class CombatController {
     if (!combat) return;
     this.setTargetable([]);
     deps.renderer.setHighlights([]);
+    // Summoned creatures last one fight: their figures go with it (no body, no loot).
+    for (const s of state.summons) {
+      deps.renderer.removeEntity(s.id);
+      state.entityVisible.delete(s.id);
+    }
+    state.summons.length = 0;
     for (const m of state.monsters) deps.renderer.setEntityState(m.creature.id, { selected: false });
     deps.renderer.setEntityState('player', { selected: false });
     state.pc = syncFromCreature(state.pc, state.player);
@@ -625,8 +632,8 @@ export class CombatController {
     // Movement mode.
     if (ent) {
       this.ctx.state.targetId = ent;
-      if (ent === 'player' || ent === 'companion') {
-        // Yourself and your companion are looked at, never attacked.
+      if (ent === 'player' || ent === 'companion' || combat.creature(ent)?.faction !== 'enemy') {
+        // Yourself, your companion and your summoned allies are looked at, never attacked.
         this.ctx.hud();
         return;
       }

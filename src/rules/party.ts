@@ -3,6 +3,7 @@ import { runAiTurn, runTurnWith } from './ai';
 import { heroLastTarget, runCompanionTurn } from './companionAi';
 import { playerPolicy, type PolicyFn } from './sim';
 import { evacuate, hazardNav } from './hazardView';
+import { isSummon } from './summon';
 
 /**
  * Plays whole turns for a hero, a companion and monsters in one combat: the scripted hero policy for 'player', the
@@ -47,8 +48,9 @@ export function createPartyDriver(stance: CompanionStance = 'close', policy: Pol
         if (combat.activeId === 'player') {
           events = [...first, ...runTurnWith(combat, (c) => policy(c, view))];
           driver.noteHeroEvents(events);
-        } else if (combat.activeId === 'companion') {
-          events = [...first, ...runCompanionTurn(combat, view, driver.stance, driver.focusTargetId)];
+        } else if (combat.activeId === 'companion' || (who !== undefined && who.faction === 'ally' && isSummon(who))) {
+          // A summoned ally (src/rules/summon.ts) plays with the companion AI, close to the hero; nobody orders it.
+          events = [...first, ...runCompanionTurn(combat, view, combat.activeId === 'companion' ? driver.stance : 'close', driver.focusTargetId)];
         } else {
           events = [...first, ...runAiTurn(combat, view)];
         }

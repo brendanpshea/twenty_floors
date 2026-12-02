@@ -3,6 +3,7 @@ import { ITEMS } from './items';
 import { SPELLS } from './spells';
 import { ITEM_ONLY_SPELLS } from './itemSpells';
 import { MONSTERS } from './monsters';
+import { SUMMON_SPECS } from '../rules/summon';
 import { MAGIC_FAMILIES, MAGIC_ITEMS, ORIGINAL_ITEM_IDS, BANE_TYPES, RARITY_PRICE, FAMILY_FACTOR } from './magicItems';
 import type { Ability, Condition, CreatureType, DamageType, ItemRarity, PassiveEffect, WornSlot } from '../core/types';
 
@@ -77,6 +78,10 @@ const EXPECTED_COUNTS: Record<string, number> = {
   wand_of_lightning_bolts: 1,
   wand_of_web: 1,
   wand_of_binding: 1,
+  elemental_gem: 4,
+  bag_of_tricks: 3,
+  figurine_of_wondrous_power: 6,
+  horn_of_valhalla: 4,
   staff_of_healing: 1,
   staff_of_fire: 1,
   staff_of_frost: 1,
@@ -114,6 +119,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
 
 /** The SRD item names transcribed (one per SRD family). A typo here or in the data fails. */
 const SRD_NAMES = [
+  'Elemental Gem', 'Bag of Tricks', 'Figurine of Wondrous Power', 'Horn of Valhalla',
   'Ring of Resistance', 'Armor of Resistance', 'Gauntlets of Ogre Power', 'Belt of Giant Strength', 'Headband of Intellect',
   'Amulet of Health', 'Belt of Dwarvenkind', 'Ioun Stone', 'Periapt of Proof against Poison', 'Ring of Protection',
   'Cloak of Protection', 'Bracers of Defense', 'Cloak of Displacement', 'Adamantine Armor', 'Mithral Armor', 'Elven Chain',
@@ -305,6 +311,9 @@ function checkPassive(id: string, p: PassiveEffect): void {
       expect(spellIds.has(p.spellId), `${id}: spell ${p.spellId} exists`).toBe(true);
       expect(Number.isInteger(p.charges) && p.charges >= 1, `${id} charges`).toBe(true);
       break;
+    case 'summonItem':
+      expect(SUMMON_SPECS[p.spec], `${id}: summon spec ${p.spec} exists`).toBeDefined();
+      break;
     default: {
       const never: never = p;
       throw new Error(`unknown passive ${JSON.stringify(never)} on ${id}`);
@@ -383,7 +392,7 @@ describe('magic item catalog', () => {
       if (i.kind === 'wondrous') {
         expect(i.weapon, i.id).toBeUndefined();
         expect(i.armor, i.id).toBeUndefined();
-        const hasSpell = (i.passives ?? []).some((p) => p.type === 'castSpell');
+        const hasSpell = (i.passives ?? []).some((p) => p.type === 'castSpell' || p.type === 'summonItem');
         const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.companionOnly === true;
         if (i.slot === undefined) {
           expect(packItem, `${i.id} needs a slot`).toBe(true);

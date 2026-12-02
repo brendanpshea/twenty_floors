@@ -1,4 +1,5 @@
 import { Rng, floorSeed } from '../core/rng';
+import { isSummon } from '../rules/summon';
 import { actionFor, isMoveAction, screenToGrid } from '../input/keymap';
 import type { KeyAction, KeyLike } from '../input/keymap';
 import { Stepper } from '../input/stepper';
@@ -273,6 +274,7 @@ export class FloorSession {
       stairsOpen: false,
       log: [],
       targetId: null,
+      summons: [],
       shownHp: new Map(),
       shownDead: new Set(),
       shownActive: null,
@@ -585,6 +587,8 @@ export class FloorSession {
     const r = this.deps.renderer;
     for (const c of this.combat.combat?.creatures() ?? []) {
       const id = c.id;
+      // A summoned creature that is gone has no figure left (the replay already hid it).
+      if (isSummon(c) && c.dead) continue;
       r.placeEntity(id, c.pos);
       if (id === 'companion' && st.companion?.dispersed) {
         r.setEntityState('companion', { dead: true, visible: false });
