@@ -80,3 +80,19 @@
 .tf-offmark__dot[hidden] {
   display: none;
 }
+
+.tf-offmark.is-flash::before {
+  animation: tf-offmark-flash 0.42s ease-in-out 3;
+}
+@keyframes tf-offmark-flash {
+  50% {
+    background: var(--om);
+    transform: scale(1.35);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-offmark.is-flash::before {
+    animation: none;
+    background: var(--om);
+  }
+}

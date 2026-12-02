@@ -20,6 +20,7 @@ import type {
 import { CellKind } from '../core/types';
 import { CameraRig } from './camera';
 import { fitFrame } from './framing';
+import { commandFor, planActionFrame } from './actionFrame';
 import { EntityManager } from './entities';
 import { Effects } from './effects';
 import { setChestDetail } from './standins';
@@ -90,6 +91,7 @@ export interface MarksOverlay {
   readonly active: boolean;
   onPick: ((id: string) => void) | null;
   setMarks(marks: import('../core/types').ThreatMark[] | null): void;
+  flash?(id: string): void;
   safeRect(w: number, h: number): { left: number; top: number; right: number; bottom: number };
   update(projected: { id: string; x: number; y: number }[], w: number, h: number): void;
 }
@@ -595,6 +597,83 @@ class RendererImpl implements RendererWithDebug {
     return p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom && this.tmpV.z <= 1;
   }
 
+  flashThreatMark(id: string): void {
+    this.marks?.flash?.(id);
+  }
+
+  entityCell(id: string): GridPos | null {
+    const v = this.tmpV;
+    if (!this.entities.position(id, v)) return null;
+    return { x: Math.floor(v.x / CELL), y: Math.floor(v.z / CELL) };
+  }
+
+  /** The viewport box (NDC) the HUD leaves clear, `pad` inside it. Undefined when the layout is not known. */
+  private clearBox(pad: number): { left: number; right: number; top: number; bottom: number } | undefined {
+    const safe = this.marks?.safeRect(this.cssW, this.cssH);
+    if (!safe) return undefined;
+    return {
+      left: (safe.left / this.cssW) * 2 - 1 + pad,
+      right: (safe.right / this.cssW) * 2 - 1 - pad,
+      top: 1 - (safe.top / this.cssH) * 2 - pad,
+      bottom: 1 - (safe.bottom / this.cssH) * 2 + pad,
+    };
+  }
+
+  /** The distance before the first enemy-turn zoom-out of a round (restored when the camera returns to the hero), and the camera moves then. */
+  private actionZoom: { dist: number; moves: number } | null = null;
+  /** Where the camera is going has been set by `frameAction` and has not arrived yet. */
+  private settling = false;
+
+  frameAction(input: import('../core/types').ActionFrameRequest): { moved: boolean; followed: boolean; heroKept: boolean; fits: boolean } {
+    const rig = this.rig;
+    const v = new Vector3();
+    const at = this.followId && this.entities.position(this.followId, v) ? { x: v.x, z: v.z } : { x: rig.target.x, z: rig.target.z };
+    const box = this.clearBox(0.05);
+    const edge = this.clearBox(0) ?? { left: -1, right: 1, top: 1, bottom: -1 };
+    const plan = planActionFrame(input, {
+      x: at.x,
+      z: at.z,
+      dist: rig.wantDist,
+      maxDist: rig.maxDist,
+      yaw: rig.yaw,
+      pitch: rig.pitch,
+      fov: rig.camera.fov,
+      aspect: rig.camera.aspect,
+      ...(box ? { box } : {}),
+      edge,
+    });
+    const cmd = commandFor(plan, this.effects.reducedMotion);
+    const out = { moved: cmd.kind !== 'stay', followed: cmd.kind === 'follow', heroKept: plan.heroKept, fits: plan.fits };
+    if (cmd.kind === 'stay') return out;
+    if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
+    if (!this.actionZoom && cmd.dist > rig.wantDist + 0.01) this.actionZoom = { dist: rig.wantDist, moves: rig.userMoves };
+    if (cmd.kind === 'follow') {
+      rig.setView({ dist: cmd.dist }, cmd.instant);
+      this.followEntity(input.actorId);
+    } else {
+      this.followId = null;
+      rig.frameTo(cmd.x, cmd.z, cmd.dist, cmd.instant);
+    }
+    this.settling = true;
+    return out;
+  }
+
+  cameraSettled(maxMs: number): Promise<void> {
+    if (!this.settling) return Promise.resolve();
+    const rig = this.rig;
+    const t0 = performance.now();
+    return new Promise((resolve) => {
+      const tick = (): void => {
+        const near = Math.hypot(rig.focus.x - rig.target.x, rig.focus.z - rig.target.z) < 0.35 && Math.abs(rig.viewDist - rig.wantDist) < 0.4;
+        if (near || this.effects.reducedMotion || performance.now() - t0 >= maxMs || document.hidden) {
+          this.settling = false;
+          resolve();
+        } else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+
   frameCombat(ids: string[]): void {
     const v = new Vector3();
     const at = (id: string): { x: number; z: number; y: number } | null => (this.entities.position(id, v) ? { x: v.x, z: v.z, y: 1.4 } : null);
@@ -648,6 +727,12 @@ class RendererImpl implements RendererWithDebug {
 
   private followId: string | null = null;
   followEntity(id: string | null): void {
+    // Back on the hero after an enemy turn backed the camera off: the old distance returns (unless the player has zoomed since).
+    if (id === 'player' && this.actionZoom) {
+      const z = this.actionZoom;
+      this.actionZoom = null;
+      if (this.rig.userMoves === z.moves) this.rig.setView({ dist: z.dist }, this.effects.reducedMotion);
+    }
     this.followId = id;
     if (id === null) {
       this.rig.follow = null;

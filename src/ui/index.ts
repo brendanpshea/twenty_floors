@@ -27,6 +27,7 @@ import { buildInventory } from './inventory';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { LootToast } from './lootToast';
 import { TrackToast } from './trackToast';
+import { ActionToasts } from './actionToast';
 import { Tooltip } from './tooltip';
 import { enableArrowFocus } from './focusNav';
 
@@ -44,13 +45,14 @@ export function createUi(root: HTMLElement): GameUi {
   const screenLayer = h('div', 'tf-layer tf-layer--screen');
   const bannerLayer = h('div', 'tf-layer tf-layer--banner');
   const lootLayer = h('div', 'tf-layer tf-layer--loot');
+  const toastLayer = h('div', 'tf-layer tf-layer--atoast');
   const trackLayer = h('div', 'tf-layer tf-layer--track');
   const hintLayer = h('div', 'tf-layer tf-layer--hint');
   const confirmLayer = h('div', 'tf-layer tf-layer--confirm');
   const puzzleLayer = h('div', 'tf-layer tf-layer--puzzle');
   const tipLayer = h('div', 'tf-layer tf-layer--tip');
   const loading = new LoadingVeil();
-  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, lootLayer, trackLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
+  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, lootLayer, toastLayer, trackLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
   root.append(ui);
 
   // Arrow keys move focus between controls in screens and dialogs (Tab works as before).
@@ -66,6 +68,7 @@ export function createUi(root: HTMLElement): GameUi {
   let screenOpen = false;
 
   const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
+  const actionToasts = new ActionToasts(toastLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const trackToast = new TrackToast(trackLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const hud = new Hud(
     tooltip,
@@ -269,6 +272,8 @@ export function createUi(root: HTMLElement): GameUi {
     banner: (text, subtext) => showBanner(bannerLayer, text, subtext),
 
     loot: (event) => lootToast.show(event),
+
+    actionToast: (toast) => actionToasts.show(toast),
 
     nowPlaying: (info) => void trackToast.show(info.title, info.composer),
 

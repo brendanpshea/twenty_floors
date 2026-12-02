@@ -135,6 +135,16 @@ export class OffscreenMarks {
     if (this.marks.length === 0) this.el.hidden = true;
   }
 
+  /** Flash one enemy's arrow (it struck out of view): a pulse for about a second. No-op when the enemy is on screen. */
+  flash(id: string): void {
+    const it = this.items.get(id);
+    if (!it || !it.shown) return;
+    it.el.classList.remove('is-flash');
+    void it.el.offsetWidth; // restart the animation
+    it.el.classList.add('is-flash');
+    window.setTimeout(() => it.el.classList.remove('is-flash'), 1300);
+  }
+
   get active(): boolean {
     return this.marks.length > 0;
   }
