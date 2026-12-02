@@ -12,7 +12,7 @@ breathes whenever it is ready) and a **Death Throe**.
 | AC / HP | 15 / 78 | 14 / 105 | 16 / 85 | 17 / 120 | 15 / 150 |
 | Speed | 30 | 30 | 30 | 40 | 30 |
 | Resists | cold | poison | fire | lightning | acid |
-| Attacks | 2 longbow +6, 1d8+4 | 2 rapier +5, 1d8+3 + 1d6 poison | 2 greataxe +7, 1d12+4 | 3 unarmed +7, 1d8+4 | 2 Acid Bolt +7, 5d8 (120 ft) |
+| Attacks | 2 longbow +6, 1d8+4 | 2 rapier +5, 1d8+3 + 1d6 poison | 2 greataxe +7, 1d12+4 | 3 unarmed +7, 1d8+4 | Acid Bolt +7, 5d8 and Corrosive Spray (DEX 15, 6d8, half on a save), 120 ft |
 | Class features | Hunter's Mark (bonus, +1d6 force), Volley (Recharge 5-6), light feet | Cutting Words (4), Bardic Inspiration (3, bonus), Charm Person (1), `parley` flag | Rage (+2, B/P/S resist), Reckless Attack, Relentless, Frenzied Blow (bonus, 1d6+4, raging) | Flurry of Blows (3, bonus, 2 strikes), Stunning Strike (DC 14, 2), Deflect Missiles (1d10+10), Step of the Wind (bonus Dash / Disengage) | Twinned Acid Bolts (1), Quickened Acid Arrow (1, bonus, 4d4) |
 | Breath | 15 ft cone, 3d6 cold, CON 13 | 15 ft cone, 4d6 poison, CON 13 | 15 ft cone, 3d6 fire, DEX 14 | 30 ft line, 4d6 lightning, DEX 14 | 30 ft line, 5d6 acid, DEX 15 |
 | Death Throe | Frost Shatter: 5 ft, DEX 13, 2d6 cold; the cell ices over 3 rounds (DEX save or prone) | Choke Cloud: 10 ft, CON 13, 1d6 poison; haze 1 round (CON save or poisoned) | Ember Collapse: 5 ft, DEX 14, 2d6 fire; the cell burns 1 round (1d6 fire) | Arc Release: nearest creature within 15 ft, friend or foe, DEX 14, 2d8 lightning | Acid Spray: 5 ft, DEX 15, 2d4 acid; a failed save costs 1 AC for the rest of the fight |
@@ -50,8 +50,7 @@ spent half its fights walking away).
 Skipped or simplified: the Bloodcaller's Darkness (the engine has no darkness or obscured-sight mechanic); jumping with Step of the Wind
 (plain Dash and Disengage; the engine has no leap); the breath weapon replacing one attack of the Multiattack (it takes the whole action
 instead); Hunter's Mark needs no concentration; the Stalker is "hidden" through the engine's ambush rule for monsters trained in Stealth
-(`stealth: 7`, so it may ambush on any floor it appears on, not only ice); the Death Throe's ground effects are rules only (no picture of
-the ice, embers or haze lingering); Cutting Words works on attack rolls only.
+(`stealth: 7`, so it may ambush on any floor it appears on, not only ice); Cutting Words works on attack rolls only.
 
 ## Placement
 
@@ -62,11 +61,24 @@ Windfist). The Dragon's Lair (floor 20) is staged by hand (`lairEncounters.ts`) 
 
 ## Models
 
-Built on the existing hero rigs through `VisualSpec.parts` (as the lair kobolds are): a tinted body, a scaled crown over the rig's hair,
-a long snout and brow ridge, swept-back horns, a frill and a tail; gear from the rig (Stalker: the archer rig with its bow; Whisperer: the
-rogue rig, a cape and a cap; Ravager: the barbarian rig with its axe; Windfist: the hooded unarmed rig with a headband; Bloodcaller: the mage
-rig with a collar). The rigs keep their own gear: the Ravager still carries the barbarian's round shield. Portraits are the owner's
-(`public/assets/monsters/<id>.webp`, three each); `scaleborn_renegade.webp` is reserved.
+Built on the existing humanoid rigs through `VisualSpec.parts`, `hide` and `bare` (`src/render/modelCache.ts`): the rig's own head is hidden and
+a whole dragonborn head is built from parts (domed skull, long chunky snout over a pale lower jaw with a dark mouth line, brow ridges, glowing
+eyes, cheek spines, big swept-back horns, a neck frill or crest on some) plus a thick tapering tail. `hide` drops rig pieces by mesh-name
+substring (the Ravager's round shield, hat, cape and small axe), `bare` paints rig body meshes flat in the scale colour (bare scaly arms and
+chest); `VisualPart.glow` self-lights a part so the scales stay bright in a dark room, and parts may ride on the `chest` and `handR`/`handL`
+bones as well as `head` and `hips`. Scale colours are bright, saturated and not cartoon: red, frost white, sapphire, glossy black with a green
+sheen, emerald. All stand 1.18-1.25 times the rig's size (a touch taller than the hero).
+
+* Stalker: archer rig with its bow, a brown hood and cloak with white fur trim, a quiver of white-fletched arrows.
+* Whisperer: rogue rig with a long green cape, a wide-brimmed feathered hat over the horns, a rapier in hand.
+* Ravager: barbarian rig, no shield, hat or cape; bare scaly chest with crossed leather straps, a loincloth, a greataxe.
+* Windfist: the bare-headed brown-tunic rogue rig with no weapon, wrapped fists, a sash, a frill.
+* Bloodcaller: the cultist mage rig in dark robes with a high collar and a glowing green acid orb in hand.
+
+The Death Throe's lasting ground effects are drawn on the board (`deathBurst.linger`, `Playback.showThroe`): embers (a fire zone marker), ice
+(the glassy thin-ice marker), poison haze (a green zone with puffs) and, for the Bloodcaller, an acid-pit marker for two rounds (picture only: the
+AC loss is permanent). They are removed on the `roundStart` after the effect's last round and at the end of the fight.
+Portraits are the owner's (`public/assets/monsters/<id>.webp`, three each); `scaleborn_renegade.webp` is reserved.
 
 ## CR sanity check
 
@@ -81,13 +93,15 @@ SRD monster of the same CR. 50 fights a cell, seed 100. "hp left" is the hero's 
 | Cinderscale Ravager (L5) | Troll | 72 | 11.0 | 33% | 72 | 40% | 0 | 18.3 | n/a |
 | Cinderscale Ravager (L5) | Gladiator | 72 | 11.0 | 33% | 72 | 40% | 98 | 8.6 | 58% |
 | Stormscale Windfist (L6) | Wyvern | 94 | 8.3 | 39% | 94 | 48% | 80 | 6.7 | 68% |
-| Mirescale Bloodcaller (L7) | Stone Giant | 100 | 8.2 | 84% | 100 | 87% | 92 | 8.3 | 49% |
+| Mirescale Bloodcaller (L7) | Stone Giant | 92 | 8.3 | 42% | 92 | 8.3 | 46% | 88 | 8.3 | 50% |
 
 Reading it: the Death Throe costs the hero 3 to 14 points of its hit points on a win (about 8 on average; the Stalker's and Ravager's, which
 add ice and fire on the ground, cost the most) and never changes who wins, as it only goes off once the fight is won. It matters more in a
 crowd, where the burst can reach the allies and the next foe. The Stalker and the Whisperer sit within 12 points of their comparison
 (and leave the hero with fewer hit points than the comparison does: they hit harder than their rivals). The Ravager
 is between a Troll (whose regeneration beats a solo hero without fire or acid) and a Gladiator (whose three spear attacks beat it).
-The Windfist (after one pass: 1d8 strikes, no kiting) sits 14 points above the Wyvern. The Bloodcaller is still the weakest: the
-sim hero's AC (22 to 23 at level 7, from the gear schedule) turns its +7 spell attacks into 30% hits, so it is a threat mostly through its
-breath; a party with a more ordinary AC meets a stronger caster. Left alone: the harness hero is over-armoured for every attack-roll monster.
+The Windfist (after one pass: 1d8 strikes, no kiting) sits 14 points above the Wyvern. The Bloodcaller was too weak (100% for the hero: the sim hero's AC of 22 to 23 at level 7, from the gear
+schedule, turned its +7 spell attacks into 30% hits). Its Multiattack is now one Acid Bolt (+7, 5d8) and one Corrosive Spray (an Acid
+Splash-style Dexterity save, DC 15 as the CR 7 guideline, 6d8 acid, half on a save), which armour does not turn; it now stands at 92% against the
+Stone Giant's 88% with the same rounds and the same hit points left. (The other rows are the earlier 50-fight figures; the rest of the table was
+re-run at 100 fights and agrees within a few points.) Left alone: the harness hero is over-armoured for every attack-roll monster.

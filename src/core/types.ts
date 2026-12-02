@@ -617,6 +617,10 @@ export interface VisualSpec {
   headTint?: number;
   /** Small primitives kit-bashed onto the figure (horns, tusks, a tail). */
   parts?: VisualPart[];
+  /** Rig pieces to hide, by (case-insensitive) substring of the mesh name: 'Shield', 'Hat', '_Head', 'Cape'... */
+  hide?: string[];
+  /** Rig body meshes (name substrings: 'Arm', 'Leg', 'Body') painted flat in `headTint`, like scales, in place of the rig's skin and cloth. */
+  bare?: string[];
   /** Fur, ears, muzzle and tail of the folk species (src/render/furFolk.ts). */
   fur?: import('./fur').FurSpec;
 }
@@ -625,7 +629,7 @@ export interface VisualSpec {
 export interface VisualPart {
   shape: 'cone' | 'box' | 'sphere';
   /** Which bone it rides on. */
-  bone: 'head' | 'hips';
+  bone: 'head' | 'hips' | 'chest' | 'handR' | 'handL';
   pos: [number, number, number];
   /** Box: width/height/depth; cone and sphere: x = radius, y = height (cone) or y-stretch (sphere), z = z-stretch. */
   size: [number, number, number];
@@ -634,6 +638,8 @@ export interface VisualPart {
   color: number;
   /** Also add a copy mirrored across x (pairs: horns, tusks, ears). */
   mirror?: boolean;
+  /** Self-lit share of the colour (0..1): scales and glowing things stay bright in a dark room. */
+  glow?: number;
 }
 
 /**
@@ -1705,7 +1711,16 @@ export type GameEvent =
   | { type: 'mark'; creatureId: string; targetId: string; state: 'set' | 'move' | 'hit' | 'end'; fromId?: string; amount?: number }
   | { type: 'death'; creatureId: string }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
-  | { type: 'deathBurst'; creatureId: string; label: string; element: DamageType; at: GridPos; cells: GridPos[] }
+  | {
+      type: 'deathBurst';
+      creatureId: string;
+      label: string;
+      element: DamageType;
+      at: GridPos;
+      cells: GridPos[];
+      /** What the burst leaves on the ground (burning embers, ice, a poison haze, an acid pit) over `cells`, until the round `until` has ended; for the picture only. */
+      linger?: { kind: 'burning' | 'ice' | 'cloud' | 'corrode'; cells: GridPos[]; until: number };
+    }
   | { type: 'combatEnd'; winner: Faction }
   /** Anything else worth telling the player (trait triggers, recharge, etc.). */
   | { type: 'log'; text: string };

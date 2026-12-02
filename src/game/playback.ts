@@ -1,7 +1,7 @@
 import { shotLook } from './shotLook';
 import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
-import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
+import type { DamageType, EffectElement, GameEvent, GridPos, HazardView, LairMarkView, VisualEffect } from '../core/types';
 import { CellKind } from '../core/types';
 import { isSpellAction, kitOf } from '../rules';
 import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
@@ -637,6 +637,37 @@ export class Playback {
       deps.audio.play(e.element === 'lightning' ? 'thunderHit' : e.element === 'cold' ? 'coldHit' : e.element === 'fire' ? 'fireHit' : 'coldHit');
       await this.ctx.guard(r.hazardEffect(e.cells.length <= 2 ? 'collapse' : 'ventErupt', e.cells, { element: e.element }), 900);
     }
+    this.showThroe(e);
+  }
+
+  /** What a Death Throe left on the ground: each cell is a hazard marker (ice: glassy ice; embers, haze, acid: a tinted zone with puffs) until its round is over. */
+  private throeShown: { ids: string[]; until: number }[] = [];
+
+  private showThroe(e: Extract<GameEvent, { type: 'deathBurst' }>): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    const l = e.linger;
+    if (!l || typeof r.setHazard !== 'function') return;
+    const view: HazardView =
+      l.kind === 'ice' ? { kind: 'thinIce' } : { kind: 'mark', markKind: 'zone', element: l.kind === 'burning' ? 'fire' : l.kind === 'cloud' ? 'poison' : 'acid' };
+    const ids: string[] = [];
+    for (const c of l.cells) {
+      if (!isSeen(state, c)) continue;
+      const id = `throe_${e.creatureId}_${c.x}_${c.y}`;
+      r.setHazard(id, c, view);
+      ids.push(id);
+    }
+    if (ids.length > 0) this.throeShown.push({ ids, until: l.until });
+  }
+
+  /** Take down the Death Throe ground effects whose last round is over (`Infinity`: all of them). */
+  private expireThroe(round: number): void {
+    const r = this.ctx.deps.renderer;
+    this.throeShown = this.throeShown.filter((t) => {
+      if (t.until >= round) return true;
+      for (const id of t.ids) r.removeHazard?.(id);
+      return false;
+    });
   }
 
   private ventElement(id: string | undefined): 'fire' | 'cold' | undefined {
@@ -734,8 +765,9 @@ export class Playback {
         audio.setCombat(false);
         audio.setMoment(e.winner === 'player' ? 'explore' : 'defeat'); // music hook
         audio.play(e.winner === 'player' ? 'victory' : 'defeat', { delay: 0.3 });
-        // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight.
+        // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight, and so do the Death Throe's embers, ice and haze.
         this.marked.clear();
+        this.expireThroe(Infinity);
         for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
         // Armor auras last the fight; so do shackles and veils.
         this.clearStatuses();
@@ -839,6 +871,9 @@ export class Playback {
         break;
       case 'deathBurst':
         await this.deathBurst(e);
+        break;
+      case 'roundStart':
+        this.expireThroe(e.round);
         break;
       case 'lairFx':
         await this.lairFx(e);

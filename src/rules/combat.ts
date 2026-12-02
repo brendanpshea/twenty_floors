@@ -1517,7 +1517,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     } else {
       for (let y = at.y - b.radius; y <= at.y + b.radius; y++) for (let x = at.x - b.radius; x <= at.x + b.radius; x++) if (nav.inBounds({ x, y }) && nav.isWalkable({ x, y })) cells.push({ x, y });
     }
-    emit({ type: 'deathBurst', creatureId: src.id, label: b.label, element: b.type, at, cells });
+    const linger: Extract<GameEvent, { type: 'deathBurst' }>['linger'] =
+      b.after === 'burning' ? { kind: 'burning', cells: [at], until: round + 1 } : b.after === 'ice' ? { kind: 'ice', cells: [at], until: round + 3 } : b.after === 'cloud' ? { kind: 'cloud', cells, until: round + 1 } : b.after === 'corrode' ? { kind: 'corrode', cells: [at], until: round + 2 } : undefined;
+    emit({ type: 'deathBurst', creatureId: src.id, label: b.label, element: b.type, at, cells, ...(linger ? { linger } : {}) });
     log(`${src.name} bursts: ${b.label}!`);
     for (const t of victims) {
       if (!isAlive(t)) continue;
