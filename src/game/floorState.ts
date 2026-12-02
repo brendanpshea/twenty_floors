@@ -98,6 +98,8 @@ export interface FloorState {
   pc: PlayerCharacter;
   player: Creature;
   monsters: MonsterState[];
+  /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
+  summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
   companion: CompanionRuntime | null;
   chests: ChestState[];
@@ -223,7 +225,7 @@ export function monsterDef(defId: string): MonsterDef | undefined {
 export function creatureById(state: FloorState, id: string): Creature | undefined {
   if (id === 'player') return state.player;
   if (id === 'companion') return state.companion?.creature;
-  return state.monsters.find((m) => m.creature.id === id)?.creature;
+  return state.monsters.find((m) => m.creature.id === id)?.creature ?? state.summons.find((c) => c.id === id);
 }
 
 export function isSeen(state: FloorState, p: GridPos): boolean {
@@ -259,6 +261,7 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}
   const stepOver = state.mode === 'combat' && state.player.resources['_nimbleness'] !== undefined;
   return (p) =>
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
+    state.summons.some((s) => !s.dead && s.hp > 0 && s.pos.x === p.x && s.pos.y === p.y) ||
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||

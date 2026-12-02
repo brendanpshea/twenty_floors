@@ -341,10 +341,31 @@ export class Playback {
           if (e.creatureId === 'companion' && state.companion) state.companion.dispersed = true;
           state.shownDead.add(e.creatureId);
           break;
+        case 'summon':
+          this.placeSummon(e);
+          break;
+        case 'dismiss':
+          this.clearStatuses(e.creatureId);
+          state.shownDead.add(e.creatureId);
+          state.shownHp.set(e.creatureId, 0);
+          this.ctx.deps.renderer.setEntityState(e.creatureId, { dead: true, visible: false, selected: false, targetable: false });
+          state.entityVisible.set(e.creatureId, false);
+          break;
         default:
           break;
       }
     }
+  }
+
+  /** A summoned creature joins the fight: it is a creature of the fight in play (not of the floor) with a figure on the board. */
+  private placeSummon(e: Extract<GameEvent, { type: 'summon' }>): void {
+    const { state, deps } = this.ctx;
+    const c = e.creature;
+    if (!state.summons.some((s) => s.id === c.id)) state.summons.push(c);
+    deps.renderer.spawnEntity(c.id, c.visual, e.at, { faction: c.faction, size: c.size });
+    deps.renderer.setEntityState(c.id, { ...lookOf(c), hpFraction: 1, visible: true });
+    state.entityVisible.set(c.id, true);
+    state.shownHp.set(c.id, c.maxHp);
   }
 
   async play(events: readonly GameEvent[]): Promise<void> {
@@ -1086,6 +1107,30 @@ export class Playback {
           const decal = mon ? deathDecalFor(mon.def?.type) : null;
           if (mon && decal) r.addDecal?.(decal, mon.creature.pos);
         }
+        this.ctx.hud();
+        break;
+      }
+      case 'summon': {
+        // A short appear effect where it arrives, and its name over it.
+        this.placeSummon(e);
+        audio.play('spellCast');
+        void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+        r.floatText(e.creatureId, e.creature.name, 'info');
+        await deps.delay(this.wait(500, 0.3));
+        this.ctx.hud();
+        break;
+      }
+      case 'dismiss': {
+        // The vanish effect: no body, no decal.
+        this.clearStatuses(e.creatureId);
+        state.shownDead.add(e.creatureId);
+        state.shownHp.set(e.creatureId, 0);
+        if (isEntityVisible(state, e.creatureId)) {
+          void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+          await deps.delay(this.wait(400, 0.3));
+        }
+        r.setEntityState(e.creatureId, { dead: true, visible: false, selected: false, targetable: false });
+        state.entityVisible.set(e.creatureId, false);
         this.ctx.hud();
         break;
       }

@@ -3,6 +3,7 @@ import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, HudFeatureSource, Condition, Creature, Hazard, HelpMode, HudAction, HudInitiativeEntry, HudModel } from '../core/types';
 import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import { featPools } from '../rules/character';
+import { isSummon } from '../rules/summon';
 import { getSpecies, speciesResources } from '../rules/species';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
@@ -304,6 +305,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
         const c = combat.creature(id);
         if (!c) return [];
         const dead = state.shownDead.has(id);
+        // A summoned creature that is gone leaves no mark on the strip.
+        if (dead && isSummon(c)) return [];
         // In a crowd the strip only has room for the living.
         if (dead && combat.creatures().length > MAX_STRIP_WITH_DEAD) return [];
         return [
@@ -311,7 +314,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             id,
             name: c.name,
             faction: c.faction,
-            ...(c.faction === 'enemy' ? { defId: c.defId } : {}),
+            ...(c.faction === 'enemy' && !isSummon(c) ? { defId: c.defId } : {}),
             ...(carrierShown(state, id) ? { key: true } : {}),
             hpFraction: c.maxHp > 0 ? Math.max(0, Math.min(1, shownHp(c) / c.maxHp)) : 0,
             active: id === activeId && !dead,

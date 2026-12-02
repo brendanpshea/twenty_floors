@@ -51,6 +51,8 @@ export function logLine(e: GameEvent, nameOf: (id: string) => string): string | 
       return `${nameOf(e.creatureId)} is no longer ${e.condition}.`;
     case 'death':
       return `${nameOf(e.creatureId)} is defeated.`;
+    case 'dismiss':
+      return e.reason === 'fight' ? null : `${nameOf(e.creatureId)} vanishes.`;
     case 'trap':
       return `${nameOf(e.creatureId)} sets off ${/^[aeiou]/i.test(e.name) ? 'an' : 'a'} ${e.name.toLowerCase()}!`;
     case 'log':

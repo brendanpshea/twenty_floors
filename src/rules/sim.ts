@@ -24,6 +24,8 @@ export interface SimOptions {
   startDistance?: number;
   /** Fights lasting longer than this many rounds count as lost. Default 50. */
   maxRounds?: number;
+  /** The floor depth of the fight (summon caps, hazard damage). Default 1. */
+  depth?: number;
   /** Replace the scripted player policy. */
   policy?: (combat: CombatApi, nav: NavGrid) => Command;
 }
@@ -293,7 +295,7 @@ export function simulateOne(pc: PlayerCharacter, monsterDefs: MonsterDef[], seed
     const row = midY + (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2);
     return instantiateMonster(d, `m_${i}`, { x: Math.min(nav.width - 2, 2 + dist), y: row });
   });
-  const combat = createCombat([hero, ...foes], nav, rng, { intimidationDc: perksOf(pc).intimidationDc });
+  const combat = createCombat([hero, ...foes], nav, rng, { intimidationDc: perksOf(pc).intimidationDc, ...(opts.depth !== undefined ? { depth: opts.depth } : {}) });
   const events: GameEvent[] = [...combat.begin()];
   let timedOut = false;
   while (!combat.isOver) {

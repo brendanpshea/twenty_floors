@@ -97,6 +97,9 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
     case 'maxHpBonus':
     case 'regeneration':
       return 1;
+    // Summon items (17 of them, one family of four each): rare finds, so each weighs a fraction of the usual wonder (they must not crowd out gear for the build).
+    case 'summonItem':
+      return 0.1;
     default:
       return 0.6;
   }
