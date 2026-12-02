@@ -62,6 +62,8 @@ export interface BarkRequest {
   key?: string;
   /** The hero's species id (the 'meetSpecies' remark). */
   species?: string;
+  /** A line made for this moment (a boss kit's nudge). Only a companion that talks says it; a beast keeps its sound. */
+  line?: string;
 }
 
 export interface Bark {
@@ -108,7 +110,7 @@ export function tryBark(req: BarkRequest): Bark | null {
   const free = ids.map((id, i) => ({ id, i })).filter((x) => !banned.has(x.id));
   const pick = free[Math.min(free.length - 1, Math.floor(req.roll * free.length))];
   if (!pick) return null;
-  const line = pool[pick.i] as BarkLine;
+  const line = req.line !== undefined && req.companion.voice === 'speech' ? req.line : (pool[pick.i] as BarkLine);
   mem.lastAt = now;
   if (def.teach) mem.lastTeachAt = now;
   mem.lastKey = req.key ?? null;

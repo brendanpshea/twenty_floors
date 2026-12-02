@@ -4,6 +4,7 @@ import { attacksLeft } from './combat';
 import { hasCondition } from './conditions';
 import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
+import { isHumanoid } from './monster';
 import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
 import { trimMove } from './hazardView';
@@ -351,6 +352,9 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     }
   }
   if (hostiles.length === 0) return end;
+  // Boss kit tricks (src/rules/bossKits.ts) are opened with as soon as they can be used, before the role logic.
+  const kit = kitCommand(combat, nav, c, hostiles);
+  if (kit) return kit;
   const adjacent = hostiles.some((h) => chebyshev(c.pos, h.pos) <= 1);
   const options = c.actions.filter((a) => isOffense(a));
   const rangedOptions = options.filter((a) => isRangedOption(c, a) && combat.canUse(a.id).ok);
@@ -483,6 +487,36 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const walk = pathPrefix(nav, c.pos, best.path, turn.movementLeft, occupiedByOther);
   if (walk.length === 0) return end;
   return { type: 'move', path: walk };
+}
+
+/**
+ * Boss kit tricks (actions marked `kitCast`): used the moment they are usable (a trigger such as Bloodied is checked by `canUse`), on the
+ * hero first. A turn-denying one is not repeated on the same target on two turns in a row (the solo balance rule above).
+ */
+function kitCommand(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[]): Command | null {
+  if (c.faction !== 'enemy' || c.resources['_kit'] === undefined) return null;
+  for (const a of c.actions) {
+    if (!a.effects?.includes('kitCast') || !combat.canUse(a.id).ok) continue;
+    const t = a.targeting;
+    if (t.kind === 'self') return { type: 'action', actionId: a.id };
+    if (t.kind === 'creature') {
+      const ids = combat.validTargets(a.id).filter((id) => !denialBlocked(combat, c, a, id) && !(a.effects?.includes('humanoidOnly') && !isHumanoid(combat.creature(id) as Creature)));
+      const pick = a.applies ? ids.filter((id) => !hasCondition(combat.creature(id) as Creature, a.applies!.condition)) : ids;
+      const id = pick.includes('player') ? 'player' : pick[0];
+      if (id !== undefined) return { type: 'action', actionId: a.id, targetId: id };
+      continue;
+    }
+    const aimed = t.range === 0 && t.area.shape !== 'sphere';
+    const spots: GridPos[] = t.range === 0 && !aimed ? [c.pos] : hostiles.map((h) => h.pos);
+    for (const p of spots) {
+      if (!pointOk(nav, c, a, p)) continue;
+      const cells = combat.areaCells(a.id, p);
+      // A self-centred ring that lasts (Spirit Guardians) is raised when a foe is within a few moves of it, not only when one is inside it.
+      const ring = t.range === 0 && t.area.shape === 'sphere' && a.effects?.some((e) => e.startsWith('concentration:'));
+      if (hostiles.some((h) => cells.some((q) => q.x === h.pos.x && q.y === h.pos.y) || (ring && chebyshev(c.pos, h.pos) <= t.area.size + 5))) return { type: 'action', actionId: a.id, point: p };
+    }
+  }
+  return null;
 }
 
 /** A monster's bonus action: heal itself or a hurt friend below half health, else the best attack, gaze or control effect now in range. */

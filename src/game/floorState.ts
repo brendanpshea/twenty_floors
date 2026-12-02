@@ -59,6 +59,8 @@ export interface CacheState {
   searched: boolean;
   /** A rigged cache's one-shot trap (kept here, not on the floor's trap list). Spent once sprung or disarmed. */
   trap?: TrapInstance;
+  /** Boss kit (src/rules/bossKits.ts): the cache holds the boss's bane item, always found, with a note (from the plan). */
+  bane?: { item: string; kit: string };
   /** Bodies: the fallen creature's id (its model lies on the cell), and whether it was the boss or an elite. */
   monsterId?: string;
   big?: boolean;

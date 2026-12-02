@@ -1,6 +1,8 @@
 import type { ChatterMode } from '../core/types';
 import type { BarkKind } from '../data/companionBarks';
 import { nextTeach, newBarkMemory, tryBark, type BarkMemory } from '../rules/barks';
+import type { BossKit } from '../rules/bossKits';
+import { getItem } from '../rules';
 import type { SessionCtx } from './floorState';
 
 /**
@@ -37,7 +39,7 @@ export class BarkDirector {
   }
 
   /** Say a line of this kind if the rules allow it. Returns true when it was said. */
-  say(kind: BarkKind, opts: { key?: string } = {}): boolean {
+  say(kind: BarkKind, opts: { key?: string; line?: string } = {}): boolean {
     const { state, deps } = this.ctx;
     const rt = state.companion;
     if (!rt || state.finished) return false;
@@ -55,6 +57,7 @@ export class BarkDirector {
       roll: this.roll(),
       species: state.pc.build.speciesId,
       ...(opts.key !== undefined ? { key: opts.key } : {}),
+      ...(opts.line !== undefined ? { line: opts.line } : {}),
     });
     if (!bark) return false;
     if (bark.teach) this.learn(bark.teach);
@@ -89,6 +92,29 @@ export class BarkDirector {
     if (state.depth === 1 && !(rt.state.taught ?? []).includes('meetSpecies') && this.say('meetSpecies')) return;
     const next = nextTeach(rt.state.taught ?? []);
     if (next) this.say(next);
+  }
+
+  /**
+   * A boss kit is on the floor (src/rules/bossKits.ts): when the fight opens, and again when its trick comes in (Bloodied), the companion
+   * names the bane the hero holds ("Drink the Potion of Heroism!"), or, at the start, the danger when there is none. Never when the bane
+   * is already working. A companion that only makes sounds says "!" and its sound; the log line names the item instead.
+   */
+  bossKit(kit: BossKit, when: 'start' | 'bloodied'): void {
+    const { state } = this.ctx;
+    const flag = `kit:${when}`;
+    if (this.mem.fight.has(flag) || !state.companion) return;
+    const have = (id: string): boolean => state.pc.inventory.some((q) => q.itemId === id && q.quantity > 0);
+    const working = (id: string): boolean => (state.pc.timed ?? []).some((t) => t.id === id) || state.player.resources[`_used_${id}`] !== undefined;
+    const held = kit.banes.find((b) => have(b) && !working(b));
+    if (kit.banes.some(working)) return;
+    this.mem.fight.add(flag);
+    if (held) {
+      const name = getItem(held)?.name ?? held;
+      const said = this.say('bossBane', { line: `Drink the ${name}! ${kit.nudge}` });
+      if (said && state.companion.def.voice === 'beast') this.ctx.say(`${state.companion.creature.name} nudges your ${name}.`);
+    } else if (when === 'start') {
+      this.say('bossDanger', { line: kit.danger });
+    }
   }
 
   /** The companion took damage (hit points after). Fires at half and at a quarter, once each per fight. */

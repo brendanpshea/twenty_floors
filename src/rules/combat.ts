@@ -44,6 +44,7 @@ import {
 } from './conditions';
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
+import { kitOf } from './bossKits';
 import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
@@ -1332,6 +1333,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         target.hp = 1;
         survived = true;
         log(`${target.name} refuses to fall!`);
+      }
+    }
+    // Boss kit (Berserker): Relentless Rage, once. A Constitution save (DC 10) to stay up at 1 hit point.
+    const rage = target.resources['relentlessRage'];
+    if (target.hp === 0 && !survived && amount > 0 && rage && rage.current > 0) {
+      rage.current -= 1;
+      feature(target, 'relentlessRage', 'Relentless Rage', {});
+      if (rollSave(target, 'con', 10)) {
+        target.hp = 1;
+        survived = true;
+        log(`${target.name} refuses to fall, still raging!`);
       }
     }
     if (target.hp === 0 && !survived && deathWard.has(target.id)) {
@@ -3076,7 +3088,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const sneak = att.resources['_sneakAttack'];
       if (sneak && sneak.current > 0 && isAlive(tgt) && a.attack && !a.effects?.includes('spell') && sneakUsed.get(att.id) !== turnKey()) {
         const allyNear = all.some((o) => o !== att && isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && !isIncapacitated(o) && chebyshev(o.pos, tgt.pos) <= 1);
-        if (lastAttackMode === 'advantage' || (allyNear && lastAttackMode !== 'disadvantage')) {
+        if (lastAttackMode === 'advantage' || ((allyNear || hasFlag(att, 'sneakAlways')) && lastAttackMode !== 'disadvantage')) {
           sneakUsed.set(att.id, turnKey());
           const extra = rollDice(rng, `${sneak.current}d6`, { crit }).total;
           feature(att, 'sneakAttack', 'Sneak Attack', { targetId: tgt.id, amount: extra });
@@ -3304,6 +3316,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.effects?.some((e) => e.startsWith('holyNimbus:')) && nimbus.has(c.id)) return { ok: false, reason: 'Already glowing' };
     if (a.slot && !precasting && lowestSlot(c.resources, a.slot.level) === null) return { ok: false, reason: 'No spell slots left' };
     if (a.recharge !== undefined && spentRecharge.get(c.id)?.has(a.id)) return { ok: false, reason: 'Recharging' };
+    // Boss kits: a trick usable only once the boss is Bloodied (half hit points or less).
+    if (a.effects?.includes('whenBloodied') && c.hp * 2 > c.maxHp) return { ok: false, reason: 'Not bloodied yet' };
     // Dash and Disengage mean nothing for a creature that cannot move (grappled, restrained, speed 0).
     if ((a.effects?.includes('dash') || a.effects?.includes('disengage') || a.effects?.includes('aggressive')) && speedOf(c) <= 0) return { ok: false, reason: 'You cannot move' };
     // Extra Attack: weapon attacks after the first use the same Attack action while attacks are left.
@@ -4521,6 +4535,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       for (const r of rolled) order.push(r.c.id);
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
+      // Boss kit: the boss's trick is named as the fight opens (the kit's own text: src/rules/bossKits.ts).
+      for (const c of all) {
+        const k = kitOf(c);
+        if (k && isAlive(c)) feature(c, 'bossKit', k.name, {});
+      }
       if (checkOver()) return events;
       // HOUSE RULE (Ambush): the hero alone takes a free turn first ("round 0"); the companion does not. The monsters are caught
       // flat-footed: their reactions are spent until their own first turn (startTurn refreshes them), so no opportunity attacks.

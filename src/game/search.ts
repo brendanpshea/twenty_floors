@@ -1,6 +1,7 @@
 import type { GameEvent, GridPos } from '../core/types';
 import {
   CACHE_RULE,
+  getKit,
   DETECT_RANGE,
   cacheFind,
   cacheLabel,
@@ -43,6 +44,7 @@ export function makeCaches(plan: FloorState['plan'], theme: FloorState['plan']['
     dc: c.dc,
     noticed: false,
     searched: false,
+    ...(c.bane ? { bane: { ...c.bane } } : {}),
     ...(c.trap ? { trap: oneShot(createTrap(`cachetrap_${i}`, c.trap as TrapId, c.pos, plan.depth, theme)) } : {}),
   }));
 }
@@ -228,6 +230,8 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
 
   const roll = rollSearch(syncFromCreature(state.pc, state.player), c.dc, state.floorRng.fork(`search:${c.id}`));
   const find = foundBy(findOf(state, c), roll.success);
+  // Boss kit: the bane is always found (the plan made the cache plain to see), and its note says what it is for.
+  if (c.bane) find.items = [...find.items, { itemId: c.bane.item, quantity: 1 }];
   c.searched = true;
   showCache(ctx, c);
   const next = syncFromCreature(state.pc, state.player);
@@ -244,6 +248,8 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
   deps.audio.play('coins');
   deps.renderer.floatText(c.pos, `+${find.gold} gold`, 'info');
   ctx.say(`Found: ${names.join(', ')} (Investigation ${roll.total} vs DC ${roll.dc}).${roll.success ? '' : ' Nothing else turned up.'}`);
+  const kit = c.bane ? getKit(c.bane.kit) : undefined;
+  if (kit) ctx.say(`A note is tied to it: "${kit.hint}"`);
   deps.ui.loot({ source: 'found', gold: find.gold, items: find.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
   ctx.hud();
   if (find.items.length > 0) ctx.hint({ id: 'inventory', kind: 'control', text: 'New item. Press I to open your pack.', anchor: 'bag' });

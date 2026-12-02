@@ -118,6 +118,8 @@ export interface CachePlacement {
   obvious: boolean;
   /** A trap rigged to it (a TrapId), undetected until the hero's passive Perception beats the trap's own DC. */
   trap?: string;
+  /** HOUSE RULE (boss kits, src/rules/bossKits.ts): this cache holds the floor boss's bane item, always found, with a note naming the danger. */
+  bane?: { item: string; kit: string };
 }
 
 /**

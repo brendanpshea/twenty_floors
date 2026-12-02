@@ -1870,7 +1870,7 @@ function build(): MagicFamily[] {
       }),
     ]),
   );
-  // Potion of Heroism (Rare): 10 Temporary Hit Points and the Bless spell for 1 hour (3 fights; the hit points come once).
+  // Potion of Heroism (Rare): 10 Temporary Hit Points, the Bless spell and immunity to Frightened for 1 hour (3 fights; the hit points come once).
   families.push(
     fam('potion_of_heroism', 'Potion of Heroism', [
       timedConsumable({
@@ -1879,8 +1879,8 @@ function build(): MagicFamily[] {
         family: 'potion_of_heroism',
         rarity: 'rare',
         fights: 3,
-        passives: [{ type: 'tempHp', amount: 10 }, { type: 'bless' }],
-        description: '10 temporary hit points now, and +1d4 to attack rolls and saves for 3 fights.',
+        passives: [{ type: 'tempHp', amount: 10 }, { type: 'bless' }, { type: 'conditionImmunity', condition: 'frightened' }],
+        description: '10 temporary hit points now, +1d4 to attack rolls and saves, and no fear, for 3 fights.',
       }),
     ]),
   );

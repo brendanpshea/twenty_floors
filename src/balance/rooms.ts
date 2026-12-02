@@ -86,6 +86,9 @@ export interface PairingReport {
 
 const MAX_ROUNDS = 40;
 
+/** Debugging hook: called with every fight's events and whether the party won (tools and scratch tests only). */
+export const roomDebug: { onFight?: (events: GameEvent[], won: boolean, role: string) => void } = {};
+
 function stats(list: RoomOutcome[]): RoomStats {
   const n = list.length;
   if (n === 0) return { n: 0, meanLoss: 0, p90Loss: 0, deathRate: 0, companionDownRate: 0, meanRounds: 0 };
@@ -166,6 +169,7 @@ function fightRoom(
     events.push(...driver.playTurn(combat, nav));
   }
   const won = combat.winner === 'player' && !timedOut;
+  roomDebug.onFight?.(events, won, room.role);
   const dealt: Record<string, number> = {};
   let sw = 0;
   let surge = 0;
@@ -264,6 +268,8 @@ export interface MeasureOptions {
   seed0?: number;
   policy?: 'expert' | 'naive';
   kit?: string;
+  /** An item id added to the hero's pack before every fight (a boss kit's bane in the measurements). */
+  bane?: string;
   companion?: string;
   /** Fight only the rooms of this role (the others are skipped): the tuner searches ordinary rooms and boss rooms separately. */
   only?: 'combat' | 'boss';
@@ -300,7 +306,7 @@ export function measureRooms(theme: ThemeId, depth: number, opts: MeasureOptions
         if (onRoute.has(id)) route++;
         else side++;
       }
-      const hero: PlayerCharacter = { ...base };
+      const hero: PlayerCharacter = { ...base, ...(opts.bane ? { inventory: [...base.inventory, { itemId: opts.bane, quantity: 1 }] } : {}) };
       const r = fightRoom(hero, companion, companionId, group, plan, nav, room, policy, stance, rng);
       outcomes.push({ role, onRoute: onRoute.has(id), ...r });
     }

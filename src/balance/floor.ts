@@ -541,6 +541,12 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       }
     }
   }
+  // HOUSE RULE (boss kits): the cache that holds the boss's bane is plain to see and always pays; the bot carries it into the boss fight.
+  for (const c of plan.caches ?? []) {
+    if (!c.bane) continue;
+    const stack = cur.inventory.find((x) => x.itemId === (c.bane as { item: string }).item);
+    cur = { ...cur, inventory: stack ? cur.inventory.map((x) => (x === stack ? { ...x, quantity: x.quantity + 1 } : x)) : [...cur.inventory, { itemId: (c.bane as { item: string }).item, quantity: 1 }] };
+  }
   // The locked side room: the bot (like the game's autoplay) finds the key in the cache that holds it and opens the room, so measured
   // runs see the vault chest: its gold and its consumables (its magic gear counts on the gear schedule, like every chest's).
   if (plan.lock?.kind === 'vault') {

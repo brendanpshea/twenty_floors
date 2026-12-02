@@ -1,3 +1,4 @@
+import { applyBossKit, kitForFloor, type BossKit } from './bossKits';
 import type { Rng } from '../core/rng';
 import type { Creature, FloorPlan, MonsterDef, MonsterTactic, SpawnPost, SpawnSlot, ThemeId } from '../core/types';
 import { flexibleAlternative, isFlexible, tacticOf } from './tactics';
@@ -455,6 +456,14 @@ export function borrowedBosses(monsters: MonsterDef[], depth: number, theme: The
   });
 }
 
+/** The kit a floor's boss rolls and the boss it belongs to (the tuned boss of the floor; none on the lair floor), or undefined. Also read by the bane placement (src/gen/caches.ts). */
+export function floorBossKit(plan: Pick<FloorPlan, 'seed' | 'depth' | 'theme' | 'lair'>): { kit: BossKit; bossId: string } | undefined {
+  if (plan.lair) return undefined;
+  const bossId = ENCOUNTER_TUNING.themeTuning[plan.theme]?.[plan.depth]?.boss ?? ENCOUNTER_TUNING.bossByDepth[plan.depth];
+  const kit = bossId ? kitForFloor(plan.seed, bossId) : undefined;
+  return bossId && kit ? { kit, bossId } : undefined;
+}
+
 export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rng): PlacedMonster[] {
   // The final floor is staged by hand (src/rules/lairEncounters.ts): the dragon's colour, its brood, the antechamber's guardian, the war bands.
   if (plan.lair && LAIR_TUNING.enabled) {
@@ -619,7 +628,12 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     placements.forEach((p, n) => {
       const creature = instantiateMonster(p.def, `m_${roomId}_${n}`, p.slot.pos);
       // The floor's boss carries the hidden `_boss` flag (the combat engine gives it boss momentum from a set depth).
-      if (p.boss) creature.resources['_boss'] = flagPool('boss');
+      if (p.boss) {
+        creature.resources['_boss'] = flagPool('boss');
+        // HOUSE RULE (boss kits): one kit rolled from the floor seed (src/rules/bossKits.ts), the same on every rebuild of the floor.
+        const fk = floorBossKit(plan);
+        if (fk && fk.bossId === p.def.id) applyBossKit(creature, fk.kit, plan.depth);
+      }
       // A monster with both a good bow and a good sword plays the role its post gives it: archer on a high or back post,
       // the alternative (guard or brute) on a front, guard or flank post. Without a post it keeps its default.
       if (isFlexible(p.def) && p.slot.post !== undefined) {

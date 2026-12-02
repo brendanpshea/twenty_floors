@@ -21,6 +21,9 @@ export type BarkKind =
   | 'returned'
   | 'heroLow'
   | 'bossDown'
+  /** A boss kit (src/rules/bossKits.ts): the hero holds its bane (the line names it), or has none (the line names the danger). */
+  | 'bossBane'
+  | 'bossDanger'
   /** Floor 1, once a run: a remark about the hero's species (SPECIES_BARKS). */
   | 'meetSpecies';
 
@@ -51,6 +54,8 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   returned: { tier: 'core', major: true, teach: false },
   heroLow: { tier: 'extra', major: false, teach: false },
   bossDown: { tier: 'extra', major: false, teach: false },
+  bossBane: { tier: 'core', major: true, teach: false },
+  bossDanger: { tier: 'core', major: true, teach: false },
   meetSpecies: { tier: 'extra', major: false, teach: true },
 };
 
@@ -77,6 +82,8 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     returned: ['Back again.', 'Rested. Ready.'],
     heroLow: ['You are hurt. Careful!'],
     bossDown: ['Well fought!', 'It is done.'],
+    bossBane: ['Use your potion!'],
+    bossDanger: ['Careful. This one is dangerous.'],
   },
   beast: {
     teachStance: ['*chirp*'],
@@ -94,6 +101,8 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     returned: ['*chirp!*'],
     heroLow: ['*whine*'],
     bossDown: ['*howl*'],
+    bossBane: ['*yip!* *nudges pack*'],
+    bossDanger: ['*growl*'],
   },
 };
 

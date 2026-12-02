@@ -1,5 +1,7 @@
 import type { Rng } from '../core/rng';
 import { CellKind, type CachePlacement, type FloorPlan, type GridPos } from '../core/types';
+import { baneForFloor } from '../rules/bossKits';
+import { floorBossKit } from '../rules/encounters';
 import { CACHE_RULE, cacheTrapFor } from '../rules/search';
 
 /**
@@ -93,5 +95,32 @@ export function placeCaches(plan: FloorPlan, rng: Rng): CachePlacement[] {
       out.push({ pos: pick.pos, prop: pick.prop, dc: CACHE_RULE.hideDc(plan.depth, obvious), obvious, ...(trap ? { trap } : {}) });
     }
   }
+  placeBane(plan, rng, out, pool);
   return out;
+}
+
+/**
+ * HOUSE RULE (boss kits): one cache of the floor holds the boss kit's bane. Never in the boss room (or the entrance); an existing cache
+ * is chosen first (the one farthest from the boss room, so it is off the way to the boss), else one more prop of the pool is used. It is
+ * plain to see (DC 8) and never rigged.
+ */
+function placeBane(plan: FloorPlan, rng: Rng, out: CachePlacement[], pool: { prop: string; pos: GridPos }[]): void {
+  const fk = floorBossKit(plan);
+  if (!fk) return;
+  const dice = rng.fork('bane');
+  const roleAt = (p: GridPos): string | undefined => plan.rooms.find((r) => r.id === plan.roomIds[p.y * plan.width + p.x])?.role;
+  const boss = plan.rooms.find((r) => r.role === 'boss');
+  const away = (p: GridPos): number => (boss ? cheb(p, boss.center) : 0);
+  let pick = out.filter((c) => roleAt(c.pos) !== 'boss').sort((a, b) => away(b.pos) - away(a.pos) || a.pos.y - b.pos.y || a.pos.x - b.pos.x)[0];
+  if (!pick) {
+    const spare = pool.filter((c) => roleAt(c.pos) !== 'boss' && out.every((o) => cheb(o.pos, c.pos) >= 2));
+    if (spare.length === 0) return;
+    const c = dice.pick(spare);
+    pick = { pos: c.pos, prop: c.prop, dc: CACHE_RULE.hideDc(plan.depth, true), obvious: true };
+    out.push(pick);
+  }
+  pick.dc = CACHE_RULE.hideDc(plan.depth, true);
+  pick.obvious = true;
+  delete pick.trap;
+  pick.bane = { item: baneForFloor(plan.seed, fk.kit), kit: fk.kit.id };
 }

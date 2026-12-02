@@ -3,7 +3,7 @@ import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, LairMarkView, VisualEffect } from '../core/types';
 import { CellKind } from '../core/types';
-import { isSpellAction } from '../rules';
+import { isSpellAction, kitOf } from '../rules';
 import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
 import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
@@ -797,6 +797,16 @@ export class Playback {
       }
       case 'feature':
         if (e.id === 'bossAction') await this.pause(450);
+        // Boss kit: the fight opens, and the companion names the bane the hero holds (or the danger).
+        if (e.id === 'bossKit') {
+          const k = kitOf(creatureById(this.ctx.state, e.creatureId) ?? { resources: {} });
+          if (k) {
+            const boss = creatureById(this.ctx.state, e.creatureId);
+            if (boss && isEntityVisible(this.ctx.state, e.creatureId)) this.ctx.deps.renderer.floatText(e.creatureId, k.name, 'crit');
+            this.ctx.say(`${boss?.name ?? 'The boss'}: ${k.name}.`);
+            this.ctx.barks?.bossKit(k, 'start');
+          }
+        }
         if (e.id === 'downed' || e.id === 'getUp' || e.id === 'deathSavePass' || e.id === 'deathSaveFail' || e.id === 'stable') {
           await this.downedFeature(e);
           break;
@@ -969,6 +979,11 @@ export class Playback {
           const text = e.modifier === 'immune' ? 'Immune' : String(e.amount);
           r.floatText(e.targetId, text, e.crit ? 'crit' : 'damage');
           r.setEntityState(e.targetId, { hpFraction: c.maxHp > 0 ? Math.max(0, e.hpAfter) / c.maxHp : 0 });
+        }
+        // Boss kit: its trick comes in when it is Bloodied; the companion says so again.
+        if (c && c.faction === 'enemy' && e.hpAfter > 0 && e.hpAfter * 2 <= c.maxHp) {
+          const k = kitOf(c);
+          if (k && k.trigger !== 'start') this.ctx.barks?.bossKit(k, 'bloodied');
         }
         if (e.targetId === 'companion') this.ctx.barks?.companionHurt(e.hpAfter, c?.maxHp ?? 0);
         else if (e.targetId === 'player') this.ctx.barks?.heroHurt(e.hpAfter, c?.maxHp ?? 0);
