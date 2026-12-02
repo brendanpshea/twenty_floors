@@ -2,8 +2,11 @@ import { Rng } from '../core/rng';
 import type { PuzzleSpec } from '../core/types';
 import { F, U, cluesOfMask, countSolutions, l1Line, l1Spans, l2Line, probe, propagate, rate } from './nonogram';
 import type { Clues } from './nonogram';
-import { PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
-import { PC_CROSS, PC_FILL, PC_UNKNOWN } from './types';
+import { colorCluesOf, countColorSolutions, fullDomain, propagateColor, single, solveColorLine, solvesByLines } from './colornonogram';
+import type { CClues, CRun } from './colornonogram';
+import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
+import { pickPicture } from './picturePool';
+import { PC_CROSS, PC_FILL, PC_UNKNOWN, pcColorOf, pcFillValue } from './types';
 import type { PictureCrossInstance, PictureCrossMove, PictureCrossState } from './types';
 
 /** Board side by difficulty 1..10 (a screen that cannot show it asks for a smaller one: spec.maxSide). */
@@ -12,7 +15,7 @@ export const PICTURE_SIDES = [5, 5, 6, 7, 8, 9, 10, 12, 13, 15] as const;
 /** A board never gets fewer than this share of its tiles filled, nor more than that. */
 export const DENSITY = { min: 0.4, max: 0.65 };
 
-/** The picture names the table knows. */
+/** The pictures the table knows (those recognisable at some board size). */
 export const PICTURE_NAMES: readonly string[] = Object.keys(PICTURE_MASKS);
 
 /** The board side for a difficulty, within the table's sizes and the screen's cap. */
@@ -37,6 +40,28 @@ export function pictureMask(name: string, side: number): boolean[] | null {
   }
   return out;
 }
+
+/** The colour map of a picture at a board side (colour mode): the palette and a colour per tile (0 empty). Null when there is none. */
+export function pictureColorMap(name: string, side: number): { palette: string[]; colors: number[] } | null {
+  const row = PICTURE_COLORS[name];
+  const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
+  const hex = row?.maps[at];
+  if (!row || !hex) return null;
+  const colors: number[] = [];
+  for (let i = 0; i < side * side; i++) {
+    const nib = parseInt(hex.charAt(i >> 1), 16);
+    colors.push((i & 1) === 0 ? nib >> 2 : nib & 3);
+  }
+  return { palette: row.palette.map((h) => `#${h}`), colors };
+}
+
+/**
+ * The colour mode is the top difficulty step: difficulty 8 and up, on a board of at least 10 x 10. A screen that can show 9 or more
+ * (a phone) gets 10 x 10; one that can show less gets one colour.
+ */
+export const COLOR_FROM_DIFFICULTY = 8;
+export const COLOR_MIN_SIDE = 10;
+export const COLOR_PHONE_CAP = 9;
 
 const countOn = (m: readonly boolean[]): number => m.reduce((n, v) => n + (v ? 1 : 0), 0);
 const densityRange = (n: number): { lo: number; hi: number } => ({ lo: Math.ceil(n * DENSITY.min), hi: Math.floor(n * DENSITY.max) });
@@ -138,6 +163,46 @@ function tune(base: Repaired, stored: readonly boolean[], side: number, want: nu
   return best;
 }
 
+/**
+ * Colour mode: make a colour map uniquely solvable by changing as few tiles as it takes (a tile where two solutions disagree takes
+ * the other solution's value), within the density window. Null when it does not converge or the search runs out of budget.
+ */
+function repairColor(start: readonly number[], side: number, k: number, rng: Rng, maxSteps: number): number[] | null {
+  const col = start.slice();
+  const bools = col.map((v) => v > 0);
+  fixDensity(bools, side, rng);
+  for (let i = 0; i < col.length; i++) {
+    if (bools[i] && col[i] === 0) {
+      const nb = [i - side, i + side, i % side > 0 ? i - 1 : -1, i % side < side - 1 ? i + 1 : -1].map((j) => (j >= 0 && j < col.length ? (col[j] as number) : 0)).filter((v) => v > 0);
+      col[i] = nb.length ? (nb[0] as number) : 1;
+    } else if (!bools[i]) col[i] = 0;
+  }
+  const { lo, hi } = densityRange(col.length);
+  for (let step = 0; step <= maxSteps; step++) {
+    const cl = colorClues(col, side);
+    const cs = countColorSolutions(cl, k);
+    if (cs.count === 1 && !cs.capped) return col;
+    if (cs.capped || cs.found.length < 2 || step === maxSteps) return null;
+    const a = cs.found[0] as number[];
+    const b = cs.found[1] as number[];
+    const diff = a.map((_, i) => i).filter((i) => a[i] !== b[i]);
+    const n = col.filter((v) => v > 0).length;
+    const ok = diff.filter((i) => {
+      const nv = col[i] === a[i] ? (b[i] as number) : (a[i] as number);
+      const after = n + (nv > 0 ? 1 : 0) - ((col[i] as number) > 0 ? 1 : 0);
+      return after >= lo && after <= hi;
+    });
+    const i = rng.pick(ok.length ? ok : diff);
+    col[i] = col[i] === a[i] ? (b[i] as number) : (a[i] as number);
+  }
+  return null;
+}
+
+function colorClues(colors: readonly number[], side: number): CClues {
+  const { rows, cols } = colorCluesOf(colors, side, side);
+  return { w: side, h: side, rows, cols };
+}
+
 /** A left-right mirrored scatter, for a board with no picture (or one the table lacks). */
 function abstractMask(side: number, rng: Rng): boolean[] {
   const mask = new Array<boolean>(side * side).fill(false);
@@ -164,14 +229,52 @@ export function pictureCrossPar(side: number, level: number): number {
 }
 
 export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: Rng): PictureCrossInstance {
-  const side = pictureSide(difficulty, spec.maxSide);
-  const picture = spec.picture !== undefined ? spec.picture : rng.pick(PICTURE_NAMES);
-  let found: Repaired | null = null;
-  let shown: string | null = null;
-  const stored = pictureMask(picture, side);
+  // The colour mode needs at least 10 x 10: a phone that can show 9 gets 10 x 10 at these difficulties (the tiles are a bit smaller).
+  const colourMode = difficulty >= COLOR_FROM_DIFFICULTY && (spec.maxSide ?? COLOR_MIN_SIDE) >= COLOR_PHONE_CAP;
+  const side = colourMode ? Math.max(COLOR_MIN_SIDE, pictureSide(difficulty, spec.maxSide)) : pictureSide(difficulty, spec.maxSide);
+  const want = { ...(spec.theme !== undefined ? { theme: spec.theme } : {}), ...(spec.floor !== undefined ? { floor: spec.floor } : {}) };
+  let picture: string | null;
+  if (spec.picture !== undefined) picture = spec.picture;
+  else picture = (colourMode ? pickPicture(rng.fork('pick'), side, true, want) : null) ?? pickPicture(rng.fork('pick1'), side, false, want);
   // The depth of logic a board should need: easy ones read off the overlaps, hard ones need exact lines and what-ifs.
   const wantLevel = difficulty <= 3 ? 1 : difficulty <= 7 ? 2 : 3;
-  if (stored) {
+  if (colourMode && picture !== null) {
+    const cm = pictureColorMap(picture, side);
+    if (cm) {
+      const k = cm.palette.length;
+      const col = repairColor(cm.colors, side, k, rng.fork('picture'), 30);
+      if (col) {
+        const cl = colorClues(col, side);
+        const level = solvesByLines(cl, k) ? 2 : 3;
+        return {
+          kind: 'picturecross',
+          seed: spec.seed,
+          difficulty,
+          title: 'Picture Lock',
+          instruction: 'Each coloured number is a run of tiles of that colour in its row or column, in order. Runs of the same colour have a gap between them; runs of different colours may touch. Paint the tiles the numbers describe to reveal the picture.',
+          parSeconds: Math.round(pictureCrossPar(side, level) * 1.25),
+          mistakeAllowance: 1,
+          data: {
+            w: side,
+            h: side,
+            rowClues: cl.rows.map((c) => c.map((r) => r.n)),
+            colClues: cl.cols.map((c) => c.map((r) => r.n)),
+            rowColors: cl.rows.map((c) => c.map((r) => r.c)),
+            colColors: cl.cols.map((c) => c.map((r) => r.c)),
+            palette: cm.palette,
+            picture,
+            level,
+          },
+          solution: col.map((v) => v > 0),
+          colors: col,
+        };
+      }
+    }
+  }
+  let found: Repaired | null = null;
+  let shown: string | null = null;
+  const stored = picture !== null ? pictureMask(picture, side) : null;
+  if (stored && picture !== null) {
     const pr = rng.fork('picture');
     found = repair(stored, side, pr, 40);
     if (found) {
@@ -212,8 +315,11 @@ export function startPictureCross(inst: PictureCrossInstance): PictureCrossState
   return { kind: 'picturecross', inst, cells: new Array<number>(n).fill(PC_UNKNOWN), fixed: new Array<boolean>(n).fill(false), mistakes: 0, moves: 0, solved: false };
 }
 
+/** What a tile truly is: its colour (1 in a one-colour board), 0 for empty. */
+const truthOf = (inst: PictureCrossInstance, cell: number): number => inst.colors?.[cell] ?? (inst.solution[cell] ? 1 : 0);
+
 function checkSolved(inst: PictureCrossInstance, cells: readonly number[]): boolean {
-  return inst.solution.every((on, i) => !on || cells[i] === PC_FILL);
+  return inst.solution.every((on, i) => !on || cells[i] === pcFillValue(truthOf(inst, i)));
 }
 
 /**
@@ -223,17 +329,19 @@ function checkSolved(inst: PictureCrossInstance, cells: readonly number[]): bool
 export function applyPictureCross(state: PictureCrossState, move: PictureCrossMove): PictureCrossState {
   if (state.solved) return state;
   const { cell, value } = move;
-  if (cell < 0 || cell >= state.cells.length || state.fixed[cell] || state.cells[cell] === value) return state;
+  if (cell < 0 || cell >= state.cells.length || state.fixed[cell] || state.cells[cell] === value || value < 0 || value > 4) return state;
   const cells = state.cells.slice();
   const fixed = state.fixed.slice();
-  const truth = state.inst.solution[cell] === true;
+  const truth = truthOf(state.inst, cell);
   let mistakes = state.mistakes;
-  if (value === PC_FILL && !truth) {
-    cells[cell] = PC_CROSS;
+  const paint = pcColorOf(value);
+  if (paint > 0 && truth !== paint) {
+    // The wrong colour, or paint on an empty tile: the lock shows the truth on that tile.
+    cells[cell] = truth > 0 ? pcFillValue(truth) : PC_CROSS;
     fixed[cell] = true;
     mistakes++;
-  } else if (value === PC_CROSS && truth) {
-    cells[cell] = PC_FILL;
+  } else if (value === PC_CROSS && truth > 0) {
+    cells[cell] = pcFillValue(truth);
     fixed[cell] = true;
     mistakes++;
   } else cells[cell] = value;
@@ -246,8 +354,8 @@ export function applyPictureCross(state: PictureCrossState, move: PictureCrossMo
 
 export interface Deduction {
   cell: number;
-  /** PC_FILL or PC_CROSS. */
-  value: 1 | 2;
+  /** PC_CROSS, or the fill of a colour (PC_FILL; 3 and 4 in colour mode). */
+  value: 1 | 2 | 3 | 4;
   level: 1 | 2 | 3;
   /** Why, in words. */
   why: string;
@@ -326,6 +434,7 @@ function l2Why(ref: LineRef, pos: number, value: 1 | 2): string {
 export function nextDeduction(state: PictureCrossState): Deduction | null {
   const { inst } = state;
   if (state.solved) return null;
+  if (inst.colors) return nextDeductionColor(state);
   const cells = state.cells.slice();
   const refs = linesOf(inst, cells);
   let cheapCross: Deduction | null = null;
@@ -371,6 +480,94 @@ export function nextDeduction(state: PictureCrossState): Deduction | null {
   return null;
 }
 
+/** A colour's name in words, from its hex value (for hints and labels; the board also marks each colour with a glyph). */
+export function colourName(hex: string): string {
+  const v = parseInt(hex.replace('#', ''), 16);
+  const r = (v >> 16) & 255;
+  const g = (v >> 8) & 255;
+  const b = v & 255;
+  const mx = Math.max(r, g, b);
+  const mn = Math.min(r, g, b);
+  const l = (mx + mn) / 510;
+  const sat = mx === mn ? 0 : (mx - mn) / (255 - Math.abs(mx + mn - 255));
+  if (sat < 0.18 || mx - mn < 24) return l > 0.75 ? 'white' : l < 0.3 ? 'black' : 'grey';
+  let h: number;
+  if (mx === r) h = (((g - b) / (mx - mn)) % 6 + 6) % 6;
+  else if (mx === g) h = (b - r) / (mx - mn) + 2;
+  else h = (r - g) / (mx - mn) + 4;
+  h *= 60;
+  if (h < 14 || h >= 345) return l > 0.7 ? 'pink' : 'red';
+  if (h < 40) return l < 0.45 ? 'brown' : 'orange';
+  if (h < 70) return l < 0.4 ? 'brown' : 'yellow';
+  if (h < 160) return 'green';
+  if (h < 195) return 'teal';
+  if (h < 255) return 'blue';
+  if (h < 300) return 'purple';
+  return 'pink';
+}
+
+function colorCluesOfInst(inst: PictureCrossInstance): CClues {
+  const rc = inst.data.rowColors ?? [];
+  const cc = inst.data.colColors ?? [];
+  const mk = (lens: readonly (readonly number[])[], cols: readonly (readonly number[])[]): CRun[][] => lens.map((l, i) => l.map((n, j) => ({ n, c: (cols[i]?.[j] as number) ?? 1 })));
+  return { w: inst.data.w, h: inst.data.h, rows: mk(inst.data.rowClues, rc), cols: mk(inst.data.colClues, cc) };
+}
+
+/** Colour mode: the next tile that follows from what is marked. Line by line first, then several lines together. */
+function nextDeductionColor(state: PictureCrossState): Deduction | null {
+  const { inst } = state;
+  const pal = inst.data.palette ?? [];
+  const k = pal.length;
+  const cl = colorCluesOfInst(inst);
+  const w = inst.data.w;
+  const h = inst.data.h;
+  const dom = state.cells.map((v) => (v === PC_UNKNOWN ? fullDomain(k) : v === PC_CROSS ? 1 : 1 << pcColorOf(v)));
+  const name = (c: number): string => colourName(pal[c - 1] ?? '#808080');
+  const runsWords = (runs: readonly CRun[]): string => (runs.length ? runs.map((r) => `${r.n} ${name(r.c)}`).join(', ') : 'nothing');
+  const valueOf = (d: number): 1 | 2 | 3 | 4 => (d === 0 ? PC_CROSS : (pcFillValue(d) as 1 | 3 | 4));
+  let cross: Deduction | null = null;
+  for (let li = 0; li < h + w; li++) {
+    const isRow = li < h;
+    const i = isRow ? li : li - h;
+    const idxs = isRow ? Array.from({ length: w }, (_, c) => i * w + c) : Array.from({ length: h }, (_, r) => r * w + i);
+    const runs = (isRow ? cl.rows[i] : cl.cols[i]) as readonly CRun[];
+    const res = solveColorLine(runs, idxs.map((x) => dom[x] as number));
+    if (!res) continue;
+    for (let p = 0; p < idxs.length; p++) {
+      const cell = idxs[p] as number;
+      if (state.cells[cell] !== PC_UNKNOWN) continue;
+      const d = single(res.dom[p] as number);
+      if (d < 0 || truthOf(inst, cell) !== d) continue;
+      const at = `${isRow ? 'Row' : 'Column'} ${i + 1}`;
+      const where = `${isRow ? 'column' : 'row'} ${p + 1}`;
+      const why = d === 0 ? `${at}: with what is marked, the runs (${runsWords(runs)}) cannot reach ${where}.` : `${at}: with what is marked, the runs (${runsWords(runs)}) force ${where} to be ${name(d)}.`;
+      const out: Deduction = { cell, value: valueOf(d), level: 2, why };
+      if (d > 0) return out;
+      cross ??= out;
+    }
+  }
+  if (cross) return cross;
+  const d2 = dom.slice();
+  if (propagateColor(cl, d2)) {
+    let best: Deduction | null = null;
+    for (let cell = 0; cell < d2.length; cell++) {
+      if (state.cells[cell] !== PC_UNKNOWN) continue;
+      const d = single(d2[cell] as number);
+      if (d < 0 || truthOf(inst, cell) !== d) continue;
+      const out: Deduction = { cell, value: valueOf(d), level: 3, why: 'Several lines together force this tile.' };
+      if (d > 0) {
+        best = out;
+        break;
+      }
+      best ??= out;
+    }
+    if (best) return best;
+  }
+  const at = inst.solution.findIndex((on, i) => on && state.cells[i] !== pcFillValue(truthOf(inst, i)));
+  if (at >= 0) return { cell: at, value: valueOf(truthOf(inst, at)), level: 3, why: 'The rest of the numbers force this tile.' };
+  return null;
+}
+
 export function hintPictureCross(state: PictureCrossState): PictureCrossMove | null {
   const d = nextDeduction(state);
   return d ? { type: 'mark', cell: d.cell, value: d.value } : null;
@@ -381,7 +578,8 @@ export function describePictureHint(state: PictureCrossState, move: PictureCross
   const w = state.inst.data.w;
   const at = `Row ${Math.floor(move.cell / w) + 1}, column ${(move.cell % w) + 1}`;
   const d = nextDeduction(state);
-  const verb = move.value === 1 ? 'must be filled' : move.value === 2 ? 'must be crossed out' : 'can be cleared';
+  const pal = state.inst.data.palette;
+  const verb = pcColorOf(move.value) > 0 ? (pal ? `must be ${colourName(pal[pcColorOf(move.value) - 1] ?? '#808080')}` : 'must be filled') : move.value === 2 ? 'must be crossed out' : 'can be cleared';
   if (d && d.cell === move.cell && d.value === move.value) return d.level === 3 && d.why.startsWith('Try') ? d.why : `${at} ${verb}. ${d.why}`;
   return `${at} ${verb}.`;
 }
@@ -395,7 +593,7 @@ export function solvePictureCross(inst: PictureCrossInstance): PictureCrossMove[
     if (!m) break;
     const next = applyPictureCross(state, m);
     if (next === state) break;
-    if (m.value === 1) moves.push(m);
+    if (pcColorOf(m.value) > 0) moves.push(m);
     state = next;
   }
   return moves;
@@ -405,7 +603,7 @@ export function solvePictureCross(inst: PictureCrossInstance): PictureCrossMove[
 export function tilesLeft(state: PictureCrossState): number {
   let left = 0;
   state.inst.solution.forEach((on, i) => {
-    if (on && state.cells[i] !== PC_FILL) left++;
+    if (on && state.cells[i] !== pcFillValue(truthOf(state.inst, i))) left++;
   });
   return left;
 }
@@ -423,4 +621,19 @@ export function lineDone(clue: readonly number[], line: readonly number[]): bool
   }
   if (run) have.push(run);
   return have.length === clue.length && have.every((v, i) => v === clue[i]);
+}
+
+/** Colour mode: is a line's current painting exactly its clue (runs of the right colours, in order)? */
+export function lineDoneColor(runs: readonly { n: number; c: number }[], line: readonly number[]): boolean {
+  const have = line.map((v) => pcColorOf(v));
+  const now: CRun[] = [];
+  let cur: CRun | null = null;
+  for (const c of have) {
+    if (c > 0 && cur && cur.c === c) cur.n++;
+    else if (c > 0) {
+      cur = { c, n: 1 };
+      now.push(cur);
+    } else cur = null;
+  }
+  return now.length === runs.length && now.every((r, i) => r.n === (runs[i] as CRun).n && r.c === (runs[i] as CRun).c);
 }
