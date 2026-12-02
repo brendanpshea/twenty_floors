@@ -154,12 +154,18 @@ export function casterProfile(c: Pick<Creature, 'abilities' | 'proficiencyBonus'
   return { attack, dc: 8 + attack };
 }
 
+/**
+ * Tuning (the one measured pass, docs/SUMMONS.md): hit points of a scaled spirit are the template's formula times `hpScale`. At 1 the
+ * formulas are the plain base + per-level ones and the items lifted a floor-10 boss fight from 15% to 55-90%.
+ */
+export const SUMMON_TUNING = { hpScale: 0.7 };
+
 /** The numbers of a template at a spell level (see the table above). */
 export function templateStats(t: Template, level: number): { ac: number; hp: number; attacks: number; damage: string } {
   const lv = Math.max(1, Math.floor(level));
   return {
     ac: t.acBase + lv,
-    hp: Math.max(10, t.hpBase + t.hpPerLevel * (lv - t.baseLevel)),
+    hp: Math.max(10, Math.round((t.hpBase + t.hpPerLevel * (lv - t.baseLevel)) * SUMMON_TUNING.hpScale)),
     attacks: Math.max(1, Math.floor(lv / 2)),
     damage: `${t.attack.dice}+${lv}`,
   };
@@ -222,11 +228,11 @@ export const BAG_TABLES: Record<'gray' | 'rust' | 'tan', string[]> = {
 
 /** Every summon spec the items use (item passives name one). Monster features and tests build their own with `aidSpec`. */
 export const SUMMON_SPECS: Record<string, SummonSpec> = {
-  // Elemental Gem: an elemental spirit at level 5.
-  gem_air: scaled({ id: 'gem_air', label: 'An air spirit answers', template: 'element_air', level: 5, caster: ITEM_CASTER.uncommon }),
-  gem_earth: scaled({ id: 'gem_earth', label: 'An earth spirit answers', template: 'element_earth', level: 5, caster: ITEM_CASTER.uncommon }),
-  gem_fire: scaled({ id: 'gem_fire', label: 'A fire spirit answers', template: 'element_fire', level: 5, caster: ITEM_CASTER.uncommon }),
-  gem_water: scaled({ id: 'gem_water', label: 'A water spirit answers', template: 'element_water', level: 5, caster: ITEM_CASTER.uncommon }),
+  // Elemental Gem: an elemental spirit at level 4.
+  gem_air: scaled({ id: 'gem_air', label: 'An air spirit answers', template: 'element_air', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_earth: scaled({ id: 'gem_earth', label: 'An earth spirit answers', template: 'element_earth', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_fire: scaled({ id: 'gem_fire', label: 'A fire spirit answers', template: 'element_fire', level: 4, caster: ITEM_CASTER.uncommon }),
+  gem_water: scaled({ id: 'gem_water', label: 'A water spirit answers', template: 'element_water', level: 4, caster: ITEM_CASTER.uncommon }),
   // Bag of Tricks: one beast from the colour's table.
   bag_gray: pack({ id: 'bag_gray', label: 'A beast tumbles from the bag', slots: BAG_TABLES.gray.map((m) => [m]), random: true }),
   bag_rust: pack({ id: 'bag_rust', label: 'A beast tumbles from the bag', slots: BAG_TABLES.rust.map((m) => [m]), random: true }),
@@ -235,14 +241,14 @@ export const SUMMON_SPECS: Record<string, SummonSpec> = {
   figurine_onyx_dog: scaled({ id: 'figurine_onyx_dog', label: 'The Onyx Dog wakes', template: 'wild', level: 3, name: 'Onyx Dog', visual: { model: 'wolf_hell', scale: 0.9 }, size: 'medium', caster: ITEM_CASTER.rare }),
   figurine_silver_raven: scaled({ id: 'figurine_silver_raven', label: 'The Silver Raven wakes', template: 'wild', level: 2, name: 'Silver Raven', visual: { model: 'birb_grey', scale: 0.8 }, size: 'small', caster: ITEM_CASTER.uncommon }),
   figurine_bronze_griffon: scaled({ id: 'figurine_bronze_griffon', label: 'The Bronze Griffon wakes', template: 'wild', level: 4, name: 'Bronze Griffon', visual: { model: 'birb_gold', scale: 1.3 }, caster: ITEM_CASTER.rare }),
-  figurine_marble_elephant: scaled({ id: 'figurine_marble_elephant', label: 'The Marble Elephant wakes', template: 'clockwork', level: 6, name: 'Marble Elephant', visual: { model: 'beast_mammoth', scale: 1 }, size: 'huge', caster: ITEM_CASTER.veryRare }),
+  figurine_marble_elephant: scaled({ id: 'figurine_marble_elephant', label: 'The Marble Elephant wakes', template: 'clockwork', level: 5, name: 'Marble Elephant', visual: { model: 'beast_mammoth', scale: 1 }, size: 'huge', caster: ITEM_CASTER.veryRare }),
   figurine_ivory_goats: pack({ id: 'figurine_ivory_goats', label: 'The Ivory Goats wake', slots: [['giant_boar', 'giant_goat'], ['giant_goat'], ['giant_goat']] }),
-  figurine_golden_lions: pack({ id: 'figurine_golden_lions', label: 'The Golden Lions wake', slots: [['saber_toothed_tiger', 'tiger', 'wolf'], ['saber_toothed_tiger', 'tiger', 'wolf']] }),
+  figurine_golden_lions: pack({ id: 'figurine_golden_lions', label: 'The Golden Lions wake', slots: [['tiger', 'wolf'], ['tiger', 'wolf']] }),
   // Horn of Valhalla: spirit warriors (2, 3, 4 and 5 called; only three can stand, the rest lend their strength).
   horn_silver: pack({ id: 'horn_silver', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 2 }, () => ['berserker', 'pirate', 'scout', 'bandit']) }),
   horn_brass: pack({ id: 'horn_brass', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 3 }, () => ['berserker', 'pirate', 'scout', 'bandit']) }),
-  horn_bronze: pack({ id: 'horn_bronze', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 4 }, () => ['warrior_veteran', 'berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 10 }),
-  horn_iron: pack({ id: 'horn_iron', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 5 }, () => ['warrior_veteran', 'berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 10 }),
+  horn_bronze: pack({ id: 'horn_bronze', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 4 }, () => ['berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 5 }),
+  horn_iron: pack({ id: 'horn_iron', label: 'Spirit warriors answer the horn', slots: Array.from({ length: 5 }, () => ['berserker', 'pirate', 'scout', 'bandit']), bonusPerExtra: 5 }),
 };
 
 /** Template ids a monster feature may name. */

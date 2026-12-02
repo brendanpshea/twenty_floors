@@ -9,7 +9,7 @@ import { createCombat } from './combat';
 import { runAiTurn } from './ai';
 import { createPartyDriver } from './party';
 import { instantiateMonster } from './monster';
-import { SUMMON_CAP, SUMMON_SPECS, TEMPLATES, casterProfile, depthLevelCap, getSummonSpec, isSummon, planSummon, scaledDef, summonCrCap, summonerOf, templateStats, type TemplateId } from './summon';
+import { SUMMON_CAP, SUMMON_SPECS, TEMPLATES, casterProfile, depthLevelCap, getSummonSpec, isSummon, planSummon, scaledDef, SUMMON_TUNING, summonCrCap, summonerOf, templateStats, type TemplateId } from './summon';
 import { createOpenRoomNav } from './testing/openRoomNav';
 import { presetHero, withItems } from './testing/heroes';
 
@@ -38,10 +38,11 @@ afterEach(() => {
 describe('spirit templates', () => {
   it('follow the level formulas: AC, hit points, attacks, damage', () => {
     const t = TEMPLATES.wild;
-    expect(templateStats(t, 2)).toEqual({ ac: 13, hp: 30, attacks: 1, damage: '1d8+2' });
-    expect(templateStats(t, 4)).toEqual({ ac: 15, hp: 40, attacks: 2, damage: '1d8+4' });
+    const hp = (n: number): number => Math.round(n * SUMMON_TUNING.hpScale);
+    expect(templateStats(t, 2)).toEqual({ ac: 13, hp: hp(30), attacks: 1, damage: '1d8+2' });
+    expect(templateStats(t, 4)).toEqual({ ac: 15, hp: hp(40), attacks: 2, damage: '1d8+4' });
     expect(templateStats(t, 6).attacks).toBe(3);
-    expect(templateStats(TEMPLATES.element_fire, 6)).toMatchObject({ ac: 17, hp: 70 });
+    expect(templateStats(TEMPLATES.element_fire, 6)).toMatchObject({ ac: 17, hp: hp(70) });
   });
 
   it('take attack bonus and DC from the caster', () => {
@@ -68,7 +69,7 @@ describe('spirit templates', () => {
     const spec = SUMMON_SPECS['gem_fire'] as never;
     const caster = { attack: 6, dc: 14 };
     expect(planSummon(spec, 4, 3, 0, caster).defs[0]?.scaledLevel).toBe(2);
-    expect(planSummon(spec, 20, 3, 0, caster).defs[0]?.scaledLevel).toBe(5);
+    expect(planSummon(spec, 20, 3, 0, caster).defs[0]?.scaledLevel).toBe(4);
     expect([1, 4, 10, 20].map(summonCrCap)).toEqual([0.5, 2, 5, 10]);
   });
 
@@ -91,9 +92,9 @@ describe('summoning in a fight', () => {
     expect(summonerOf(s)).toBe('player');
     expect(Math.max(Math.abs(s.pos.x - 3), Math.abs(s.pos.y - 5))).toBeLessThanOrEqual(2);
     expect(f.combat.order.indexOf(s.id)).toBe(f.combat.order.indexOf('player') + 1);
-    // depth 10: level min(5, 6) = 5; scaled numbers
-    expect(s.ac).toBe(16);
-    expect(s.maxHp).toBe(60);
+    // depth 10: level min(4, 5) = 4; scaled numbers
+    expect(s.ac).toBe(15);
+    expect(s.maxHp).toBe(Math.round(50 * SUMMON_TUNING.hpScale));
   });
 
   it('plays on its summoner\'s turn order with the ally AI and fights', () => {
@@ -123,7 +124,7 @@ describe('summoning in a fight', () => {
     f.combat.execute({ type: 'action', actionId: 'summon_horn_of_valhalla_iron' });
     const s = summons(f.combat);
     expect(s.length).toBe(SUMMON_CAP);
-    expect(s.every((c) => c.tempHp === 20)).toBe(true);
+    expect(s.every((c) => c.tempHp === 10)).toBe(true);
   });
 
   it('swaps a creature too strong for the depth (Bag of Tricks)', () => {
