@@ -93,6 +93,11 @@ const element = (id: string): string | undefined => /_of_resistance_([a-z]+)$/.e
 function wondrous(id: string, slot: ItemDef['slot'] | undefined): ItemIconName | undefined {
   if (id.startsWith('collar_')) return undefined;
   if (id.startsWith('ioun_stone')) return 'ioun_stone';
+  // Summon items (src/rules/summon.ts): the closest painted icons.
+  if (id.startsWith('elemental_gem_')) return 'ioun_stone';
+  if (id.startsWith('bag_of_tricks_')) return 'coin_pouch';
+  if (id.startsWith('figurine_')) return 'luckstone';
+  if (id.startsWith('horn_of_valhalla_')) return 'helm_winged';
   if (id === 'stone_of_good_luck') return 'luckstone';
   if (id === 'scarab_of_protection') return 'scarab';
   if (id === 'brooch_of_shielding') return 'brooch_shield';

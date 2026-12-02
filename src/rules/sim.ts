@@ -95,6 +95,8 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   // Threat potions (Freedom, Protection, Dust of Appearance): used when the foe they answer is in the fight.
   const answer = threatUse(combat, c);
   if (answer) return answer;
+  const call = summonUse(combat, c);
+  if (call) return call;
   // Timed consumables (a potion of heroism, of flying...) are used for a boss fight: once, in its first rounds, as a bonus action.
   if (!combat.turn.bonusUsed && combat.round <= 2 && combat.creatures().some((o) => isAlive(o) && o.faction === 'enemy' && (MONSTERS.find((m) => m.id === o.defId)?.role === 'boss' || kitOf(o) !== undefined))) {
     // The boss's kit has a bane (src/rules/bossKits.ts): that potion first, whatever else the hero carries.
@@ -162,6 +164,22 @@ export function threatUse(combat: CombatApi, c: Creature): Command | null {
     if (hidden) return { type: 'action', actionId: `use_${dust}`, point: { x: hidden.pos.x, y: hidden.pos.y } };
   }
   return null;
+}
+
+/**
+ * Summon items (the Elemental Gem, Bag of Tricks, Figurines, Horn of Valhalla): used in a hard fight, in its first rounds, as the hero's action
+ * (one a fight): a boss or elite (or a boss-kit foe) in it, or the hero outnumbered by three foes or more. The strongest ready one first.
+ */
+export function summonUse(combat: CombatApi, c: Creature): Command | null {
+  if (combat.turn.actionUsed || combat.round > 3) return null;
+  const foes = combat.creatures().filter((o) => isAlive(o) && o.faction === 'enemy');
+  const allies = combat.creatures().filter((o) => isAlive(o) && o.faction !== 'enemy' && !hasFlag(o, 'summon'));
+  const big = foes.some((o) => ['boss', 'elite'].includes(MONSTERS.find((m) => m.id === o.defId)?.role ?? '') || kitOf(o) !== undefined || o.resources['_boss'] !== undefined);
+  if (!big && foes.length < Math.max(3, allies.length + 2)) return null;
+  const ready = c.actions.filter((a) => a.id.startsWith('summon_') && a.effects?.includes('summonItem') && combat.canUse(a.id).ok);
+  // The once-a-floor items first (they come back); a gem or horn (used up) only when none is left.
+  const pick = ready.find((a) => a.description.startsWith('Once a floor')) ?? ready[0];
+  return pick ? { type: 'action', actionId: pick.id } : null;
 }
 
 /**

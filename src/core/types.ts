@@ -824,6 +824,13 @@ export interface MonsterDef {
     deflectMissiles?: { reduce: Dice };
     /** Cutting Words (reaction, `uses` a fight): when a creature it can see within 60 ft hits, the attack roll loses a `die`; a hit that falls under the target's AC misses. */
     cuttingWords?: { die: 'd6' | 'd8' | 'd10'; uses: number };
+    /**
+     * Summon Aid (generic summoner): when `trigger` is met the creature spends its action to call ONE scaled ally (see SummonSpec in
+     * src/rules/summon.ts: a template at spell level `level`) that fights on its side until the fight ends, it is slain or the summoner's
+     * concentration breaks (`concentration`) or the summoner dies. At most once a fight. `trigger`: 'bloodied' (at half hit points or
+     * fewer) or 'start' (its first turn).
+     */
+    summonAid?: { trigger: 'bloodied' | 'start'; template: string; level: number; concentration: boolean; name?: string };
   };
   /**
    * Death Throe (generic; mephit-style): when the creature drops to 0 hit points it glows for a beat, then bursts. Every other creature
@@ -1004,7 +1011,12 @@ export type PassiveEffect =
    */
   | { type: 'freedom' }
   /** Dust of Appearance: thrown at a point, the creatures in its cloud lose any invisibility and cannot hide or turn invisible for this many rounds. */
-  | { type: 'revealInvisible'; rounds: number };
+  | { type: 'revealInvisible'; rounds: number }
+  /**
+   * A summon item (src/rules/summon.ts): in the pack it gives one action that calls creatures into a fight. `spec` is a summon spec id
+   * (SUMMON_SPECS). `use` 'floor': once per floor (back on taking the stairs, never from a rest); 'consumed': one use and the item is gone.
+   */
+  | { type: 'summonItem'; spec: string; use: 'floor' | 'consumed' };
 
 /**
  * A passing effect on the hero (a potion, a scroll). Durations are counted in
@@ -1702,6 +1714,16 @@ export type GameEvent =
    */
   | { type: 'mark'; creatureId: string; targetId: string; state: 'set' | 'move' | 'hit' | 'end'; fromId?: string; amount?: number }
   | { type: 'death'; creatureId: string }
+  /**
+   * A summoned creature appears (src/rules/summon.ts). `creature` is the live creature (it is in `combat.creatures()` from now on);
+   * `at` is the cell it appears on. It acts straight after its summoner in the initiative order.
+   */
+  | { type: 'summon'; creatureId: string; summonerId: string; at: GridPos; creature: Creature }
+  /**
+   * A summoned creature is gone: 'slain' (0 hit points), 'concentration' (its summoner lost the spell), 'summoner' (the summoner fell) or
+   * 'fight' (the fight ended). No body, no loot, no experience.
+   */
+  | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight'; at: GridPos }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
   | { type: 'deathBurst'; creatureId: string; label: string; element: DamageType; at: GridPos; cells: GridPos[] }
   | { type: 'combatEnd'; winner: Faction }

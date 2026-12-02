@@ -49,6 +49,7 @@ import { averageDice, rollDice } from './dice';
 import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
+import { SUMMON_SPECS } from './summon';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { ARROW_RULE, usesBow } from './arrows';
 import { plainGearOf } from './plainGear';
@@ -751,6 +752,35 @@ function grantItemSpells(pc: PlayerCharacter, abilities: AbilityScores, actions:
   }
 }
 
+/** Resource-pool key of a summon item's use (once a floor, or its single use). Never refilled by a rest. */
+export const summonUseKey = (itemId: string): string => `summon:${itemId}`;
+
+/**
+ * Summon items (the Elemental Gem, Bag of Tricks, Figurines, Horn of Valhalla): one action each, `summon:<spec>` for the combat engine. The
+ * pool refills on taking the stairs ('floor') and is untouched by rests; a 'consumed' item is used up after the fight it was used in (see syncFromCreature).
+ */
+function grantItemSummons(pc: PlayerCharacter, actions: ActionDef[], resources: Record<string, ResourcePool>): void {
+  for (const ap of activePassives(pc)) {
+    const p = ap.passive;
+    if (p.type !== 'summonItem') continue;
+    const item = getItem(ap.itemId);
+    const key = summonUseKey(ap.itemId);
+    if (!item || !SUMMON_SPECS[p.spec] || resources[key]) continue;
+    actions.push({
+      id: `summon_${ap.itemId}`,
+      name: item.name.replace(/ \(.*\)$/, ''),
+      description: `${p.use === 'consumed' ? 'Once, then it is used up' : 'Once a floor'}: ${item.description.replace(/^Once[^:]*: /, '')} One summoning item a fight; three summoned allies at most.`,
+      icon: 'special',
+      cost: 'action',
+      targeting: { kind: 'self' },
+      uses: { resource: key, amount: 1 },
+      effects: [`summon:${p.spec}`, 'summonItem'],
+    });
+    const old = pc.resources[key];
+    resources[key] = { name: item.name, current: old ? Math.min(old.current, 1) : 1, max: 1, refresh: p.use === 'floor' ? 'floor' : 'longRest' };
+  }
+}
+
 /** Extra walking speed from passives, in cells. */
 function passiveSpeed(pc: PlayerCharacter): number {
   return creaturePassives(pc).reduce((n, p) => n + (p.type === 'speedBonus' ? p.cells : 0), 0);
@@ -1190,6 +1220,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     resources[PASSIVE_FLAGS.armorRune] = { name: `${p.buff}:${pool}:${p.level}`, current: 1, max: 0, refresh: 'longRest' };
   }
   grantItemSpells(pc, abilities, actions, resources);
+  grantItemSummons(pc, actions, resources);
   applyPassiveFlags(pc, resources);
   // Automatic riders (Divine Smite, Hunter's Mark) with the hero's policy for each; the combat engine plays them.
   const riders = heroRiders(pc);
@@ -1256,6 +1287,19 @@ export function syncFromCreature(pc: PlayerCharacter, creature: Creature): Playe
   }
   if (withTimed !== next) next.timed = withTimed.timed;
   next.inventory = next.inventory.filter((s) => s.quantity > 0);
+  // Summon items: a floor item keeps its use until the next floor; a consumed one is used up (one of the stack) after the fight it was used in.
+  for (const [key, pool] of Object.entries(creature.resources)) {
+    if (!key.startsWith('summon:')) continue;
+    const id = key.slice('summon:'.length);
+    const consumed = getItem(id)?.passives?.some((p) => p.type === 'summonItem' && p.use === 'consumed') === true;
+    const stack = next.inventory.find((x) => x.itemId === id);
+    if (consumed && pool.current <= 0 && stack) {
+      stack.quantity -= 1;
+      next.inventory = next.inventory.filter((x) => x.quantity > 0);
+      if (stack.quantity > 0) next.resources[key] = { ...pool, current: pool.max };
+      else delete next.resources[key];
+    } else next.resources[key] = { ...pool, current: Math.max(0, Math.min(pool.max, pool.current)) };
+  }
   // Item spell charges outlive the fight until the next long rest.
   for (const [key, pool] of Object.entries(creature.resources)) if (key.startsWith('charge:') || key.startsWith('rune_')) next.resources[key] = { ...pool, current: Math.max(0, Math.min(pool.max, pool.current)) };
   // One-use effects that were used up in the fight end now (Death Ward's save, a Polymorph whose form was beaten down),
@@ -1538,7 +1582,7 @@ export function longRestGain(pc: PlayerCharacter): boolean {
   return (
     pc.hp < pc.maxHp ||
     pc.hitDiceLeft < pc.level ||
-    Object.entries(pc.resources).some(([key, pool]) => key !== 'lastStand' && pool.current < pool.max)
+    Object.entries(pc.resources).some(([key, pool]) => key !== 'lastStand' && !key.startsWith('summon:') && pool.current < pool.max)
   );
 }
 
@@ -1552,7 +1596,7 @@ export function longRest(pc: PlayerCharacter, rng?: Rng): PlayerCharacter {
     if (isRunePool(key)) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, RUNE_REST_DIE) : 3));
     // Ring of Evasion: 1d3 charges back at dawn (2 without a roll), as in the SRD.
     else if (key === PASSIVE_FLAGS.evasion) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, 3) : 2));
-    else if (key !== 'lastStand') pool.current = pool.max;
+    else if (key !== 'lastStand' && !key.startsWith('summon:')) pool.current = pool.max;
   }
   return withRally(next);
 }

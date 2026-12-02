@@ -68,6 +68,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
     case 'freedom': return 'Grapples and restraints fall away; difficult terrain costs no extra movement; nothing slows you';
     case 'revealInvisible': return 'Thrown dust: invisible creatures in the cloud become visible and cannot hide or vanish for 1 minute';
+    case 'summonItem': return p.use === 'consumed' ? 'Once, in a fight: call allies that last that fight. The item is used up' : 'Once a floor, in a fight: call allies that last that fight';
     case 'runedSpell': return null;
     case 'runedArmor': return null;
   }

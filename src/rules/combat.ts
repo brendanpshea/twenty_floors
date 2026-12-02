@@ -54,6 +54,7 @@ import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
 import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
+import { SUMMON_CAP, casterProfile, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
@@ -385,6 +386,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   for (const c of all) if (hasFlag(c, 'blessed')) rollMods.set(c.id, { bless: true, bane: false });
   /** Concentration: caster id -> what to undo when it ends. The visible state is the hidden `_concentration` pool. */
   const conc = new Map<string, { name: string; onEnd: () => void }>();
+  /** Summoned creatures (src/rules/summon.ts): creature id -> its summoner. Summon items used this fight: summoner ids (one summon item per fight). */
+  const summonMeta = new Map<string, { summonerId: string }>();
+  const summonItemUsed = new Set<string>();
+  let summonSeq = 0;
   /** Hunter's Mark (an automatic rider): hero id -> its quarry; `dead` once the quarry fell (the mark can move). Present only while the concentration holds. */
   const marks = new Map<string, { targetId: string; dead: boolean }>();
   const lastDamageType = new Map<string, DamageType>();
@@ -1561,19 +1566,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     delete target.downed;
     const throe = burstOf(target);
     if (throe) detonate(target, throe);
-    emit({ type: 'death', creatureId: target.id });
+    // A summoned creature just vanishes: no body, no loot, no experience (the game layer plays `dismiss`).
+    if (isSummon(target)) emit({ type: 'dismiss', creatureId: target.id, reason: 'slain', at: { x: target.pos.x, y: target.pos.y } });
+    else emit({ type: 'death', creatureId: target.id });
     // A marked creature fell: the reticle goes, and the mark can move to a new creature on the hero's next attack.
     for (const [hunter, m] of marks) {
       if (m.targetId !== target.id || m.dead) continue;
       m.dead = true;
       emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
     }
-    if (target.faction === 'ally') log(`${target.name} is dispersed.`);
+    if (target.faction === 'ally' && !isSummon(target)) log(`${target.name} is dispersed.`);
     endConcentration(target, 'dead');
+    dismissSummonsOf(target.id, 'summoner');
   }
 
   /** A companion is still in the fight: alive and not turned to stone (the condition for the hero to fall Downed instead of dead). */
-  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && isAlive(o) && !hasCondition(o, 'petrified'));
+  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && !isSummon(o) && isAlive(o) && !hasCondition(o, 'petrified'));
 
   /** HOUSE RULE (Downed, not dead): the hero falls Unconscious (incapacitated, prone: SRD Unconscious) at 0 HP. */
   function goDown(t: Creature): void {
@@ -1831,6 +1839,60 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     l.onEnd();
     feature(c, 'concentrationEnd', 'Concentration ends', {});
     log(`${c.name}'s concentration on ${l.name} ends${why ? ` (${why})` : ''}.`);
+  }
+
+  // ------------------------------------------------------------------ summons
+
+  /** Living summoned creatures on the side of `c`. */
+  const sideSummons = (c: Creature): Creature[] => all.filter((o) => isAlive(o) && isSummon(o) && isFriendlySide(o) === isFriendlySide(c));
+
+  /** One summoned creature is gone (no body): it stops existing for the fight. */
+  function dismissSummon(s: Creature, reason: 'slain' | 'concentration' | 'summoner' | 'fight'): void {
+    if (!isAlive(s)) return;
+    s.hp = 0;
+    s.dead = true;
+    delete s.downed;
+    emit({ type: 'dismiss', creatureId: s.id, reason, at: { x: s.pos.x, y: s.pos.y } });
+  }
+
+  /** Every living summon of `summonerId` goes (its concentration broke, or it fell). */
+  function dismissSummonsOf(summonerId: string, reason: 'concentration' | 'summoner'): void {
+    for (const o of all) if (isSummon(o) && summonerOf(o) === summonerId) dismissSummon(o, reason);
+  }
+
+  /**
+   * Summon action (effect `summon:<specId>`): one scaled creature or a few real ones appear on free cells near the summoner and join the
+   * initiative straight after it. At most SUMMON_CAP per side stand at once. A concentration spec ties them to the summoner's concentration.
+   */
+  function castSummon(c: Creature, a: ActionDef, specId: string): void {
+    const spec = getSummonSpec(specId);
+    if (!spec) return;
+    if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'));
+    const room = SUMMON_CAP - sideSummons(c).length;
+    const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : 0;
+    const plan = planSummon(spec, depth, room, roll, casterProfile(c));
+    const foe = all.filter((o) => isAlive(o) && areHostile(c, o)).sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos))[0];
+    const cells = summonCells(nav, c.pos, plan.defs.length, (p) => occupiedBy(p) !== undefined || (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined), foe?.pos);
+    if (a.effects?.includes('summonItem')) summonItemUsed.add(c.id);
+    const made: Creature[] = [];
+    plan.defs.forEach((d, i) => {
+      const pos = cells[i];
+      if (!pos) return;
+      const s = makeSummon(d.def, `summon_${++summonSeq}`, pos, c);
+      if (spec.mode === 'monsters' && spec.bonusPerExtra && plan.extra > 0) s.tempHp = spec.bonusPerExtra * plan.extra;
+      all.push(s);
+      byId.set(s.id, s);
+      summonMeta.set(s.id, { summonerId: c.id });
+      // Initiative: straight after its summoner (and the summoner's earlier summons).
+      let at = order.indexOf(c.id) + 1;
+      while (at < order.length && summonMeta.get(order[at] as string)?.summonerId === c.id) at++;
+      order.splice(at, 0, s.id);
+      if (at <= idx) idx++;
+      made.push(s);
+      emit({ type: 'summon', creatureId: s.id, summonerId: c.id, at: { x: pos.x, y: pos.y }, creature: s });
+    });
+    feature(c, 'summon', spec.label, { amount: made.length });
+    log(made.length > 0 ? `${c.name} calls ${made.map((m) => m.name).join(' and ')}.` : `${c.name} calls, but nothing answers.`);
   }
 
   /**
@@ -3578,6 +3640,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         return { ok: false, reason: a.uses.resource.startsWith('spell:') ? 'Already cast — recovers on a long rest' : `No ${pool.name} left` };
       }
     }
+    if (fxVal(a, 'summon') !== undefined) {
+      if (SUMMON_CAP - sideSummons(c).length <= 0) return { ok: false, reason: `No room: ${SUMMON_CAP} summoned allies at most` };
+      if (a.effects?.includes('summonItem') && summonItemUsed.has(c.id)) return { ok: false, reason: 'One summoning item a fight' };
+    }
     if (a.effects?.includes('rage') && isRaging(c)) return { ok: false, reason: 'Already raging' };
     if (a.effects?.includes('frenzy') && !isRaging(c)) return { ok: false, reason: 'Only while raging' };
     if (a.effects?.some((e) => e.startsWith('monsterMark:'))) {
@@ -3746,6 +3812,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hz) hz.inCombat = false;
     winner = enemy ? 'enemy' : 'player';
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
+    // Summoned creatures last one fight: they vanish with it.
+    for (const o of all) if (isSummon(o)) dismissSummon(o, 'fight');
     if (winner === 'player') {
       // The hero left down when the last enemy fell gets up at 1 HP.
       for (const c of all) {
@@ -4498,6 +4566,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (group) for (const o of c.actions) if (o.effects?.includes(group)) set.add(o.id);
     }
     const fx = a.effects ?? [];
+    const summonId = fxVal(a, 'summon');
+    if (summonId !== undefined) {
+      castSummon(c, a, summonId);
+      return;
+    }
     if (fx.includes('lightAttack')) lightMain.add(c.id);
     if (fx.includes('reachMain')) reachMain.add(c.id);
     if (fx.includes('heavyFollow')) heavyBonus.delete(c.id);
