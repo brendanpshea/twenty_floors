@@ -320,13 +320,14 @@ export function setChestDetail(rich: boolean): void {
  * chest is larger and ornate (banded, with a crest), shines harder, and 'cast' plays its arrival: it drops in with a
  * burst of gold motes (~0.8 s).
  */
-function buildChest(boss: boolean): Figure {
+function buildChest(boss: boolean, key = false): Figure {
   const mat = new MeshLambertMaterial({ vertexColors: true });
   const root = new Group();
-  const S = boss ? 1.4 : 1;
-  const wood = boss ? 0x6a2a1c : 0x8a5a30;
-  const dark = boss ? 0x3e1810 : 0x5a3a20;
-  const band = boss ? 0xe8c040 : 0x4a4a52;
+  // The key chest (a guard room's): small and iron-grey, banded in brass, a gold key on its front.
+  const S = boss ? 1.4 : key ? 0.85 : 1;
+  const wood = boss ? 0x6a2a1c : key ? 0x4a5058 : 0x8a5a30;
+  const dark = boss ? 0x3e1810 : key ? 0x2a2e34 : 0x5a3a20;
+  const band = boss ? 0xe8c040 : key ? 0xc9a23a : 0x4a4a52;
   const gold = 0xf0c840;
   const b = new GeoBuilder();
   b.box(1.1, 0.5, 0.74, wood, { y: 0.25 });
@@ -339,6 +340,15 @@ function buildChest(boss: boolean): Figure {
     for (const [x, z] of [[-0.55, -0.38], [0.55, -0.38], [-0.55, 0.38], [0.55, 0.38]] as const) b.box(0.12, 0.54, 0.12, band, { x, z, y: 0.27, shade: 1.3 });
     b.box(0.26, 0.3, 0.05, gold, { y: 0.3, z: 0.4, shade: 1.35 }); // crest plate
     b.octa(0.1, 0xd02a3a, { y: 0.3, z: 0.44, shade: 1.3 }); // gem
+  }
+  if (key) {
+    // The key emblem: a gold plate carrying a key (ring, shaft, two teeth), turned to the front.
+    b.box(0.34, 0.34, 0.05, 0x2a2e34, { y: 0.29, z: 0.4, shade: 1 });
+    b.cyl(0.085, 0.085, 0.05, 10, gold, { x: -0.1, y: 0.29, z: 0.44, rx: Math.PI / 2, shade: 1.4 });
+    b.cyl(0.035, 0.035, 0.052, 8, 0x2a2e34, { x: -0.1, y: 0.29, z: 0.445, rx: Math.PI / 2, shade: 0.8 });
+    b.box(0.2, 0.04, 0.05, gold, { x: 0.07, y: 0.29, z: 0.44, shade: 1.4 });
+    b.box(0.04, 0.09, 0.05, gold, { x: 0.12, y: 0.24, z: 0.44, shade: 1.4 });
+    b.box(0.04, 0.07, 0.05, gold, { x: 0.165, y: 0.25, z: 0.44, shade: 1.4 });
   }
   const base = new Mesh(b.build()!, mat);
   root.add(base);
@@ -511,7 +521,7 @@ export function createStandIn(model: string, tint: number | undefined, faction: 
   const kind = standInKind(k);
   if (kind === 'rest') return buildRestSite(theme);
   const col = tint ?? FACTION_TINT[faction];
-  if (kind === 'chest') return buildChest(k === 'chest_boss' || k === 'boss_chest');
+  if (kind === 'chest') return buildChest(k === 'chest_boss' || k === 'boss_chest', k === 'chest_key');
   if (kind === 'blob') return buildBlob(tint ?? 0x6fbf5a);
   if (kind === 'beast') return buildBeast(k, tint ?? 0x8a6a4a);
   return buildHumanoid(k, col, faction);

@@ -461,12 +461,12 @@ async function setup(): Promise<void> {
     const lk = plan.lock;
     const w = plan.width;
     plan.spawns.filter((sp) => sp.role === 'chest' && sp.roomId === lk.room).forEach((sp, i) => renderer.spawnEntity(`lockchest${i}`, { model: 'chest' }, sp.pos, { faction: 'ally', size: 'small' }));
-    renderer.spawnEntity('vault', { model: 'chest_boss' }, lk.chest, { faction: 'ally', size: 'small' });
+    if (lk.chest) renderer.spawnEntity('vault', { model: 'chest_boss' }, lk.chest, { faction: 'ally', size: 'small' });
     const g = lk.gate[0]!;
     let spot = plan.entrance;
     // Shut: two cells outside the door. Open: inside, two cells from the vault chest.
     const inside = lockMode === 'open';
-    for (const [i, d] of bfs(inside ? lk.chest : g, 4)) if (d === 2 && (plan.roomIds[i] === lk.room) === inside && !occupied(i % w, (i / w) | 0)) { spot = { x: i % w, y: (i / w) | 0 }; break; }
+    for (const [i, d] of bfs(inside && lk.chest ? lk.chest : g, 4)) if (d === 2 && (plan.roomIds[i] === lk.room) === inside && !occupied(i % w, (i / w) | 0)) { spot = { x: i % w, y: (i / w) | 0 }; break; }
     heroCell = spot;
     renderer.placeEntity('hero', spot);
     renderer.followEntity('hero');

@@ -126,6 +126,8 @@ interface TileItem extends ChipItem {
   /** An enemy's woodcut portrait in place of its letter (hidden for a monster with none). */
   face: HTMLElement;
   count: HTMLElement;
+  /** A gold key badge on a foe that carries the floor's key. */
+  key: HTMLElement;
   bar: Bar;
   entry: HudInitiativeEntry;
 }
@@ -191,6 +193,8 @@ export class Hud {
   private readonly floorLabel = h('span', 'tf-floor');
   private readonly floorNum = h('span', 'tf-floor-n');
   private readonly floorTheme = h('span', 'tf-floor-theme');
+  /** The key slot by the floor label: an empty outline while the floor's lock is shut and the key not yet earned, gold once held. */
+  private readonly keySlot = h('span', 'tf-keyslot');
   private readonly initWrap = h('div', 'tf-init');
   private readonly initRound = h('div', 'tf-init-round');
   private readonly initList = h('div', 'tf-init-list');
@@ -202,6 +206,8 @@ export class Hud {
   private readonly targetPortrait = h('span', 'tf-mport tf-mport--target');
   private portraitDepth = -1;
   private readonly targetName = h('div', 'tf-target-name');
+  /** "Key" badge on the card of the foe that carries the floor's key. */
+  private readonly targetKey = h('span', 'tf-target-key');
   private readonly targetAc = h('div', 'tf-ac tf-ac--small');
   private readonly targetAcNum = h('span', 'tf-ac-num');
   private readonly targetBar = makeBar('tf-bar--hp');
@@ -384,7 +390,14 @@ export class Hud {
     const top = h('div', 'tf-hud-top');
     const tl = h('div', 'tf-tl');
     this.floorLabel.append(this.floorNum, this.floorTheme);
-    tl.append(this.floorLabel);
+    this.keySlot.hidden = true;
+    this.keySlot.append(createIcon('key'));
+    this.tip.attach(this.keySlot, () =>
+      this.model?.key?.held
+        ? { title: 'Key held', sub: "You have this floor's key. Use it on the locked door." }
+        : { title: 'Key needed', sub: "This floor has a locked door. Earn its key: clear a guard room, or defeat the foe that carries it." },
+    );
+    tl.append(this.floorLabel, this.keySlot);
     const menu = h('button', 'tf-iconbtn tf-menu');
     menu.type = 'button';
     menu.setAttribute('aria-label', 'Menu');
@@ -417,7 +430,9 @@ export class Hud {
     const tAcLabel = h('span', 'tf-ac-label', 'AC');
     attachTerm(tAcLabel, 'armor class');
     this.targetAc.append(tAcLabel, this.targetAcNum);
-    tHead.append(this.targetName, this.targetAc);
+    this.targetKey.hidden = true;
+    this.targetKey.append(createIcon('key'), h('span', 'tf-target-key-text', 'Key'));
+    tHead.append(this.targetName, this.targetKey, this.targetAc);
     this.targetBar.el.append(this.targetHpText);
     this.coverChip.append(createIcon('cover'), this.coverText, this.coverShort);
     this.tip.attach(this.coverChip, () => ({
@@ -944,6 +959,9 @@ export class Hud {
     if (combat) ensureMonsterAtlas(m.floor.depth);
     setText(this.floorNum, `Floor ${m.floor.depth}`);
     setText(this.floorTheme, ` · ${m.floor.themeName}`);
+    this.keySlot.hidden = !m.key;
+    this.keySlot.classList.toggle('is-held', m.key?.held === true);
+    setAttr(this.keySlot, 'aria-label', m.key ? (m.key.held ? 'Floor key: held' : 'Floor key: not yet found') : null);
 
     this.syncPlayer(m);
     this.syncCombat(m);
@@ -1211,6 +1229,7 @@ export class Hud {
     const friendly = t.faction !== undefined ? t.faction === 'ally' || t.faction === 'player' : !!m.companion && m.companion.name === t.name;
     this.targetEl.classList.toggle('is-friendly', friendly);
     setText(this.targetName, t.name);
+    this.targetKey.hidden = !t.key;
     setMonsterPortrait(this.targetPortrait, friendly ? undefined : t.defId, t.instanceId ?? t.name, m.floor.depth, 'target');
     setText(this.targetAcNum, String(t.ac));
     const tFrac = t.maxHp > 0 ? t.hp / t.maxHp : 0;
@@ -1336,12 +1355,15 @@ export class Hud {
     count.hidden = true;
     const face = h('span', 'tf-mport tf-mport--tile');
     face.hidden = true;
-    el.append(letter, glyph, face, count, bar.el);
-    const item: TileItem = { el, letter, glyph, face, count, bar, entry: e };
+    const key = h('span', 'tf-tile-key');
+    key.hidden = true;
+    key.append(createIcon('key'));
+    el.append(letter, glyph, face, count, key, bar.el);
+    const item: TileItem = { el, letter, glyph, face, count, key, bar, entry: e };
     el.addEventListener('click', () => this.emit({ type: 'selectCreature', creatureId: item.entry.id }));
     this.tip.attach(el, () => ({
       title: item.entry.count ? `${item.entry.name} \u00d7${item.entry.count}` : item.entry.name,
-      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}`,
+      sub: item.entry.dead ? 'Fallen' : `${Math.round(item.entry.hpFraction * 100)}% health${item.entry.surprised ? ' · Surprised' : ''}${item.entry.ambush ? ' · Ambush turn' : ''}${item.entry.key ? ' · Carries the key' : ''}`,
     }));
     return item;
   }
@@ -1359,10 +1381,11 @@ export class Hud {
     item.letter.hidden = !!comp || hasFace;
     item.glyph.hidden = !comp;
     item.count.hidden = !e.count;
+    item.key.hidden = !e.key || e.dead;
     setText(item.count, e.count ? `\u00d7${e.count}` : '');
     if (comp) swapIcon(item.glyph, `role-${comp.role}`);
     setBar(item.bar, e.dead ? 0 : e.hpFraction, e.dead ? 'ok' : hpBandOf(e.hpFraction), e.faction !== 'enemy');
-    setAttr(item.el, 'aria-label', `${e.name}${e.count ? ` x${e.count}` : ''}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}`);
+    setAttr(item.el, 'aria-label', `${e.name}${e.count ? ` x${e.count}` : ''}${e.active ? ', active' : ''}${e.dead ? ', fallen' : ''}${e.surprised ? ', surprised' : ''}${e.key && !e.dead ? ', carries the key' : ''}`);
     setAttr(item.el, 'data-name', e.name);
     setAttr(item.el, 'aria-current', e.active ? 'true' : null);
   }

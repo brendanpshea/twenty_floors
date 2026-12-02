@@ -14,7 +14,7 @@ const EXTRA_MS_PER_LINE = 600;
 /** From this much gold the icon is the pouch instead of the pile. */
 export const BIG_GOLD = 100;
 
-const TITLES: Record<LootEvent['source'], string> = { chest: 'Chest', boss: 'Boss hoard', found: 'Found', vault: 'Vault' };
+const TITLES: Record<LootEvent['source'], string> = { chest: 'Chest', boss: 'Boss hoard', found: 'Found', vault: 'Vault', key: 'Key found' };
 
 export function lootTitle(source: LootEvent['source']): string {
   return TITLES[source];

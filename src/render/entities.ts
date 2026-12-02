@@ -86,6 +86,9 @@ export class Entity {
   mark: Group | null = null;
   /** Vanish: the "?" over an enemy that lost track of the hero. */
   lostSprite: Sprite | null = null;
+  /** The floor's key: a small gold key glinting over the key-carrier (or rising over the hero as it is picked up), and how long it has been up. */
+  keySprite: Sprite | null = null;
+  keyT = 0;
   /** Lasting condition and buff markers (statusMarks.ts): the ids, and the group of meshes they draw. */
   statuses: StatusId[] = [];
   statusGroup: Group | null = null;
@@ -594,7 +597,7 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
@@ -605,6 +608,7 @@ export class EntityManager {
     if (st.statuses !== undefined) this.setStatuses(e, e.dead && st.dead !== false ? [] : st.statuses);
     if (st.marked !== undefined) this.setMarked(e, st.marked && !(e.dead && st.dead !== false));
     if (st.lost !== undefined) this.setLost(e, st.lost);
+    if (st.keyed !== undefined) this.setKeyed(e, st.keyed && !e.dead);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));
     if (st.images !== undefined) this.setImages(e, Math.max(0, Math.min(3, Math.round(st.images))));
@@ -827,6 +831,17 @@ export class EntityManager {
         if (e.statusGroup) this.statusMarks.animate(e.statusGroup, time, e.height * e.grow);
         e.veilTarget = veilFor(e.statuses, time);
         e.veil = e.veilTarget;
+      }
+      if (e.keySprite) {
+        // A gold key over the head: it bobs and pulses; a fresh one rises from the chest-high into place (the pickup).
+        e.keyT += sdt;
+        const s = Math.max(0.8, e.height / 1.8) * e.grow;
+        const rise = Math.min(1, e.keyT / 0.6);
+        const ease = 1 - Math.pow(1 - rise, 3);
+        const pulse = 1 + 0.08 * Math.sin(time * 5);
+        e.keySprite.scale.set(0.9 * s * pulse * (0.5 + 0.5 * ease), 0.9 * s * pulse * (0.5 + 0.5 * ease), 1);
+        e.keySprite.position.y = e.height * e.grow * (0.45 + 0.55 * ease) + 0.55 * ease + 0.07 * Math.sin(time * 2.6);
+        e.keySprite.visible = !e.dead;
       }
       if (e.lostSprite) {
         const s = Math.max(0.8, e.height / 1.8) * e.grow;
@@ -1290,6 +1305,79 @@ export class EntityManager {
     e.root.add(sp);
   }
 
+  private setKeyed(e: Entity, on: boolean): void {
+    if (!on) {
+      if (e.keySprite) {
+        e.root.remove(e.keySprite);
+        e.keySprite = null;
+      }
+      return;
+    }
+    if (e.keySprite) return;
+    const mat = this.keyMaterial();
+    if (!mat) return;
+    const sp = new Sprite(mat);
+    sp.renderOrder = 31;
+    sp.position.y = e.height * 0.45;
+    e.keySprite = sp;
+    e.keyT = 0;
+    e.root.add(sp);
+  }
+
+  private keyMat: SpriteMaterial | null | undefined;
+  /** One shared gold-key sprite material, drawn on a canvas (null where there is no canvas, e.g. in tests). */
+  private keyMaterial(): SpriteMaterial | null {
+    if (this.keyMat !== undefined) return this.keyMat;
+    this.keyMat = null;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 96;
+      const g = cv.getContext('2d');
+      if (g) {
+        // A soft gold glow behind a bright key: ring bow at the left, shaft, two teeth.
+        const glow = g.createRadialGradient(48, 48, 4, 48, 48, 46);
+        glow.addColorStop(0, 'rgba(255,226,120,0.85)');
+        glow.addColorStop(1, 'rgba(255,200,60,0)');
+        g.fillStyle = glow;
+        g.fillRect(0, 0, 96, 96);
+        g.save();
+        g.translate(48, 48);
+        g.rotate(-Math.PI / 4);
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        const key = (): void => {
+          g.beginPath();
+          g.arc(-20, 0, 12, 0, Math.PI * 2);
+          g.moveTo(-8, 0);
+          g.lineTo(26, 0);
+          g.moveTo(18, 0);
+          g.lineTo(18, 11);
+          g.moveTo(26, 0);
+          g.lineTo(26, 9);
+        };
+        g.strokeStyle = '#2a1a02';
+        g.lineWidth = 11;
+        key();
+        g.stroke();
+        g.strokeStyle = '#ffd84a';
+        g.lineWidth = 6;
+        key();
+        g.stroke();
+        g.strokeStyle = '#fff3b0';
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(-20, 0, 12, Math.PI * 1.1, Math.PI * 1.7);
+        g.stroke();
+        g.restore();
+        const tex = new CanvasTexture(cv);
+        this.keyMat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+      }
+    } catch {
+      this.keyMat = null;
+    }
+    return this.keyMat;
+  }
+
   private lostMat: SpriteMaterial | null | undefined;
   /** One shared "?" sprite material, drawn on a canvas (null where there is no canvas, e.g. in tests). */
   private lostMaterial(): SpriteMaterial | null {
@@ -1325,6 +1413,7 @@ export class EntityManager {
     if (e.ring) e.ring.visible = false;
     this.setStatuses(e, []);
     this.setMarked(e, false);
+    this.setKeyed(e, false);
   }
 
   private setStatuses(e: Entity, ids: string[]): void {

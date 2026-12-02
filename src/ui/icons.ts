@@ -28,6 +28,7 @@ const ICONS: Record<string, string> = {
     '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/><path d="M12 1 V4"/><path d="M12 20 V23"/><path d="M1 12 H4"/><path d="M20 12 H23"/>',
   generic: '<path d="M12 3 L21 12 L12 21 L3 12 Z"/><circle cx="12" cy="12" r="1.6"/>',
   // UI glyphs
+  key: '<circle cx="7.5" cy="12" r="4"/><circle cx="7.5" cy="12" r="1.3"/><path d="M11.5 12 H21"/><path d="M17.5 12 V16"/><path d="M21 12 V15"/>',
   fire: '<path d="M12 3 C13 6 17 8 17 12.5 A5 5 0 0 1 7 12.5 C7 10.5 8 9.5 9 8.5 C9.5 10 10 10.5 10.5 10.5 C11 8 10.5 5.5 12 3 Z"/><path d="M4 21 L20 17"/><path d="M4 17 L20 21"/>',
   'role-healer':
     '<path d="M12 20 C4 14 3 9 6.5 6.5 C9 5 11 6 12 8 C13 6 15 5 17.5 6.5 C21 9 20 14 12 20 Z"/>',

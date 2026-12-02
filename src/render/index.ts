@@ -508,7 +508,7 @@ class RendererImpl implements RendererWithDebug {
 
   setEntityState(
     id: string,
-    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[] },
+    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; silhouette?: number; searchable?: boolean; keyed?: boolean },
   ): void {
     this.entities.setState(id, state);
   }
@@ -1015,6 +1015,7 @@ class RendererImpl implements RendererWithDebug {
     this.markers.update(this.time);
     this.trapMarkers.update(this.time);
     this.searchMarkers.update(this.time);
+    this.gate.update(this.time);
     this.hazardMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
     if (this.marks?.active) this.updateMarks();
