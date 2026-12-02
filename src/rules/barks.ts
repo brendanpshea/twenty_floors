@@ -110,7 +110,8 @@ export function tryBark(req: BarkRequest): Bark | null {
   const free = ids.map((id, i) => ({ id, i })).filter((x) => !banned.has(x.id));
   const pick = free[Math.min(free.length - 1, Math.floor(req.roll * free.length))];
   if (!pick) return null;
-  const line = req.line !== undefined && req.companion.voice === 'speech' ? req.line : (pool[pick.i] as BarkLine);
+  // A line the caller made (a boss kit's nudge) is used as given: a speaker says it, a beast gets a narrated one ("*The dog nudges your potion.*").
+  const line = req.line !== undefined ? req.line : (pool[pick.i] as BarkLine);
   mem.lastAt = now;
   if (def.teach) mem.lastTeachAt = now;
   mem.lastKey = req.key ?? null;

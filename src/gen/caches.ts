@@ -122,5 +122,5 @@ function placeBane(plan: FloorPlan, rng: Rng, out: CachePlacement[], pool: { pro
   pick.dc = CACHE_RULE.hideDc(plan.depth, true);
   pick.obvious = true;
   delete pick.trap;
-  pick.bane = { item: baneForFloor(plan.seed, fk.kit), kit: fk.kit.id };
+  pick.bane = { item: baneForFloor(plan.seed, fk.kit, fk.bossId), kit: fk.kit.id };
 }

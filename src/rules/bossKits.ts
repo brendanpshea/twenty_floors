@@ -1,6 +1,8 @@
 import { Rng, hashSeed } from '../core/rng';
+import { MONSTERS } from '../data/monsters';
 import type { ActionDef, Creature, DamageType, MonsterDef } from '../core/types';
 import { withModifier, averageDice } from './dice';
+import { addFeatures } from './monster';
 import { getSpell, spellToAction, upcastAction, type Caster } from './spells';
 import { abilityMod, flagPool } from './util';
 
@@ -17,9 +19,8 @@ import { abilityMod, flagPool } from './util';
  * - The bane is a timed potion or oil that ALREADY exists (src/data/magicItems.ts). `src/gen/caches.ts` hides exactly one of them in a
  *   searchable cache off the boss room, with a note (the hint); the bot and the companion use `banesOf` / `kitOf` to play around it.
  *
- * TODO (kits that wait on items another change is adding): Stunning Strike (Monk), Reckless Attack (Barbarian), Menacing Attack and
- * Commander's Strike (Battle Master), Dust of Appearance as an Assassin bane (it reveals the unseen, it does not stop a sneak attack), Warding Draught
- * from Evil and Good (a second bane for the Dark priest and the undead kits).
+ * Monk master, Reckless brute, Duelist and Warded foe use the monster features (`MonsterDef.features`, via `addFeatures` in monster.ts).
+ * TODO: Dust of Appearance as an Assassin bane (it reveals the unseen, it does not stop a sneak attack).
  */
 
 /** The numbers a re-tune may move (one pass: DCs, damage, recharge, hit points). */
@@ -37,11 +38,15 @@ export const KIT_TUNING = {
   /** Share of floors whose eligible boss rolls a kit (the rest keep the plain boss, so a whole floor stays winnable on a first try). */
   chance: 0.4,
   /** Per-kit hit point multipliers (default 1). */
-  kitHp: { berserker: 0.7, assassin: 1, grappler: 1.3, packalpha: 2.4, warlord: 2, darkpriest: 1.5, spiritguard: 2.4, hexer: 2 } as Record<string, number>,
+  kitHp: { berserker: 0.7, assassin: 1, grappler: 1.3, packalpha: 2.4, warlord: 2, darkpriest: 1.5, spiritguard: 2.4, hexer: 2, monk: 1.5, brute: 2.4, duelist: 1.6, warded: 2.4 } as Record<string, number>,
   /** Flat damage added to every weapon attack of a kitted boss: a floor 3 to 6 boss hits too softly for a trick to matter. */
   dmgBonus: (depth: number): number => Math.round(Math.min(depth, 6) * 0.8),
-  /** Spirit Guardians is cast with a higher slot (more dice). */
-  spiritUpcast: 3,
+  /** Per-kit extra save DC on top of `dcBonus` (Hold Person, Fear, Charm, Stunning Strike, the howl...). Any value; unset means 0. */
+  kitDc: {} as Record<string, number>,
+  /** Per-kit extra save DC for each floor of depth (the heroes' saves grow with depth, so a flat bonus is too soft deep and too hard early). */
+  kitDcPerDepth: { spiritguard: 0.2, hexer: 0.3, warded: 0.5 } as Record<string, number>,
+  /** Per-kit extra slot levels above the spell's own level for the kit's damaging spells (Spirit Guardians, Guiding Bolt): more dice. Any value; unset means 0. */
+  castLevel: { spiritguard: 5 } as Record<string, number>,
   /** A kitted boss has at least this many hit points (a floor 3 boss of 22 hit points dies in a round, before any trick matters). */
   hpFloor: (depth: number): number => 12 * depth + 36,
 };
@@ -83,13 +88,17 @@ function casterOf(c: Creature): Caster {
   return { ability: 'wis', mod, dexMod: abilityMod(c.abilities.dex), pb, level: Math.max(1, Math.round(c.level)), attack: pb + mod, dc: 8 + pb + mod + KIT_TUNING.dcBonus };
 }
 
+const kitDc = (kitId: string, depth: number): number => (KIT_TUNING.kitDc[kitId] ?? 0) + Math.round((KIT_TUNING.kitDcPerDepth[kitId] ?? 0) * depth);
+
 const dcOf = (c: Creature, ability: keyof Creature['abilities']): number => 8 + c.proficiencyBonus + abilityMod(c.abilities[ability]) + KIT_TUNING.dcBonus;
 
 /** A spell from src/data/spells.ts as a monster action the AI opens with (the engine's own spell resolution plays it). */
-function spellAction(boss: Creature, spellId: string, pool: string): ActionDef {
+function spellAction(boss: Creature, spellId: string, pool: string, kitId: string, depth: number): ActionDef {
   const spell = getSpell(spellId);
   if (!spell) throw new Error(`Boss kit: unknown spell ${spellId}`);
-  const a = spellToAction(spell, casterOf(boss));
+  const caster = casterOf(boss);
+  // Spells with no upcast rule of their own (Spirit Guardians) gain one die per level.
+  const a = upcastAction(spellToAction({ ...spell, upcast: spell.upcast ?? { dice: 1 } }, { ...caster, dc: caster.dc + kitDc(kitId, depth) }), KIT_TUNING.castLevel[kitId] ?? 0);
   // 'spell' would hand the action to the hero's spell policy; 'magic' keeps it magical (Magic Resistance, counters).
   a.effects = [...(a.effects ?? []).filter((e) => e !== 'spell'), 'magic', 'kitCast'];
   a.uses = { resource: pool, amount: 1 };
@@ -188,9 +197,9 @@ export const BOSS_KITS: BossKit[] = [
     trigger: 'start',
     eligible: { ogre: 2, hill_giant: 2, stone_giant: 2, otyugh: 3, shambling_mound: 3, chuul: 2, treant: 2, werebear: 2 },
     banes: ['potion_of_freedom_of_movement', 'oil_of_slipperiness', 'potion_of_giant_strength_hill'],
-    apply(boss) {
+    apply(boss, ctx) {
       // Seize: a bonus-action grapple (Strength save). A grappled hero is also held fast (Restrained), so it is hit with advantage.
-      const dc = dcOf(boss, 'str');
+      const dc = dcOf(boss, 'str') + kitDc('grappler', ctx.depth);
       addAction(boss, {
         id: 'kit_seize',
         name: 'Seize',
@@ -214,10 +223,10 @@ export const BOSS_KITS: BossKit[] = [
     trigger: 'bloodied',
     eligible: { goblin_boss: 3, ghoul: 3, werebear: 2, hill_giant: 1 },
     banes: ['potion_of_heroism'],
-    apply(boss) {
+    apply(boss, ctx) {
       addTrait(boss, 'packTactics');
       // Chilling Howl, once, when bloodied: a Wisdom save or Frightened (disadvantage to hit, cannot close in).
-      const dc = dcOf(boss, 'cha') + 3;
+      const dc = dcOf(boss, 'cha') + 3 + kitDc('packalpha', ctx.depth);
       addAction(boss, {
         id: 'kit_howl',
         name: 'Chilling Howl',
@@ -241,7 +250,7 @@ export const BOSS_KITS: BossKit[] = [
     trigger: 'bloodied',
     eligible: { pirate_captain: 3, tough_boss: 3, gladiator: 3, goblin_boss: 1 },
     banes: ['potion_of_speed'],
-    apply(boss) {
+    apply(boss, ctx) {
       // Action Surge when bloodied, Second Wind, Indomitable: the fighter's own features, on a monster.
       addAction(boss, {
         id: 'kit_surge',
@@ -278,9 +287,9 @@ export const BOSS_KITS: BossKit[] = [
     trigger: 'recharge',
     eligible: { goblin_boss: 2, green_hag: 2, night_hag: 2, vampire_spawn: 2, oni: 2, ghoul: 1 },
     banes: ['potion_of_freedom_of_movement', 'oil_of_slipperiness'],
-    apply(boss) {
+    apply(boss, ctx) {
       // Hold Person on its first turn, then again whenever it recharges on a 5 or 6.
-      const dc = casterOf(boss).dc + 2;
+      const dc = casterOf(boss).dc + 2 + kitDc('darkpriest', ctx.depth);
       addAction(boss, {
         id: 'kit_hold',
         name: 'Hold Person',
@@ -304,26 +313,128 @@ export const BOSS_KITS: BossKit[] = [
     trigger: 'start',
     eligible: { vampire_spawn: 2, ghoul: 2, night_hag: 2, green_hag: 2, oni: 1 },
     banes: ['potion_of_resistance_radiant'],
-    apply(boss) {
-      const a = spellAction(boss, 'spirit_guardians', 'kit_spirits');
-      addAction(boss, KIT_TUNING.spiritUpcast > 0 ? upcastAction(a, KIT_TUNING.spiritUpcast) : a);
+    apply(boss, ctx) {
+      const a = spellAction(boss, 'spirit_guardians', 'kit_spirits', 'spiritguard', ctx.depth);
+      addAction(boss, a);
     },
   },
   {
     id: 'hexer',
-    nudge: 'It cancels the curse.',
+    nudge: 'It shrugs off the fear.',
     name: 'Hexer',
-    hint: 'Notes warn the boss curses its foes, so they fail more. A blessing cancels it.',
-    danger: 'It curses you. You hit and save worse.',
+    hint: 'Notes warn the boss throws fear and curses. Courage, or a ward against evil, turns them aside.',
+    danger: 'It spreads fear and curses.',
     trigger: 'start',
     eligible: { green_hag: 3, night_hag: 3, mage: 2, oni: 2, rakshasa: 2, archmage: 2, goblin_boss: 1 },
-    banes: ['potion_of_bless', 'potion_of_heroism'],
-    apply(boss) {
-      addAction(boss, spellAction(boss, 'bane', 'kit_bane'));
-      // A curse bolt too: the next blow on its target has advantage.
-      const bolt = spellAction(boss, 'guiding_bolt', 'kit_bolt');
+    banes: ['potion_of_heroism', 'potion_of_protection', 'potion_of_bless'],
+    apply(boss, ctx) {
+      // Fear (SRD): a Wisdom save or Frightened, in a wide burst around the boss; it recharges. Then Bane on the party and two Curse Bolts.
+      const dc = casterOf(boss).dc + 2 + kitDc('hexer', ctx.depth);
+      addAction(boss, {
+        id: 'kit_fear',
+        name: 'Fear',
+        description: 'Recharge 5-6: everyone near makes a Wisdom save or is frightened.',
+        icon: 'spell',
+        cost: 'action',
+        targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 5 } },
+        save: { ability: 'wis', dc, halfOnSave: false },
+        applies: { condition: 'frightened', rounds: 10, saveEnds: { ability: 'wis', dc } },
+        recharge: 5,
+        effects: ['magic', 'kitCast'],
+      });
+      addAction(boss, spellAction(boss, 'bane', 'kit_bane', 'hexer', ctx.depth));
+      const bolt = spellAction(boss, 'guiding_bolt', 'kit_bolt', 'hexer', ctx.depth);
       grantPool(boss, 'kit_bolt', 2, 'Curse Bolt');
       addAction(boss, { ...bolt, id: 'kit_bolt', name: 'Curse Bolt' });
+    },
+  },
+  {
+    id: 'monk',
+    nudge: 'It blunts the stun.',
+    name: 'Monk master',
+    hint: 'Notes warn the boss strikes pressure points and swats arrows. Anything that spoils its aim helps.',
+    danger: 'Its blows can stun you.',
+    trigger: 'start',
+    eligible: { gladiator: 3, goblin_boss: 2, tough_boss: 2, pirate_captain: 1, werebear: 0 },
+    banes: ['potion_of_blur', 'potion_of_mirror_image', 'potion_of_heroism'],
+    apply(boss, ctx) {
+      // Stunning Strike (Constitution save or Stunned), Flurry of Blows (a bonus attack) and Deflect Missiles, from the new monster features.
+      const dc = 8 + boss.proficiencyBonus + best(boss, ['str', 'dex', 'wis']) + KIT_TUNING.dcBonus + 1 + kitDc('monk', ctx.depth);
+      addFeatures(boss, { stunningStrike: { dc, uses: 3 }, deflectMissiles: { reduce: `1d10+${Math.max(3, ctx.depth)}` }, lightFeet: true });
+      const hit = bestMelee(boss);
+      if (hit) addAction(boss, { ...hit, id: 'kit_flurry', name: 'Flurry of Blows', description: 'Bonus action: one more strike.', cost: 'bonus', effects: [...(hit.effects ?? []), 'kitCast'] });
+    },
+  },
+  {
+    id: 'brute',
+    nudge: 'It spoils its swings.',
+    name: 'Reckless brute',
+    hint: 'Notes warn the boss swings wildly and does not guard. Anything that fouls its aim cuts its edge.',
+    danger: 'It swings wildly and hits hard.',
+    trigger: 'start',
+    eligible: { ogre: 3, hill_giant: 3, stone_giant: 2, werebear: 2, gladiator: 1, goblin_boss: 2, pirate_captain: 1, tough_boss: 2 },
+    banes: ['potion_of_blur', 'potion_of_stoneskin'],
+    apply(boss, ctx) {
+      // Reckless Attack: advantage on its own attacks (and on those against it) while it has half its hit points or more; extra weapon damage.
+      addFeatures(boss, { recklessAttack: true, relentless: {} });
+      addDamage(boss, Math.max(4, Math.round(ctx.depth * 1.2)));
+    },
+  },
+  {
+    id: 'duelist',
+    nudge: 'It beats its guard.',
+    name: 'Duelist',
+    hint: 'Notes warn the boss parries, taunts and barks orders. Speed or nerve beats it.',
+    danger: 'It parries and cows its foes.',
+    trigger: 'start',
+    eligible: { pirate_captain: 3, gladiator: 2, goblin_boss: 2, tough_boss: 2, mage: 0 },
+    banes: ['potion_of_speed', 'potion_of_heroism'],
+    apply(boss, ctx) {
+      // Cutting Words (a reaction that spoils an attack roll), Menacing Attack (Wisdom save or Frightened) and Commander's Strike, from the battle master features.
+      const dc = 8 + boss.proficiencyBonus + best(boss, ['str', 'dex', 'cha']) + KIT_TUNING.dcBonus + kitDc('duelist', ctx.depth);
+      addFeatures(boss, {
+        cuttingWords: { die: ctx.depth >= 8 ? 'd10' : 'd8', uses: 4 },
+        superiority: { dice: 4, die: ctx.depth >= 8 ? 'd10' : 'd8', dc, maneuvers: ['menacing', 'commander'] },
+      });
+    },
+  },
+  {
+    id: 'warded',
+    nudge: 'It turns the spell.',
+    name: 'Warded foe',
+    hint: 'Notes warn the boss is an unholy thing that frightens and charms. A ward against evil turns it aside.',
+    danger: 'It frightens and charms.',
+    trigger: 'start',
+    eligible: { vampire_spawn: 3, night_hag: 2, green_hag: 2, oni: 2, ghoul: 2, rakshasa: 3 },
+    banes: ['potion_of_protection', 'potion_of_heroism'],
+    apply(boss, ctx) {
+      // Dread Presence (once, turn one: Wisdom save or Frightened) and Charm (a Wisdom save or Charmed, recharges): both stopped by Protection from Evil and Good.
+      const dc = casterOf(boss).dc + 2 + kitDc('warded', ctx.depth);
+      addAction(boss, {
+        id: 'kit_dread',
+        name: 'Dread Presence',
+        description: 'Everyone near makes a Wisdom save or is frightened.',
+        icon: 'special',
+        cost: 'action',
+        targeting: { kind: 'point', range: 0, area: { shape: 'sphere', size: 5 } },
+        save: { ability: 'wis', dc, halfOnSave: false },
+        applies: { condition: 'frightened', rounds: 10, saveEnds: { ability: 'wis', dc } },
+        uses: { resource: 'kit_dread', amount: 1 },
+        effects: ['magic', 'kitCast'],
+      });
+      grantPool(boss, 'kit_dread', 1, 'Dread Presence');
+      addAction(boss, {
+        id: 'kit_charm',
+        name: 'Charm',
+        description: 'A honeyed word: a Wisdom save or the victim is charmed and cannot harm its master.',
+        icon: 'spell',
+        cost: 'action',
+        targeting: { kind: 'creature', melee: false, range: 12 },
+        save: { ability: 'wis', dc, halfOnSave: false },
+        applies: { condition: 'charmed', saveEnds: { ability: 'wis', dc } },
+        recharge: 5,
+        effects: ['humanoidOnly', 'magic', 'kitCast'],
+      });
     },
   },
 ];
@@ -351,10 +462,20 @@ export function kitForFloor(floorSeed: number, bossId: string): BossKit | undefi
   return rng.chance(KIT_TUNING.chance) ? kit : undefined;
 }
 
-/** The bane item of the floor (one of the kit's, rolled from the seed). */
-export function baneForFloor(floorSeed: number, kit: BossKit): string {
+/** Creature types Protection from Evil and Good works against (the potion has no effect on a human or a giant). */
+const WARDED_TYPES = ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'];
+
+/** The kit's banes that work against this boss: Protection from Evil and Good only counts when the boss is of a warded type. */
+export function banesFor(kit: BossKit, bossDefId?: string): string[] {
+  if (!bossDefId) return kit.banes;
+  const type = MONSTERS.find((m) => m.id === bossDefId)?.type;
+  return kit.banes.filter((b) => b !== 'potion_of_protection' || (type !== undefined && WARDED_TYPES.includes(type)));
+}
+
+/** The bane item of the floor (one of the kit's that works against this boss, rolled from the seed). */
+export function baneForFloor(floorSeed: number, kit: BossKit, bossDefId?: string): string {
   const rng = new Rng(hashSeed(floorSeed, 'bosskit:bane'));
-  return rng.pick(kit.banes);
+  return rng.pick(banesFor(kit, bossDefId));
 }
 
 /** Give a boss its kit (stat changes, actions, pools, and the hidden `_kit` mark that names it). */
@@ -378,6 +499,6 @@ export function hasEligibleKit(def: Pick<MonsterDef, 'id'>): boolean {
 }
 
 /** For the bot and the companion: the first of the hero's inventory item ids that counters the kit. */
-export function heldBane(kit: BossKit, itemIds: readonly string[]): string | undefined {
-  return kit.banes.find((b) => itemIds.includes(b));
+export function heldBane(kit: BossKit, itemIds: readonly string[], bossDefId?: string): string | undefined {
+  return banesFor(kit, bossDefId).find((b) => itemIds.includes(b));
 }

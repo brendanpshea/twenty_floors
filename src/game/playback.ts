@@ -822,7 +822,7 @@ export class Playback {
             const boss = creatureById(this.ctx.state, e.creatureId);
             if (boss && isEntityVisible(this.ctx.state, e.creatureId)) this.ctx.deps.renderer.floatText(e.creatureId, k.name, 'crit');
             this.ctx.say(`${boss?.name ?? 'The boss'}: ${k.name}.`);
-            this.ctx.barks?.bossKit(k, 'start');
+            this.ctx.barks?.bossKit(k, 'start', boss?.defId);
           }
         }
         if (e.id === 'downed' || e.id === 'getUp' || e.id === 'deathSavePass' || e.id === 'deathSaveFail' || e.id === 'stable') {
@@ -1004,7 +1004,7 @@ export class Playback {
         // Boss kit: its trick comes in when it is Bloodied; the companion says so again.
         if (c && c.faction === 'enemy' && e.hpAfter > 0 && e.hpAfter * 2 <= c.maxHp) {
           const k = kitOf(c);
-          if (k && k.trigger !== 'start') this.ctx.barks?.bossKit(k, 'bloodied');
+          if (k && k.trigger !== 'start') this.ctx.barks?.bossKit(k, 'bloodied', c.defId);
         }
         if (e.targetId === 'companion') this.ctx.barks?.companionHurt(e.hpAfter, c?.maxHp ?? 0);
         else if (e.targetId === 'player') this.ctx.barks?.heroHurt(e.hpAfter, c?.maxHp ?? 0);

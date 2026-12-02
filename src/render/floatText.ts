@@ -57,8 +57,11 @@ function drawBubble(ctx: CanvasRenderingContext2D, text: string, def: StyleDef):
   const maxW = W - 52;
   let size = 40;
   let lines: string[] = [text];
+  // A narrated line ("*The blink dog nudges your potion.*") is drawn in italics without the stars.
+  const narrated = text.length > 2 && text.startsWith('*') && text.endsWith('*') && text.includes(' ');
+  if (narrated) text = text.slice(1, -1);
   for (; size >= 28; size -= 4) {
-    ctx.font = `bold ${size}px system-ui, sans-serif`;
+    ctx.font = `${narrated ? 'italic ' : 'bold '}${size}px system-ui, sans-serif`;
     lines = wrapWords(ctx, text, maxW);
     if (lines.length <= 2) break;
   }

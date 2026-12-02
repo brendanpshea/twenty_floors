@@ -15,6 +15,31 @@ export function creatureType(c: Pick<Creature, 'id' | 'defId' | 'faction'>): str
 /** True for a humanoid (Hold Person and the like work only on these). */
 export const isHumanoid = (c: Pick<Creature, 'id' | 'defId' | 'faction'>): boolean => creatureType(c) === 'humanoid';
 
+/**
+ * Fighting features (MonsterDef.features): hidden pools and actions the combat engine plays. Hidden flag pools have max 0.
+ * Also used by boss kits (src/rules/bossKits.ts) to give a boss features its stat block lacks.
+ */
+export function addFeatures(c: { resources: Record<string, ResourcePool>; actions: ActionDef[] }, feats: MonsterDef['features']): void {
+  const { resources } = c;
+  const actions = c.actions;
+  if (feats?.stunningStrike) resources['_stunningStrike'] = { name: String(feats.stunningStrike.dc), current: feats.stunningStrike.uses, max: 0, refresh: 'floor' };
+  if (feats?.recklessAttack) actions.push(recklessAction());
+  if (feats?.rage) {
+    resources['_rageDmg'] = { name: String(feats.rage.damage), current: 0, max: 0, refresh: 'floor' };
+    actions.push(rageAction());
+  }
+  if (feats?.lightFeet) resources['_lightFeet'] = { name: 'Light Feet', current: 0, max: 0, refresh: 'floor' };
+  if (feats?.relentless) resources['_relentless'] = { name: 'Relentless', current: feats.relentless.uses ?? 1, max: 0, refresh: 'floor' };
+  if (feats?.deflectMissiles) resources['_deflect'] = { name: feats.deflectMissiles.reduce, current: 1, max: 0, refresh: 'floor' };
+  if (feats?.cuttingWords) resources['_cutting'] = { name: feats.cuttingWords.die, current: feats.cuttingWords.uses, max: 0, refresh: 'floor' };
+  if (feats?.superiority) {
+    const sup = feats.superiority;
+    resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };
+    if (sup.maneuvers.includes('menacing')) resources['_menacing'] = { name: 'Menacing Attack', current: 0, max: 0, refresh: 'floor' };
+    if (sup.maneuvers.includes('commander')) actions.push(commandersStrikeAction());
+  }
+}
+
 /** Build a combat-ready Creature from a stat block. */
 export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): Creature {
   const actions: ActionDef[] = clone(def.actions);
@@ -38,24 +63,7 @@ export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): C
     }
     a.uses = { resource: a.uses.resource, amount: 1 };
   }
-  // Fighting features (MonsterDef.features): hidden pools and actions the combat engine plays. Hidden flag pools have max 0.
-  const feats = def.features;
-  if (feats?.stunningStrike) resources['_stunningStrike'] = { name: String(feats.stunningStrike.dc), current: feats.stunningStrike.uses, max: 0, refresh: 'floor' };
-  if (feats?.recklessAttack) actions.push(recklessAction());
-  if (feats?.rage) {
-    resources['_rageDmg'] = { name: String(feats.rage.damage), current: 0, max: 0, refresh: 'floor' };
-    actions.push(rageAction());
-  }
-  if (feats?.lightFeet) resources['_lightFeet'] = { name: 'Light Feet', current: 0, max: 0, refresh: 'floor' };
-  if (feats?.relentless) resources['_relentless'] = { name: 'Relentless', current: feats.relentless.uses ?? 1, max: 0, refresh: 'floor' };
-  if (feats?.deflectMissiles) resources['_deflect'] = { name: feats.deflectMissiles.reduce, current: 1, max: 0, refresh: 'floor' };
-  if (feats?.cuttingWords) resources['_cutting'] = { name: feats.cuttingWords.die, current: feats.cuttingWords.uses, max: 0, refresh: 'floor' };
-  if (feats?.superiority) {
-    const sup = feats.superiority;
-    resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };
-    if (sup.maneuvers.includes('menacing')) resources['_menacing'] = { name: 'Menacing Attack', current: 0, max: 0, refresh: 'floor' };
-    if (sup.maneuvers.includes('commander')) actions.push(commandersStrikeAction());
-  }
+  addFeatures({ resources, actions }, def.features);
   // Hurt-when-hit: the combat engine's Fire Shield code reads this pool ("<dice>:<type>[:<label>]") after a melee hit lands.
   if (def.retaliate) {
     const { dice, damageType, name } = def.retaliate;

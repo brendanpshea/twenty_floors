@@ -6,7 +6,7 @@ import { spellCommand } from './spellPolicy';
 import { averageDice, maxDice } from './dice';
 import { toCreature, perksOf } from './character';
 import { attacksLeft, createCombat } from './combat';
-import { kitOf } from './bossKits';
+import { banesFor, kitOf } from './bossKits';
 import { instantiateMonster } from './monster';
 import { flagPool, hasFlag, isAlive } from './util';
 import { createOpenRoomNav } from './testing/openRoomNav';
@@ -98,10 +98,12 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   // Timed consumables (a potion of heroism, of flying...) are used for a boss fight: once, in its first rounds, as a bonus action.
   if (!combat.turn.bonusUsed && combat.round <= 2 && combat.creatures().some((o) => isAlive(o) && o.faction === 'enemy' && (MONSTERS.find((m) => m.id === o.defId)?.role === 'boss' || kitOf(o) !== undefined))) {
     // The boss's kit has a bane (src/rules/bossKits.ts): that potion first, whatever else the hero carries.
-    const kit = combat.creatures().map((o) => (isAlive(o) && o.faction === 'enemy' ? kitOf(o) : undefined)).find((k) => k !== undefined);
+    const kitBoss = combat.creatures().find((o) => isAlive(o) && o.faction === 'enemy' && kitOf(o) !== undefined);
+    const kit = kitBoss ? kitOf(kitBoss) : undefined;
+    const banes = kit ? banesFor(kit, kitBoss?.defId) : [];
     const ready = (a: { id: string }): boolean => a.id.startsWith('use_') && !c.resources[`_used_${a.id.slice(4)}`] && combat.canUse(a.id).ok;
     const plain = (a: { id: string }): boolean => ready(a) && !THREAT_ITEMS.has(a.id.slice(4));
-    const bane = kit ? c.actions.find((a) => ready(a) && kit.banes.includes(a.id.slice(4))) : undefined;
+    const bane = kit ? c.actions.find((a) => ready(a) && banes.includes(a.id.slice(4))) : undefined;
     const use = bane ?? c.actions.find(plain);
     if (use) return { type: 'action', actionId: use.id };
   }

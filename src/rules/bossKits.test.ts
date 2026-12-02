@@ -6,7 +6,7 @@ import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
 import { createCharacter, toCreature } from './character';
 import { createCombat } from './combat';
-import { BOSS_KITS, KIT_CONTROL, applyBossKit, baneForFloor, getKit, kitForFloor, kitOf } from './bossKits';
+import { BOSS_KITS, KIT_CONTROL, KIT_TUNING, applyBossKit, baneForFloor, banesFor, getKit, kitForFloor, kitOf } from './bossKits';
 import { buildEncounters, floorBossKit } from './encounters';
 import { getItem } from './items';
 import { instantiateMonster } from './monster';
@@ -128,6 +128,50 @@ describe('boss kits: the bot', () => {
     for (let i = 0; i < 10 && combat.activeId !== 'player'; i++) combat.execute({ type: 'endTurn' });
     const cmd = playerPolicy(combat, nav);
     expect(cmd).toMatchObject({ type: 'action', actionId: 'use_potion_of_blur' });
+  });
+});
+
+describe('boss kits: new kits', () => {
+  const boss = (kit: string, id: string, depth = 6): Creature => {
+    const c = instantiateMonster(def(id), 'boss', { x: 1, y: 1 });
+    applyBossKit(c, getKit(kit) as NonNullable<ReturnType<typeof getKit>>, depth);
+    return c;
+  };
+
+  it('Monk master, Reckless brute and Duelist carry the monster features', () => {
+    const monk = boss('monk', 'gladiator');
+    expect(monk.resources['_stunningStrike']).toBeDefined();
+    expect(monk.resources['_deflect']).toBeDefined();
+    expect(monk.actions.some((a) => a.id === 'kit_flurry')).toBe(true);
+    const brute = boss('brute', 'ogre');
+    expect(brute.actions.some((a) => a.effects?.includes('reckless'))).toBe(true);
+    const duel = boss('duelist', 'pirate_captain');
+    expect(duel.resources['_cutting']).toBeDefined();
+    expect(duel.resources['_menacing']).toBeDefined();
+  });
+
+  it('Hexer casts Fear, Warded foe frightens and charms', () => {
+    expect(boss('hexer', 'green_hag').actions.map((a) => a.id)).toEqual(expect.arrayContaining(['kit_fear', 'spell_bane']));
+    expect(boss('warded', 'vampire_spawn').actions.map((a) => a.id)).toEqual(expect.arrayContaining(['kit_dread', 'kit_charm']));
+  });
+
+  it('Protection from Evil and Good only counts against a warded creature type', () => {
+    const warded = getKit('warded') as NonNullable<ReturnType<typeof getKit>>;
+    expect(banesFor(warded, 'vampire_spawn')).toContain('potion_of_protection');
+    expect(banesFor(warded, 'ogre')).not.toContain('potion_of_protection');
+    for (const seed of [1, 2, 3, 4, 5, 6]) expect(baneForFloor(seed, getKit('hexer') as NonNullable<ReturnType<typeof getKit>>, 'mage')).not.toBe('potion_of_protection');
+  });
+
+  it('the spell knobs change the boss: a higher cast level means more Spirit Guardians dice', () => {
+    const dice = (): string | undefined => boss('spiritguard', 'vampire_spawn').actions.find((a) => a.id === 'spell_spirit_guardians')?.damage?.[0]?.dice;
+    const base = dice();
+    const before = KIT_TUNING.castLevel['spiritguard'];
+    try {
+      KIT_TUNING.castLevel['spiritguard'] = (before ?? 0) + 2;
+      expect(dice()).not.toBe(base);
+    } finally {
+      KIT_TUNING.castLevel['spiritguard'] = before as number;
+    }
   });
 });
 

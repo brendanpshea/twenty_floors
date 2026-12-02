@@ -1,7 +1,7 @@
 import type { ChatterMode } from '../core/types';
 import type { BarkKind } from '../data/companionBarks';
 import { nextTeach, newBarkMemory, tryBark, type BarkMemory } from '../rules/barks';
-import type { BossKit } from '../rules/bossKits';
+import { banesFor, type BossKit } from '../rules/bossKits';
 import { getItem } from '../rules';
 import type { SessionCtx } from './floorState';
 
@@ -97,23 +97,25 @@ export class BarkDirector {
   /**
    * A boss kit is on the floor (src/rules/bossKits.ts): when the fight opens, and again when its trick comes in (Bloodied), the companion
    * names the bane the hero holds ("Drink the Potion of Heroism!"), or, at the start, the danger when there is none. Never when the bane
-   * is already working. A companion that only makes sounds says "!" and its sound; the log line names the item instead.
+   * is already working. A companion that cannot talk (the Blink Dog, the Pseudodragon) shows a short narrated line in italics instead
+   * ("*Dog nudges your Potion of Speed.*"), so the hint stays readable. It respects the Chatter setting like any other bark.
    */
-  bossKit(kit: BossKit, when: 'start' | 'bloodied'): void {
+  bossKit(kit: BossKit, when: 'start' | 'bloodied', bossDefId?: string): void {
     const { state } = this.ctx;
     const flag = `kit:${when}`;
     if (this.mem.fight.has(flag) || !state.companion) return;
+    const banes = banesFor(kit, bossDefId);
     const have = (id: string): boolean => state.pc.inventory.some((q) => q.itemId === id && q.quantity > 0);
     const working = (id: string): boolean => (state.pc.timed ?? []).some((t) => t.id === id) || state.player.resources[`_used_${id}`] !== undefined;
-    const held = kit.banes.find((b) => have(b) && !working(b));
-    if (kit.banes.some(working)) return;
-    this.mem.fight.add(flag);
+    const held = banes.find((b) => have(b) && !working(b));
+    if (banes.some(working)) return;
+    const beast = state.companion.def.voice === 'beast';
+    const who = state.companion.creature.name;
     if (held) {
-      const name = getItem(held)?.name ?? held;
-      const said = this.say('bossBane', { line: `Drink the ${name}! ${kit.nudge}` });
-      if (said && state.companion.def.voice === 'beast') this.ctx.say(`${state.companion.creature.name} nudges your ${name}.`);
+      const name = (getItem(held)?.name ?? held).replace(' from Evil and Good', '');
+      if (this.say('bossBane', { line: beast ? `*${who} nudges your ${name}.*` : `Drink the ${name}! ${kit.nudge}` })) this.mem.fight.add(flag);
     } else if (when === 'start') {
-      this.say('bossDanger', { line: kit.danger });
+      if (this.say('bossDanger', { line: beast ? `*${who} growls. ${kit.danger}*` : kit.danger })) this.mem.fight.add(flag);
     }
   }
 

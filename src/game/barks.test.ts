@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GridPos } from '../core/types';
 import { BARK_RULES } from '../rules/barks';
+import { BOSS_KITS } from '../rules/bossKits';
 import { createTrap, newCompanionState, type TrapInstance } from '../rules';
 import type { TrapId } from '../data/traps';
 import { FloorSession } from './floorSession';
@@ -259,5 +260,26 @@ describe('beasts and speakers', () => {
     f.barks.say('hurt25');
     expect(f.barkFloats()).toHaveLength(1);
     expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
+  });
+});
+
+describe('boss kit nudge for a companion that cannot talk', () => {
+  const kit = async (companion: string, chatter?: 'on' | 'fewer' | 'off') => {
+    const f = await floor({ companion, ...(chatter ? { chatter } : {}) });
+    f.st.pc.inventory.push({ itemId: 'potion_of_speed', quantity: 1 });
+    f.advance(60_000);
+    f.barks.bossKit(BOSS_KITS.find((k) => k.id === 'warlord')!, 'start', 'gladiator');
+    return f.h.renderer.speech.map((x) => x.text);
+  };
+
+  it('a speaker says the line; a Blink Dog shows a short narrated one naming the potion', async () => {
+    expect((await kit('sphinx_of_wonder'))[0]).toMatch(/^Drink the Potion of Speed!/);
+    const dog = (await kit('blink_dog'))[0] ?? '';
+    expect(dog).toMatch(/^\*.+ nudges your Potion of Speed\.\*$/);
+    expect(dog.length).toBeLessThanOrEqual(60);
+  });
+
+  it('with Chatter off nothing is said', async () => {
+    expect(await kit('blink_dog', 'off')).toEqual([]);
   });
 });

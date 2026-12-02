@@ -21,6 +21,10 @@ export const KIT_FLOORS: Record<string, Array<{ theme: ThemeId; depth: number }>
   darkpriest: [{ theme: 'warrens', depth: 3 }, { theme: 'crypt', depth: 5 }, { theme: 'hold', depth: 8 }],
   spiritguard: [{ theme: 'crypt', depth: 3 }, { theme: 'crypt', depth: 5 }, { theme: 'marsh', depth: 5 }],
   hexer: [{ theme: 'forest', depth: 4 }, { theme: 'marsh', depth: 8 }, { theme: 'library', depth: 8 }],
+  monk: [{ theme: 'hold', depth: 6 }, { theme: 'hold', depth: 9 }, { theme: 'warrens', depth: 3 }],
+  brute: [{ theme: 'depths', depth: 4 }, { theme: 'depths', depth: 6 }, { theme: 'peaks', depth: 7 }],
+  duelist: [{ theme: 'hold', depth: 6 }, { theme: 'hold', depth: 9 }, { theme: 'warrens', depth: 3 }],
+  warded: [{ theme: 'crypt', depth: 5 }, { theme: 'crypt', depth: 7 }, { theme: 'hold', depth: 8 }],
 };
 
 export interface KitCell {
@@ -48,6 +52,7 @@ function winRate(theme: ThemeId, depth: number, n: number, mode: string, bane?: 
 export function measureKit(kitId: string, floors = KIT_FLOORS[kitId] ?? [], n = 40): KitCell[] {
   const kit = getKit(kitId);
   if (!kit) throw new Error(`no kit ${kitId}`);
+  const bane = kit.banes[Number(env['BOSSKIT_BANE'] ?? 0)] ?? (kit.banes[0] as string);
   return floors.map((f) => ({
     kit: kitId,
     theme: f.theme,
@@ -55,8 +60,8 @@ export function measureKit(kitId: string, floors = KIT_FLOORS[kitId] ?? [], n = 
     n,
     baseline: winRate(f.theme, f.depth, n, 'off'),
     noBane: winRate(f.theme, f.depth, n, kitId),
-    withBane: winRate(f.theme, f.depth, n, kitId, kit.banes[0]),
-    bane: kit.banes[0] as string,
+    withBane: winRate(f.theme, f.depth, n, kitId, bane),
+    bane,
   }));
 }
 
@@ -66,6 +71,8 @@ describe('boss kit measurement', () => {
   if (env['BOSSKIT_HP']) KIT_TUNING.hpScale = Number(env['BOSSKIT_HP']);
   if (env['BOSSKIT_DC']) KIT_TUNING.dcBonus = Number(env['BOSSKIT_DC']);
   if (env['BOSSKIT_KITHP']) Object.assign(KIT_TUNING.kitHp, JSON.parse(env['BOSSKIT_KITHP']));
+  if (env['BOSSKIT_KITDC']) Object.assign(KIT_TUNING.kitDc, JSON.parse(env['BOSSKIT_KITDC']));
+  if (env['BOSSKIT_CASTLEVEL']) Object.assign(KIT_TUNING.castLevel, JSON.parse(env['BOSSKIT_CASTLEVEL']));
   const only = (env['BOSSKIT_ONLY'] ?? '').split(',').filter(Boolean);
   for (const kit of BOSS_KITS) {
     it.skipIf(!env['BOSSKITS'] || (only.length > 0 && !only.includes(kit.id)))(`REPORT ${kit.id}`, () => {
