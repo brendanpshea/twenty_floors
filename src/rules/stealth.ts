@@ -49,6 +49,8 @@ export interface StealthHero {
 export interface StealthFoe {
   id: string;
   name: string;
+  /** A named boss's epithet: its name then reads without "The". */
+  epithet?: string;
   passivePerception: number;
   stealthBonus: number;
   /** A lurker, or trained in Stealth: it tries to ambush the hero. */
@@ -128,6 +130,7 @@ export function foeStealthProfile(c: Creature, def: MonsterDef | undefined, boss
   return {
     id: c.id,
     name: c.name,
+    ...(c.epithet ? { epithet: c.epithet } : {}),
     passivePerception: def?.passivePerception ?? 10 + abilityMod(c.abilities.wis),
     stealthBonus: def?.stealth ?? abilityMod(c.abilities.dex),
     ambusher: !boss && (creatureTactic(c) === 'lurker' || def?.stealth !== undefined),
@@ -155,7 +158,7 @@ export function resolveStealth(rng: Rng, hero: StealthHero, foes: readonly Steal
   const boss = foes.find((f) => f.boss);
   if (boss && !hero.stalksBosses) {
     out.bossAlert = true;
-    out.lines.push(`The ${boss.name} is alert.`);
+    out.lines.push(`${boss.epithet ? boss.name : `The ${boss.name}`} is alert.`);
   } else if (fresh.length > 0) {
     const roll = d20(rng, hero.stealthMode) + hero.stealthBonus;
     out.heroRoll = roll;

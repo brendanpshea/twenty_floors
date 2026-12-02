@@ -659,6 +659,8 @@ export interface Creature {
   /** MonsterDef id, or the class id for the player. */
   defId: string;
   name: string;
+  /** A named boss's epithet ("the Red-Handed"); `name` then reads "Grisk the Red-Handed" (src/rules/bossNames.ts). */
+  epithet?: string;
   faction: Faction;
   pos: GridPos;
   size: Size;
@@ -2548,6 +2550,29 @@ export interface LootEvent {
   items: { itemId: string; quantity: number }[];
 }
 
+/** What the boss intro banner shows (src/game/bossIntro.ts builds it, src/ui/bossIntro.ts draws it). */
+export interface BossIntroInfo {
+  defId: string;
+  /** The boss creature's id (picks its portrait variant). */
+  key: string;
+  depth: number;
+  /** "Grisk". */
+  name: string;
+  /** "the Red-Handed" (empty when the boss has none). */
+  epithet: string;
+  /** "Goblin Boss". */
+  typeLabel: string;
+  family: string;
+  /** The spoken line. */
+  line: string;
+  /** The hero holds the kit's bane. */
+  bane?: { itemId: string; name: string };
+  /** The floor's note about the kit, when the hero found it but holds no bane. */
+  hint?: string;
+  /** The boss can parley (the Talk chip is shown a little brighter; it is off for every boss for now). */
+  talk: boolean;
+}
+
 export interface GameUi {
   /**
    * The slot picker. For `new` and `delete` the screen first awaits `confirmAction`
@@ -2567,6 +2592,13 @@ export interface GameUi {
   showDeath(info: { depth: number; killedBy: string }): Promise<'retry' | 'quit'>;
   /** The victory screen: the dragon falls, the hoard, the run summary. 'new': start a new run in the slot; 'title': back to the title. */
   showVictory(info: { floorsCleared: number; summary?: VictorySummary }): Promise<'new' | 'title'>;
+  /**
+   * The boss intro card as the fight opens. Resolves when the player skips it (tap, click or any key); the game times it
+   * and calls `bossIntroEnd`. `short` is the quick version (a family already seen this run). Optional: headless fakes and the bot skip it.
+   */
+  bossIntro?(info: BossIntroInfo, opts: { short: boolean; reducedMotion: boolean }): Promise<void>;
+  /** Take the boss intro card down (it also ends when skipped). */
+  bossIntroEnd?(): void;
   /** Brief centered banner, e.g. "Floor 2: The Forgotten Crypt" or "Combat!". */
   banner(text: string, subtext?: string): void;
   /** A small pop-up of what was just picked up (gold and items). */

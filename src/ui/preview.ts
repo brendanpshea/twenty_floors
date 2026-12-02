@@ -700,6 +700,14 @@ const SCREENS: Record<string, Runner> = {
       .then((r) => say(`victory -> ${r}`));
   },
   banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges'),
+  'boss-intro': () => {
+    pushHud();
+    void ui.bossIntro?.({ defId: 'goblin_boss', key: 'm_4_0', depth: 4, name: 'Grisk', epithet: 'the Red-Handed', typeLabel: 'Goblin Boss', family: 'goblinoid', line: 'Come closer. I am already angry.', bane: { itemId: 'potion_of_stoneskin', name: 'Potion of Stoneskin' }, talk: false }, { short: false, reducedMotion: false });
+  },
+  'boss-intro-hint': () => {
+    pushHud();
+    void ui.bossIntro?.({ defId: 'night_hag', key: 'm_9_0', depth: 9, name: 'Wishmoreth', epithet: 'the Sour Tongue', typeLabel: 'Night Hag', family: 'hag', line: 'Bad luck follows you in here.', hint: 'Notes warn the boss curses its foes, so they fail more. A blessing cancels it.', talk: false }, { short: false, reducedMotion: false });
+  },
   loot: () => {
     pushHud();
     ui.loot({ source: 'chest', gold: 64, items: [{ itemId: 'potion_healing', quantity: 2 }, { itemId: 'longsword_plus1', quantity: 1 }] });

@@ -913,3 +913,160 @@
     animation: none;
   }
 }
+
+/* ---------- Boss intro card (src/ui/bossIntro.ts) ---------- */
+
+.tf-layer--bossintro {
+  display: grid;
+  place-items: start center;
+  /* Below the floor label and the initiative strip; the camera shows the boss behind it. */
+  padding: calc(env(safe-area-inset-top, 0px) + 72px) 16px 0;
+}
+.tf-layer--bossintro.is-open {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.tf-bi {
+  width: min(100%, 420px);
+  animation: tf-bi-in 420ms ease both;
+}
+.tf-bi--short {
+  animation-duration: 160ms;
+}
+.tf-bi--still {
+  animation-name: tf-bi-fade;
+  animation-duration: 160ms;
+}
+.tf-bi.is-leaving {
+  animation: tf-bi-fade 200ms ease reverse both;
+}
+.tf-bi-card {
+  padding: 12px 14px 12px;
+  border: 1px solid var(--tf-line);
+  border-radius: var(--tf-radius);
+  background: linear-gradient(180deg, rgba(20, 17, 27, 0.92), rgba(11, 10, 16, 0.94));
+  box-shadow:
+    0 10px 36px rgba(0, 0, 0, 0.7),
+    inset 0 0 0 1px rgba(255, 240, 210, 0.05);
+  color: var(--tf-text);
+  text-align: left;
+}
+.tf-bi-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.tf-bi-port {
+  flex: none;
+  width: 72px;
+  height: 72px;
+}
+.tf-bi-port .tf-mport {
+  --mp: 72px;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px var(--tf-gold-lo),
+    0 0 0 3px rgba(0, 0, 0, 0.6);
+}
+.tf-bi-letter {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 6px;
+  background: #1b1815;
+  box-shadow: 0 0 0 1px var(--tf-gold-lo);
+  font-family: var(--tf-serif);
+  font-size: 2.4rem;
+  color: var(--tf-gold-hi);
+}
+.tf-bi-names {
+  min-width: 0;
+}
+.tf-bi-name {
+  font-family: var(--tf-serif);
+  font-size: clamp(1.5rem, 6.4vw, 2.1rem);
+  line-height: 1.05;
+  letter-spacing: 0.06em;
+  color: var(--tf-gold-hi);
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+  overflow-wrap: anywhere;
+}
+.tf-bi-epithet {
+  font-family: var(--tf-serif);
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--tf-text);
+}
+.tf-bi-type {
+  margin-top: 2px;
+  font-size: 0.7rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tf-dim);
+}
+.tf-bi-line {
+  margin-top: 10px;
+  font-family: var(--tf-serif);
+  font-style: italic;
+  font-size: 0.98rem;
+  color: var(--tf-dim);
+}
+.tf-bi-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.85rem;
+}
+.tf-bi-row--bane {
+  color: var(--tf-teal-hi);
+  box-shadow: inset 0 0 0 1px var(--tf-teal-lo);
+}
+.tf-bi-row--hint {
+  color: var(--tf-amber);
+  font-style: italic;
+}
+.tf-bi-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+.tf-bi-btns {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+.tf-bi-talk {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@keyframes tf-bi-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes tf-bi-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-bi {
+    animation: tf-bi-fade 160ms ease both;
+  }
+}

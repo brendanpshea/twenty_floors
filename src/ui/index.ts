@@ -24,6 +24,7 @@ import { h } from './dom';
 import { Hud } from './hud';
 import { buildHub } from './hub';
 import { buildInventory } from './inventory';
+import { BossIntroCard } from './bossIntro';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { LootToast } from './lootToast';
 import { TrackToast } from './trackToast';
@@ -44,6 +45,7 @@ export function createUi(root: HTMLElement): GameUi {
   const hudLayer = h('div', 'tf-layer tf-layer--hud');
   const screenLayer = h('div', 'tf-layer tf-layer--screen');
   const bannerLayer = h('div', 'tf-layer tf-layer--banner');
+  const introLayer = h('div', 'tf-layer tf-layer--bossintro');
   const lootLayer = h('div', 'tf-layer tf-layer--loot');
   const toastLayer = h('div', 'tf-layer tf-layer--atoast');
   const trackLayer = h('div', 'tf-layer tf-layer--track');
@@ -52,7 +54,7 @@ export function createUi(root: HTMLElement): GameUi {
   const puzzleLayer = h('div', 'tf-layer tf-layer--puzzle');
   const tipLayer = h('div', 'tf-layer tf-layer--tip');
   const loading = new LoadingVeil();
-  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, lootLayer, toastLayer, trackLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
+  ui.append(hudLayer, hintLayer, screenLayer, bannerLayer, introLayer, lootLayer, toastLayer, trackLayer, confirmLayer, puzzleLayer, tipLayer, loading.el);
   root.append(ui);
 
   // Arrow keys move focus between controls in screens and dialogs (Tab works as before).
@@ -67,6 +69,7 @@ export function createUi(root: HTMLElement): GameUi {
   let intentCb: (i: UiIntent) => void = () => undefined;
   let screenOpen = false;
 
+  const bossIntroCard = new BossIntroCard(introLayer);
   const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const actionToasts = new ActionToasts(toastLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const trackToast = new TrackToast(trackLayer, () => screenOpen || confirmOpen || puzzleOpen);
@@ -270,6 +273,10 @@ export function createUi(root: HTMLElement): GameUi {
     showVictory: (info) => modal<'new' | 'title'>((done) => buildVictory(info, done)),
 
     banner: (text, subtext) => showBanner(bannerLayer, text, subtext),
+
+    bossIntro: (info, opts) => bossIntroCard.show(info, opts),
+
+    bossIntroEnd: () => bossIntroCard.close(),
 
     loot: (event) => lootToast.show(event),
 
