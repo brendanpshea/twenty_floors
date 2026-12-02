@@ -706,7 +706,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
       },
     ],
     visual: { model: 'croc_green', scale: 1.7 },
-    themes: ['marsh'],
+    themes: ['marsh', 'drowned'],
     role: 'standard',
     description: 'A low shape waiting in the reeds.',
   },

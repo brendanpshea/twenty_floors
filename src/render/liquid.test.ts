@@ -62,7 +62,7 @@ describe('liquid materials', () => {
         m.dispose();
       }
     }
-    expect(keys.size).toBe(15);
+    expect(keys.size).toBe(LIQUID_KINDS.length * 3);
   });
 });
 
@@ -99,6 +99,7 @@ describe('liquid on a built floor', () => {
   it('picks the liquid per theme and none for ice', () => {
     expect(lookFor({ theme: 'sewers' }).liquid).toBe('sewage');
     expect(lookFor({ theme: 'marsh' }).liquid).toBe('marsh');
+    expect(lookFor({ theme: 'drowned' }).liquid).toBe('tide');
     expect(lookFor({ theme: 'lair', lair: { colour: 'green' } }).liquid).toBe('acid');
     expect(lookFor({ theme: 'warrens' }).liquid).toBeUndefined();
     const plan = generateFloor({ seed: 1, depth: 14, theme: 'ice' });

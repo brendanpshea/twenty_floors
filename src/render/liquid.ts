@@ -23,7 +23,7 @@ import type { Fow } from './fow';
  * patch still apply) with a parameter set per kind. Everything is procedural: no textures, no per-frame CPU work except uniforms
  * and the small ripple pool. Ice is not a liquid (it stays the solid sheet).
  */
-export type LiquidKind = 'water' | 'sewage' | 'marsh' | 'acid' | 'lava';
+export type LiquidKind = 'water' | 'sewage' | 'marsh' | 'acid' | 'lava' | 'tide';
 
 /** How far from the shore (world units) the depth colouring runs before it is fully deep. */
 export const SHORE_RANGE = 3;
@@ -48,11 +48,12 @@ export const LIQUID_PARAMS: Record<LiquidKind, LiquidParams> = {
   water: { shallow: 0x6fc0c8, deep: 0x1c4f78, foam: 0xe8f6ff, sky: 0xbfe0ff, alphaShallow: 0.42, alphaDeep: 0.82, bump: 0.65, spec: 0.8, glow: 0 },
   sewage: { shallow: 0x7c8a4a, deep: 0x2e3a1a, foam: 0xb8b078, sky: 0x8a9a6a, alphaShallow: 0.7, alphaDeep: 0.95, bump: 0.45, spec: 0.12, glow: 0 },
   marsh: { shallow: 0x587648, deep: 0x1a2a1a, foam: 0xa8c07a, sky: 0x9ab87a, alphaShallow: 0.7, alphaDeep: 0.95, bump: 0.4, spec: 0.1, glow: 0 },
+  tide: { shallow: 0x4aa898, deep: 0x0c2e36, foam: 0xa8ece0, sky: 0x78c8c0, alphaShallow: 0.5, alphaDeep: 0.9, bump: 0.5, spec: 0.35, glow: 0.1 },
   acid: { shallow: 0xa8f040, deep: 0x2a8a22, foam: 0xf0ffa0, sky: 0xc8ff80, alphaShallow: 0.8, alphaDeep: 0.95, bump: 0.8, spec: 0.8, glow: 0.35 },
   lava: { shallow: 0xff8a20, deep: 0xff4a08, foam: 0xffd060, sky: 0xff9a40, alphaShallow: 1, alphaDeep: 1, bump: 0, spec: 0, glow: 1 },
 };
 
-export const LIQUID_KINDS: readonly LiquidKind[] = ['water', 'sewage', 'marsh', 'acid', 'lava'];
+export const LIQUID_KINDS: readonly LiquidKind[] = ['water', 'sewage', 'marsh', 'acid', 'lava', 'tide'];
 
 /** Which liquid fills a floor's Water cells (ice is not one). Lava is the chasm river, handled separately. */
 export function liquidKindOf(look: { liquid?: LiquidKind; ice?: unknown }): LiquidKind | null {
@@ -226,7 +227,7 @@ if (vShore >= 0.0) {
   vec2 cq = P * 1.9;
   float ca = sin(cq.x + sin(cq.y * 1.3 + t * 0.9)) + sin(cq.y + sin(cq.x * 1.1 - t * 0.8));
   float caus = pow(clamp(1.0 - abs(ca) * 0.5, 0.0, 1.0), ${hi ? '5.0' : '4.0'});
-  lqAdd += uLqShallow * caus * shal * 0.38 * ${kind === 'water' ? '1.0' : kind === 'acid' ? '0.7' : '0.0'};`);
+  lqAdd += uLqShallow * caus * shal * 0.38 * ${kind === 'water' ? '1.0' : kind === 'tide' ? '0.8' : kind === 'acid' ? '0.7' : '0.0'};`);
   }
   // shoreline band, animated
   lines.push(`
@@ -309,7 +310,7 @@ export interface LiquidMaterialInfo {
 export function makeLiquidMaterial(kind: Exclude<LiquidKind, 'lava'>, tier: QualityLevel, fow: Fow, opacityScale = 1): MeshLambertMaterial {
   const P = LIQUID_PARAMS[kind];
   const mat = new MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide });
-  fow.patch(mat, { water: kind === 'water' && tier !== 'low' });
+  fow.patch(mat, { water: (kind === 'water' || kind === 'tide') && tier !== 'low' });
   const fowCompile = mat.onBeforeCompile;
   const fowKey = mat.customProgramCacheKey();
   const colorCode = colorStage(kind, tier);

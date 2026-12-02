@@ -70,6 +70,7 @@ export const LANDMARKS: Record<ThemeId, string> = {
   hell: 'lm_cauldron',
   lair: 'lm_hoard',
   ruin: 'lm_statue',
+  drowned: 'lm_drowned_shrine',
 };
 
 export const VIGNETTES: Record<string, Vignette> = {
@@ -245,6 +246,23 @@ export const VIGNETTES: Record<string, Vignette> = {
     anchor: 'corner',
     pieces: [{ t: 'boulder', alt: 'rubble' }, { t: 'rubble', a: 1 }, { t: 'rubble', o: 1 }, { t: 'snow_drift', a: 1, o: 1, p: 0.5 }, { t: 'boulder', a: 2, p: 0.5, alt: 'rubble' }, { t: 'gnarled_tree', a: 3, p: 0.4, alt: 'snow_drift' }, { t: 'boulder', a: 3, o: 1, p: 0.3, alt: 'rubble' }, { t: 'snow_drift', a: 2, o: 2, p: 0.5 }],
   },
+  reef: {
+    anchor: 'corner',
+    pieces: [{ t: 'coral', alt: 'rubble' }, { t: 'shell_pile', a: 1 }, { t: 'kelp', o: 1, p: 0.7 }, { t: 'glow_anemone', a: 1, o: 1, p: 0.4 }, { t: 'shell_pile', a: 2, o: 1, p: 0.4 }, { t: 'coral', a: 3, p: 0.4, alt: 'rubble' }],
+    scatter: { t: ['shell_pile'], n: [0, 1], r: 2 },
+  },
+  wreckage: {
+    anchor: 'wall',
+    pieces: [{ t: 'anchor', alt: 'chain', rot: 'wall' }, { t: 'chain', a: 1, rot: 'wall', p: 0.7 }, { t: 'sunken_chest', o: 1, a: 2, p: 0.6, alt: 'planks' }, { t: 'planks', a: -1, o: 1, rot: 'along', p: 0.6 }, { t: 'barrel', a: 3, p: 0.4, alt: 'planks' }, { t: 'shell_pile', a: -2, p: 0.5 }],
+  },
+  tidepool: {
+    anchor: 'open',
+    pieces: [{ t: 'giant_clam', alt: 'shell_pile' }, { t: 'glow_anemone', a: 1, p: 0.4 }, { t: 'shell_pile', o: 1, p: 0.7 }, { t: 'kelp', a: -1, o: 1, p: 0.5 }, { t: 'coral', a: 2, o: -1, p: 0.4, alt: 'shell_pile' }],
+  },
+  drownedshrine: {
+    anchor: 'wall',
+    pieces: [{ t: 'drowned_statue', alt: 'shell_pile', rot: 'out' }, { t: 'glow_anemone', a: -1, p: 0.8 }, { t: 'glow_anemone', a: 1, p: 0.8 }, { t: 'shell_pile', o: 1, p: 0.6 }, { t: 'kelp', a: 2, p: 0.5 }, { t: 'sunken_altar', a: -3, p: 0.3, alt: 'shell_pile' }],
+  },
   cage: {
     anchor: 'wall',
     pieces: [{ t: 'cage', alt: 'chain', rot: 'out' }, { t: 'bones', o: 1 }, { t: 'skull_pile', a: 1, o: 1, p: 0.5 }, { t: 'chain', a: 1, rot: 'wall', p: 0.6 }, { t: 'cage', a: 2, p: 0.6, alt: 'chain' }, { t: 'bones', a: 2, o: 1, p: 0.5 }, { t: 'iron_bars', a: 4, p: 0.4, alt: 'chain', rot: 'along' }],
@@ -337,6 +355,11 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
     purposes: [{ id: 'hoard', w: 1.1, v: ['hoard', 'bonepile'], density: 1.0, light: L(0xffc850, 1.1) }, P.den(1.1), P.ossuary(0.8), P.collapsed(0.7)],
     touch: ['bones', 'rubble'],
     mirror: false,
+  },
+  drowned: {
+    purposes: [{ id: 'reef', w: 1.2, v: ['reef', 'tidepool'], density: 1.1, light: L(0x40e0d0, 1.0) }, { id: 'wreck', w: 1, v: ['wreckage', 'reef'], density: 1.0, light: L(0x70b8b0, 0.85) }, { id: 'sanctuary', w: 1, v: ['drownedshrine', 'tidepool'], density: 0.9, light: L(0x60f0e0, 1.15) }, { id: 'tidepools', w: 0.9, v: ['tidepool', 'reef'], density: 1.0, light: L(0x50e8d8, 1.0) }],
+    touch: ['shell_pile', 'kelp'],
+    mirror: true,
   },
   ruin: {
     purposes: [{ id: 'overgrown', w: 1.2, v: ['overgrowth', 'mushpatch', 'graves'], density: 1.1, light: L(0x90d090, 0.95) }, { id: 'toppled', w: 1, v: ['toppled', 'collapse'], density: 0.9, light: L(0xd8c8a8, 0.95) }, P.camp(0.8), P.shrine(0.7)],

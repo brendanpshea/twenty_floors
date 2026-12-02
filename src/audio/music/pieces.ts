@@ -59,7 +59,7 @@ export const PIECES: readonly PieceDef[] = [
 export type Slot = ThemeId | 'hub' | 'boss' | 'finale';
 
 export const SLOTS: readonly Slot[] = [
-  'hub', 'warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'boss', 'finale',
+  'hub', 'warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'drowned', 'boss', 'finale',
 ];
 
 /** Default playlists. Empty = no piece for this place yet (ambience and the combat layer only). */
@@ -68,6 +68,7 @@ export const ASSIGNMENT: Record<Slot, readonly string[]> = {
   crypt: ['chopin_prelude_op28_no4', 'chopin_prelude_op28_no6', 'chopin_prelude_op28_no2', 'satie_gnossienne_1', 'grieg_ase_death'],
   fungal: ['satie_gymnopedie_3', 'satie_gnossienne_3'],
   marsh: ['satie_gymnopedie_3', 'satie_gnossienne_3'],
+  drowned: ['debussy_arabesque_1', 'chopin_prelude_op28_no15', 'schubert_impromptu_d899_3'],
   depths: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20', 'satie_gnossienne_1', 'satie_gnossienne_2'],
   sewers: ['satie_gymnopedie_2', 'chopin_prelude_op28_no20', 'satie_gnossienne_2'],
   library: ['bach_wtc1_prelude_c_minor_bwv847', 'schumann_kinderszenen_traumerei', 'bach_goldberg_aria'],

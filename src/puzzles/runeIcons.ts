@@ -20,6 +20,7 @@ export const RUNE_FAMILIES: Record<ThemeId, readonly string[]> = {
   lair: ['fire', 'force'],
   library: ['force', 'illusion'],
   marsh: ['poison', 'necrotic'],
+  drowned: ['cold', 'poison'],
   peaks: ['cold', 'lightning'],
   ruin: ['force', 'necrotic'],
   sewers: ['poison', 'illusion'],
@@ -77,6 +78,11 @@ export const RUNE_ICON_ORDERS: Record<ThemeId, readonly (readonly string[])[]> =
     ['hold_person', 'hypnotic_pattern', 'spiritual_weapon', 'magic_missile', 'command', 'shield', 'true_strike', 'confusion', 'misty_step'],
     ['true_strike', 'hypnotic_pattern', 'hold_person', 'shield', 'command', 'spiritual_weapon', 'mage_armor', 'confusion', 'misty_step'],
     ['magic_missile', 'hypnotic_pattern', 'spiritual_weapon', 'hold_person', 'command', 'shield', 'true_strike', 'confusion', 'misty_step'],
+  ],
+  drowned: [
+    ['chill_touch', 'ray_of_frost', 'hold_person', 'cone_of_cold', 'armor_of_agathys', 'ice_storm', 'acid_splash', 'web', 'ice_knife'],
+    ['ray_of_frost', 'web', 'chill_touch', 'ice_storm', 'hold_person', 'ice_knife', 'cone_of_cold', 'acid_splash', 'armor_of_agathys'],
+    ['ice_knife', 'cone_of_cold', 'web', 'chill_touch', 'acid_splash', 'ray_of_frost', 'hold_person', 'ice_storm', 'armor_of_agathys'],
   ],
   marsh: [
     ['web', 'disintegrate', 'poison_spray', 'ray_of_sickness', 'inflict_wounds', 'acid_splash', 'blight', 'death_ward', 'bestow_curse'],

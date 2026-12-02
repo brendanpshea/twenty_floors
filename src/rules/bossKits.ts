@@ -556,6 +556,7 @@ export const CREATURE_BANES: Record<string, CreatureBane> = {
   mummy_lord: { banes: ['potion_of_heroism', 'potion_of_resistance_necrotic'], hint: 'Notes warn the boss fills the tomb with dread. Nerve, or a ward against necrotic force, helps.', danger: 'It fills the tomb with dread.', nudge: 'It shrugs off the dread.' },
   vampire: { banes: ['potion_of_protection', 'potion_of_heroism'], hint: 'Notes warn the boss charms and calls shadow and bats. A ward against the undead, or nerve, helps.', danger: 'It charms and binds with shadow.', nudge: 'It turns the charm.' },
   archmage: { banes: ['potion_of_resistance_force', 'potion_of_speed'], hint: 'Notes warn the boss hurls bolts of force and stuns with a word. A ward against force, or speed to reach it, helps.', danger: 'Four bolts of force a turn.', nudge: 'It dulls the bolts.' },
+  dread_captain: { banes: ['potion_of_resistance_force', 'potion_of_heroism'], hint: 'Notes warn the boss fires a ghostly broadside and rallies the drowned. A ward against force, or nerve, helps.', danger: 'A broadside of force.', nudge: 'It spares the broadside.' },
 };
 
 const CREATURE_KITS = new Map<string, BossKit>();

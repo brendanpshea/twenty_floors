@@ -89,7 +89,7 @@ export interface ThemeLook {
    */
   lava?: { color: number; crust: number; depth: number };
   /** Which liquid fills this theme's Water cells (src/render/liquid.ts). Default 'water'; ignored when `ice` is set. */
-  liquid?: 'water' | 'sewage' | 'marsh' | 'acid';
+  liquid?: 'water' | 'sewage' | 'marsh' | 'acid' | 'tide';
   moteColor: number;
   moteCount: number;
   /** Flame colour pairs for torch/brazier/campfire (outer, core). */
@@ -133,6 +133,7 @@ export const ACCENT: Record<ThemeId, { color: number; gain: number }> = {
   lair: { color: 0x4a6cb0, gain: 0.3 },
   forest: { color: 0xd8a070, gain: 0.14 },
   marsh: { color: 0x8a78b8, gain: 0.3 },
+  drowned: { color: 0xd8a868, gain: 0.22 },
   peaks: { color: 0xe0b48a, gain: 0.14 },
 };
 
@@ -662,6 +663,44 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
     crystal: [0x9affb0, 0xd8f0a0],
     mushroom: 0xc8ff80,
     prop: { stone: 0x7c8070, stoneDark: 0x4e5446, wood: 0x6a5230, woodDark: 0x40321e, iron: 0x3e4440, bone: 0xd4d0b8, clay: 0x7a6a50, leaf: 0x5a7a2a, leafLight: 0xa6b840 },
+  },
+  drowned: {
+    id: 'drowned',
+    liquid: 'tide',
+    detail: { slabs: true, crack: 0x10201f, rim: 0xc8dcd4, grime: 0x5a8a7e, grimeDepth: 1.0, shadow: 0x4a6a68, crackRate: 0.8, joint: 0x3a6a5a, wear: { worn: 1.0, edge: 0.9, damp: 1.5, ambientDamp: 0.35, dampColor: 0x3e8a6a, soot: 0.05, macro: 0.4, macroKinds: { channel: 2, fissure: 1, roots: 1 }, layouts: { classic: 3, bond: 2, border: 2, flag: 1 } } },
+    highlight: 'cool',
+    wallStyle: 'dressed',
+    floorA: 0x9aa9a3,
+    floorB: 0xaebbb5,
+    groove: 0.55,
+    wall: 0x93aca4,
+    wall2: 0xa6bcb4,
+    cap: 0x4a6e68,
+    water: 0x1a5a62,
+    waterBed: 0x0a2226,
+    waterOpacity: 0.78,
+    fog: 0x061418,
+    fogDensity: 0.021,
+    hemiSky: 0xc4e2dc,
+    hemiGround: 0x244a4a,
+    hemiIntensity: 1.45,
+    keyColor: 0xc4f0e6,
+    keyIntensity: 1.2,
+    baseLight: 0.96,
+    lightGain: 1.1,
+    pointGain: 1.0,
+    heroGain: 0.44,
+    heroColor: 0xd0f6ee,
+    chasmGlow: 0x0a3a40,
+    moteColor: 0x90ffe8,
+    moteCount: 50,
+    flame: 0x66e8d4,
+    flameCore: 0xe4fff8,
+    flameAlt: 0x66e8d4,
+    altShare: 0,
+    crystal: [0x40e8d8, 0x80f0ff],
+    mushroom: 0x58f0c8,
+    prop: { stone: 0xa8bcb0, stoneDark: 0x5e7e76, wood: 0x4a4a3a, woodDark: 0x2a2c24, iron: 0x6a4a3a, bone: 0xdcdcc8, clay: 0x6a8a7a, leaf: 0x2a8a5a, leafLight: 0x62c88a },
   },
   peaks: {
     id: 'peaks',

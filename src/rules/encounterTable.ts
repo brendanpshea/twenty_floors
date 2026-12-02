@@ -152,6 +152,16 @@ export const THEME_TUNING: ThemeTuning = {
     18: { budget: 15581, boss: 'balor', bossScale: 1.72, modelClear: 0.63 },
     19: { budget: 12359, boss: 'marilith', bossScale: 4.91, modelClear: 0.98 },
   },
+  // Hand-tuned on the real engine (docs/STATUS.md, The Drowned Temple): budgets are the quick model's guess times a measured multiplier; keep when regenerating.
+  drowned: {
+    10: { budget: 1700, boss: 'dread_captain', bossScale: 0.70, modelClear: 0.88 },
+    11: { budget: 6175, boss: 'aboleth', modelClear: 0.69 },
+    12: { budget: 7207, boss: 'dread_captain', modelClear: 0.59 },
+    13: { budget: 14000, boss: 'aboleth', modelClear: 0.66 },
+    14: { budget: 24500, boss: 'aboleth', modelClear: 0.91 },
+    15: { budget: 25000, boss: 'dread_captain', modelClear: 0.57 },
+    16: { budget: 28500, boss: 'aboleth', modelClear: 0.7 },
+  },
   lair: {
     20: { budget: 36282, boss: 'adult_red_dragon', bossScale: 2.89, modelClear: 0.96 },
   },

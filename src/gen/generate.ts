@@ -18,6 +18,7 @@ import { genLair } from './themes/lair';
 import { genLibrary } from './themes/library';
 import { genRuin } from './themes/ruin';
 import { genSewers } from './themes/sewers';
+import { genDrowned } from './themes/drowned';
 import { genWarrens } from './themes/warrens';
 import { validateFloor } from './validate';
 
@@ -109,6 +110,9 @@ export function generateFloorReport(opts: GenerateOptions): GenerateReport {
           break;
         case 'ruin':
           layout = genRuin(graph, layoutRng);
+          break;
+        case 'drowned':
+          layout = genDrowned(graph, layoutRng);
           break;
         case 'sewers':
           layout = genSewers(graph, layoutRng);

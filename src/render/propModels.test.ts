@@ -129,7 +129,7 @@ function realisticPack(id: PackId): Map<string, BufferGeometry> {
 }
 
 describe('tablet tier', () => {
-  const DEPTH: Record<string, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9 };
+  const DEPTH: Record<string, number> = { warrens: 1, crypt: 2, depths: 3, sewers: 4, fungal: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, lair: 20, forest: 3, marsh: 6, peaks: 9, drowned: 13 };
 
   it('a floor fetches only the packs its props use, none at low', () => {
     const plan = generateFloor({ seed: 7, depth: 2, theme: 'crypt' });

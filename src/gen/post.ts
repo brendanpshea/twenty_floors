@@ -579,6 +579,9 @@ const LIGHT_DEFS: Record<string, { color: number; intensity: [number, number]; r
   sigil: { color: 0xff3a2a, intensity: [1, 1.3], radius: [5, 6] },
   gold_pile: { color: 0xffc850, intensity: [0.6, 0.8], radius: [3.5, 4.5] },
   crystal: { color: 0x55d8ff, intensity: [1, 1.4], radius: [5, 6.5] },
+  glow_anemone: { color: 0x40e8d8, intensity: [0.8, 1.1], radius: [4, 5] },
+  giant_clam: { color: 0x80f0e0, intensity: [0.7, 1], radius: [3.5, 4.5] },
+  lm_drowned_shrine: { color: 0x40e8e0, intensity: [1.4, 1.7], radius: [6.5, 7.5] },
   candles: { color: 0xffc070, intensity: [0.6, 0.8], radius: [3, 3.8] },
   ashes: { color: 0xff6a28, intensity: [0.5, 0.7], radius: [3, 3.5] },
   // Landmarks that glow (one per floor, so at most one extra light)

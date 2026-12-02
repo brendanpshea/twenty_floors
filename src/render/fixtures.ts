@@ -95,7 +95,7 @@ export class Draft {
     ];
     return {
       seed,
-      depth: theme === 'warrens' ? 1 : theme === 'crypt' ? 2 : theme === 'sewers' ? 4 : theme === 'fungal' ? 6 : theme === 'hold' ? 8 : theme === 'library' ? 10 : theme === 'foundry' ? 12 : theme === 'ice' ? 14 : theme === 'ruin' ? 16 : theme === 'hell' ? 18 : theme === 'lair' ? 20 : theme === 'forest' ? 3 : theme === 'marsh' ? 6 : theme === 'peaks' ? 9 : 3,
+      depth: theme === 'warrens' ? 1 : theme === 'crypt' ? 2 : theme === 'sewers' ? 4 : theme === 'fungal' ? 6 : theme === 'hold' ? 8 : theme === 'library' ? 10 : theme === 'foundry' ? 12 : theme === 'ice' ? 14 : theme === 'ruin' ? 16 : theme === 'hell' ? 18 : theme === 'lair' ? 20 : theme === 'forest' ? 3 : theme === 'marsh' ? 6 : theme === 'peaks' ? 9 : theme === 'drowned' ? 13 : 3,
       theme,
       width: this.w,
       height: this.h,
@@ -126,7 +126,7 @@ export function autoLights(d: Draft, theme: ThemeId): void {
     switch (p.type) {
       case 'torch': {
         const warm = theme === 'warrens' || theme === 'lair' || theme === 'ice' || theme === 'hold' || theme === 'foundry' || theme === 'ruin' || (theme === 'crypt' && (x + y) % 4 === 0);
-        d.light(x, y, theme === 'hell' ? 0xff4a22 : theme === 'library' ? 0x90c8ff : warm || theme === 'sewers' ? 0xffa050 : theme === 'fungal' ? 0x60f0c0 : theme === 'crypt' ? 0x60d8f0 : 0xa070ff, 1.1, theme === 'depths' ? 5 : 6.5);
+        d.light(x, y, theme === 'hell' ? 0xff4a22 : theme === 'library' ? 0x90c8ff : theme === 'drowned' ? 0x60e8d4 : warm || theme === 'sewers' ? 0xffa050 : theme === 'fungal' ? 0x60f0c0 : theme === 'crypt' ? 0x60d8f0 : 0xa070ff, 1.1, theme === 'depths' ? 5 : 6.5);
         break;
       }
       case 'brazier':
@@ -368,6 +368,33 @@ function library(): FloorPlan {
   P('torch', 5, 12, 0); P('torch', 18, 12, 0); P('torch', 2, 22, 2); P('torch', 21, 22, 2);
   autoLights(d, 'library');
   return d.toPlan('library', { x: 4, y: 4 }, { x: 20, y: 14 }, 1007, [{ x: 7, y: 7 }, { x: 19, y: 7 }]);
+}
+
+function drowned(): FloorPlan {
+  const d = new Draft(24, 24);
+  d.rect(1, 1, 10, 10); // narthex
+  d.rect(11, 5, 12, 6); // corridor
+  d.set(11, 5, DOOR); d.set(11, 6, DOOR);
+  d.rect(13, 1, 22, 10); // nave
+  d.rect(13, 5, 22, 6, WATER);
+  d.rect(17, 5, 18, 6, FLOOR);
+  d.rect(1, 12, 22, 22); // tide hall
+  d.set(7, 11, DOOR); d.set(8, 11, DOOR); d.set(19, 11, DOOR); d.set(20, 11, DOOR);
+  d.rect(3, 14, 20, 20, WATER);
+  d.rect(11, 14, 12, 20, FLOOR);
+  d.rect(3, 17, 20, 18, FLOOR);
+  d.wallsAround();
+  const P = d.prop.bind(d);
+  P('drowned_statue', 2, 2, 2); P('drowned_statue', 9, 2, 2); P('shell_pile', 5, 7); P('kelp', 1, 5, 1); P('glow_anemone', 8, 8);
+  P('torch', 3, 1, 0); P('torch', 8, 1, 0); P('torch', 1, 7, 3);
+  for (const x of [14, 16, 19, 21]) { P('pillar', x, 3); P('pillar', x, 8); }
+  P('glow_anemone', 22, 5); P('shell_pile', 15, 4); P('shell_pile', 20, 7); P('kelp', 13, 1, 0); P('coral', 22, 9);
+  P('torch', 17, 1, 0); P('torch', 22, 3, 1);
+  P('coral', 6, 15); P('coral', 15, 15); P('glow_anemone', 8, 17); P('glow_anemone', 17, 18); P('sunken_altar', 11, 13, 0);
+  P('giant_clam', 4, 21); P('anchor', 18, 21, 0); P('shell_pile', 12, 21); P('kelp', 2, 13, 3); P('broken_pillar', 20, 16);
+  P('torch', 5, 12, 0); P('torch', 18, 12, 0); P('torch', 2, 22, 2); P('torch', 21, 22, 2);
+  autoLights(d, 'drowned');
+  return d.toPlan('drowned', { x: 4, y: 4 }, { x: 20, y: 14 }, 1015, [{ x: 7, y: 7 }, { x: 19, y: 7 }]);
 }
 
 function depths(): FloorPlan {
@@ -685,7 +712,7 @@ function peaks(): FloorPlan {
   return d.toPlan('peaks', { x: 4, y: 4 }, { x: 22, y: 6 }, 1015, [{ x: 7, y: 5 }, { x: 13, y: 5 }]);
 }
 
-export const FIXTURES: Record<ThemeId, () => FloorPlan> = { warrens, crypt, sewers, fungal, hold, library, depths, foundry, ice, ruin, hell, lair, forest, marsh, peaks };
+export const FIXTURES: Record<ThemeId, () => FloorPlan> = { warrens, crypt, sewers, fungal, hold, library, depths, foundry, ice, ruin, hell, lair, forest, marsh, peaks, drowned };
 
 export function makeFixture(theme: ThemeId): FloorPlan {
   return FIXTURES[theme]();

@@ -73,13 +73,13 @@ export const HANGINGS: readonly HangingDef[] = [
   { id: 'cloth_shapes', file: 'cloth_shapes.webp', w: 256, h: 255, themes: ['foundry', 'ruin'], kind: 'cloth', set: 'machine' },
   { id: 'banner_anvil', file: 'banner_anvil.webp', w: 247, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
   { id: 'banner_gear_scorched', file: 'banner_gear_scorched.webp', w: 246, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
-  { id: 'banner_eyes', file: 'banner_eyes.webp', w: 229, h: 256, themes: ['hell', 'library'], kind: 'banner', set: 'eldritch' },
-  { id: 'plaque_tentacle_moon', file: 'plaque_tentacle_moon.webp', w: 256, h: 256, themes: ['hell'], kind: 'shield', set: 'eldritch' },
-  { id: 'cloth_loop_stair', file: 'cloth_loop_stair.webp', w: 253, h: 256, themes: ['hell', 'library'], kind: 'cloth', set: 'eldritch' },
+  { id: 'banner_eyes', file: 'banner_eyes.webp', w: 229, h: 256, themes: ['hell', 'library', 'drowned'], kind: 'banner', set: 'eldritch' },
+  { id: 'plaque_tentacle_moon', file: 'plaque_tentacle_moon.webp', w: 256, h: 256, themes: ['hell', 'drowned'], kind: 'shield', set: 'eldritch' },
+  { id: 'cloth_loop_stair', file: 'cloth_loop_stair.webp', w: 253, h: 256, themes: ['hell', 'library', 'drowned'], kind: 'cloth', set: 'eldritch' },
   { id: 'banner_strider', file: 'banner_strider.webp', w: 190, h: 256, themes: ['hell'], kind: 'banner', set: 'eldritch' },
-  { id: 'cloth_lone_door', file: 'cloth_lone_door.webp', w: 235, h: 256, themes: ['hell'], kind: 'cloth', set: 'eldritch' },
-  { id: 'banner_jellyfish_torn', file: 'banner_jellyfish_torn.webp', w: 207, h: 256, themes: ['hell', 'library'], kind: 'banner', set: 'eldritch' },
-  { id: 'tapestry_city_inverted', file: 'tapestry_city_inverted.webp', w: 256, h: 209, themes: ['hell'], kind: 'cloth', set: 'eldritch' },
+  { id: 'cloth_lone_door', file: 'cloth_lone_door.webp', w: 235, h: 256, themes: ['hell', 'drowned'], kind: 'cloth', set: 'eldritch' },
+  { id: 'banner_jellyfish_torn', file: 'banner_jellyfish_torn.webp', w: 207, h: 256, themes: ['hell', 'library', 'drowned'], kind: 'banner', set: 'eldritch' },
+  { id: 'tapestry_city_inverted', file: 'tapestry_city_inverted.webp', w: 256, h: 209, themes: ['hell', 'drowned'], kind: 'cloth', set: 'eldritch' },
 ];
 
 /** Wide pieces (tapestries, silks) are drawn larger and want a run of wall two or more cells long. Shields and plaques stay small. */
@@ -129,7 +129,7 @@ export const HANGING_TUNING = {
    * Themes whose floors get hangings. The table may name any theme; only these have walls that suit flat hangings (dressed
    * masonry; rough, jagged and foliage walls have wobbling corners and would leave the quad floating or sunk).
    */
-  themes: ['hold', 'crypt', 'library', 'ruin', 'hell'] as readonly ThemeId[],
+  themes: ['hold', 'crypt', 'library', 'ruin', 'hell', 'drowned'] as readonly ThemeId[],
   /** Chance that an ordinary room gets any (more for preferred purposes, boss halls and entrance halls). */
   roomChance: 0.45,
   preferredBoost: 1.5,

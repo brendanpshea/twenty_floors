@@ -193,6 +193,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
     depths: ['stirge', 'animated_flying_sword'],
     sewers: ['giant_frog'],
     marsh: ['crocodile', 'stirge'],
+    drowned: ['crocodile', 'merrow', 'sea_hag', 'specter'],
     fungal: ['violet_fungus'],
     forest: ['satyr'],
     hold: ['scout', 'bandit', 'guard', 'hobgoblin_warrior', 'worg'],

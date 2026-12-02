@@ -161,7 +161,7 @@ describe('the hub and the companion', () => {
 describe('the companion on a floor', () => {
   for (const id of COMPANION_IDS) {
     it(`${id} follows the hero without blocking, and never starts a fight`, async () => {
-      const { h, s } = await enter(6, id, { peace: true }, 6);
+      const { h, s } = await enter(6, id, { peace: true }, 10);
       const st = s.state;
       expect(h.renderer.entities.has('companion')).toBe(true);
       const c = st.companion?.creature as NonNullable<typeof st.companion>['creature'];

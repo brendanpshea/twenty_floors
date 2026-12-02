@@ -1,6 +1,7 @@
 import { GeoBuilder } from './gb';
 import type { BufferGeometry } from 'three';
 import type { ThemeLook } from './themeLooks';
+import { buildAnchor, buildCoral, buildDrownedShrine, buildDrownedStatue, buildGiantClam, buildGlowAnemone, buildKelp, buildShellPile, buildSunkenAltar, buildSunkenChest } from './propsTheme/drowned';
 
 /**
  * Procedural stand-ins for the landmark props (one large centrepiece per floor, see src/gen/dress.ts) and for the
@@ -349,4 +350,15 @@ export const LANDMARK_BUILDERS: Record<string, B> = {
     g.ico(0.45, 0, p.stone, { x: 0.05, y: 2.2, z: -0.05, ry: 0.5 });
     return { lit: g.build(), glow: null };
   },
+  lm_drowned_shrine: (look) => buildDrownedShrine(look),
+  // The Drowned Temple's furniture (src/render/propsTheme/drowned.ts); the shape variants of some are in propsTheme/index.ts.
+  coral: (look) => buildCoral(look),
+  kelp: (look) => buildKelp(look),
+  shell_pile: (look) => buildShellPile(look),
+  anchor: (look) => buildAnchor(look),
+  sunken_altar: (look) => buildSunkenAltar(look),
+  drowned_statue: (look) => buildDrownedStatue(look),
+  giant_clam: (look) => buildGiantClam(look),
+  glow_anemone: (look) => buildGlowAnemone(look),
+  sunken_chest: (look) => buildSunkenChest(look),
 };

@@ -3,6 +3,7 @@ import type { PG } from '../procgeoTheme';
 import type { CommonProp } from '../propsCommon/shared';
 import { buildBrazier } from './brazier';
 import { buildDesk } from './desk';
+import { buildCoral, buildDrownedStatue, buildGiantClam, buildGlowAnemone, buildKelp, buildShellPile } from './drowned';
 import { buildDragonBones } from './dragon_bones';
 import { buildDummy } from './dummy';
 import { buildFallenColumn } from './fallen_column';
@@ -74,4 +75,10 @@ export const THEME_VARIANTS: Record<string, CommonProp> = {
   vines: seeded(buildVines, [17, 18, 29, 42]),
   ice_spike: seeded(buildIceSpike, [4, 5, 12, 19]),
   snow_drift: seeded(buildSnowDrift, [2, 3, 7, 10]),
+  coral: seeded(buildCoral, [3, 4, 7, 12]),
+  kelp: seeded(buildKelp, [4, 5, 9, 14]),
+  shell_pile: seeded(buildShellPile, [5, 6, 10, 15]),
+  drowned_statue: seeded(buildDrownedStatue, [9, 10, 17, 23]),
+  giant_clam: seeded(buildGiantClam, [6, 7, 13, 19]),
+  glow_anemone: seeded(buildGlowAnemone, [2, 3, 8, 11]),
 };

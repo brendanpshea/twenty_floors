@@ -211,7 +211,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
   const lair = plan.lair?.colour;
   const rooms = plan.rooms.filter((r) => r.role !== 'passage');
   const chest = plan.spawns.filter((s) => s.role === 'chest');
-  const WET: readonly string[] = ['sewers', 'marsh', 'depths', 'fungal'];
+  const WET: readonly string[] = ['sewers', 'marsh', 'depths', 'fungal', 'drowned'];
   const FIERY: readonly string[] = ['foundry', 'hell'];
   const BONY: readonly string[] = ['crypt', 'warrens', 'hold'];
   for (const room of rooms) {
@@ -235,6 +235,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
     if (theme === 'ruin' || theme === 'depths' || purpose === 'collapsed' || purpose === 'rockfall' || purpose === 'toppled') near('dust_rubble', 0.4, 2, (i) => wallN(i) + rg.next());
     if (theme === 'ruin') near('sand_drift', 0.3, 1, (i) => wallN(i) + rg.next());
     if (theme === 'ice') near('ice_puddle', 0.4, 2);
+    if (theme === 'drowned') near('dust_rubble', 0.3, 1, (i) => wallN(i) + rg.next());
     // A web in a corner (crypt, depths and forest stand for the cave-like themes).
     if ((theme === 'crypt' || theme === 'depths' || theme === 'forest') && rg.chance(0.25)) scatter('spider_web', cells.filter((i) => cornerN(i) >= 2), 1, rg);
     if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());

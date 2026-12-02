@@ -395,7 +395,7 @@ class RendererImpl implements RendererWithDebug {
     this.floor = floor;
     if (floor.liquid && this.quality !== 'low') {
       const rp = new Ripples(14, LIQUID_PARAMS[floor.liquid.kind].foam, floor.liquid.kind === 'sewage' || floor.liquid.kind === 'marsh' ? 0.4 : 0.6);
-      if (['warrens', 'depths', 'sewers', 'fungal', 'hold', 'ruin'].includes(look.id)) {
+      if (['warrens', 'depths', 'sewers', 'fungal', 'hold', 'ruin', 'drowned'].includes(look.id)) {
         rp.setDrips(floor.liquid.cells, (cx, cy) => this.cellRevealed(cx, cy));
       }
       this.ripples = rp;

@@ -140,6 +140,7 @@ export const MODEL_TINT: Record<ThemeId, number> = {
   lair: 0xe0c8aa,
   forest: 0xc0d0aa,
   marsh: 0xbccaa8,
+  drowned: 0xc4dcd4,
   peaks: 0xdfe3f0,
 };
 
@@ -159,6 +160,7 @@ export const BANNER_COLORS: Record<ThemeId, number[]> = {
   lair: [0x8a1a1a, 0xa07a1a],
   forest: [0x2a6a2a, 0x6a4a2a],
   marsh: [0x3a6a4a, 0x5a5a2a],
+  drowned: [0x2a6a6a, 0x3a5a4a],
   peaks: [0x2a4a8a, 0x8a2a2a],
 };
 

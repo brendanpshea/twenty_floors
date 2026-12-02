@@ -6,7 +6,7 @@ import { createNavGrid, floorToAscii, generateFloor, validateFloor } from './ind
 
 const isWalk = (k: number): boolean => k === CellKind.Floor || k === CellKind.Water || k === CellKind.Door;
 
-const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks'];
+const THEMES: ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'drowned'];
 
 function fingerprint(plan: FloorPlan): string {
   let h = 2166136261;
@@ -466,6 +466,7 @@ describe('rest spots and set pieces', () => {
       // The crack is the marsh's fallback; floors 1-3 have full-size islands, where lake and stream fit (deeper below).
       marsh: ['lake', 'stream', 'crack'],
       peaks: ['amphitheatre', 'twinBridge', 'landing', 'well', 'mesa'],
+      drowned: ['tideHall', 'sunkenCourt', 'colonnade'],
     };
     for (const theme of THEMES) {
       const seen = new Set<string>();

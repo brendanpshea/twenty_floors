@@ -9,7 +9,7 @@ import { makeHarness } from './testing/fakes';
 
 /** A peaceful deep floor (no fight triggers) with the whole floor in view. */
 async function floor(opts: { depth: number; seed?: number; wis?: number; int?: number; level?: number }) {
-  const seed = opts.seed ?? 3;
+  const seed = opts.seed ?? 5;
   const h = makeHarness({ reveal: true, peace: true, depth: opts.depth, seed }, {});
   const pc = quickCharacter(opts.level ?? opts.depth);
   if (opts.wis !== undefined) pc.build.baseAbilities.wis = opts.wis;

@@ -62,7 +62,7 @@ export const RUGS: readonly RugDef[] = [
   { id: 'runner_frost', file: 'runner_frost.webp', w: 91, h: 256, themes: ['ice'], slots: ['room'], size: [4, 5], tint: false, weight: 0.8 },
   { id: 'stripe_barracks', file: 'stripe_barracks.webp', w: 256, h: 170, themes: ['hold', 'warrens'], slots: ['room'], purposes: ['barracks', 'armory', 'mess'], size: [3, 4], tint: true },
   { id: 'banner_tattered', file: 'banner_tattered.webp', w: 256, h: 173, themes: ['ruin', 'hold'], slots: ['landmark', 'room'], size: [3, 4], tint: false },
-  { id: 'net_seaweed', file: 'net_seaweed.webp', w: 256, h: 180, themes: ['sewers', 'marsh'], slots: ['landmark', 'room'], size: [3, 4], tint: false },
+  { id: 'net_seaweed', file: 'net_seaweed.webp', w: 256, h: 180, themes: ['sewers', 'marsh', 'drowned'], slots: ['landmark', 'room'], size: [3, 4], tint: false },
   { id: 'neutral_grey', file: 'neutral_grey.webp', w: 256, h: 173, themes: ['depths', 'sewers', 'hold', 'library', 'foundry', 'ice', 'ruin', 'peaks'], slots: ['room'], size: [3, 4], tint: true, weight: 0.5 },
   { id: 'moss_olive', file: 'moss_olive.webp', w: 256, h: 166, themes: ['sewers', 'marsh', 'fungal', 'ruin'], slots: ['landmark', 'room'], size: [3, 4], tint: true },
 ];
@@ -70,7 +70,7 @@ export const RUGS: readonly RugDef[] = [
 export const rugById = (id: string): RugDef | undefined => RUGS.find((r) => r.id === id);
 
 /** Rooms with these purposes are wet, broken or overgrown: no rug (a rug needs a dry, level patch). */
-export const NO_RUG_PURPOSES: readonly string[] = ['shroomery', 'cistern', 'grotto', 'collapsed', 'rot', 'flooded', 'slagpit', 'drifts', 'thicket', 'rockfall', 'nest', 'toppled', 'overgrown', 'ruined_stacks'];
+export const NO_RUG_PURPOSES: readonly string[] = ['shroomery', 'cistern', 'grotto', 'collapsed', 'rot', 'flooded', 'slagpit', 'drifts', 'thicket', 'rockfall', 'nest', 'toppled', 'overgrown', 'ruined_stacks', 'tidepools'];
 
 export const RUG_TUNING = {
   /** Master switch: off, no floor has a rug. */

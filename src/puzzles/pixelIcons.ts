@@ -24,7 +24,7 @@ const ICONS_5 = `
 skull|skull|crypt hell ruin|.###./#.#.#/#####/.###./.#.#.
 key|key|hold library ruin|.###./.#.#./.###./..#../..##.
 bell|bell|library crypt hold|.###./.###./.###./#####/..#..
-drop|drop of water|sewers marsh depths ice|..#../.###./#####/#####/.###.
+drop|drop of water|sewers marsh depths ice drowned|..#../.###./#####/#####/.###.
 mushroom|mushroom|fungal forest marsh|.###./##.##/#####/..#../.###.
 bat|bat|depths crypt warrens fungal|#.#.#/##.##/#####/.#.#./..#..
 moon|moon|peaks forest ice|.###./##.../##.../##.../.###.
@@ -54,7 +54,7 @@ chest|treasure chest|hold lair ruin|.###./#...#/#####/#.#.#/#####
 coins|stack of coins|hold lair ruin|.###./#...#/.###./#...#/.###.
 ring|ring|hold lair library|..#../.###./#...#/#.#.#/.###.
 eye|eye|library crypt hell|...../.###./#.#.#/.###./.....
-fish|fish|marsh sewers depths|...../.##.#/#.###/.##.#/.....
+fish|fish|marsh sewers depths drowned|...../.##.#/#.###/.##.#/.....
 frog|frog|marsh forest sewers|.#.#./#####/#.#.#/#####/#...#
 spider|spider|crypt depths forest warrens|#.#.#/.###./#####/.###./#.#.#
 tooth|tooth|crypt warrens lair|.###./#####/#####/.#.#./.#.#.
@@ -64,7 +64,7 @@ owl|owl|forest library ruin|.#.#./#####/#.#.#/#####/.#.#.
 ghost|ghost|crypt ruin hell|.###./#.#.#/#####/##.##/#.#.#
 slime|slime|sewers fungal depths|...../..#../.###./#.#.#/#####
 bone|bone|crypt lair depths ruin|...../##.##/#####/##.##/.....
-anchor|anchor|sewers marsh|..#../.###./..#../#.#.#/.###.
+anchor|anchor|sewers marsh drowned|..#../.###./..#../#.#.#/.###.
 boot|boot|hold forest warrens|.##../.##../.##../.####/#####
 hat|wizard hat|library hold|..#../.###./.###./.###./#####
 lantern|lantern|sewers hold warrens foundry|..#../.###./#.#.#/#.#.#/.###.
@@ -84,15 +84,15 @@ bomb|bomb|foundry warrens|....#./...#.#/.####./######/######/.####.
 apple|apple|forest hold|...#../.#####/######/######/.####./..##..
 acorn|acorn|forest|.####./######/.####./.####./..##../..#...
 feather|feather|forest peaks library|..##../.###../.####./#####./..##../..#...
-boat|sailing boat|marsh sewers|..#.../.###../#####./..#.../######/.####.
+boat|sailing boat|marsh sewers drowned|..#.../.###../#####./..#.../######/.####.
 pickaxe|pickaxe|depths hold foundry|.####./##..##/#.##.#/..##../..##../..##..
 anvil|anvil|foundry hold|######/######/.####./..##../..##../.####.
 mountain|mountain|peaks ice|...#../..##../..###./.#####/######/#.####
 umbrella|umbrella|library marsh|..##../.####./######/..#.../..#.../..##..
 tulip|tulip|forest marsh|#.##.#/######/.####./..##../..#.../..#...
 snake|snake|marsh sewers depths ruin|#####./#...../#####./....#./....#./#####.
-crab|crab|sewers marsh depths|#....#/##..##/######/.####./#.##.#/.#..#.
-turtle|turtle|marsh sewers forest|....../..##../.####./#.##.#/######/.#..#.
+crab|crab|sewers marsh depths drowned|#....#/##..##/######/.####./#.##.#/.#..#.
+turtle|turtle|marsh sewers forest drowned|....../..##../.####./#.##.#/######/.#..#.
 axe6|axe|hold foundry|..###./.####./.##.#./...#../...#../...#..
 skull6|skull|crypt hell ruin|.####./######/#.##.#/#.##.#/.####./.#.#.#
 key6|key|hold library ruin|.###../#.#.#./#...#./.###../..#.../..###.
@@ -113,7 +113,7 @@ chest6|treasure chest|hold lair ruin|.####./#....#/######/#.##.#/#....#/######
 owl6|owl|forest library ruin|#....#/######/#.##.#/######/.####./..##..
 cat6|cat|library hold sewers|#....#/######/#.##.#/######/..##../.####.
 hat6|wizard hat|library hold|..#.../..##../.####./.####./.####./######
-anchor6|anchor|sewers marsh|..##../..##../.####./..##../#.##.#/.####.
+anchor6|anchor|sewers marsh drowned|..##../..##../.####./..##../#.##.#/.####.
 `;
 
 const T = (s: string): ThemeId[] => s.split(' ') as ThemeId[];

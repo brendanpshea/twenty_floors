@@ -485,7 +485,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
       },
     ],
     visual: { model: 'hydra_green', scale: 2.2 },
-    themes: ['ruin', 'marsh', 'fungal'],
+    themes: ['ruin', 'marsh', 'fungal', 'drowned'],
     role: 'elite',
     description: 'A many-headed swamp serpent lashing from every side.',
   },

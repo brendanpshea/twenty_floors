@@ -1100,6 +1100,28 @@ parameters reach any floor: `?depth=1..20`, `?theme=<id>`, `?peace=1`
   with the model's solo hero, which is the model at its least reliable.
   Check them on the real engine before letting runs randomize those floors.
 
+## The Drowned Temple (`drowned`, 2 December 2026)
+
+A sixteenth theme for randomized runs (`THEME_RANGE` 10 to 16, home floor 13 for the audit and the preview; the fixed run is unchanged). Half-flooded
+temple halls: water is a walkable, slow Water cell (cost 2) and every room keeps a dry way through.
+
+- **Generator** `src/gen/themes/drowned.ts`: the crypt lattice like the library. Rooms: narthex (entrance), nave (a channel down the long axis, pillars
+  along both banks), cloister (ring of pillars round a tide pool), flooded hall, vault (treasure), sanctum (boss: raised dais, moat, dry cross-walk). One set
+  piece a floor: tide hall, sunken court, colonnade. `...theme=drowned&depth=13`.
+- **Look** `LOOKS.drowned`: teal-grey limestone, dark water, cyan accents; liquid kind `tide` (new in `liquid.ts`: caustics and a faint glow); dressed walls,
+  so the hangings work (the eldritch set: jellyfish, tentacle moon, eyes, loop stair, lone door, inverted city); decals reuse moss patch (algae), water
+  puddle and dust rubble; no rugs. Music: Debussy Arabesque 1, Chopin Prelude 15, Schubert Impromptu D 899 No. 3. Ambience: a swell, hollow stone, drips, a deep bell.
+- **Props** (`src/render/propsTheme/drowned.ts`, code-built, no models): `coral`, `kelp`, `shell_pile`, `anchor`, `sunken_altar`, `drowned_statue`,
+  `giant_clam` (glows), `glow_anemone` (a light), `sunken_chest`, and the landmark `lm_drowned_shrine` (glowing orb above a ring of pillars). Shell piles and
+  kelp are dropped first under the tablet triangle cap (`PROP_DROP_ORDER`). Vignettes: reef, wreckage, tidepool, drownedshrine; purposes reef, wreck,
+  sanctuary, tidepools.
+- **Cast** (existing monsters that gained the theme): merrow, sea hag, crocodile, giant crocodile, water elemental, chuul, wraith, ghost, specter,
+  hydra, young bronze dragon, dread captain, aboleth. Escort extras: crocodile, merrow, sea hag, specter. Bosses (`THEME_TUNING.drowned`): 10 dread
+  captain, 11 aboleth, 12 dread captain, 13 aboleth, 14 aboleth, 15 dread captain, 16 aboleth. The aboleth also stays the marsh 10 boss. The dread captain, new as a floor boss, got a creature bane (`CREATURE_BANES`: Potion of Resistance (Force) for the broadside, Heroism for the rally).
+- **Balance** (kit a, expert hero + Blink Dog, boss kits natural, `measureFloor` with `theme: 'drowned'`): budgets scanned at several multipliers on
+  seeds 4000 + depth, then checked on seeds 9000 and 12000 (40 runs a cell). The quick model's first guesses were far too hard for the water cast on
+  floors 10-13 and far too easy on 14-16 (CR 5 monsters against a level 14 hero), which is why hydra and young bronze dragon joined the cast.
+
 ## Floor detail: in use
 
 Every theme has a `detail` block in `src/render/themeLooks.ts` (`FloorDetail`), drawn by `src/render/floorBuilder.ts`:

@@ -243,7 +243,7 @@ turn; none is called when the boss already has `SUMMON_CAP` spirits). DC about t
 | Adult silver dragon | ice 17 | Freezing Fog (CON 20), Icy Wind (a line of 8, STR 20, 2d10 cold, pushed 3 and prone) |
 | Adult green dragon | ruin 15, 17, 19 | Grasping Roots (2 bursts, STR 18 or restrained, slows ground 3 rounds), Wall of Thorns (a line of 6, DEX 18, 2d10 piercing, thorny ground 1d8), Luring Mist (WIS 18 or pulled 4 cells toward the dragon) |
 | Adult red dragon | lair 20 (not used, see below) | Magma Eruption (3 bursts, DEX 21, 3d10 fire, burning ground 2d6), Tremor (DEX 21 or prone), Volcanic Gas (CON 21 or poisoned, lingering gas) |
-| Aboleth | marsh 10, sewers | Grasping Slime (STR 16 or restrained, slows ground), Tentacle Lash (a line of 5, STR 16, 3d8), Psychic Drain (WIS 16, 3d8 psychic), Slime Spirit (summons an aberrant spirit) |
+| Aboleth | marsh 10, drowned 11, 13, 14, 16, sewers | Grasping Slime (STR 16 or restrained, slows ground), Tentacle Lash (a line of 5, STR 16, 3d8), Psychic Drain (WIS 16, 3d8 psychic), Slime Spirit (summons an aberrant spirit) |
 | Lich | ruin 18 | Life Drain (2 bursts, CON 20, 3d10 necrotic), Spectral Hand (STR 20 or restrained, 2d8 force), Stilled Air (WIS 20 or slowed) |
 | Mummy lord | ruin 14, 16 | Whirling Sand (CON 17, 2d8, blinded), Dread of the Tomb (WIS 17 or frightened), Grasping Hands (STR 17 or restrained, slows ground) |
 | Vampire | ruin 13 | Grasping Shadows (STR 17 or restrained, slows ground), Chill Mist (slows ground, 2d6 necrotic a turn, CON 17 half), Bat Swarm (summons a Wild spirit as a bat swarm) |

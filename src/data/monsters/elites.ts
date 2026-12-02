@@ -382,7 +382,7 @@ export const ELITE_MONSTERS: MonsterDef[] = [
       bless('rally_the_drowned', 'Rally the Drowned', 'A bellowed order to the dead crew: up to three allies get +1d4 to their attack rolls and saving throws while the captain concentrates.', 1, 8),
     ],
     visual: { model: 'skel_captain' },
-    themes: ['hold', 'ice', 'marsh'],
+    themes: ['hold', 'ice', 'marsh', 'drowned'],
     role: 'elite',
     tactic: 'leader',
     description: 'He went down with his ship, and never accepted the ruling.',

@@ -13,6 +13,7 @@ export const THEME_COLOUR: Record<ThemeId, string> = {
   depths: '#5f8fd6',
   sewers: '#58b08a',
   marsh: '#8fae4a',
+  drowned: '#4fc8c0',
   fungal: '#b37ad8',
   hold: '#c7704a',
   peaks: '#9dbcd8',

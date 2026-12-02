@@ -220,7 +220,7 @@ export const DEEP_DRAGONS: MonsterDef[] = [
       },
     ],
     visual: { model: 'dragon_bronze', scale: 1.45 },
-    themes: ['ice', 'marsh', 'sewers'],
+    themes: ['ice', 'marsh', 'sewers', 'drowned'],
     role: 'elite',
     description: 'A proud bronze dragon of coast and storm.',
   },

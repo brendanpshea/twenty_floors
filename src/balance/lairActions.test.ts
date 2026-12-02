@@ -19,6 +19,8 @@ export const LAIR_FLOORS: Array<{ theme: ThemeId; depth: number; boss: string }>
   { theme: 'ruin', depth: 15, boss: 'adult_green_dragon' },
   { theme: 'ruin', depth: 17, boss: 'adult_green_dragon' },
   { theme: 'marsh', depth: 10, boss: 'aboleth' },
+  { theme: 'drowned', depth: 11, boss: 'aboleth' },
+  { theme: 'drowned', depth: 13, boss: 'aboleth' },
   { theme: 'ruin', depth: 13, boss: 'vampire' },
   { theme: 'ruin', depth: 14, boss: 'mummy_lord' },
   { theme: 'ruin', depth: 16, boss: 'mummy_lord' },

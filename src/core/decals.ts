@@ -108,7 +108,7 @@ export function deathDecalFor(type: CreatureType | undefined): DecalId | null {
 }
 
 /** Themes whose rooms may grow moss: wet, overgrown or ruined places. */
-export const MOSS_THEMES: readonly ThemeId[] = ['sewers', 'marsh', 'fungal', 'forest', 'ruin'];
+export const MOSS_THEMES: readonly ThemeId[] = ['sewers', 'marsh', 'fungal', 'forest', 'ruin', 'drowned'];
 
 /** Extent [x, y] in cells of a decal whose long side is `s` cells. */
 export function decalExtent(def: Pick<DecalDef, 'w' | 'h'>, s: number): [number, number] {

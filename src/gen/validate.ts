@@ -61,6 +61,16 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   standing_stone: true,
   reeds: false,
   boulder: true,
+  // The drowned temple (src/render/propsTheme/drowned*.ts)
+  coral: true,
+  kelp: false,
+  shell_pile: false,
+  anchor: true,
+  sunken_altar: true,
+  drowned_statue: true,
+  giant_clam: true,
+  glow_anemone: false,
+  sunken_chest: false,
   // Set dressing (src/gen/dress.ts): small floor clutter, never in the way.
   skull_pile: false,
   candles: false,
@@ -98,6 +108,7 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   lm_statue: true,
   lm_cauldron: true,
   lm_hoard: true,
+  lm_drowned_shrine: true,
   lm_great_tree: true,
   lm_dead_tree: true,
   lm_cairn: true,
@@ -121,6 +132,7 @@ const THEME_PROPS: Record<string, string[]> = {
   peaks: ['boulder', 'standing_stone', 'gnarled_tree', 'snow_drift', 'crystal', 'campfire', 'lm_cairn'],
   hell: ['altar', 'iron_bars', 'sigil', 'chain', 'brazier', 'statue', 'broken_pillar', 'cauldron', 'cage', 'lm_cauldron'],
   lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier', 'lm_hoard'],
+  drowned: ['coral', 'kelp', 'shell_pile', 'anchor', 'sunken_altar', 'drowned_statue', 'giant_clam', 'glow_anemone', 'sunken_chest', 'broken_pillar', 'fallen_column', 'chain', 'statue', 'lm_drowned_shrine'],
   ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire', 'gravestone', 'lm_statue'],
 };
 const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug', 'keg', 'trunk', 'lantern', 'pallet'];

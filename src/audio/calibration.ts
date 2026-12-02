@@ -82,5 +82,6 @@ export const AMB_LEVEL: Record<ThemeId, number> = {
   lair: 0.15,
   forest: 0.15,
   marsh: 0.15,
+  drowned: 0.14,
   peaks: 0.14,
 };

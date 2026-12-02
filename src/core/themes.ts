@@ -78,6 +78,11 @@ export const THEMES: Record<ThemeId, ThemeInfo> = {
     name: 'The Drowned Fen',
     tagline: 'Islands of mud in standing water, reeds higher than your head, lights that move.',
   },
+  drowned: {
+    id: 'drowned',
+    name: 'The Drowned Temple',
+    tagline: 'Flooded halls, pale columns under green water, and a shrine nobody left dry.',
+  },
   peaks: {
     id: 'peaks',
     name: 'The Windswept Heights',
@@ -150,6 +155,7 @@ export const THEME_RANGE: Record<ThemeId, [minDepth: number, maxDepth: number]> 
   ice: [10, 18],
   ruin: [12, 19],
   hell: [15, 19],
+  drowned: [10, 16],
   lair: [20, 20],
 };
 

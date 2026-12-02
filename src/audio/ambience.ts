@@ -972,6 +972,56 @@ const BEDS: Record<ThemeId, BedDef> = {
       ];
     },
   },
+  drowned: {
+    verb: 0.55,
+    build(rig, out) {
+      // A flooded hall: a slow sea-swell in low-passed noise, a hollow stone resonance, a faint deep tone.
+      const swell = rig.gain(0.5, out);
+      rig.lfo(0.06, 0.3, swell.gain);
+      const lp = rig.filter('lowpass', 420, 0.6, swell);
+      rig.lfo(0.035, 150, lp.frequency);
+      rig.noiseLoop(lp);
+      const hollow = rig.gain(1.0, out);
+      rig.lfo(0.045, 0.3, hollow.gain);
+      rig.noiseLoop(rig.filter('bandpass', 110, 5, hollow));
+      rig.osc('sine', 49, rig.gain(0.09, out));
+      // A thin wet sheen far off.
+      const sheen = rig.gain(0.04, out);
+      rig.lfo(0.09, 0.025, sheen.gain);
+      rig.noiseLoop(rig.filter('bandpass', 2000, 1.0, sheen));
+    },
+    events(emit, rng) {
+      return [
+        {
+          // Slow drips into still water, with a long hollow echo.
+          minGap: 1.2, maxGap: 4.5, firstDelay: [0.5, 2],
+          fire: (t) => {
+            const f = between(rng, 380, 820);
+            const pan = between(rng, -0.7, 0.7);
+            emit([ping('sine', f, 0, 0.16, 0.45, { freqEnd: f * 1.8 }), ping('sine', f * 2.3, 0, 0.06, 0.1)], 0.9, t, pan);
+            emit([ping('sine', f * 0.96, 0, 0.2, 0.18, { freqEnd: f * 1.7 })], 1, t + between(rng, 0.3, 0.55), -pan * 0.5);
+          },
+        },
+        {
+          // Rare deep bell, as if struck underwater a long way off.
+          minGap: 26, maxGap: 60, firstDelay: [12, 30],
+          fire: (t) => {
+            const f = between(rng, 98, 147);
+            const pan = between(rng, -0.4, 0.4);
+            emit([ping('sine', f, 0, 2.6, 0.32, { freqEnd: f * 0.985 }), ping('sine', f * 2.01, 0, 1.4, 0.1), puff('lowpass', 400, 0, 0.1, 0.25)], 1, t, pan);
+          },
+        },
+        {
+          // A slow wash against stone.
+          minGap: 12, maxGap: 30, firstDelay: [6, 16],
+          fire: (t) => {
+            const pan = rng() < 0.5 ? -0.6 : 0.6;
+            emit([noise('bandpass', 700, 0, 1.4, 0.18, { a: 0.6, r: 0.8, freqEnd: 350, q: 0.7 })], 0.8, t, pan);
+          },
+        },
+      ];
+    },
+  },
   peaks: {
     verb: 0.5,
     build(rig, out) {
@@ -1044,7 +1094,7 @@ const BEDS: Record<ThemeId, BedDef> = {
   },
 };
 
-export const THEMES: readonly ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks'];
+export const THEMES: readonly ThemeId[] = ['warrens', 'crypt', 'depths', 'sewers', 'fungal', 'hold', 'library', 'foundry', 'ice', 'ruin', 'hell', 'lair', 'forest', 'marsh', 'peaks', 'drowned'];
 
 const LOOKAHEAD = 1.5;
 const TICK_MS = 400;
