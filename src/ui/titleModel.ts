@@ -23,6 +23,7 @@ export const THEME_COLOUR: Record<ThemeId, string> = {
   ruin: '#c2a888',
   hell: '#e5503e',
   lair: '#f2c14a',
+  necropolis: '#d9a441',
 };
 
 export interface FloorBand {

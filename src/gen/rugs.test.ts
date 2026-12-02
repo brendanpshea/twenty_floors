@@ -74,7 +74,7 @@ describe('rug table', () => {
   });
 });
 
-const DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, sewers: 4, fungal: 5, depths: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, forest: 7, marsh: 9, peaks: 11, lair: 20, drowned: 13 };
+const DEPTH: Record<ThemeId, number> = { warrens: 1, crypt: 2, sewers: 4, fungal: 5, depths: 6, hold: 8, library: 10, foundry: 12, ice: 14, ruin: 16, hell: 18, forest: 7, marsh: 9, peaks: 11, lair: 20, necropolis: 17, drowned: 13 };
 const plans: FloorPlan[] = [];
 for (const theme of THEMES) for (const seed of [1, 2, 3, 4, 5, 6]) plans.push(generateFloor({ seed, depth: DEPTH[theme], theme }));
 

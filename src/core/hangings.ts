@@ -40,11 +40,11 @@ export const HANGINGS: readonly HangingDef[] = [
   { id: 'banner_mask_tattered', file: 'banner_mask_tattered.webp', w: 216, h: 256, themes: ['crypt'], kind: 'banner', set: 'mourning' },
   { id: 'cloth_willow', file: 'cloth_willow.webp', w: 240, h: 256, themes: ['crypt'], kind: 'cloth', set: 'mourning' },
   { id: 'cloth_bark', file: 'cloth_bark.webp', w: 233, h: 256, themes: ['crypt', 'marsh', 'forest'], kind: 'cloth', set: 'woven' },
-  { id: 'plaque_beast', file: 'plaque_beast.webp', w: 256, h: 255, themes: ['crypt', 'ruin'], kind: 'shield', set: 'ancient' },
+  { id: 'plaque_beast', file: 'plaque_beast.webp', w: 256, h: 255, themes: ['crypt', 'ruin', 'necropolis'], kind: 'shield', set: 'ancient' },
   // Library
   { id: 'tapestry_star_map', file: 'tapestry_star_map.webp', w: 222, h: 256, themes: ['library'], kind: 'cloth', set: 'scholar', weight: 1.2 },
   { id: 'tapestry_medallion', file: 'tapestry_medallion.webp', w: 220, h: 256, themes: ['library'], kind: 'cloth', set: 'scholar' },
-  { id: 'banner_deco_sun', file: 'banner_deco_sun.webp', w: 242, h: 256, themes: ['library', 'foundry', 'ruin'], kind: 'banner', set: 'machine' },
+  { id: 'banner_deco_sun', file: 'banner_deco_sun.webp', w: 242, h: 256, themes: ['library', 'foundry', 'ruin', 'necropolis'], kind: 'banner', set: 'machine' },
   { id: 'scroll_crane', file: 'scroll_crane.webp', w: 206, h: 256, themes: ['library', 'peaks'], kind: 'banner', set: 'eastern' },
   { id: 'tapestry_llama', file: 'tapestry_llama.webp', w: 195, h: 256, themes: ['library', 'peaks'], kind: 'cloth', set: 'ancient' },
   // Second sheet (heraldic and eastern sets, any hold or library floor may use them)
@@ -68,9 +68,9 @@ export const HANGINGS: readonly HangingDef[] = [
   { id: 'banner_gear', file: 'banner_gear.webp', w: 244, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
   { id: 'tapestry_forge_city', file: 'tapestry_forge_city.webp', w: 256, h: 237, themes: ['foundry', 'ruin'], kind: 'cloth', set: 'machine' },
   { id: 'plaque_gears', file: 'plaque_gears.webp', w: 256, h: 256, themes: ['foundry', 'ruin'], kind: 'shield', set: 'machine' },
-  { id: 'banner_chevrons', file: 'banner_chevrons.webp', w: 158, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
-  { id: 'banner_golem', file: 'banner_golem.webp', w: 247, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
-  { id: 'cloth_shapes', file: 'cloth_shapes.webp', w: 256, h: 255, themes: ['foundry', 'ruin'], kind: 'cloth', set: 'machine' },
+  { id: 'banner_chevrons', file: 'banner_chevrons.webp', w: 158, h: 256, themes: ['foundry', 'ruin', 'necropolis'], kind: 'banner', set: 'machine' },
+  { id: 'banner_golem', file: 'banner_golem.webp', w: 247, h: 256, themes: ['foundry', 'ruin', 'necropolis'], kind: 'banner', set: 'machine' },
+  { id: 'cloth_shapes', file: 'cloth_shapes.webp', w: 256, h: 255, themes: ['foundry', 'ruin', 'necropolis'], kind: 'cloth', set: 'machine' },
   { id: 'banner_anvil', file: 'banner_anvil.webp', w: 247, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
   { id: 'banner_gear_scorched', file: 'banner_gear_scorched.webp', w: 246, h: 256, themes: ['foundry', 'ruin'], kind: 'banner', set: 'machine' },
   { id: 'banner_eyes', file: 'banner_eyes.webp', w: 229, h: 256, themes: ['hell', 'library', 'drowned'], kind: 'banner', set: 'eldritch' },
@@ -114,13 +114,14 @@ export const HANGING_PURPOSES: Partial<Record<ThemeId, readonly string[]>> = {
   hold: ['barracks', 'mess', 'armory', 'shrine'],
   crypt: ['tomb', 'ossuary', 'reliquary', 'shrine'],
   library: ['study', 'archive', 'shrine'],
+  necropolis: ['burial', 'frieze', 'reliquary'],
 };
 
 /** Per theme: how likely a set is picked relative to 1 (default 1). The eldritch pieces are a rare extra in libraries. */
 export const HANGING_SET_WEIGHT: Partial<Record<ThemeId, Partial<Record<HangingSet, number>>>> = { library: { eldritch: 0.3 } };
 
 /** Room purposes that never get one (broken or overgrown rooms). */
-export const NO_HANGING_PURPOSES: readonly string[] = ['ruined_stacks', 'collapsed', 'rot', 'overgrown', 'toppled', 'rockfall'];
+export const NO_HANGING_PURPOSES: readonly string[] = ['sanded', 'ruined_stacks', 'collapsed', 'rot', 'overgrown', 'toppled', 'rockfall'];
 
 export const HANGING_TUNING = {
   /** Master switch: off, no floor has a hanging. */
@@ -129,7 +130,7 @@ export const HANGING_TUNING = {
    * Themes whose floors get hangings. The table may name any theme; only these have walls that suit flat hangings (dressed
    * masonry; rough, jagged and foliage walls have wobbling corners and would leave the quad floating or sunk).
    */
-  themes: ['hold', 'crypt', 'library', 'ruin', 'hell', 'drowned'] as readonly ThemeId[],
+  themes: ['hold', 'crypt', 'library', 'ruin', 'hell', 'necropolis', 'drowned'] as readonly ThemeId[],
   /** Chance that an ordinary room gets any (more for preferred purposes, boss halls and entrance halls). */
   roomChance: 0.45,
   preferredBoost: 1.5,

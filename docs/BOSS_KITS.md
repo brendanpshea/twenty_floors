@@ -208,6 +208,11 @@ Misses: floor 9 (-11, the room budget jumps in chunks), floor 10 (+8), 12 (+18, 
 
 **Boss room only** (plain boss, no kit, fresh rested hero, 40 fights, seeds 700+; the bane is the creature bane in the pack, the first one tried): library 10 shield guardian 55 to 100 with Speed; library 11 stone golem 48 to 88 (Speed); foundry 12 clay golem 58 to 90 (Stoneskin); foundry 13 stone golem 40 to 75 (Speed); ice 14 remorhaz 58 to 88 (Resistance Fire); ice 15 white dragon 58 to 90 (Speed), 88 (Heroism), 53 (Resistance Cold); ruin 16 storm giant 78 to 83 (Resistance Lightning), 88 (Speed); ruin 17 green dragon 55 to 78 (Speed), 68 (Heroism), 58 (Resistance Poison); hell 18 balor 48 to 73 (Resistance Fire); hell 19 marilith 63 to 88 (Speed). The numbers were taken before the dragon bane list was changed (the dragon rows with Speed or Heroism are the new list's values). Floor 16 (storm giant) is still soft without a bane (78).
 
+**The necropolis floors** (2 December 2026; `KITFLOORS=1 KF_THEME=necropolis KF_CHANCE=0.7 KF_MODES=natural`, 30 to 40 runs a floor, a pass of five floors about 4 minutes): first-attempt clears
+14: 63, 15: 50, 16: 50, 17: 53, 18: 53, 19: 50 (targets 57, 55, 54, 52, 51, 50). The first guess, the ruin's old budgets and escort scales, gave 30, 27, 40, 53, 40, 37: the mummy lord floors were walls (boss deaths 21 of 30) with the
+necropolis's undead escorts, the lich floors 18 and 19 lost their rooms. Escort scales were cut to 0.75, 0.65 and 0.62 (floors 14 to 16), the mummy lord's ramp zeroed on 15 (`mummy_lord@15`), and the 18 and 19 budgets lowered
+(14500 and 13000 then 16500 and 14800 after an over-correction to 67 and 63). The ruin's restored floors: 14 (cloud giant) 77 at its old numbers, so budget 8543 to 10200 and scale 1.84 to 2.4 (65), 16 (storm giant) 57, 18 (storm giant) 50.
+
 **Run times:** one whole-floor sweep of floors 3-20 at 60 runs took about 2 minutes (four passes in all: baseline, first ramp, one re-tune, one confirmation); a boss-room check of ten cells at 40 fights about 45 seconds.
 
 **Tests changed deliberately:** `balance.test.ts` measures floor 12 at its tuned depthScale (at a multiplier of 1 the clay golem floor with the ramp gave 15%, bound 0.2; the real game never plays it untuned); a second spirit of one kind in a fight is lettered ("Grave Spirit B", `combat.ts`) after the smoke test caught two spirits with one name on the initiative strip; `bossKits.test.ts` no longer requires creature-bane bosses to be kit-free; `data.test.ts` skips the spell effects of `monster_call_*` / `monster_power_word*` actions.
@@ -244,18 +249,21 @@ turn; none is called when the boss already has `SUMMON_CAP` spirits). DC about t
 | Adult green dragon | ruin 15, 17, 19 | Grasping Roots (2 bursts, STR 18 or restrained, slows ground 3 rounds), Wall of Thorns (a line of 6, DEX 18, 2d10 piercing, thorny ground 1d8), Luring Mist (WIS 18 or pulled 4 cells toward the dragon) |
 | Adult red dragon | lair 20 (not used, see below) | Magma Eruption (3 bursts, DEX 21, 3d10 fire, burning ground 2d6), Tremor (DEX 21 or prone), Volcanic Gas (CON 21 or poisoned, lingering gas) |
 | Aboleth | marsh 10, drowned 11, 13, 14, 16, sewers | Grasping Slime (STR 16 or restrained, slows ground), Tentacle Lash (a line of 5, STR 16, 3d8), Psychic Drain (WIS 16, 3d8 psychic), Slime Spirit (summons an aberrant spirit) |
-| Lich | ruin 18 | Life Drain (2 bursts, CON 20, 3d10 necrotic), Spectral Hand (STR 20 or restrained, 2d8 force), Stilled Air (WIS 20 or slowed) |
-| Mummy lord | ruin 14, 16 | Whirling Sand (CON 17, 2d8, blinded), Dread of the Tomb (WIS 17 or frightened), Grasping Hands (STR 17 or restrained, slows ground) |
+| Lich | necropolis 17, 18, 19 | Life Drain (2 bursts, CON 20, 3d10 necrotic), Spectral Hand (STR 20 or restrained, 2d8 force), Stilled Air (WIS 20 or slowed) |
+| Mummy lord | necropolis 14, 15, 16 | Whirling Sand (CON 17, 2d8, blinded), Dread of the Tomb (WIS 17 or frightened), Grasping Hands (STR 17 or restrained, slows ground) |
 | Vampire | ruin 13 | Grasping Shadows (STR 17 or restrained, slows ground), Chill Mist (slows ground, 2d6 necrotic a turn, CON 17 half), Bat Swarm (summons a Wild spirit as a bat swarm) |
 
 Not done: **wall cells** (blocked cells for N rounds; the thorns and ice are difficult, damaging ground instead of a wall), a real **silence** for the lich
 (there is no silence condition; Stilled Air slows), the **floor-20 dragons** (the lair floor keeps its own system, `src/core/lair.ts`, `lairRound`: five
 strikes a round plus colour effects, a different shape from one action a round; `lairBoss` returns nothing when the plan has `hazards.lair`, so a floor-20
 dragon never gets both. The adult red dragon's actions are therefore only in the data and the unit tests until a red dragon is a floor boss elsewhere).
-The undead (lich, mummy lord, vampire) now also list the `ruin` theme (`EXTRA_THEMES` in the data file) so they can be floor bosses there.
+The undead now also list late themes (`EXTRA_THEMES` in the data file) so they can be floor bosses there: the vampire the `ruin`, the lich and the mummy lord the
+`necropolis` (the Sunken Necropolis, home floor 17, floors 14 to 19; see "The Sunken Necropolis" in docs/STATUS.md).
 
-**Floors changed** (`src/rules/encounterTable.ts`): ruin 13 treant to vampire, ruin 14 cloud giant to mummy lord, ruin 16 storm giant to mummy lord, ruin 18 storm
-giant to lich (ruin 12, 15, 17, 19 keep their bosses). The fixed run gets the mummy lord on floor 16 and keeps the green dragon on 17; the others show in randomized runs.
+**Floors changed** (`src/rules/encounterTable.ts`): ruin 13 treant to vampire (the only swap the ruin keeps). The mummy lord and the lich first replaced the ruin's cloud giant (14),
+storm giants (16, 18); they now belong to the new necropolis theme (mummy lord 14, 15, 16; lich 17, 18, 19, with the budgets and escort scales the ruin floors 14, 16 and 18 had
+been tuned with), and the ruin has its giants back (14 cloud giant, 16 and 18 storm giant). The vampire floor stays on the ruin, so the ruin keeps variety:
+treant, vampire, cloud giant, green dragon, storm giant. Randomized runs only show the necropolis in 14 to 19.
 Escort scales for the mummy lord floors were cut (14: 1.84 to 1.0, 16: 1.31 to 0.8): a CR 15 undead with legendary actions is its own wall.
 New creature banes (`CREATURE_BANES`): lich Potion of Speed, then Protection from Evil and Good; mummy lord Heroism, then Resistance (Necrotic); vampire Protection
 from Evil and Good, then Heroism. (Mummies are vulnerable to fire, but there is no fire consumable to hand the hero: Alchemist's Fire and a radiant weapon do not exist as items.)
@@ -288,9 +296,12 @@ boss with the reduced ramp but no lair actions; the bane is the first creature b
 | Adult green dragon | ruin 17 | 75% | 53% | 68% | Heroism (Speed: 80%) |
 | Aboleth | marsh 10 | 75% | 38% | 73% | Protection from Evil and Good |
 | Vampire | ruin 13 | 68% | 23% | 50% | Protection from Evil and Good |
-| Mummy lord | ruin 14 | 43% | 35% | 78% | Heroism |
-| Mummy lord | ruin 16 | 83% | 70% | 78% | Heroism |
-| Lich | ruin 18 | 80% | 65% | 83% | Speed (Protection: 60%) |
+| Mummy lord | necropolis 14 | 80% | 25% | 85% | Heroism |
+| Mummy lord | necropolis 16 | 75% | 45% | 75% | Heroism |
+| Lich | necropolis 17 | 65% | 30% | 85% | Speed |
+| Lich | necropolis 18 | 90% | 75% | 85% | Speed |
+
+(The mummy lord and lich rows moved from the ruin to the necropolis on 2 December 2026: 20 fights a cell, same seeds, necropolis cast and escorts; the ruin 14 and 16 rows were 43/35/78 and 83/70/78, the ruin 18 lich 80/65/83.)
 
 The lair costs the hero 10 to 40 points (it spends its turns stepping out). The dragons' Heroism bane (a fear answer) is weaker than Speed against the lair; the lists put Heroism first for
 the Frightful Presence, which the lair does not change. Silver 17 and the white 16 / mummy 16 / lich 18 rooms are soft without a bane (55 to 75%), within noise of the 50-65% aim.

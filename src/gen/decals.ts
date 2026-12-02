@@ -234,6 +234,12 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
     if (theme === 'foundry' || theme === 'sewers') near('tar_puddle', 0.3, 1);
     if (theme === 'ruin' || theme === 'depths' || purpose === 'collapsed' || purpose === 'rockfall' || purpose === 'toppled') near('dust_rubble', 0.4, 2, (i) => wallN(i) + rg.next());
     if (theme === 'ruin') near('sand_drift', 0.3, 1, (i) => wallN(i) + rg.next());
+    // The necropolis is buried in sand and gravel, and its dead are old: drifts along the walls, fallen stone, scattered bone.
+    if (theme === 'necropolis') {
+      near('sand_drift', 0.7, 2, (i) => wallN(i) + rg.next());
+      near('dust_rubble', 0.3, 1, (i) => wallN(i) + rg.next());
+      if (purpose === 'burial' || purpose === 'embalming' || purpose === 'reliquary') near('bone_scatter', 0.4, 1, (i) => wallN(i) + rg.next());
+    }
     if (theme === 'ice') near('ice_puddle', 0.4, 2);
     if (theme === 'drowned') near('dust_rubble', 0.3, 1, (i) => wallN(i) + rg.next());
     // A web in a corner (crypt, depths and forest stand for the cave-like themes).

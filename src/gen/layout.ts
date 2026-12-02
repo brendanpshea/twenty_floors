@@ -38,7 +38,7 @@ export interface DecorCtx {
   exit: GridPos;
 }
 
-export const LIGHT_TYPES = new Set(['torch', 'campfire', 'brazier', 'mushrooms', 'crystal', 'giant_mushroom', 'candelabra', 'forge', 'crucible', 'sigil', 'gold_pile', 'candles', 'ashes', 'lm_tent', 'lm_obelisk', 'lm_reading', 'lm_works', 'lm_ice_spire', 'lm_dead_tree', 'lm_great_tree']);
+export const LIGHT_TYPES = new Set(['torch', 'campfire', 'brazier', 'mushrooms', 'crystal', 'giant_mushroom', 'candelabra', 'forge', 'crucible', 'sigil', 'gold_pile', 'candles', 'ashes', 'lm_tent', 'lm_obelisk', 'lm_reading', 'lm_works', 'lm_ice_spire', 'lm_tomb_gate', 'lm_dead_tree', 'lm_great_tree']);
 for (const t of ['glow_anemone', 'giant_clam', 'lm_drowned_shrine']) LIGHT_TYPES.add(t);
 
 /**

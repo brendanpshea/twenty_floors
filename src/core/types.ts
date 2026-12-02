@@ -51,7 +51,7 @@ export const CellKind = {
 } as const;
 export type CellKind = (typeof CellKind)[keyof typeof CellKind];
 
-export type ThemeId = 'warrens' | 'crypt' | 'depths' | 'sewers' | 'fungal' | 'hold' | 'library' | 'foundry' | 'ice' | 'ruin' | 'hell' | 'lair' | 'forest' | 'marsh' | 'peaks' | 'drowned';
+export type ThemeId = 'warrens' | 'crypt' | 'depths' | 'sewers' | 'fungal' | 'hold' | 'library' | 'foundry' | 'ice' | 'ruin' | 'hell' | 'lair' | 'forest' | 'marsh' | 'peaks' | 'necropolis' | 'drowned';
 
 export type RoomRole = 'entrance' | 'combat' | 'treasure' | 'boss' | 'passage';
 

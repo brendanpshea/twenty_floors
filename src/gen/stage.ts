@@ -55,6 +55,7 @@ export const COVER_PROPS: Record<ThemeId, string[]> = {
   forest: ['gnarled_tree', 'log', 'standing_stone'],
   marsh: ['gnarled_tree', 'log'],
   peaks: ['boulder', 'standing_stone'],
+  necropolis: ['bundle_pillar', 'stele', 'burial_case', 'statue'],
 };
 
 /** What a camp or vigil gathers round, per theme (blocking props that also give light or work). */
@@ -75,6 +76,7 @@ export const CENTRE_PROPS: Record<ThemeId, string[]> = {
   forest: ['campfire'],
   marsh: ['campfire'],
   peaks: ['campfire'],
+  necropolis: ['brazier'],
 };
 
 export function addProp(env: StageEnv, log: EditLog, type: string, x: number, y: number, rot: number, blocking: boolean): boolean {
@@ -353,6 +355,7 @@ export const HAZARD_MENU: Record<ThemeId, string[]> = {
   forest: ['prop:campfire', 'pool', 'pool', 'pit'],
   marsh: ['pool', 'pool', 'prop:campfire', 'pit'],
   peaks: ['prop:campfire'],
+  necropolis: ['pit', 'prop:brazier', 'prop:brazier'],
 };
 
 const BLOBS: Array<Array<[number, number]>> = [

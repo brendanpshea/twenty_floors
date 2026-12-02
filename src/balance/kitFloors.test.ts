@@ -1,4 +1,5 @@
 import { describe, it } from 'vitest';
+import type { ThemeId } from '../core/types';
 import { ENCOUNTER_TUNING } from '../rules';
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
 import { measureFloor } from './floorFit.shared';
@@ -7,7 +8,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 
 /**
  * Whole-floor first-try clear rates with boss kits off and on (opt-in: KITFLOORS=1). KF_DEPTHS (default 3,6,9,12,15,18), KF_RUNS (default 20),
- * KF_CHANCE (kit chance, default 1), KF_MODES (default off,natural), KF_KITHP / KF_KITDC / KF_DMG (JSON or number overrides of KIT_TUNING), KF_KIT (hero kit, default a).
+ * KF_THEME (a theme to play the floors on instead of the fixed run's, e.g. necropolis), KF_CHANCE (kit chance, default 1), KF_MODES (default off,natural), KF_KITHP / KF_KITDC / KF_DMG (JSON or number overrides of KIT_TUNING), KF_KIT (hero kit, default a).
  */
 describe('boss kit floor clears', () => {
   it.skipIf(!env['KITFLOORS'])('REPORT floors', () => {
@@ -22,7 +23,7 @@ describe('boss kit floor clears', () => {
       const row: string[] = [];
       for (const m of modes) {
         KIT_CONTROL.mode = m;
-        const r = measureFloor(d, env['KF_MULT'] ? Number(env['KF_MULT']) : (ENCOUNTER_TUNING.depthScale[d - 1] ?? 1), runs, Number(env['KF_SEED'] ?? 4000) + d, 'expert', env['KF_KIT'] ?? 'a');
+        const r = measureFloor(d, env['KF_MULT'] ? Number(env['KF_MULT']) : (ENCOUNTER_TUNING.depthScale[d - 1] ?? 1), runs, Number(env['KF_SEED'] ?? 4000) + d, 'expert', env['KF_KIT'] ?? 'a', 'blink_dog', env['KF_THEME'] as ThemeId | undefined);
         if (env['KF_KILLERS']) console.log(m, JSON.stringify(r.killers));
         row.push(`${m} ${Math.round((100 * r.clears) / r.runs)}% (boss deaths ${r.bossDeaths}, room ${r.roomDeaths})`);
       }

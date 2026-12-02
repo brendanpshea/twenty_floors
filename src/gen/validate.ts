@@ -112,6 +112,16 @@ export const PROP_BLOCKING: Record<string, boolean> = {
   lm_great_tree: true,
   lm_dead_tree: true,
   lm_cairn: true,
+  // The necropolis
+  canopic_jar: true,
+  sand_drift: false,
+  bundle_pillar: true,
+  burial_case: true,
+  stele: true,
+  burial_goods: false,
+  scarab_cluster: false,
+  bier: true,
+  lm_tomb_gate: true,
 };
 
 /** Landmark prop types (one per theme, see dressData LANDMARKS). */
@@ -133,6 +143,7 @@ const THEME_PROPS: Record<string, string[]> = {
   hell: ['altar', 'iron_bars', 'sigil', 'chain', 'brazier', 'statue', 'broken_pillar', 'cauldron', 'cage', 'lm_cauldron'],
   lair: ['gold_pile', 'dragon_bones', 'stalagmite', 'brazier', 'lm_hoard'],
   drowned: ['coral', 'kelp', 'shell_pile', 'anchor', 'sunken_altar', 'drowned_statue', 'giant_clam', 'glow_anemone', 'sunken_chest', 'broken_pillar', 'fallen_column', 'chain', 'statue', 'lm_drowned_shrine'],
+  necropolis: ['sarcophagus', 'statue', 'brazier', 'fallen_column', 'broken_pillar', 'urn', 'canopic_jar', 'sand_drift', 'bundle_pillar', 'burial_case', 'stele', 'burial_goods', 'scarab_cluster', 'bier', 'lm_tomb_gate'],
   ruin: ['gnarled_tree', 'bush', 'vines', 'fallen_column', 'broken_pillar', 'statue', 'mushrooms', 'brazier', 'campfire', 'gravestone', 'lm_statue'],
 };
 const COMMON_PROPS = ['torch', 'rubble', 'pillar', 'crate', 'barrel', 'bones', 'cobweb', 'skull_pile', 'candles', 'bedroll', 'pot', 'sack', 'ashes', 'scorch', 'slime', 'husk', 'planks', 'rug', 'keg', 'trunk', 'lantern', 'pallet'];

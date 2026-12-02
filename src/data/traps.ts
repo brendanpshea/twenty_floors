@@ -237,11 +237,13 @@ export function trapVariant(id: TrapId, theme: ThemeId): { name: string; damageT
       case 'marsh':
         return { name: 'Acid-Casting Statue', damageType: 'acid' };
       case 'crypt':
+      case 'necropolis':
         return { name: 'Death-Casting Statue', damageType: 'necrotic' };
       default:
         break;
     }
   }
+  if (id === 'hiddenPit' && theme === 'necropolis') return { name: 'Sand Pit', damageType: def.damageType };
   if (id === 'poisonedDarts' && theme === 'sewers') return { name: 'Acid Darts', damageType: 'acid' };
   return { name: def.name, damageType: def.damageType };
 }

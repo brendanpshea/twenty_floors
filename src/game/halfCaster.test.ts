@@ -23,8 +23,11 @@ afterAll(() => {
   ENCOUNTER_TUNING.monsterMaxDepth = savedMax;
 });
 
+// Floor 4 of run seed 5 is a fungal floor (pinned: the run plan changes whenever a theme is added to the pool).
+const FLOOR4 = { depth: 4, theme: 'fungal' as const };
+
 async function enter(level: number, companion = false) {
-  const h = makeHarness({ reveal: true });
+  const h = makeHarness({ reveal: true, ...FLOOR4 });
   const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(level), shortRestsLeft: 1, ...(companion ? { companion: newCompanionState('pseudodragon', level) } : {}) };
   const s = new FloorSession(h.deps, run, 1);
   await s.enter();
@@ -124,7 +127,7 @@ describe('recalling a dispersed companion', () => {
   });
 
   it('a Fighter has no recall, so the panel offers nothing', async () => {
-    const h = makeHarness({ reveal: true });
+    const h = makeHarness({ reveal: true, ...FLOOR4 });
     const run: RunState = { slot: 1, runSeed: 5, depth: 4, pc: testHero(4, 'fighter'), shortRestsLeft: 1, companion: newCompanionState('pseudodragon', 4) };
     const s = new FloorSession(h.deps, run, 1);
     await s.enter();

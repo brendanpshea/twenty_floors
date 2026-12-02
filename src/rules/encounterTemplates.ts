@@ -30,6 +30,13 @@ export const ENCOUNTER_TEMPLATES: Partial<Record<ThemeId, EncounterTemplate[]>> 
   ],
   // The Scaleborn warbands (src/data/monsters/scaleborn.ts): a singer or a sorcerer at the back, the axe and the fists in front.
   peaks: [{ leader: 'venomscale_whisperer', members: ['rimescale_stalker', 'cinderscale_ravager'] }],
+  // The tomb-robbers (Scaleborn warbands) and the dead who keep the halls.
+  necropolis: [
+    { leader: 'mirescale_bloodcaller', members: ['cinderscale_ravager', 'venomscale_whisperer'] },
+    { leader: 'venomscale_whisperer', members: ['cinderscale_ravager', 'stormscale_windfist'] },
+    { leader: 'wight_lord', members: ['wight', 'mummy'] },
+    { leader: 'mummy', members: ['swarm_of_crawling_claws', 'skeleton'] },
+  ],
   ruin: [
     { leader: 'venomscale_whisperer', members: ['cinderscale_ravager', 'stormscale_windfist'] },
     { leader: 'mirescale_bloodcaller', members: ['cinderscale_ravager', 'venomscale_whisperer'] },

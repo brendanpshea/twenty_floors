@@ -12,7 +12,8 @@ beforeAll(() => { ENCOUNTER_TUNING.depthScale = savedScale.map((v, i) => (i === 
 afterAll(() => { ENCOUNTER_TUNING.depthScale = savedScale; });
 
 async function enter(companion: boolean, seed = 5, depth = 4) {
-  const h = makeHarness({ reveal: true });
+  // Floor 4 of run seed 5 is a fungal floor (pinned: the run plan changes whenever a theme is added to the pool).
+  const h = makeHarness({ reveal: true, ...(seed === 5 && depth === 4 ? { depth, theme: 'fungal' as const } : {}) });
   const level = 4;
   const s = new FloorSession(
     h.deps,

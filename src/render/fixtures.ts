@@ -95,7 +95,7 @@ export class Draft {
     ];
     return {
       seed,
-      depth: theme === 'warrens' ? 1 : theme === 'crypt' ? 2 : theme === 'sewers' ? 4 : theme === 'fungal' ? 6 : theme === 'hold' ? 8 : theme === 'library' ? 10 : theme === 'foundry' ? 12 : theme === 'ice' ? 14 : theme === 'ruin' ? 16 : theme === 'hell' ? 18 : theme === 'lair' ? 20 : theme === 'forest' ? 3 : theme === 'marsh' ? 6 : theme === 'peaks' ? 9 : theme === 'drowned' ? 13 : 3,
+      depth: theme === 'warrens' ? 1 : theme === 'crypt' ? 2 : theme === 'sewers' ? 4 : theme === 'fungal' ? 6 : theme === 'hold' ? 8 : theme === 'library' ? 10 : theme === 'foundry' ? 12 : theme === 'ice' ? 14 : theme === 'ruin' ? 16 : theme === 'hell' ? 18 : theme === 'lair' ? 20 : theme === 'forest' ? 3 : theme === 'marsh' ? 6 : theme === 'peaks' ? 9 : theme === 'necropolis' ? 17 : theme === 'drowned' ? 13 : 3,
       theme,
       width: this.w,
       height: this.h,
@@ -125,12 +125,12 @@ export function autoLights(d: Draft, theme: ThemeId): void {
     const { x, y } = p.pos;
     switch (p.type) {
       case 'torch': {
-        const warm = theme === 'warrens' || theme === 'lair' || theme === 'ice' || theme === 'hold' || theme === 'foundry' || theme === 'ruin' || (theme === 'crypt' && (x + y) % 4 === 0);
+        const warm = theme === 'warrens' || theme === 'lair' || theme === 'ice' || theme === 'hold' || theme === 'foundry' || theme === 'ruin' || theme === 'necropolis' || (theme === 'crypt' && (x + y) % 4 === 0);
         d.light(x, y, theme === 'hell' ? 0xff4a22 : theme === 'library' ? 0x90c8ff : theme === 'drowned' ? 0x60e8d4 : warm || theme === 'sewers' ? 0xffa050 : theme === 'fungal' ? 0x60f0c0 : theme === 'crypt' ? 0x60d8f0 : 0xa070ff, 1.1, theme === 'depths' ? 5 : 6.5);
         break;
       }
       case 'brazier':
-        d.light(x, y, theme === 'hell' ? 0xff3a1a : theme === 'lair' ? 0xff9028 : theme === 'library' ? 0x90c8ff : theme === 'warrens' || theme === 'sewers' || theme === 'hold' || theme === 'foundry' || theme === 'ruin' ? 0xff8a30 : theme === 'fungal' ? 0x58e8b8 : theme === 'crypt' ? 0x58d0e8 : 0x9060ff, 1.3, 6);
+        d.light(x, y, theme === 'hell' ? 0xff3a1a : theme === 'lair' ? 0xff9028 : theme === 'library' ? 0x90c8ff : theme === 'warrens' || theme === 'sewers' || theme === 'hold' || theme === 'foundry' || theme === 'ruin' || theme === 'necropolis' ? 0xff8a30 : theme === 'fungal' ? 0x58e8b8 : theme === 'crypt' ? 0x58d0e8 : 0x9060ff, 1.3, 6);
         break;
       case 'candelabra':
         d.light(x, y, 0x90c8ff, 1.2, 6);
@@ -560,6 +560,45 @@ function ruin(): FloorPlan {
   return d.toPlan('ruin', { x: 3, y: 3 }, { x: 21, y: 15 }, 1010, [{ x: 4, y: 4 }, { x: 14, y: 6 }]);
 }
 
+function necropolis(): FloorPlan {
+  const d = new Draft(24, 24);
+  d.rect(1, 1, 8, 6); // A: antechamber
+  d.rect(10, 3, 14, 4); // trap corridor
+  d.set(9, 3, DOOR); d.set(9, 4, DOOR); d.set(15, 3, DOOR); d.set(15, 4, DOOR);
+  d.rect(16, 1, 22, 6); // B: burial hall
+  d.set(4, 7, DOOR);
+  d.rect(1, 8, 14, 14); // C: colonnade hall, sand-choked
+  d.set(19, 7, DOOR);
+  d.rect(16, 8, 22, 14, FLOOR, 1); // D: sepulchre dais
+  d.set(15, 11, DOOR);
+  d.rect(1, 16, 22, 22); // E: pit hall
+  d.rect(5, 18, 8, 20, CHASM);
+  d.rect(15, 18, 18, 20, CHASM);
+  d.set(7, 15, DOOR);
+  d.wallsAround();
+  const P = d.prop.bind(d);
+  P('torch', 2, 1, 0); P('torch', 7, 1, 0); P('torch', 1, 4, 3); P('torch', 8, 4, 1); P('torch', 1, 9, 3); P('torch', 14, 9, 1);
+  P('torch', 17, 1, 0); P('torch', 21, 1, 0); P('torch', 2, 22, 2); P('torch', 21, 22, 2); P('torch', 17, 8, 0);
+  // antechamber: reed pillars, a stele, jars, goods, brazier
+  P('bundle_pillar', 3, 3); P('bundle_pillar', 6, 3); P('stele', 4, 1, 2); P('canopic_jar', 1, 2); P('canopic_jar', 1, 3, 1); P('burial_goods', 7, 5, 1, false);
+  P('brazier', 8, 2); P('sand_drift', 2, 5, 0, false); P('sand_drift', 5, 6, 1, false);
+  // burial hall: sarcophagi, cases against the wall, a bier
+  P('sarcophagus', 17, 3, 0); P('sarcophagus', 20, 3, 0); P('burial_case', 22, 2, 2); P('burial_case', 22, 4, 2); P('bier', 18, 5, 0); P('canopic_jar', 16, 1, 1); P('canopic_jar', 21, 5);
+  P('scarab_cluster', 19, 6, 0, false); P('burial_goods', 16, 5, 0, false);
+  // colonnade hall
+  for (const x of [3, 6, 9, 12]) { P('bundle_pillar', x, 10); P('bundle_pillar', x, 12); }
+  P('stele', 2, 8, 0); P('stele', 13, 8, 0); P('statue', 7, 14, 2);
+  for (const [x, y] of [[2, 10], [4, 11], [8, 9], [10, 13], [5, 13], [12, 11], [2, 13], [9, 14]] as const) P('sand_drift', x, y, (x + y) % 4, false);
+  P('scarab_cluster', 11, 9, 0, false); P('scarab_cluster', 3, 14, 1, false); P('fallen_column', 11, 14, 1); P('brazier', 1, 14);
+  // dais
+  P('lm_tomb_gate', 20, 10); P('brazier', 17, 9); P('brazier', 17, 13); P('bier', 21, 13, 0); P('canopic_jar', 22, 9);
+  // pit hall
+  P('bundle_pillar', 3, 17); P('bundle_pillar', 20, 17); P('broken_pillar', 12, 19); P('sand_drift', 11, 21, 0, false); P('sand_drift', 4, 22, 1, false); P('brazier', 2, 17);
+  P('burial_goods', 20, 21, 0, false); P('scarab_cluster', 13, 17, 2, false); P('bones', 10, 18);
+  autoLights(d, 'necropolis');
+  return d.toPlan('necropolis', { x: 3, y: 3 }, { x: 20, y: 12 }, 1016, [{ x: 7, y: 4 }, { x: 11, y: 13 }]);
+}
+
 function hell(): FloorPlan {
   const d = new Draft(26, 22);
   d.rect(2, 2, 23, 19);
@@ -712,7 +751,7 @@ function peaks(): FloorPlan {
   return d.toPlan('peaks', { x: 4, y: 4 }, { x: 22, y: 6 }, 1015, [{ x: 7, y: 5 }, { x: 13, y: 5 }]);
 }
 
-export const FIXTURES: Record<ThemeId, () => FloorPlan> = { warrens, crypt, sewers, fungal, hold, library, depths, foundry, ice, ruin, hell, lair, forest, marsh, peaks, drowned };
+export const FIXTURES: Record<ThemeId, () => FloorPlan> = { warrens, crypt, sewers, fungal, hold, library, depths, foundry, ice, ruin, hell, lair, forest, marsh, peaks, necropolis, drowned };
 
 export function makeFixture(theme: ThemeId): FloorPlan {
   return FIXTURES[theme]();

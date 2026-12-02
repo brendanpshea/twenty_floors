@@ -674,7 +674,7 @@ export const LATE_BOSS = {
     adult_green_dragon: 0.8,
     aboleth: 0.7,
     vampire: 0.5,
-    mummy_lord: 0.15, 'mummy_lord@14': 0, 'mummy_lord@16': 0.1,
+    mummy_lord: 0.15, 'mummy_lord@14': 0, 'mummy_lord@15': 0, 'mummy_lord@16': 0.1,
     lich: 0.6,
   } as Record<string, number>,
   /** Effective floors past 9 by depth (the bump is linear in this; the golem floors 10-13 need more than one a floor). */

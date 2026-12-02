@@ -29,7 +29,7 @@ import type { MissionGraph } from '../graph';
 
 const PITCH = 14;
 
-type Variant = 'nave' | 'tombs' | 'quad' | 'gallery' | 'entry' | 'vault' | 'throne' | 'grand' | 'collapsed' | 'moat' | 'pitHall';
+type Variant = 'nave' | 'tombs' | 'quad' | 'gallery' | 'entry' | 'vault' | 'throne' | 'grand' | 'collapsed' | 'moat' | 'pitHall' | 'dunes';
 type Shape = 'rect' | 'chamfer' | 'cross';
 
 interface RoomGeo {
@@ -59,6 +59,23 @@ export interface CryptOptions {
   forced?: Array<[number, number]>;
   /** Rectangles only, simple decoration. */
   plain?: boolean;
+  /**
+   * The sunken necropolis (src/gen/themes/necropolis.ts) builds on this architecture: no moat, sand-choked halls ('dunes'),
+   * fewer cross-shaped rooms, and `after` runs once the crypt's own decoration is done (it sees each room's geometry).
+   */
+  necropolis?: { after: (ctx: DecorCtx, rooms: NecroRoom[]) => void };
+}
+
+/** What the necropolis dresser may know of a room. */
+export interface NecroRoom {
+  id: number;
+  role: RoomRole;
+  variant: string;
+  hw: number;
+  hh: number;
+  cx: number;
+  cy: number;
+  ring: boolean;
 }
 
 export function genCrypt(graph: MissionGraph, rng: Rng, opts: CryptOptions = {}): Layout {
@@ -128,8 +145,10 @@ export function genCrypt(graph: MissionGraph, rng: Rng, opts: CryptOptions = {})
         spec = {
           w: rng.pick([8, 10]),
           h: rng.pick([8, 10]),
-          shape: rng.weighted<Shape>(['rect', 'cross', 'chamfer'], [0.4, 0.35, 0.25]),
-          variant: rng.weighted<Variant>(['nave', 'tombs', 'quad', 'gallery'], [0.3, 0.3, 0.2, 0.2]),
+          shape: rng.weighted<Shape>(['rect', 'cross', 'chamfer'], opts.necropolis ? [0.55, 0.15, 0.3] : [0.4, 0.35, 0.25]),
+          variant: opts.necropolis
+            ? rng.weighted<Variant>(['nave', 'tombs', 'quad', 'gallery', 'dunes'], [0.25, 0.25, 0.15, 0.15, 0.2])
+            : rng.weighted<Variant>(['nave', 'tombs', 'quad', 'gallery'], [0.3, 0.3, 0.2, 0.2]),
         };
     }
     if (opts.plain) spec = { ...spec, shape: 'rect', variant: role === 'combat' ? 'quad' : spec.variant };
@@ -138,7 +157,7 @@ export function genCrypt(graph: MissionGraph, rng: Rng, opts: CryptOptions = {})
 
   // Set piece: one memorable room per floor, chosen from what the floor can host.
   const combatIds = graph.roles.map((r, i) => (r === 'combat' ? i : -1)).filter((i) => i >= 0);
-  const pieces = opts.plain ? [] : ['ambulatory', 'grandNave', 'collapsed', 'moat', 'pitHall'];
+  const pieces = opts.plain ? [] : opts.necropolis ? ['ambulatory', 'grandNave', 'collapsed', 'pitHall'] : ['ambulatory', 'grandNave', 'collapsed', 'moat', 'pitHall'];
   const pieceName = pieces.length ? rng.pick(pieces) : 'none';
   if (pieceName === 'grandNave' || pieceName === 'collapsed' || pieceName === 'moat' || pieceName === 'pitHall') {
     const wide = combatIds.filter((i) => (specs[i] as Spec).w === 10 && (specs[i] as Spec).h === 10);
@@ -215,7 +234,10 @@ export function genCrypt(graph: MissionGraph, rng: Rng, opts: CryptOptions = {})
     grid: g,
     roles: graph.roles,
     edges,
-    decorate: (ctx) => decorate(ctx, geo, alcoves, !!opts.plain),
+    decorate: (ctx) => {
+      decorate(ctx, geo, alcoves, !!opts.plain);
+      opts.necropolis?.after(ctx, geo);
+    },
     setPiece: pieceName === 'none' ? 'plain' : pieceName,
   };
 }
@@ -471,6 +493,12 @@ function decorate(ctx: DecorCtx, geo: RoomGeo[], alcoves: Alcove[], plain: boole
         const lb = shortHalf >= 4 ? 2 : 1;
         for (let la = 1; la <= longHalf - 2; la += 2) sym('sarcophagus', la, lb, true, rotAlong);
         if (shortHalf >= 5) for (let la = 1; la <= longHalf - 3; la += 2) sym('urn', la, shortHalf - 1, true);
+        break;
+      }
+      case 'dunes': {
+        // A sand-choked hall (the necropolis dresser fills it with drifts): a pair of pillars and a brazier only.
+        sym('pillar', 2, 2, true);
+        if (longHalf >= 4) sym('brazier', longHalf - 1, shortHalf - 1, true);
         break;
       }
       case 'quad': {

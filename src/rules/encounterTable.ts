@@ -138,12 +138,22 @@ export const THEME_TUNING: ThemeTuning = {
   ruin: {
     12: { budget: 5097, boss: 'treant', bossScale: 3.44, modelClear: 0.65 },
     13: { budget: 8322, boss: 'vampire', bossScale: 3.77, modelClear: 0.60 },
-    14: { budget: 8543, boss: 'mummy_lord', bossScale: 1.0, modelClear: 0.65 },
+    // 14: hand-tuned (77% first-try at the old 8543 / 1.84, 65% now; docs/BOSS_KITS.md).
+    14: { budget: 10200, boss: 'cloud_giant', bossScale: 2.4, modelClear: 0.65 },
     15: { budget: 9883, boss: 'adult_green_dragon', bossScale: 1.45, modelClear: 0.84 },
-    16: { budget: 13680, boss: 'mummy_lord', bossScale: 0.8, modelClear: 0.73 },
+    16: { budget: 13680, boss: 'storm_giant', bossScale: 1.31, modelClear: 0.73 },
     17: { budget: 14804, boss: 'adult_green_dragon', bossScale: 2.89, modelClear: 0.71 },
-    18: { budget: 18408, boss: 'lich', bossScale: 1.14, modelClear: 0.81 },
+    18: { budget: 18408, boss: 'storm_giant', bossScale: 1.14, modelClear: 0.81 },
     19: { budget: 16605, boss: 'adult_green_dragon', bossScale: 1.59, modelClear: 0.73 },
+  },
+  // The Sunken Necropolis (hand-set from the ruin's old budgets, which its mummy lord and lich floors were tuned on; see docs/BOSS_KITS.md).
+  necropolis: {
+    14: { budget: 8000, boss: 'mummy_lord', bossScale: 0.75 },
+    15: { budget: 9100, boss: 'mummy_lord', bossScale: 0.65 },
+    16: { budget: 12600, boss: 'mummy_lord', bossScale: 0.62 },
+    17: { budget: 14804, boss: 'lich', bossScale: 1.0 },
+    18: { budget: 16500, boss: 'lich', bossScale: 1.07 },
+    19: { budget: 14800, boss: 'lich', bossScale: 1.0 },
   },
   hell: {
     15: { budget: 8753, boss: 'erinyes', bossScale: 2.80, modelClear: 0.51 },
