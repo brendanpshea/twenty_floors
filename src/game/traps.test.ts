@@ -24,6 +24,8 @@ async function floor(opts: { wis?: number; hp?: number; depth?: number; level?: 
   await s.enter();
   const st = s.state;
   st.traps.length = 0;
+  // A boss door would shut the route to the stairs (these tests walk toward them): the door is taken as open.
+  if (st.plan.lock?.kind === 'boss') st.nav.setGate?.(st.plan.lock.gate, false);
   const ctx = (s as unknown as { ctx: { reveal(): void } }).ctx;
   let outcome: FloorOutcome | null = null;
   void s.outcome.then((o) => (outcome = o));
