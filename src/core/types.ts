@@ -2577,10 +2577,13 @@ export interface PuzzleSpec {
   /** Integer 1 (gentle) to 10 (fiendish). */
   difficulty: number;
   /**
-   * Picture-cross only: the painted icon (public/assets/icons name) the board's picture is made from, normally the chest's main
-   * reward. Absent: a picture is picked from the seed. Part of the spec, so the same spec is still the same puzzle.
+   * Picture-cross only: the picture (a key of src/puzzles/picturePool.ts: an item icon name or "monsters/<id>" ...). Absent: the
+   * picture is picked from the seed and the floor's theme. Part of the spec, so the same spec is still the same puzzle.
    */
   picture?: string;
+  /** Picture-cross only: the floor's theme and depth, which the picture pick leans towards (its monsters, its decals). */
+  theme?: ThemeId;
+  floor?: number;
   /** Picture-cross only: the longest side the screen can show well (a phone asks for less than a desktop). Absent: no cap. */
   maxSide?: number;
 }

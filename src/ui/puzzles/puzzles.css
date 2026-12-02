@@ -2075,6 +2075,88 @@
   color: var(--tf-dim);
   text-align: center;
 }
+/* Colour mode (Color Picross): clue chips and tiles in the picture's colours, each also marked with a glyph. */
+.tf-pz-pc-n.is-chip {
+  position: relative;
+  display: inline-block;
+  min-width: 1.3em;
+  padding: 0.1em 0.28em;
+  border-radius: 0.35em;
+  text-align: center;
+  background: var(--chip, #888);
+  color: var(--chip-ink, #fff);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+}
+.tf-pz-pc-n.is-chip::before {
+  content: attr(data-g);
+  position: absolute;
+  left: 0.12em;
+  top: 0.02em;
+  font-size: 0.42em;
+  line-height: 1;
+  opacity: 0.85;
+}
+.tf-pz-pc-n.is-c1, .tf-pz-swatch.is-c1, .tf-pz-cell--pc.is-fill.is-c1 { --chip: var(--pc-c1); --chip-ink: var(--pc-i1); }
+.tf-pz-pc-n.is-c2, .tf-pz-swatch.is-c2, .tf-pz-cell--pc.is-fill.is-c2 { --chip: var(--pc-c2); --chip-ink: var(--pc-i2); }
+.tf-pz-pc-n.is-c3, .tf-pz-swatch.is-c3, .tf-pz-cell--pc.is-fill.is-c3 { --chip: var(--pc-c3); --chip-ink: var(--pc-i3); }
+.tf-pz-pc-clue.is-done .tf-pz-pc-n.is-chip {
+  opacity: 0.45;
+}
+.tf-pz-cell--pc.is-fill[class*='is-c'] {
+  position: relative;
+  background: var(--chip);
+  border-color: rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+.tf-pz-cell--pc.is-fill[data-g]::after {
+  content: attr(data-g);
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--pz-cell) * 0.4);
+  line-height: 1;
+  color: var(--chip-ink);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.tf-pz-swatch {
+  position: relative;
+  min-width: 44px;
+  background: var(--chip);
+  color: var(--chip-ink);
+  border: 2px solid transparent;
+}
+.tf-pz-swatch::before {
+  content: attr(data-g);
+  font-size: 1.05em;
+}
+.tf-pz-swatch-key {
+  margin-left: 0.35em;
+  font-size: 0.75em;
+  opacity: 0.8;
+}
+.tf-pz-segbtn.tf-pz-swatch.is-on,
+.tf-pz-segbtn.tf-pz-swatch[aria-pressed='true'] {
+  background: var(--chip);
+  color: var(--chip-ink);
+  border-color: #fff;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.6);
+}
+/* A bold silhouette has no painting: the reveal draws it in warm gilt. */
+.tf-pz-pc-art.is-gilded {
+  background: radial-gradient(circle at 50% 50%, rgba(239, 211, 145, 0.14), rgba(11, 10, 16, 0.96) 78%);
+}
+.tf-pz-pc-art.is-gilded::after {
+  content: '';
+  position: absolute;
+  inset: 6%;
+  background: linear-gradient(160deg, #f6e0a0 0%, #d4a94e 45%, #8f6a26 100%);
+  -webkit-mask: var(--pc-sil) center / contain no-repeat;
+  mask: var(--pc-sil) center / contain no-repeat;
+  filter: drop-shadow(0 0 8px rgba(239, 211, 145, 0.5));
+}
 /* The reveal: the filled tiles melt into the item's painted icon. */
 .tf-pz-pc-art {
   position: relative;

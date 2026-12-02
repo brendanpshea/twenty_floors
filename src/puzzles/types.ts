@@ -114,8 +114,16 @@ export interface PictureCrossData {
   rowClues: number[][];
   /** Run lengths of every column, left to right. */
   colClues: number[][];
-  /** The painted icon (public/assets/icons name) the filled tiles become when the lock opens; null for an abstract pattern. */
+  /**
+   * The picture the filled tiles become when the lock opens: a key of the picture pool (an item icon name, or "monsters/<id>",
+   * "decals/<id>", "spells/<id>", "silhouettes/sil_<id>" ...: its painting is under public/assets); null for an abstract pattern.
+   */
   picture: string | null;
+  /** Colour mode (Color Picross): the palette as hex strings, colour c is palette[c - 1]. Absent: one colour. */
+  palette?: string[];
+  /** Colour mode: the colour (1..palette.length) of each run of rowClues / colClues. */
+  rowColors?: number[][];
+  colColors?: number[][];
   /** The deepest technique the solver needs: 1 line logic on the runs' overlaps, 2 exact line enumeration, 3 a contradiction (what-if). */
   level: 1 | 2 | 3;
 }
@@ -124,6 +132,8 @@ export interface PictureCrossInstance extends InstanceBase {
   data: PictureCrossData;
   /** true = a filled tile. Unique by construction. */
   solution: boolean[];
+  /** Colour mode: the colour of every tile (0 empty, 1..palette.length). */
+  colors?: number[];
 }
 
 export interface PotionDropData {
@@ -206,7 +216,8 @@ export type ConduitsMove =
   | { type: 'set'; cell: number; mask: number };
 export type WardsMove = { type: 'open'; cell: number } | { type: 'flag'; cell: number };
 /** value: 0 clear, 1 fill, 2 cross out (known empty). */
-export type PictureCrossMove = { type: 'mark'; cell: number; value: 0 | 1 | 2 };
+/** value: 0 clear, 2 cross, else a fill (1, or 3 and 4 for the second and third colour). */
+export type PictureCrossMove = { type: 'mark'; cell: number; value: 0 | 1 | 2 | 3 | 4 };
 /** Drop the current capsule: x is its leftmost column (0-based), rot 0 flat, 1 upright, 2 flat reversed, 3 upright reversed. Undo takes back the last drop. */
 export type PotionDropMove = { type: 'drop'; x: number; rot: 0 | 1 | 2 | 3 } | { type: 'undo' };
 /** Put a piece in the box (moving it when it is already there), take it out, or take the last change back. */
@@ -271,6 +282,10 @@ export interface WardsState {
 export const PC_UNKNOWN = 0;
 export const PC_FILL = 1;
 export const PC_CROSS = 2;
+/** Colour mode: a tile filled with colour c is PC_FILL for colour 1 (as in one-colour boards), c + 1 for colours 2 and 3. */
+export const pcFillValue = (c: number): number => (c <= 1 ? PC_FILL : c + 1);
+/** The colour a tile mark shows (0 for unknown and crossed tiles). */
+export const pcColorOf = (v: number): number => (v === PC_FILL ? 1 : v >= 3 ? v - 1 : 0);
 export interface PictureCrossState {
   kind: 'picturecross';
   inst: PictureCrossInstance;

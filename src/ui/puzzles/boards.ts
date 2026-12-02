@@ -34,6 +34,8 @@ export interface BoardSkin {
   wardDecal?: string;
   /** Picture-cross: the painted icon the filled tiles turn into when the lock opens. */
   pictureUrl?: string;
+  /** Picture-cross: a bold silhouette has no painting of its own, so it is drawn in a warm gilded tone. */
+  pictureGilded?: boolean;
 }
 
 /** The display name of rune symbol i (0-based): the skin's spell, else the glyph's name. */

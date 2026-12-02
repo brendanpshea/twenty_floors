@@ -1,15 +1,15 @@
-import type { PuzzlePreview, PuzzleSpec } from '../../core/types';
-import { prizeIcon } from './prize';
+import type { PuzzleDressing, PuzzlePreview, PuzzleSpec } from '../../core/types';
 
 /**
- * A Picture Lock draws the chest's main reward and must fit the screen: the spec gets that item's icon and the longest side the
- * viewport shows at a tappable tile size (a phone gets a smaller board). Both become part of the spec, so the puzzle stays a pure
- * function of it. Other kinds, and specs that already say, are left alone.
+ * A Picture Lock must fit the screen: the spec gets the longest side the viewport shows at a tappable tile size (a phone gets a
+ * smaller board), which becomes part of the spec, so the puzzle stays a pure function of it. The picture is not the chest's reward
+ * (the reward has its own box): the generator picks it from the pool by seed and the floor's theme. Other kinds, and specs that
+ * already say, are left alone.
  */
-export function withScreen(spec: PuzzleSpec, opts: { preview?: PuzzlePreview }, vw = window.innerWidth, vh = window.innerHeight): PuzzleSpec {
+export function withScreen(spec: PuzzleSpec, opts: { preview?: PuzzlePreview; dressing?: PuzzleDressing }, vw = window.innerWidth, vh = window.innerHeight): PuzzleSpec {
   if (spec.kind !== 'picturecross') return spec;
   const out = { ...spec };
-  if (out.picture === undefined && opts.preview) out.picture = prizeIcon(opts.preview.main, opts.preview.gold);
+  if (out.theme === undefined && opts.dressing) out.theme = opts.dressing.theme;
   if (out.maxSide === undefined) out.maxSide = pictureMaxSide(vw, vh);
   return out;
 }

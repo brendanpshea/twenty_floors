@@ -822,7 +822,7 @@ export class Explore {
     const pick = state.floorRng.fork(`puzzlekind:${chest.id}`);
     const kind = deps.options.puzzle ?? pickKind(pick, skill, state.puzzleKinds);
     const difficulty = deps.options.puzzleLevel ?? nextDifficulty(skill, kind, state.depth);
-    const spec: PuzzleSpec = { kind, seed: state.floorRng.fork(`puzzle:${chest.id}`).int(1, 2_000_000_000), difficulty };
+    const spec: PuzzleSpec = { kind, seed: state.floorRng.fork(`puzzle:${chest.id}`).int(1, 2_000_000_000), difficulty, theme: state.plan.theme, floor: state.depth };
     const bossName = state.monsters.find((m) => m.boss)?.creature.name;
     const req: PuzzleRequest = {
       spec,

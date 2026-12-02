@@ -1,0 +1,277 @@
+/**
+ * The pool a Picture Lock draws its picture from, decoupled from the chest's reward: monster portraits and floor decals of the
+ * floor's theme first, then general pools (spell icons, item icons, chest art, wall hangings, rugs, hero portraits in the colour
+ * mode) and a set of bold silhouettes made for small boards. Item icons are capped at about 15 % of the picks and potions and
+ * swords at about 5 %, by construction (the group is picked first, by weight, then the picture inside the group), so a size where
+ * few paintings are recognisable does not fill up with potions. Pure: a function of the Rng, the floor's theme and depth.
+ */
+import { MONSTERS } from '../data/monsters';
+import type { ThemeId } from '../core/types';
+import type { Rng } from '../core/rng';
+import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
+
+export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil';
+
+/** The group of a picture key: icons are bare names, everything else is "<folder>/<name>". */
+export function pictureGroup(key: string): PictureGroup {
+  const slash = key.indexOf('/');
+  if (slash < 0) return 'item';
+  const dir = key.slice(0, slash);
+  switch (dir) {
+    case 'monsters':
+      return 'monster';
+    case 'portraits':
+      return 'hero';
+    case 'decals':
+      return 'decal';
+    case 'chests':
+      return 'chest';
+    case 'spells':
+      return 'spell';
+    case 'hangings':
+      return 'hanging';
+    case 'rugs':
+      return 'rug';
+    default:
+      return 'sil';
+  }
+}
+
+/** Where the painting is under public/assets, without the extension ("icons/longsword", "monsters/aboleth"). */
+export function pictureAssetPath(key: string): string {
+  return key.indexOf('/') < 0 ? `icons/${key}` : key;
+}
+
+/** Potions and swords: the icons that every chest seems to show, kept rare. */
+export const isRareItem = (key: string): boolean => pictureGroup(key) === 'item' && (key.startsWith('potion_') || /(sword|blade)$/.test(key));
+
+const T = (s: string): ThemeId[] => s.split(' ') as ThemeId[];
+
+/** Themes each floor decal belongs to (a decal outside its themes is still a general pick). */
+const DECAL_THEMES: Record<string, ThemeId[]> = {
+  acid_pool: T('sewers depths foundry'),
+  arcane_circle: T('library ruin hell'),
+  ash_pile: T('hell foundry ruin'),
+  blood_pool: T('warrens hold crypt lair'),
+  blood_smear: T('warrens hold lair'),
+  bone_scatter: T('crypt lair depths ruin'),
+  claw_marks: T('warrens forest lair peaks'),
+  coin_spill: T('hold lair ruin'),
+  dust_rubble: T('ruin depths hold'),
+  ember_burn: T('hell foundry lair'),
+  frost_patch: T('ice peaks'),
+  gem_scatter: T('lair depths hold'),
+  hell_circle: T('hell'),
+  ice_puddle: T('ice peaks'),
+  ichor_splat: T('depths fungal hell'),
+  lava_crack: T('hell foundry'),
+  lightning_burn: T('peaks library foundry'),
+  moss_patch: T('forest marsh fungal sewers'),
+  poison_mist: T('marsh fungal sewers'),
+  potion_spill: T('library hold crypt'),
+  sand_drift: T('ruin peaks'),
+  scorch_blast: T('foundry hell lair'),
+  slime_toxic: T('sewers fungal marsh depths'),
+  slime_trail: T('sewers fungal depths'),
+  spider_web: T('crypt depths forest warrens'),
+  straw_scatter: T('warrens hold forest'),
+  tar_puddle: T('foundry sewers'),
+  water_puddle: T('sewers marsh depths forest'),
+};
+
+/** Themes the bold silhouettes suit (public/assets/silhouettes/sil_<name>); a silhouette not listed here is a general pick. */
+const SIL_THEMES: Record<string, ThemeId[]> = {
+  spider: T('crypt depths forest warrens'),
+  bat: T('depths crypt warrens fungal'),
+  skull: T('crypt hell ruin'),
+  dragon_head: T('lair hell peaks'),
+  key: T('hold library ruin'),
+  lantern: T('sewers hold warrens foundry'),
+  mushroom: T('fungal forest marsh'),
+  owl: T('forest library ruin'),
+  crown: T('hold lair ruin'),
+  candle: T('crypt library hell'),
+  wolf_howl: T('forest peaks ice warrens'),
+  anvil: T('foundry hold'),
+  snake: T('marsh sewers depths ruin'),
+  tower: T('hold library ruin'),
+  moon_cloud: T('peaks forest ice'),
+  cat: T('library hold sewers'),
+  rat: T('warrens sewers hold'),
+  scorpion: T('ruin depths'),
+  frog: T('marsh forest sewers'),
+  raven: T('marsh crypt forest ruin'),
+  beetle: T('warrens sewers fungal'),
+  crab: T('sewers marsh depths'),
+  boar_head: T('forest warrens hold'),
+  horse_head: T('hold forest'),
+  round_shield: T('hold'),
+  helmet: T('hold ruin'),
+  hourglass: T('library crypt'),
+  scroll: T('library'),
+  bell: T('library crypt hold'),
+  hooded_lantern: T('sewers crypt warrens'),
+  pine: T('forest peaks'),
+  dead_tree: T('forest marsh'),
+  castle_gate: T('hold ruin'),
+  ship: T('sewers marsh'),
+  house: T('hold forest'),
+  bridge: T('ruin forest hold'),
+  mountain: T('peaks ice'),
+  sun: T('ruin peaks'),
+  oak_leaf: T('forest'),
+  flame: T('foundry hell lair'),
+  water_drop: T('sewers marsh depths ice'),
+  crystals: T('depths ice peaks'),
+  waterfall: T('sewers marsh peaks'),
+  cave: T('depths warrens'),
+  well: T('sewers hold marsh'),
+  windmill: T('forest hold peaks'),
+};
+
+const monsterThemes = new Map<string, readonly ThemeId[]>();
+function themesOfMonsterKey(key: string): readonly ThemeId[] {
+  if (monsterThemes.size === 0) for (const m of MONSTERS) monsterThemes.set(m.id, m.themes);
+  const name = key.slice(key.indexOf('/') + 1);
+  return monsterThemes.get(name) ?? monsterThemes.get(name.replace(/_2$/, '')) ?? [];
+}
+
+/** The themes a picture belongs to (empty: a general picture). */
+export function pictureThemes(key: string): readonly ThemeId[] {
+  const name = key.slice(key.indexOf('/') + 1);
+  switch (pictureGroup(key)) {
+    case 'monster':
+      return themesOfMonsterKey(key);
+    case 'decal':
+      return DECAL_THEMES[name] ?? [];
+    case 'sil':
+      return SIL_THEMES[name.replace(/^sil_/, '')] ?? [];
+    default:
+      return [];
+  }
+}
+
+/** Can this monster appear on this floor (the encounter tables, tools/assets/monster-floors.json)? */
+export const monsterOnFloor = (key: string, floor: number): boolean => floor >= 1 && floor <= 30 && ((PICTURE_FLOORS[key] ?? 0) & (1 << (floor - 1))) !== 0;
+
+export interface PoolWant {
+  theme?: ThemeId;
+  floor?: number;
+}
+
+/** Pictures with a stored shape at a side (the quality filter's survivors), in a stable order. Colour: those with a colour map. */
+const poolCache = new Map<string, readonly string[]>();
+export function picturePool(side: number, colour: boolean): readonly string[] {
+  const id = `${side}:${colour ? 1 : 0}`;
+  let pool = poolCache.get(id);
+  if (!pool) {
+    if (colour) {
+      const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
+      pool = at < 0 ? [] : Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '');
+    } else {
+      const at = (PICTURE_SIZES as readonly number[]).indexOf(side);
+      pool = at < 0 ? [] : Object.keys(PICTURE_MASKS).filter((k) => (PICTURE_MASKS[k]?.[at] ?? '') !== '');
+    }
+    poolCache.set(id, pool);
+  }
+  return pool;
+}
+
+interface Bucket {
+  /** Total weight of the bucket among the others. */
+  weight: number;
+  keys: string[];
+  /** Weight of each key inside the bucket. */
+  w: number[];
+}
+
+/** Share of the picks silhouettes get, by side: bold shapes are what a small board can show. */
+const SIL_SHARE = (side: number): number => (side <= 7 ? 0.4 : side === 8 ? 0.25 : 0.08);
+/** Item icons: at most this share of the picks; potions and swords at most this share. */
+export const ITEM_CAP = 0.14;
+export const RARE_CAP = 0.05;
+
+/** The weighted buckets for a side. Exported for the tests (they measure the mix). */
+export function pictureBuckets(side: number, colour: boolean, want: PoolWant): Bucket[] {
+  const pool = picturePool(side, colour);
+  const mk = (weight: number): Bucket => ({ weight, keys: [], w: [] });
+  const monTheme = mk(30);
+  const monOther = mk(6);
+  const decTheme = mk(18);
+  const decOther = mk(4);
+  const hero = mk(colour ? 10 : 0);
+  const spell = mk(10);
+  const chest = mk(3);
+  const hang = mk(3);
+  const rug = mk(2);
+  const sil = mk(0);
+  const itemMain = mk(0);
+  const itemRare = mk(0);
+  for (const key of pool) {
+    const g = pictureGroup(key);
+    const themes = pictureThemes(key);
+    const on = want.theme !== undefined && themes.includes(want.theme);
+    const push = (b: Bucket, w = 1): void => {
+      b.keys.push(key);
+      b.w.push(w);
+    };
+    if (g === 'monster') {
+      if (want.theme === undefined) push(monTheme);
+      else if (on) push(monTheme, want.floor !== undefined && monsterOnFloor(key, want.floor) ? 3 : 1);
+      else push(monOther);
+    } else if (g === 'decal') {
+      if (want.theme === undefined) push(decTheme);
+      else if (on) push(decTheme);
+      else push(decOther);
+    } else if (g === 'hero') push(hero);
+    else if (g === 'spell') push(spell);
+    else if (g === 'chest') push(chest);
+    else if (g === 'hanging') push(hang);
+    else if (g === 'rug') push(rug);
+    else if (g === 'sil') push(sil, on ? 4 : 1);
+    else if (isRareItem(key)) push(itemRare);
+    else push(itemMain);
+  }
+  const base = [monTheme, monOther, decTheme, decOther, hero, spell, chest, hang, rug].filter((b) => b.keys.length > 0);
+  // A bucket with only a few pictures left after the quality filter weighs less, so the same two do not come up every time.
+  for (const b of base) b.weight *= Math.min(1, b.keys.length / 12) ** 1.5;
+  let rest = base.reduce((a, b) => a + b.weight, 0);
+  // Silhouettes take their share of the picks; items and the rare items are capped against everything else.
+  if (sil.keys.length > 0) {
+    const f = SIL_SHARE(side);
+    sil.weight = rest > 0 ? (rest * f) / (1 - f) : 1;
+    rest += sil.weight;
+  }
+  if (itemMain.keys.length + itemRare.keys.length > 0) {
+    const total = rest > 0 ? Math.min(12, (rest * ITEM_CAP) / (1 - ITEM_CAP)) : 1;
+    const rareMax = (rest + total) * RARE_CAP * 0.94;
+    const rareW = itemRare.keys.length > 0 ? Math.min(itemMain.keys.length > 0 ? total * 0.3 : total, rareMax) : 0;
+    itemRare.weight = rareW;
+    itemMain.weight = itemMain.keys.length > 0 ? total - rareW : 0;
+  }
+  return [...base, sil, itemMain, itemRare].filter((b) => b.keys.length > 0 && b.weight > 0);
+}
+
+/** Pick a picture for a board side from the pool, by seed. Null when the pool is empty at this side. */
+export function pickPicture(rng: Rng, side: number, colour: boolean, want: PoolWant): string | null {
+  const buckets = pictureBuckets(side, colour, want);
+  if (buckets.length === 0) return null;
+  const total = buckets.reduce((a, b) => a + b.weight, 0);
+  let r = rng.next() * total;
+  let bucket = buckets[buckets.length - 1] as Bucket;
+  for (const b of buckets) {
+    if (r < b.weight) {
+      bucket = b;
+      break;
+    }
+    r -= b.weight;
+  }
+  const wsum = bucket.w.reduce((a, b) => a + b, 0);
+  let q = rng.next() * wsum;
+  for (let i = 0; i < bucket.keys.length; i++) {
+    const wi = bucket.w[i] as number;
+    if (q < wi) return bucket.keys[i] as string;
+    q -= wi;
+  }
+  return bucket.keys[bucket.keys.length - 1] as string;
+}

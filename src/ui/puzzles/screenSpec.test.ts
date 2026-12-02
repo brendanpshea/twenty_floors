@@ -19,25 +19,28 @@ describe('Picture Lock on a screen', () => {
     expect(pictureMaxSide(200, 300)).toBe(5);
   });
 
-  it('the spec gets the chest reward icon and the cap; other kinds and set fields are left alone', () => {
-    const out = withScreen(spec, { preview: preview('longsword') }, 400, 800);
-    expect(out.picture).toBe('longsword');
+  it('the spec gets the cap and the floor theme, not the reward icon; other kinds and set fields are left alone', () => {
+    const out = withScreen(spec, { preview: preview('longsword'), dressing: { theme: 'ice', seed: 3 } }, 400, 800);
+    expect(out.picture).toBeUndefined();
     expect(out.maxSide).toBe(pictureMaxSide(400, 800));
-    expect(withScreen({ ...spec, picture: 'dagger', maxSide: 7 }, { preview: preview('longsword') }, 400, 800)).toMatchObject({ picture: 'dagger', maxSide: 7 });
+    expect(out.theme).toBe('ice');
+    expect(withScreen({ ...spec, picture: 'dagger', maxSide: 7, theme: 'crypt' }, { preview: preview('longsword'), dressing: { theme: 'ice', seed: 3 } }, 400, 800)).toMatchObject({ picture: 'dagger', maxSide: 7, theme: 'crypt' });
     const runes: PuzzleSpec = { kind: 'runes', seed: 1, difficulty: 3 };
     expect(withScreen(runes, { preview: preview('longsword') }, 400, 800)).toBe(runes);
   });
 
-  it('the capped spec makes the board the screen can show, still unique, and the same one every time', () => {
+  it('the capped spec makes the board the screen can show, still unique, the same one every time, and not the reward', () => {
     const phone = withScreen(spec, { preview: preview('longsword') }, 400, 800);
     const a = generatePuzzle(phone);
     const b = generatePuzzle(phone);
     expect(a).toEqual(b);
     if (a.kind !== 'picturecross') throw new Error();
-    expect(a.data.w).toBeLessThanOrEqual(9);
-    expect(a.data.picture).toBe('longsword');
+    expect(a.data.w).toBeLessThanOrEqual(10); // 9 at most, or the 10 x 10 colour board a phone is allowed
     const desk = generatePuzzle(withScreen(spec, { preview: preview('longsword') }, 1280, 800));
     if (desk.kind !== 'picturecross') throw new Error();
     expect(desk.data.w).toBe(15);
+    // the picture is picked from the pool whatever the chest holds
+    const other = generatePuzzle(withScreen(spec, { preview: preview('dagger') }, 1280, 800));
+    expect(other).toEqual(desk);
   });
 });

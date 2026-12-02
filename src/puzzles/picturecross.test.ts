@@ -1,16 +1,19 @@
-import { readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
-import { ICON_NAMES } from '../ui/itemIcons';
 import { apply, generatePuzzle, hint, isSolved, mistakes, solve, start } from './engine';
 import { gradeResult } from './grading';
 import { F, U, X, cluesOfMask, countSolutions, l1Line, l2Line, rate, runsOf } from './nonogram';
 import type { Clues } from './nonogram';
-import { DENSITY, PICTURE_NAMES, PICTURE_SIDES, lineDone, nextDeduction, pictureCrossPar, pictureMask, pictureSide, tilesLeft } from './picturecross';
-import { PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
+import { DENSITY, PICTURE_NAMES, PICTURE_SIDES, lineDone, lineDoneColor, nextDeduction, pictureColorMap, pictureCrossPar, pictureMask, pictureSide, tilesLeft } from './picturecross';
+import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
+import { countColorSolutions } from './colornonogram';
+import type { CClues, CRun } from './colornonogram';
+import { pictureAssetPath } from './picturePool';
 import { newSkill, pickKind, updateSkill } from './skill';
 import { TUTORIALS } from './tutorials';
 import { PUZZLE_KINDS } from './types';
+import { pcFillValue } from './types';
 import type { PictureCrossInstance, PictureCrossState, PuzzleKind } from './types';
 
 const DIFFS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -22,6 +25,23 @@ function gen(seed: number, difficulty: number, extra: { picture?: string; maxSid
 }
 const clues = (inst: PictureCrossInstance): Clues => ({ w: inst.data.w, h: inst.data.h, rows: inst.data.rowClues, cols: inst.data.colClues });
 const density = (inst: PictureCrossInstance): number => inst.solution.filter(Boolean).length / inst.solution.length;
+const colourClues = (inst: PictureCrossInstance): CClues => {
+  const mk = (lens: number[][], cols: number[][]): CRun[][] => lens.map((l, i) => l.map((n, j) => ({ n, c: (cols[i] as number[])[j] as number })));
+  return { w: inst.data.w, h: inst.data.h, rows: mk(inst.data.rowClues, inst.data.rowColors as number[][]), cols: mk(inst.data.colClues, inst.data.colColors as number[][]) };
+};
+/** Solutions of a board (up to two), whichever mode it is in, and whether the first is the stored one. */
+function solutions(inst: PictureCrossInstance): { count: number; capped: boolean; first: boolean } {
+  if (inst.colors) {
+    const cs = countColorSolutions(colourClues(inst), inst.data.palette?.length ?? 0, undefined, 100000);
+    return { count: cs.count, capped: cs.capped, first: JSON.stringify(cs.found[0]) === JSON.stringify(inst.colors) };
+  }
+  const cs = countSolutions(clues(inst));
+  return { count: cs.count, capped: cs.capped, first: JSON.stringify(cs.found[0]?.map((v) => v === F)) === JSON.stringify(inst.solution) };
+}
+/** The tile truth as a mark value: what a correct player puts there. */
+const truthMark = (inst: PictureCrossInstance, i: number): number => (inst.colors ? (inst.colors[i] ? pcFillValue(inst.colors[i] as number) : 2) : inst.solution[i] ? 1 : 2);
+/** Pictures with a stored one-colour mask at a side. */
+const keysAt = (side: number): string[] => PICTURE_NAMES.filter((k) => pictureMask(k, side) !== null);
 
 describe('nonogram solver', () => {
   it('reads run lengths', () => {
@@ -108,28 +128,56 @@ describe('nonogram solver', () => {
 });
 
 describe('mask table', () => {
-  it('has a silhouette for every painted icon, and no others', () => {
-    const files = readdirSync('public/assets/icons')
-      .filter((f) => f.endsWith('.webp'))
-      .map((f) => f.slice(0, -5))
-      .sort();
-    expect(files.length).toBeGreaterThan(100);
-    expect([...PICTURE_NAMES].sort()).toEqual(files);
-    expect([...PICTURE_NAMES].sort()).toEqual([...ICON_NAMES].sort());
+  it('only names pictures whose painting exists, and every kind of source is in the pool', () => {
+    expect(PICTURE_NAMES.length).toBeGreaterThan(100);
+    for (const name of [...PICTURE_NAMES, ...Object.keys(PICTURE_COLORS)]) expect(existsSync(`public/assets/${pictureAssetPath(name)}.webp`), name).toBe(true);
+    const groups = new Set(PICTURE_NAMES.map((n) => (n.includes('/') ? n.split('/')[0] : 'icons')));
+    for (const g of ['icons', 'monsters', 'decals', 'spells', 'silhouettes']) expect(groups.has(g), g).toBe(true);
   });
 
-  it('holds one well-formed mask per size, inside the density window', () => {
+  it('holds one entry per size, an empty one where the quality filter rejected the picture, else a mask in the density window', () => {
     for (const name of PICTURE_NAMES) {
       expect(PICTURE_MASKS[name]?.length, name).toBe(PICTURE_SIZES.length);
+      let kept = 0;
       for (const side of PICTURE_SIZES) {
         const m = pictureMask(name, side);
-        expect(m, `${name} ${side}`).not.toBeNull();
-        expect(m?.length).toBe(side * side);
-        const on = (m ?? []).filter(Boolean).length;
+        if (m === null) continue;
+        kept++;
+        expect(m.length).toBe(side * side);
+        const on = m.filter(Boolean).length;
         expect(on / (side * side), `${name} ${side} density`).toBeGreaterThanOrEqual(DENSITY.min - 0.02);
         expect(on / (side * side), `${name} ${side} density`).toBeLessThanOrEqual(DENSITY.max);
       }
+      expect(kept, name).toBeGreaterThan(0);
     }
+    // the filter keeps small sizes selective: far fewer pictures at 5 than at 15
+    expect(keysAt(5).length).toBeGreaterThan(15);
+    expect(keysAt(5).length).toBeLessThan(keysAt(15).length * 0.5);
+  });
+
+  it('colour maps: a palette of 2 or 3 distinct colours, tiles within it, in the density window', () => {
+    let n = 0;
+    for (const [name, row] of Object.entries(PICTURE_COLORS)) {
+      expect(row.palette.length, name).toBeGreaterThanOrEqual(2);
+      expect(row.palette.length, name).toBeLessThanOrEqual(3);
+      expect(new Set(row.palette).size).toBe(row.palette.length);
+      expect(row.maps.length).toBe(PICTURE_COLOR_SIZES.length);
+      for (const side of PICTURE_COLOR_SIZES) {
+        const cm = pictureColorMap(name, side);
+        if (!cm) continue;
+        n++;
+        expect(cm.colors.length).toBe(side * side);
+        expect(Math.max(...cm.colors)).toBeLessThanOrEqual(cm.palette.length);
+        expect(new Set(cm.colors.filter((c) => c > 0)).size, `${name} ${side} uses 2+ colours`).toBeGreaterThanOrEqual(2);
+        const on = cm.colors.filter((c) => c > 0).length / (side * side);
+        expect(on, `${name} ${side}`).toBeGreaterThanOrEqual(DENSITY.min - 0.02);
+        expect(on, `${name} ${side}`).toBeLessThanOrEqual(DENSITY.max);
+      }
+    }
+    expect(n).toBeGreaterThan(400);
+    // the colour mode admits portraits the one-colour filter rejects
+    const rejected = Object.keys(PICTURE_COLORS).filter((k) => k.startsWith('monsters/') && pictureMask(k, 15) === null);
+    expect(rejected.length).toBeGreaterThan(40);
   });
 
   it('every difficulty has a size in the table', () => {
@@ -149,32 +197,56 @@ describe('generation', () => {
         const inst = gen(seed, d);
         const where = `d${d} s${seed}`;
         expect(inst.data.w, where).toBe(PICTURE_SIDES[d - 1]);
-        const cl = clues(inst);
-        expect(cluesOfMask(inst.solution, inst.data.w, inst.data.h), where).toEqual({ rows: inst.data.rowClues, cols: inst.data.colClues });
-        const cs = countSolutions(cl);
+        const cs = solutions(inst);
         expect(cs.count, `${where} unique`).toBe(1);
         expect(cs.capped).toBe(false);
-        expect(cs.found[0]?.map((v) => v === F), where).toEqual(inst.solution);
+        expect(cs.first, where).toBe(true);
+        if (!inst.colors) {
+          expect(cluesOfMask(inst.solution, inst.data.w, inst.data.h), where).toEqual({ rows: inst.data.rowClues, cols: inst.data.colClues });
+          expect(rate(clues(inst)).level === 0 ? 3 : rate(clues(inst)).level, `${where} level`).toBeLessThanOrEqual(inst.data.level);
+        }
         const dn = density(inst);
         expect(dn, `${where} density ${dn}`).toBeGreaterThanOrEqual(Math.ceil(inst.solution.length * DENSITY.min) / inst.solution.length);
         expect(dn, `${where} density ${dn}`).toBeLessThanOrEqual(Math.floor(inst.solution.length * DENSITY.max) / inst.solution.length);
         expect(inst.parSeconds, where).toBeGreaterThanOrEqual(90);
-        expect(inst.parSeconds, where).toBeLessThanOrEqual(240);
-        expect(rate(cl).level === 0 ? 3 : rate(cl).level, `${where} level`).toBeLessThanOrEqual(inst.data.level);
+        expect(inst.parSeconds, where).toBeLessThanOrEqual(300);
       }
     }
   });
 
-  it('every icon at every difficulty gives a unique picture board of that icon', () => {
+  it('difficulty 8 and up on a board of 10 or more is the colour mode, below that one colour', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      for (const d of DIFFS) {
+        const inst = gen(seed, d);
+        expect(inst.colors !== undefined, `d${d} s${seed}`).toBe(d >= 8);
+        if (inst.colors) {
+          expect(inst.data.palette?.length).toBeGreaterThanOrEqual(2);
+          expect(inst.data.rowColors?.length).toBe(inst.data.h);
+        } else expect(inst.data.palette).toBeUndefined();
+      }
+      // a phone that shows 9 or 10 gets the colours on a 10 x 10 board, one that shows less does not
+      for (const cap of [9, 10]) {
+        const phone = gen(seed, 9, { maxSide: cap });
+        expect(phone.colors).toBeDefined();
+        expect(phone.data.w).toBe(10);
+      }
+      expect(gen(seed, 9, { maxSide: 8 }).colors).toBeUndefined();
+      expect(gen(seed, 9, { maxSide: 8 }).data.w).toBe(8);
+    }
+  });
+
+  it('every picture at every difficulty gives a unique board of that picture where the table has it', () => {
     let abstract = 0;
     let boards = 0;
     for (const [i, name] of PICTURE_NAMES.entries()) {
       for (const d of DIFFS) {
+        const side = pictureSide(d);
+        const has = pictureMask(name, side) !== null || (d >= 8 && pictureColorMap(name, side) !== null);
+        if (!has) continue;
         // spread the seeds so different repairs are exercised
         const inst = gen(1 + ((i * 7 + d) % 50), d, { picture: name });
         boards++;
-        const cl = clues(inst);
-        const cs = countSolutions(cl);
+        const cs = solutions(inst);
         expect(cs.count, `${name} d${d}`).toBe(1);
         expect(cs.capped, `${name} d${d}`).toBe(false);
         const dn = density(inst);
@@ -184,21 +256,26 @@ describe('generation', () => {
         else expect(inst.data.picture).toBe(name);
       }
     }
-    // The picture is the point: almost every board keeps its icon's silhouette.
+    expect(boards).toBeGreaterThan(600);
+    // The picture is the point: almost every board keeps its silhouette.
     expect(abstract / boards).toBeLessThan(0.02);
-  }, 120_000);
+  }, 240_000);
 
   it('a picture board stays close to its silhouette (a handful of toggled tiles at most)', () => {
     for (const d of [3, 6, 10]) {
       let total = 0;
       let n = 0;
       for (const name of PICTURE_NAMES) {
+        const side = pictureSide(d);
+        const cm = d >= 8 ? pictureColorMap(name, side) : null;
+        if (pictureMask(name, side) === null && !cm) continue;
         const inst = gen(3, d, { picture: name });
         if (!inst.data.picture) continue;
-        const base = pictureMask(name, inst.data.w) ?? [];
+        const base = cm ? cm.colors.map((c) => c > 0) : (pictureMask(name, inst.data.w) ?? []);
         total += inst.solution.filter((v, k) => v !== base[k]).length / inst.solution.length;
         n++;
       }
+      expect(n).toBeGreaterThan(20);
       expect(total / n, `d${d} mean change`).toBeLessThan(0.1);
     }
   }, 120_000);
@@ -206,17 +283,21 @@ describe('generation', () => {
   it('is deterministic by seed and spec', () => {
     for (const d of DIFFS) {
       expect(gen(4, d)).toEqual(gen(4, d));
-      expect(gen(4, d, { picture: 'longsword' })).toEqual(gen(4, d, { picture: 'longsword' }));
+      const key = keysAt(pictureSide(d))[3] as string;
+      expect(gen(4, d, { picture: key })).toEqual(gen(4, d, { picture: key }));
+      const themed = { theme: 'crypt' as const, floor: 4 };
+      expect(generatePuzzle({ kind: 'picturecross', seed: 4, difficulty: d, ...themed })).toEqual(generatePuzzle({ kind: 'picturecross', seed: 4, difficulty: d, ...themed }));
     }
     expect(gen(1, 6).solution).not.toEqual(gen(2, 6).solution);
-    expect(gen(4, 6, { picture: 'dagger' }).data.picture).toBe('dagger');
+    const key = keysAt(8)[2] as string;
+    expect(gen(4, 5, { picture: key }).data.picture).toBe(key);
   });
 
   it('maxSide caps the board for a small screen without breaking uniqueness', () => {
     for (const d of [8, 9, 10]) {
       const inst = gen(5, d, { maxSide: 10 });
       expect(inst.data.w).toBe(10);
-      expect(countSolutions(clues(inst)).count).toBe(1);
+      expect(solutions(inst).count).toBe(1);
     }
     expect(gen(5, 10, { maxSide: 8 }).data.w).toBe(8);
     expect(gen(5, 1, { maxSide: 3 }).data.w).toBe(5);
@@ -224,6 +305,7 @@ describe('generation', () => {
 
   it('without a picture it picks one from the seed; an unknown icon falls back to an abstract pattern', () => {
     expect(PICTURE_NAMES).toContain(gen(9, 5).data.picture);
+    expect(gen(9, 5)).not.toEqual(gen(10, 5));
     const odd = gen(9, 5, { picture: 'no_such_icon' });
     expect(odd.data.picture).toBeNull();
     expect(countSolutions(clues(odd)).count).toBe(1);
@@ -310,7 +392,7 @@ describe('hints', () => {
         let s = start(inst);
         // a random partial position made of correct marks
         for (let i = 0; i < inst.solution.length; i++) {
-          if (rng.chance(0.25)) s = apply(s, { type: 'mark', cell: i, value: inst.solution[i] ? 1 : 2 });
+          if (rng.chance(0.25)) s = apply(s, { type: 'mark', cell: i, value: truthMark(inst, i) as 0 | 1 | 2 | 3 | 4 });
         }
         let guard = 0;
         while (!isSolved(s) && guard++ < 500) {
@@ -318,7 +400,7 @@ describe('hints', () => {
           expect(m, `d${d} s${seed}`).not.toBeNull();
           if (!m || m.type !== 'mark') throw new Error('no hint');
           expect(s.kind === 'picturecross' && s.cells[m.cell]).toBe(0);
-          expect(m.value === 1, `d${d} s${seed} hint is the truth`).toBe(inst.solution[m.cell]);
+          expect(m.value, `d${d} s${seed} hint is the truth`).toBe(truthMark(inst, m.cell));
           const next = apply(s, m);
           expect(next).not.toBe(s);
           expect(mistakes(next)).toBe(mistakes(s));
@@ -345,7 +427,7 @@ describe('hints', () => {
     // a long run in a short line names its start range
     const long = nextDeduction(start(gen(1, 10)) as PictureCrossState) ?? undefined;
     expect(long?.why.length).toBeGreaterThan(10);
-    const spans = ['can only start in', 'take all', 'no number', 'only sit in', 'already has all', 'fit only one way', 'ways', 'Try', 'force'];
+    const spans = ['can only start in', 'Several lines', 'take all', 'no number', 'only sit in', 'already has all', 'fit only one way', 'ways', 'Try', 'force'];
     expect(spans.some((p) => long?.why.includes(p))).toBe(true);
   });
 
@@ -419,7 +501,7 @@ describe('difficulty mapping', () => {
   const share = (d: number, pick: (level: number) => boolean): number => {
     let hit = 0;
     let n = 0;
-    for (const [i, name] of PICTURE_NAMES.entries()) {
+    for (const [i, name] of keysAt(pictureSide(d)).entries()) {
       if (i % 3) continue;
       n++;
       if (pick(gen(7 + i, d, { picture: name }).data.level)) hit++;
@@ -433,8 +515,9 @@ describe('difficulty mapping', () => {
   });
 
   it('the stored level is what the solver measures', () => {
-    for (const d of [2, 5, 9]) {
-      const inst = gen(3, d, { picture: 'shield_round' });
+    for (const d of [2, 5, 7]) {
+      const inst = gen(3, d, { picture: keysAt(pictureSide(d))[5] as string });
+      if (inst.colors) continue;
       const r = rate(clues(inst));
       expect(r.level === 0 ? 3 : r.level).toBe(inst.data.level);
     }
