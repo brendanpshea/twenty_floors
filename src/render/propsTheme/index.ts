@@ -51,6 +51,12 @@ export const THEME_BUILDERS: Record<string, (look: ThemeLook) => PG> = {
   ice_spike: buildIceSpike,
   snow_drift: buildSnowDrift,
   lm_ice_spire: buildIceSpire,
+  coral: (look) => buildCoral(look),
+  kelp: (look) => buildKelp(look),
+  shell_pile: (look) => buildShellPile(look),
+  drowned_statue: (look) => buildDrownedStatue(look),
+  giant_clam: (look) => buildGiantClam(look),
+  glow_anemone: (look) => buildGlowAnemone(look),
 };
 
 const seeded = (fn: (look: ThemeLook, seed: number) => PG, seeds: number[]): CommonProp => ({ variants: seeds.length, build: (look, vi) => fn(look, seeds[vi % seeds.length]!) });
