@@ -15,6 +15,8 @@ function base(): string {
 
 export const rugUrl = (file: string): string => `${base()}assets/rugs/${file}`;
 export const hangingUrl = (file: string): string => `${base()}assets/hangings/${file}`;
+/** A Picture Lock painting by its pool key ("longsword" is an item icon, "monsters/aboleth" a portrait ...). */
+export const pictureUrl = (path: string): string => `${base()}assets/${path}.webp`;
 export const decalUrl = (name: string): string => `${base()}assets/decals/${name}.webp`;
 
 /** Fetch an image off the main path; `ok` runs once it has loaded (never on failure: the placeholder colours stay). */

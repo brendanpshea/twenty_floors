@@ -556,6 +556,48 @@ them, so the tuning does not count them.
   mistake model, hints, grading, skill, kind mix, difficulty mapping), `src/ui/puzzles/screenSpec.test.ts`, and the shared contract
   tests in `kinds.test.ts` and `tutorials.test.ts` cover the new kind. Dev preview: `dev/puzzle-preview.html?kind=picturecross`.
 
+### Picture pool, quality filter and colour mode (2 December 2026)
+
+- **Picture pool** (`src/puzzles/picturePool.ts`). The picture is no longer the chest's reward (the reward keeps its own box). With
+  no `spec.picture` the generator picks by seed from the pictures the table keeps at the board's side: groups first, by weight, then
+  a picture inside the group. Floor-theme monsters 30 (x3 for a monster that can appear on the floor, `PICTURE_FLOORS`), other
+  monsters 6, floor-theme decals 18, other decals 4, spell icons 10, chest art 3, wall hangings 3, rugs 2, hero portraits 10 (colour
+  mode only), bold silhouettes (`public/assets/silhouettes/sil_*.webp`, the whole folder is read; theme tags in `SIL_THEMES`) about
+  40 % of the picks at 5-7, 25 % at 8, 8 % above; item icons are capped at 14 % of the weight and potions plus swords at 4.7 %
+  (measured over 3000 seeds per size: items 14 %, potions and swords 4 %). A group with only a few survivors weighs less (`(n/12)^1.5`).
+  `spec.theme` and `spec.floor` (set by explore.ts; the view fills the theme from the dressing) lean the pick. Item icons keep their
+  bare names as keys, every other source is `folder/name` (`monsters/aboleth`, `decals/moss_patch`, `silhouettes/sil_owl`).
+- **Reveal.** The solved board fades into the picture's own painting (`pictureUrl`, `skin.pictureUrl`); a silhouette has no painting,
+  so it is drawn in a gilded gradient through a CSS mask (`.tf-pz-pc-art.is-gilded`).
+- **Masks** (`tools/gen_picture_masks.py`, GENERATED `src/puzzles/pictureMasks.ts`, about 184 KB in one file, so no lazy split).
+  Subject map per source: alpha for cut-outs; for full-bleed paintings (spell icons) the colour contrast (Lab) against the border
+  colour, kept only when it is one clean blob clear of the frame (51 of 80 spells). Tile score = coverage + darkness + edge strength
+  (three weights tried), best cut-off inside 40-65 % by IoU, despeckle (isolated tiles out, single holes in). Kept at a size only if
+  the silhouette is informative (not a rectangle, not most of the frame, not a bust cut by the frame), IoU of the smoothly upscaled
+  mask against the silhouette is above a size threshold (0.62 at 5 up to 0.80 at 15), it beats the best generic shape (ellipse,
+  box, diamond) by a margin, and it is not a plain blob (perimeter / 4 sqrt(area), runs per line). Silhouettes only need the IoU.
+  Pool after filtering at sizes 5/6/7/8/9/10/12/13/15 (every extracted source has a mask before filtering: 544): items
+  10/16/30/34/42/45/51/49/59, monsters 3/4/7/8/13/12/14/14/14, heroes 1-3, decals 0/0/1/2/6/6/5/4/9, spells 3/0/3/4/6/7/12/9/11,
+  hangings 2/1/5/7/9/10/6/10/12, rugs 0/0/0/1/4/4/3/3/5, chests 0, silhouettes 13/14/14/14/14/14/14/14/14.
+- **Colour mode** (Color Picross). Difficulty 8-10 on a board of at least 10 x 10 (a screen that can show 9 gets 10 x 10, tiles
+  down to 24 px; one that can show less keeps one colour). Colour maps are precomputed for 10/12/13/15 (`PICTURE_COLORS`: palette
+  of 2-3 colours from k-means in Lab on the subject pixels, 2 bits a tile; 379 pictures including about 140 monster and 87 hero
+  portraits the one-colour filter rejects). Display colours are stretched apart in lightness and lifted in chroma so a muted painting
+  stays readable. Data: `PictureCrossData.palette / rowColors / colColors`, `PictureCrossInstance.colors`. Tile marks: 0 unknown,
+  2 cross, fill of colour 1 is 1 and of colours 2 and 3 is 3 and 4 (`pcFillValue`, `pcColorOf`).
+  `src/puzzles/colornonogram.ts`: dynamic-programming line solver over tile bit sets (empty, colour 1-3; same-colour runs need a gap,
+  different colours may touch), board propagation, solution counting. The runtime only nudges a stored map until it is unique
+  (a tile where two solutions disagree takes the other value; the density window holds). Mistakes: a wrong colour, paint on an empty
+  tile or a cross on a painted tile is corrected to the truth and fixed. Hints: line first, then several lines together, in words
+  with the colour name (`colourName`). UI: a swatch per colour replaces Fill (keys 1-3), Cross unchanged; chips in the clue with
+  the colour and a small glyph (circle, triangle, square) which also marks the tiles, so colour-blind players can tell them apart.
+- **Speed.** Generation averages 0.3-2 ms (one-colour d1-7 about 0.3-1 ms, colour d8-10 1-2 ms); every board of every difficulty and
+  both modes is unique (checked with an independent solution count over 150 seeds per difficulty).
+- **Tests.** `picturePool.test.ts` (item and potion/sword shares, theme bias, floor bias, silhouette share, pools), `colornonogram.test.ts`
+  (line solver, brute force over all 3 x 3 two-colour boards, uniqueness at d8-10, mistakes, hints, lineDoneColor),
+  `picturecross.test.ts` (table consistent with the asset files, colour maps, both modes unique over seeds, determinism).
+  Dev preview: `dev/puzzle-preview.html?kind=picturecross&difficulty=9&picture=monsters/knight`.
+
 ## Potion Lock: the sixth chest lock (1 December 2026)
 
 - **What it is.** `potiondrop` is a turn-based, Dr. Mario-like puzzle. A flask 6 columns wide (10 to 13 tall) holds fixed **curse

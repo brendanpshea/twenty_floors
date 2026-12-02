@@ -19,6 +19,8 @@ import {
   timeThresholds,
   trayOf,
   orientations,
+  pictureAssetPath,
+  pictureGroup,
   withLockBonus,
 } from '../../puzzles';
 import type { Grade, PuzzleInstance, PuzzleKind, PuzzleMove, PuzzleResult, PuzzleSpec, PuzzleState } from '../../puzzles';
@@ -26,10 +28,9 @@ import type { PuzzleDressing, PuzzlePreview } from '../../core/types';
 import { createBoard, runeLabel } from './boards';
 import type { BoardSkin } from './boards';
 import { buildCompanion } from './companion';
-import { buildDressing } from './dress';
+import { buildDressing, pictureUrl } from './dress';
 import { buildPrize } from './prize';
 import { withScreen } from './screenSpec';
-import { itemIconUrl } from '../itemIcons';
 import { describeHint } from '../../puzzles/hintText';
 import { runeIconSet, wardDecal } from '../../puzzles/dressing';
 import { RunClock } from './clock';
@@ -214,7 +215,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     }
     if (inst.kind === 'wards') skin.wardDecal = wardDecal(opts.dressing.theme);
   }
-  if (inst.kind === 'picturecross' && inst.data.picture) skin.pictureUrl = itemIconUrl(inst.data.picture);
+  if (inst.kind === 'picturecross' && inst.data.picture) {
+    skin.pictureUrl = pictureUrl(pictureAssetPath(inst.data.picture));
+    if (pictureGroup(inst.data.picture) === 'sil') skin.pictureGilded = true;
+  }
   const symbolName = (i: number): string => runeLabel(skin, i) || runeName(i);
   const dressing = opts.dressing ? buildDressing(opts.dressing) : null;
   if (dressing) {
@@ -655,7 +659,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const byWidth = Math.floor((sw - board.cols * 2 - 8) / board.cols);
     const fitted = Math.min(byWidth, (sh - rows * 2 - 8) / rows, 88);
     // Never below 40 px when the width allows it: the panel scrolls instead of shrinking the targets.
-    const cell = Math.max(Math.floor(fitted), Math.min(board.minCell ?? MIN_CELL, byWidth), 28);
+    const cell = Math.max(Math.floor(fitted), Math.min(board.minCell ?? MIN_CELL, byWidth), Math.min(28, board.minCell ?? 28));
     board.setCell(cell);
   }
   const onResize = (): void => fit();

@@ -3,7 +3,7 @@
  * URL params: kind (runes, tumblers, conduits, wards, picturecross, potiondrop, strongbox), difficulty, seed, solved=1, mid=1, explain=1, skip=1, fresh=1, bar=0, norewards=1,
  * theme (floor theme: crypt, hold, hell ...), floor (the floor's seed: picks rug, hanging set, rune icons), comp (sphinx_of_wonder |
  * pseudodragon | blink_dog), hint=1 (use a hint after 600 ms), mistake=1 (make a mistake), item (previewed item id, or gold),
- * set (hanging style: heraldic, eastern, machine, mourning, scholar, eldritch, woven, northern, ancient), plain=1 (plain runes), hold=1 (keep the solved screen).
+ * picture (Picture Lock: a pool key such as monsters/aboleth or silhouettes/sil_owl), set (hanging style: heraldic, eastern, machine, mourning, scholar, eldritch, woven, northern, ancient), plain=1 (plain runes), hold=1 (keep the solved screen).
  */
 import { Rng } from '../../core/rng';
 import {
@@ -146,7 +146,7 @@ function describe(r: PuzzleResult): string {
 }
 
 async function playManual(): Promise<void> {
-  const spec = { kind: kindSel.value as PuzzleKind, seed: Number(seedIn.value), difficulty: Number(diffIn.value) };
+  const spec = { kind: kindSel.value as PuzzleKind, seed: Number(seedIn.value), difficulty: Number(diffIn.value), ...(params.get('picture') ? { picture: params.get('picture') as string } : {}) };
   const p = view.play(spec, opts());
   const r = await p;
   w.__results.push(r);
