@@ -4,6 +4,7 @@ import { applyRunes, generateRunes, hintRunes, solveRunes, startRunes } from './
 import { applyTumblers, generateTumblers, hintTumblers, solveTumblers, startTumblers } from './tumblers';
 import { applyPictureCross, generatePictureCross, hintPictureCross, solvePictureCross, startPictureCross } from './picturecross';
 import { applyPotionDrop, generatePotionDrop, hintPotionDrop, solvePotionDrop, startPotionDrop } from './potiondrop';
+import { applyStrongbox, generateStrongbox, hintStrongbox, solveStrongbox, startStrongbox } from './strongbox';
 import { applyWards, generateWards, hintWards, solveWards, startWards } from './wards';
 import type { PuzzleInstance, PuzzleMove, PuzzleSpec, PuzzleState } from './types';
 
@@ -24,6 +25,8 @@ export function generatePuzzle(spec: PuzzleSpec): PuzzleInstance {
       return generatePictureCross(spec, difficulty, rng);
     case 'potiondrop':
       return generatePotionDrop(spec.seed, difficulty, rng);
+    case 'strongbox':
+      return generateStrongbox(spec.seed, difficulty, rng);
   }
 }
 
@@ -41,6 +44,8 @@ export function start(inst: PuzzleInstance): PuzzleState {
       return startPictureCross(inst);
     case 'potiondrop':
       return startPotionDrop(inst);
+    case 'strongbox':
+      return startStrongbox(inst);
   }
 }
 
@@ -60,6 +65,8 @@ export function apply(state: PuzzleState, move: PuzzleMove): PuzzleState {
       return move.type === 'mark' ? applyPictureCross(state, move) : state;
     case 'potiondrop':
       return move.type === 'drop' || move.type === 'undo' ? applyPotionDrop(state, move) : state;
+    case 'strongbox':
+      return move.type === 'pack' || move.type === 'unpack' || move.type === 'undo' ? applyStrongbox(state, move) : state;
   }
 }
 
@@ -91,6 +98,8 @@ export function hint(state: PuzzleState): PuzzleMove | null {
       return hintPictureCross(state);
     case 'potiondrop':
       return hintPotionDrop(state);
+    case 'strongbox':
+      return hintStrongbox(state);
   }
 }
 
@@ -109,5 +118,7 @@ export function solve(inst: PuzzleInstance): PuzzleMove[] {
       return solvePictureCross(inst);
     case 'potiondrop':
       return solvePotionDrop(inst);
+    case 'strongbox':
+      return solveStrongbox(inst);
   }
 }

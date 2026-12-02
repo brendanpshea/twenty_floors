@@ -17,6 +17,8 @@ import {
   start,
   tilesLeft,
   timeThresholds,
+  trayOf,
+  orientations,
   withLockBonus,
 } from '../../puzzles';
 import type { Grade, PuzzleInstance, PuzzleKind, PuzzleMove, PuzzleResult, PuzzleSpec, PuzzleState } from '../../puzzles';
@@ -364,6 +366,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
         meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
         break;
       }
+      case 'strongbox':
+        meter('left', 'Pieces to place', String(trayOf(state).length));
+        meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
+        break;
       case 'picturecross':
         meter('tiles', 'Tiles to fill', String(tilesLeft(state)));
         meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
@@ -398,10 +404,17 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (stateMistakes(state) > stateMistakes(before)) {
       announce(`Mistake. ${liveMistakes()} so far.`);
       comp.mistake(inst.kind);
+      revealCompanion();
     }
     refresh();
     if (isSolved(state)) finish('solved');
     else if (isFailed(state)) finish('failed');
+  }
+
+  /** In the tall layout the bubble sits under the board: bring it into view when it has something to say (a hint, a mistake). */
+  function revealCompanion(): void {
+    if (panel.dataset.layout !== 'tall' || comp.el.hidden) return;
+    window.requestAnimationFrame(() => comp.el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
   }
 
   function useHint(): void {
@@ -416,6 +429,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const words = describeHint(state, m, symbolName);
     dispatch(m);
     comp.hint(words);
+    revealCompanion();
     announce(`Hint used. ${hintCostText()}.`);
     refresh();
   }
@@ -612,8 +626,8 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     panel.dataset.compact = compact ? '1' : '0';
     if (compact && head.parentElement !== side) side.insertBefore(head, side.firstChild);
     else if (!compact && head.parentElement !== panel) panel.insertBefore(head, main);
-    // The companion: in the side column, or (tall layout) pinned to the bottom of the panel so it stays in view while the panel scrolls.
-    if (!wide && comp.el.parentElement !== panel) panel.appendChild(comp.el);
+    // The companion: in the side column, or (tall layout) between the board and the controls, so its bubble never covers the board.
+    if (!wide && comp.el.parentElement !== main) main.insertBefore(comp.el, side);
     else if (wide && comp.el.parentElement !== side) side.appendChild(comp.el);
     const maxH = vh - 16;
     panel.style.maxHeight = `${maxH}px`;
@@ -758,6 +772,22 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (state.kind === 'picturecross') {
       const i = state.cells.findIndex((v, k) => v === 0 && !state.inst.solution[k]);
       return i < 0 ? null : { type: 'mark', cell: i, value: 1 };
+    }
+    if (state.kind === 'strongbox') {
+      // The first legal placement that leaves the box unsolvable.
+      for (const t of trayOf(state)) {
+        const piece = state.inst.data.pieces[t];
+        if (!piece) continue;
+        for (const o of orientations(piece.cells, state.inst.data.flips)) {
+          for (let r = 0; r < state.inst.data.h; r++) {
+            for (let c = 0; c < state.inst.data.w; c++) {
+              const m: PuzzleMove = { type: 'pack', piece: t, r, c, rot: o.rot, flip: o.flip };
+              const next = apply(state, m);
+              if (next !== state && next.mistakes > state.mistakes) return m;
+            }
+          }
+        }
+      }
     }
     if (state.kind === 'potiondrop') {
       // The first drop that leaves the board unwinnable.
