@@ -6,8 +6,7 @@ Code: `src/rules/bossKits.ts` (data, helpers, `KIT_TUNING`), hooks in `src/rules
 `relentlessRage`, `sneakAlways`), `src/rules/encounters.ts` (`floorBossKit`), `src/gen/caches.ts` (bane placement), `src/game/barks.ts` (companion nudge),
 `src/rules/sim.ts` (bot). Measurement: `src/balance/bossKits.test.ts`; unit tests `src/rules/bossKits.test.ts`.
 
-A boss with no eligible kit (golems, dragons, the lair) has none. Only floors 3 and deeper roll kits, and an eligible boss rolls one on 40% of floors (`KIT_TUNING.chance`): at 100% the whole-floor first-try clear rate fell by about half (floor 6: 30% to 15% in `balance.test.ts`), so the loose bound there was lowered from 0.2 to 0.15. Raise the chance after the floors are re-tuned for kits. Kitted bosses have at least `12 x floor + 36` hit points and a flat damage bonus on low floors
-(`KIT_TUNING.hpFloor`, `dmgBonus`): a floor 3 boss of 22 hit points died before any trick mattered.
+A boss that is not eligible for any kit (golems, dragons, the lair, fiends, storm and cloud giants...) has none, but it still gets a **creature bane** (below). Only floors 3 and deeper roll kits, and an eligible boss rolls one on **70% of floors** (`KIT_TUNING.chance` 0.7; the rest keep the plain boss, so kitted floors stand out). Kitted bosses have at least `12 x floor + 36` hit points and a flat damage bonus on low floors (`KIT_TUNING.hpFloor`, `dmgBonus`): a floor 3 boss of 22 hit points died before any trick matters. A kit may multiply the hit points by at most **1.5** (`KIT_TUNING.hpCap`): the difficulty is the trick and the bane, not a pile of hit points (the first pass used up to 2.4 and produced 40-round fights that timed out).
 
 ## The kits
 
@@ -19,15 +18,52 @@ A boss with no eligible kit (golems, dragons, the lair) has none. Only floors 3 
 | Pack alpha | Pack Tactics, and a Chilling Howl (Wisdom save or frightened) that recharges on 5-6. | Bloodied | Potion of Heroism (now also stops fear) |
 | Warlord | Action Surge, Second Wind and Indomitable. | Bloodied | Potion of Speed |
 | Dark priest | Hold Person (paralyzes a humanoid), recharges on 5-6. | First turn, then recharge | Potion of Freedom of Movement, Oil of Slipperiness |
-| Spirit guardian | Spirit Guardians (SRD ring, radiant, concentration) cast at a much higher slot (`castLevel`), so the ring is a real threat. | Turn one | Potion of Resistance (Radiant) |
-| Hexer | Fear (SRD: Wisdom save or frightened, wide burst, recharge 5-6), then Bane on the party and two Curse Bolts. | Turn one | Potion of Heroism (immune to fear), Potion of Protection from Evil and Good (fiend, fey, undead bosses only), Potion of Bless (cancels Bane only) |
+| Spirit guardian | Spirit Guardians (SRD ring, radiant, concentration) cast at a higher slot (`castLevel`), so the ring is a real threat. | Turn one | Potion of Speed (burst the boss down: a hit can break its concentration and the ring ends), Potion of Resistance (Radiant) |
+| Hexer | Fear (SRD: a cone aimed at the party, Wisdom save or frightened, recharge 5-6), then Bane on the party and two Curse Bolts. | Turn one | Potion of Heroism (immune to fear), Potion of Protection from Evil and Good (fiend, fey, undead bosses only), Potion of Bless (cancels Bane only) |
 | Monk master | Stunning Strike (3 a fight, Constitution save or stunned), Flurry of Blows (bonus attack), Deflect Missiles, Light Feet. | Turn one | Potion of Blur, Mirror Image, Heroism |
 | Reckless brute | Reckless Attack (advantage to hit while at half hit points or more, and advantage against it), Relentless, extra weapon damage. | Turn one | Potion of Blur (cancels the advantage), Potion of Stoneskin |
 | Duelist | Cutting Words (reaction, 4 a fight: spoils an attack roll), Menacing Attack (Wisdom save or frightened), Commander's Strike. | Turn one | Potion of Speed, Potion of Heroism |
 | Warded foe | Dread Presence (once: Wisdom save or frightened) and Charm (Wisdom save or charmed, recharge 5-6). | Turn one | Potion of Protection from Evil and Good (fiend, fey, undead bosses only), Potion of Heroism (fear only) |
+| Summoner | Summon Aid (monster feature `features.summonAid`, added by `addFeatures` in `src/rules/monster.ts`): at turn one it calls ONE spirit ally of its own kind, held by its concentration (a hit that breaks it sends the spirit away), and a second call once the first is gone (`summonCalls` 2). The spirit follows the boss: undead call a Grave Spirit, hags and spellcasters a Glimmer Spirit (fey), fiends a Cinder Spirit, goblinoids, beasts and bruisers a Wild Spirit. The spirit level is the engine's own depth cap (half the floor depth, `docs/SUMMONS.md`). | Turn one | Potion of Speed, Elemental Gem (Earth), Figurine of Wondrous Power (Onyx Dog) |
 
-Eligibility (boss id, weight) is in `BOSS_KITS[].eligible`. Warded foe is only for undead, fiend and fey bosses; Hexer favours hags, the rakshasa and the oni; the martial kits (Monk, Brute, Duelist) take gladiators, captains, giants and goblin chiefs.
+Eligibility (boss id, weight) is in `BOSS_KITS[].eligible`. **Owner rule:** humanoid bosses (goblin boss, gladiator, pirate captain, bandit/tough boss, mage, archmage) may roll a wide range of kits (people train in different ways); non-humanoid, monstrous bosses get only the 2-4 kits that fit what they already are. `bugbear_stalker` is listed (assassin, grappler, brute, berserker, pack alpha, warlord, summoner) for when it is placed as a boss; the always-on bugbear summon (`SUMMON_AID.enabled`) stays OFF, summoning comes only through the Summoner roll.
+
+| Boss | Kits (weight) |
+|---|---|
+| goblin boss | pack alpha 3, assassin 2, berserker 2, duelist 2, warlord 2, summoner 2, dark priest 1, spirit guardian 1, hexer 1, brute 1, monk 1 |
+| gladiator | duelist 3, warlord 3, monk 2, assassin 1, berserker 1, brute 1, grappler 1 |
+| pirate captain | duelist 3, warlord 3, assassin 2, berserker 1, brute 1 |
+| tough boss (bandit chief) | berserker 3, warlord 3, assassin 2, brute 2, duelist 2, monk 2, grappler 1, pack alpha 1, summoner 1 |
+| mage / archmage | hexer 3, summoner 3, dark priest 2, spirit guardian 1, warlord 1 (mage also assassin 1) |
+| ogre, hill giant | berserker 3, brute 3, grappler 2 |
+| stone giant | brute 2, grappler 2, berserker 1 |
+| werebear | berserker 3, pack alpha 3, brute 1 |
+| ghoul | pack alpha 3, dark priest 2, summoner 2 (grave), spirit guardian 1 (an undead priest) |
+| green hag, night hag | hexer 3, dark priest 2, spirit guardian 2, warded 2, summoner 2 (glimmer) |
+| vampire spawn | warded 3, assassin 2, summoner 1 (grave) |
+| oni | warded 3, hexer 2, spirit guardian 2 |
+| rakshasa | warded 3, hexer 3, summoner 1 (cinder) |
+| otyugh, shambling mound, chuul, treant | grappler |
+| cloaker | assassin |
+
+Removed as misfits: Monk on the werebear, Pack alpha on the hill giant, Warded foe on the ghoul, Grappler on the werebear, Dark priest on the oni and vampire spawn.
 `banesFor(kit, bossId)` drops Protection from Evil and Good for a boss of another type (a human, a giant): a bane is never a potion that does nothing. Example: an ogre can roll Berserker or Grappler; a goblin boss any of six.
+
+## Creature banes (bosses with no kit)
+
+A boss with no kit of its own keeps its stat block as it is, but a bane is still hidden on its floor (same cache, same note, same intro card line "You have: ...", same companion nudge, same bot) and chosen from the boss's own signature threat. Code: `CREATURE_BANES` / `creatureKit(defId)` in `src/rules/bossKits.ts` (a passive `BossKit`, `passive: true`, id `foe:<defId>`; nothing about the fight changes, the cache and the intro read it), `bossKitFor` (kit, else creature bane), `floorBossKit` in `src/rules/encounters.ts` (the lair dragon uses its colour's adult).
+
+| Boss | Bane |
+|---|---|
+| adult red dragon (lair) | Potion of Resistance (Fire) |
+| adult blue / green / black / white / silver dragon | Resistance (Lightning / Poison / Acid / Cold / Cold) |
+| iron golem (poison breath), remorhaz, balor, ochre jelly, storm giant | Resistance (Poison / Fire / Fire, then Protection / Acid / Lightning) |
+| aboleth | Protection from Evil and Good, Heroism |
+| erinyes | Freedom of Movement, Protection from Evil and Good |
+| marilith, stone golem | Speed, Stoneskin |
+| clay golem, shield guardian, cloud giant | Stoneskin, Speed |
+
+Measured (whole floor, first-try clears, 100 runs per cell, expert hero + Blink Dog, bane not placed vs placed): floor 10 92 to 93, 11 83 to 84, 12 89 to 89, 14 81 to 83, 16 89 to 89, 17 68 to 71, 18 84 to 86, 19 97 to 99, **floor 20 (lair dragon) 51 to 58**. The bane helps by a few points at most: these floors are won most of the time already, and the lair dragon is mostly beaten by its war bands before it. Noise is about 5 points.
 
 ## Banes on the floor
 
@@ -45,92 +81,107 @@ without the stars (`src/render/floatText.ts`). Chosen over the hero speaking bec
 
 ## Bot
 
-`heroUpkeep` (`src/rules/sim.ts`) drinks the kit's bane first in the boss fight's first two rounds (a bonus action, once), before any other timed potion. The
+`heroUpkeep` (`src/rules/sim.ts`) drinks the kit's bane first in the boss fight's first two rounds (a bonus action, once), before any other timed potion. Note: a spare Potion of Freedom of Movement is also used on the first web the bot meets (`threatUse`), which is why the harness hands over the bane only at the boss room. The
 threat-potion logic (Freedom, Warding, Dust) still runs first and its potions are never double-drunk (`_used_` guard).
 
 ## Tuning knobs
 
-Spells and abilities a boss casts may be set to any strength per kit (`KIT_TUNING`): `kitDc[kit]` and `kitDcPerDepth[kit]` (extra save DC, flat and per floor of depth),
-`castLevel[kit]` (extra slot levels for the kit's damaging spells; Spirit Guardians has no upcast rule of its own, so each level adds one die), `kitHp[kit]`, `dmgBonus`.
-The measurement test reads `BOSSKIT_KITDC`, `BOSSKIT_CASTLEVEL`, `BOSSKIT_KITHP` (JSON) and `BOSSKIT_BANE` (index into the kit's bane list).
+All in `KIT_TUNING` (`src/rules/bossKits.ts`). Every per-kit table takes keys `kit`, `kit@bossId` (one boss) and `kit@lo-hi` / `kit@bossId@lo-hi` (a depth band); the most specific match wins (`tuned()`).
+`kitHp` (capped by `hpCap` 1.5), `kitDc` and `kitDcPerDepth` (extra save DC, flat and per floor of depth), `castLevel` (extra slot levels for the kit's damaging spells; Spirit Guardians has no upcast rule of its own, so each level adds one die), `kitDmg` (flat weapon damage on top of `dmgBonus`), `summonLevel`, `summonTrigger`, `summonCalls`, `chance`.
+Per-boss overrides now in the code: grappler on the chuul (hp 1, DC -2), on the otyugh (hp 0.8, DC -3) and the shambling mound (hp 0.9, DC -2); berserker on the ogre (damage -3 on floor 3, +6 from floor 4) and the hill giant (-4); assassin on the goblin boss (-2) and the vampire spawn (+8); brute on the ogre (+8); pack alpha on the ghoul and the werebear (DC +6, damage +6) and the goblin boss (DC +1, no extra damage), DC +3 elsewhere; warlord on the pirate captain (-2) and floors 7-9 (+8 damage); dark priest on the night hag (DC -2); hexer on the mage (DC +4); monk on the goblin boss (DC -2, damage -2) and floors 7-9 (DC +5, damage +4); duelist on floor 9 (DC +6, damage +6); warded on the vampire spawn and night hag (DC +6, damage +6), DC +3 elsewhere; spirit guardian (DC -3, slot +3, the green hag +1); summoner (damage +3, the ghoul +6).
+The measurement tests read `BOSSKIT_KITDC`, `BOSSKIT_CASTLEVEL`, `BOSSKIT_KITHP`, `BOSSKIT_KITDMG` (JSON), `BOSSKIT_TUNE` (JSON merged into `KIT_TUNING`) and `BOSSKIT_BANE` (index into the kit's bane list).
 
 ## Measurements
 
-Boss room only, from a fresh, rested standard bot hero (kit `a`, gear schedule) with a Blink Dog, same seeds in every column, 40 fights per cell
-(about plus or minus 8 points of noise). "No kit" is the old boss. "With bane" has the first bane in the pack. Run: `BOSSKITS=1 BOSSKIT_N=40 npx vitest run src/balance/bossKits.test.ts`
-(about 2 minutes per three kits; `BOSSKIT_ONLY=hexer,warlord`, `BOSSKIT_OUT=file.jsonl`). One tuning pass per kit. The first eight kits were measured in the earlier pass.
+**How long a run takes:** the whole-floor sweep (`src/balance/kitFloors.test.ts`, `KITFLOORS=1`, knobs in its header comment) runs 100 floors a cell at about 0.07 s a floor (floors 3-9, kits off and on: about 100 s). The boss-room table (`BOSSKITS=1`, 40 fights a cell) is split in four processes (`BOSSKIT_ONLY=...`): all 13 kits in about 2.5 minutes. One main pass and one short check were enough.
+
+**Harness bug found on the way (important):** the whole-floor harness (`src/balance/floor.ts`) never made the bane work. (1) Its floor cache was keyed on seed and depth only, so the first run mode (kits off) fixed the plan with no bane cache for every later mode; (2) the bane was never in a quick slot, and a potion is a fight action only from a quick slot; (3) the bot drank or threw the bane in the first room it could (a web, a boss-role monster). Every earlier whole-floor number with kits ("floor 6: 30% to 15%") was a floor with the kit and no bane. The cache key now includes the kit mode and chance, and the harness hands the bane over and slots it on reaching the boss room (the cache is off the way to the boss). The bot itself is unchanged; a real player picks the item up in its cache and slots it after the companion's nudge.
+
+Boss room only, from a fresh, rested standard bot hero (kit `a`, gear schedule) with a Blink Dog, same seeds in every column, 40 fights per cell (about plus or minus 8 points of noise). "No kit" is the old boss. "With bane" has the first bane in the pack. Floors listed are the home floors of the eligible boss (`KIT_FLOORS` in `src/balance/bossKits.test.ts`).
 
 | Kit | Floor | Boss fights | No kit | Kit, no bane | Kit, with bane | Bane gain |
 |---|---|---|---|---|---|---|
-| berserker | depths 5 | 40 | 100% | 100% | 100% | 0 pts |
-| berserker | peaks 7 | 40 | 100% | 28% | 75% | 48 pts |
-| berserker | hold 6 | 40 | 95% | 20% | 83% | 63 pts |
-| assassin | hold 6 | 40 | 95% | 30% | 85% | 55 pts |
-| assassin | depths 8 | 40 | 95% | 78% | 98% | 20 pts |
-| assassin | warrens 3 | 40 | 100% | 30% | 78% | 48 pts |
-| grappler | depths 4 | 40 | 100% | 85% | 100% | 15 pts |
-| grappler | sewers 6 | 40 | 93% | 48% | 83% | 35 pts |
-| grappler | fungal 6 | 40 | 78% | 20% | 95% | 75 pts |
-| packalpha | warrens 3 | 40 | 100% | 20% | 83% | 63 pts |
-| packalpha | crypt 3 | 40 | 100% | 70% | 88% | 18 pts |
-| packalpha | forest 7 | 40 | 98% | 55% | 78% | 22 pts |
-| warlord | hold 6 | 40 | 95% | 18% | 88% | 70 pts |
-| warlord | hold 7 | 40 | 98% | 70% | 95% | 25 pts |
-| warlord | hold 9 | 40 | 100% | 83% | 95% | 13 pts |
-| darkpriest | warrens 3 | 40 | 100% | 48% | 83% | 35 pts |
-| darkpriest | crypt 5 | 40 | 100% | 73% | 98% | 25 pts |
-| darkpriest | hold 8 | 40 | 80% | 8% | 63% | 55 pts |
-| spiritguard | crypt 3 | 40 | 100% | 38% | 57% | 20 pts |
-| spiritguard | crypt 5 | 40 | 100% | 75% | 75% | 0 pts |
-| spiritguard | marsh 5 | 40 | 90% | 48% | 60% | 12 pts |
-| hexer | forest 4 | 40 | 72% | 22% | 90% | 68 pts |
-| hexer | marsh 8 | 40 | 95% | 95% | 100% | 5 pts |
-| hexer | library 8 | 40 | 95% | 90% | 95% | 5 pts |
-| monk | hold 6 | 40 | 95% | 10% | 78% | 68 pts |
-| monk | hold 9 | 40 | 100% | 82% | 95% | 12 pts |
-| monk | warrens 3 | 40 | 100% | 25% | 85% | 60 pts |
+| berserker | depths 4 | 40 | 100% | 68% | 95% | +27 pts |
+| berserker | forest 7 | 40 | 98% | 50% | 85% | +35 pts |
+| berserker | peaks 7 | 40 | 95% | 35% | 75% | +40 pts |
+| assassin | warrens 3 | 40 | 100% | 42% | 70% | +27 pts |
+| assassin | crypt 5 | 40 | 100% | 88% | 100% | +12 pts |
+| assassin | depths 8 | 40 | 95% | 78% | 98% | +20 pts |
+| grappler | depths 4 | 40 | 100% | 85% | 100% | +15 pts |
+| grappler | fungal 4 | 40 | 65% | 15% | 72% | +57 pts |
+| grappler | sewers 6 | 40 | 92% | 82% | 100% | +18 pts |
+| packalpha | crypt 3 | 40 | 100% | 78% | 92% | +15 pts |
+| packalpha | warrens 3 | 40 | 100% | 78% | 100% | +22 pts |
+| packalpha | forest 7 | 40 | 98% | 78% | 92% | +15 pts |
+| warlord | hold 6 | 40 | 95% | 57% | 90% | +33 pts |
+| warlord | hold 7 | 40 | 98% | 72% | 98% | +25 pts |
+| warlord | hold 9 | 40 | 100% | 88% | 95% | +7 pts |
+| darkpriest | crypt 3 | 40 | 100% | 68% | 98% | +30 pts |
+| darkpriest | marsh 5 | 40 | 90% | 52% | 92% | +40 pts |
+| darkpriest | library 8 | 40 | 95% | 38% | 92% | +55 pts |
+| spiritguard | forest 4 | 40 | 72% | 15% | 85% | +70 pts |
+| spiritguard | marsh 5 | 40 | 90% | 82% | 92% | +10 pts |
+| spiritguard | hold 8 | 40 | 80% | 22% | 70% | +48 pts |
+| hexer | forest 4 | 40 | 72% | 57% | 95% | +38 pts |
+| hexer | hold 8 | 40 | 80% | 38% | 92% | +55 pts |
+| hexer | library 8 | 40 | 95% | 92% | 100% | +7 pts |
+| monk | warrens 3 | 40 | 100% | 42% | 82% | +40 pts |
+| monk | hold 7 | 40 | 98% | 62% | 88% | +25 pts |
+| monk | hold 9 | 40 | 100% | 72% | 92% | +20 pts |
 | brute | depths 4 | 40 | 100% | 98% | 95% | -3 pts |
-| brute | depths 6 | 40 | 100% | 90% | 100% | 10 pts |
-| brute | peaks 7 | 40 | 95% | 12% | 55% | 43 pts |
-| duelist | hold 6 | 40 | 95% | 50% | 92% | 43 pts |
-| duelist | hold 9 | 40 | 100% | 90% | 95% | 5 pts |
-| duelist | warrens 3 | 40 | 100% | 48% | 92% | 45 pts |
-| warded | crypt 5 | 40 | 100% | 100% | 100% | 0 pts |
-| warded | crypt 7 | 40 | 92% | 72% | 90% | 18 pts |
-| warded | hold 8 | 40 | 80% | 20% | 50% | 30 pts |
+| brute | depths 6 | 40 | 100% | 98% | 100% | +3 pts |
+| brute | peaks 7 | 40 | 95% | 45% | 78% | +32 pts |
+| duelist | warrens 3 | 40 | 100% | 52% | 95% | +42 pts |
+| duelist | hold 6 | 40 | 95% | 50% | 92% | +43 pts |
+| duelist | hold 9 | 40 | 100% | 78% | 95% | +17 pts |
+| warded | crypt 5 | 40 | 100% | 100% | 100% | +0 pts |
+| warded | marsh 5 | 40 | 90% | 90% | 100% | +10 pts |
+| warded | hold 8 | 40 | 80% | 35% | 85% | +50 pts |
+| summoner | crypt 3 | 40 | 100% | 98% | 100% | +3 pts |
+| summoner | forest 4 | 40 | 72% | 52% | 95% | +42 pts |
+| summoner | library 8 | 40 | 95% | 90% | 98% | +7 pts |
 
 | Kit | Mean no kit | Mean no bane | Mean with bane | Mean gain |
 |---|---|---|---|---|
-| berserker | 98% | 49% | 86% | 37 pts |
-| assassin | 97% | 46% | 87% | 41 pts |
-| grappler | 90% | 51% | 93% | 42 pts |
-| packalpha | 99% | 48% | 83% | 34 pts |
-| warlord | 98% | 57% | 93% | 36 pts |
-| darkpriest | 93% | 43% | 81% | 38 pts |
-| spiritguard | 97% | 53% | 64% | 11 pts |
-| hexer | 88% | 69% | 95% | 26 pts |
-| monk | 98% | 39% | 86% | 47 pts |
-| brute | 98% | 67% | 83% | 17 pts |
-| duelist | 98% | 62% | 93% | 31 pts |
-| warded | 91% | 64% | 80% | 16 pts |
+| berserker | 98% | 51% | 85% | +34 pts |
+| assassin | 98% | 69% | 89% | +20 pts |
+| grappler | 86% | 61% | 91% | +30 pts |
+| packalpha | 99% | 78% | 95% | +18 pts |
+| warlord | 98% | 72% | 94% | +22 pts |
+| darkpriest | 95% | 52% | 94% | +42 pts |
+| spiritguard | 81% | 40% | 82% | +43 pts |
+| hexer | 82% | 62% | 96% | +33 pts |
+| monk | 99% | 59% | 88% | +28 pts |
+| brute | 98% | 80% | 91% | +11 pts |
+| duelist | 98% | 60% | 94% | +34 pts |
+| warded | 90% | 75% | 95% | +20 pts |
+| summoner | 89% | 80% | 98% | +18 pts |
 
 Target: kit without bane roughly 40-60%, bane at least +25 points. Read honestly:
 
-- Met on average: Berserker, Assassin, Grappler, Pack alpha, Warlord, Dark priest (no-bane 43-57%, gain 34-42 points).
-- Met: Berserker, Assassin, Grappler, Pack alpha, Warlord, Dark priest (earlier pass), Monk master (no bane 39%, gain 47) and Duelist (no bane 62%, gain 31).
-- Redone and still short, by design of the owner's direction (a bigger ring, Fear, stronger DCs; nothing fancier):
-  - Spirit guardian: ring at +5 slot levels, DC +2 and +0.2 a depth. No bane 53% (in target), but gain only 11 points: a Potion of Resistance halves the ring, and the ring is only part of the fight.
-    Higher `castLevel` (7) pushed no-bane to 34% and the gain stayed 12, so it was backed off. Protection from Evil and Good does not stop a ring, so it is not a bane here.
-  - Hexer: Fear plus Bane. Gain 26 (met on average) but no bane 69% (target 40-60%): lethal on the forest floor 4 hag (22%, heroism lifts it to 90%) and harmless on the deep floors 8 (95%, 90%).
-    The deep bosses' Fear rarely lands on a level 8 hero's saves even at +3; a bigger DC would make forest 4 hopeless, so a per-boss DC is the next step.
-  - Reckless brute: no bane 67%, gain 17. Mean hides a split: ogre floors 4 and 6 stay 90-98% even with +damage and 2.4x hit points, the floor 7 werebear/giant is 12% (bane 55%). Misses.
-  - Warded foe: no bane 64%, gain 16: crypt 5 is 100% (the spawn never lands Dread Presence or Charm on that hero), hold 8 (oni) is 20% (Protection lifts it to 50%). Misses; needs a per-boss tune.
-- By floor the spread is wide: the same kit is lethal on one floor and harmless on another (Berserker on the floor 5 ogre: 100% either way; Warlord floor 9: 83% / 95%).
-  Floors 3-5 bosses and the 100 percent cells show where a kit still adds too little. Only floors measured are claimed.
-- The Dark priest and Grappler banes were re-measured with the Potion of Freedom of Movement (the first bane in their list).
+- Met on average (no bane 40-62, gain 28 or more): Berserker (51 / +34), Dark priest (52 / +42), Duelist (60 / +34), Monk master (59 / +28), Hexer (62 / +33, but its mage cell is 92% and +7), Spirit guardian (40 / +42, with Potion of Speed as the bane), Grappler (61 / +30).
+- Short on the bane gain or soft without it: Assassin (69 / +20; the floor 5 vampire spawn 88 / +12), Warlord (72 / +22; floors 7 and 9 are 72 and 88 without a bane), Pack alpha (78 / +18), Warded foe (75 / +20; the crypt 5 vampire spawn is 100% either way), Summoner (80 / +18; the floor 3 ghoul calls a level 1 spirit, 98% without a bane), Reckless brute (80 / +11: the ogre floors 4 and 6 are 98%, only the floor 7 giant bites at 45 / +32).
+- Why they miss: the owner cap of 1.5 on hit points. An ogre or a vampire spawn at floors 4 to 6 against the fresh level 5 hero dies in three rounds, whatever it deals (the ogre brute at +12 damage a hit was still 93%), and the mage, a glass cannon, is dead before its trick matters (Fear as a cone, DC +4 to +9 and a slot +8 did not move it off 93%). A stronger trick, not more hit points, would be needed there (a second Reckless Attack round, an area Dread Presence at range, a bigger summon); left as it is.
+- Spirit guardian: Resistance (Radiant) alone halves only the ring (gain 0 to +13 in two passes). Potion of Speed (the SRD potion, an extra action each turn: the hero reaches the boss, hits it, and a hit that breaks concentration ends the ring) gives +35 to +70 and is now the first bane (Resistance stays as the second). Cells above: forest 4 15 to 85, hold 8 22 to 70, marsh 5 82 to 92.
+
+## Whole-floor first-try clears, before and after
+
+Expert hero + Blink Dog, kit a, tuned room budgets (`ENCOUNTER_TUNING.depthScale`), harness fixed (bane works). Kits off = the pre-kit target. Floors 3-9 are the default themes (3 depths: ogre, 4 sewers: green hag, 5 sewers: otyugh, 6 and 7 fungal: shambling mound and otyugh, 8 hold: oni, 9 hold). At chance 0.7, seeds 4000+depth, 80 runs a cell:
+
+| Floor | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 14 | 16 | 17 | 18 | 19 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| kits off (target) | 78 | 60 | 53 | 54 | 71 | 56 | 51 | 91 | 83 | 91 | 79 | 89 | 66 | 83 | 100 |
+| kits on, chance 0.7 | 74 | 58 | 48 | 56 | 73 | 58 | 48 | 93 | 83 | 91 | 80 | 89 | 69 | 85 | 100 |
+
+At chance 1.0 (every eligible boss kitted), 100 runs: 70, 58, 50, 56, 72, 61, 49 on floors 3-9 against 80, 56, 55, 54, 72, 61, 54 off: within about 10 points of the target everywhere, 2 to 3 points under on average. A second seed set at chance 0.7 (seeds 8000+, 100 runs): 76, 50, 49, 65, 59, 59, 51 against 84, 51, 54, 68, 57, 59, 58. So the floors could carry chance 1.0, but the owner chose 0.7 (kitted floors stand out), and 0.7 is the setting.
+Before the re-tune (first pass, harness bane fixed, old eligibility, hit points up to 2.4, chance 0.7): floor 3 53, 4 42, 5 25, 6 27, 7 40, 8 33, 9 40 (floors 5 to 8 lost 20 to 25 points; the 2.4x hit points, which timed out fights, were most of it). The balance test (`balance.test.ts`, floors 6, 12, 20 at a budget multiplier of 1, 20 runs): floor 6 is 30% off and 35% on, so its bound is back at 0.2.
+
+## Intro and AI
+
+- Epithet: the creature's own family epithet is the default; the kit epithet only on about 40% of kitted bosses (`KIT_EPITHET_SHARE` 0.4, `src/rules/bossNames.ts`), and the kit's spoken line on 40% (`src/game/bossIntro.ts`). The danger line still names the trick. A bane-only (creature) boss has the family epithet and line.
+- AI: `kitCommand` (`src/rules/ai.ts`) uses a kit action the moment `canUse` allows it, before the role logic; every kit action is bounded (once a fight, a recharge, a Bloodied trigger, a resource pool), so a boss opens with its trick and then plays its own stat block. Reviewed, not changed. The exception is the two bonus-action blows (Frenzy, Flurry), which are meant to come every turn.
 
 ## TODO
 
 - Assassin bane: Dust of Appearance reveals the unseen but does not stop a sneak attack; kept Blur / Mirror Image / Greater Invisibility.
-- Re-tune the floors (THEME_TUNING) with kits on, then raise `KIT_TUNING.chance` toward 1.
-- Retune Spirit guardian, Hexer, Reckless brute and Warded foe per boss (`kitDc`, `castLevel`, `kitHp` are per kit, not per boss); more floors per kit; nudge text for more languages of companion.
+- The misses above (ogre brutes, vampire spawn warded foe, mage kits, pack alpha) need a stronger trick than a number; more floors per kit; nudge text for more languages of companion.

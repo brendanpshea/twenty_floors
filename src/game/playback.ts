@@ -873,8 +873,10 @@ export class Playback {
           const k = kitOf(creatureById(this.ctx.state, e.creatureId) ?? { resources: {} });
           if (k) {
             const boss = creatureById(this.ctx.state, e.creatureId);
-            if (boss && isEntityVisible(this.ctx.state, e.creatureId)) this.ctx.deps.renderer.floatText(e.creatureId, k.name, 'crit');
-            this.ctx.say(`${boss?.name ?? 'The boss'}: ${k.name}.`);
+            if (!k.passive) {
+              if (boss && isEntityVisible(this.ctx.state, e.creatureId)) this.ctx.deps.renderer.floatText(e.creatureId, k.name, 'crit');
+              this.ctx.say(`${boss?.name ?? 'The boss'}: ${k.name}.`);
+            }
             this.ctx.barks?.bossKit(k, 'start', boss?.defId);
           }
         }

@@ -6,7 +6,7 @@ import { MONSTERS } from '../data/monsters';
 import { createNavGrid, generateFloor } from '../gen';
 import { createCharacter, toCreature } from './character';
 import { createCombat } from './combat';
-import { BOSS_KITS, KIT_CONTROL, KIT_TUNING, applyBossKit, baneForFloor, banesFor, getKit, kitForFloor, kitOf } from './bossKits';
+import { CREATURE_BANES, creatureKit, BOSS_KITS, KIT_CONTROL, KIT_TUNING, applyBossKit, baneForFloor, banesFor, getKit, kitForFloor, kitOf } from './bossKits';
 import { buildEncounters, floorBossKit } from './encounters';
 import { getItem } from './items';
 import { instantiateMonster } from './monster';
@@ -22,13 +22,30 @@ describe('boss kits: data', () => {
       expect(k.banes.length).toBeGreaterThan(0);
       for (const b of k.banes) {
         const it = getItem(b);
-        expect(it?.kind, `${k.id}: ${b}`).toBe('consumable');
-        expect(it?.consumable?.effect).toBe('timed');
+        // A summoning item (Elemental Gem, Figurine) is a wondrous pack item; every other bane is a timed consumable.
+        if (/^(elemental_gem|figurine)/.test(b)) {
+          expect(it?.kind, `${k.id}: ${b}`).toBe('wondrous');
+        } else {
+          expect(it?.kind, `${k.id}: ${b}`).toBe('consumable');
+          expect(it?.consumable?.effect).toBe('timed');
+        }
       }
       expect(k.hint.length).toBeLessThanOrEqual(120);
       expect(k.danger.length).toBeLessThanOrEqual(40);
       expect(k.nudge.length).toBeLessThanOrEqual(24);
       for (const id of Object.keys(k.eligible)) expect(MONSTERS.some((m) => m.id === id), `${k.id}: ${id}`).toBe(true);
+    }
+  });
+
+  it('a boss with no kit of its own has a creature bane of existing consumables (CREATURE_BANES)', () => {
+    for (const [id, cb] of Object.entries(CREATURE_BANES)) {
+      expect(MONSTERS.some((m) => m.id === id), id).toBe(true);
+      expect(BOSS_KITS.every((k) => (k.eligible[id] ?? 0) === 0), `${id} has no kit`).toBe(true);
+      for (const b of cb.banes) expect(getItem(b)?.kind, `${id}: ${b}`).toBe('consumable');
+      expect(creatureKit(id)?.passive).toBe(true);
+      expect(cb.hint.length).toBeLessThanOrEqual(120);
+      expect(cb.danger.length).toBeLessThanOrEqual(40);
+      expect(cb.nudge.length).toBeLessThanOrEqual(24);
     }
   });
 
@@ -55,6 +72,21 @@ describe('boss kits: data', () => {
         expect(c.hp).toBe(c.maxHp);
       }
     }
+  });
+
+  it('the Summoner kit grants Summon Aid with a spirit that matches the boss and keeps SUMMON_AID off', () => {
+    const k = getKit('summoner');
+    expect(k).toBeDefined();
+    const want: Record<string, string> = { ghoul: 'grave', green_hag: 'glimmer', mage: 'glimmer', goblin_boss: 'wild', rakshasa: 'cinder' };
+    for (const [id, tpl] of Object.entries(want)) {
+      const c = instantiateMonster(def(id), 'boss', { x: 1, y: 1 });
+      applyBossKit(c, k as NonNullable<typeof k>, 6);
+      const a = c.actions.find((x) => x.id === 'summon_aid');
+      expect(a?.effects?.some((e) => e.startsWith(`summon:aid:${tpl}:`)), id).toBe(true);
+      expect(c.resources['_summonAid']?.name).toBe('start');
+    }
+    // A stock bugbear still calls nothing: the always-on table is off.
+    expect(instantiateMonster(def('bugbear_stalker'), 'm', { x: 1, y: 1 }).actions.some((x) => x.id === 'summon_aid')).toBe(false);
   });
 
   it("'off' gives no kit and a kit id forces it", () => {

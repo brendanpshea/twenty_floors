@@ -122,7 +122,7 @@ describe('deep floors with a companion (small samples, independent floors, exper
       const r = measureFloor(depth, 1, 20, 4000 + depth);
       const rate = r.clears / r.runs;
       // Floor 20 is measured here at a budget multiplier of 1 (the tuned depthScale is 0.69, about 45% over four builds with the lair of 30 November: STATUS.md), so its bound is lower.
-      expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeGreaterThan(depth === 20 ? 0.05 : 0.15); // 0.15 (was 0.2): boss kits (docs/BOSS_KITS.md) make a boss on 40% of floors deadlier until the floors are re-tuned
+      expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeGreaterThan(depth === 20 ? 0.05 : 0.2); // back at 0.2: boss kits (docs/BOSS_KITS.md) are re-tuned so a kitted floor clears about as often as before
       expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeLessThan(1.01);
     }
   }, 60_000);

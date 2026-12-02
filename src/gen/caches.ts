@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng';
 import { CellKind, type CachePlacement, type FloorPlan, type GridPos } from '../core/types';
-import { baneForFloor } from '../rules/bossKits';
+import { KIT_CONTROL, baneForFloor } from '../rules/bossKits';
 import { floorBossKit } from '../rules/encounters';
 import { CACHE_RULE, cacheTrapFor } from '../rules/search';
 
@@ -106,7 +106,7 @@ export function placeCaches(plan: FloorPlan, rng: Rng): CachePlacement[] {
  */
 function placeBane(plan: FloorPlan, rng: Rng, out: CachePlacement[], pool: { prop: string; pos: GridPos }[]): void {
   const fk = floorBossKit(plan);
-  if (!fk) return;
+  if (!fk || KIT_CONTROL.mode === 'nobane') return;
   const dice = rng.fork('bane');
   const roleAt = (p: GridPos): string | undefined => plan.rooms.find((r) => r.id === plan.roomIds[p.y * plan.width + p.x])?.role;
   const boss = plan.rooms.find((r) => r.role === 'boss');

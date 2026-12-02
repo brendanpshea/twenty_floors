@@ -224,6 +224,7 @@ const KIT_EPITHETS: Record<string, string[]> = {
   warlord: ['the Iron Voice', 'the Banner-Bearer', 'the Drillmaster', 'War-Caller', 'the Hard Captain', 'the Unbroken', 'of the Long March', 'the Second Wind'],
   darkpriest: ['the Gravecaller', 'the Hollow Prayer', 'Dusk-Speaker', 'the Black Psalm', 'Stillhand', 'the Cold Blessing', 'the Hush-Maker', 'the Candle-Snuffer'],
   spiritguard: ['of the Pale Ring', 'of the Bright Ward', 'the Ring-Warden', 'Lightkeeper', 'of the Burning Circle', 'the Halo-Bound', 'Keeper of the Glow'],
+  summoner: ['the Caller', 'Spirit-Binder', 'the Many-Handed', 'Door-Opener', 'the Beckoner', 'of the Second Shadow', 'the Unseen Host'],
   hexer: ['the Sour Tongue', 'the Hex-Eyed', 'Curse-Weaver', 'the Ill-Wisher', 'the Bitter Word', 'the Bad-Luck Bringer', 'the Evil Whisper', 'the Spoiler'],
 };
 
@@ -251,8 +252,8 @@ export interface BossIdentity {
   full: string;
 }
 
-/** Share of kitted bosses whose epithet comes from the kit (the rest take a family one). */
-const KIT_EPITHET_SHARE = 0.8;
+/** Share of kitted bosses whose epithet comes from the kit (the rest take a family one: the creature's own epithet is the default). */
+const KIT_EPITHET_SHARE = 0.4;
 
 /**
  * The boss's name and epithet, from the floor seed alone (so a resumed floor, a retry and the balance harness agree).

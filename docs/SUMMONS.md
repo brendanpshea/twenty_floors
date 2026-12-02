@@ -47,7 +47,7 @@ Names and text are original. A player spell needs only `planSummon(spec, depth, 
 
 `MonsterDef.features.summonAid = { trigger: 'bloodied' | 'start', template, level, concentration, name? }`. `instantiateMonster` adds the action `summon_aid` (once a fight) and the AI (`ai.ts summonAidCommand`) uses it as its action when the trigger is met. One scaled spirit, held by the monster's concentration; it goes when the monster falls.
 
-Test case, behind a switch: `SUMMON_AID.enabled` in `src/data/summonAid.ts` (off by default) gives `bugbear_stalker` (a Glimmer Spirit at level 4 "Fey Hound": AC 16, 40 hp, two force strikes) and `bugbear_warrior` (level 3) the feature. **Not added to `bossKits.ts`**: a later "Summoner" kit can set `features.summonAid` on its boss, or turn the switch on for `bugbear_stalker`.
+Test case, behind a switch: `SUMMON_AID.enabled` in `src/data/summonAid.ts` (off by default) gives `bugbear_stalker` (a Glimmer Spirit at level 4 "Fey Hound": AC 16, 40 hp, two force strikes) and `bugbear_warrior` (level 3) the feature. The "Summoner" boss kit (docs/BOSS_KITS.md) sets `features.summonAid` through `addFeatures`; this always-on table stays OFF so summoning comes only through the kit roll.
 
 ## Items (all `wondrous`, no slot, work from the pack, no attunement)
 
