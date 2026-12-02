@@ -185,7 +185,7 @@ describe('pickKind', () => {
     const rng = new Rng(21);
     let skill = newSkill();
     const recent: PuzzleKind[] = [];
-    for (let i = 0; i < 24; i++) {
+    for (let i = 0; i < 36; i++) {
       const k = pickKind(rng, skill, recent);
       recent.push(k);
       skill = { ...skill, playedByKind: { ...skill.playedByKind, [k]: (skill.playedByKind[k] ?? 0) + 1 } };

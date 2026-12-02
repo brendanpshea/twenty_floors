@@ -18,6 +18,7 @@ import { decalUrl, lazyImage } from './dress';
 import { inputText } from '../../input/device';
 import { createPictureBoard } from './pictureBoard';
 import { createPotionBoard } from './potionBoard';
+import { createStrongboxBoard } from './strongboxBoard';
 
 export interface BoardHost {
   dispatch(move: PuzzleMove): void;
@@ -769,6 +770,8 @@ function build(inst: PuzzleInstance, host: BoardHost, skin?: BoardSkin): Board {
       return createPictureBoard(inst, host, skin);
     case 'potiondrop':
       return createPotionBoard(inst, host);
+    case 'strongbox':
+      return createStrongboxBoard(inst, host);
   }
 }
 

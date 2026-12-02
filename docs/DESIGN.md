@@ -132,13 +132,19 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
 - **All treasure is in chests, and chests are locked by puzzles.** Generated
   logic puzzles with one solution, sized to a per-player rating. The timer
   sets the quality of the loot. A puzzle can be skipped for a reduced reward.
-  Six kinds (rune grid, tumblers, conduits, wards, picture-cross, potion
-  drop), each provably solvable, with an adaptive 1..10 rating per kind and a
-  guided practice lesson. The picture-cross lock draws the chest's own reward:
+  Seven kinds (rune grid, tumblers, conduits, wards, picture-cross, potion
+  drop, strongbox packing), each provably solvable, with an adaptive 1..10
+  rating per kind and a guided practice lesson. The picture-cross lock draws the chest's own reward:
   its filled tiles become the item's painted icon when the lock opens. The
   potion lock is the one turn-based, spatial kind: a fixed queue of two-colour
   capsules is dropped into a flask to clear curse motes (four in a line, chains
   fall out of gravity), with Undo instead of a penalty for thinking.
+  The strongbox lock is the packing kind: polyomino treasures (sometimes with a
+  few already in the box) must fill a chest's interior exactly; pieces are
+  dragged, tapped or keyed into place, turned (and from the middle levels
+  flipped), and a hint words where one fits ("the L-shaped piece fits in the
+  top-left corner, turned once"). Boxes usually have several fillings: more
+  ways to fill them means an easier lock.
 - **Gold has to buy more than healing potions.** SRD gear with tactical uses
   (oil, alchemist's fire, holy water, caltrops, nets), spell scrolls, other
   potions, services; limited stock and limited carrying.

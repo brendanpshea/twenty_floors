@@ -605,6 +605,70 @@ them, so the tuning does not count them.
   generator solvable at all 10 levels over 12 seeds, determinism, table, hints along a valid path, mistakes, undo, grading, skill),
   plus the shared contract tests in `kinds.test.ts` and `tutorials.test.ts`.
 
+## Strongbox Lock: the seventh chest lock (2 December 2026)
+
+- **What it is.** `strongbox` is a Katamino-style packing puzzle. A rectangular **strongbox** (5 x 4 up to 6 x 10 cells, drawn as the dark
+  planked inside of a chest) must be filled **exactly** by a set of polyomino treasures (3 to 5 cells each) shown in a tray. Some
+  boxes start with 1 or 2 **anchors**: pieces already in the box (a sword, a shield, a helm, drawn iron-grey with the painted item)
+  that stay put. No randomness during play. Win: the box is full (the tray is empty).
+- **Rules as built** (`src/puzzles/packing.ts`, pure). A piece is a list of cells; a placement flips it left to right (optional), turns
+  it `rot` quarter turns clockwise and puts its top-left corner at (r, c). Orientations are de-duplicated (a square has 1, an L has 4,
+  8 with flips), so symmetric pieces never count twice. Flips are allowed from difficulty 4 and the rules text says so (the Flip
+  button only exists then). Pieces cannot overlap, leave the box or move if fixed. A placed piece can be moved by placing it again.
+  Plain shape names for hints: short bar, corner, bar, square, T-, S-, L-shaped, long bar, big L, big T, plus, U-, V-, W-, Z-, F-, N-,
+  P-, Y-shaped (`shapeName`, mirror images share a name).
+- **Solver** (`solvePacking`). Exact cover by backtracking: the empty cell with the fewest ways to be covered among the first six in
+  reading order is covered next; every empty region must stay at least as big as the smallest piece left; pieces of the same shape
+  are interchangeable (it counts distinct fillings, not relabellings); bitmask occupancy. It takes a node budget and a solution
+  limit and says `solved`, `unsolvable` (proved) or `unknown` (budget out). It also takes a shuffle for varied first fillings.
+- **Generator** (`src/puzzles/strongbox.ts`). Cuts the box into pieces by a seeded random tiling: pieces are grown from the top-left
+  empty cell, regions no piece could fill are refused (sizes must stay a sum of allowed sizes), dead ends backtrack; from difficulty
+  5 no two pieces are the same shape (and long bars are refused in the middle levels). Boxes of 54+ cells use a second method: draw a
+  set of different shapes that adds up to the box and let the solver tile it with shuffled candidates. Anchors are chosen far apart.
+  Each piece is shown turned at random in the tray, wearing one of 12 looks (distinct materials). The solver then counts the
+  distinct fillings of the rest (budgeted); the generator keeps the first attempt inside the level's band, else the closest. The cut is
+  a filling, so a box is never unsolvable.
+- **Difficulty 1..10.** Box 5x4, 5x5, 6x5, 6x5, 6x6, 6x6, 6x7, 6x8, 6x9, 6x10. Piece sizes 3-4, 4-5 (5 from d3 mostly), tromino sizes
+  returning at d9 and d10 so a distinct set can tile. Flips from d4. Anchors 2, 2, 2, 2, 2, 1, 1, 1, 1, 0. All pieces different from
+  d5. Solution-count band (distinct fillings of the free pieces): at least 6, 4, 3, 3, 2 for d1 to d5, then at most 24, 16, 10, 8, 12
+  for d6 to d10 (a measure of "more ways = easier"; the count is a lower bound when the search budget ends first). Tray pieces to
+  place run from 3 (d1) to 13 (d10).
+- **Par and grading.** Par seconds `62 + 11 x free pieces + 18 (flips) + 18 (box of 42+ cells)`, clamped to 90..240 (d1 about 1.5 min,
+  d10 4 min). One mistake is allowed for gold. Moves are not counted. A **mistake** is a placement after which the solver proves the
+  box can no longer be filled; it is counted once, only when the box turns from fillable to dead (further placements while dead cost
+  nothing; taking a piece out re-checks). The lock says so (red frame, "These pieces cannot all fit. Take one out, or press Undo",
+  the companion reacts). **Undo** (and Remove) are free, but a counted mistake stays counted. The check has a node budget; when it
+  runs out the placement gets the benefit of the doubt. The state remembers a known filling (`plan`) so following it costs no search.
+- **Hints** (`hintStrongbox`). The solver finds a filling consistent with the pieces already placed; the hint places the planned
+  piece that covers the first empty cell: "The L-shaped piece fits in the top-left corner, turned once." (the material is named when
+  two pieces share a shape: "The ruby L-shaped piece ..."). If the pieces in the box cannot all stay it says so and names the latest
+  piece whose removal makes the box fillable ("These pieces cannot all fit together. Take the ruby L-shaped piece out of the box.").
+  Applying the hint plays the move, and the board shows the piece turned and flashes its cells.
+- **Art and input** (`strongboxArt.ts`, `strongboxBoard.ts`, CSS at the end of `puzzles.css`). Twelve looks (gold coins, ruby, emerald,
+  sapphire, amethyst, oak, leather, silver, jade, pearl, copper, rose quartz), each with its own **pattern** over the colour and its
+  own **glyph** in one cell, so the pieces read without their colours; a thin outline follows only the piece's outer edge. Anchors
+  are iron with rivets and a painted item icon. The box is planked dark wood in a wooden frame; the rug and hanging frame are the
+  floor's usual dressing, and the chest header and the lid-pop on solving are the shared ones. Mouse: drag a piece onto the box (a
+  ghost shows fit in the piece's colour or no-fit hatched red; a near miss snaps to the closest fit), drag a placed piece back out
+  to the tray to take it out, hover shows the ghost for a picked piece, right-click turns. Touch: tap a piece, tap a spot (a tap
+  on the picked piece turns it); a finger drag lifts the loose copy above the finger; tapping a piece in the box chooses it and Remove
+  takes it out; the Turn, Flip, Remove and Undo buttons are 44 px. Keyboard: Tab or arrows choose a piece in the tray, Enter moves
+  to the box, arrows aim, R turns (Shift+R back), F flips, Enter places, Backspace takes out, [ and ] or Page Up and Page Down cycle
+  pieces, U undoes. Placed pieces leave a dimmed outline in the tray so nothing shifts.
+- **Companion bubble fix (shared).** On tall layouts (phones) the companion no longer sticks to the bottom of the panel and covers the
+  board: it is in the flow between the board and the controls (the board shrinks to leave room), and a hint or a mistake scrolls it
+  into view. This fixes the Picture Lock and Potion Lock boards too. The strongbox board keeps cells at 46 px or more (38 px for
+  boxes 8+ tall) and lets the panel scroll rather than shrink below a fingertip.
+- **Practice and help.** `tutorials/strongbox.ts`: three steps on a 4 x 4 box with a sword already along the bottom (place the gold
+  square; turn the ruby L to fit; flip the emerald, the mirror L, to fit). Explainer card with a worked example, companion lines
+  for all three companions, "Strongbox Lock" in How to play, `?puzzle=strongbox` forces the kind, dev preview
+  `dev/puzzle-preview.html?kind=strongbox` (also `difficulty`, `seed`, `mid`, `solved`, `hint`, `mistake`, `explain`).
+- **Tests.** `src/puzzles/strongbox.test.ts` (turning and flipping, orientation counts, names, the solver on known boxes and a
+  12-pentomino 6 x 10 tiling, generator bands over 10 levels x 12 seeds, anchors, distinct shapes, determinism, difficulty trends,
+  placement validity, win, moving, undo, mistakes once, hints finishing the box from any solvable position and after a different
+  placement, the dead-box hint, words, grading and skill) plus the shared contract tests in `kinds.test.ts` (including generation
+  speed) and `tutorials.test.ts`. The skill-picker variety test in `progress.test.ts` now runs 36 picks for seven kinds.
+
 ## Monster conditions the engine gained (27 November 2026)
 
 - **Several conditions from one hit.** `ActionDef.alsoApplies` lists further

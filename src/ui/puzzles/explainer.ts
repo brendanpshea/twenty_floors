@@ -4,6 +4,7 @@ import type { PuzzleKind } from '../../puzzles/types';
 import { glyph, pipeTile, wardFlag } from './glyphs';
 import { MOTE } from '../../puzzles';
 import { potionPiece } from './potionArt';
+import { miniBoxEl, shapeEl } from './strongboxArt';
 import { h } from './util';
 import { inputText } from '../../input/device';
 
@@ -61,6 +62,14 @@ function example(kind: PuzzleKind): HTMLElement {
         xcell('gone', 'is-pdgone'),
       );
       caption = 'A curse mote and three potions of its colour make four in a line: all of them clear.';
+      break;
+    case 'strongbox':
+      row.append(
+        shapeEl([[0, 0], [1, 0], [2, 0], [2, 1]], { cells: [], shape: 'L-shaped', fixed: false, look: 'ruby', art: 1 }, 18, 'is-xshape'),
+        arrow(),
+        miniBoxEl(24),
+      );
+      caption = 'Turn or flip each treasure until the pieces fill the box with no gaps and no overlaps.';
       break;
   }
   box.append(row, h('p', 'tf-pz-xcap', inputText(caption)));

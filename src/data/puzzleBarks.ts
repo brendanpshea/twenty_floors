@@ -24,7 +24,7 @@ export const PUZZLE_BARKS: Record<string, PuzzleBarkPool> = {
       wards: ['Wards. Each number counts the traps around it.', 'Reason it through. No guessing needed.'],
       picturecross: ['A picture lock. Numbers are runs of filled tiles.', 'A long run in a short line must cover its middle.'],
       potiondrop: ['A potion lock. Four of a colour in a line lift the curse.', 'Mind the order of the queue. Each potion has its place.'],
-      strongbox: ['A strongbox. Every treasure has a place, and none may be left over.', 'Start with the corners. Odd shapes fit the fewest places.'],
+      strongbox: ['A strongbox. Every treasure has its place.', 'Start with the corners. Odd shapes fit fewest places.'],
     },
     mistake: ['Ah. That was not right.', 'Gently now. Think again.', 'A slip. It happens.'],
     solve: ['Well done. It opens.', 'Splendid. The lock yields.', 'Wisely solved!'],
