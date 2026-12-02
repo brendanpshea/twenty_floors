@@ -24,12 +24,13 @@ export const isSummon = (c: Pick<Creature, 'resources'>): boolean => c.resources
 export const summonerOf = (c: Pick<Creature, 'resources'>): string | undefined => c.resources[SUMMON_FLAG]?.name;
 
 /**
- * Depth cap, scaled mode: a summon's spell level is min(the item's or feature's level, depthLevelCap(depth)). It is the level of the highest
- * spell slot a hero of that depth would have (1 + depth/2 rounded down, at most 9): floor 1-2 level 1, floor 4-5 level 3, floor 10 level 6,
- * floor 16 and beyond level 9. Below a template's own base level the stat formulas simply continue downwards (level 1 minimum).
+ * Depth cap, scaled mode: a summon's spell level is min(the item's or feature's level, depthLevelCap(depth)). The cap is half the depth,
+ * rounded down, between 1 and 9: floors 1-3 level 1, floor 4 level 2, floor 10 level 5, floor 18 and beyond level 9 (measured: the
+ * "one more than half" first tried lifted a 25% boss fight to 63% at floor 4). Below a template's own base level the stat formulas simply
+ * continue downwards (level 1 minimum).
  */
 export function depthLevelCap(depth: number): number {
-  return Math.max(1, Math.min(9, 1 + Math.floor(Math.max(1, depth) / 2)));
+  return Math.max(1, Math.min(9, Math.floor(Math.max(1, depth) / 2)));
 }
 
 /**

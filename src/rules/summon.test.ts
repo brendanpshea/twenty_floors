@@ -3,7 +3,8 @@ import { Rng } from '../core/rng';
 import type { CombatApi, Creature, GameEvent, MonsterDef, PlayerCharacter } from '../core/types';
 import { SUMMON_AID } from '../data/summonAid';
 import { MONSTERS } from '../data/monsters';
-import { enterFloor, longRest, syncFromCreature, toCreature } from './character';
+import { enterFloor, longRest, syncFromCreature, toCreature, wondersAt } from './character';
+import { simulateOne } from './sim';
 import { createCombat } from './combat';
 import { runAiTurn } from './ai';
 import { createPartyDriver } from './party';
@@ -63,10 +64,10 @@ describe('spirit templates', () => {
   });
 
   it('are capped by depth: level = min(item level, depth cap)', () => {
-    expect([1, 2, 4, 10, 20].map(depthLevelCap)).toEqual([1, 2, 3, 6, 9]);
+    expect([1, 3, 4, 10, 20].map(depthLevelCap)).toEqual([1, 1, 2, 5, 9]);
     const spec = SUMMON_SPECS['gem_fire'] as never;
     const caster = { attack: 6, dc: 14 };
-    expect(planSummon(spec, 4, 3, 0, caster).defs[0]?.scaledLevel).toBe(3);
+    expect(planSummon(spec, 4, 3, 0, caster).defs[0]?.scaledLevel).toBe(2);
     expect(planSummon(spec, 20, 3, 0, caster).defs[0]?.scaledLevel).toBe(5);
     expect([1, 4, 10, 20].map(summonCrCap)).toEqual([0.5, 2, 5, 10]);
   });
@@ -232,5 +233,29 @@ describe('summon items on the hero', () => {
     (again.resources['summon:elemental_gem_air'] as { current: number }).current = 0;
     pc = syncFromCreature(pc, again);
     expect(pc.inventory.some((s) => s.itemId === 'elemental_gem_air')).toBe(false);
+  });
+});
+
+describe('summon items as loot and in the bot', () => {
+  it('turn up by rarity: the Horn and the Elephant are deep only', () => {
+    const ids = (d: number): string[] => wondersAt(d).map((i) => i.id);
+    expect(ids(3).some((i) => /^(elemental_gem|bag_of_tricks|figurine|horn)/.test(i))).toBe(false);
+    expect(ids(4)).toContain('bag_of_tricks_gray');
+    expect(ids(4)).toContain('elemental_gem_fire');
+    expect(ids(4)).toContain('figurine_silver_raven');
+    expect(ids(8).some((i) => i.startsWith('horn_of_valhalla') || i === 'figurine_marble_elephant')).toBe(false);
+    expect(ids(9)).toContain('horn_of_valhalla_silver');
+    expect(ids(9)).not.toContain('figurine_marble_elephant');
+    expect(ids(15)).toContain('figurine_marble_elephant');
+    expect(ids(15)).toContain('horn_of_valhalla_bronze');
+    expect(ids(15)).not.toContain('horn_of_valhalla_iron');
+  });
+
+  it('the scripted hero calls its item in a boss fight, and not in an easy one', () => {
+    const pc = withItems(presetHero('great_weapon', 6), 'elemental_gem_fire');
+    const boss = simulateOne(pc, [def('ogre')], 7, { depth: 6 });
+    expect(boss.events.some((e) => e.type === 'summon')).toBe(true);
+    const easy = simulateOne(pc, [def('giant_rat')], 7, { depth: 6 });
+    expect(easy.events.some((e) => e.type === 'summon')).toBe(false);
   });
 });
