@@ -1,17 +1,18 @@
 import type { Rng } from '../core/rng';
-import { CellKind, type FloorPlan, type GridPos, type LockedRoom } from '../core/types';
+import { CellKind, type FloorPlan, type GridPos, type KeySource, type LockedRoom, type Room } from '../core/types';
 import { LOCK_RULE } from '../rules/vault';
 import { buildCost, floodReach } from './nav';
 
 /**
- * The floor's locked side room (rules: src/rules/vault.ts). A small dead-end treasure room, off the route from the entrance to the
- * boss, whose doorway is sealed by a locked door; the vault chest stands inside next to the room's ordinary chest. The floor's key
- * waits in one of its search caches (marked `holds: 'key'`, never one inside the sealed room) or, failing that, on the boss's body.
+ * The floor's lock (rules: src/rules/vault.ts). Two kinds, one door: a VAULT (a small dead-end treasure room off the route, the vault
+ * chest inside next to the room's ordinary chest) or, on some floors from 3, the BOSS door (the boss room's doorway, with the stairs
+ * beyond it). The key is earned in plain sight, never hidden: a guard room (a combat room that, once cleared, shows a small key chest on
+ * a cell chosen here) or a key-carrier (a combat room whose strongest foe wears it; the game picks the foe once monsters are placed).
  *
  * A step after the caches, from its own rng stream, moving nothing: the layout, props and caches are as they were. The room must be
  * truly sealed by the door cells (a flood from the entrance with them blocked reaches none of the room) and the rest of the floor
- * (the stairs, every rest site, the key's cache) must stay reachable with the door shut, so the key is never behind its own lock.
- * Floors 1 and 20 (and any with no suitable room) have none.
+ * (every rest site, the key's room, and on a vault floor the stairs) must stay reachable with the door shut, so the key is never behind
+ * its own lock. Floors 1 and 20 (and any with no suitable room or key room) have none.
  */
 
 const walkable = (k: number): boolean => k === CellKind.Floor || k === CellKind.Water || k === CellKind.Door;
@@ -24,61 +25,143 @@ interface Candidate {
   gate: number[];
 }
 
-/** The sealed rooms this floor could have: dead-end treasure rooms that a few cells of doorway seal off. Exposed for tests. */
-export function lockCandidates(plan: FloorPlan): Candidate[] {
+/**
+ * The room `r` sealed by a few cells of doorway, or null. `boss` rooms may be big and hold the stairs; a vault is a small room that holds
+ * nothing the hero needs (not the entrance, the stairs or a rest site).
+ */
+function sealed(plan: FloorPlan, r: Room, open: Uint8Array, free: Uint8Array, boss: boolean): Candidate | null {
   const { width: w, height: h } = plan;
-  const out: Candidate[] = [];
+  const cells: number[] = [];
+  for (let i = 0; i < plan.roomIds.length; i++) if (plan.roomIds[i] === r.id && walkable(plan.kinds[i] as number) && free[i] !== 0) cells.push(i);
+  if (cells.length === 0 || (!boss && cells.length > LOCK_RULE.maxArea)) return null;
+  // The doorway: the room's own cells with a walkable cell of another room straight beside them (a diagonal touch across a wall
+  // corner is no way through); if that leaves a way in, the diagonal ones are shut too.
+  const touching = (i: number, diagonal: boolean): boolean => {
+    const x = i % w;
+    const y = (i / w) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if ((dx === 0 && dy === 0) || (!diagonal && dx !== 0 && dy !== 0)) continue;
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const j = ny * w + nx;
+        if (plan.roomIds[j] !== r.id && walkable(plan.kinds[j] as number)) return true;
+      }
+    }
+    return false;
+  };
+  const inside = new Set(cells);
+  const seals = (gate: number[]): boolean => {
+    if (gate.length === 0 || gate.length > LOCK_RULE.maxGate) return false;
+    const cost = free.slice();
+    for (const i of gate) cost[i] = 0;
+    const shut = floodReach(plan, plan.entrance, cost);
+    if (cells.some((i) => shut[i] === 1 && !gate.includes(i))) return false;
+    for (let i = 0; i < shut.length; i++) if (open[i] === 1 && shut[i] !== 1 && !inside.has(i)) return false;
+    return true;
+  };
+  let gate = cells.filter((i) => touching(i, false));
+  if (!seals(gate)) gate = cells.filter((i) => touching(i, true));
+  if (!seals(gate)) return null;
+  // Nothing the hero needs may be inside (the boss room holds the stairs by design, but never the way in or a rest site).
+  const at = (p: GridPos): boolean => inside.has(p.y * w + p.x);
+  if (at(plan.entrance) || plan.restSpots.some(at)) return null;
+  if (!boss && at(plan.exit)) return null;
+  if (!cells.every((i) => open[i] === 1)) return null;
+  return { room: r.id, cells, gate };
+}
+
+/** The sealed rooms this floor could have as a vault: dead-end treasure rooms that a few cells of doorway seal off. Exposed for tests. */
+export function lockCandidates(plan: FloorPlan): Candidate[] {
   const open = floodReach(plan, plan.entrance);
   const free = buildCost(plan);
+  const out: Candidate[] = [];
   for (const r of plan.rooms) {
     if (r.role !== 'treasure' || r.neighbors.length !== 1) continue;
-    const cells: number[] = [];
-    for (let i = 0; i < plan.roomIds.length; i++) if (plan.roomIds[i] === r.id && walkable(plan.kinds[i] as number) && free[i] !== 0) cells.push(i);
-    if (cells.length === 0 || cells.length > LOCK_RULE.maxArea) continue;
-    // The doorway: the room's own cells with a walkable cell of another room straight beside them (a diagonal touch across a wall
-    // corner is no way through); if that leaves a way in, the diagonal ones are shut too.
-    const touching = (i: number, diagonal: boolean): boolean => {
-      const x = i % w;
-      const y = (i / w) | 0;
-      for (let dy = -1; dy <= 1; dy++) {
-        for (let dx = -1; dx <= 1; dx++) {
-          if ((dx === 0 && dy === 0) || (!diagonal && dx !== 0 && dy !== 0)) continue;
-          const nx = x + dx;
-          const ny = y + dy;
-          if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-          const j = ny * w + nx;
-          if (plan.roomIds[j] !== r.id && walkable(plan.kinds[j] as number)) return true;
-        }
-      }
-      return false;
-    };
-    const inside = new Set(cells);
-    const seals = (gate: number[]): boolean => {
-      if (gate.length === 0 || gate.length > LOCK_RULE.maxGate) return false;
-      const cost = free.slice();
-      for (const i of gate) cost[i] = 0;
-      const sealed = floodReach(plan, plan.entrance, cost);
-      if (cells.some((i) => sealed[i] === 1 && !gate.includes(i))) return false;
-      for (let i = 0; i < sealed.length; i++) if (open[i] === 1 && sealed[i] !== 1 && !inside.has(i)) return false;
-      return true;
-    };
-    let gate = cells.filter((i) => touching(i, false));
-    if (!seals(gate)) gate = cells.filter((i) => touching(i, true));
-    if (!seals(gate)) continue;
-    // Nothing the hero needs may be inside.
-    const at = (p: GridPos): boolean => inside.has(p.y * w + p.x);
-    if (at(plan.entrance) || at(plan.exit) || plan.restSpots.some(at)) continue;
-    if (!cells.every((i) => open[i] === 1)) continue;
-    out.push({ room: r.id, cells, gate });
+    const c = sealed(plan, r, open, free, false);
+    if (c) out.push(c);
   }
   return out;
 }
 
-/** Choose the locked room, its vault chest cell and its key's hiding place; null when the floor has none. Sets `holds: 'key'` on the cache. */
+/** The boss room as a sealed room (its doorway the gate), or null. The boss room is a dead end that holds the stairs. Exposed for tests. */
+export function bossDoorCandidate(plan: FloorPlan): Candidate | null {
+  const r = plan.rooms.find((x) => x.role === 'boss');
+  if (!r || r.neighbors.length !== 1) return null;
+  return sealed(plan, r, floodReach(plan, plan.entrance), buildCost(plan), true);
+}
+
+/** Where a guard room's key chest stands: a free floor cell of the room, off the doorways, that blocks nothing; null when there is none. */
+function chestCellFor(plan: FloorPlan, room: Room, shut: Uint8Array, cost: Uint8Array, rng: Rng): GridPos | null {
+  const { width: w } = plan;
+  const taken = new Set<number>([...plan.props.map((p) => p.pos.y * w + p.pos.x), ...plan.spawns.map((s) => s.pos.y * w + s.pos.x), ...(plan.hazards ?? []).map((p) => p.pos.y * w + p.pos.x)]);
+  for (const p of [plan.entrance, plan.exit, ...plan.restSpots, ...(plan.caches ?? []).map((c) => c.pos)]) taken.add(p.y * w + p.x);
+  const doors: GridPos[] = [];
+  for (let i = 0; i < plan.kinds.length; i++) if (plan.kinds[i] === CellKind.Door) doors.push({ x: i % w, y: (i / w) | 0 });
+  const spots: { i: number; pos: GridPos; score: number }[] = [];
+  for (let i = 0; i < plan.roomIds.length; i++) {
+    if (plan.roomIds[i] !== room.id || plan.kinds[i] !== CellKind.Floor || taken.has(i) || shut[i] !== 1 || cost[i] === 0) continue;
+    const pos = { x: i % w, y: (i / w) | 0 };
+    if (doors.some((d) => cheb(d, pos) <= 1)) continue;
+    spots.push({ i, pos, score: -cheb(pos, room.center) + rng.next() * 1.5 });
+  }
+  spots.sort((a, b) => b.score - a.score || a.i - b.i);
+  for (const s of spots.slice(0, 12)) {
+    // The chest is a body in the way: everything the hero could reach with the door shut must still be reachable, with a free cell beside it.
+    const c2 = cost.slice();
+    c2[s.i] = 0;
+    const reach = floodReach(plan, plan.entrance, c2);
+    let ok = true;
+    for (let i = 0; i < reach.length && ok; i++) if (shut[i] === 1 && i !== s.i && reach[i] !== 1) ok = false;
+    let beside = false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && reach[(s.pos.y + dy) * w + s.pos.x + dx] === 1) beside = true;
+    if (ok && beside) return s.pos;
+  }
+  return null;
+}
+
+/** Choose where the key is earned: a guard room's chest or a key-carrier, in a combat room the hero reaches with the door shut. Null when none. */
+function placeKey(plan: FloorPlan, gate: number[], lockRoom: number, rng: Rng): KeySource | null {
+  const w = plan.width;
+  const cost = buildCost(plan);
+  for (const i of gate) cost[i] = 0;
+  // The floor's closed chests and campfires stand in the hero's way until it opens or rests at them: the key's room must be reachable round them.
+  for (const b of [...plan.spawns.filter((x) => x.role === 'chest').map((x) => x.pos), ...plan.restSpots]) cost[b.y * w + b.x] = 0;
+  const shut = floodReach(plan, plan.entrance, cost);
+  const rooms = plan.rooms.filter((r) => r.role === 'combat' && r.id !== lockRoom && shut[r.center.y * w + r.center.x] === 1 && plan.spawns.some((s) => s.roomId === r.id && s.role === 'monster'));
+  if (rooms.length === 0) return null;
+  const krng = rng.fork('key');
+  const wantGuard = krng.chance(LOCK_RULE.guardShare);
+  if (wantGuard) {
+    const guards: { room: Room; chest: GridPos }[] = [];
+    for (const r of rooms) {
+      const chest = chestCellFor(plan, r, shut, cost, krng.fork(`chest:${r.id}`));
+      if (chest) guards.push({ room: r, chest });
+    }
+    if (guards.length > 0) {
+      const g = krng.pick(guards);
+      return { in: 'guard', room: g.room.id, chest: g.chest };
+    }
+  }
+  return { in: 'carrier', room: krng.pick(rooms).id };
+}
+
+/** Choose the floor's lock (a vault or the boss door), its door cells and where its key is earned; null when the floor has none. */
 export function placeLock(plan: FloorPlan, rng: Rng): LockedRoom | null {
   const depth = plan.depth;
   if (depth < LOCK_RULE.minDepth || depth > LOCK_RULE.maxDepth || plan.theme === 'lair' || plan.lair) return null;
   const { width: w } = plan;
+  const forceDc = LOCK_RULE.forceDc(depth);
+  const toPos = (gate: number[]): GridPos[] => gate.map((i) => ({ x: i % w, y: (i / w) | 0 })).sort((a, b) => a.y - b.y || a.x - b.x);
+
+  // The boss door: on some floors the boss room's doorway is the lock.
+  if (depth >= LOCK_RULE.bossDoorMinDepth && rng.fork('kind').chance(LOCK_RULE.bossDoorChance)) {
+    const c = bossDoorCandidate(plan);
+    const key = c ? placeKey(plan, c.gate, c.room, rng) : null;
+    if (c && key) return { kind: 'boss', room: c.room, gate: toPos(c.gate), key, forceDc };
+  }
+
   if (!rng.fork('chance').chance(LOCK_RULE.chance)) return null;
   const cands = lockCandidates(plan);
   if (cands.length === 0) return null;
@@ -117,23 +200,7 @@ export function placeLock(plan: FloorPlan, rng: Rng): LockedRoom | null {
     }
   }
   if (!chest) return null;
-
-  // The key: a cache the hero can reach with the door shut, else the boss.
-  const cost = buildCost(plan);
-  for (const i of pick.gate) cost[i] = 0;
-  const sealed = floodReach(plan, plan.entrance, cost);
-  const caches = plan.caches ?? [];
-  const usable: number[] = [];
-  caches.forEach((c, i) => {
-    if (pick.cells.includes(c.pos.y * w + c.pos.x)) return;
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx !== 0 || dy !== 0) && sealed[(c.pos.y + dy) * w + c.pos.x + dx] === 1) { usable.push(i); return; }
-  });
-  const krng = rng.fork('key');
-  let key: LockedRoom['key'] = { in: 'boss' };
-  if (usable.length > 0 && krng.chance(LOCK_RULE.keyInCache)) {
-    const i = krng.weighted(usable, usable.map((u) => (caches[u]?.trap ? LOCK_RULE.trappedWeight : 1)));
-    (caches[i] as NonNullable<FloorPlan['caches']>[number]).holds = 'key';
-    key = { in: 'cache', cache: i };
-  }
-  return { room: pick.room, gate: gatePos.sort((a, b) => a.y - b.y || a.x - b.x), chest, key, forceDc: LOCK_RULE.forceDc(depth) };
+  const key = placeKey(plan, pick.gate, pick.room, rng);
+  if (!key) return null;
+  return { kind: 'vault', room: pick.room, gate: gatePos.sort((a, b) => a.y - b.y || a.x - b.x), chest, key, forceDc };
 }

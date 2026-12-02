@@ -48,7 +48,8 @@ export function placeDifficult(plan: FloorPlan, rng: Rng): void {
   for (const c of plan.caches ?? []) protect(c.pos.x, c.pos.y, 1);
   if (plan.lock) {
     for (const g of plan.lock.gate) protect(g.x, g.y, 1);
-    protect(plan.lock.chest.x, plan.lock.chest.y, 1);
+    if (plan.lock.chest) protect(plan.lock.chest.x, plan.lock.chest.y, 1);
+    if (plan.lock.key.in === 'guard') protect(plan.lock.key.chest.x, plan.lock.key.chest.y, 1);
   }
   for (const hz of plan.hazards ?? []) protect(hz.pos.x, hz.pos.y, 0);
   for (const r of plan.rooms) if (r.role === 'boss') protect(r.center.x, r.center.y, DIFFICULT.bossClear);

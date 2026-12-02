@@ -118,23 +118,30 @@ export interface CachePlacement {
   obvious: boolean;
   /** A trap rigged to it (a TrapId), undetected until the hero's passive Perception beats the trap's own DC. */
   trap?: string;
-  /** The floor's key to its locked side room (`FloorPlan.lock`) is hidden in this cache: a search always finds it. */
-  holds?: 'key';
 }
 
 /**
- * The floor's locked side room (src/gen/lock.ts): a small dead-end treasure room whose doorway is sealed by a locked door until the
- * hero opens it with the floor's key (or forces it). At most one per floor; floors 1 and 20 have none. Fixed by the floor seed.
+ * Where the floor's key is earned (src/gen/lock.ts), always in plain sight: a guard room (a combat room; when its last enemy falls a
+ * small key chest appears at `chest`) or a key-carrier (one foe of the combat room `room` wears the key, and drops it when it dies).
+ * Either room can be reached with the door shut.
+ */
+export type KeySource = { in: 'guard'; room: number; chest: GridPos } | { in: 'carrier'; room: number };
+
+/**
+ * The floor's lock (src/gen/lock.ts): a locked door over the doorway of a room, until the hero opens it with the floor's key (or forces
+ * it). At most one per floor; floors 1 and 20 have none. Fixed by the floor seed. `kind` 'vault': a small dead-end treasure room off the
+ * route (the vault chest stands inside); 'boss': the boss room itself, whose stairs are beyond the door.
  */
 export interface LockedRoom {
+  kind: 'vault' | 'boss';
   /** The sealed room's id. */
   room: number;
   /** The doorway cells (floor cells of the room itself) the door fills: blocked, and blocking sight, until it is opened. */
   gate: GridPos[];
-  /** Where the vault chest stands inside (the room's ordinary chest is still there too). */
-  chest: GridPos;
-  /** Where the key is: in the plan cache with `holds: 'key'` (`cache` is its index), or on the floor boss's body. */
-  key: { in: 'cache'; cache: number } | { in: 'boss' };
+  /** Vault: where the vault chest stands inside (the room's ordinary chest is still there too). Absent on a boss door. */
+  chest?: GridPos;
+  /** Where the key is earned. */
+  key: KeySource;
   /** The Strength (Athletics) DC to force the door instead. */
   forceDc: number;
 }
@@ -1950,6 +1957,8 @@ export interface Renderer3D {
       lost?: boolean;
       /** A fallen body that can be searched: it stays pickable (a tap walks the hero to it). */
       searchable?: boolean;
+      /** A small gold key glints over the entity: the floor's key-carrier, or the hero holding the key up for a moment. */
+      keyed?: boolean;
     },
   ): void;
   /** Rising text above an entity or cell. */
@@ -2081,12 +2090,16 @@ export interface HudInitiativeEntry {
   count?: number;
   /** An enemy's monster data id: picks its woodcut portrait (src/ui/monsterPortraits.ts), with `id` as the instance. */
   defId?: string;
+  /** This foe carries the floor's key (a gold key badge on its tile); it drops it when it falls. */
+  key?: boolean;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */
 export interface HudModel {
   mode: 'explore' | 'combat';
   floor: { depth: number; themeName: string };
+  /** The key slot by the floor label: present while the floor has a shut lock; `held` once the hero has the key (gold), else an empty outline. */
+  key?: { held: boolean };
   player: {
     name: string;
     /** For the round portrait beside the name: the build's species and chosen face (absent in older saves). */
@@ -2189,6 +2202,8 @@ export interface HudModel {
     /** An enemy: its monster data id and instance id (creature id), which pick its woodcut portrait. */
     defId?: string;
     instanceId?: string;
+    /** This foe carries the floor's key (a gold key badge on its card). */
+    key?: boolean;
   };
   /** Newest last. The HUD shows the tail. */
   log: string[];
@@ -2466,7 +2481,7 @@ export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attun
 /** One pickup batch, for the loot pop-up. The log line is separate. */
 export interface LootEvent {
   /** Where it came from: an ordinary chest, the boss's hoard, or something else found. */
-  source: 'chest' | 'boss' | 'found' | 'vault';
+  source: 'chest' | 'boss' | 'found' | 'vault' | 'key';
   gold: number;
   items: { itemId: string; quantity: number }[];
 }

@@ -5,9 +5,11 @@ import { skillProficiency } from './expertise';
 import { abilityMod } from './util';
 
 /**
- * The locked side room (HOUSE RULE; src/gen/lock.ts places it, src/game/lock.ts plays it): one small dead-end room per floor (floors 2
- * to 19) behind a locked door. The floor's key is hidden in a search cache (or carried by the boss); with it the door just opens, without
- * it the hero may force the door with one Strength (Athletics) check per rest. Inside: the room's ordinary chest and a vault chest.
+ * The locked door (HOUSE RULE; src/gen/lock.ts places it, src/game/lock.ts plays it): one per floor (floors 2 to 19), either on a small
+ * dead-end side room (a vault) or, from floor 3, on the BOSS room's doorway (the stairs are beyond it). The floor's key is earned in
+ * plain sight: a guard room (a key chest appears when its last foe falls) or a key-carrier (one foe wears the key and drops it). With it
+ * the door just opens; without it the hero may force the door with one Strength (Athletics) check per rest. A vault holds the room's
+ * ordinary chest and a vault chest.
  *
  * The vault chest is an extra, modest reward, paid for out of the floor's chest gold: when a floor has a locked room its other chests
  * pay `goldShare` of the floor's gold less, and the vault pays it. What it adds is mostly gear: from the first magic floor on it holds a
@@ -23,10 +25,13 @@ export const LOCK_RULE = {
   /** The room is small: at most this many walkable cells, behind a doorway at most this many cells wide. */
   maxArea: 80,
   maxGate: 4,
-  /** Of the floors with a lock, the share whose key is in a cache (the rest: the boss's body). */
-  keyInCache: 0.7,
-  /** A trapped cache is less likely to be the key's hiding place. */
-  trappedWeight: 0.35,
+  /** The boss door: floors that may have it on the boss room's doorway instead of a vault (never floor 1, never the lair), and the chance. */
+  bossDoorMinDepth: 3,
+  bossDoorChance: 0.5,
+  /** Of the floors with a lock, the share whose key waits in a guard room's chest (the rest: carried by a foe). */
+  guardShare: 0.5,
+  /** Forcing the door fails this many times (one try per rest) and the lock gives way on its own: no run is ever stuck at a door. */
+  wearDownTries: 3,
   /** Strength (Athletics) DC to force the door: 15 on floors 2 to 4, up to 19 on 17 to 19. */
   forceDc: (depth: number): number => Math.min(20, 15 + Math.floor((depth - 1) / 4)),
 };
