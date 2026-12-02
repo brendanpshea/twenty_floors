@@ -8,6 +8,7 @@ import { assignSlots } from './encounters';
 import { SWARM_TUNING, expectedHeroAc, extraSwarmCells, swarmHitChance, swarmXpCap } from './swarm';
 import { placeScreen } from './casterScreen';
 import { flagPool } from './util';
+import { nameBoss } from './bossNames';
 
 /**
  * The final floor's monsters (HOUSE RULE, floor 20 only; the theme and the dragon's colour come from `plan.lair`): kobold war bands
@@ -186,6 +187,7 @@ export function buildLairEncounters(plan: FloorPlan, monsters: MonsterDef[], rng
       creature.resources['_lair'] = flagPool('lair');
       if (p.boss) {
         creature.resources['_boss'] = flagPool('boss');
+        nameBoss(creature, plan.seed, undefined, p.def.type);
         creature.maxHp = Math.round(creature.maxHp * LAIR_TUNING.adultHpFactor);
         creature.hp = creature.maxHp;
         // HOUSE RULE: every lair dragon has Frightful Presence as a legendary option (a Wisdom save: the Fighter's weak one, while a Paladin's Aura of Courage turns it).
@@ -206,7 +208,7 @@ export function buildLairEncounters(plan: FloorPlan, monsters: MonsterDef[], rng
           if (!leg.options.some((o) => o.use === 'frightful_presence')) leg.options.push({ name: 'Frightful Presence', description: 'The dragon casts Fear.', use: 'frightful_presence' });
         }
       }
-      if ((totals.get(p.def.id) ?? 0) > 1) {
+      if ((totals.get(p.def.id) ?? 0) > 1 && !creature.epithet) {
         const k = seen.get(p.def.id) ?? 0;
         seen.set(p.def.id, k + 1);
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;

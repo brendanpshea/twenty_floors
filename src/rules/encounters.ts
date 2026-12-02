@@ -1,4 +1,5 @@
 import { applyBossKit, kitForFloor, type BossKit } from './bossKits';
+import { nameBoss } from './bossNames';
 import type { Rng } from '../core/rng';
 import type { Creature, FloorPlan, MonsterDef, MonsterTactic, SpawnPost, SpawnSlot, ThemeId } from '../core/types';
 import { flexibleAlternative, isFlexible, tacticOf } from './tactics';
@@ -635,6 +636,8 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         // HOUSE RULE (boss kits): one kit rolled from the floor seed (src/rules/bossKits.ts), the same on every rebuild of the floor.
         const fk = floorBossKit(plan);
         if (fk && fk.bossId === p.def.id) applyBossKit(creature, fk.kit, plan.depth);
+        // HOUSE RULE (boss names): a made-up name and epithet from the floor seed (src/rules/bossNames.ts).
+        nameBoss(creature, plan.seed, fk && fk.bossId === p.def.id ? fk.kit.id : undefined, p.def.type);
       }
       // A monster with both a good bow and a good sword plays the role its post gives it: archer on a high or back post,
       // the alternative (guard or brute) on a front, guard or flank post. Without a post it keeps its default.
@@ -642,7 +645,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         const t: MonsterTactic = p.slot.post === 'high' || p.slot.post === 'back' ? 'archer' : p.slot.post === 'front' || p.slot.post === 'guard' || p.slot.post === 'flank' ? flexibleAlternative(p.def) : tacticOf(p.def);
         creature.resources[`_tactic_${t}`] = flagPool(`tactic_${t}`);
       }
-      if ((totals.get(p.def.id) ?? 0) > 1) {
+      if ((totals.get(p.def.id) ?? 0) > 1 && !creature.epithet) {
         const k = seen.get(p.def.id) ?? 0;
         seen.set(p.def.id, k + 1);
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;

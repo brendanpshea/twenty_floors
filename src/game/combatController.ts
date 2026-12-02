@@ -24,6 +24,10 @@ import {
   perksOf,
 } from '../rules';
 import type { PartyDriver } from '../rules';
+import { theName, type BossFamily } from '../rules/bossNames';
+import { INTRO_MS, buildBossIntro, introSeenBefore } from './bossIntro';
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 import { cellDistance } from './fog';
 import type { MonsterState, SessionCtx } from './floorState';
 import { blockedAt, isEntityVisible, samePos } from './floorState';
@@ -116,11 +120,13 @@ export class CombatController {
     const { combat, beginOptions, boss } = this.setupFight(monsters);
     // The fight is on: snapshot it now (a reload during the intro rebuilds it, it does not undo it).
     this.afterCommand?.();
-    this.frameOpening(monsters);
+    const intro = !!boss && !deps.options.autoplay && typeof deps.ui.bossIntro === 'function';
+    if (!intro) this.frameOpening(monsters);
     try {
+      if (boss) deps.audio.setMoment(this.ctx.state.depth >= 20 ? 'finale' : 'boss'); // music hook: the boss track starts with the intro
+      if (boss && intro) await this.bossIntro(boss, monsters);
       await deps.delay(PAUSE.intro);
       if (boss) this.ctx.prompt(`Boss: ${boss.creature.name}`, 6000);
-      if (boss) deps.audio.setMoment(this.ctx.state.depth >= 20 ? 'finale' : 'boss'); // music hook
       await this.playback.play(combat.begin(beginOptions));
       // Ambush (house rule): the hero's free turn comes first.
       if (combat.ambushTurn) deps.ui.banner('Ambush! Pick a target.');
@@ -131,6 +137,32 @@ export class CombatController {
       this.busy = false;
       this.afterGate();
     }
+  }
+
+  /**
+   * The boss intro (HOUSE RULE): the camera starts on the hero, pans to the boss and holds while a banner shows its portrait, name,
+   * epithet and a line; a tap or key skips it. A family already seen this run gets the short one with no pan. Then the opening frame.
+   */
+  private async bossIntro(boss: MonsterState, monsters: MonsterState[]): Promise<void> {
+    const { state, deps } = this.ctx;
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const info = buildBossIntro(state, boss);
+    const short = introSeenBefore(state.runSeed, info.family as BossFamily);
+    const still = short || reduced;
+    try {
+      const done = deps.ui.bossIntro?.(info, { short, reducedMotion: reduced }) ?? Promise.resolve();
+      if (!still) {
+        deps.renderer.focusCamera(state.player.pos, { instant: true });
+        deps.delay(INTRO_MS.panDelay)
+          .then(() => deps.renderer.focusCamera(boss.creature.pos))
+          .catch(() => undefined);
+      } else deps.renderer.focusCamera(boss.creature.pos, { instant: reduced });
+      await Promise.race([done, deps.delay(short ? INTRO_MS.short : INTRO_MS.full)]);
+    } catch {
+      /* the intro is a flourish: never let it stop the fight */
+    }
+    deps.ui.bossIntroEnd?.();
+    this.frameOpening(monsters);
   }
 
   /**
@@ -356,7 +388,7 @@ export class CombatController {
     deps.renderer.setEntityState(id, { visible: true });
     state.entityVisible.set(id, true);
     void deps.renderer.playAnim(id, 'cast', { facing: at });
-    this.ctx.say(`The ${boss.creature.name} drops its hoard.`);
+    this.ctx.say(`${cap(theName(boss.creature))} drops its hoard.`);
     deps.renderer.focusCamera(at);
     void deps.delay(1600).then(() => {
       if (!state.finished && state.mode === 'explore') deps.renderer.followEntity('player');
@@ -451,8 +483,8 @@ export class CombatController {
     if (sealedBefore && state.stairsOpen) {
       deps.audio.play('stairsUnlock', { delay: 0.6 });
       const hoard = state.monsters.find((m) => m.boss && m.creature.dead);
-      deps.ui.banner('Victory', hoard ? `The ${hoard.creature.name} drops its hoard` : 'Stairs open');
-      this.ctx.say('Boss defeated. Stairs open.');
+      deps.ui.banner('Victory', hoard ? `${cap(theName(hoard.creature))} drops its hoard` : 'Stairs open');
+      this.ctx.say(`${hoard ? hoard.creature.name : 'Boss'} defeated. Stairs open.`);
     } else {
       deps.ui.banner('Victory');
       this.ctx.say('Victory!');
