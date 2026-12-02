@@ -1,6 +1,6 @@
 import type { ActionDef, Creature, GridPos, MonsterDef, ResourcePool } from '../core/types';
 import { CELL_FEET } from '../core/types';
-import { aggressiveAction, standardActions } from './actions';
+import { aggressiveAction, commandersStrikeAction, recklessAction, standardActions } from './actions';
 import { PASSIVE_FLAGS } from './passives';
 import { clone } from './util';
 import { MONSTERS } from '../data/monsters';
@@ -37,6 +37,16 @@ export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): C
       resources[a.uses.resource] = { name: a.uses.resource, current: n, max: n, refresh: 'floor' };
     }
     a.uses = { resource: a.uses.resource, amount: 1 };
+  }
+  // Fighting features (MonsterDef.features): hidden pools and actions the combat engine plays. Hidden flag pools have max 0.
+  const feats = def.features;
+  if (feats?.stunningStrike) resources['_stunningStrike'] = { name: String(feats.stunningStrike.dc), current: feats.stunningStrike.uses, max: 0, refresh: 'floor' };
+  if (feats?.recklessAttack) actions.push(recklessAction());
+  if (feats?.superiority) {
+    const sup = feats.superiority;
+    resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };
+    if (sup.maneuvers.includes('menacing')) resources['_menacing'] = { name: 'Menacing Attack', current: 0, max: 0, refresh: 'floor' };
+    if (sup.maneuvers.includes('commander')) actions.push(commandersStrikeAction());
   }
   // Hurt-when-hit: the combat engine's Fire Shield code reads this pool ("<dice>:<type>[:<label>]") after a melee hit lands.
   if (def.retaliate) {

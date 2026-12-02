@@ -1,6 +1,7 @@
 import { sparesDowned } from './sparing';
 import type { ActionDef, CombatApi, Command, Creature, DamageType, GameEvent, GridPos, NavGrid } from '../core/types';
 import { attacksLeft } from './combat';
+import { COMMANDERS_STRIKE_ID, RECKLESS_ID } from './actions';
 import { hasCondition } from './conditions';
 import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
@@ -12,7 +13,7 @@ import { areHostile, chebyshev, isAlive } from './util';
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
 
-const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'surgeStep', 'breakFree', 'blink'];
+const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'surgeStep', 'breakFree', 'blink', 'reckless', 'commandersStrike'];
 /** Score given to landing a condition, in "expected damage" units. */
 export const CONTROL_VALUE = 4;
 export const KILL_BONUS = 20;
@@ -357,6 +358,13 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   // Extra Attack: attacks left in the current Attack action can be made (and moved between) after the action is used.
   const extra = attacksLeft(combat) > 0 && turn.actionUsed;
 
+  // Commander's Strike (Battle Master) and Reckless Attack (Barbarian) come before the attacks they change.
+  if (c.faction === 'enemy') {
+    const ordered = commanderCommand(combat, c, hostiles);
+    if (ordered) return ordered;
+    if (shouldGoReckless(combat, c, hostiles)) return { type: 'action', actionId: RECKLESS_ID };
+  }
+
   // Bonus actions of monsters (a heal, a gaze, a spiritual weapon): used when sensible, before the main action.
   if (c.faction === 'enemy' && !turn.bonusUsed) {
     const bonus = bonusCommand(combat, nav, c, hostiles);
@@ -483,6 +491,42 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const walk = pathPrefix(nav, c.pos, best.path, turn.movementLeft, occupiedByOther);
   if (walk.length === 0) return end;
   return { type: 'move', path: walk };
+}
+
+/**
+ * Reckless Attack: used before the first attack while the creature has at least half its hit points, a melee attack is
+ * possible this turn (a foe within its move and reach), and no friendly healer or caster plan says otherwise.
+ */
+function shouldGoReckless(combat: CombatApi, c: Creature, hostiles: Creature[]): boolean {
+  if (combat.turn.actionUsed || c.hp < c.maxHp * 0.5 || !combat.canUse(RECKLESS_ID).ok) return false;
+  if (!c.actions.some((a) => isOffense(a) && isMeleeOption(c, a) && combat.canUse(a.id).ok)) return false;
+  return hostiles.some((h) => chebyshev(c.pos, h.pos) <= combat.turn.movementLeft + 1);
+}
+
+/**
+ * Commander's Strike: gives up one attack for an ally's free attack plus the superiority die. Used when the best ally that sees the
+ * commander has a good hit chance and its expected damage beats the attack given up.
+ */
+function commanderCommand(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  const turn = combat.turn;
+  if (turn.bonusUsed || hostiles.length === 0 || !combat.canUse(COMMANDERS_STRIKE_ID).ok) return null;
+  // The attack given up: the average single attack of the commander's best routine.
+  let mine = 0;
+  for (const a of c.actions) {
+    if (!isOffense(a) || !(a.attack || a.multiattack)) continue;
+    const n = a.multiattack?.length ?? 1;
+    for (const h of hostiles) mine = Math.max(mine, valueOf(combat, c, a, h) / n);
+  }
+  let best: { id: string; chance: number; value: number } | undefined;
+  for (const id of combat.validTargets(COMMANDERS_STRIKE_ID)) {
+    const ally = combat.creature(id);
+    const chance = combat.hitChance(COMMANDERS_STRIKE_ID, id);
+    if (!ally || chance === null || chance < 0.4) continue;
+    const dmg = Math.max(0, ...ally.actions.filter((a) => a.attack && !a.multiattack).map((a) => (a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0)));
+    const value = chance * (dmg + 4.5);
+    if (!best || chance > best.chance + 0.05 || (Math.abs(chance - best.chance) <= 0.05 && value > best.value)) best = { id, chance, value };
+  }
+  return best && best.value > mine * 1.1 ? { type: 'action', actionId: COMMANDERS_STRIKE_ID, targetId: best.id } : null;
 }
 
 /** A monster's bonus action: heal itself or a hurt friend below half health, else the best attack, gaze or control effect now in range. */

@@ -348,6 +348,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Weapon Mastery Sap: sapped creature id -> attacker; its next attack roll has disadvantage until that attacker's next turn. */
   const sapped = new Map<string, { by: string }>();
   const vexed = new Map<string, { targetId: string; turnEnds: number }>();
+  /** Reckless Attack: creatures that went reckless since their last turn started (advantage both ways). */
+  const recklessOn = new Set<string>();
+  /** Commander's Strike: creatures that gave up one attack of this turn's Attack action. */
+  const forgoOne = new Set<string>();
+  /** Commander's Strike: the superiority die an ordered ally adds to the one attack it makes now. */
+  const commandDie = new Map<string, string>();
+  /** Stunning Strike: the round a creature last stunned a target (no chaining on the same target in consecutive rounds, like other turn denial). */
+  const stunnedLast = new Map<string, number>();
   /** Spell state (all per fight; nothing here outlives the combat). */
   /** Shocking Grasp: creature that cannot make opportunity attacks until the start of its next turn. */
   const noOpportunity = new Set<string>();
@@ -931,6 +939,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (all.some((o) => o !== att && isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(att) && o.pos.x === ox && o.pos.y === oy)) adv = true;
     }
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
+    // Reckless Attack: advantage on its own melee weapon attacks, and attacks against it have advantage, until its next turn.
+    if (recklessOn.has(att.id) && melee && isWeaponLike(a)) adv = true;
+    if (recklessOn.has(tgt.id)) adv = true;
     // Sacred Weapon (Paladin, Channel Divinity): the Charisma bonus on melee weapon attack rolls for the rest of the fight.
     if (melee && att.resources['_sacredWeapon'] && isWeaponAttack(a)) bonus += att.resources['_sacredWeapon'].current;
     // Defender: the part of the bonus moved to Armor Class no longer counts on the attack roll.
@@ -1629,6 +1640,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   const isWeaponAttack = (a: ActionDef): boolean =>
     a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id.startsWith('offhand_') || a.id === 'unarmed' || a.effects?.includes('weaponAttack') === true;
+
+  /** A weapon attack for the Battle Master and Monk features: the hero's weapons, and a monster's own non-magical attack rolls (claws, swords). */
+  const isWeaponLike = (a: ActionDef): boolean => isWeaponAttack(a) || (!!a.attack && !isMagical(a) && !isSpellAction(a));
 
   function rollParts(a: ActionDef, crit: boolean, att?: Creature, typeOverride?: DamageType): { type: DamageType; amount: number }[] {
     const minDie = a.effects?.includes('greatWeaponFighting') ? 3 : undefined;
@@ -2806,6 +2820,63 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   /** Every attack goes through here: the attack itself, then a Warden next to the attacker may answer an attack on one of its allies. */
+  /** A creature's superiority dice: die size, save DC and how many are left (hidden pool `_superiority`, name "d8:14"). */
+  function superiority(c: Creature): { pool: ResourcePool; die: string; dc: number } | undefined {
+    const pool = c.resources['_superiority'];
+    if (!pool || pool.current <= 0) return undefined;
+    const [die, dc] = pool.name.split(':');
+    return { pool, die: die ?? 'd8', dc: parseInt(dc ?? '', 10) || 10 };
+  }
+
+  /** Menacing Attack: whether this weapon hit spends a die (not on a target that is already frightened or cannot be). */
+  function menacingDie(att: Creature, a: ActionDef, tgt: Creature): { pool: ResourcePool; die: string; dc: number } | undefined {
+    if (!hasFlag(att, 'menacing') || !isWeaponLike(a) || !isAlive(tgt)) return undefined;
+    if (hasCondition(tgt, 'frightened') || immuneTo(tgt, 'frightened', att)) return undefined;
+    return superiority(att);
+  }
+
+  /** Stunning Strike: not on a target that is stunned, immune, or was stunned by this creature last round (no chained turn denial). */
+  function stunWorthy(att: Creature, tgt: Creature): boolean {
+    if (tgt.conditionImmunities.includes('stunned') || hasCondition(tgt, 'stunned') || hasCondition(tgt, 'paralyzed') || hasCondition(tgt, 'unconscious')) return false;
+    return round - (stunnedLast.get(`${att.id}>${tgt.id}`) ?? -9) > 1;
+  }
+
+  /** Commander's Strike: the weapon attack `ally` would make as the ordered reaction, with its target and expected damage; null when it cannot. */
+  function commandPick(commander: Creature, ally: Creature): { action: ActionDef; target: Creature; chance: number; expected: number } | null {
+    const sup = superiority(commander);
+    if (!sup || ally === commander || !isAlive(ally) || isIncapacitated(ally) || noReaction(ally) || hasCondition(ally, 'blinded')) return null;
+    if (isFriendlySide(ally) !== isFriendlySide(commander) || chebyshev(ally.pos, commander.pos) > 6 || !nav.hasLineOfSight(ally.pos, commander.pos)) return null;
+    let best: { action: ActionDef; target: Creature; chance: number; expected: number } | null = null;
+    const dieAvg = (parseInt(sup.die.slice(1), 10) + 1) / 2;
+    for (const a of ally.actions) {
+      if (!a.attack || a.multiattack || a.cost !== 'action' || a.uses || a.slot || a.recharge !== undefined || a.targeting.kind !== 'creature' || a.targeting.friendly || !isWeaponLike(a)) continue;
+      for (const id of targetsFor(ally, a)) {
+        const t = byId.get(id) as Creature;
+        const chance = chanceOf(a, ally, t) ?? 0;
+        const expected = chance * ((a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) + dieAvg);
+        if (!best || expected > best.expected) best = { action: a, target: t, chance, expected };
+      }
+    }
+    return best;
+  }
+
+  /** Commander's Strike: the ally makes one weapon attack as a reaction, adding the superiority die to the damage. */
+  function commandStrike(commander: Creature, ally: Creature): void {
+    const sup = superiority(commander);
+    const pick = commandPick(commander, ally);
+    if (!sup || !pick) return;
+    sup.pool.current -= 1;
+    reactionUsed.add(ally.id);
+    feature(commander, 'commandersStrike', "Commander's Strike", { targetId: ally.id });
+    log(`${commander.name} orders ${ally.name} to strike.`);
+    commandDie.set(ally.id, sup.die);
+    try {
+      resolveOn(ally, pick.action, pick.target, true);
+    } finally {
+      commandDie.delete(ally.id);
+    }
+  }
+
   function resolveOn(att: Creature, a: ActionDef, tgt: Creature, reaction = false, name: string = a.name): void {
     resolveOnInner(att, a, tgt, reaction, name);
     if (a.attack && !reaction && isAlive(att) && areHostile(att, tgt)) wardenCover(att, tgt);
@@ -3032,6 +3103,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Guarded Mind: a creature hit with a weapon has disadvantage on its next concentration save (the one this hit may cause too),
       // until the end of the hero's next turn.
       if (hasFlag(att, 'guardedMind') && isWeaponAttack(a)) guardedHit.set(tgt.id, { byId: att.id, turnEnds: att.id === turn.creatureId ? 2 : 1 });
+      // Menacing Attack (superiority die on the hit, then a Wisdom save) and Commander's Strike (the ordered ally's die).
+      const menace = menacingDie(att, a, tgt);
+      if (menace) {
+        menace.pool.current -= 1;
+        parts.push({ type: parts[0]?.type ?? 'bludgeoning', amount: rollDice(rng, `1${menace.die}`, { crit }).total });
+      }
+      const ordered = commandDie.get(att.id);
+      if (ordered && isWeaponLike(a)) parts.push({ type: parts[0]?.type ?? 'bludgeoning', amount: rollDice(rng, `1${ordered}`, { crit }).total });
       // Shield of Missile Attraction: half damage from ranged weapon attacks.
       const deflect = hasFlag(tgt, 'rangedResist') && isRangedAttack(a) && !isMagical(a);
       // Vorpal Sword: ignores resistance to Slashing damage.
@@ -3083,6 +3162,27 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           log(`${att.name} lands a Sneak Attack!`);
           dealDamage(tgt, dodge ? Math.floor(extra / 2) : extra, parts[0]?.type ?? 'piercing', att.id, crit);
           dealt += extra;
+        }
+      }
+      // Menacing Attack: Wisdom save or Frightened until the end of the attacker's next turn.
+      if (menace && isAlive(tgt)) {
+        if (rollSave(tgt, 'wis', menace.dc, 'frightened', { vs: att })) log(`${tgt.name} stands firm against the menace.`);
+        else {
+          addCondition(tgt, { condition: 'frightened', rounds: 1 }, att);
+          feature(att, 'menacingAttack', 'Menacing Attack', { targetId: tgt.id });
+          log(`${tgt.name} is frightened by ${att.name}.`);
+        }
+      }
+      // Stunning Strike: a melee weapon hit may spend a use; Constitution save or Stunned until the end of the attacker's next turn.
+      const stun = att.resources['_stunningStrike'];
+      if (stun && stun.current > 0 && isWeaponLike(a) && a.targeting.kind === 'creature' && a.targeting.melee && !reaction && isAlive(tgt) && stunWorthy(att, tgt)) {
+        stun.current -= 1;
+        if (rollSave(tgt, 'con', parseInt(stun.name, 10) || 10, 'stunned', { vs: att })) log(`${tgt.name} shakes off the Stunning Strike.`);
+        else {
+          addCondition(tgt, { condition: 'stunned', rounds: 1 }, att);
+          stunnedLast.set(`${att.id}>${tgt.id}`, round);
+          feature(att, 'stunningStrike', 'Stunning Strike', { targetId: tgt.id });
+          log(`${tgt.name} is stunned by ${att.name}!`);
         }
       }
       // Remarkable Athlete: after a critical hit, move up to half speed without provoking opportunity attacks.
@@ -3224,6 +3324,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (o.id === 'player' && att.faction === 'enemy' && lost.has(att.id)) return false;
         // Rouse reaches only a downed friend.
         if (def.effects?.includes('rouse') && !o.downed) return false;
+        // Commander's Strike reaches only an ally that could strike now.
+        if (def.effects?.includes('commandersStrike') && (o === att || !commandPick(att, o))) return false;
         // Pull Out reaches only a friend in the freezing water of broken ice.
         if (def.effects?.includes('pullOut') && (o === att || !icy.has(o.id))) return false;
         // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
@@ -3333,6 +3435,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (turn.actionUsed) return { ok: false, reason: 'Step before the extra action' };
     }
     if (a.multiattack && a.multiattack.every((sid) => !findAction(c, sid))) return { ok: false, reason: 'Nothing to attack with' };
+    if (a.effects?.includes('reckless')) {
+      if (recklessOn.has(c.id)) return { ok: false, reason: 'Already reckless' };
+      if (turn.actionUsed) return { ok: false, reason: 'Only before your first attack' };
+    }
+    if (a.effects?.includes('commandersStrike')) {
+      if (!superiority(c)) return { ok: false, reason: 'No superiority dice left' };
+      if (forgoOne.has(c.id)) return { ok: false, reason: "Commander's Strike already used this turn" };
+      const budget = atk.open ? atk.left : turn.actionUsed ? 0 : (c.actions.find((x) => x.multiattack !== undefined && x.multiattack.length > 1)?.multiattack?.length ?? attackBudget(c));
+      if (budget < 2 && !(atk.open && atk.left >= 1)) return { ok: false, reason: 'You need an attack to give up' };
+      if (!all.some((o) => commandPick(c, o))) return { ok: false, reason: 'No ally can strike' };
+    }
     if (a.effects?.includes('heavyFollow') && !heavyBonus.has(c.id)) return { ok: false, reason: 'Needs a critical hit or a kill first' };
     if (a.effects?.includes('buttStrike') && !reachMain.has(c.id)) return { ok: false, reason: 'Attack with your reach weapon first' };
     if (a.effects?.includes('offhand')) {
@@ -3476,6 +3589,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     turn.creatureId = c.id;
     if (c.id === 'player') heroMark = { x: c.pos.x, y: c.pos.y };
     legendaryUsed.delete(c.id);
+    recklessOn.delete(c.id);
+    forgoOne.delete(c.id);
     turn.actionUsed = false;
     turn.bonusUsed = false;
     reactionUsed.delete(c.id);
@@ -4136,7 +4251,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           turn.actionUsed = true;
           atk.open = true;
           // Haste: one more weapon attack in the turn.
-          atk.left = (ambushTurn && AMBUSH.oneAttack && c.id === 'player' ? 1 : attackBudget(c)) - weight;
+          atk.left = (ambushTurn && AMBUSH.oneAttack && c.id === 'player' ? 1 : attackBudget(c)) - weight - (forgoOne.delete(c.id) ? 1 : 0);
           atk.loadingUsed = false;
           atk.battle = false;
         }
@@ -4302,6 +4417,20 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${c.name} is wreathed in holy light.`);
       return;
     }
+    if (fx.includes('reckless')) {
+      recklessOn.add(c.id);
+      feature(c, 'recklessAttack', 'Reckless Attack', {});
+      log(`${c.name} attacks recklessly.`);
+      return;
+    }
+    if (fx.includes('commandersStrike')) {
+      const ally = byId.get(targetId as string);
+      // The attack given up: one left of the open Attack action, or one of the next Attack action (see forgoOne).
+      if (atk.open && atk.left > 0) atk.left -= 1;
+      else forgoOne.add(c.id);
+      if (ally) commandStrike(c, ally);
+      return;
+    }
     if (fx.includes('disengage')) addSelfCondition(c, 'disengaged');
     if (fx.includes('dodge')) addSelfCondition(c, 'dodging');
     if (fx.includes('breakFree')) {
@@ -4347,7 +4476,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     };
     if (a.multiattack) {
       // Slowed: only the first attack of the Multiattack (the first listed action the creature has).
-      runSub(hasCondition(c, 'slowed') ? a.multiattack.filter((id) => findAction(c, id)).slice(0, 1) : a.multiattack);
+      const seq = hasCondition(c, 'slowed') ? a.multiattack.filter((id) => findAction(c, id)).slice(0, 1) : a.multiattack;
+      // Commander's Strike: the attack given up is the last of the sequence.
+      runSub(forgoOne.delete(c.id) && seq.length > 1 ? seq.slice(0, -1) : seq);
       return;
     }
     // HOUSE RULE: the SRD lets a shove replace one attack of the Attack action; for a monster with Multiattack it replaces
@@ -4420,6 +4551,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return first ? chanceOf(first, c, tgt) : null;
     }
     if (isShove(a)) return shoveSave(c, tgt).failChance;
+    if (a.effects?.includes('commandersStrike')) return commandPick(c, tgt)?.chance ?? null;
     if (a.attack) {
       const s = attackSetup(c, tgt, a);
       const outs = modOutcomes(c);

@@ -798,6 +798,19 @@ export interface MonsterDef {
   legendary?: MonsterLegendary;
   /** Hurt-when-hit: a creature that hits this monster with a melee attack takes the damage (Corrosive Form). Sets the same hidden pool as the Fire Shield potion. */
   retaliate?: { dice: Dice; damageType: DamageType; /** Feature label, e.g. 'Corrosive Form'. */ name?: string };
+  /**
+   * Fighting features the rules engine plays for any creature (src/rules/combat.ts); instantiateMonster turns them into hidden pools
+   * and actions. Players get the same pools later.
+   * - stunningStrike: a melee weapon hit may spend one of `uses` (per fight): Constitution save (DC) or Stunned until the end of its next turn.
+   * - recklessAttack: the free Reckless Attack action (the AI uses it while it has half its hit points or more).
+   * - superiority: `dice` superiority dice (die size and save DC); `maneuvers` it knows: 'menacing' (die on a weapon hit, Wisdom save or Frightened)
+   *   and 'commander' (Commander's Strike: an ally's free weapon attack with the die added).
+   */
+  features?: {
+    stunningStrike?: { dc: number; uses: number };
+    recklessAttack?: boolean;
+    superiority?: { dice: number; die: 'd6' | 'd8' | 'd10' | 'd12'; dc: number; maneuvers: ('menacing' | 'commander')[] };
+  };
   /** Regains `amount` hit points at the start of each of its turns; damage of a `stoppedBy` type switches it off for that turn. */
   regeneration?: { amount: number; stoppedBy?: DamageType[] };
   /** Ranges in cells (5 ft = 1). Attack bonuses and DCs as printed. */
