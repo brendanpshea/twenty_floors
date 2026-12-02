@@ -17,6 +17,7 @@ import type {
   GridPos,
   NavGrid,
   MonsterRole,
+  MonsterDef,
   PassiveEffect,
   ReachableCell,
   ResourcePool,
@@ -291,6 +292,9 @@ const TURNABLE: readonly string[] = ['undead', 'fiend'];
 /** Rounds a hero may stay hidden before the noise of the fight gives its cell away to the searchers. */
 export const HUNT_NOISE_ROUNDS = 4;
 
+/** Switches for the balance harness: `deathBurst` false turns every Death Throe (MonsterDef.deathBurst) off. */
+export const DEATH_BURST = { enabled: true };
+
 export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, options: CombatOptions = {}): CombatApi {
   const all = creatures;
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
@@ -359,6 +363,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const isRevealed = (c: Creature): boolean => (revealed.get(c.id) ?? -1) >= round;
   /** Stunning Strike: the round a creature last stunned a target (no chaining on the same target in consecutive rounds, like other turn denial). */
   const stunnedLast = new Map<string, number>();
+  /** Death Throe leftovers: cells that burn, ice over or fill with haze, through the end of round `until`. */
+  const groundFx: { cells: GridPos[]; kind: 'burning' | 'ice' | 'cloud'; until: number; dc: number; srcId: string }[] = [];
+  /** Hunter's Mark of a monster (its bonus action): the extra dice per weapon hit. The mark itself lives in `marks`. */
+  const markDice = new Map<string, string>();
+  /** Bardic Inspiration: creature id -> the die it may add to one failed attack roll or save. */
+  const inspired = new Map<string, string>();
   /** Spell state (all per fight; nothing here outlives the combat). */
   /** Shocking Grasp: creature that cannot make opportunity attacks until the start of its next turn. */
   const noOpportunity = new Set<string>();
@@ -1096,6 +1106,33 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Critical-hit immunity (Adamantine Armor): a critical hit against the wearer is an ordinary hit.
     if (outcome === 'crit' && hasFlag(tgt, 'critImmunity')) outcome = 'hit';
     if ((outcome === 'hit' || outcome === 'crit') && displaced.has(tgt.id)) displaced.delete(tgt.id);
+    // Bardic Inspiration: a failed attack roll adds the die the creature was given (spent either way).
+    const gift = inspired.get(att.id);
+    if (gift && (outcome === 'miss' || outcome === 'fumble') && r.d20 !== 1) {
+      inspired.delete(att.id);
+      const die = rollDice(rng, gift).total;
+      feature(att, 'inspired', 'Inspired', { targetId: att.id, amount: die });
+      if (r.d20 + bonus + die >= ac) {
+        outcome = 'hit';
+        log(`${att.name}'s inspiration (+${die}) turns the miss into a hit.`);
+      }
+    }
+    // Cutting Words: a creature that can see the attacker, within 60 ft, takes its reaction to subtract a die from a hit that is close.
+    if (outcome === 'hit') {
+      const cutter = all.find((o) => o !== att && (o.resources['_cutting']?.current ?? 0) > 0 && isAlive(o) && !isIncapacitated(o) && !noReaction(o) && areHostile(o, att) && chebyshev(o.pos, att.pos) <= 12 && nav.hasLineOfSight(o.pos, att.pos));
+      const margin = r.d20 + bonus - ac;
+      if (cutter && margin < parseInt((cutter.resources['_cutting'] as { name: string }).name.slice(1), 10)) {
+        const pool = cutter.resources['_cutting'] as { name: string; current: number };
+        pool.current -= 1;
+        reactionUsed.add(cutter.id);
+        const cut = rollDice(rng, `1${pool.name}`).total;
+        feature(cutter, 'cuttingWords', 'Cutting Words', { targetId: att.id, amount: cut });
+        if (margin - cut < 0) {
+          outcome = 'miss';
+          log(`${cutter.name}'s Cutting Words spoil ${att.name}'s attack (-${cut}).`);
+        } else log(`${cutter.name}'s Cutting Words sting ${att.name} (-${cut}), but the attack still lands.`);
+      }
+    }
     // Mirror Image: on a hit, each duplicate left rolls a d6; on a 3 or higher one of them takes the hit and is destroyed.
     const images = tgt.resources['_mirror'];
     if ((outcome === 'hit' || outcome === 'crit') && images && images.current > 0) {
@@ -1214,6 +1251,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opts.forceDis || unbalancedNow) mode = mode === 'advantage' ? 'normal' : 'disadvantage';
     const r = rollD20(mode, c);
     let total = r.d20 + bonus;
+    const gifted = inspired.get(c.id);
+    if (total < dc && gifted) {
+      inspired.delete(c.id);
+      const die = rollDice(rng, gifted).total;
+      total += die;
+      feature(c, 'inspired', 'Inspired', { targetId: c.id, amount: die });
+      log(`${c.name} adds ${die} from its inspiration to the save.`);
+    }
     if (total < dc) {
       const burst = burstHelper(c);
       if (burst && total + burst.bonus >= dc) {
@@ -1316,7 +1361,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       amount = 0;
       modifier = 'immune';
     } else {
-      if (target.resistances.includes(type) || hasCondition(target, 'petrified')) {
+      if (target.resistances.includes(type) || hasCondition(target, 'petrified') || (isRaging(target) && (type === 'bludgeoning' || type === 'piercing' || type === 'slashing'))) {
         amount = Math.floor(amount / 2);
         modifier = 'resisted';
       }
@@ -1358,6 +1403,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       target.hp = 1;
       survived = true;
       log(`Death Ward! ${target.name} survives at 1 HP.`);
+    }
+    // Relentless (monster feature): the first hit that would drop it to 0 leaves it on 1 hit point.
+    const relentlessM = target.resources['_relentless'];
+    if (target.hp === 0 && !survived && relentlessM && relentlessM.current > 0) {
+      relentlessM.current -= 1;
+      target.hp = 1;
+      survived = true;
+      feature(target, 'relentless', 'Relentless');
+      log(`${target.name} refuses to fall!`);
     }
     // Orc Relentless Endurance (SRD, once per long rest) triggers before the house rule below, so Last Stand is kept for later.
     const relentless = target.resources['relentlessEndurance'];
@@ -1432,10 +1486,69 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   /** A creature falls for good: dead (the hero) or dispersed (the companion). */
+  const isRaging = (c: Creature): boolean => (c.resources['_rageDmg']?.current ?? 0) > 0;
+
+  const burstOf = (c: Creature): MonsterDef['deathBurst'] => (c.faction === 'enemy' && DEATH_BURST.enabled ? MONSTERS.find((m) => m.id === c.defId)?.deathBurst : undefined);
+
+  /**
+   * Death Throe: the dying creature glows, then bursts. Everything else within `radius` (friend or foe) makes the save; 'arc' hits only
+   * the nearest creature within 3 cells. `after` leaves burning, icy or hazy ground, or lowers the AC of those who failed.
+   */
+  function detonate(src: Creature, b: NonNullable<MonsterDef['deathBurst']>): void {
+    const at = { x: src.pos.x, y: src.pos.y };
+    const near = all.filter((o) => o !== src && isAlive(o) && chebyshev(o.pos, at) <= (b.after === 'arc' ? 3 : b.radius) && (chebyshev(o.pos, at) <= 1 || nav.hasLineOfSight(at, o.pos)));
+    const victims = b.after === 'arc' ? near.sort((x, y) => chebyshev(x.pos, at) - chebyshev(y.pos, at)).slice(0, 1) : near;
+    const cells: GridPos[] = [];
+    if (b.after === 'arc') {
+      cells.push(at);
+      for (const v of victims) cells.push({ x: v.pos.x, y: v.pos.y });
+    } else {
+      for (let y = at.y - b.radius; y <= at.y + b.radius; y++) for (let x = at.x - b.radius; x <= at.x + b.radius; x++) if (nav.inBounds({ x, y }) && nav.isWalkable({ x, y })) cells.push({ x, y });
+    }
+    emit({ type: 'deathBurst', creatureId: src.id, label: b.label, element: b.type, at, cells });
+    log(`${src.name} bursts: ${b.label}!`);
+    for (const t of victims) {
+      if (!isAlive(t)) continue;
+      const ok = rollSave(t, b.save, b.dc, b.after === 'cloud' ? 'poisoned' : undefined, { origin: at });
+      const amount = rollDice(rng, b.damage).total;
+      dealDamage(t, ok ? Math.floor(amount / 2) : amount, b.type, src.id, false);
+      if (ok || !isAlive(t)) continue;
+      if (b.after === 'corrode') {
+        t.ac = Math.max(5, t.ac - 1);
+        log(`${t.name}'s armor is pitted (AC ${t.ac}).`);
+      } else if (b.after === 'cloud' && !immuneTo(t, 'poisoned', src)) addCondition(t, { condition: 'poisoned', rounds: 1 }, src);
+    }
+    if (b.after === 'burning') groundFx.push({ cells: [at], kind: 'burning', until: round + 1, dc: b.dc, srcId: src.id });
+    else if (b.after === 'ice') groundFx.push({ cells: [at], kind: 'ice', until: round + 3, dc: b.dc, srcId: src.id });
+    else if (b.after === 'cloud') groundFx.push({ cells, kind: 'cloud', until: round + 1, dc: b.dc, srcId: src.id });
+  }
+
+  /** A creature stands on (or enters) ground left by a Death Throe: embers burn, ice trips, haze chokes. */
+  function groundHit(c: Creature, at: GridPos): void {
+    for (const z of groundFx) {
+      if (z.until < round || !isAlive(c) || !z.cells.some((p) => sameCell(p, at))) continue;
+      if (z.kind === 'burning') {
+        log(`${c.name} is scorched by the embers.`);
+        dealDamage(c, rollDice(rng, '1d6').total, 'fire', z.srcId, false);
+      } else if (z.kind === 'ice') {
+        if (airborne(c) || hasCondition(c, 'prone')) continue;
+        if (rollSave(c, 'dex', z.dc)) continue;
+        addCondition(c, { condition: 'prone' }, byId.get(z.srcId) ?? c);
+        log(`${c.name} slips on the ice.`);
+      } else if (!hasCondition(c, 'poisoned') && !immuneTo(c, 'poisoned')) {
+        if (rollSave(c, 'con', z.dc, 'poisoned')) continue;
+        addCondition(c, { condition: 'poisoned', rounds: 1 }, byId.get(z.srcId) ?? c);
+        log(`${c.name} chokes on the haze.`);
+      }
+    }
+  }
+
   function fell(target: Creature): void {
     target.dead = true;
     target.hp = 0;
     delete target.downed;
+    const throe = burstOf(target);
+    if (throe) detonate(target, throe);
     emit({ type: 'death', creatureId: target.id });
     // A marked creature fell: the reticle goes, and the mark can move to a new creature on the hero's next attack.
     for (const [hunter, m] of marks) {
@@ -1791,7 +1904,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function markBonus(att: Creature, tgt: Creature, crit: boolean): { type: DamageType; amount: number } | null {
     const m = marks.get(att.id);
     const rs = riderOf(att, 'mark');
-    if (!m || m.dead || m.targetId !== tgt.id || !rs || rs.def.effect.kind !== 'mark') return null;
+    const mine = markDice.get(att.id);
+    if (!m || m.dead || m.targetId !== tgt.id) return null;
+    if (mine) {
+      const amount = rollDice(rng, mine, { crit }).total;
+      emit({ type: 'mark', creatureId: att.id, targetId: tgt.id, state: 'hit', amount });
+      return { type: 'force', amount };
+    }
+    if (!rs || rs.def.effect.kind !== 'mark') return null;
     const amount = rollDice(rng, rs.def.effect.dice, { crit }).total;
     emit({ type: 'mark', creatureId: att.id, targetId: tgt.id, state: 'hit', amount });
     return { type: rs.def.effect.damageType, amount };
@@ -3024,6 +3144,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       if (hasFlag(tgt, 'multiattackDefense')) multiDef.set(`${att.id}>${tgt.id}`, turnKey());
       const parts = rollParts(a, crit, att, orb);
+      // Rage: extra damage on a melee weapon hit.
+      if (isRaging(att) && parts[0] && isWeaponLike(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts[0].amount += parseInt((att.resources['_rageDmg'] as { name: string }).name, 10) || 0;
+      // Deflect Missiles (reaction): a ranged weapon hit loses 1d10 + bonus damage.
+      const catchDice = tgt.resources['_deflect']?.name;
+      if (catchDice && isRangedAttack(a) && isWeaponLike(a) && isAlive(tgt) && !isIncapacitated(tgt) && !noReaction(tgt)) {
+        reactionUsed.add(tgt.id);
+        let cut = rollDice(rng, catchDice).total;
+        const was = cut;
+        for (const part of parts) {
+          const take = Math.min(part.amount, cut);
+          part.amount -= take;
+          cut -= take;
+        }
+        feature(tgt, 'deflectMissiles', 'Deflect Missiles', { targetId: att.id, amount: was });
+        log(`${tgt.name} deflects the missile (-${was}).`);
+      }
       // Heavy Hitter (feat): once per turn, a hit with a Heavy weapon adds the proficiency bonus.
       if (hasFlag(att, 'heavyHitter') && fx.includes('heavyWeapon') && heavyUsed.get(att.id) !== turnKey()) {
         heavyUsed.set(att.id, turnKey());
@@ -3125,7 +3261,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
       if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
-      const marked = att.riders && isWeaponAttack(a) ? markBonus(att, tgt, crit) : null;
+      const marked = (att.riders && isWeaponAttack(a)) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
@@ -3359,6 +3495,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (def.effects?.includes('rouse') && !o.downed) return false;
         // Commander's Strike reaches only an ally that could strike now.
         if (def.effects?.includes('commandersStrike') && (o === att || !commandPick(att, o))) return false;
+        // Bardic Inspiration reaches a friend that has none yet, and not the bard.
+        if (def.effects?.includes('inspire') && (o === att || inspired.has(o.id) || !o.actions.some((x) => x.attack || x.multiattack))) return false;
         // Pull Out reaches only a friend in the freezing water of broken ice.
         if (def.effects?.includes('pullOut') && (o === att || !icy.has(o.id))) return false;
         // HOUSE RULE (Downed, not dead): while a companion stands, monsters leave the downed hero alone and turn on the companion.
@@ -3427,6 +3565,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (pool.current < a.uses.amount) {
         return { ok: false, reason: a.uses.resource.startsWith('spell:') ? 'Already cast — recovers on a long rest' : `No ${pool.name} left` };
       }
+    }
+    if (a.effects?.includes('rage') && isRaging(c)) return { ok: false, reason: 'Already raging' };
+    if (a.effects?.includes('frenzy') && !isRaging(c)) return { ok: false, reason: 'Only while raging' };
+    if (a.effects?.some((e) => e.startsWith('monsterMark:'))) {
+      const m = marks.get(c.id);
+      if (m && !m.dead) return { ok: false, reason: 'A quarry is already marked' };
     }
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
     if (a.effects?.includes('pullOut') && targetsFor(c, a).length === 0) return { ok: false, reason: 'No friend is in the water next to you' };
@@ -3711,6 +3855,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     // Continuing damage from conditions: on the holder's own turn, then for every creature held by this one on the source's turn.
     applyOngoing(c, 'targetTurnStart', c);
+    if (groundFx.length > 0 && isAlive(c)) groundHit(c, c.pos);
     for (const holder of all) if (holder !== c && isAlive(c)) applyOngoing(holder, 'sourceTurnStart', c);
     if (!isAlive(c)) return false;
     // Thin ice that broke: freezing water, cold damage at the start of each of the creature's turns.
@@ -4233,6 +4378,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         emanationsOnStep(c, from, next);
         if (!isAlive(c)) break;
       }
+      if (groundFx.length > 0) {
+        flush();
+        groundHit(c, next);
+        if (!isAlive(c) || c.downed) break;
+      }
       const trap = liveTrapAt(options.traps, next);
       if (trap) {
         flush();
@@ -4465,6 +4615,32 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${c.name} is wreathed in holy light.`);
       return;
     }
+    if (fx.includes('rage')) {
+      const pool = c.resources['_rageDmg'];
+      if (pool) pool.current = 1;
+      feature(c, 'rage', 'Rage', {});
+      log(`${c.name} flies into a rage.`);
+      return;
+    }
+    const markFx = fx.find((e) => e.startsWith('monsterMark:'));
+    if (markFx) {
+      const t = byId.get(targetId as string);
+      if (!t) return;
+      const old = marks.get(c.id);
+      markDice.set(c.id, markFx.slice('monsterMark:'.length));
+      marks.set(c.id, { targetId: t.id, dead: false });
+      emit({ type: 'mark', creatureId: c.id, targetId: t.id, state: old ? 'move' : 'set', ...(old ? { fromId: old.targetId } : {}) });
+      log(`${c.name} marks ${t.name} as its quarry.`);
+      return;
+    }
+    if (fx.includes('inspire')) {
+      const t = byId.get(targetId as string);
+      if (!t) return;
+      inspired.set(t.id, '1d6');
+      feature(c, 'bardicInspiration', 'Bardic Inspiration', { targetId: t.id });
+      log(`${c.name} inspires ${t.name}.`);
+      return;
+    }
     if (fx.includes('reckless')) {
       recklessOn.add(c.id);
       feature(c, 'recklessAttack', 'Reckless Attack', {});
@@ -4503,6 +4679,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (a.applies) applyConditions(c, a, c);
       return;
     }
+    if (t.kind === 'point' && fx.includes('volley')) {
+      // Volley: one ranged weapon attack against every hostile creature in the area.
+      const shot = findAction(c, 'longbow');
+      const cells = computeAreaCells(nav, c.pos, point ?? c.pos, t.range, t.area);
+      log(`${c.name} looses a volley.`);
+      for (const o of all.filter((x) => isAlive(x) && areHostile(c, x) && cells.some((q) => sameCell(q, x.pos)) && nav.hasLineOfSight(c.pos, x.pos))) {
+        if (shot && isAlive(c) && isAlive(o)) resolveOn(c, shot, o);
+      }
+      return;
+    }
     if (t.kind === 'point') {
       const origin = t.range === 0 && t.area.shape === 'sphere' ? c.pos : (point ?? c.pos);
       resolveArea(c, a, computeAreaCells(nav, c.pos, origin, t.range, t.area), t.range === 0 ? c.pos : origin);
@@ -4510,11 +4696,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     const primary = byId.get(targetId as string) as Creature;
     const runSub = (ids: string[]): void => {
-      for (const sid of ids) {
+      for (const [i, sid] of ids.entries()) {
         const sub = findAction(c, sid);
         if (!sub || !isAlive(c)) continue;
         let tgt: Creature | undefined = primary;
-        if (!isAlive(primary) || !inReach(c, sub, primary)) {
+        // Twinned Spell: the last attack goes to a second target when there is one in reach.
+        if (a.effects?.includes('spreadLast') && i === ids.length - 1) {
+          const other = targetsFor(c, sub).map((id) => byId.get(id) as Creature).filter((o) => o !== primary && isAlive(o)).sort((x, y) => x.hp - y.hp)[0];
+          if (other) tgt = other;
+        } else if (!isAlive(primary) || !inReach(c, sub, primary)) {
           tgt = targetsFor(c, sub)
             .map((id) => byId.get(id) as Creature)
             .sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos))[0];

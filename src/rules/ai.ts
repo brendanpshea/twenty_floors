@@ -13,7 +13,9 @@ import { areHostile, chebyshev, isAlive } from './util';
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
 
-const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'surgeStep', 'breakFree', 'blink', 'reckless', 'commandersStrike'];
+const UTILITY_EFFECTS = ['dash', 'disengage', 'dodge', 'aggressive', 'actionSurge', 'surgeStep', 'breakFree', 'blink', 'reckless', 'commandersStrike', 'rage', 'inspire'];
+/** Effects that begin with one of these are utilities too (Hunter's Mark: `monsterMark:1d6`). */
+const isMarkAction = (a: ActionDef): boolean => a.effects?.some((e) => e.startsWith('monsterMark:')) === true;
 /** Score given to landing a condition, in "expected damage" units. */
 export const CONTROL_VALUE = 4;
 export const KILL_BONUS = 20;
@@ -57,7 +59,7 @@ export function isOffense(a: ActionDef, cost: ActionDef['cost'] = 'action'): boo
   if (a.cost !== cost) return false;
   // Spells are chosen by the hero policy (spellPolicy.ts), never by the generic AI.
   if (a.effects?.includes('spell')) return false;
-  if (a.effects?.some((e) => UTILITY_EFFECTS.includes(e))) return false;
+  if (a.effects?.some((e) => UTILITY_EFFECTS.includes(e)) || isMarkAction(a)) return false;
   if (a.targeting.kind === 'self' && !a.multiattack) return false;
   if (a.targeting.kind === 'creature' && a.targeting.friendly) return false;
   return !!(a.attack || a.save || a.multiattack || a.damage?.length || a.applies);
@@ -367,6 +369,8 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
 
   // Bonus actions of monsters (a heal, a gaze, a spiritual weapon): used when sensible, before the main action.
   if (c.faction === 'enemy' && !turn.bonusUsed) {
+    const special = specialBonusCommand(combat, nav, c, hostiles);
+    if (special) return special;
     const bonus = bonusCommand(combat, nav, c, hostiles);
     if (bonus) return bonus;
   }
@@ -527,6 +531,32 @@ function commanderCommand(combat: CombatApi, c: Creature, hostiles: Creature[]):
     if (!best || chance > best.chance + 0.05 || (Math.abs(chance - best.chance) <= 0.05 && value > best.value)) best = { id, chance, value };
   }
   return best && best.value > mine * 1.1 ? { type: 'action', actionId: COMMANDERS_STRIKE_ID, targetId: best.id } : null;
+}
+
+/**
+ * Rage on the first turn a foe is near; Hunter's Mark on the quarry its best attack is aimed at (again when the quarry fell);
+ * Bardic Inspiration on the ally that hits hardest. Each costs the bonus action, so they come before the attacks.
+ */
+function specialBonusCommand(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[]): Command | null {
+  if (combat.canUse('rage').ok && hostiles.some((h) => chebyshev(c.pos, h.pos) <= combat.turn.movementLeft + 3)) return { type: 'action', actionId: 'rage' };
+  for (const a of c.actions) {
+    if (a.cost !== 'bonus' || !combat.canUse(a.id).ok) continue;
+    if (isMarkAction(a)) {
+      const ids = combat.validTargets(a.id);
+      const top = bestChoices(combat, nav, c, hostiles).filter((x) => x.targetId !== undefined && ids.includes(x.targetId)).sort((x, y) => y.score - x.score)[0];
+      const near = ids.map((id) => combat.creature(id) as Creature).sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos))[0];
+      const id = top?.targetId ?? near?.id;
+      if (id) return { type: 'action', actionId: a.id, targetId: id };
+    } else if (a.effects?.includes('inspire')) {
+      const best = combat
+        .validTargets(a.id)
+        .map((id) => combat.creature(id) as Creature)
+        .map((o) => ({ o, dmg: Math.max(0, ...o.actions.filter((x) => x.attack || x.multiattack).map((x) => (x.multiattack ? x.multiattack.length : 1) * ((x.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) || 5))) }))
+        .sort((x, y) => y.dmg - x.dmg)[0];
+      if (best && hostiles.length > 0) return { type: 'action', actionId: a.id, targetId: best.o.id };
+    }
+  }
+  return null;
 }
 
 /** A monster's bonus action: heal itself or a hurt friend below half health, else the best attack, gaze or control effect now in range. */

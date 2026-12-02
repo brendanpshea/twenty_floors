@@ -46,6 +46,11 @@ const MONSTER_IDS = [
   'nightblade',
   'wight_lord',
   'dragonsworn_knight',
+  'rimescale_stalker',
+  'venomscale_whisperer',
+  'cinderscale_ravager',
+  'stormscale_windfist',
+  'mirescale_bloodcaller',
   'bone_colossus',
   'warlord',
   'banshee_queen',
@@ -555,8 +560,8 @@ describe('monster ranged, spell and area actions', () => {
   const isArea = (a: ActionDef): boolean => a.targeting.kind === 'point';
   const hasRangedOrArea = (m: MonsterDef): boolean => m.actions.some((a) => isRangedAttack(a) || isArea(a) || (a.save !== undefined && a.targeting.kind === 'creature' && !a.targeting.melee));
   /** Effect ids the rules engine implements for monsters (data may use no others). */
-  const KNOWN_EFFECTS = ['spiritGuardians', 'sleep', 'mastery:push', 'mastery:sap', 'mastery:vex', 'dash', 'disengage', 'magic', 'bless', 'bane', 'humanoidOnly', 'thunderwavePush'];
-  const KNOWN_EFFECT_PATTERNS = [/^concentration:\d+$/, /^rechargeGroup:\w+$/];
+  const KNOWN_EFFECTS = ['rage', 'frenzy', 'volley', 'inspire', 'spreadLast', 'spiritGuardians', 'sleep', 'mastery:push', 'mastery:sap', 'mastery:vex', 'dash', 'disengage', 'magic', 'bless', 'bane', 'humanoidOnly', 'thunderwavePush'];
+  const KNOWN_EFFECT_PATTERNS = [/^monsterMark:\d+d\d+$/, /^concentration:\d+$/, /^rechargeGroup:\w+$/];
 
   it('gives area actions a point target with a positive area and a save, damage or heal', () => {
     for (const m of MONSTERS) {
@@ -566,9 +571,11 @@ describe('monster ranged, spell and area actions', () => {
         expect(['sphere', 'cone', 'line']).toContain(t.area.shape);
         // A sphere may be a single cell (a leap onto one space); a cone or line, and anything centred on self, has size.
         if (t.area.shape !== 'sphere' || t.range === 0) expect(t.area.size, `${m.id}.${a.id} area size`).toBeGreaterThan(0);
-        expect(a.save !== undefined || a.heal !== undefined, `${m.id}.${a.id} needs a save or heal`).toBe(true);
+        // Volley is the one area action that rolls to hit: one weapon attack against each creature in the area.
+        const volley = a.effects?.includes('volley') === true;
+        expect(a.save !== undefined || a.heal !== undefined || volley, `${m.id}.${a.id} needs a save or heal`).toBe(true);
         expect(a.damage !== undefined || a.applies !== undefined || a.heal !== undefined, `${m.id}.${a.id} needs an effect`).toBe(true);
-        expect(a.attack, `${m.id}.${a.id} area actions have no attack roll`).toBeUndefined();
+        if (!volley) expect(a.attack, `${m.id}.${a.id} area actions have no attack roll`).toBeUndefined();
       }
     }
   });
@@ -633,7 +640,7 @@ describe('monster ranged, spell and area actions', () => {
       for (const a of m.actions) {
         if (a.targeting.kind === 'creature' && a.targeting.friendly) {
           // A heal, or a blessing (Bless: the engine's buff for monsters).
-          if (!a.effects?.includes('bless')) expect(a.heal, `${m.id}.${a.id} heal`).toBeDefined();
+          if (!a.effects?.includes('bless') && !a.effects?.includes('inspire')) expect(a.heal, `${m.id}.${a.id} heal`).toBeDefined();
           expect(a.attack, `${m.id}.${a.id}`).toBeUndefined();
         }
       }

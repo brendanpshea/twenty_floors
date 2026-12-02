@@ -812,7 +812,35 @@ export interface MonsterDef {
     stunningStrike?: { dc: number; uses: number };
     recklessAttack?: boolean;
     superiority?: { dice: number; die: 'd6' | 'd8' | 'd10' | 'd12'; dc: number; maneuvers: ('menacing' | 'commander')[] };
+    /** Rage (the `rage` bonus-action effect): resistance to bludgeoning, piercing and slashing and `damage` more on melee weapon hits, for the rest of the fight. The AI rages on its first turn. */
+    rage?: { damage: number };
+    /** Ignores difficult terrain from rubble, undergrowth and snow (the Hopling's Light Feet; a ranger's trackless step). */
+    lightFeet?: boolean;
+    /** Relentless: the first time a hit would drop it to 0 hit points in a fight it stays on 1 instead (no save; `uses` per fight, default 1). */
+    relentless?: { uses?: number };
+    /** Deflect Missiles (reaction): a ranged weapon attack that hits it deals `dice` (e.g. '1d10+10') less damage. */
+    deflectMissiles?: { reduce: Dice };
+    /** Cutting Words (reaction, `uses` a fight): when a creature it can see within 60 ft hits, the attack roll loses a `die`; a hit that falls under the target's AC misses. */
+    cuttingWords?: { die: 'd6' | 'd8' | 'd10'; uses: number };
   };
+  /**
+   * Death Throe (generic; mephit-style): when the creature drops to 0 hit points it glows for a beat, then bursts. Every other creature
+   * within `radius` cells (friend or foe) makes a `save` against `dc` or takes `damage` of `type` (half on a success). `after` leaves
+   * something behind: 'burning' (its cell burns 1 round), 'ice' (its cell is slick ice for a few rounds), 'arc' (the burst also jumps
+   * to the nearest other creature within 3 cells), 'corrode' (a failed save lowers the target's AC by 1 for the fight), 'cloud' (a 2-cell
+   * haze for 1 round: Constitution save or Poisoned).
+   */
+  deathBurst?: {
+    label: string;
+    radius: number;
+    save: Ability;
+    dc: number;
+    damage: Dice;
+    type: DamageType;
+    after?: 'burning' | 'ice' | 'arc' | 'corrode' | 'cloud';
+  };
+  /** Data flag for later: this creature can be talked to (no behaviour yet). */
+  parley?: boolean;
   /** Regains `amount` hit points at the start of each of its turns; damage of a `stoppedBy` type switches it off for that turn. */
   regeneration?: { amount: number; stoppedBy?: DamageType[] };
   /** Ranges in cells (5 ft = 1). Attack bonuses and DCs as printed. */
@@ -1672,6 +1700,8 @@ export type GameEvent =
    */
   | { type: 'mark'; creatureId: string; targetId: string; state: 'set' | 'move' | 'hit' | 'end'; fromId?: string; amount?: number }
   | { type: 'death'; creatureId: string }
+  /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
+  | { type: 'deathBurst'; creatureId: string; label: string; element: DamageType; at: GridPos; cells: GridPos[] }
   | { type: 'combatEnd'; winner: Faction }
   /** Anything else worth telling the player (trait triggers, recharge, etc.). */
   | { type: 'log'; text: string };
@@ -2036,6 +2066,8 @@ export interface Renderer3D {
   /** Take a hazard marker away. */
   removeHazard?(id: string): void;
   /** One-shot hazard effects: a vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
+  /** A Death Throe: the creature glows `color` (0xRRGGBB) for `seconds`, then fades. */
+  pulseEntity?(id: string, color: number, seconds: number): void;
   hazardEffect?(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts?: { element?: string }): Promise<void>;
   /** Leave a floor decal on a cell (a dead creature's blood, ichor or slime). Optional: fakes and the low tier do nothing. */
   addDecal?(id: import('./decals').DecalId, cell: GridPos): void;

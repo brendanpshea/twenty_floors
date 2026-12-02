@@ -28,6 +28,16 @@ export const ENCOUNTER_TEMPLATES: Partial<Record<ThemeId, EncounterTemplate[]>> 
     { leader: 'bugbear_warrior', members: ['skeleton'] },
     { leader: 'giant_spider', members: ['skeleton'] },
   ],
+  // The Scaleborn warbands (src/data/monsters/scaleborn.ts): a singer or a sorcerer at the back, the axe and the fists in front.
+  peaks: [{ leader: 'venomscale_whisperer', members: ['rimescale_stalker', 'cinderscale_ravager'] }],
+  ruin: [
+    { leader: 'venomscale_whisperer', members: ['cinderscale_ravager', 'stormscale_windfist'] },
+    { leader: 'mirescale_bloodcaller', members: ['cinderscale_ravager', 'venomscale_whisperer'] },
+  ],
+  hell: [
+    { leader: 'venomscale_whisperer', members: ['cinderscale_ravager', 'stormscale_windfist'] },
+    { leader: 'mirescale_bloodcaller', members: ['stormscale_windfist', 'cinderscale_ravager'] },
+  ],
   forest: [
     { leader: 'goblin_warrior', members: ['goblin_minion', 'wolf'] },
     { leader: 'dryad', members: ['wolf', 'satyr'] },

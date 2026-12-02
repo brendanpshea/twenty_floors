@@ -13,6 +13,7 @@ import { LAIR_KOBOLDS } from './monsters/lairKobolds';
 import { DEEP_DRAGONS } from './monsters/deepDragons';
 import { DEEP_REGULARS } from './monsters/deepRegulars';
 import { ELITE_MONSTERS } from './monsters/elites';
+import { SCALEBORN_MONSTERS } from './monsters/scaleborn';
 import { ELITE_TEMPLATE_TUNING, buildEliteVariants } from './monsters/eliteTemplate';
 import { OUTDOOR_MONSTERS } from './monsters/outdoor';
 import { RUIN_MONSTERS } from './monsters/ruin';
@@ -3585,6 +3586,7 @@ const BASE_MONSTERS: MonsterDef[] = [
   ...CASTER_MONSTERS,
   // HOUSE RULE: original high-tier humanoids and undead for floors 8-20 (src/data/monsters/elites.ts).
   ...ELITE_MONSTERS,
+  ...SCALEBORN_MONSTERS,
 ];
 
 /**
