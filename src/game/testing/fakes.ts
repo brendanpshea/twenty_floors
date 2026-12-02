@@ -274,6 +274,11 @@ export class FakeUi implements GameUi {
   loot(event: LootEvent): void {
     this.loots.push(event);
   }
+  /** Out-of-view action toasts shown, in order. */
+  actionToasts: { text: string; defId?: string; id?: string; depth?: number }[] = [];
+  actionToast(toast: { text: string; defId?: string; id?: string; depth?: number }): void {
+    this.actionToasts.push(toast);
+  }
   setLoading(message: string | null): void {
     this.loading = message;
   }
