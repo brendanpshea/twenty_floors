@@ -8,14 +8,16 @@
 import { MONSTERS } from '../data/monsters';
 import type { ThemeId } from '../core/types';
 import type { Rng } from '../core/rng';
+import { PIXEL_SIDES, isPixelKey, pixelIcon, pixelIconsOfSide } from './pixelIcons';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 
-export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil';
+export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel';
 
 /** The group of a picture key: icons are bare names, everything else is "<folder>/<name>". */
 export function pictureGroup(key: string): PictureGroup {
   const slash = key.indexOf('/');
   if (slash < 0) return 'item';
+  if (isPixelKey(key)) return 'pixel';
   const dir = key.slice(0, slash);
   switch (dir) {
     case 'monsters':
@@ -144,6 +146,8 @@ export function pictureThemes(key: string): readonly ThemeId[] {
       return themesOfMonsterKey(key);
     case 'decal':
       return DECAL_THEMES[name] ?? [];
+    case 'pixel':
+      return pixelIcon(key)?.themes ?? [];
     case 'sil':
       return SIL_THEMES[name.replace(/^sil_/, '')] ?? [];
     default:
@@ -165,7 +169,10 @@ export function picturePool(side: number, colour: boolean): readonly string[] {
   const id = `${side}:${colour ? 1 : 0}`;
   let pool = poolCache.get(id);
   if (!pool) {
-    if (colour) {
+    if (!colour && PIXEL_SIDES.includes(side)) {
+      // 5 x 5 and 6 x 6: only the hand-drawn icons (a downsampled painting is a blob at these sizes).
+      pool = pixelIconsOfSide(side).map((i) => i.key);
+    } else if (colour) {
       const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
       pool = at < 0 ? [] : Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '');
     } else {
@@ -207,6 +214,7 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
   const sil = mk(0);
   const itemMain = mk(0);
   const itemRare = mk(0);
+  const pix = mk(1);
   for (const key of pool) {
     const g = pictureGroup(key);
     const themes = pictureThemes(key);
@@ -215,7 +223,8 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
       b.keys.push(key);
       b.w.push(w);
     };
-    if (g === 'monster') {
+    if (g === 'pixel') push(pix, on ? 4 : 1);
+    else if (g === 'monster') {
       if (want.theme === undefined) push(monTheme);
       else if (on) push(monTheme, want.floor !== undefined && monsterOnFloor(key, want.floor) ? 3 : 1);
       else push(monOther);
@@ -232,6 +241,7 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     else if (isRareItem(key)) push(itemRare);
     else push(itemMain);
   }
+  if (pix.keys.length > 0) return [pix];
   const base = [monTheme, monOther, decTheme, decOther, hero, spell, chest, hang, rug].filter((b) => b.keys.length > 0);
   // A bucket with only a few pictures left after the quality filter weighs less, so the same two do not come up every time.
   for (const b of base) b.weight *= Math.min(1, b.keys.length / 12) ** 1.5;

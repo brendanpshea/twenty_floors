@@ -5,7 +5,7 @@ import { apply, generatePuzzle, hint, isSolved, mistakes, solve, start } from '.
 import { gradeResult } from './grading';
 import { F, U, X, cluesOfMask, countSolutions, l1Line, l2Line, rate, runsOf } from './nonogram';
 import type { Clues } from './nonogram';
-import { DENSITY, PICTURE_NAMES, PICTURE_SIDES, lineDone, lineDoneColor, nextDeduction, pictureColorMap, pictureCrossPar, pictureMask, pictureSide, tilesLeft } from './picturecross';
+import { DENSITY, PIXEL_DENSITY, PICTURE_NAMES, PICTURE_SIDES, lineDone, lineDoneColor, nextDeduction, pictureColorMap, pictureCrossPar, pictureMask, pictureSide, tilesLeft } from './picturecross';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 import { countColorSolutions } from './colornonogram';
 import type { CClues, CRun } from './colornonogram';
@@ -184,6 +184,9 @@ describe('mask table', () => {
     for (const d of DIFFS) expect(PICTURE_SIZES as readonly number[]).toContain(PICTURE_SIDES[d - 1]);
     expect(PICTURE_SIDES[0]).toBe(5);
     expect(PICTURE_SIDES[9]).toBe(15);
+    // the curve: 5 x 5 only at difficulty 1, 6 x 6 at 2, then 7, 8, 9, 10 at 3 to 6, and 12, 12, 13, 15 above
+    expect([...PICTURE_SIDES]).toEqual([5, 6, 7, 8, 9, 10, 12, 12, 13, 15]);
+    expect(PICTURE_SIDES.filter((s) => s === 5).length).toBe(1);
     expect(pictureSide(10, 10)).toBe(10);
     expect(pictureSide(10, 11)).toBe(10);
     expect(pictureSide(1, 3)).toBe(5);
@@ -206,8 +209,9 @@ describe('generation', () => {
           expect(rate(clues(inst)).level === 0 ? 3 : rate(clues(inst)).level, `${where} level`).toBeLessThanOrEqual(inst.data.level);
         }
         const dn = density(inst);
-        expect(dn, `${where} density ${dn}`).toBeGreaterThanOrEqual(Math.ceil(inst.solution.length * DENSITY.min) / inst.solution.length);
-        expect(dn, `${where} density ${dn}`).toBeLessThanOrEqual(Math.floor(inst.solution.length * DENSITY.max) / inst.solution.length);
+        const win = inst.data.w <= 6 ? PIXEL_DENSITY : DENSITY;
+        expect(dn, `${where} density ${dn}`).toBeGreaterThanOrEqual(Math.ceil(inst.solution.length * win.min) / inst.solution.length);
+        expect(dn, `${where} density ${dn}`).toBeLessThanOrEqual(Math.floor(inst.solution.length * win.max) / inst.solution.length);
         expect(inst.parSeconds, where).toBeGreaterThanOrEqual(90);
         expect(inst.parSeconds, where).toBeLessThanOrEqual(300);
       }

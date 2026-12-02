@@ -141,6 +141,11 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
       else target.style.backgroundImage = `url("${url}")`;
       grid.classList.add('has-art');
     });
+    if (skin.pictureName) {
+      const cap = h('span', 'tf-pz-pc-name', skin.pictureName);
+      cap.dataset.spot = 'picture-name';
+      art.appendChild(cap);
+    }
     grid.appendChild(art);
   }
 

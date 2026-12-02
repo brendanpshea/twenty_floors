@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import { generatePuzzle } from './engine';
 import { PICTURE_COLORS, PICTURE_FLOORS, PICTURE_MASKS } from './pictureMasks';
+import { pictureCaption } from './pictureNames';
+import { pixelIcon } from './pixelIcons';
 import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes } from './picturePool';
 import type { ThemeId } from '../core/types';
 
@@ -37,7 +39,7 @@ describe('picture pool', () => {
   });
 
   it('item icons stay within about 15 % of the picks, potions and swords within about 5 %, at every size and mode', () => {
-    for (const [side, colour] of [[5, false], [6, false], [7, false], [8, false], [9, false], [10, false], [10, true], [12, true], [13, true], [15, true]] as const) {
+    for (const [side, colour] of [[7, false], [8, false], [9, false], [10, false], [10, true], [12, true], [13, true], [15, true]] as const) {
       const m = mix(side, colour, { theme: 'crypt', floor: 5 });
       expect(m.by['item'] ?? 0, `side ${side}${colour ? ' colour' : ''} items`).toBeLessThanOrEqual(ITEM_CAP + 0.02);
       expect(m.rare, `side ${side}${colour ? ' colour' : ''} potions and swords`).toBeLessThanOrEqual(RARE_CAP + 0.01);
@@ -56,7 +58,7 @@ describe('picture pool', () => {
   });
 
   it('silhouettes carry the small boards and thin out on the big ones', () => {
-    const small = mix(6, false, {});
+    const small = mix(7, false, {});
     expect(small.by['sil'] ?? 0).toBeGreaterThan(0.25);
     expect(small.by['sil'] ?? 0).toBeLessThan(0.45);
     expect(mix(12, false, {}).by['sil'] ?? 0).toBeLessThan(0.12);
@@ -79,8 +81,10 @@ describe('picture pool', () => {
     }
     expect(mine).toBeGreaterThan(theirs * 1.5);
     // small boards: a spider is likelier in a crypt than on peaks
-    const spiders = (theme: ThemeId): number => mix(6, false, { theme }).keys.filter((k) => k === 'silhouettes/sil_spider').length;
+    const spiders = (theme: ThemeId): number => mix(7, false, { theme }).keys.filter((k) => k === 'silhouettes/sil_spider').length;
+    const pixSpiders = (theme: ThemeId): number => mix(5, false, { theme }).keys.filter((k) => k === 'px/spider_5').length;
     expect(spiders('crypt')).toBeGreaterThan(spiders('peaks'));
+    expect(pixSpiders('crypt')).toBeGreaterThan(pixSpiders('peaks'));
   });
 
   it('prefers monsters that really appear on the floor', () => {
@@ -95,7 +99,7 @@ describe('picture pool', () => {
   });
 
   it('pools hold only pictures the table has at that size; the colour mode adds the busts the one-colour filter rejects', () => {
-    for (const side of [5, 8, 15]) for (const k of picturePool(side, false)) expect(PICTURE_MASKS[k]).toBeDefined();
+    for (const side of [7, 8, 15]) for (const k of picturePool(side, false)) expect(PICTURE_MASKS[k]).toBeDefined();
     for (const side of [10, 15]) for (const k of picturePool(side, true)) expect(PICTURE_COLORS[k]).toBeDefined();
     expect(picturePool(15, true).filter((k) => pictureGroup(k) === 'monster').length).toBeGreaterThan(picturePool(15, false).filter((k) => pictureGroup(k) === 'monster').length * 3);
     expect(picturePool(15, true).some((k) => pictureGroup(k) === 'hero')).toBe(true);
@@ -114,5 +118,38 @@ describe('picture pool', () => {
     for (let s = 1; s <= 60; s++) seen.add(pic(s, 5, 'crypt'));
     expect(seen.size).toBeGreaterThan(25);
     expect(pic(3, 5, 'crypt')).toBe(pic(3, 5, 'crypt'));
+  });
+
+  it('5 x 5 and 6 x 6 boards use only the hand-drawn icons of that size, with their theme weighting', () => {
+    for (const side of [5, 6]) {
+      const pool = picturePool(side, false);
+      expect(pool.length).toBe(side === 5 ? 50 : 40);
+      expect(pool.every((k) => pictureGroup(k) === 'pixel' && pixelIcon(k)?.side === side)).toBe(true);
+      for (const colour of [false]) {
+        for (const theme of ['crypt', 'forest', undefined] as const) {
+          const m = mix(side, colour, theme ? { theme } : {});
+          expect(m.keys.every((k) => pool.includes(k))).toBe(true);
+        }
+      }
+      expect(picturePool(side, true)).toEqual([]);
+    }
+    const share = (theme: ThemeId): number => mix(5, false, { theme }).keys.filter((k) => pictureThemes(k).includes('crypt')).length / N;
+    expect(share('crypt')).toBeGreaterThan(share('peaks'));
+  });
+
+  it('every source in every pool has a readable name for the reveal', () => {
+    const keys = new Set<string>();
+    for (const [side, colour] of [[5, false], [6, false], [7, false], [8, false], [9, false], [10, false], [10, true], [12, true], [13, true], [15, true]] as const) for (const k of picturePool(side, colour)) keys.add(k);
+    expect(keys.size).toBeGreaterThan(500);
+    for (const k of keys) {
+      const cap = pictureCaption(k);
+      expect(cap, k).toMatch(/^(A|An) [a-z][a-z' -]*[a-z]\.$/);
+      expect(cap, k).not.toMatch(/_|\bsil\b|\d/);
+    }
+    expect(pictureCaption('px/bell_5')).toBe('A bell.');
+    expect(pictureCaption('px/owl_5')).toBe('An owl.');
+    expect(pictureCaption('silhouettes/sil_wolf_howl')).toBe('A howling wolf.');
+    expect(pictureCaption('monsters/aboleth')).toBe('An aboleth.');
+    expect(pictureCaption('potion_healing')).toBe('A potion of healing.');
   });
 });

@@ -20,7 +20,10 @@ import {
   trayOf,
   orientations,
   pictureAssetPath,
+  pictureCaption,
   pictureGroup,
+  isPixelKey,
+  pixelIconUrl,
   withLockBonus,
 } from '../../puzzles';
 import type { Grade, PuzzleInstance, PuzzleKind, PuzzleMove, PuzzleResult, PuzzleSpec, PuzzleState } from '../../puzzles';
@@ -216,8 +219,15 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (inst.kind === 'wards') skin.wardDecal = wardDecal(opts.dressing.theme);
   }
   if (inst.kind === 'picturecross' && inst.data.picture) {
-    skin.pictureUrl = pictureUrl(pictureAssetPath(inst.data.picture));
-    if (pictureGroup(inst.data.picture) === 'sil') skin.pictureGilded = true;
+    if (isPixelKey(inst.data.picture)) {
+      // A hand-drawn pixel icon: drawn crisp (an SVG of squares), gilded like the silhouettes.
+      skin.pictureUrl = pixelIconUrl(inst.data.picture);
+      skin.pictureGilded = true;
+    } else {
+      skin.pictureUrl = pictureUrl(pictureAssetPath(inst.data.picture));
+      if (pictureGroup(inst.data.picture) === 'sil') skin.pictureGilded = true;
+    }
+    skin.pictureName = pictureCaption(inst.data.picture);
   }
   const symbolName = (i: number): string => runeLabel(skin, i) || runeName(i);
   const dressing = opts.dressing ? buildDressing(opts.dressing) : null;
@@ -584,6 +594,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
         ? 'Out of tries.'
         : `${fmtTime(result.seconds)}${result.mistakes ? `, ${result.mistakes} mistake${result.mistakes > 1 ? 's' : ''}` : ''}${result.hintsUsed ? `, ${result.hintsUsed} hint${result.hintsUsed > 1 ? 's' : ''}` : ''}`;
     fl.appendChild(h('div', 'tf-pz-fsub', sub));
+    if (outcome === 'solved' && skin.pictureName) fl.appendChild(h('div', 'tf-pz-fname', skin.pictureName));
     const pay = rewards && outcome === 'solved' && result.grade !== 'none' ? rewards[result.grade] : '';
     if (pay) fl.appendChild(h('div', 'tf-pz-fpay', pay));
     // The lit reward again, big, on the flourish: the silhouette under the veil would be dimmed.

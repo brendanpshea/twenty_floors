@@ -6,14 +6,20 @@ import { colorCluesOf, countColorSolutions, fullDomain, propagateColor, single, 
 import type { CClues, CRun } from './colornonogram';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 import { pickPicture } from './picturePool';
+import { isPixelKey, pixelIcon } from './pixelIcons';
 import { PC_CROSS, PC_FILL, PC_UNKNOWN, pcColorOf, pcFillValue } from './types';
 import type { PictureCrossInstance, PictureCrossMove, PictureCrossState } from './types';
 
-/** Board side by difficulty 1..10 (a screen that cannot show it asks for a smaller one: spec.maxSide). */
-export const PICTURE_SIDES = [5, 5, 6, 7, 8, 9, 10, 12, 13, 15] as const;
+/**
+ * Board side by difficulty 1..10: 5 x 5 only at difficulty 1 (the first picture locks of a new player), 6 x 6 at 2, then 7, 8, 9, 10, and
+ * 12, 12, 13, 15 for the top four (colour mode from 8). The 5 x 5 and 6 x 6 boards draw only the hand-made pixel icons.
+ * (a screen that cannot show it asks for a smaller one: spec.maxSide). */
+export const PICTURE_SIDES = [5, 6, 7, 8, 9, 10, 12, 12, 13, 15] as const;
 
 /** A board never gets fewer than this share of its tiles filled, nor more than that. */
 export const DENSITY = { min: 0.4, max: 0.65 };
+/** Hand-drawn pixel icons are small and bold: a wider window. */
+export const PIXEL_DENSITY = { min: 0.35, max: 0.72 };
 
 /** The pictures the table knows (those recognisable at some board size). */
 export const PICTURE_NAMES: readonly string[] = Object.keys(PICTURE_MASKS);
@@ -29,6 +35,10 @@ export function pictureSide(difficulty: number, maxSide?: number): number {
 
 /** The stored silhouette of an icon at a board side, or null when the table has none. */
 export function pictureMask(name: string, side: number): boolean[] | null {
+  if (isPixelKey(name)) {
+    const icon = pixelIcon(name);
+    return icon && icon.side === side ? icon.mask.slice() : null;
+  }
   const row = PICTURE_MASKS[name];
   const at = (PICTURE_SIZES as readonly number[]).indexOf(side);
   const hex = row?.[at];
@@ -276,10 +286,21 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
   const stored = picture !== null ? pictureMask(picture, side) : null;
   if (stored && picture !== null) {
     const pr = rng.fork('picture');
-    found = repair(stored, side, pr, 40);
-    if (found) {
-      shown = picture;
-      found = tune(found, stored, side, wantLevel, pr.fork('tune'));
+    if (isPixelKey(picture)) {
+      // A hand-drawn icon is used exactly as drawn (it is unique by construction; the tests check every one).
+      const cl = cluesFor(stored, side);
+      const r = rate(cl);
+      const cs = r.solved && r.level > 0 ? null : countSolutions(cl);
+      if (cs === null || (cs.count === 1 && !cs.capped)) {
+        found = { mask: stored.slice(), level: (cs === null ? r.level : 3) as 1 | 2 | 3 };
+        shown = picture;
+      }
+    } else {
+      found = repair(stored, side, pr, 40);
+      if (found) {
+        shown = picture;
+        found = tune(found, stored, side, wantLevel, pr.fork('tune'));
+      }
     }
   }
   const abstractRng = rng.fork('abstract');
