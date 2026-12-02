@@ -368,19 +368,18 @@ describe('Cutting Words and Bardic Inspiration (Whisperer)', () => {
     const h = hero(2, 4);
     h.ac = 14;
     const { combat, rng } = start([h, ally, v], 'player');
-    // The hero's attack: d20 = 15 against AC 16 (the Ravager) with the hero's bonus... make it a narrow hit by choosing the target.
-    ally.ac = 1;
-    const target = combat.creature('ally') as Creature;
-    target.ac = 15 - 6;
+    // d20 = 15: make the hit narrow (by 2), so the Cutting Words die (6) turns it into a miss.
+    rng.queue = [];
+    const bonus = (attackOf(combat).attack as { bonus: number }).bonus;
+    (combat.creature('ally') as Creature).ac = 15 + bonus - 2;
     rng.queue = [15, 6, ...Array(40).fill(15)];
     combat.execute({ type: 'move', path: [at(3, 4), at(4, 4), at(5, 4)] });
     const ev = combat.execute({ type: 'action', actionId: attackOf(combat).id, targetId: 'ally' });
     const roll = ev.find((e) => e.type === 'attackRoll') as Extract<GameEvent, { type: 'attackRoll' }>;
-    expect(roll).toBeDefined();
-    const used = ev.some((e) => e.type === 'feature' && e.label === 'Cutting Words');
-    // A narrow hit is spoiled by Cutting Words; a wide one is left alone. Either way the pool is spent only when it was used.
-    expect((combat.creature(v.id) as Creature).resources['_cutting']?.current).toBe(used ? 3 : 4);
-    if (used) expect(roll.outcome === 'miss' || roll.outcome === 'hit').toBe(true);
+    expect(roll.d20).toBe(15);
+    expect(roll.outcome).toBe('miss');
+    expect(ev.some((e) => e.type === 'feature' && e.label === 'Cutting Words')).toBe(true);
+    expect((combat.creature(v.id) as Creature).resources['_cutting']?.current).toBe(3);
   });
 
   it('never uses it against an attack that hits by a wide margin', () => {

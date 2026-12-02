@@ -16,6 +16,7 @@ import { scheduleGear } from './run';
 const ON = !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['SCALEBORN_SIM'];
 const FIGHTS = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['SCALEBORN_FIGHTS'] ?? 50);
 
+const OFFSET = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['SCALEBORN_OFFSET'] ?? 0);
 const mon = (id: string): MonsterDef => MONSTERS.find((m) => m.id === id) as MonsterDef;
 
 function hero(level: number): PlayerCharacter {
@@ -29,6 +30,7 @@ const CELLS: [string, number, string][] = [
   ['rimescale_stalker', 3, 'warrior_veteran'],
   ['venomscale_whisperer', 4, 'chuul'],
   ['cinderscale_ravager', 5, 'troll'],
+  ['cinderscale_ravager', 5, 'gladiator'],
   ['stormscale_windfist', 6, 'wyvern'],
   ['mirescale_bloodcaller', 7, 'stone_giant'],
 ];
@@ -37,7 +39,7 @@ describe.skipIf(!ON)('Scaleborn CR sanity', () => {
   it('prints win rate and rounds against a same-CR SRD monster', () => {
     const rows: string[] = ['monster | hero | vs | win% | rounds | hp left | no throe: win% | rounds | hp left | comparison: win% | rounds | hp left'];
     for (const [id, level, other] of CELLS) {
-      const pc = hero(level);
+      const pc = hero(level + OFFSET);
       const run = (m: MonsterDef) => simulateFight(pc, [m], { fights: FIGHTS, seed: 100 });
       DEATH_BURST.enabled = true;
       const a = run(mon(id));
@@ -46,7 +48,7 @@ describe.skipIf(!ON)('Scaleborn CR sanity', () => {
       DEATH_BURST.enabled = true;
       const c = run(mon(other));
       rows.push(
-        `${id} | L${level} | ${other} | ${(a.winRate * 100).toFixed(0)} | ${a.avgRounds.toFixed(1)} | ${(a.avgHpFractionOnWin * 100).toFixed(0)}% | ${(b.winRate * 100).toFixed(0)} | ${b.avgRounds.toFixed(1)} | ${(b.avgHpFractionOnWin * 100).toFixed(0)}% | ${(c.winRate * 100).toFixed(0)} | ${c.avgRounds.toFixed(1)} | ${(c.avgHpFractionOnWin * 100).toFixed(0)}%`,
+        `${id} | L${level + OFFSET} | ${other} | ${(a.winRate * 100).toFixed(0)} | ${a.avgRounds.toFixed(1)} | ${(a.avgHpFractionOnWin * 100).toFixed(0)}% | ${(b.winRate * 100).toFixed(0)} | ${b.avgRounds.toFixed(1)} | ${(b.avgHpFractionOnWin * 100).toFixed(0)}% | ${(c.winRate * 100).toFixed(0)} | ${c.avgRounds.toFixed(1)} | ${(c.avgHpFractionOnWin * 100).toFixed(0)}%`,
       );
     }
     console.log(`\n${rows.join('\n')}\n`);

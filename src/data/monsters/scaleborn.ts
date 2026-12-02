@@ -304,7 +304,7 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
         cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1 },
         attack: { bonus: 7 },
-        damage: [{ dice: '1d6+4', type: 'bludgeoning' }],
+        damage: [{ dice: '1d8+4', type: 'bludgeoning' }],
       },
       {
         id: 'flurry_of_blows',
@@ -337,13 +337,13 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('storm_breath', 'Storm Breath', 'A crackling line of lightning.', 'line', 6, 'dex', 14, '4d6', 'lightning'),
     ],
     deathBurst: { label: 'Arc Release', radius: 3, save: 'dex', dc: 14, damage: '2d8', type: 'lightning', after: 'arc' },
-    // Bare-handed, with knotted wraps on both fists.
-    visual: dragonborn('assassin_ninja', 'blue', 1.0, [
+    // A hooded monk body with no weapon in hand, in blue scales and a headband.
+    visual: dragonborn('rogue_shade', 'blue', 1.0, [
       { shape: 'box', bone: 'head', pos: [0, 0.45, 0], size: [0.46, 0.08, 0.46], color: 0xd6cbb0 },
     ]),
     themes: ['peaks', 'ruin', 'hell'],
     role: 'standard',
-    tactic: 'skirmisher',
+    tactic: 'brute',
     description: 'A blue-scaled monk in knotted wraps. Hair stands up on your arms when it comes near.',
   },
   // CR 7, a black-scaled sorcerer. Acid bolts at range, a twinned cast once a fight and a quickened arrow on top.
@@ -383,7 +383,7 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
         cost: 'action',
         targeting: { kind: 'creature', melee: false, range: 24, longRange: 48 },
         attack: { bonus: 7 },
-        damage: [{ dice: '4d8', type: 'acid' }],
+        damage: [{ dice: '5d8', type: 'acid' }],
         effects: ['magic'],
       },
       {
@@ -412,8 +412,8 @@ export const SCALEBORN_MONSTERS: MonsterDef[] = [
       breath('acid_breath', 'Acid Breath', 'A line of black, spitting acid.', 'line', 6, 'dex', 15, '5d6', 'acid'),
     ],
     deathBurst: { label: 'Acid Spray', radius: 1, save: 'dex', dc: 15, damage: '2d4', type: 'acid', after: 'corrode' },
-    // Robes: the mage body, a tall collar and a belt of bones.
-    visual: dragonborn('hero_mage', 'black', 1.0, [{ shape: 'box', bone: 'head', pos: [0, -0.08, -0.22], size: [0.6, 0.35, 0.1], color: 0x2c2430 }]),
+    // Robes: the hatless mage body with its wand, a high collar behind the head.
+    visual: dragonborn('mage_priest', 'black', 1.0, [{ shape: 'box', bone: 'head', pos: [0, -0.08, -0.22], size: [0.6, 0.35, 0.1], color: 0x2c2430 }]),
     themes: ['ruin', 'hell', 'peaks'],
     role: 'standard',
     tactic: 'caster',
