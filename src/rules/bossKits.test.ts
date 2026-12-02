@@ -33,13 +33,17 @@ describe('boss kits: data', () => {
   });
 
   it('the kit of a floor is stable for its seed and only an eligible one is rolled', () => {
+    let seenNone = 0;
     for (let seed = 1; seed <= 40; seed++) {
       const a = kitForFloor(seed, 'goblin_boss');
       expect(a?.id).toBe(kitForFloor(seed, 'goblin_boss')?.id);
-      expect(a?.eligible['goblin_boss']).toBeGreaterThan(0);
+      if (a) expect(a.eligible['goblin_boss']).toBeGreaterThan(0);
+      else seenNone++;
       expect(kitForFloor(seed, 'iron_golem')).toBeUndefined();
       if (a) expect(a.banes).toContain(baneForFloor(seed, a));
     }
+    expect(seenNone).toBeGreaterThan(5);
+    expect(seenNone).toBeLessThan(35);
   });
 
   it('every kit applies to every boss it is eligible for, and names itself on the creature', () => {
