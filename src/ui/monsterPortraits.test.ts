@@ -26,7 +26,7 @@ describe('monster portrait manifest', () => {
     for (const cells of Object.values(MONSTER_CELLS)) for (const c of cells) used.add(c.file);
     const unused = files.filter((f) => !used.has(f));
     expect(unused).toEqual([]);
-    expect(files.length).toBe(154);
+    expect(files.length).toBe(169);
   });
 
   it('every manifest entry is a real monster id and points inside its atlas, on the atlas file that is really that size', () => {

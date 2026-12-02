@@ -117,6 +117,9 @@ export class Entity {
   chestWantOpen = false;
   flash = 0;
   glow = 0;
+  /** A Death Throe glow in the creature's element colour (0xRRGGBB): builds for `dur` seconds, then fades. */
+  pulse: { t: number; dur: number; color: number } | null = null;
+  lastPulse = 0;
   lastFlash = -1;
   lastGlow = -1;
   opacity = 1;
@@ -1285,6 +1288,26 @@ export class EntityManager {
     }
 
     this.setFlashOpacity(e, false, flash, glow, opacity * e.occFade * Math.min(e.veil, e.ghost), shade);
+    if (e.pulse) this.tickPulse(e, dt);
+  }
+
+  /** Death Throe: the whole figure glows `color`, ramping up over `dur` seconds, then fading out. */
+  pulse(id: string, color: number, seconds: number): void {
+    const e = this.entities.get(id);
+    if (e) e.pulse = { t: 0, dur: Math.max(0.05, seconds), color };
+  }
+
+  private tickPulse(e: Entity, dt: number): void {
+    const p = e.pulse as NonNullable<Entity['pulse']>;
+    p.t += dt;
+    const k = p.t < p.dur ? p.t / p.dur : Math.max(0, 1 - (p.t - p.dur) / 0.3);
+    const rgb = { r: ((p.color >> 16) & 255) / 255, g: ((p.color >> 8) & 255) / 255, b: (p.color & 255) / 255 };
+    for (const m of e.figure.materials) {
+      const em = (m as MeshLambertMaterial).emissive;
+      if (em) em.setRGB(Math.max(em.r, rgb.r * k * 0.9), Math.max(em.g, rgb.g * k * 0.9), Math.max(em.b, rgb.b * k * 0.9));
+    }
+    e.lastFlash = -1; // the next ordinary update rewrites the emissive colour
+    if (k <= 0) e.pulse = null;
   }
 
   /** Vanish: show or remove a small "?" above an enemy that has lost track of the hero. */

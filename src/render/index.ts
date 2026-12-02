@@ -832,6 +832,11 @@ class RendererImpl implements RendererWithDebug {
     return this.hazardMarkers.effect(fx, cells, opts, (x, y) => this.groundAt(x, y));
   }
 
+  /** A Death Throe: the creature glows `color` for `seconds`, then fades. */
+  pulseEntity(id: string, color: number, seconds: number): void {
+    this.entities.pulse(id, color, seconds);
+  }
+
   setAnimationSpeed(speed: AnimationSpeed): void {
     this.animSpeed = speed;
     const k = speed === 'skip' ? 5 : speed === 'fast' ? 2 : 1;

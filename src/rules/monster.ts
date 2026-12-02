@@ -1,6 +1,6 @@
 import type { ActionDef, Creature, GridPos, MonsterDef, ResourcePool } from '../core/types';
 import { CELL_FEET } from '../core/types';
-import { aggressiveAction, commandersStrikeAction, recklessAction, standardActions } from './actions';
+import { aggressiveAction, commandersStrikeAction, rageAction, recklessAction, standardActions } from './actions';
 import { PASSIVE_FLAGS } from './passives';
 import { clone } from './util';
 import { MONSTERS } from '../data/monsters';
@@ -42,6 +42,14 @@ export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): C
   const feats = def.features;
   if (feats?.stunningStrike) resources['_stunningStrike'] = { name: String(feats.stunningStrike.dc), current: feats.stunningStrike.uses, max: 0, refresh: 'floor' };
   if (feats?.recklessAttack) actions.push(recklessAction());
+  if (feats?.rage) {
+    resources['_rageDmg'] = { name: String(feats.rage.damage), current: 0, max: 0, refresh: 'floor' };
+    actions.push(rageAction());
+  }
+  if (feats?.lightFeet) resources['_lightFeet'] = { name: 'Light Feet', current: 0, max: 0, refresh: 'floor' };
+  if (feats?.relentless) resources['_relentless'] = { name: 'Relentless', current: feats.relentless.uses ?? 1, max: 0, refresh: 'floor' };
+  if (feats?.deflectMissiles) resources['_deflect'] = { name: feats.deflectMissiles.reduce, current: 1, max: 0, refresh: 'floor' };
+  if (feats?.cuttingWords) resources['_cutting'] = { name: feats.cuttingWords.die, current: feats.cuttingWords.uses, max: 0, refresh: 'floor' };
   if (feats?.superiority) {
     const sup = feats.superiority;
     resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };

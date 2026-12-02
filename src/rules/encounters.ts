@@ -165,8 +165,9 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   eliteBossFromDepth: 4,
   eliteBossCr: 0.8,
   // Casts are chosen by CR for the floor, not listed per depth, so a theme can appear anywhere.
+  // The Scaleborn (src/data/monsters/scaleborn.ts, CR 3 to 7) wait for the floor that matches their CR: they join the peaks, ruin, hell and (the Stalker) ice casts from there.
   // The Priest (CR 2, two radiant bolts a turn, Spirit Guardians) joined the crypt and hell casts as a controller: a level 2 hero cannot take a lone Priest in an ordinary room (floor 2 crypt: a third of those rooms killed the hero), so it waits for floor 4.
-  monsterMinDepth: { priest: 4 },
+  monsterMinDepth: { priest: 4, rimescale_stalker: 5, venomscale_whisperer: 8, cinderscale_ravager: 10, stormscale_windfist: 12, mirescale_bloodcaller: 14 },
   // Re-tune (real engine, expert hero + companion): a pack of fire-breathing hounds kills a level 12+ party even at a tenth of the budget.
   monsterMaxDepth: { hell_hound: 11 },
   // The fixed run's boss order: on the second floor of a two-floor theme both bosses can fit the

@@ -82,6 +82,9 @@ export function shouldPanToEnemy(follow: boolean, onScreen: boolean | undefined,
  * Plays batches of GameEvents back through the renderer, in order, awaiting
  * animations, and writes the log. Knows nothing about input.
  */
+/** The glow of a Death Throe by damage type. */
+const THROE_COLOUR: Record<string, number> = { fire: 0xff7a2a, cold: 0xa8e0ff, lightning: 0x6aa0ff, poison: 0x86d44a, acid: 0xb4e03a };
+
 export class Playback {
   /** The acting creature has just cast a spell: its damage and healing sound like magic. */
   private spellActive = false;
@@ -621,6 +624,21 @@ export class Playback {
     await this.ctx.guard(r.hazardEffect(cells.length === 1 ? 'collapse' : 'ventErupt', cells, e.element ? { element: e.element } : {}), 900);
   }
 
+  /** A Death Throe: the creature glows its colour for a beat, then bursts; the damage events follow. */
+  private async deathBurst(e: Extract<GameEvent, { type: 'deathBurst' }>): Promise<void> {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    if (!isEntityVisible(state, e.creatureId)) return;
+    const colour = THROE_COLOUR[e.element] ?? 0xffc060;
+    r.pulseEntity?.(e.creatureId, colour, 0.45);
+    r.floatText(e.creatureId, e.label, 'info');
+    await this.pause(480);
+    if (typeof r.hazardEffect === 'function' && e.cells.some((p) => isSeen(state, p))) {
+      deps.audio.play(e.element === 'lightning' ? 'thunderHit' : e.element === 'cold' ? 'coldHit' : e.element === 'fire' ? 'fireHit' : 'coldHit');
+      await this.ctx.guard(r.hazardEffect(e.cells.length <= 2 ? 'collapse' : 'ventErupt', e.cells, { element: e.element }), 900);
+    }
+  }
+
   private ventElement(id: string | undefined): 'fire' | 'cold' | undefined {
     const h = id ? this.ctx.state.nav.hazards?.list.find((x) => x.id === id) : undefined;
     return h?.element;
@@ -818,6 +836,9 @@ export class Playback {
         break;
       case 'hazardFx':
         await this.hazardFx(e);
+        break;
+      case 'deathBurst':
+        await this.deathBurst(e);
         break;
       case 'lairFx':
         await this.lairFx(e);

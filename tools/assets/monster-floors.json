@@ -301,6 +301,17 @@
    9,
    10
   ],
+  "cinderscale_ravager": [
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   19
+  ],
   "clay_golem": [
    10,
    12,
@@ -1156,6 +1167,14 @@
    6,
    7
   ],
+  "mirescale_bloodcaller": [
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
   "mummy": [
    3,
    5,
@@ -1328,6 +1347,18 @@
    17,
    18,
    20
+  ],
+  "rimescale_stalker": [
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14
   ],
   "roc": [
    11,
@@ -1507,6 +1538,16 @@
    19,
    20
   ],
+  "stormscale_windfist": [
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19
+  ],
   "swarm_of_bats": [
    1,
    2,
@@ -1615,6 +1656,18 @@
    13,
    14,
    15
+  ],
+  "venomscale_whisperer": [
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17
   ],
   "violet_fungus": [
    4,
@@ -2059,6 +2112,10 @@
    "name": "Chuul"
   },
   {
+   "id": "cinderscale_ravager",
+   "name": "Cinderscale Ravager"
+  },
+  {
    "id": "clay_golem",
    "name": "Clay Golem"
   },
@@ -2483,6 +2540,10 @@
    "name": "Minotaur Skeleton"
   },
   {
+   "id": "mirescale_bloodcaller",
+   "name": "Mirescale Bloodcaller"
+  },
+  {
    "id": "mummy",
    "name": "Mummy"
   },
@@ -2571,6 +2632,10 @@
    "name": "Remorhaz"
   },
   {
+   "id": "rimescale_stalker",
+   "name": "Rimescale Stalker"
+  },
+  {
    "id": "roc",
    "name": "Roc"
   },
@@ -2647,6 +2712,10 @@
    "name": "Storm Giant"
   },
   {
+   "id": "stormscale_windfist",
+   "name": "Stormscale Windfist"
+  },
+  {
    "id": "swarm_of_bats",
    "name": "Swarm of Bats"
   },
@@ -2685,6 +2754,10 @@
   {
    "id": "vampire_spawn",
    "name": "Vampire Spawn"
+  },
+  {
+   "id": "venomscale_whisperer",
+   "name": "Venomscale Whisperer"
   },
   {
    "id": "violet_fungus",

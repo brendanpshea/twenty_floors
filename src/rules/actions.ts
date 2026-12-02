@@ -155,3 +155,17 @@ export function pullOutAction(): ActionDef {
 export function standardActions(): ActionDef[] {
   return [dashAction(), disengageAction(), dodgeAction()];
 }
+
+/** Rage (a bonus action, `features.rage`): resist bludgeoning, piercing and slashing and add damage to melee weapon hits for the rest of the fight. */
+export const RAGE_ID = 'rage';
+export function rageAction(): ActionDef {
+  return {
+    id: RAGE_ID,
+    name: 'Rage',
+    description: 'Bonus action: resist bludgeoning, piercing and slashing damage and hit harder in melee for the rest of the fight.',
+    icon: 'aggressive',
+    cost: 'bonus',
+    targeting: { kind: 'self' },
+    effects: ['rage'],
+  };
+}
