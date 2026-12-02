@@ -386,7 +386,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const limit = careless ? 0.5 : 0.4;
     for (let i = 0; i < 2 && cur.hp / cur.maxHp < limit; i++) {
       const id = cur.inventory
-        .filter((st) => st.quantity > 0 && getItem(st.itemId)?.consumable)
+        .filter((st) => st.quantity > 0 && (getItem(st.itemId)?.consumable as { dice?: string } | undefined)?.dice !== undefined)
         .sort((a, b) => averageDice((getItem(b.itemId)?.consumable as { dice: string }).dice) - averageDice((getItem(a.itemId)?.consumable as { dice: string }).dice))[0]?.itemId;
       if (!id) return;
       cur = useConsumable(cur, id, rng).pc;

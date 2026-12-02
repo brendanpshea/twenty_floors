@@ -458,7 +458,8 @@ export function borrowedBosses(monsters: MonsterDef[], depth: number, theme: The
 
 /** The kit a floor's boss rolls and the boss it belongs to (the tuned boss of the floor; none on the lair floor), or undefined. Also read by the bane placement (src/gen/caches.ts). */
 export function floorBossKit(plan: Pick<FloorPlan, 'seed' | 'depth' | 'theme' | 'lair'>): { kit: BossKit; bossId: string } | undefined {
-  if (plan.lair) return undefined;
+  // Floors 1 and 2 teach the game: no kits there.
+  if (plan.lair || plan.depth < 3) return undefined;
   const bossId = ENCOUNTER_TUNING.themeTuning[plan.theme]?.[plan.depth]?.boss ?? ENCOUNTER_TUNING.bossByDepth[plan.depth];
   const kit = bossId ? kitForFloor(plan.seed, bossId) : undefined;
   return bossId && kit ? { kit, bossId } : undefined;

@@ -6,7 +6,7 @@ Code: `src/rules/bossKits.ts` (data, helpers, `KIT_TUNING`), hooks in `src/rules
 `relentlessRage`, `sneakAlways`), `src/rules/encounters.ts` (`floorBossKit`), `src/gen/caches.ts` (bane placement), `src/game/barks.ts` (companion nudge),
 `src/rules/sim.ts` (bot). Measurement: `src/balance/bossKits.test.ts`; unit tests `src/rules/bossKits.test.ts`.
 
-A boss with no eligible kit (golems, dragons, the lair) has none. Kitted bosses have at least `12 x floor + 36` hit points and a flat damage bonus on low floors
+A boss with no eligible kit (golems, dragons, the lair) has none. Only floors 3 and deeper roll kits, and an eligible boss rolls one on 40% of floors (`KIT_TUNING.chance`): at 100% the whole-floor first-try clear rate fell by about half (floor 6: 30% to 15% in `balance.test.ts`), so the loose bound there was lowered from 0.2 to 0.15. Raise the chance after the floors are re-tuned for kits. Kitted bosses have at least `12 x floor + 36` hit points and a flat damage bonus on low floors
 (`KIT_TUNING.hpFloor`, `dmgBonus`): a floor 3 boss of 22 hit points died before any trick mattered.
 
 ## The kits
@@ -15,10 +15,10 @@ A boss with no eligible kit (golems, dragons, the lair) has none. Kitted bosses 
 |---|---|---|---|
 | Berserker | Rage: resists bludgeoning, piercing and slashing, extra damage. Frenzy (bonus attack). Relentless Rage (drops to 1 HP once, Con save). | Turn one | Potion of Stoneskin, Potion of Invulnerability |
 | Assassin | Sneak Attack every turn (no advantage needed, but disadvantage stops it) and Uncanny Dodge. | Turn one | Potion of Blur, Mirror Image, Greater Invisibility |
-| Grappler | Seize: bonus-action grapple (Strength save) that also restrains, so the held hero is hit with advantage. | Turn one | Draught of Loose Limbs, Oil of Slipperiness, Potion of Giant Strength (hill) |
+| Grappler | Seize: bonus-action grapple (Strength save) that also restrains, so the held hero is hit with advantage. | Turn one | Potion of Freedom of Movement, Oil of Slipperiness, Potion of Giant Strength (hill) |
 | Pack alpha | Pack Tactics, and a Chilling Howl (Wisdom save or frightened) that recharges on 5-6. | Bloodied | Potion of Heroism (now also stops fear) |
 | Warlord | Action Surge, Second Wind and Indomitable. | Bloodied | Potion of Speed |
-| Dark priest | Hold Person (paralyzes a humanoid), recharges on 5-6. | First turn, then recharge | Draught of Loose Limbs, Oil of Slipperiness |
+| Dark priest | Hold Person (paralyzes a humanoid), recharges on 5-6. | First turn, then recharge | Potion of Freedom of Movement, Oil of Slipperiness |
 | Spirit guardian | Spirit Guardians (6d8 radiant ring, concentration). | Turn one | Potion of Resistance (Radiant) |
 | Hexer | Bane on the party (-1d4 to attacks and saves), then two Curse Bolts (Guiding Bolt). | Turn one | Potion of Bless, Potion of Heroism |
 
@@ -93,11 +93,12 @@ Target: kit without bane roughly 40-60%, bane at least +25 points. Read honestly
   (Hexer: a second curse the bless cancels; Spirit guardian: a bigger ring) before they meet the target.
 - By floor the spread is wide: the same kit is lethal on one floor and harmless on another (Berserker on the floor 5 ogre: 100% either way; Warlord floor 9: 83% / 95%).
   Floors 3-5 bosses and the 100 percent cells show where a kit still adds too little. Only floors measured are claimed.
-- The Dark priest and Grappler banes were re-measured with the Draught of Loose Limbs (the first bane in their list).
+- The Dark priest and Grappler banes were re-measured with the Potion of Freedom of Movement (the first bane in their list).
 
 ## TODO
 
 - Assassin bane: Dust of Appearance reveals the unseen but does not stop a sneak attack; kept Blur / Mirror Image / Greater Invisibility.
 - Kits that need new mechanics: Stunning Strike (monk), Reckless Attack (barbarian: `MonsterDef.features` now exists), Menacing Attack and Commander's Strike
   (battle master: `features.superiority`), a Warding Draught kit for the undead.
+- Re-tune the floors (THEME_TUNING) with kits on, then raise `KIT_TUNING.chance` toward 1.
 - Retune Spirit guardian and Hexer; more floors per kit; nudge text for more languages of companion.

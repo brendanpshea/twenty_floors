@@ -34,6 +34,8 @@ export const KIT_TUNING = {
   sneakDice: (depth: number): number => Math.min(8, Math.max(1, Math.floor(depth / 2))),
   /** Hold Person recharge (5 = 5-6). */
   holdRecharge: 5,
+  /** Share of floors whose eligible boss rolls a kit (the rest keep the plain boss, so a whole floor stays winnable on a first try). */
+  chance: 0.4,
   /** Per-kit hit point multipliers (default 1). */
   kitHp: { berserker: 0.7, assassin: 1, grappler: 1.3, packalpha: 2.4, warlord: 2, darkpriest: 1.5, spiritguard: 2.4, hexer: 2 } as Record<string, number>,
   /** Flat damage added to every weapon attack of a kitted boss: a floor 3 to 6 boss hits too softly for a trick to matter. */
@@ -345,7 +347,8 @@ export function kitForFloor(floorSeed: number, bossId: string): BossKit | undefi
   const pool = BOSS_KITS.filter((k) => (k.eligible[bossId] ?? 0) > 0);
   if (pool.length === 0) return undefined;
   const rng = new Rng(hashSeed(floorSeed, 'bosskit'));
-  return rng.weighted(pool, pool.map((k) => k.eligible[bossId] as number));
+  const kit = rng.weighted(pool, pool.map((k) => k.eligible[bossId] as number));
+  return rng.chance(KIT_TUNING.chance) ? kit : undefined;
 }
 
 /** The bane item of the floor (one of the kit's, rolled from the seed). */
