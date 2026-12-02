@@ -869,6 +869,15 @@ export interface MonsterDef {
     /** Cutting Words (reaction, `uses` a fight): when a creature it can see within 60 ft hits, the attack roll loses a `die`; a hit that falls under the target's AC misses. */
     cuttingWords?: { die: 'd6' | 'd8' | 'd10'; uses: number };
     /**
+     * Caster-boss defences (SRD 5e Lich): `shield` (reaction, `uses` a fight: +5 AC until its next turn when that turns a hit into a miss; the engine's
+     * Shield), `counterspell` (reaction, `uses` a fight: a player-side spell of level 3 or less is countered; a higher one needs a d20 + the caster's
+     * Intelligence modifier against DC 10 + the spell's level) and `mistyStep` (bonus action, `uses` a fight: teleport up to 30 ft; the AI takes it to
+     * leave melee for a cell with a line of sight).
+     */
+    shield?: { uses: number };
+    counterspell?: { uses: number };
+    mistyStep?: { uses: number };
+    /**
      * Summon Aid (generic summoner): when `trigger` is met the creature spends its action to call ONE scaled ally (see SummonSpec in
      * src/rules/summon.ts: a template at spell level `level`) that fights on its side until the fight ends, it is slain or the summoner's
      * concentration breaks (`concentration`) or the summoner dies. At most once a fight. `trigger`: 'bloodied' (at half hit points or

@@ -33,6 +33,21 @@ export function addFeatures(c: { resources: Record<string, ResourcePool>; action
   if (feats?.relentless) resources['_relentless'] = { name: 'Relentless', current: feats.relentless.uses ?? 1, max: 0, refresh: 'floor' };
   if (feats?.deflectMissiles) resources['_deflect'] = { name: feats.deflectMissiles.reduce, current: 1, max: 0, refresh: 'floor' };
   if (feats?.cuttingWords) resources['_cutting'] = { name: feats.cuttingWords.die, current: feats.cuttingWords.uses, max: 0, refresh: 'floor' };
+  if (feats?.shield) {
+    resources['shieldReaction'] = { name: 'Shield', current: feats.shield.uses, max: 0, refresh: 'floor' };
+    actions.push({
+      id: 'shield', name: 'Shield', description: 'Reaction: +5 Armor Class until the start of its next turn.', icon: 'spell', cost: 'reaction',
+      targeting: { kind: 'self' }, uses: { resource: 'shieldReaction', amount: 1 }, effects: ['shield'],
+    });
+  }
+  if (feats?.counterspell) resources['_counterspell'] = { name: 'Counterspell', current: feats.counterspell.uses, max: 0, refresh: 'floor' };
+  if (feats?.mistyStep) {
+    resources['mistyStep'] = { name: 'Misty Step', current: feats.mistyStep.uses, max: 0, refresh: 'floor' };
+    actions.push({
+      id: 'misty_step', name: 'Misty Step', description: 'Bonus action: teleport up to 30 ft to an open space you can see.', icon: 'spell', cost: 'bonus',
+      targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, uses: { resource: 'mistyStep', amount: 1 }, effects: ['teleport'],
+    });
+  }
   if (feats?.superiority) {
     const sup = feats.superiority;
     resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };
