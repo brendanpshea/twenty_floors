@@ -40,7 +40,7 @@ describe('boss kits: data', () => {
   it('a boss with no kit of its own has a creature bane of existing consumables (CREATURE_BANES)', () => {
     for (const [id, cb] of Object.entries(CREATURE_BANES)) {
       expect(MONSTERS.some((m) => m.id === id), id).toBe(true);
-      expect(BOSS_KITS.every((k) => (k.eligible[id] ?? 0) === 0), `${id} has no kit`).toBe(true);
+      // Since the late-boss pass some of these (giants, fiends, the archmage) may also roll a kit; the creature bane is what a floor without a kit rolls.
       for (const b of cb.banes) expect(getItem(b)?.kind, `${id}: ${b}`).toBe('consumable');
       expect(creatureKit(id)?.passive).toBe(true);
       expect(cb.hint.length).toBeLessThanOrEqual(120);

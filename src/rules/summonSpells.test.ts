@@ -221,7 +221,7 @@ describe('monster casters', () => {
     expect(MONSTER_CASTABLE_SPELLS.filter((id) => isSummonSpell(monsterSpellAction(id))).length).toBe(11);
   });
 
-  it('a monster with Call Shadow Spirit calls it at the start of a fight with its own numbers; no stock monster has one', () => {
+  it('a monster with Call Shadow Spirit calls it at the start of a fight with its own numbers; only the late bosses of lateBosses.ts have one', () => {
     const c = caster([monsterSpellAction('call_shadow_spirit', { level: 5 })]);
     const combat = run(c, hero(100));
     expect(combat.activeId).toBe('archmage');
@@ -231,7 +231,7 @@ describe('monster casters', () => {
     expect(s[0]!.faction).toBe('enemy');
     expect(s[0]!.ac).toBe(12 + 5);
     expect(s[0]!.actions.find((a) => a.id === 'summon_attack')?.attack?.bonus).toBe(4 + 5);
-    expect(MONSTERS.some((m) => m.actions.some((a) => a.id.startsWith('monster_call_') || a.id.startsWith('monster_power_word')))).toBe(false);
+    expect(MONSTERS.filter((m) => m.actions.some((a) => a.id.startsWith('monster_call_') || a.id.startsWith('monster_power_word'))).map((m) => m.id).sort()).toEqual(['archmage', 'balor', 'erinyes', 'marilith', 'rakshasa']);
   });
 
   it('Power Word Kill kills a foe under 100 hit points and only then; it hurts a bigger one if forced', () => {

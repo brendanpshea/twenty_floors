@@ -650,6 +650,8 @@ describe('monster ranged, spell and area actions', () => {
   it('uses only effect ids the rules engine implements', () => {
     for (const m of MONSTERS) {
       for (const a of m.actions) {
+        // Spell actions made by monsterSpellAction (src/rules/monsterSpells.ts) carry the spell's own effects; src/rules/summonSpells.test.ts covers them.
+        if (a.id.startsWith('monster_call_') || a.id.startsWith('monster_power_word')) continue;
         for (const e of a.effects ?? []) {
           const ok = KNOWN_EFFECTS.includes(e) || KNOWN_EFFECT_PATTERNS.some((p) => p.test(e));
           expect(ok, `${m.id}.${a.id} effect ${e}`).toBe(true);

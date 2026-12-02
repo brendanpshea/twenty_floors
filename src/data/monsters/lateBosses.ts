@@ -1,0 +1,29 @@
+import type { ActionDef, MonsterDef, MonsterLegendary } from '../../core/types';
+import { monsterSpellAction } from '../../rules/monsterSpells';
+
+/**
+ * Extra toughness for the floor 10-19 bosses (docs/BOSS_KITS.md, "Gently rising curve"): casters and fiends get the monster-usable summon
+ * spells and Power Words of docs/SUMMON_SPELLS.md (one use a fight, the monster AI plays them in the first rounds), the archmage and the
+ * fiends a Legendary Resistance. The stat blocks themselves stay as they are; this only adds to them.
+ */
+const SPELLS: Record<string, () => ActionDef[]> = {
+  archmage: () => [monsterSpellAction('call_clockwork_spirit', { level: 5 }), monsterSpellAction('power_word_stun', { dc: 19 })],
+  erinyes: () => [monsterSpellAction('call_cinder_spirit', { level: 6 })],
+  marilith: () => [monsterSpellAction('call_cinder_spirit', { level: 7 })],
+  balor: () => [monsterSpellAction('call_cinder_spirit', { level: 8 }), monsterSpellAction('power_word_kill')],
+  rakshasa: () => [monsterSpellAction('call_cinder_spirit', { level: 6 }), monsterSpellAction('power_word_stun', { dc: 19 })],
+};
+const LEGENDARY: Record<string, MonsterLegendary> = {
+  archmage: { options: [], resistance: 2 },
+  marilith: { options: [], resistance: 2 },
+  erinyes: { options: [], resistance: 1 },
+};
+
+export function addLateBossToughness(defs: MonsterDef[]): MonsterDef[] {
+  return defs.map((m) => {
+    const spells = SPELLS[m.id];
+    const legendary = LEGENDARY[m.id];
+    if (!spells && !legendary) return m;
+    return { ...m, ...(spells ? { actions: [...m.actions, ...spells()] } : {}), ...(legendary && !m.legendary ? { legendary } : {}) };
+  });
+}

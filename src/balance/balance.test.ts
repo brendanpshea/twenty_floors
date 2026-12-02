@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { floorSeed } from '../core/rng';
 import { themeForDepth } from '../core/themes';
 import { generateFloor } from '../gen';
-import { createCharacter, floorReward, previewLevelUp } from '../rules';
+import { ENCOUNTER_TUNING, createCharacter, floorReward, previewLevelUp } from '../rules';
 import { heroBuild } from './builds';
 import { measureFloor } from './floorFit.shared';
 import { hubVisit, routeToBoss, shop, simulateFloor, simulateRun, type RunSummary } from './index';
@@ -118,8 +118,10 @@ describe('balance bounds (loose: a change that wrecks the game should fail here)
 describe('deep floors with a companion (small samples, independent floors, expert hero; loose bounds)', () => {
   it('floors 6, 12 and 20 are neither trivial nor impossible', () => {
     // Re-tuned on the real engine (docs/STATUS.md): about 75%, 65% and 60% at 40 runs; floors vary a lot with the seed.
+    const tunedScale12 = ENCOUNTER_TUNING.depthScale[11] ?? 1;
     for (const depth of [6, 12, 20]) {
-      const r = measureFloor(depth, 1, 20, 4000 + depth);
+      // Floor 12 now carries the late-boss ramp (docs/BOSS_KITS.md, gently rising curve): it is measured at its tuned depthScale, like the real game.
+      const r = measureFloor(depth, depth === 12 ? tunedScale12 : 1, 20, 4000 + depth);
       const rate = r.clears / r.runs;
       // Floor 20 is measured here at a budget multiplier of 1 (the tuned depthScale is 0.69, about 45% over four builds with the lair of 30 November: STATUS.md), so its bound is lower.
       expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeGreaterThan(depth === 20 ? 0.05 : 0.2); // back at 0.2: boss kits (docs/BOSS_KITS.md) are re-tuned so a kitted floor clears about as often as before

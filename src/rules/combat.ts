@@ -1884,6 +1884,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (!pos) return;
       const s = makeSummon(d.def, `summon_${++summonSeq}`, pos, c);
       if (spec.mode === 'monsters' && spec.bonusPerExtra && plan.extra > 0) s.tempHp = spec.bonusPerExtra * plan.extra;
+      // A second spirit of the same kind gets a letter, so the initiative strip never shows two with one name.
+      const alike = all.filter((o) => o.name === s.name || o.name.startsWith(`${s.name} `)).length;
+      if (alike > 0) s.name = `${s.name} ${String.fromCharCode(65 + alike)}`;
       all.push(s);
       byId.set(s.id, s);
       summonMeta.set(s.id, { summonerId: c.id });

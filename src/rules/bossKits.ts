@@ -53,6 +53,8 @@ export const KIT_TUNING = {
   kitHp: { 'grappler@otyugh': 0.8, 'grappler@shambling_mound': 0.9, berserker: 0.7, assassin: 1, grappler: 1.3, packalpha: 1.5, warlord: 1.5, darkpriest: 1.5, spiritguard: 1.5, hexer: 1.5, monk: 1.5, brute: 1.5, duelist: 1.5, warded: 1.5, summoner: 1, 'grappler@chuul': 1 } as Record<string, number>,
   /** The most a kit may multiply the boss's hit points by (owner rule: the trick and the bane are the difficulty, not a pile of hit points). */
   hpCap: 1.5,
+  /** A kitted boss's hit points times this, by floor (a smoothing nudge below 1 for floors whose kitted boss was too hard). */
+  hpEase: { 4: 0.65, 5: 0.6, 6: 0.9, 8: 0.9 } as Record<number, number>,
   /** Per-kit extra flat damage on every weapon attack, on top of `dmgBonus`. Any value; unset means 0. Keys as `kitHp` (per boss, per depth band). */
   kitDmg: { 'assassin@goblin_boss': -2, 'assassin@vampire_spawn': 8, 'berserker@ogre@3-3': -3, 'berserker@ogre@4-9': 6, 'berserker@hill_giant': -4, 'brute@ogre': 8, 'packalpha@ghoul': 6, 'packalpha@werebear': 6, 'packalpha@goblin_boss': 0, 'warlord@pirate_captain': -2, 'warlord@7-9': 8, 'monk@goblin_boss': -2, 'monk@7-9': 4, 'duelist@9-9': 6, 'warded@vampire_spawn': 6, 'warded@night_hag': 6, warded: 2, summoner: 3, 'summoner@ghoul': 6 } as Record<string, number>,
   /** Flat damage added to every weapon attack of a kitted boss: a floor 3 to 6 boss hits too softly for a trick to matter. */
@@ -205,7 +207,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss rages: blades and clubs barely scratch it. Stone-hard skin evens it out.',
     danger: 'It rages. Weapons only half hurt it.',
     trigger: 'start',
-    eligible: { ogre: 3, hill_giant: 3, stone_giant: 1, werebear: 3, gladiator: 1, goblin_boss: 2, pirate_captain: 1, tough_boss: 3, bugbear_stalker: 2 },
+    eligible: { ogre: 3, hill_giant: 3, stone_giant: 1, fire_giant: 3, cloud_giant: 2, storm_giant: 2, werebear: 3, gladiator: 1, goblin_boss: 2, pirate_captain: 1, tough_boss: 3, bugbear_stalker: 2 },
     banes: ['potion_of_stoneskin', 'potion_of_invulnerability'],
     apply(boss, ctx) {
       // Rage (SRD barbarian): resistance to bludgeoning, piercing and slashing, and extra melee damage. Turn one, to the end of the fight.
@@ -241,7 +243,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss seizes and crushes. Slick oil or a giant\'s strength breaks the hold.',
     danger: 'It grabs you, then hits you hard.',
     trigger: 'start',
-    eligible: { ogre: 2, hill_giant: 2, stone_giant: 2, otyugh: 3, shambling_mound: 3, chuul: 3, treant: 3, gladiator: 1, tough_boss: 1, bugbear_stalker: 2 },
+    eligible: { ogre: 2, hill_giant: 2, stone_giant: 2, fire_giant: 2, cloud_giant: 1, otyugh: 3, shambling_mound: 3, chuul: 3, treant: 3, gladiator: 1, tough_boss: 1, bugbear_stalker: 2 },
     banes: ['potion_of_freedom_of_movement', 'oil_of_slipperiness', 'potion_of_giant_strength_hill'],
     apply(boss, ctx) {
       // Seize: a bonus-action grapple (Strength save). A grappled hero is also held fast (Restrained), so it is hit with advantage.
@@ -294,7 +296,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss fights on when hurt, swinging twice. Speed beats it.',
     danger: 'When hurt it swings twice.',
     trigger: 'bloodied',
-    eligible: { pirate_captain: 3, tough_boss: 3, gladiator: 3, goblin_boss: 2, mage: 1, archmage: 1, bugbear_stalker: 1 },
+    eligible: { pirate_captain: 3, tough_boss: 3, gladiator: 3, fire_giant: 2, storm_giant: 2, cloud_giant: 2, goblin_boss: 2, mage: 1, archmage: 1, bugbear_stalker: 1 },
     banes: ['potion_of_speed'],
     apply(boss, ctx) {
       // Action Surge when bloodied, Second Wind, Indomitable: the fighter's own features, on a monster.
@@ -419,7 +421,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss swings wildly and does not guard. Anything that fouls its aim cuts its edge.',
     danger: 'It swings wildly and hits hard.',
     trigger: 'start',
-    eligible: { ogre: 3, hill_giant: 3, stone_giant: 2, werebear: 1, gladiator: 1, goblin_boss: 1, pirate_captain: 1, tough_boss: 2, bugbear_stalker: 2 },
+    eligible: { ogre: 3, hill_giant: 3, stone_giant: 2, fire_giant: 3, cloud_giant: 2, storm_giant: 3, werebear: 1, gladiator: 1, goblin_boss: 1, pirate_captain: 1, tough_boss: 2, bugbear_stalker: 2 },
     banes: ['potion_of_blur', 'potion_of_stoneskin'],
     apply(boss, ctx) {
       // Reckless Attack: advantage on its own attacks (and on those against it) while it has half its hit points or more; extra weapon damage.
@@ -434,7 +436,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss parries, taunts and barks orders. Speed or nerve beats it.',
     danger: 'It parries and cows its foes.',
     trigger: 'start',
-    eligible: { pirate_captain: 3, gladiator: 3, goblin_boss: 2, tough_boss: 2 },
+    eligible: { pirate_captain: 3, gladiator: 3, marilith: 3, storm_giant: 1, goblin_boss: 2, tough_boss: 2 },
     banes: ['potion_of_speed', 'potion_of_heroism'],
     apply(boss, ctx) {
       // Cutting Words (a reaction that spoils an attack roll), Menacing Attack (Wisdom save or Frightened) and Commander's Strike, from the battle master features.
@@ -452,7 +454,7 @@ export const BOSS_KITS: BossKit[] = [
     hint: 'Notes warn the boss is an unholy thing that frightens and charms. A ward against evil turns it aside.',
     danger: 'It frightens and charms.',
     trigger: 'start',
-    eligible: { vampire_spawn: 3, night_hag: 2, green_hag: 2, oni: 3, rakshasa: 3 },
+    eligible: { vampire_spawn: 3, night_hag: 2, green_hag: 2, oni: 3, rakshasa: 3, marilith: 2, erinyes: 3 },
     banes: ['potion_of_protection', 'potion_of_heroism'],
     apply(boss, ctx) {
       // Dread Presence (once, turn one: Wisdom save or Frightened) and Charm (a Wisdom save or Charmed, recharges): both stopped by Protection from Evil and Good.
@@ -525,21 +527,22 @@ export interface CreatureBane {
 }
 
 const breath = (el: string, label: string): CreatureBane => ({ banes: [`potion_of_resistance_${el}`], hint: `Notes warn the boss breathes ${label}. A ward against ${label === 'poison' ? 'poison' : el} halves the blast.`, danger: `Its breath is ${label}.`, nudge: `It halves the ${label}.` });
+const dragon = (el: string, label: string): CreatureBane => ({ ...breath(el, label), banes: ['potion_of_heroism', 'potion_of_speed', `potion_of_resistance_${el}`], hint: `Notes warn the boss breathes ${label} and its look freezes the brave. Nerve, speed or a ward answers it.`, danger: 'Its breath burns; its look chills.', nudge: 'It steadies you.' });
 const bruiser = (): CreatureBane => ({ banes: ['potion_of_stoneskin', 'potion_of_speed'], hint: 'Notes warn the boss hits like a falling wall. Stone-hard skin or sheer speed answers it.', danger: 'It hits like a falling wall.', nudge: 'It softens its blows.' });
 const fiendish = (): CreatureBane => ({ banes: ['potion_of_protection', 'potion_of_heroism'], hint: 'Notes warn the boss is an unholy thing that charms and frightens. A ward against evil turns it aside.', danger: 'It charms and frightens.', nudge: 'It turns the spell.' });
 
 export const CREATURE_BANES: Record<string, CreatureBane> = {
-  adult_red_dragon: breath('fire', 'fire'),
-  adult_blue_dragon: breath('lightning', 'lightning'),
-  adult_green_dragon: breath('poison', 'poison'),
-  adult_black_dragon: breath('acid', 'acid'),
-  adult_white_dragon: breath('cold', 'cold'),
-  adult_silver_dragon: breath('cold', 'cold'),
+  adult_red_dragon: dragon('fire', 'fire'),
+  adult_blue_dragon: dragon('lightning', 'lightning'),
+  adult_green_dragon: dragon('poison', 'poison'),
+  adult_black_dragon: dragon('acid', 'acid'),
+  adult_white_dragon: dragon('cold', 'cold'),
+  adult_silver_dragon: dragon('cold', 'cold'),
   iron_golem: breath('poison', 'poison'),
   balor: { ...breath('fire', 'fire'), banes: ['potion_of_resistance_fire', 'potion_of_protection'] },
   remorhaz: breath('fire', 'fire'),
   ochre_jelly: breath('acid', 'acid'),
-  storm_giant: breath('lightning', 'lightning'),
+  storm_giant: { ...breath('lightning', 'lightning'), banes: ['potion_of_resistance_lightning', 'potion_of_speed'] },
   aboleth: { ...fiendish(), hint: 'Notes warn the boss bends minds and swallows foes. A ward against evil, or nerve, helps.', danger: 'It bends minds.' },
   erinyes: { banes: ['potion_of_freedom_of_movement', 'potion_of_protection'], hint: 'Notes warn the boss snares its prey with a cord. Free limbs, or a ward against evil, help.', danger: 'It snares you with a cord.', nudge: 'It frees you.' },
   marilith: { banes: ['potion_of_speed', 'potion_of_stoneskin'], hint: 'Notes warn the boss has six blades and parries. Speed or stone skin answers it.', danger: 'Six blades, all at once.', nudge: 'It beats its blades.' },
@@ -547,6 +550,9 @@ export const CREATURE_BANES: Record<string, CreatureBane> = {
   clay_golem: bruiser(),
   shield_guardian: bruiser(),
   cloud_giant: bruiser(),
+  fire_giant: bruiser(),
+  rakshasa: fiendish(),
+  archmage: { banes: ['potion_of_resistance_force', 'potion_of_speed'], hint: 'Notes warn the boss hurls bolts of force and stuns with a word. A ward against force, or speed to reach it, helps.', danger: 'Four bolts of force a turn.', nudge: 'It dulls the bolts.' },
 };
 
 const CREATURE_KITS = new Map<string, BossKit>();
@@ -611,6 +617,11 @@ export function applyBossKit(boss: Creature, kit: BossKit, depth: number): void 
     return;
   }
   scaleHp(boss, kit.id, depth, boss.defId);
+  const ease = KIT_TUNING.hpEase[depth] ?? 1;
+  if (ease !== 1) {
+    boss.maxHp = Math.round(boss.maxHp * ease);
+    boss.hp = boss.maxHp;
+  }
   const flat = KIT_TUNING.dmgBonus(depth) + (tuned(KIT_TUNING.kitDmg, kit.id, boss.defId, depth) ?? 0);
   if (flat > 0) addDamage(boss, flat);
   kit.apply(boss, { depth, bossId: boss.defId });
@@ -631,4 +642,42 @@ export function hasEligibleKit(def: Pick<MonsterDef, 'id'>): boolean {
 /** For the bot and the companion: the first of the hero's inventory item ids that counters the kit. */
 export function heldBane(kit: BossKit, itemIds: readonly string[], bossDefId?: string): string | undefined {
   return banesFor(kit, bossDefId).find((b) => itemIds.includes(b));
+}
+
+/**
+ * HOUSE RULE (gently rising curve, docs/BOSS_KITS.md): from floor 10 the boss grows with depth, kit or not (the late bosses were won about 100%).
+ * Hit points, flat damage on weapon attacks, attack bonus and save DCs, all as a function of floors past 9. Not the lair (floor 20 has its own staging)
+ * and never in the 'off' measurement mode (that mode is the pre-kit reference). Numbers in LATE_BOSS.
+ */
+export const LATE_BOSS = {
+  from: 10,
+  to: 19,
+  /** Extra hit point share per floor past 9. */
+  hp: 0.1,
+  /** Flat weapon damage per floor past 9. */
+  dmg: 1.2,
+  /** Save DC per floor past 9. */
+  dc: 0.4,
+  /** Attack bonus per floor past 9. */
+  hit: 0.3,
+  /** Per-boss multiplier on the whole bump (default 1). */
+  perBoss: {} as Record<string, number>,
+  /** Effective floors past 9 by depth (the bump is linear in this; the golem floors 10-13 need more than one a floor). */
+  steps: { 10: 10.5, 11: 12, 12: 17, 13: 13, 14: 6, 15: 8.5, 16: 10.5, 17: 8.5, 18: 7.5, 19: 11 } as Record<number, number>,
+};
+
+export function toughenLateBoss(boss: Creature, depth: number): void {
+  if (KIT_CONTROL.mode === 'off' || depth < LATE_BOSS.from || depth > LATE_BOSS.to) return;
+  const k = LATE_BOSS.perBoss[boss.defId] ?? 1;
+  const over = (LATE_BOSS.steps[depth] ?? depth - 9) * k;
+  boss.maxHp = Math.round(boss.maxHp * (1 + LATE_BOSS.hp * over));
+  boss.hp = boss.maxHp;
+  addDamage(boss, Math.round(LATE_BOSS.dmg * over));
+  const dc = Math.round(LATE_BOSS.dc * over);
+  const hit = Math.round(LATE_BOSS.hit * over);
+  boss.actions = boss.actions.map((a) => ({
+    ...a,
+    ...(a.save && dc > 0 ? { save: { ...a.save, dc: a.save.dc + dc } } : {}),
+    ...(a.attack && hit > 0 ? { attack: { ...a.attack, bonus: a.attack.bonus + hit } } : {}),
+  }));
 }

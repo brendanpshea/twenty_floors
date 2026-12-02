@@ -185,3 +185,29 @@ Before the re-tune (first pass, harness bane fixed, old eligibility, hit points 
 
 - Assassin bane: Dust of Appearance reveals the unseen but does not stop a sneak attack; kept Blur / Mirror Image / Greater Invisibility.
 - The misses above (ogre brutes, vampire spawn warded foe, mage kits, pack alpha) need a stronger trick than a number; more floors per kit; nudge text for more languages of companion.
+
+## Gently rising curve (late bosses, floors 3-20)
+
+**Target (owner):** first-try whole-floor clear rate, expert hero + Blink Dog, kits at chance 0.7, falling smoothly from 72% at floor 3 to 50% at floor 19 (72 - 1.4 x (floor - 3)), lair floor about 45-50%, tolerance 8 per floor. Late boss rooms (10-19) should matter: about 50-65% without a bane, a bane worth +15-25 or more.
+
+**What was added (in order of preference):**
+1. D&D-native toughness. `src/data/monsters/lateBosses.ts` (applied to the bestiary in `src/data/monsters.ts`): archmage = Call Clockwork Spirit (level 5) + Power Word Stun (DC 19) + Legendary Resistance 2; erinyes = Call Cinder Spirit (6) + LR 1; marilith = Call Cinder Spirit (7) + LR 2; balor = Call Cinder Spirit (8) + Power Word Kill (it already had LR 3); rakshasa = Call Cinder Spirit (6) + Power Word Stun. One use each a fight (`monsterSpellAction`, docs/SUMMON_SPELLS.md). The dragons (white, green, red) already had Legendary Actions and Resistance; there is no lair mechanism outside floor 20 (`src/core/lair.ts`), so no lair actions were added elsewhere. No second phase (nothing generic and cheap exists). The stock-monster test in `summonSpells.test.ts` now lists exactly these five.
+2. Kits for non-iconic late bosses (`BOSS_KITS[].eligible`): fire, cloud and storm giant (berserker, brute, grappler, warlord; storm giant also duelist), marilith (duelist, warded), erinyes (warded). Archmage and rakshasa already had kits. Banes: the kit's own, else the creature bane. New creature banes: archmage (Resistance Force, Speed), fire giant (bruiser), rakshasa (fiendish). **Dragons** now list Heroism (Frightful Presence), Speed and the breath Resistance (Resistance alone added -5 to +5 points on floors 15 and 17; Speed +32 and +23, Heroism +30 and +13); storm giant Resistance (Lightning) or Speed.
+3. A generic late-boss ramp, `LATE_BOSS` / `toughenLateBoss` (`src/rules/bossKits.ts`, called in `src/rules/encounters.ts` for floors 10-19, never the lair, not in the 'off' measurement mode): hit points +10% x steps, weapon damage +1.2 x steps, save DC +0.4 x steps, attack +0.3 x steps, with `steps` a per-floor table (about 8 on floor 15; the golem floors 10-13 needed 10-17 because a golem dies fast to a rested hero). This is a raw-number lever; the D&D-native additions alone moved floors 10-19 by 0 to 3 points (bosses were already dying before they cast).
+4. Floors 3-9: `KIT_TUNING.hpEase` (kitted boss hit points x 0.65 floor 4, 0.6 floor 5, 0.9 floors 6 and 8) and `ENCOUNTER_TUNING.depthScale` floors 4-9: 0.55, 0.5, 0.68, 0.95, 0.83, 0.73 (was 0.6, 0.62, 0.74, 0.9, 0.85, 0.82).
+
+**Floor clears** (60 runs a cell, seeds 4000 + depth, kits at 0.7; one 2 minute sweep of floors 3-20):
+
+| Floor | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 19 | 20 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| target | 72 | 71 | 69 | 67 | 66 | 64 | 63 | 62 | 60 | 59 | 58 | 57 | 55 | 53 | 52 | 50 | 50 | 47 |
+| before | 72 | 60 | 47 | 57 | 78 | 53 | 45 | 93 | 85 | 92 | 97 | 83 | 87 | 90 | 75 | 83 | 100 | 57 |
+| after | 72 | 68 | 67 | 68 | 65 | 67 | 52 | 70 | 58 | 77 | 70 | 57 | 57 | 55 | 50 | 52 | 55 | 57 |
+
+Misses: floor 9 (-11, the room budget jumps in chunks), floor 10 (+8), 12 (+18, the clay golem floor) and 13 (+12), floor 20 (+10, the lair dragon is outside the late-boss ramp; its boss deaths are 26 of 60 and the room budget cannot move it). Noise is about 6 points at 60 runs.
+
+**Boss room only** (plain boss, no kit, fresh rested hero, 40 fights, seeds 700+; the bane is the creature bane in the pack, the first one tried): library 10 shield guardian 55 to 100 with Speed; library 11 stone golem 48 to 88 (Speed); foundry 12 clay golem 58 to 90 (Stoneskin); foundry 13 stone golem 40 to 75 (Speed); ice 14 remorhaz 58 to 88 (Resistance Fire); ice 15 white dragon 58 to 90 (Speed), 88 (Heroism), 53 (Resistance Cold); ruin 16 storm giant 78 to 83 (Resistance Lightning), 88 (Speed); ruin 17 green dragon 55 to 78 (Speed), 68 (Heroism), 58 (Resistance Poison); hell 18 balor 48 to 73 (Resistance Fire); hell 19 marilith 63 to 88 (Speed). The numbers were taken before the dragon bane list was changed (the dragon rows with Speed or Heroism are the new list's values). Floor 16 (storm giant) is still soft without a bane (78).
+
+**Run times:** one whole-floor sweep of floors 3-20 at 60 runs took about 2 minutes (four passes in all: baseline, first ramp, one re-tune, one confirmation); a boss-room check of ten cells at 40 fights about 45 seconds.
+
+**Tests changed deliberately:** `balance.test.ts` measures floor 12 at its tuned depthScale (at a multiplier of 1 the clay golem floor with the ramp gave 15%, bound 0.2; the real game never plays it untuned); a second spirit of one kind in a fight is lettered ("Grave Spirit B", `combat.ts`) after the smoke test caught two spirits with one name on the initiative strip; `bossKits.test.ts` no longer requires creature-bane bosses to be kit-free; `data.test.ts` skips the spell effects of `monster_call_*` / `monster_power_word*` actions.
