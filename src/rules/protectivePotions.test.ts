@@ -65,9 +65,9 @@ const flag = (c: Creature | undefined, name: string): boolean => c?.resources['_
 const rolls = (ev: GameEvent[], who: string): Extract<GameEvent, { type: 'attackRoll' }>[] => ev.filter((e): e is Extract<GameEvent, { type: 'attackRoll' }> => e.type === 'attackRoll' && e.attackerId === who);
 
 describe('the new bottles: names, flags and text', () => {
-  it('Draught of Loose Limbs and Warding Draught are original names; none takes an SRD name', () => {
-    expect(item('potion_of_freedom_of_movement').name).toBe('Draught of Loose Limbs');
-    expect(item('potion_of_protection').name).toBe('Warding Draught');
+  it('the bottled spells are named after their SRD spells', () => {
+    expect(item('potion_of_freedom_of_movement').name).toBe('Potion of Freedom of Movement');
+    expect(item('potion_of_protection').name).toBe('Potion of Protection from Evil and Good');
     expect(item('dust_of_appearance').name).toBe('Dust of Appearance');
     expect(item('oil_of_slipperiness').name).toBe('Oil of Slipperiness');
   });
@@ -86,7 +86,7 @@ describe('the new bottles: names, flags and text', () => {
 });
 
 describe('companion sharing', () => {
-  it('a potion drunk in the fight works on the hero and the companion alike (Warding Draught)', () => {
+  it('a potion drunk in the fight works on the hero and the companion alike (Potion of Protection from Evil and Good)', () => {
     const { combat } = start([hero(pcWith('potion_of_protection')), pet(), foe('f', 9, 4)], 'player');
     combat.execute({ type: 'action', actionId: 'use_potion_of_protection' });
     for (const id of ['player', 'companion']) {
@@ -106,7 +106,7 @@ describe('companion sharing', () => {
 
   it('a potion drunk before the fight is carried to the companion at the start, for the same fights', () => {
     const base = pcWith();
-    const drunk = addTimedEffect(base, { id: 'potion_of_protection', name: 'Warding Draught', passives: passivesOf('potion_of_protection'), fightsLeft: 2 });
+    const drunk = addTimedEffect(base, { id: 'potion_of_protection', name: 'Potion of Protection from Evil and Good', passives: passivesOf('potion_of_protection'), fightsLeft: 2 });
     expect(sharedPassivesOf(drunk)).toHaveLength(1);
     const { combat } = start([hero(drunk), pet(), foe('f', 9, 4)], 'player');
     expect(flag(combat.creature('player'), 'ward_fiend')).toBe(true);
@@ -158,7 +158,7 @@ describe('companion sharing', () => {
   });
 });
 
-describe('Draught of Loose Limbs and Oil of Slipperiness (Freedom of Movement)', () => {
+describe('Potion of Freedom of Movement and Oil of Slipperiness (Freedom of Movement)', () => {
   for (const id of ['potion_of_freedom_of_movement', 'oil_of_slipperiness']) {
     describe(id, () => {
       it('the conditions are refused', () => {
@@ -251,7 +251,7 @@ describe('Draught of Loose Limbs and Oil of Slipperiness (Freedom of Movement)',
   });
 });
 
-describe('Warding Draught (Protection from Evil and Good)', () => {
+describe('Potion of Protection from Evil and Good', () => {
   const fiend = (x: number, y: number, actions: ActionDef[] = [bite]): Creature => foe('imp', x, y, { id: 'incubus', type: 'fiend', actions });
 
   it('warded types attack with disadvantage; others do not', () => {
