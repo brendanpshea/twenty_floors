@@ -613,10 +613,14 @@ const SCREENS: Record<string, Runner> = {
     marks.setMarks([
       { id: 'a', threat: 'normal', defId: 'goblin_warrior', depth: 2, name: 'Goblin' },
       { id: 'b', threat: 'elite', defId: 'skeleton', depth: 2, name: 'Skeleton' },
+      { id: 'c', threat: 'normal', defId: 'goblin_warrior', depth: 2, name: 'Goblin' },
+      { id: 'd', threat: 'normal', defId: 'goblin_warrior', depth: 2, name: 'Goblin' },
+      { id: 'e', threat: 'boss', defId: 'skeleton', depth: 2, name: 'Boss' },
+      { id: 'f', threat: 'normal', defId: 'goblin_warrior', depth: 2, name: 'Goblin' },
     ]);
     const tick = (): void => {
       const w = window.innerWidth;
-      marks.update([{ id: 'a', x: w * 0.5, y: -300 }, { id: 'b', x: w + 200, y: 220 }], w, window.innerHeight);
+      marks.update([{ id: 'a', x: w * 0.5, y: -300 }, { id: 'b', x: w + 200, y: 220 }, { id: 'c', x: -200, y: 300 }, { id: 'd', x: -200, y: 340 }, { id: 'e', x: -200, y: 400 }, { id: 'f', x: w * 0.8, y: 2000 }], w, window.innerHeight);
       requestAnimationFrame(tick);
     };
     tick();

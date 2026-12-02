@@ -3,7 +3,7 @@
  * toward it and tinted by threat (normal / elite / boss), with its woodcut portrait when it has one (else a dot). Tapping one pans
  * the camera to that enemy. The layer ignores the pointer except on the arrows themselves, and does nothing outside a fight.
  */
-import type { ThreatMark } from '../core/types';
+import type { Threat, ThreatMark } from '../core/types';
 import { setMonsterPortrait } from './monsterPortraits';
 import './offscreen.css';
 
@@ -99,8 +99,99 @@ interface Item {
   el: HTMLButtonElement;
   arrow: HTMLSpanElement;
   face: HTMLSpanElement;
-  key: string;
+  dot: HTMLSpanElement;
+  badge: HTMLSpanElement;
+  /** Whose portrait is drawn now. */
+  leadId: string;
+  /** Members of the cluster this arrow stands for, nearest first (tap order). */
+  members: string[];
+  tap: number;
   shown: boolean;
+}
+
+/** At most this many arrows are drawn; the rest of the clusters are dropped (least threatening, farthest first). */
+export const MAX_ARROWS = 4;
+
+const RANK: Record<Threat, number> = { boss: 2, elite: 1, normal: 0 };
+
+/** One off-screen enemy at its edge position, with its distance from the safe rectangle's middle (smaller = nearer). */
+export interface ClusterItem {
+  mark: ThreatMark;
+  x: number;
+  y: number;
+  angle: number;
+  dist: number;
+}
+
+export interface Cluster {
+  /** The most threatening member (ties: nearest): its portrait and tint show. */
+  lead: ClusterItem;
+  /** All members, nearest first. */
+  members: ClusterItem[];
+  x: number;
+  y: number;
+  angle: number;
+}
+
+function moreThreatening(a: ClusterItem, b: ClusterItem): number {
+  return RANK[b.mark.threat] - RANK[a.mark.threat] || a.dist - b.dist;
+}
+
+function angleGap(a: number, b: number): number {
+  const d = Math.abs(a - b) % (Math.PI * 2);
+  return d > Math.PI ? Math.PI * 2 - d : d;
+}
+
+/**
+ * Merge arrows that would crowd each other: two whose edge positions are within 1.5 arrow sizes, or that point within 20 degrees
+ * of each other, share one arrow (transitively). The arrow shows its most threatening member (boss > elite > normal, then
+ * nearest). At most `max` clusters are kept, the most threatening / nearest first. Pure.
+ */
+export function clusterMarks(items: ClusterItem[], size: number, max = MAX_ARROWS, angleLimit = (20 * Math.PI) / 180): Cluster[] {
+  const parent = items.map((_, i) => i);
+  const find = (i: number): number => {
+    while (parent[i] !== i) {
+      parent[i] = parent[parent[i]!]!;
+      i = parent[i]!;
+    }
+    return i;
+  };
+  for (let i = 0; i < items.length; i++) {
+    for (let j = i + 1; j < items.length; j++) {
+      const a = items[i]!;
+      const b = items[j]!;
+      if (Math.hypot(a.x - b.x, a.y - b.y) <= size * 1.5 || angleGap(a.angle, b.angle) <= angleLimit) parent[find(j)] = find(i);
+    }
+  }
+  const groups = new Map<number, ClusterItem[]>();
+  items.forEach((it, i) => {
+    const r = find(i);
+    const g = groups.get(r);
+    if (g) g.push(it);
+    else groups.set(r, [it]);
+  });
+  const out: Cluster[] = [];
+  for (const g of groups.values()) {
+    const lead = [...g].sort(moreThreatening)[0]!;
+    out.push({ lead, members: [...g].sort((a, b) => a.dist - b.dist), x: lead.x, y: lead.y, angle: lead.angle });
+  }
+  out.sort((a, b) => moreThreatening(a.lead, b.lead));
+  return out.slice(0, Math.max(0, max));
+}
+
+/** What the fight code knows about a creature, for choosing who gets an arrow. */
+export interface MarkCandidate {
+  id: string;
+  dead: boolean;
+  hostile: boolean;
+  visible: boolean;
+  mark: ThreatMark;
+}
+
+/** Only creatures in the current fight (initiative order), alive, hostile and seen by the player get an arrow. Pure. */
+export function selectThreatMarks(order: readonly string[], candidates: readonly MarkCandidate[]): ThreatMark[] {
+  const inFight = new Set(order);
+  return candidates.filter((c) => inFight.has(c.id) && !c.dead && c.hostile && c.visible).map((c) => c.mark);
 }
 
 const SIZE = 44;
@@ -111,6 +202,8 @@ export class OffscreenMarks {
   onPick: ((id: string) => void) | null = null;
   private marks: ThreatMark[] = [];
   private items = new Map<string, Item>();
+  /** Which arrow (by lead id) stands for each member this frame. */
+  private memberLead = new Map<string, string>();
   private hudBand: { top: number; bottom: number } | null = null;
   private hudAt = 0;
   private hudW = 0;
@@ -137,7 +230,7 @@ export class OffscreenMarks {
 
   /** Flash one enemy's arrow (it struck out of view): a pulse for about a second. No-op when the enemy is on screen. */
   flash(id: string): void {
-    const it = this.items.get(id);
+    const it = this.items.get(this.memberLead.get(id) ?? id);
     if (!it || !it.shown) return;
     it.el.classList.remove('is-flash');
     void it.el.offsetWidth; // restart the animation
@@ -188,24 +281,37 @@ export class OffscreenMarks {
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
   }
 
-  /** Per frame: place an arrow for each projected enemy that is outside the safe rectangle, hide the rest. */
+  /** Per frame: cluster the projected enemies that are outside the safe rectangle and place one arrow per cluster (at most four). */
   update(projected: ProjectedMark[], w: number, h: number): void {
     if (this.marks.length === 0) return;
     const rect = this.safeRect(w, h);
-    const out: { m: ThreatMark; e: EdgeMark; id: string; x: number; y: number }[] = [];
+    const cx = (rect.left + rect.right) / 2;
+    const cy = (rect.top + rect.bottom) / 2;
+    const items: ClusterItem[] = [];
     for (const p of projected) {
-      const m = this.marks.find((q) => q.id === p.id);
-      if (!m) continue;
+      const mark = this.marks.find((q) => q.id === p.id);
+      if (!mark) continue;
       const e = edgeMark(p.x, p.y, rect);
-      if (e) out.push({ m, e, id: p.id, x: e.x, y: e.y });
+      if (e) items.push({ mark, x: e.x, y: e.y, angle: e.angle, dist: Math.hypot(p.x - cx, p.y - cy) });
     }
-    spreadMarks(out, rect, SIZE + 4);
+    const clusters = clusterMarks(items, SIZE);
+    const placed = clusters.map((c) => ({ c, x: c.x, y: c.y }));
+    spreadMarks(placed, rect, SIZE + 4);
     const shownIds = new Set<string>();
-    for (const o of out) {
-      shownIds.add(o.id);
-      const it = this.item(o.m);
+    this.memberLead.clear();
+    for (const o of placed) {
+      const lead = o.c.lead.mark;
+      shownIds.add(lead.id);
+      const it = this.item(lead);
+      const ids = o.c.members.map((m) => m.mark.id);
+      if (ids.join(',') !== it.members.join(',')) it.tap = 0;
+      it.members = ids;
+      for (const id of ids) this.memberLead.set(id, lead.id);
+      it.badge.hidden = ids.length < 2;
+      it.badge.textContent = `×${ids.length}`;
+      it.el.setAttribute('aria-label', ids.length > 1 ? `${ids.length} enemies are off screen. Pan to the nearest.` : `${lead.name ?? 'Enemy'} is off screen. Pan to it.`);
       it.el.style.transform = `translate(${(o.x - SIZE / 2).toFixed(1)}px, ${(o.y - SIZE / 2).toFixed(1)}px)`;
-      it.arrow.style.transform = `rotate(${o.e.angle.toFixed(3)}rad)`;
+      it.arrow.style.transform = `rotate(${o.c.angle.toFixed(3)}rad)`;
       if (!it.shown) {
         it.shown = true;
         it.el.hidden = false;
@@ -220,12 +326,12 @@ export class OffscreenMarks {
     this.el.hidden = shownIds.size === 0;
   }
 
+  /** The arrow for a cluster led by `m`; its look follows the lead. */
   private item(m: ThreatMark): Item {
     let it = this.items.get(m.id);
     if (!it) {
       const el = document.createElement('button');
       el.type = 'button';
-      el.className = `tf-offmark tf-offmark--${m.threat}`;
       el.hidden = true;
       const arrow = document.createElement('span');
       arrow.className = 'tf-offmark__arrow';
@@ -233,20 +339,30 @@ export class OffscreenMarks {
       face.className = 'tf-mport tf-mport--tile tf-offmark__face';
       const dot = document.createElement('span');
       dot.className = 'tf-offmark__dot';
-      el.append(arrow, face, dot);
-      const id = m.id;
+      const badge = document.createElement('span');
+      badge.className = 'tf-offmark__count';
+      badge.hidden = true;
+      el.append(arrow, face, dot, badge);
+      const item: Item = { el, arrow, face, dot, badge, leadId: '', members: [m.id], tap: 0, shown: false };
       el.addEventListener('click', (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
+        const ids = item.members;
+        if (ids.length === 0) return;
+        const id = ids[item.tap % ids.length]!;
+        item.tap = (item.tap + 1) % ids.length;
         this.onPick?.(id);
       });
-      el.setAttribute('aria-label', `${m.name ?? 'Enemy'} is off screen. Pan to it.`);
       this.el.append(el);
-      const hasFace = setMonsterPortrait(face, m.defId, m.id, m.depth, 'tile');
-      face.hidden = !hasFace;
-      dot.hidden = hasFace;
-      it = { el, arrow, face, key: `${m.defId ?? ''}`, shown: false };
-      this.items.set(m.id, it);
+      this.items.set(m.id, item);
+      it = item;
+    }
+    if (it.leadId !== m.id) {
+      it.leadId = m.id;
+      it.el.className = `tf-offmark tf-offmark--${m.threat}`;
+      const hasFace = setMonsterPortrait(it.face, m.defId, m.id, m.depth, 'tile');
+      it.face.hidden = !hasFace;
+      it.dot.hidden = hasFace;
     }
     return it;
   }
