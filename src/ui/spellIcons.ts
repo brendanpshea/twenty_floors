@@ -18,6 +18,21 @@ export const SPELL_ICON_ALIASES: Readonly<Record<string, string>> = {
   protection_from_evil_and_good: 'shield_of_faith',
   freedom_of_movement: 'longstrider',
   false_life: 'armor_of_agathys',
+  // Summon spells and Power Words borrow a painting until they get their own.
+  call_wild_spirit: 'conjure_animals',
+  call_glimmer_spirit: 'conjure_woodland_beings',
+  call_grave_spirit: 'inflict_wounds',
+  call_shadow_spirit: 'bane',
+  call_thicket_spirit: 'entangle',
+  call_elemental_spirit: 'conjure_elemental',
+  call_aberrant_spirit: 'hypnotic_pattern',
+  call_clockwork_spirit: 'shatter',
+  call_celestial_spirit: 'guardian_of_faith',
+  call_drake_spirit: 'flame_strike',
+  call_cinder_spirit: 'wall_of_fire',
+  power_word_kill: 'disintegrate',
+  power_word_stun: 'hold_person',
+  power_word_heal: 'mass_cure_wounds',
 };
 
 /** The icon file (without extension) a spell id uses, or undefined when it has none. Upcast ids (guiding_bolt_l4) use the base spell's. */

@@ -48,7 +48,8 @@ export const PALADIN_PREPARED: PreparedSpell[] = [
   // Level 4 slots (13). Banishment is skipped (it needs an untargetable state).
   { level: 13, spellId: 'death_ward', prep: true },
   { level: 13, spellId: 'aura_of_life', prep: true },
-  // Level 5 slots (17).
+  // Level 5 slots (17). Call Celestial Spirit is on the SRD Paladin list (as the SRD's Summon Celestial).
+  { level: 17, spellId: 'call_celestial_spirit', prep: true, bar: true },
   { level: 17, spellId: 'greater_restoration' },
 ];
 

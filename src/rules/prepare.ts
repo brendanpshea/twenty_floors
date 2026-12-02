@@ -5,6 +5,7 @@ import { classFor, hasClassFeature, preparedAt } from './classes';
 import { MONSTERS } from '../data/monsters';
 import { slotReserve } from './partyHeal';
 import { isBigTarget, isHardFight, conjurePoint } from './spellPolicy';
+import { summonSpellOrder } from './castPolicy';
 import { highestSlot, lowestSlot, slotsLeft, spendSlot } from './slots';
 import { getSpell } from './spells';
 import { areHostile, clone, isAlive } from './util';
@@ -184,12 +185,17 @@ export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): strin
   if (isBigTarget([...living]) || boss) order.push('conjure_elemental');
   if (!isArcher(hero)) order.push('conjure_woodland_beings');
   order.push('conjure_animals');
+  // The summon spells (Call ... Spirit) follow: highest level first.
+  order.push(...summonIds(hero));
   for (const id of order) if (cast(id)) break;
   if (hero.ac < 17) cast('barkskin');
   if (slotsLeft(res) >= 2) cast('aid');
   if (slotsLeft(res) >= 3) cast('longstrider');
   return out;
 }
+
+/** The ids of the hero's summon spells, best first (spell level, then the preference of summonSpellOrder). */
+const summonIds = (hero: Creature): string[] => summonSpellOrder(hero.actions).map((a) => a.id.slice('spell_'.length));
 
 /** The six creature types Protection from Evil and Good guards against. */
 const PROTECTED_TYPES: readonly string[] = ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'];
@@ -224,7 +230,9 @@ function smartPrepPaladin(pc: PlayerCharacter, foes: readonly Creature[]): strin
     xp += w;
     if (def && PROTECTED_TYPES.includes(def.type)) unholy += w;
   }
-  if (unholy * 2 > xp && cast('protection_from_evil_and_good')) {
+  if (cast('call_celestial_spirit')) {
+    // done: the spirit holds the one concentration
+  } else if (unholy * 2 > xp && cast('protection_from_evil_and_good')) {
     // done: the one concentration spell
   } else cast('bless');
   if (slotsLeft(res) >= 2) cast('aid');

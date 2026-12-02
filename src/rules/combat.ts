@@ -448,6 +448,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const reachMain = new Set<string>();
   const bulwarkUsed = new Map<string, string>();
   const held = new Set<string>();
+  /** Power Word Stun on a creature too strong to be stunned: speed 0 stays through its next turn (held is cleared at each turn start; this brings it back once). */
+  const pwHold = new Set<string>();
   const guardedHit = new Map<string, { byId: string; turnEnds: number }>();
   const multiDef = new Map<string, string>();
   const veil = new Map<string, { turnEnds: number; added: string[] }>();
@@ -1871,7 +1873,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!spec) return;
     if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'));
     const room = SUMMON_CAP - sideSummons(c).length;
-    const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : 0;
+    const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : spec.mode === 'scaled' && spec.pickFrom ? rng.int(0, spec.pickFrom.length - 1) : 0;
     const plan = planSummon(spec, depth, room, roll, casterProfile(c));
     const foe = all.filter((o) => isAlive(o) && areHostile(c, o)).sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos))[0];
     const cells = summonCells(nav, c.pos, plan.defs.length, (p) => occupiedBy(p) !== undefined || (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined), foe?.pos);
@@ -2185,6 +2187,54 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (rollSave(tgt, save.ability, save.dc)) return;
     commanded.add(tgt.id);
     log(`${tgt.name} is commanded: Grovel!`);
+  }
+
+  /**
+   * Power Word Kill (2024): a creature with 100 hit points or fewer dies (no roll, no save; resistances and immunities do not matter); with
+   * more it takes 12d12 psychic damage. Temporary hit points do not count and are lost.
+   */
+  function castPowerWordKill(att: Creature, a: ActionDef, tgt: Creature): void {
+    if (tgt.hp <= 100) {
+      log(`${att.name} speaks a word of death. ${tgt.name} dies.`);
+      tgt.tempHp = 0;
+      const keep = { imm: tgt.immunities, res: tgt.resistances, vul: tgt.vulnerabilities };
+      tgt.immunities = [];
+      tgt.resistances = [];
+      tgt.vulnerabilities = [];
+      dealDamage(tgt, tgt.hp, 'psychic', att.id, false);
+      tgt.immunities = keep.imm;
+      tgt.resistances = keep.res;
+      tgt.vulnerabilities = keep.vul;
+      return;
+    }
+    const dmg = rollDice(rng, '12d12').total;
+    log(`${att.name} speaks a word of death. ${tgt.name} is hammered for ${dmg} psychic damage.`);
+    dealDamage(tgt, dmg, 'psychic', att.id, false);
+  }
+
+  /**
+   * Power Word Stun (2024): a creature with 150 hit points or fewer is Stunned and repeats a Constitution save (the caster's DC) at the
+   * end of each of its turns; with more, its speed is 0 until its next turn is over.
+   */
+  function castPowerWordStun(att: Creature, a: ActionDef, tgt: Creature): void {
+    if (tgt.hp <= 150) {
+      const dc = parseInt(fxVal(a, 'stunDc') ?? String(casterProfile(att).dc), 10);
+      addCondition(tgt, { condition: 'stunned', saveEnds: { ability: 'con', dc } }, att);
+      log(`${att.name} speaks a word of stunning. ${tgt.name} reels.`);
+      return;
+    }
+    held.add(tgt.id);
+    pwHold.add(tgt.id);
+    if (tgt.id === turn.creatureId) turn.movementLeft = 0;
+    log(`${att.name} speaks a word of stunning. ${tgt.name} is too strong to be stunned, but cannot move.`);
+  }
+
+  /** Power Word Heal (2024): all hit points back, and Charmed, Frightened, Paralyzed, Poisoned and Stunned end. */
+  function castPowerWordHeal(att: Creature, a: ActionDef, tgt: Creature): void {
+    if (!isAlive(tgt)) return;
+    heal(tgt, String(Math.max(1, tgt.maxHp - tgt.hp)));
+    for (const cond of [...tgt.conditions]) if (['charmed', 'frightened', 'paralyzed', 'poisoned', 'stunned'].includes(cond.condition)) removeCondition(tgt, cond);
+    log(`${att.name} speaks a word of healing. ${tgt.name} is whole again.`);
   }
 
   function castSleep(att: Creature, a: ActionDef, targets: Creature[]): void {
@@ -3174,6 +3224,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
     if (fx.includes('bane')) return castBane(att, a, tgt);
     if (fx.includes('command')) return castCommand(att, a, tgt);
+    if (fx.includes('powerWordKill')) return castPowerWordKill(att, a, tgt);
+    if (fx.includes('powerWordStun')) return castPowerWordStun(att, a, tgt);
+    if (fx.includes('powerWordHeal')) return castPowerWordHeal(att, a, tgt);
     if (fx.includes('bestowCurse')) return castBestowCurse(att, a, tgt);
     if (fx.includes('chainLightning')) return castChainLightning(att, a, tgt);
     const timedUse = fx.find((e) => e.startsWith('timedUse:'));
@@ -3906,6 +3959,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     reachMain.delete(c.id);
     heavyBonus.delete(c.id);
     held.delete(c.id);
+    if (pwHold.delete(c.id)) held.add(c.id);
     atk.open = false;
     atk.left = 0;
     atk.loadingUsed = false;

@@ -130,7 +130,7 @@ describe('Ranger class data', () => {
 
   it('prepares Cure Wounds and Longstrider from level 1 and Aid from 5; all are castable actions', () => {
     expect(preparedAt(RANGER, 1).map((p) => p.spellId)).toEqual(['cure_wounds', 'longstrider']);
-    expect(preparedAt(RANGER, 5).map((p) => p.spellId)).toEqual(['cure_wounds', 'longstrider', 'barkskin', 'aid', 'lesser_restoration']);
+    expect(preparedAt(RANGER, 5).map((p) => p.spellId)).toEqual(['cure_wounds', 'longstrider', 'call_wild_spirit', 'barkskin', 'aid', 'lesser_restoration']);
     const ids1 = toCreature(ranger(1), HERO_AT).actions.map((a) => a.id);
     expect(ids1).toContain('spell_cure_wounds');
     expect(toCreature(ranger(5), HERO_AT).actions.map((a) => a.id)).toContain('spell_aid');
@@ -369,7 +369,8 @@ describe('a full fight in the engine', () => {
       expect(r.timedOut).toBe(false);
       expect(r.won).toBe(true);
       // (The level 12 blades hero opens with its conjuration and may not mark in this short fight.)
-      if (!(preset === 'ranger_blades' && level === 12)) expect(ofType(r.events, 'mark').some((m) => m.state === 'set')).toBe(true);
+      // (From level 5 a hard fight opens with Call Wild Spirit, which holds the concentration Hunter's Mark would use.)
+      if (!(preset === 'ranger_blades' && level === 12)) expect(ofType(r.events, 'mark').some((m) => m.state === 'set') || ofType(r.events, 'summon').length > 0).toBe(true);
       expect(ofType(r.events, 'attackRoll').some((a) => a.attackerId === 'player')).toBe(true);
     });
   }

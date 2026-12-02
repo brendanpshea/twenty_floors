@@ -70,8 +70,8 @@ describe('preparing out of combat', () => {
     expect(canPrepare(ranger(5))).toBe(true);
     expect(canPrepare(createCharacter(makeBuild()))).toBe(false);
     expect(prepOptions(createCharacter(makeBuild()), [])).toEqual([]);
-    expect(prepOptions(ranger(5), []).map((o) => o.spellId)).toEqual(['barkskin', 'aid', 'longstrider']);
-    expect(prepOptions(ranger(13), []).map((o) => o.spellId)).toEqual(['conjure_woodland_beings', 'conjure_animals', 'barkskin', 'aid', 'longstrider']);
+    expect(prepOptions(ranger(5), []).map((o) => o.spellId)).toEqual(['call_wild_spirit', 'barkskin', 'aid', 'longstrider']);
+    expect(prepOptions(ranger(13), []).map((o) => o.spellId)).toEqual(['call_elemental_spirit', 'conjure_woodland_beings', 'call_glimmer_spirit', 'call_thicket_spirit', 'conjure_animals', 'call_wild_spirit', 'barkskin', 'aid', 'longstrider']);
   });
 
   it('spends the slot at once (the lowest that fits) and lists the spell as prepared', () => {

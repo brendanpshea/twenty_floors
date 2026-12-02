@@ -384,12 +384,18 @@ const WIZARD_KNIGHT_CASTING: SubclassCasting = {
     { level: 7, spellId: 'misty_step' },
     { level: 8, spellId: 'thunderwave' },
     { level: 10, spellId: 'blur' },
-    // Level 3 slots (13).
+    // Level 3 slots (13). The Wizard list's summon spells (Call ... Spirit) sit under "More".
+    { level: 13, spellId: 'call_glimmer_spirit' },
+    { level: 13, spellId: 'call_grave_spirit' },
+    { level: 13, spellId: 'call_shadow_spirit' },
     { level: 13, spellId: 'fireball', bar: true },
     { level: 13, spellId: 'haste' },
     { level: 16, spellId: 'lightning_bolt' },
     { level: 16, spellId: 'protection_from_energy' },
     // Level 4 slots (19).
+    { level: 19, spellId: 'call_elemental_spirit' },
+    { level: 19, spellId: 'call_aberrant_spirit' },
+    { level: 19, spellId: 'call_clockwork_spirit' },
     { level: 19, spellId: 'greater_invisibility' },
     { level: 19, spellId: 'stoneskin' },
     { level: 19, spellId: 'fire_shield' },

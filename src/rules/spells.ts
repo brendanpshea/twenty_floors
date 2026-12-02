@@ -102,6 +102,21 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'confusion',
   'chain_lightning',
   'disintegrate',
+  // Summon spells and Power Words (src/rules/summon.ts, castSummon / castPowerWord in combat.ts); class lists in src/rules/classes.ts.
+  'call_wild_spirit',
+  'call_glimmer_spirit',
+  'call_grave_spirit',
+  'call_shadow_spirit',
+  'call_thicket_spirit',
+  'call_elemental_spirit',
+  'call_aberrant_spirit',
+  'call_clockwork_spirit',
+  'call_celestial_spirit',
+  'call_drake_spirit',
+  'call_cinder_spirit',
+  'power_word_stun',
+  'power_word_kill',
+  'power_word_heal',
 ]);
 
 /** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */
@@ -237,6 +252,12 @@ export function upcastAction(a: ActionDef, extra: number): ActionDef {
   if (u.darts) fx.push(`extraDarts:${u.darts * extra}`);
   if (u.rays) fx.push(`extraRays:${u.rays * extra}`);
   if (u.aid) fx.push(`aidBonus:${u.aid * extra}`);
+  if (u.summon) {
+    // A summon spell: the spirit is built at the level of the slot (`summon:cast:<template>:<level>`).
+    const i = fx.findIndex((e) => e.startsWith('summon:cast:'));
+    const m = i >= 0 ? /^summon:cast:([a-z_]+):(\d+)$/.exec(fx[i] as string) : null;
+    if (m) fx[i] = `summon:cast:${m[1]}:${Number(m[2]) + u.summon * extra}`;
+  }
   out.effects = fx;
   return out;
 }
@@ -285,6 +306,7 @@ export function spellToAction(spell: SpellDef, caster: Caster, viaSlot = false):
   if (spell.upcast) a.upcast = { ...spell.upcast };
   if (spell.id === 'ice_knife') effects.push(`burstDc:${caster.dc}`, 'burstDice:2d6');
   if (spell.id === 'false_life') effects.push('tempHp:2d4+4');
+  if (spell.id === 'power_word_stun') effects.push(`stunDc:${caster.dc}`);
   if (spell.id === 'mage_armor') effects.push(`armorAc:${13 + caster.dexMod}`);
   if (spell.level >= 1) {
     if (viaSlot) a.slot = { level: spell.level };

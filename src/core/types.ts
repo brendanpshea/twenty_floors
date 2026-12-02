@@ -1250,7 +1250,7 @@ export interface BackgroundInfo {
 // Rules: spells
 // ---------------------------------------------------------------------------
 
-export type SpellList = 'cleric' | 'druid' | 'wizard';
+export type SpellList = 'cleric' | 'druid' | 'wizard' | 'sorcerer' | 'warlock' | 'bard' | 'paladin' | 'ranger';
 
 export type SpellSchool =
   | 'abjuration'
@@ -1273,6 +1273,8 @@ export interface UpcastDef {
   darts?: number;
   rays?: number;
   aid?: number;
+  /** Summon spells: levels the summoned spirit gains per slot level above the spell's own. */
+  summon?: number;
 }
 
 export interface SpellDef {

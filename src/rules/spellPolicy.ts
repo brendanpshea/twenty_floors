@@ -4,6 +4,7 @@ import { MONSTERS } from '../data/monsters';
 import { damageAgainst } from './ai';
 import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
+import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { slotsLeft } from './slots';
 import { areHostile, chebyshev, isAlive } from './util';
 
@@ -220,6 +221,8 @@ function rangerConjureCommand(combat: CombatApi, c: Creature, hostiles: Creature
 function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav?: NavGrid): Command | null {
   const rangerSpell = rangerConjureCommand(combat, c, hostiles, nav);
   if (rangerSpell) return rangerSpell;
+  const word = powerWordCommand(combat, c, hostiles);
+  if (word) return word;
   if (combat.round > 2 || !isHardFight(hostiles)) return null;
   const turn = combat.turn;
   const concentrating = concentratingOn(c) !== null;
@@ -233,12 +236,16 @@ function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[], na
   const self = (a: ActionDef): Command => cmd(a, a.targeting.kind === 'creature' ? { targetId: c.id } : {});
   const necrotic = hostiles.some((h) => h.actions.some((x) => (x.damage ?? []).some((d) => d.type === 'necrotic')));
   if (!concentrating) {
+    // Haste, Greater Invisibility and Stoneskin first; the summon spells (Call ... Spirit) when none of them can be cast (measured: a Wizard Knight
+    // that gives its whole Attack action to a spirit before Haste loses 18 points of win rate, docs/SUMMON_SPELLS.md).
     for (const id of ['haste', 'greater_invisibility', 'stoneskin']) {
       const a = get(id);
       if (a) return self(a);
     }
     const life = necrotic ? get('aura_of_life') : undefined;
     if (life) return self(life);
+    const spirit = summonSpellCommand(combat, c, hostiles);
+    if (spirit) return spirit;
   }
   const barkskin = c.ac < 17 ? get('barkskin') : undefined;
   if (barkskin) return self(barkskin);

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { SPELLS } from './spells';
 import type { SpellList, SpellSchool } from '../core/types';
 
-const LISTS: SpellList[] = ['cleric', 'druid', 'wizard'];
+const LISTS: SpellList[] = ['cleric', 'druid', 'wizard', 'sorcerer', 'warlock', 'bard', 'paladin', 'ranger'];
 
 const SCHOOLS: SpellSchool[] = [
   'abjuration',
@@ -108,6 +108,21 @@ const EXPECTED_IDS = [
   'confusion',
   'chain_lightning',
   'disintegrate',
+  // Summon spells (original names, docs/SUMMON_SPELLS.md) and Power Words
+  'call_wild_spirit',
+  'call_glimmer_spirit',
+  'call_grave_spirit',
+  'call_shadow_spirit',
+  'call_thicket_spirit',
+  'call_elemental_spirit',
+  'call_aberrant_spirit',
+  'call_clockwork_spirit',
+  'call_celestial_spirit',
+  'call_drake_spirit',
+  'call_cinder_spirit',
+  'power_word_stun',
+  'power_word_kill',
+  'power_word_heal',
 ];
 
 /** Level 2 to 5 additions that heal or support the caster's side. */
@@ -162,14 +177,14 @@ describe('spell data', () => {
     }
   });
 
-  it('has levels 0 to 6 only, and a known school', () => {
+  it('has levels 0 to 9 only, and a known school', () => {
     for (const s of SPELLS) {
-      expect([0, 1, 2, 3, 4, 5, 6], `${s.id} level`).toContain(s.level);
+      expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], `${s.id} level`).toContain(s.level);
       expect(SCHOOLS, `${s.id} school`).toContain(s.school);
     }
   });
 
-  it('has non-empty lists drawn only from cleric, druid and wizard', () => {
+  it('has non-empty lists drawn only from the known spell lists', () => {
     for (const s of SPELLS) {
       expect(s.lists.length, `${s.id} lists`).toBeGreaterThan(0);
       for (const l of s.lists) {
@@ -261,11 +276,11 @@ describe('spell data', () => {
     expect(listed('wizard').filter((s) => s.level === 1).length).toBeGreaterThanOrEqual(6);
   });
 
-  it('gives every spell of level 2 or higher only the cleric, druid and wizard lists (druid: Ranger spells)', () => {
+  it('gives every spell of level 2 or higher a known spell list (druid: Ranger spells)', () => {
     for (const s of SPELLS.filter((x) => x.level >= 2)) {
       expect(s.lists.length, `${s.id} lists`).toBeGreaterThan(0);
       for (const l of s.lists) {
-        expect(['cleric', 'druid', 'wizard'], `${s.id} list ${l}`).toContain(l);
+        expect(LISTS, `${s.id} list ${l}`).toContain(l);
       }
     }
   });

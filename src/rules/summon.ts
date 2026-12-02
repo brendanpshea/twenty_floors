@@ -56,10 +56,14 @@ export function summonCrCap(depth: number): number {
  * A player spell will call `planSummon` with the slot level and the caster's numbers; items use a fixed caster profile.
  */
 
-export type TemplateId = 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water';
+export type TemplateId =
+  | 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water'
+  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow';
 
 /** The one special ability of a template. */
-export type SpecialId = 'packTactics' | 'frighteningTouch' | 'feyStep' | 'cinderBurst' | 'ironBody' | 'elementAura';
+export type SpecialId =
+  | 'packTactics' | 'frighteningTouch' | 'feyStep' | 'cinderBurst' | 'ironBody' | 'elementAura'
+  | 'healingLight' | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep';
 
 export interface Template {
   id: TemplateId;
@@ -139,6 +143,36 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     attack: { name: 'Slam', text: 'A crashing wave strikes a foe.', dice: '1d10', type: 'cold' }, element: 'cold',
     special: 'elementAura', visual: { model: 'slime_cyan', scale: 1.1 }, description: 'A spirit of tide and ice. Cold bites the foes around it.',
   },
+  celestial: {
+    id: 'celestial', name: 'Celestial Spirit', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'medium', type: 'celestial', speedFt: 40,
+    abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 16, cha: 16 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Radiant Mace', text: 'A blow of holy light.', dice: '1d8', type: 'radiant' },
+    special: 'healingLight', visual: { model: 'knight_gold', scale: 1 }, description: 'A winged spirit of light. Three times a fight it heals a friend it touches (bonus action).',
+  },
+  dragon: {
+    id: 'dragon', name: 'Drake Spirit', spell: 'Call Drake Spirit', baseLevel: 5, size: 'large', type: 'dragon', speedFt: 40,
+    abilities: { str: 19, dex: 14, con: 17, int: 8, wis: 12, cha: 14 }, acBase: 12, hpBase: 50, hpPerLevel: 10,
+    attack: { name: 'Drake Bite', text: 'Fangs and claws of a young drake.', dice: '1d8', type: 'piercing' },
+    special: 'dragonBreath', visual: { model: 'wyrmling_red', scale: 1.3 }, description: 'A spirit drake. Its fire breath (a cone) comes back on a 5 or 6 each turn.',
+  },
+  thicket: {
+    id: 'thicket', name: 'Thicket Spirit', spell: 'Call Thicket Spirit', baseLevel: 3, size: 'large', type: 'plant', speedFt: 30,
+    abilities: { str: 18, dex: 8, con: 18, int: 4, wis: 12, cha: 6 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Root Slam', text: 'A heavy lash of root and bark.', dice: '1d8', type: 'bludgeoning' },
+    special: 'restrainingRoots', visual: { model: 'mushking_moss', scale: 1 }, description: 'A walking tangle of roots. A hit holds the target in place until the end of its next turn.',
+  },
+  aberrant: {
+    id: 'aberrant', name: 'Aberrant Spirit', spell: 'Call Aberrant Spirit', baseLevel: 4, size: 'medium', type: 'aberration', speedFt: 30,
+    abilities: { str: 14, dex: 14, con: 16, int: 14, wis: 12, cha: 16 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Warped Claw', text: 'A twisted limb that rakes and gnaws at the mind.', dice: '1d8', type: 'slashing' },
+    special: 'psychicRider', visual: { model: 'squid_dark', scale: 1 }, description: 'A thing from beyond. Each hit also burns the mind of the target with psychic damage.',
+  },
+  shadow: {
+    id: 'shadow', name: 'Shadow Spirit', spell: 'Call Shadow Spirit', baseLevel: 3, size: 'medium', type: 'undead', speedFt: 40,
+    abilities: { str: 8, dex: 18, con: 14, int: 8, wis: 12, cha: 12 }, acBase: 12, hpBase: 30, hpPerLevel: 10,
+    attack: { name: 'Shade Touch', text: 'A chill that drinks warmth.', dice: '1d8', type: 'necrotic' },
+    special: 'darkStep', visual: { model: 'shadow', scale: 1 }, description: 'A thing of dusk. As a bonus action it steps 30 ft through shadow to a free cell it can see.',
+  },
 };
 
 /** The caster numbers a summon is built from: spell attack bonus and spell save DC. */
@@ -189,6 +223,10 @@ export interface ScaledSpec {
   visual?: VisualSpec;
   size?: Size;
   concentration: boolean;
+  /** A spell cast with a slot: the level is the slot's, not capped by the depth. */
+  uncapped?: boolean;
+  /** The template is drawn from this list by the cast's roll (Call Elemental Spirit: the element is chosen for you). */
+  pickFrom?: TemplateId[];
 }
 
 /**
@@ -259,10 +297,29 @@ export function aidSpec(template: TemplateId, level: number, concentration: bool
   return { mode: 'scaled', id: `aid:${template}:${level}:${concentration ? 1 : 0}${name ? `:${name}` : ''}`, label: 'An ally answers the call', template, level, concentration, ...(name ? { name } : {}) };
 }
 
-/** The spec an action's `summon:<id>` effect names: a registered one, or an inline `aid:` one. */
+/** The four elemental spirits a Call Elemental Spirit cast draws from. */
+export const ELEMENT_TEMPLATES: TemplateId[] = ['element_air', 'element_earth', 'element_fire', 'element_water'];
+
+/**
+ * The spec of a summon SPELL (player or monster): `summon:cast:<template>:<level>`, `<template>` being a template id or `element` (one of
+ * the four, by the roll). Held by concentration, level = the slot level (not capped by the depth).
+ */
+export function castSpec(template: string, level: number): ScaledSpec | undefined {
+  const pick = template === 'element';
+  if (!pick && !isTemplateId(template)) return undefined;
+  const first = (pick ? 'element_air' : template) as TemplateId;
+  return {
+    mode: 'scaled', id: `cast:${template}:${level}`, label: 'A spirit answers the call', template: first, level, concentration: true, uncapped: true,
+    ...(pick ? { pickFrom: ELEMENT_TEMPLATES } : {}),
+  };
+}
+
+/** The spec an action's `summon:<id>` effect names: a registered one, a spell's `cast:` one, or an inline `aid:` one. */
 export function getSummonSpec(id: string): SummonSpec | undefined {
   const known = SUMMON_SPECS[id];
   if (known) return known;
+  const c = /^cast:([a-z_]+):(\d+)$/.exec(id);
+  if (c) return castSpec(c[1] as string, Number(c[2]));
   const m = /^aid:([a-z_]+):(\d+):([01])(?::(.+))?$/.exec(id);
   if (m && isTemplateId(m[1] as string)) return aidSpec(m[1] as TemplateId, Number(m[2]), m[3] === '1', m[4]);
   return undefined;
@@ -308,6 +365,33 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
       break;
     case 'ironBody':
       resistances.push('bludgeoning', 'piercing', 'slashing');
+      break;
+    case 'healingLight':
+      actions.push({
+        id: 'healing_light', name: 'Healing Light', description: 'Bonus action: heal a friend within reach.', icon: 'heal', cost: 'bonus',
+        targeting: { kind: 'creature', melee: true, range: 1, friendly: true }, heal: `1d8+${lv}`, uses: { resource: 'Healing Light', amount: 3 }, effects: ['spiritHeal'],
+      });
+      break;
+    case 'dragonBreath':
+      actions.push({
+        id: 'drake_breath', name: 'Fire Breath', description: 'A cone of flame. Recharge 5-6.', icon: 'breath', cost: 'action',
+        targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 3 } }, recharge: 5,
+        save: { ability: 'dex', dc: caster.dc, halfOnSave: true }, damage: [{ dice: `${Math.max(2, lv)}d6`, type: 'fire' }],
+      });
+      immunities.push('fire');
+      break;
+    case 'restrainingRoots':
+      atk.applies = { condition: 'restrained', rounds: 1 };
+      break;
+    case 'psychicRider':
+      (atk.damage as NonNullable<ActionDef['damage']>).push({ dice: `${half}d6`, type: 'psychic' });
+      break;
+    case 'darkStep':
+      resistances.push('necrotic');
+      actions.push({
+        id: 'blink', name: 'Dark Step', description: 'Bonus action: step to a free cell you can see within 30 ft. The next attack this turn has advantage.', icon: 'dash', cost: 'bonus',
+        targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, effects: ['blink'],
+      });
       break;
     case 'elementAura':
       auras.push({
@@ -362,8 +446,9 @@ export interface SummonPlan {
 /** Plan a summon: `room` is how many more may stand on the side, `roll` picks the table entry of a random spec, `caster` is the summoner's own profile (a spec's fixed one wins). */
 export function planSummon(spec: SummonSpec, depth: number, room: number, roll: number, caster: CasterProfile): SummonPlan {
   if (spec.mode === 'scaled') {
-    const level = Math.min(spec.level, depthLevelCap(depth));
-    return { defs: room > 0 ? [{ def: scaledDef(spec, level, spec.caster ?? caster), scaledLevel: level }] : [], extra: 0 };
+    const level = spec.uncapped ? spec.level : Math.min(spec.level, depthLevelCap(depth));
+    const use = spec.pickFrom ? { ...spec, template: spec.pickFrom[roll % spec.pickFrom.length] as TemplateId } : spec;
+    return { defs: room > 0 ? [{ def: scaledDef(use, level, spec.caster ?? caster), scaledLevel: level }] : [], extra: 0 };
   }
   const chosen = spec.random ? [spec.slots[roll % spec.slots.length] as string[]] : spec.slots;
   const defs: SummonPlan['defs'] = [];

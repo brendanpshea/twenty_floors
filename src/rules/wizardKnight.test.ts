@@ -206,9 +206,9 @@ describe('Wizard Knight: slots and spells', () => {
     const l7 = [...l3, 'scorching_ray', 'mirror_image', 'misty_step'];
     const l8 = [...l7, 'thunderwave'];
     const l10 = [...l8, 'blur'];
-    const l13 = [...l10, 'fireball', 'haste'];
+    const l13 = [...l10, 'fireball', 'haste', 'call_glimmer_spirit', 'call_grave_spirit', 'call_shadow_spirit'];
     const l16 = [...l13, 'lightning_bolt', 'protection_from_energy'];
-    const l19 = [...l16, 'greater_invisibility', 'stoneskin', 'fire_shield', 'ice_storm'];
+    const l19 = [...l16, 'greater_invisibility', 'stoneskin', 'fire_shield', 'ice_storm', 'call_elemental_spirit', 'call_aberrant_spirit', 'call_clockwork_spirit'];
     const expected: Record<number, string[]> = { 2: [], 3: l3, 7: l7, 8: l8, 10: l10, 13: l13, 16: l16, 19: l19 };
     for (const [level, ids] of Object.entries(expected)) expect(spellIds(knight(Number(level))).sort(), `level ${level}`).toEqual([...ids].sort());
     for (const id of expected[19] as string[]) expect(IMPLEMENTED_SPELL_IDS.has(id)).toBe(true);

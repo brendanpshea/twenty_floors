@@ -85,6 +85,6 @@ Tuning, one pass, before and after: the first run (depth cap `1 + depth/2`, Gem 
 
 ## Skipped
 
-- Player spell entries (Call ... Spirit): template and API only.
+- Player spell entries (Call ... Spirit): added later, see docs/SUMMON_SPELLS.md (new templates, spells, monster actions, Power Words).
 - Conjure Animals / Conjure Woodland Beings / Conjure Elemental still work as before (area effects).
 - No screenshot.

@@ -126,14 +126,19 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
     preparedSpells: [
       { level: 1, spellId: 'cure_wounds', bar: true },
       { level: 1, spellId: 'longstrider', prep: true },
-      // Level 2 slots (class level 5).
+      // Level 2 slots (class level 5). The summon spells (src/rules/summon.ts) are on the SRD Ranger list (Thicket Spirit is original, given
+      // to the Ranger like the other nature spirits); they sit in the "More" menu and are prepared like the conjurations.
+      { level: 5, spellId: 'call_wild_spirit', prep: true },
       { level: 5, spellId: 'barkskin', prep: true },
       { level: 5, spellId: 'aid', prep: true },
       { level: 5, spellId: 'lesser_restoration' },
       // Level 3 slots (9).
+      { level: 9, spellId: 'call_glimmer_spirit', prep: true },
+      { level: 9, spellId: 'call_thicket_spirit', prep: true },
       { level: 9, spellId: 'conjure_animals', prep: true, bar: true, barGroup: CONJURE_BAR },
       { level: 9, spellId: 'protection_from_energy' },
       // Level 4 slots (13).
+      { level: 13, spellId: 'call_elemental_spirit', prep: true },
       { level: 13, spellId: 'conjure_woodland_beings', prep: true, bar: true, barGroup: CONJURE_BAR },
       { level: 13, spellId: 'stoneskin' },
       // Level 5 slots (17).

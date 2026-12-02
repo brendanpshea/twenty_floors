@@ -5,6 +5,7 @@ import { COMMANDERS_STRIKE_ID, RECKLESS_ID } from './actions';
 import { hasCondition } from './conditions';
 import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
+import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { isHumanoid } from './monster';
 import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
@@ -360,6 +361,13 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   if (kit) return kit;
   const aid = summonAidCommand(combat, c);
   if (aid) return aid;
+  // Monster casters given a summon spell (Call ... Spirit) or a Power Word (src/data/monsterSpells.ts; none are attached to a stock monster yet).
+  if (c.faction === 'enemy' && !turn.actionUsed) {
+    const word = powerWordCommand(combat, c, hostiles);
+    if (word) return word;
+    const spirit = summonSpellCommand(combat, c, hostiles);
+    if (spirit) return spirit;
+  }
   const adjacent = hostiles.some((h) => chebyshev(c.pos, h.pos) <= 1);
   const options = c.actions.filter((a) => isOffense(a));
   const rangedOptions = options.filter((a) => isRangedOption(c, a) && combat.canUse(a.id).ok);

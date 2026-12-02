@@ -165,7 +165,7 @@ function healPlay(ctx: Ctx, bonus: boolean): Command | null {
   const selfCritical = c.hp / c.maxHp <= 0.3;
   const target = heroHurt ?? (selfCritical ? c : undefined);
   const worth = (a: ActionDef, t: Creature): boolean => t.maxHp - t.hp >= healAmount(a) * 0.7 || t.hp / t.maxHp <= 0.35;
-  const spells = c.actions.filter((a) => isSpellAction(a) && isHeal(a) && combat.canUse(a.id).ok);
+  const spells = c.actions.filter((a) => (isSpellAction(a) || a.effects?.includes('spiritHeal')) && isHeal(a) && combat.canUse(a.id).ok);
   const mass = spells.filter((a) => a.targeting.kind === 'point');
   const single = spells.filter((a) => a.targeting.kind === 'creature');
   // Both hurt: a mass heal is worth the use.
