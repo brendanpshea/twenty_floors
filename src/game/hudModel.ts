@@ -7,6 +7,7 @@ import { getSpecies, speciesResources } from '../rules/species';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
+import { carrierShown, hasKey } from './lock';
 import { SHOVE_ID } from './combatController';
 import { creatureById, isEntityVisible, livingMonsters, monsterDef } from './floorState';
 
@@ -101,6 +102,7 @@ function collapseCrowds(combat: CombatApi, entries: HudInitiativeEntry[]): HudIn
         active: !!active,
         count: alive.length,
         ...(alive.some((x) => x.surprised) ? { surprised: true } : {}),
+        ...(alive.some((x) => x.key) ? { key: true } : {}),
       });
       out.push(...run.filter((x) => x.dead));
     }
@@ -209,6 +211,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
   const model: HudModel = {
     mode: inCombat ? 'combat' : 'explore',
     floor: { depth: state.depth, themeName: state.themeName },
+    ...(state.lock && !state.lock.opened ? { key: { held: hasKey(state.pc) } } : {}),
     player: {
       name: state.pc.build.name,
       speciesId: state.pc.build.speciesId,
@@ -309,6 +312,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             name: c.name,
             faction: c.faction,
             ...(c.faction === 'enemy' ? { defId: c.defId } : {}),
+            ...(carrierShown(state, id) ? { key: true } : {}),
             hpFraction: c.maxHp > 0 ? Math.max(0, Math.min(1, shownHp(c) / c.maxHp)) : 0,
             active: id === activeId && !dead,
             dead,
@@ -478,6 +482,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
     if (enemy) {
       t.defId = target.defId;
       t.instanceId = target.id;
+      if (carrierShown(state, target.id)) t.key = true;
     }
     if (inCombat && combat && enemy) {
       // Cover against the hero from where the hero stands, and how the monster fights.

@@ -68,7 +68,18 @@ export async function runBot(
       }
     }
     const before = { ...state.player.pos };
-    // The locked side room: fetch its key from the noticed cache or body that holds it, open the door, then empty the room's chests.
+    // Goes to a room's foes and fights them (the way the bot clears any room).
+    const fightRoom = async (roomId: number, target: GridPos): Promise<void> => {
+      // HOUSE RULE (Prepared Hunter): the room's group is scouted; prepare for a hard fight through the same buttons a player uses.
+      if (state.prepared.length === 0) {
+        const foes = livingMonsters(state).filter((m) => m.roomId === roomId).map((m) => m.creature);
+        for (const id of smartPrep(syncFromCreature(state.pc, state.player), foes)) await session.explore.castSpell(prepId(id));
+      }
+      await session.explore.walkToCell(target);
+      if (samePos(before, state.player.pos) && state.mode === 'explore' && !session.finished) ignoredRooms.add(roomId);
+    };
+    // The lock: earn the floor's key first (clear the guard room and open its chest, or kill the key-carrier), open the door, then empty the
+    // vault's chests. The boss is never fought before its door is open.
     if (state.lock && state.plan.lock) {
       if (gateShut(state)) {
         if (hasKey(state.pc) && !ignoredChests.has('gate')) {
@@ -76,11 +87,22 @@ export async function runBot(
           if (gateShut(state) && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add('gate');
           continue;
         }
-        const holder = state.caches.find((c) => c.holdsKey === true && searchable(c) && !ignoredChests.has(c.id) && !(c.trap && !c.trap.spent && c.trap.spotted));
-        if (holder && !hasKey(state.pc)) {
-          await session.explore.approachCache(holder.id);
-          if (!holder.searched && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(holder.id);
-          continue;
+        if (!hasKey(state.pc) && !state.lock.keyGiven) {
+          const keyChest = state.chests.find((c) => c.key && !c.opened && !ignoredChests.has(c.id));
+          if (keyChest) {
+            await session.explore.approachChest(keyChest.id);
+            if (!keyChest.opened && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(keyChest.id);
+            continue;
+          }
+          const keyRoom = state.plan.lock.key.room;
+          if (!ignoredRooms.has(keyRoom) && livingMonsters(state).some((m) => m.roomId === keyRoom)) {
+            const target = roomTarget(session, before, keyRoom);
+            if (target) {
+              await fightRoom(keyRoom, target);
+              continue;
+            }
+            ignoredRooms.add(keyRoom);
+          }
         }
       } else {
         const room = state.plan.lock.room;
@@ -152,13 +174,7 @@ export async function runBot(
       return 'stuck';
     }
     const [roomId, target] = nearest;
-    // HOUSE RULE (Prepared Hunter): the room's group is scouted; prepare for a hard fight through the same buttons a player uses.
-    if (state.prepared.length === 0) {
-      const foes = livingMonsters(state).filter((m) => m.roomId === roomId).map((m) => m.creature);
-      for (const id of smartPrep(syncFromCreature(state.pc, state.player), foes)) await session.explore.castSpell(prepId(id));
-    }
-    await session.explore.walkToCell(target);
-    if (samePos(before, state.player.pos) && state.mode === 'explore' && !session.finished) ignoredRooms.add(roomId);
+    await fightRoom(roomId, target);
   }
   return 'cap';
 }

@@ -53,6 +53,8 @@ export interface FloorBase {
   /** Opened chests (ids), and the boss's hoard once it has dropped. */
   opened: string[];
   bossChest?: { x: number; y: number };
+  /** The guard room's key chest once it has appeared (where it stands; whether it was opened is in `opened`). */
+  keyChest?: { x: number; y: number };
   /** Indices of the rest sites used. */
   restUsed: number[];
   /** [index, spotted|checked<<1|spent<<2|sprung<<3, charges] for traps that changed. */
@@ -60,7 +62,7 @@ export interface FloorBase {
   /** Plan caches in order: [noticed | searched << 1 | trap bits << 2]; bodies: [creature id, searched]. Absent in older snapshots. */
   caches?: number[];
   bodies?: [string, number][];
-  /** The locked side room: [opened | forceSpent << 1, forcing tries]. Absent when the floor has none (and in older snapshots). */
+  /** The lock: [opened | forceSpent << 1 | key earned << 2, forcing tries]. Absent when the floor has none (and in older snapshots). */
   lock?: [number, number];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
   hazards?: [number, number][];
@@ -190,7 +192,7 @@ export function planHash(plan: FloorPlan, monsters: readonly Creature[], traps: 
     monsters.map((m) => `${m.id}:${m.defId}@${m.pos.x},${m.pos.y}:${m.maxHp}`).join(';'),
     traps.map((t) => `${t.id}:${t.kind}@${t.pos.x},${t.pos.y}`).join(';'),
     (plan.hazards ?? []).map((h) => `${h.kind}@${h.pos.x},${h.pos.y}`).join(';'),
-    plan.lock ? `lock:${plan.lock.room}:${plan.lock.gate.map((g) => `${g.x},${g.y}`).join('/')}:${plan.lock.chest.x},${plan.lock.chest.y}:${JSON.stringify(plan.lock.key)}` : '',
+    plan.lock ? `lock:${plan.lock.room}:${plan.lock.gate.map((g) => `${g.x},${g.y}`).join('/')}:${plan.lock.kind}:${plan.lock.chest?.x ?? ''},${plan.lock.chest?.y ?? ''}:${JSON.stringify(plan.lock.key)}` : '',
   ];
   return hashString(parts.join('|'));
 }

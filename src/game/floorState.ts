@@ -22,6 +22,8 @@ export interface ChestState {
   boss?: boolean;
   /** The vault chest of the locked side room (src/game/lock.ts): not an ordinary chest, not locked by a puzzle. */
   vault?: boolean;
+  /** The floor's key chest (a guard room's, src/game/lock.ts): small, iron, no puzzle; opening it gives the key. */
+  key?: boolean;
 }
 
 /** The floor's locked side room in play (from plan.lock, src/game/lock.ts). Saved in the resume snapshot. */
@@ -32,6 +34,10 @@ export interface LockState {
   forceSpent: boolean;
   /** How many times the hero has tried to force it (the rng stream's counter). */
   forceTries: number;
+  /** The key has been earned (the guard room's chest opened, or the key-carrier fell): it is in the pack (or was used). Saved. */
+  keyGiven: boolean;
+  /** The foe that carries the key (a creature id), chosen when the floor is entered; null when the key is a guard room's. Not saved. */
+  carrierId: string | null;
 }
 
 /**
@@ -56,8 +62,6 @@ export interface CacheState {
   /** Bodies: the fallen creature's id (its model lies on the cell), and whether it was the boss or an elite. */
   monsterId?: string;
   big?: boolean;
-  /** The floor's key is here (src/game/lock.ts): a search always finds it, whatever the roll. */
-  holdsKey?: boolean;
 }
 
 export interface RestSiteState {

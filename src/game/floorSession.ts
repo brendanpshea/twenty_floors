@@ -31,7 +31,7 @@ import { companionLook, companionScoutExtra } from './companionSenses';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
-import { VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, showGate } from './lock';
+import { KEY_CHEST_ID, VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, pickCarrier, settleKey, showCarrier, showGate } from './lock';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
 import { lairSpec, lairTitle } from '../core/lair';
@@ -256,7 +256,7 @@ export class FloorSession {
       chests: [
         ...plan.spawns.filter((s) => s.role === 'chest').map((s, i) => ({ id: `chest_${i}`, pos: { ...s.pos }, opened: false })),
         // The vault chest of the locked side room, if the floor has one (src/game/lock.ts).
-        ...(plan.lock ? [{ id: VAULT_CHEST_ID, pos: { ...plan.lock.chest }, opened: false, vault: true }] : []),
+        ...(plan.lock?.chest ? [{ id: VAULT_CHEST_ID, pos: { ...plan.lock.chest }, opened: false, vault: true }] : []),
       ],
       lock: makeLock(plan),
       caches: makeCaches(plan, theme),
@@ -288,6 +288,7 @@ export class FloorSession {
     };
     const state = this.state;
     state.stairsOpen = !state.monsters.some((m) => m.boss);
+    if (state.lock) state.lock.carrierId = pickCarrier(state);
     state.companion = makeCompanionRuntime(state, snap?.base.companion?.state ?? run.companion);
     if (state.revealAll) state.seen.fill(1);
     this.planHash = planHash(plan, this.pristine, state.traps);
@@ -358,7 +359,7 @@ export class FloorSession {
       state.entityVisible.set(c.id, false);
     }
     for (const ch of state.chests) {
-      this.spawn(ch.id, { model: ch.boss || ch.vault ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
+      this.spawn(ch.id, { model: ch.key ? 'chest_key' : ch.boss || ch.vault ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
       renderer.setEntityState(ch.id, { visible: false });
       state.entityVisible.set(ch.id, false);
     }
@@ -366,7 +367,10 @@ export class FloorSession {
     if (snap) this.showRestored(snap.base);
     showCaches(this.ctx);
     showGate(this.ctx);
+    showCarrier(this.ctx);
     this.ctx.reveal();
+    // A guard room with no foe in it shows its chest from the start; nothing appears out of thin air on a floor being entered.
+    settleKey(this.ctx, false);
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
     ui.setLoading(null);
@@ -438,6 +442,8 @@ export class FloorSession {
     });
     const boss = st.chests.find((c) => c.boss);
     if (boss) base.bossChest = { x: boss.pos.x, y: boss.pos.y };
+    const keyChest = st.chests.find((c) => c.key);
+    if (keyChest) base.keyChest = { x: keyChest.pos.x, y: keyChest.pos.y };
     st.traps.forEach((t, i) => {
       const was = this.pristineTraps[i];
       if (was === undefined || was !== `${trapBits(t)}:${t.charges}`) base.traps.push([i, trapBits(t), t.charges]);
@@ -467,6 +473,7 @@ export class FloorSession {
       rt.dispersed = base.companion.dispersed === true;
     }
     if (base.bossChest) st.chests.push({ id: 'chest_boss', pos: { x: base.bossChest.x, y: base.bossChest.y }, opened: false, boss: true });
+    if (base.keyChest && st.plan.lock?.key.in === 'guard') st.chests.push({ id: KEY_CHEST_ID, pos: { x: base.keyChest.x, y: base.keyChest.y }, opened: false, key: true });
     if (st.lock) applyLockBits(st.lock, base.lock);
     for (const id of base.opened) {
       const c = st.chests.find((x) => x.id === id);

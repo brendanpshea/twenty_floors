@@ -117,8 +117,17 @@ export class FakeRenderer implements Renderer3D {
   }
   /** The lasting condition and buff markers each entity currently wears (see Renderer3D.setEntityState). */
   statuses = new Map<string, string[]>();
-  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[] }): void {
+  /** Entities that wear the gold key glint right now (the key-carrier; the hero while holding the key up). */
+  keyed = new Set<string>();
+  /** Every change of the key glint, in order ("m_1_0:on", "player:off"). */
+  keyEvents: string[] = [];
+  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean }): void {
     this.need(id, 'setEntityState');
+    if (state.keyed !== undefined) {
+      this.keyEvents.push(`${id}:${state.keyed ? 'on' : 'off'}`);
+      if (state.keyed) this.keyed.add(id);
+      else this.keyed.delete(id);
+    }
     if (state.statuses !== undefined) this.statuses.set(id, [...state.statuses]);
     const e = this.entities.get(id);
     if (!e) return;

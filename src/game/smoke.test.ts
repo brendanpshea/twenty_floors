@@ -94,7 +94,13 @@ async function smokeFloor(theme: ThemeId, depth: number, seed: number, hero: Qui
       if (c.actions.length === 0 || !(c.maxHp > 0) || typeof c.visual.model !== 'string') fail('companion', `bad stats or visual for ${companionId}`);
     }
   }
-  if (!nav.findPath(plan.entrance, plan.exit)) fail('exit', 'the exit is not reachable from the entrance');
+  if (plan.lock?.kind === 'boss') {
+    // The stairs are beyond the boss door: shut, they are out of reach; with the door open they are not.
+    if (nav.findPath(plan.entrance, plan.exit)) fail('exit', 'the exit is reachable past a shut boss door');
+    nav.setGate?.(plan.lock.gate, false);
+    if (!nav.findPath(plan.entrance, plan.exit)) fail('exit', 'the exit is not reachable from the entrance with the boss door open');
+    nav.setGate?.(plan.lock.gate, true);
+  } else if (!nav.findPath(plan.entrance, plan.exit)) fail('exit', 'the exit is not reachable from the entrance');
   if (s.restSites.length === 0) fail('rest', 'no rest sites spawned');
   if (s.chests.length === 0) fail('chests', 'no chests spawned');
   if (!s.monsters.some((m) => m.boss)) fail('boss', 'no boss monster on the floor');

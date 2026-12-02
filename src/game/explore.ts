@@ -41,7 +41,7 @@ import {
   vaultLoot,
 } from '../rules';
 import { cacheAtPick, cacheInfo, searchCache, searchable } from './search';
-import { gateAt, gateShut, nearGate, restedAtDoor, seenGateCell, useGate, withoutKey } from './lock';
+import { gateAt, gateShut, gateText, giveKey, nearGate, restedAtDoor, seenGateCell, settleKey, useGate, withoutKey } from './lock';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
@@ -174,7 +174,8 @@ export class Explore {
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
     // A spotted trap under the pointer: what it does and how to disarm it.
     const found = cacheAtPick(state, pick);
-    const info = pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null;
+    const door = pick.cell && !targetId && gateAt(state, pick.cell) && seenGateCell(state, (p) => isSeen(state, p)) ? gateText(state) : null;
+    const info = door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -585,6 +586,8 @@ export class Explore {
     } finally {
       this.walking = false;
     }
+    // A guard room left without a living foe (by whatever means) shows its key chest.
+    settleKey(this.ctx);
     this.stepAside();
     if (arrived?.chestId) await this.openChest(arrived.chestId);
     if (arrived?.restId) await this.restAt(arrived.restId);
@@ -702,7 +705,8 @@ export class Explore {
     // Every chest knows how many ordinary chests the floor has, so the floor's treasure stays where the economy expects it;
     // the boss's hoard is the rules' boss chest (about two and a half ordinary chests, and a chance of magic gear).
     if (chest.vault) return this.openVault(chest);
-    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss && !c.vault).length);
+    if (chest.key) return this.openKeyChest(chest);
+    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss && !c.vault && !c.key).length);
     const lootRng = (): Rng => state.floorRng.fork(`chest:${chestId}`);
     const boss = chest.boss === true;
     // Magic finds lean toward what this hero can use. One judgement serves the lock's promised rewards and the payout, so they agree.
@@ -711,9 +715,9 @@ export class Explore {
     const tome = boss ? { pity: state.tomePity, ability: neededTomeAbility(syncFromCreature(state.pc, state.player)) } : undefined;
     // Caches and bodies hold a share of the floor's gold and one consumable (src/rules/search.ts): the chests pay that much less.
     const hasCaches = (state.plan.caches?.length ?? 0) > 0;
-    const first = !boss && state.chests.filter((c) => !c.boss && !c.vault)[0]?.id === chestId;
+    const first = !boss && state.chests.filter((c) => !c.boss && !c.vault && !c.key)[0]?.id === chestId;
     // A locked side room pays its gold from the same pool: the other chests give up a little more (src/rules/vault.ts).
-    const share = (hasCaches ? CACHE_RULE.goldShare : 0) + (state.plan.lock ? VAULT_RULE.goldShare : 0);
+    const share = (hasCaches ? CACHE_RULE.goldShare : 0) + (state.plan.lock?.kind === 'vault' ? VAULT_RULE.goldShare : 0);
     const cache = share > 0 ? { cacheShare: share, ...(first && hasCaches ? { noConsumable: true } : {}) } : undefined;
     const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome, cache);
     if (state.finished) return;
@@ -723,7 +727,7 @@ export class Explore {
     if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
     if (!boss) {
-      const index = state.chests.filter((c) => !c.boss && !c.vault).findIndex((c) => c.id === chestId);
+      const index = state.chests.filter((c) => !c.boss && !c.vault && !c.key).findIndex((c) => c.id === chestId);
       const bossMonster = state.monsters.find((m) => m.boss);
       const type = bossMonster ? monsterDef(bossMonster.creature.defId)?.type : undefined;
       const arrow = arrowFor(floorArrow(state.depth, state.floorRng, { bossType: type, chests: ordinary, bow: usesBow(state.pc) }), index);
@@ -735,6 +739,15 @@ export class Explore {
     await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
 
     await this.payOut(chest, loot, boss ? 'boss' : 'chest');
+  }
+
+  /** The guard room's key chest: no lock puzzle, no loot but the key. */
+  private async openKeyChest(chest: ChestState): Promise<void> {
+    const { deps } = this.ctx;
+    chest.opened = true;
+    deps.audio.play('chestOpen');
+    await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
+    giveKey(this.ctx);
   }
 
   /**
