@@ -101,7 +101,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     returned: ['*chirp!*'],
     heroLow: ['*whine*'],
     bossDown: ['*howl*'],
-    bossBane: ['*yip!* *nudges pack*'],
+    bossBane: ['!'],
     bossDanger: ['*growl*'],
   },
 };
@@ -125,6 +125,8 @@ export const BARKS: Record<string, BarkPool> = {
     returned: ['I am back.', 'Rested. Ready.', 'Here again.'],
     heroLow: ['You are hurt. Careful!', 'Your health, friend!', 'Heal up!'],
     bossDown: ['Well fought!', 'It is done.', 'We did it.'],
+    bossBane: ['Use your potion!', 'Drink it now!'],
+    bossDanger: ['Careful. This one is dangerous.', 'Be wary of this one.'],
   },
   // Pseudodragon: understands speech but cannot talk. Chirps, hisses, puffs smoke.
   pseudodragon: {
@@ -157,6 +159,8 @@ export const BARKS: Record<string, BarkPool> = {
     returned: ['*chirp!*', '*puff*', '*purr*'],
     heroLow: ['*chirp?*', '*whine*'],
     bossDown: ['*chirp!*', '*puff!*'],
+    bossBane: ['!', '! *hiss*'],
+    bossDanger: ['*hiss*', '! *hiss*'],
   },
   // Blink Dog: a fey hound. Barks, yips and whines.
   blink_dog: {
@@ -189,6 +193,8 @@ export const BARKS: Record<string, BarkPool> = {
     returned: ['*woof!*', '*yip!*', '*pant*'],
     heroLow: ['*whine*', '*bark!*'],
     bossDown: ['*howl*', '*woof!*', '*yip!*'],
+    bossBane: ['!', '! *woof*'],
+    bossDanger: ['*growl*', '! *growl*'],
   },
 };
 

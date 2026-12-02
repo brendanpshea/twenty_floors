@@ -279,6 +279,12 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const startPotions = potionCount(pc);
   const result: FloorResult = { cleared: false, pc, fightsWon: 0, log: [], potionsUsed: 0, shortRestsUsed: 0, longRestsUsed: 0, chestGold: 0 };
   let cur = pc;
+  // HOUSE RULE (boss kits): the cache that holds the boss's bane is plain to see and always pays; the bot has it for the boss fight.
+  for (const c of plan.caches ?? []) {
+    if (!c.bane) continue;
+    const stack = cur.inventory.find((x) => x.itemId === (c.bane as { item: string }).item);
+    cur = { ...cur, inventory: stack ? cur.inventory.map((x) => (x === stack ? { ...x, quantity: x.quantity + 1 } : x)) : [...cur.inventory, { itemId: (c.bane as { item: string }).item, quantity: 1 }] };
+  }
   let pos: GridPos = plan.entrance;
   let potionsFound = 0;
   const compDef = opts.companion ? requireCompanion(opts.companion.id) : undefined;
@@ -540,12 +546,6 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         potionsFound += stack.quantity;
       }
     }
-  }
-  // HOUSE RULE (boss kits): the cache that holds the boss's bane is plain to see and always pays; the bot carries it into the boss fight.
-  for (const c of plan.caches ?? []) {
-    if (!c.bane) continue;
-    const stack = cur.inventory.find((x) => x.itemId === (c.bane as { item: string }).item);
-    cur = { ...cur, inventory: stack ? cur.inventory.map((x) => (x === stack ? { ...x, quantity: x.quantity + 1 } : x)) : [...cur.inventory, { itemId: (c.bane as { item: string }).item, quantity: 1 }] };
   }
   // The locked side room: the bot (like the game's autoplay) finds the key in the cache that holds it and opens the room, so measured
   // runs see the vault chest: its gold and its consumables (its magic gear counts on the gear schedule, like every chest's).
