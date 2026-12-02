@@ -1,3 +1,6 @@
+import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
+import { setQuickSlot } from '../rules/character';
+import { QUICK_SLOTS } from '../core/types';
 import { arrowFor, floorArrow, usesBow } from '../rules/arrows';
 import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroTrapSense, heroVanishStealth } from '../rules/stealth';
@@ -279,12 +282,17 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const startPotions = potionCount(pc);
   const result: FloorResult = { cleared: false, pc, fightsWon: 0, log: [], potionsUsed: 0, shortRestsUsed: 0, longRestsUsed: 0, chestGold: 0 };
   let cur = pc;
-  // HOUSE RULE (boss kits): the cache that holds the boss's bane is plain to see and always pays; the bot has it for the boss fight.
-  for (const c of plan.caches ?? []) {
-    if (!c.bane) continue;
-    const stack = cur.inventory.find((x) => x.itemId === (c.bane as { item: string }).item);
-    cur = { ...cur, inventory: stack ? cur.inventory.map((x) => (x === stack ? { ...x, quantity: x.quantity + 1 } : x)) : [...cur.inventory, { itemId: (c.bane as { item: string }).item, quantity: 1 }] };
-  }
+  // HOUSE RULE (boss kits): the cache that holds the boss's bane is plain to see and always pays; the bot has it for the boss fight. The harness hands it over on
+  // reaching the boss room (the cache is off the way to the boss), so no ordinary room burns it, and slots it: a potion is a fight action only from a quick slot.
+  const takeBane = (): void => {
+    for (const c of plan.caches ?? []) {
+      if (!c.bane) continue;
+      const baneItem = (c.bane as { item: string }).item;
+      const stack = cur.inventory.find((x) => x.itemId === baneItem);
+      cur = { ...cur, inventory: stack ? cur.inventory.map((x) => (x === stack ? { ...x, quantity: x.quantity + 1 } : x)) : [...cur.inventory, { itemId: baneItem, quantity: 1 }] };
+      if (getItem(baneItem)?.consumable) cur = setQuickSlot(cur, QUICK_SLOTS - 1, baneItem);
+    }
+  };
   let pos: GridPos = plan.entrance;
   let potionsFound = 0;
   const compDef = opts.companion ? requireCompanion(opts.companion.id) : undefined;
@@ -505,6 +513,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     const room = plan.rooms.find((r) => r.id === id) as Room;
     if (room.role === 'entrance') continue;
     if (room.role === 'boss') {
+      takeBane();
       result.bossArrivalHp = cur.hp / cur.maxHp;
       maybeShortRest();
       // One optional backtrack: a hurt normal player returns to an unused first site when the second is spent.
@@ -587,7 +596,7 @@ function finishWith(result: FloorResult, cur: PlayerCharacter, startPotions: num
 
 const floorCache = new Map<string, { plan: FloorPlan; nav: NavGrid }>();
 function floorFor(runSeed: number, depth: number, theme?: ThemeId): { plan: FloorPlan; nav: NavGrid } {
-  const key = `${runSeed}:${depth}:${theme ?? ''}:${HAZARD_TUNING.enabled ? 'h' : ''}${DIFFICULT.enabled ? 'd' : ''}`;
+  const key = `${runSeed}:${depth}:${theme ?? ''}:${KIT_CONTROL.mode}:${KIT_TUNING.chance}:${HAZARD_TUNING.enabled ? 'h' : ''}${DIFFICULT.enabled ? 'd' : ''}`;
   let hit = floorCache.get(key);
   if (!hit) {
     if (floorCache.size > 400) floorCache.clear();

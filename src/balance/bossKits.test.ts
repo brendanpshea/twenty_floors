@@ -13,18 +13,19 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
  * BOSSKIT_N sets the fights per cell (default 40), BOSSKIT_ONLY a comma list of kit ids, BOSSKIT_OUT a file the JSON lines go to.
  */
 export const KIT_FLOORS: Record<string, Array<{ theme: ThemeId; depth: number }>> = {
-  berserker: [{ theme: 'depths', depth: 5 }, { theme: 'peaks', depth: 7 }, { theme: 'hold', depth: 6 }],
-  assassin: [{ theme: 'hold', depth: 6 }, { theme: 'depths', depth: 8 }, { theme: 'warrens', depth: 3 }],
-  grappler: [{ theme: 'depths', depth: 4 }, { theme: 'sewers', depth: 6 }, { theme: 'fungal', depth: 6 }],
-  packalpha: [{ theme: 'warrens', depth: 3 }, { theme: 'crypt', depth: 3 }, { theme: 'forest', depth: 7 }],
+  berserker: [{ theme: 'depths', depth: 4 }, { theme: 'peaks', depth: 7 }, { theme: 'forest', depth: 7 }],
+  assassin: [{ theme: 'depths', depth: 8 }, { theme: 'crypt', depth: 5 }, { theme: 'warrens', depth: 3 }],
+  grappler: [{ theme: 'sewers', depth: 6 }, { theme: 'depths', depth: 4 }, { theme: 'fungal', depth: 4 }],
+  packalpha: [{ theme: 'crypt', depth: 3 }, { theme: 'forest', depth: 7 }, { theme: 'warrens', depth: 3 }],
   warlord: [{ theme: 'hold', depth: 6 }, { theme: 'hold', depth: 7 }, { theme: 'hold', depth: 9 }],
-  darkpriest: [{ theme: 'warrens', depth: 3 }, { theme: 'crypt', depth: 5 }, { theme: 'hold', depth: 8 }],
-  spiritguard: [{ theme: 'crypt', depth: 3 }, { theme: 'crypt', depth: 5 }, { theme: 'marsh', depth: 5 }],
-  hexer: [{ theme: 'forest', depth: 4 }, { theme: 'marsh', depth: 8 }, { theme: 'library', depth: 8 }],
-  monk: [{ theme: 'hold', depth: 6 }, { theme: 'hold', depth: 9 }, { theme: 'warrens', depth: 3 }],
-  brute: [{ theme: 'depths', depth: 4 }, { theme: 'depths', depth: 6 }, { theme: 'peaks', depth: 7 }],
+  darkpriest: [{ theme: 'marsh', depth: 5 }, { theme: 'crypt', depth: 3 }, { theme: 'library', depth: 8 }],
+  spiritguard: [{ theme: 'marsh', depth: 5 }, { theme: 'forest', depth: 4 }, { theme: 'hold', depth: 8 }],
+  hexer: [{ theme: 'forest', depth: 4 }, { theme: 'library', depth: 8 }, { theme: 'hold', depth: 8 }],
+  monk: [{ theme: 'hold', depth: 9 }, { theme: 'warrens', depth: 3 }, { theme: 'hold', depth: 7 }],
+  brute: [{ theme: 'depths', depth: 4 }, { theme: 'peaks', depth: 7 }, { theme: 'depths', depth: 6 }],
   duelist: [{ theme: 'hold', depth: 6 }, { theme: 'hold', depth: 9 }, { theme: 'warrens', depth: 3 }],
-  warded: [{ theme: 'crypt', depth: 5 }, { theme: 'crypt', depth: 7 }, { theme: 'hold', depth: 8 }],
+  warded: [{ theme: 'crypt', depth: 5 }, { theme: 'hold', depth: 8 }, { theme: 'marsh', depth: 5 }],
+  summoner: [{ theme: 'crypt', depth: 3 }, { theme: 'forest', depth: 4 }, { theme: 'library', depth: 8 }],
 };
 
 export interface KitCell {
@@ -71,7 +72,9 @@ describe('boss kit measurement', () => {
   if (env['BOSSKIT_HP']) KIT_TUNING.hpScale = Number(env['BOSSKIT_HP']);
   if (env['BOSSKIT_DC']) KIT_TUNING.dcBonus = Number(env['BOSSKIT_DC']);
   if (env['BOSSKIT_KITHP']) Object.assign(KIT_TUNING.kitHp, JSON.parse(env['BOSSKIT_KITHP']));
+  if (env['BOSSKIT_KITDMG']) Object.assign(KIT_TUNING.kitDmg, JSON.parse(env['BOSSKIT_KITDMG']));
   if (env['BOSSKIT_KITDC']) Object.assign(KIT_TUNING.kitDc, JSON.parse(env['BOSSKIT_KITDC']));
+  if (env['BOSSKIT_TUNE']) Object.assign(KIT_TUNING, JSON.parse(env['BOSSKIT_TUNE']));
   if (env['BOSSKIT_CASTLEVEL']) Object.assign(KIT_TUNING.castLevel, JSON.parse(env['BOSSKIT_CASTLEVEL']));
   const only = (env['BOSSKIT_ONLY'] ?? '').split(',').filter(Boolean);
   for (const kit of BOSS_KITS) {

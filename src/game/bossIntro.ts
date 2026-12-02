@@ -16,6 +16,7 @@ const KIT_LINES: Record<string, string[]> = {
   warlord: ['Form up. Make it quick.', 'I have beaten better than you.', 'No one leaves my hall.'],
   darkpriest: ['Kneel. It is a quiet end.', 'The dead are listening.', 'Be still. Be silent.'],
   spiritguard: ['Step into the light, if you dare.', 'This ground is guarded.', 'The ring will not break for you.'],
+  summoner: ['I did not come alone.', 'Friends, we have a guest.', 'Come. Meet my companions.'],
   hexer: ['Bad luck follows you in here.', 'I have already cursed your name.', 'Everything you try will sour.'],
 };
 
@@ -35,7 +36,7 @@ export function bossLine(seed: number, family: BossFamily, kitId?: string): stri
   const rng = new Rng(hashSeed(seed, 'bossline'));
   const kitLines = kitId ? KIT_LINES[kitId] : undefined;
   // A kit's lines first; a family line now and then so the same kit does not always speak the same way.
-  const pool = kitLines && rng.chance(0.7) ? kitLines : FAMILY_LINES[family];
+  const pool = kitLines && rng.chance(0.4) ? kitLines : FAMILY_LINES[family];
   return rng.pick(pool);
 }
 

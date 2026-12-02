@@ -39,6 +39,22 @@ export function addFeatures(c: { resources: Record<string, ResourcePool>; action
     if (sup.maneuvers.includes('menacing')) resources['_menacing'] = { name: 'Menacing Attack', current: 0, max: 0, refresh: 'floor' };
     if (sup.maneuvers.includes('commander')) actions.push(commandersStrikeAction());
   }
+  if (feats?.summonAid) {
+    // Summon Aid: one scaled spirit ally (src/rules/summon.ts), called once a fight when the trigger is met (the AI: ai.ts `summonAidCommand`).
+    const aid = feats.summonAid;
+    resources['summonAid'] = { name: 'Call Ally', current: 1, max: 1, refresh: 'floor' };
+    resources['_summonAid'] = { name: aid.trigger, current: 1, max: 0, refresh: 'floor' };
+    actions.push({
+      id: 'summon_aid',
+      name: 'Call Ally',
+      description: 'Calls a spirit ally that fights until the fight ends, it is slain or the caster loses concentration.',
+      icon: 'special',
+      cost: 'action',
+      targeting: { kind: 'self' },
+      uses: { resource: 'summonAid', amount: 1 },
+      effects: [`summon:aid:${aid.template}:${aid.level}:${aid.concentration ? 1 : 0}${aid.name ? `:${aid.name}` : ''}`, ...(aid.concentration ? ['concentration:10'] : [])],
+    });
+  }
 }
 
 /** Build a combat-ready Creature from a stat block. */
@@ -64,23 +80,9 @@ export function instantiateMonster(def: MonsterDef, id: string, pos: GridPos): C
     }
     a.uses = { resource: a.uses.resource, amount: 1 };
   }
-  addFeatures({ resources, actions }, def.features);
-  // Summon Aid: one scaled spirit ally (src/rules/summon.ts), called once a fight when the trigger is met (the AI: ai.ts `summonAidCommand`).
   const aid = def.features?.summonAid ?? (SUMMON_AID.enabled ? SUMMON_AID.byDef[def.id] : undefined);
-  if (aid) {
-    resources['summonAid'] = { name: 'Call Ally', current: 1, max: 1, refresh: 'floor' };
-    resources['_summonAid'] = { name: aid.trigger, current: 1, max: 0, refresh: 'floor' };
-    actions.push({
-      id: 'summon_aid',
-      name: 'Call Ally',
-      description: 'Calls a spirit ally that fights until the fight ends, it is slain or the caster loses concentration.',
-      icon: 'special',
-      cost: 'action',
-      targeting: { kind: 'self' },
-      uses: { resource: 'summonAid', amount: 1 },
-      effects: [`summon:aid:${aid.template}:${aid.level}:${aid.concentration ? 1 : 0}${aid.name ? `:${aid.name}` : ''}`, ...(aid.concentration ? ['concentration:10'] : [])],
-    });
-  }
+  addFeatures({ resources, actions }, aid ? { ...def.features, summonAid: aid } : def.features);
+  // Summon Aid (addFeatures): the feature on the stat block, or the stock-monster table behind its switch.
   // Hurt-when-hit: the combat engine's Fire Shield code reads this pool ("<dice>:<type>[:<label>]") after a melee hit lands.
   if (def.retaliate) {
     const { dice, damageType, name } = def.retaliate;

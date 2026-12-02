@@ -1,4 +1,5 @@
-import { applyBossKit, kitForFloor, type BossKit } from './bossKits';
+import { applyBossKit, bossKitFor, type BossKit } from './bossKits';
+import { lairSpec } from '../core/lair';
 import { nameBoss } from './bossNames';
 import type { Rng } from '../core/rng';
 import type { Creature, FloorPlan, MonsterDef, MonsterTactic, SpawnPost, SpawnSlot, ThemeId } from '../core/types';
@@ -460,10 +461,10 @@ export function borrowedBosses(monsters: MonsterDef[], depth: number, theme: The
 
 /** The kit a floor's boss rolls and the boss it belongs to (the tuned boss of the floor; none on the lair floor), or undefined. Also read by the bane placement (src/gen/caches.ts). */
 export function floorBossKit(plan: Pick<FloorPlan, 'seed' | 'depth' | 'theme' | 'lair'>): { kit: BossKit; bossId: string } | undefined {
-  // Floors 1 and 2 teach the game: no kits there.
-  if (plan.lair || plan.depth < 3) return undefined;
-  const bossId = ENCOUNTER_TUNING.themeTuning[plan.theme]?.[plan.depth]?.boss ?? ENCOUNTER_TUNING.bossByDepth[plan.depth];
-  const kit = bossId ? kitForFloor(plan.seed, bossId) : undefined;
+  // Floors 1 and 2 teach the game: no kits there. The lair dragon has no kit, only a bane (its breath element).
+  if (plan.depth < 3 && !plan.lair) return undefined;
+  const bossId = plan.lair ? lairSpec(plan.lair.colour).adult : ENCOUNTER_TUNING.themeTuning[plan.theme]?.[plan.depth]?.boss ?? ENCOUNTER_TUNING.bossByDepth[plan.depth];
+  const kit = bossId ? bossKitFor(plan.seed, bossId, !plan.lair) : undefined;
   return bossId && kit ? { kit, bossId } : undefined;
 }
 
@@ -637,7 +638,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         const fk = floorBossKit(plan);
         if (fk && fk.bossId === p.def.id) applyBossKit(creature, fk.kit, plan.depth);
         // HOUSE RULE (boss names): a made-up name and epithet from the floor seed (src/rules/bossNames.ts).
-        nameBoss(creature, plan.seed, fk && fk.bossId === p.def.id ? fk.kit.id : undefined, p.def.type);
+        nameBoss(creature, plan.seed, fk && fk.bossId === p.def.id && !fk.kit.passive ? fk.kit.id : undefined, p.def.type);
       }
       // A monster with both a good bow and a good sword plays the role its post gives it: archer on a high or back post,
       // the alternative (guard or brute) on a front, guard or flank post. Without a post it keeps its default.
