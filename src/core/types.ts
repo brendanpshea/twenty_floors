@@ -1853,6 +1853,17 @@ export type QualityLevel = 'low' | 'medium' | 'high';
 /** The 3D view. Implemented in src/render. Knows nothing about rules. */
 /** A hostile the off-screen arrows may point at (src/ui/offscreenMarks.ts). */
 export type Threat = 'normal' | 'elite' | 'boss';
+/** What the game tells the renderer about one enemy turn's action (cells). */
+export interface ActionFrameRequest {
+  actorId: string;
+  hero: GridPos;
+  start: GridPos;
+  end: GridPos;
+  targets: readonly GridPos[];
+  heroInvolved: boolean;
+  path: readonly GridPos[];
+}
+
 export interface ThreatMark {
   id: string;
   threat: Threat;
@@ -2002,6 +2013,18 @@ export interface Renderer3D {
   isOnScreen?(at: string | GridPos): boolean;
   /** The hostiles to point at with edge arrows when they are off screen (null or empty outside a fight). */
   setThreatMarks?(marks: ThreatMark[] | null): void;
+  /** Make one enemy's edge arrow flash (an attack by it happened out of view). */
+  flashThreatMark?(id: string): void;
+  /** The cell an entity is drawn on right now (its walk may be under way), or null. */
+  entityCell?(id: string): GridPos | null;
+  /**
+   * Frame one enemy turn before it plays (src/render/actionFrame.ts): the camera shifts or backs off to show the actor, its path
+   * end and its targets with the hero as an anchor, or stays when all of it is on screen. `moved` says the camera is on its way
+   * (the game then waits for `cameraSettled` before an attack); `followed` that it tracks the actor along a long walk.
+   */
+  frameAction?(input: ActionFrameRequest): { moved: boolean; followed: boolean; heroKept: boolean; fits: boolean };
+  /** Resolves when the camera has (nearly) arrived, or after `maxMs`; at once when it is not moving. */
+  cameraSettled?(maxMs: number): Promise<void>;
   /** How many times the player has moved the camera by hand (drag, pinch, wheel, keys). */
   cameraMoves?(): number;
   /** After a fight: undo the zoom-out of the opening frame, unless the player has zoomed or panned since. */
@@ -2471,6 +2494,8 @@ export interface GameUi {
   banner(text: string, subtext?: string): void;
   /** A small pop-up of what was just picked up (gold and items). */
   loot(event: LootEvent): void;
+  /** A short-lived note of a blow that landed out of view: the attacker's portrait and a line ("Goblin hits Pip for 5"). At most two show. */
+  actionToast?(toast: { text: string; defId?: string; id?: string; depth?: number }): void;
   /** A small, quiet "now playing" note when a piece of music starts. Dropped while a dialog or screen is open. */
   nowPlaying?(info: { title: string; composer: string }): void;
   /** Full-screen loading veil with a message; call with null to hide. */

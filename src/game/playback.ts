@@ -8,6 +8,8 @@ import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
 import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
 import { cellDistance } from './fog';
+import { readTurn, turnSlice } from './cameraPlan';
+import type { ActionFrameRequest } from '../core/types';
 import { showTrap } from './traps';
 import { syncHazards } from './hazards';
 import { CONDITION_STATUS, monsterSpellFx, spellFxOf, type StatusId } from '../render/spellFx';
@@ -95,6 +97,18 @@ export class Playback {
   private readonly statuses = new Map<string, Set<StatusId>>();
   /** Creatures under the hero's Hunter's Mark (its arrows at them carry a green glint). */
   private readonly marked = new Set<string>();
+  /** A hostile's turn has started and its camera is not planned yet. */
+  private pendingActor: string | null = null;
+  /** The events of the turn being played (from its turnStart), for planning the camera. */
+  private turn: GameEvent[] = [];
+  /** The player's camera moves when the enemy round began: a change means the view is in the player's hands. */
+  private moves0: number | null = null;
+  /** The camera was sent somewhere for this turn's action and may not have arrived: wait for it before the attack. */
+  private camMoving = false;
+  /** This turn's camera plan when the camera tracks a long walk (it settles on the action when the walk ends). */
+  private pathPlan: ActionFrameRequest | null = null;
+  /** Attacker>target pairs already shown or toasted this turn (an attack roll comes with its damage event). */
+  private readonly blows = new Set<string>();
   /** Enemy-round pacing: set by beginEnemyRound, cleared by endEnemyRound. */
   private pace: { start: number; turnsLeft: number; cap: number } | null = null;
 
@@ -107,10 +121,92 @@ export class Playback {
    */
   beginEnemyRound(visibleTurns: number): void {
     this.pace = { start: Date.now(), turnsLeft: visibleTurns, cap: Number.POSITIVE_INFINITY };
+    this.moves0 = this.ctx.deps.renderer.cameraMoves?.() ?? null;
   }
 
   endEnemyRound(): void {
     this.pace = null;
+    this.moves0 = null;
+  }
+
+  /** The player has panned, zoomed or turned the camera since this round began: leave it alone. */
+  private manualCamera(): boolean {
+    const now = this.ctx.deps.renderer.cameraMoves?.();
+    if (now === undefined) return false;
+    if (this.moves0 === null) this.moves0 = now;
+    return now !== this.moves0;
+  }
+
+  /**
+   * Plan the camera for one enemy turn from its events (the rules have resolved it): show the action (where the actor ends up and
+   * what it aims at) with the hero as an anchor, or stay when it is all on screen (see src/render/actionFrame.ts). Out of view
+   * after this (the setting is off, the view is in the player's hands, or it cannot be framed) the blows are toasted instead.
+   */
+  private planCamera(id: string, pos: GridPos): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    this.camMoving = false;
+    this.pathPlan = null;
+    this.blows.clear();
+    const follow = this.ctx.followEnemyTurns ? this.ctx.followEnemyTurns() : true;
+    if (!follow || this.manualCamera() || typeof r.frameAction !== 'function') return;
+    const action = readTurn(id, this.turn, {
+      posOf: (who) => creatureById(state, who)?.pos,
+      ...(this.ctx.areaCells ? { areaCells: this.ctx.areaCells } : {}),
+    });
+    if (!action.acts && action.path.length === 0) return;
+    const start = r.entityCell?.(id) ?? pos;
+    const end = action.path[action.path.length - 1] ?? start;
+    const input: ActionFrameRequest = { actorId: id, hero: state.player.pos, start, end, targets: action.targets, heroInvolved: action.heroInvolved, path: action.path };
+    const res = r.frameAction(input);
+    if (!res.moved) return;
+    this.camAway = true;
+    this.camMoving = true;
+    if (res.followed) this.pathPlan = input;
+  }
+
+  /** Plan the camera for the actor whose turn has started, from the events now in hand. */
+  private planPending(): void {
+    const id = this.pendingActor;
+    this.pendingActor = null;
+    const c = id ? creatureById(this.ctx.state, id) : undefined;
+    if (id && c && !c.dead && isEntityVisible(this.ctx.state, id)) this.planCamera(id, c.pos);
+  }
+
+  /** Before an attack or a spell: let the camera arrive (about 0.3 s at most). Nothing to wait for when it did not move. */
+  private async settleCamera(): Promise<void> {
+    if (!this.camMoving) return;
+    this.camMoving = false;
+    const r = this.ctx.deps.renderer;
+    if (typeof r.cameraSettled === 'function') await this.ctx.guard(r.cameraSettled(300 * this.scale()), 500);
+  }
+
+  /** The walk that the camera tracked is over: settle on the actor and its targets. */
+  private settleOnAction(id: string, end: GridPos): void {
+    const plan = this.pathPlan;
+    if (!plan || plan.actorId !== id || plan.end.x !== end.x || plan.end.y !== end.y) return;
+    this.pathPlan = null;
+    const r = this.ctx.deps.renderer;
+    if (this.manualCamera() || typeof r.frameAction !== 'function') return;
+    const res = r.frameAction({ ...plan, start: plan.end, path: [] });
+    if (res.moved) this.camMoving = true;
+  }
+
+  /**
+   * A blow by a creature of the hero's fight that the player cannot see (the attacker or its target is out of frame):
+   * a small toast with the attacker's portrait and its arrow flashes. Nothing when both are on screen.
+   */
+  private toastBlow(attackerId: string, targetId: string, line: (who: string, target: string) => string): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    if (attackerId === 'player' || typeof r.isOnScreen !== 'function' || typeof deps.ui.actionToast !== 'function') return;
+    if (r.isOnScreen(attackerId) && r.isOnScreen(targetId)) return;
+    if (!isEntityVisible(state, attackerId) && targetId !== 'player') return;
+    const att = creatureById(state, attackerId);
+    const who = this.nameOf(attackerId);
+    const target = targetId === 'player' ? 'you' : this.nameOf(targetId);
+    deps.ui.actionToast({ text: line(who, target), ...(att?.faction === 'enemy' && att.defId ? { defId: att.defId, id: att.id, depth: state.depth } : {}) });
+    if (!r.isOnScreen(attackerId)) r.flashThreatMark?.(attackerId);
   }
 
   /**
@@ -251,6 +347,12 @@ export class Playback {
   async play(events: readonly GameEvent[]): Promise<void> {
     for (let i = 0; i < events.length; i++) {
       const e = events[i] as GameEvent;
+      if (i === 0 && this.pendingActor && e.type !== 'turnStart') {
+        // The turn that began at the end of the last list: its events are these.
+        this.turn = turnSlice(events, 0);
+        this.planPending();
+      }
+      if (e.type === 'turnStart') this.turn = turnSlice(events, i + 1);
       try {
         await this.one(e, events.slice(i + 1, i + 6));
       } catch (err) {
@@ -623,6 +725,7 @@ export class Playback {
       case 'actionUsed': {
         if (e.actionId === 'dash') audio.play('dash');
         else if (e.actionId.startsWith('drink_')) audio.play('potion');
+        if (this.camMoving && e.creatureId !== 'player' && (e.targetId || e.point)) await this.settleCamera();
         const caster = creatureById(state, e.creatureId);
         const act = caster?.actions.find((a) => a.id === e.actionId);
         if (act && isSpellAction(act)) this.ctx.say(`${this.nameOf(e.creatureId)} casts ${e.name}.`);
@@ -722,6 +825,8 @@ export class Playback {
       case 'turnStart': {
         this.spellActive = false;
         this.pendingBlink = null;
+        this.blows.clear();
+        this.pendingActor = null;
         const prev = state.shownActive;
         if (prev && prev !== e.creatureId && state.entityVisible.has(prev)) r.setEntityState(prev, { selected: false });
         state.shownActive = e.creatureId;
@@ -735,12 +840,20 @@ export class Playback {
             if (!this.openingFrame || this.camAway) r.followEntity('player');
             this.openingFrame = false;
             this.camAway = false;
-          } else if (this.offScreen(e.creatureId, c.pos)) {
-            r.focusCamera(c.pos);
-            this.camAway = true;
-          } else if (this.camAway) {
-            r.followEntity('player');
-            this.camAway = false;
+          } else if (typeof r.frameAction !== 'function') {
+            // A renderer that cannot plan a frame: look at the enemy when it is out of view, as before.
+            if (this.offScreen(e.creatureId, c.pos)) {
+              r.focusCamera(c.pos);
+              this.camAway = true;
+            } else if (this.camAway) {
+              r.followEntity('player');
+              this.camAway = false;
+            }
+          } else {
+            // The turn's own events come next (the engine resolves a turn when it is its turn to play, so they are not known yet,
+            // or they follow in this very list): the camera is planned from them, before the first one plays.
+            this.pendingActor = e.creatureId;
+            if (this.turn.length > 0) this.planPending();
           }
         }
         this.ctx.hud();
@@ -773,6 +886,7 @@ export class Playback {
         if (e.creatureId === 'player' || startVisible || isSeen(state, end)) {
           setEntityVisible(this.ctx, e.creatureId, true);
           await this.ctx.guard(r.moveEntity(e.creatureId, e.path), this.wait(600 + e.path.length * 250));
+          this.settleOnAction(e.creatureId, end);
         } else {
           r.placeEntity(e.creatureId, end);
         }
@@ -781,6 +895,13 @@ export class Playback {
         break;
       }
       case 'attackRoll': {
+        if (this.camMoving) await this.settleCamera();
+        {
+          const hitNow = e.outcome === 'hit' || e.outcome === 'crit';
+          const dmgNow = ahead.find((x): x is Extract<GameEvent, { type: 'damage' }> => x.type === 'damage' && x.targetId === e.targetId);
+          this.blows.add(`${e.attackerId}>${e.targetId}`);
+          this.toastBlow(e.attackerId, e.targetId, (who, target) => (hitNow ? `${who} ${e.outcome === 'crit' ? 'crits' : 'hits'} ${target}${dmgNow ? ` for ${dmgNow.amount}` : ''}` : `${who} misses ${target}`));
+        }
         const target = this.posOf(e.targetId);
         const visible = isEntityVisible(state, e.attackerId) || isEntityVisible(state, e.targetId);
         if (visible) this.attackSounds(e, ahead);
@@ -831,6 +952,11 @@ export class Playback {
         break;
       case 'damage': {
         const c = creatureById(state, e.targetId);
+        // A spell or a trap rider has no attack roll: its blow is toasted here when it happened out of view.
+        if (e.sourceId && e.sourceId !== e.targetId && !this.blows.has(`${e.sourceId}>${e.targetId}`)) {
+          this.blows.add(`${e.sourceId}>${e.targetId}`);
+          this.toastBlow(e.sourceId, e.targetId, (who, target) => `${who} hits ${target} for ${e.amount}`);
+        }
         if (isEntityVisible(state, e.targetId)) {
           // A spell lands as its damage type (fire, cold...); the hero still hears that it hurt.
           const magic = this.spellActive ? SPELL_HIT[e.damageType] : undefined;
