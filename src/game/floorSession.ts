@@ -4,6 +4,7 @@ import type { KeyAction, KeyLike } from '../input/keymap';
 import { Stepper } from '../input/stepper';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
+import { selectThreatMarks } from '../ui/offscreenMarks';
 import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, ThreatMark, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, dressEncounters, generateFloor } from '../gen';
@@ -725,14 +726,18 @@ export class FloorSession {
     const r = this.deps.renderer;
     if (typeof r.setThreatMarks !== 'function') return;
     const state = this.state;
-    const marks: ThreatMark[] = [];
-    if (state.mode === 'combat' && !state.finished) {
-      for (const m of state.monsters) {
-        const c = m.creature;
-        if (c.dead || c.hp <= 0 || !state.entityVisible.get(c.id)) continue;
-        const threat = m.boss || m.def?.role === 'boss' ? 'boss' : m.def?.role === 'elite' ? 'elite' : 'normal';
-        marks.push({ id: c.id, threat, defId: c.defId, depth: state.depth, name: c.name });
-      }
+    let marks: ThreatMark[] = [];
+    const order = this.combat?.combat?.order;
+    if (state.mode === 'combat' && !state.finished && order) {
+      // Only creatures in this fight's initiative order: never monsters elsewhere on the floor.
+      marks = selectThreatMarks(
+        order,
+        state.monsters.map((m) => {
+          const c = m.creature;
+          const threat = m.boss || m.def?.role === 'boss' ? 'boss' : m.def?.role === 'elite' ? 'elite' : 'normal';
+          return { id: c.id, dead: c.dead || c.hp <= 0, hostile: true, visible: !!state.entityVisible.get(c.id), mark: { id: c.id, threat, defId: c.defId, depth: state.depth, name: c.name } };
+        }),
+      );
     }
     const key = marks.map((m) => `${m.id}:${m.threat}`).join(',');
     if (key === this.threatKey) return;
