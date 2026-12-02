@@ -80,6 +80,7 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   potion_of_speed: 0.5,
   potion_of_flying: 0.5,
   oil_of_slipperiness: 0.5,
+  dust_of_appearance: 0.5, // situational
   potion_of_heroism: 0.5,
   potion_of_growth: 0.5,
   // A bottled spell of level 1 to 4: priced like a low Spell Scroll, well under a true potion of its rarity.
@@ -601,6 +602,8 @@ function timedConsumable(o: {
   passives: PassiveEffect[];
   fights: number;
   hover?: boolean;
+  /** HOUSE RULE: also works on the drinker's companion (ItemDef.sharesWithCompanion). */
+  shares?: boolean;
   description: string;
 }): ItemDef {
   const timed: { effect: 'timed'; passives: PassiveEffect[]; fights: number; hover?: boolean } = {
@@ -619,6 +622,7 @@ function timedConsumable(o: {
     cost: priceOf(o.family, o.rarity),
     icon: 'potion',
     rarity: o.rarity,
+    ...(o.shares ? { sharesWithCompanion: true } : {}),
     consumable: timed,
   };
 }
@@ -633,10 +637,14 @@ function potionsOfResistance(): ItemDef[] {
       rarity: 'uncommon',
       fights: 3,
       passives: [{ type: 'resistance', damageType: t }],
-      description: `Half ${t} damage for 3 fights.`,
+      shares: true,
+      description: sharedText(true, `Half ${t} damage for 3 fights.`),
     }),
   );
 }
+
+/** "You and your companion" for a potion that also works on the companion (the HOUSE RULE flag `sharesWithCompanion`). */
+const sharedText = (shares: boolean, text: string): string => (shares ? `You and your companion: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text);
 
 const fightsText = (n: number): string => (n === 1 ? 'for the next fight' : `for the next ${n} fights`);
 
@@ -647,12 +655,16 @@ function spellPotions(): ItemDef[] {
     .map((d) =>
       timedConsumable({
         id: `potion_of_${d.id}`,
-        name: `Potion of ${d.name}`,
+        name: (d.potion as NonNullable<BuffDef['potion']>).name ?? `Potion of ${d.name}`,
         family: 'spell_potion',
         rarity: (d.potion as NonNullable<BuffDef['potion']>).rarity,
         fights: d.fights,
         passives: d.passives,
-        description: d.passives.every((p) => p.type === 'tempHp') ? `${d.summary.replace(/\.$/, '')} when drunk.` : `${d.summary.replace(/\.$/, '')}, ${fightsText(d.fights)}.`,
+        ...((d.potion as NonNullable<BuffDef['potion']>).shares ? { shares: true } : {}),
+        description: sharedText(
+          (d.potion as NonNullable<BuffDef['potion']>).shares === true,
+          d.passives.every((p) => p.type === 'tempHp') ? `${d.summary.replace(/\.$/, '')} when drunk.` : `${d.summary.replace(/\.$/, '')}, ${fightsText(d.fights)}.`,
+        ),
       }),
     );
 }
@@ -1880,14 +1892,15 @@ function build(): MagicFamily[] {
         rarity: 'rare',
         fights: 3,
         passives: [{ type: 'tempHp', amount: 10 }, { type: 'bless' }],
-        description: '10 temporary hit points now, and +1d4 to attack rolls and saves for 3 fights.',
+        shares: true,
+        description: sharedText(true, '10 temporary hit points now, and +1d4 to attack rolls and saves for 3 fights.'),
       }),
     ]),
   );
   // ORIGINAL items (not in the SRD): SRD buff and defense spells in a bottle, for a party with no full caster. Each does
   // what the spell does, without concentration; "10 minutes" is 1 fight and "1 hour" or more is 3, as for the potions above.
   families.push(fam('spell_potion', null, spellPotions()));
-  // Oil of Slipperiness: Freedom of Movement for 8 hours (3 fights); the grease-on-the-ground use is not modelled.
+  // Oil of Slipperiness: Freedom of Movement for 8 hours (3 fights, HOUSE RULE: the whole oil, for you and your companion); the grease-on-the-ground use is not modelled.
   families.push(
     fam('oil_of_slipperiness', 'Oil of Slipperiness', [
       timedConsumable({
@@ -1899,8 +1912,27 @@ function build(): MagicFamily[] {
         passives: [
           { type: 'conditionImmunity', condition: 'paralyzed' },
           { type: 'conditionImmunity', condition: 'restrained' },
+          { type: 'conditionImmunity', condition: 'grappled' },
+          { type: 'conditionImmunity', condition: 'slowed' },
+          { type: 'freedom' },
         ],
-        description: 'Immune to paralyzed and restrained for 3 fights.',
+        shares: true,
+        description: sharedText(true, 'Cannot be paralyzed, restrained, grappled or slowed. Grapples fall away and difficult terrain is free, for 3 fights.'),
+      }),
+    ]),
+  );
+  // ORIGINAL (not in the SRD): Dust of Appearance. Thrown in a fight at a spot within 20 ft: invisible creatures in the 10-ft cloud
+  // become visible and cannot hide or turn invisible for 1 minute (10 rounds). A thrown item, not a drink: see the `dustReveal` action in character.ts.
+  families.push(
+    fam('dust_of_appearance', null, [
+      timedConsumable({
+        id: 'dust_of_appearance',
+        name: 'Dust of Appearance',
+        family: 'dust_of_appearance',
+        rarity: 'uncommon',
+        fights: 1,
+        passives: [{ type: 'revealInvisible', rounds: 10 }],
+        description: 'Throw it at a spot within 20 ft: invisible creatures in the 10-ft cloud become visible and cannot hide or turn invisible for 10 rounds.',
       }),
     ]),
   );

@@ -12,7 +12,7 @@ const DAMAGE_TYPES: DamageType[] = [
   'acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder',
 ];
 const CONDITIONS: Condition[] = [
-  'blinded', 'charmed', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious', 'dodging', 'disengaged',
+  'blinded', 'charmed', 'frightened', 'grappled', 'incapacitated', 'invisible', 'paralyzed', 'poisoned', 'prone', 'restrained', 'slowed', 'stunned', 'unconscious', 'dodging', 'disengaged',
 ];
 const CREATURE_TYPES: CreatureType[] = [
   'aberration', 'beast', 'celestial', 'construct', 'dragon', 'elemental', 'fey', 'fiend', 'giant', 'humanoid', 'monstrosity', 'ooze', 'plant', 'undead',
@@ -88,7 +88,8 @@ const EXPECTED_COUNTS: Record<string, number> = {
   potion_of_flying: 1,
   oil_of_slipperiness: 1,
   potion_of_heroism: 1,
-  spell_potion: 14,
+  spell_potion: 15,
+  dust_of_appearance: 1,
   potion_of_growth: 1,
   bane_weapon: 72,
   runed_weapon: 450,
@@ -188,6 +189,10 @@ function checkPassive(id: string, p: PassiveEffect): void {
     case 'deathWard':
     case 'attackAdvantage':
     case 'unseen':
+    case 'freedom':
+      break;
+    case 'revealInvisible':
+      expect(p.rounds, id).toBeGreaterThan(0);
       break;
     case 'mirrorImage':
       expect(p.images, id).toBeGreaterThan(0);
@@ -524,7 +529,7 @@ describe('ORIGINAL items', () => {
     // The Gloves of the Cat, Lynx and Panther are original too.
     for (const score of [19, 21, 23]) expect(ORIGINAL_ITEM_IDS.has(`gloves_of_dexterity_${score}`)).toBe(true);
     // The other original items are the bottled spells: timed potions, none with an SRD item's name.
-    expect(potions.length).toBe(14);
+    expect(potions.length).toBe(16);
     for (const id of potions) {
       const i = byId.get(id);
       expect(i?.consumable?.effect, id).toBe('timed');

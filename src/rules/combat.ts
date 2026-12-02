@@ -354,6 +354,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const forgoOne = new Set<string>();
   /** Commander's Strike: the superiority die an ordered ally adds to the one attack it makes now. */
   const commandDie = new Map<string, string>();
+  /** Dust of Appearance: creature id -> the last round it stays revealed (no invisibility, no hiding, no turning invisible). */
+  const revealed = new Map<string, number>();
+  const isRevealed = (c: Creature): boolean => (revealed.get(c.id) ?? -1) >= round;
   /** Stunning Strike: the round a creature last stunned a target (no chaining on the same target in consecutive rounds, like other turn denial). */
   const stunnedLast = new Map<string, number>();
   /** Spell state (all per fight; nothing here outlives the combat). */
@@ -476,7 +479,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   let lastAttackOutcome: AttackOutcome = 'miss';
   /** The natural d20 of the last attack roll (Sword of Sharpness, Vorpal Sword and the like act on a natural 20 only). */
   let lastAttackD20 = 0;
-  const speedOf = (c: Creature): number => (held.has(c.id) ? 0 : Math.max(0, effectiveSpeed(c) - (slowed.get(c.id)?.cells ?? 0)));
+  const speedOf = (c: Creature): number => (held.has(c.id) ? 0 : Math.max(0, effectiveSpeed(c) - (hasFlag(c, 'freedom') ? 0 : (slowed.get(c.id)?.cells ?? 0))));
   let events: GameEvent[] = [];
 
   /** Intimidation (CombatOptions.intimidationDc): the leader is the highest-XP non-boss monster that starts the fight. */
@@ -910,7 +913,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const t = a.targeting;
     const melee = t.kind === 'creature' && t.melee;
     const d = chebyshev(att.pos, tgt.pos);
-    const cm = attackModeFromConditions(att, tgt, d <= 1);
+    // Dust of Appearance: a revealed creature gets nothing from being invisible, as attacker or as target.
+    const unveiled = (x: Creature): Creature => (isRevealed(x) && hasCondition(x, 'invisible') ? { ...x, conditions: x.conditions.filter((k) => k.condition !== 'invisible') } : x);
+    const cm = attackModeFromConditions(unveiled(att), unveiled(tgt), d <= 1);
     let adv = cm.adv;
     let dis = cm.dis;
     let bonus = a.attack?.bonus ?? 0;
@@ -947,7 +952,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Defender: the part of the bonus moved to Armor Class no longer counts on the attack roll.
     bonus -= defenderGuard(att, a);
     // Greater Invisibility: the unseen attacker has advantage.
-    if (hasFlag(att, 'attackAdv')) adv = true;
+    if (hasFlag(att, 'attackAdv') && !isRevealed(att)) adv = true;
     if (studied.get(att.id)?.targetId === tgt.id) adv = true;
     if (blinkAdv.has(att.id)) adv = true;
     if (opener.has(att.id)) adv = true;
@@ -976,7 +981,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Cloak of Displacement: attack rolls against the wearer have disadvantage until it is hit.
     if (displaced.has(tgt.id) && !isIncapacitated(tgt)) dis = true;
     // Potions of Blur and of Protection: attack rolls against the drinker have disadvantage (for Protection, by the warded creature types).
-    if (hasFlag(tgt, 'blur') && !isIncapacitated(tgt)) dis = true;
+    if (hasFlag(tgt, 'blur') && !isIncapacitated(tgt) && !(hasFlag(tgt, 'unseen') && isRevealed(tgt))) dis = true;
     const attType = MONSTERS.find((m) => m.id === att.defId)?.type;
     if (attType && hasFlag(tgt, `ward_${attType}`)) dis = true;
     // Spellguard Shield: spell attack rolls against the bearer have disadvantage.
@@ -1585,6 +1590,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function addCondition(target: Creature, a: NonNullable<ActionDef['applies']> | NonNullable<ActionDef['alsoApplies']>[number], source: Creature): void {
     if (!isAlive(target) || immuneTo(target, a.condition, source)) return;
+    // Dust of Appearance: a revealed creature cannot turn invisible.
+    if (a.condition === 'invisible' && isRevealed(target)) return;
     let rounds: number | null = a.rounds ?? null;
     // `rounds` counts the source's own following turns: applied during its own turn, the current one does not count.
     if (rounds !== null && source.id === turn.creatureId && source.id !== target.id) rounds += 1;
@@ -1640,6 +1647,26 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   const isWeaponAttack = (a: ActionDef): boolean =>
     a.id.startsWith('atk_') || a.id.startsWith('throw_') || a.id.startsWith('offhand_') || a.id === 'unarmed' || a.effects?.includes('weaponAttack') === true;
+
+  /** Dust of Appearance on one creature: it loses any invisibility (and the hero's hiding) and cannot regain it for `rounds`. */
+  function revealCreature(o: Creature, rounds: number): void {
+    revealed.set(o.id, round + rounds);
+    o.conditions = o.conditions.filter((k) => k.condition !== 'invisible');
+    if (o.id === 'player') {
+      revealHero(o, true);
+      revealOpener(o);
+    }
+    feature(o, 'revealed', 'Revealed', {});
+    log(`${o.name} shows up in the dust.`);
+  }
+
+  /** HOUSE RULE (ItemDef.sharesWithCompanion): a protective potion also works on the drinker's companion, for the same fights. */
+  function shareWithCompanion(giver: Creature, passives: readonly PassiveEffect[]): void {
+    const pet = giver.id === 'player' ? byId.get('companion') : undefined;
+    if (!pet || !isAlive(pet) || pet.faction !== 'ally' || passives.length === 0) return;
+    applyLive(pet, passives);
+    log(`${pet.name} shares the potion.`);
+  }
 
   /** A weapon attack for the Battle Master and Monk features: the hero's weapons, and a monster's own non-magical attack rolls (claws, swords). */
   const isWeaponLike = (a: ActionDef): boolean => isWeaponAttack(a) || (!!a.attack && !isMagical(a) && !isSpellAction(a));
@@ -1992,6 +2019,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     log(`${c.name} uses ${def.name}.`);
     c.resources[`_used_${itemId}`] = { name: 'used', current: 1, max: 0, refresh: 'longRest' };
     applyLive(c, def.consumable.passives);
+    if (def.sharesWithCompanion) shareWithCompanion(c, def.consumable.passives);
     if (def.consumable.hover) for (const f of ['hover', 'ignore_fall', 'ignore_lava']) c.resources[`_${f}`] = { name: f, current: 1, max: 0, refresh: 'longRest' };
   }
 
@@ -2052,8 +2080,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       else if (p.type === 'wardVersus') for (const t of p.versus) flag(`ward_${t}`);
       else if (p.type === 'extraAttack') flag('hasteAttack');
       else if (p.type === 'attackAdvantage') flag('attackAdv');
-      else if (p.type === 'unseen') {
-        if (c.resources['_unseen'] === undefined) {
+      else if (p.type === 'freedom') {
+        flag('freedom');
+        // A grapple or restraint already on the bearer falls away at once.
+        for (const cond of [...c.conditions]) if (cond.condition === 'grappled' || cond.condition === 'restrained') removeCondition(c, cond);
+        slowed.delete(c.id);
+      } else if (p.type === 'unseen') {
+        if (c.resources['_unseen'] === undefined && !isRevealed(c)) {
           flag('unseen');
           feature(c, 'unseen', 'Invisible', {});
           undo.push(() => feature(c, 'unseenEnd', 'Visible again', {}));
@@ -3502,7 +3535,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const hs = options.heroStealth;
     if (!hs || !isAlive(hero) || opener.has(hero.id) || hasCondition(hero, 'petrified')) return;
     // Faerie Fire: an outlined creature cannot hide, and there is nothing to hide behind.
-    if (hasCondition(hero, 'outlined')) return;
+    if (hasCondition(hero, 'outlined') || isRevealed(hero)) return;
     const foes = livingFoes();
     if (foes.length === 0 || foes.some((e) => seesHero(e, hero))) return;
     const tracking = foes.filter((e) => !lost.has(e.id));
@@ -4061,6 +4094,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     // Narrow flight (a timed effect): a step over a chasm or lava costs one cell; the move may not end there (see validateMove).
     if (!Number.isFinite(sc) && hasFlag(c, 'hover') && chebyshev(from, to) === 1 && nav.inBounds(to) && (isDeadly(nav.hazardAt(to)) || (isDeadly(nav.hazardAt(from)) && nav.isWalkable(to)))) return 1;
+    // Freedom of Movement: difficult terrain (rubble, undergrowth, webs, shallow water) costs nothing extra.
+    if (sc === 2 && hasFlag(c, 'freedom')) return 1;
     // Hopling Light Feet: difficult terrain from rubble and undergrowth costs nothing extra (shallow water still does).
     if (sc === 2 && hasFlag(c, 'lightFeet') && nav.hazardAt(to) !== 'water') return 1;
     return sc === 2 && (hasFlag(c, 'flying') || hasFlag(c, 'hover')) ? 1 : sc;
@@ -4356,6 +4391,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return;
     }
     // Nature's Veil (Ranger 14): Invisible until the end of the hero's next turn (advantage on its attacks, disadvantage on attacks against it).
+    if (fx.includes('natureVeil') && isRevealed(c)) {
+      log(`${c.name} cannot vanish: the dust clings to them.`);
+      return;
+    }
     if (fx.includes('natureVeil')) {
       const added = ['unseen', 'attackAdv', 'blur'].filter((f) => !hasFlag(c, f));
       for (const f of added) c.resources['_' + f] = flagPool(f);
@@ -4376,6 +4415,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         for (const cond of t.conditions.filter((x) => x.condition === 'restrained' && x.sourceId === 'thin_ice')) removeCondition(t, cond);
         climbIce(t);
       }
+      return;
+    }
+    // Dust of Appearance: thrown at a point within 20 ft; every creature in the 10-ft cloud is revealed for the given rounds.
+    const dustRounds = fxVal(a, 'dustReveal');
+    if (dustRounds !== undefined) {
+      const origin = point ?? c.pos;
+      const cells = computeAreaCells(nav, c.pos, origin, 4, { shape: 'sphere', size: 2 });
+      log(`${c.name} throws a pinch of dust.`);
+      for (const o of all) if (isAlive(o) && cells.some((q) => q.x === o.pos.x && q.y === o.pos.y)) revealCreature(o, parseInt(dustRounds, 10));
       return;
     }
     const sacred = fxVal(a, 'sacredWeapon');
@@ -4618,6 +4666,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first, before Initiative (and before an Ambush turn).
       if (options.precast && hero && isAlive(hero)) runPrecast(hero, options.precast);
       if (hero && isAlive(hero)) runArmorRune(hero);
+      // HOUSE RULE: the hero's protective potions that are still running also work on the companion.
+      if (hero && isAlive(hero) && hero.sharedPassives) shareWithCompanion(hero, hero.sharedPassives);
       if (options.heroUnseen && hero && isAlive(hero)) {
         opener.add(hero.id);
         if (SURPRISE.loseFirstTurn) for (const id of surprised) if (byId.get(id)?.faction === 'enemy') lostTurn.add(id);

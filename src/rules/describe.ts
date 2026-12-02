@@ -66,6 +66,8 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'fightRegen': return `Regain ${p.dice} hit points after every fight you win`;
     case 'thrownDamage': return `+${p.dice} ${p.damageType} when thrown${p.versusExtra ? ` (another ${p.versusExtra} against ${(p.versus ?? []).join(', ')})` : ''}`;
     case 'venom': return `Once a long rest, the first hit: DC ${p.dc} Constitution save or +${p.dice} ${p.damageType} and Poisoned`;
+    case 'freedom': return 'Grapples and restraints fall away; difficult terrain costs no extra movement; nothing slows you';
+    case 'revealInvisible': return 'Thrown dust: invisible creatures in the cloud become visible and cannot hide or vanish for 1 minute';
     case 'runedSpell': return null;
     case 'runedArmor': return null;
   }

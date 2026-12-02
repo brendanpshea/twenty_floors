@@ -687,6 +687,8 @@ export interface Creature {
   resources: Record<string, ResourcePool>;
   /** Automatic riders the hero fights with (Divine Smite, Hunter's Mark), with the player's policy for each. */
   riders?: RiderState[];
+  /** Passives of the hero's potions that also work on its companion (ItemDef.sharesWithCompanion); the combat engine puts them on the companion as the fight begins. */
+  sharedPassives?: PassiveEffect[];
   visual: VisualSpec;
   dead: boolean;
   /**
@@ -965,7 +967,14 @@ export type PassiveEffect =
   /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). */
   | { type: 'castSpell'; spellId: string; charges: number; saveDc?: number; attackBonus?: number }
   /** Narrow flight: crosses pits, lava and water freely, cannot end a move over a pit or lava, cannot be pushed into one. */
-  | { type: 'flight' };
+  | { type: 'flight' }
+  /**
+   * Freedom of Movement (the rest of it; a potion adds the conditionImmunity passives for paralyzed, restrained, grappled and slowed):
+   * grapples and restraints already on the bearer fall away, difficult terrain costs no extra movement, and nothing slows it.
+   */
+  | { type: 'freedom' }
+  /** Dust of Appearance: thrown at a point, the creatures in its cloud lose any invisibility and cannot hide or turn invisible for this many rounds. */
+  | { type: 'revealInvisible'; rounds: number };
 
 /**
  * A passing effect on the hero (a potion, a scroll). Durations are counted in
@@ -1037,6 +1046,12 @@ export interface ItemDef {
   };
   /** AC bonus for shields. */
   shieldBonus?: number;
+  /**
+   * HOUSE RULE: a protective potion or oil also works, automatically and for the same duration, on the drinker's companion
+   * (applied at the start of each fight it lasts, and at once when it is drunk in a fight). Set on Heroism, Bless, Resistance,
+   * Protection, Freedom and the Oil of Slipperiness.
+   */
+  sharesWithCompanion?: boolean;
   /** A stat tome or manual (kind 'consumable', but not a potion): read out of combat, it raises this ability by 2 and its cap by 2. Never sold. */
   tome?: Ability;
   consumable?:
