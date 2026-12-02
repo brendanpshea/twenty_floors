@@ -92,13 +92,17 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
     const pick = drinks[0];
     if (pick && missing >= pick.avg * 0.6) return { type: 'action', actionId: pick.a.id };
   }
+  // Threat potions (Freedom, Protection, Dust of Appearance): used when the foe they answer is in the fight.
+  const answer = threatUse(combat, c);
+  if (answer) return answer;
   // Timed consumables (a potion of heroism, of flying...) are used for a boss fight: once, in its first rounds, as a bonus action.
   if (!combat.turn.bonusUsed && combat.round <= 2 && combat.creatures().some((o) => isAlive(o) && o.faction === 'enemy' && (MONSTERS.find((m) => m.id === o.defId)?.role === 'boss' || kitOf(o) !== undefined))) {
     // The boss's kit has a bane (src/rules/bossKits.ts): that potion first, whatever else the hero carries.
     const kit = combat.creatures().map((o) => (isAlive(o) && o.faction === 'enemy' ? kitOf(o) : undefined)).find((k) => k !== undefined);
     const ready = (a: { id: string }): boolean => a.id.startsWith('use_') && !c.resources[`_used_${a.id.slice(4)}`] && combat.canUse(a.id).ok;
+    const plain = (a: { id: string }): boolean => ready(a) && !THREAT_ITEMS.has(a.id.slice(4));
     const bane = kit ? c.actions.find((a) => ready(a) && kit.banes.includes(a.id.slice(4))) : undefined;
-    const use = bane ?? c.actions.find(ready);
+    const use = bane ?? c.actions.find(plain);
     if (use) return { type: 'action', actionId: use.id };
   }
   if (combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
@@ -118,6 +122,44 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   }
   if (c.hp <= c.maxHp * 0.35 && combat.canUse('spell_cure_wounds').ok && !combat.turn.actionUsed && !c.actions.some((a) => a.id.startsWith('drink_') && combat.canUse(a.id).ok)) {
     return { type: 'action', actionId: 'spell_cure_wounds', targetId: c.id };
+  }
+  return null;
+}
+
+/** Potions that answer one kind of foe; the bot drinks them for that foe (threatUse), not in every boss fight. */
+const FREEDOM_ITEMS = ['potion_of_freedom_of_movement', 'oil_of_slipperiness'];
+const WARDING_ITEMS = ['potion_of_protection'];
+const DUST_ITEMS = ['dust_of_appearance'];
+const THREAT_ITEMS = new Set([...FREEDOM_ITEMS, ...WARDING_ITEMS, ...DUST_ITEMS]);
+const WARDED_TYPES = ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'];
+const BINDING = ['paralyzed', 'restrained', 'grappled', 'slowed'];
+const MIND = ['charmed', 'frightened'];
+
+const appliesAny = (h: Creature, conditions: string[]): boolean =>
+  h.actions.some((a) => (a.applies !== undefined && conditions.includes(a.applies.condition)) || (a.alsoApplies ?? []).some((e) => conditions.includes(e.condition)));
+
+/**
+ * Threat potions, a bonus action (the dust, an action) while the matching foe is in the fight: Freedom (Draught of Loose Limbs, Oil of
+ * Slipperiness) against a foe that paralyzes, restrains, grapples or slows; Protection (Warding Draught) against aberrations,
+ * celestials, elementals, fey, fiends and undead that charm or frighten (or a boss of those types, or two of them); the Dust of
+ * Appearance thrown at an invisible foe within 20 ft. Each is used once.
+ */
+export function threatUse(combat: CombatApi, c: Creature): Command | null {
+  const foes = combat.creatures().filter((o) => isAlive(o) && o.faction === 'enemy');
+  if (foes.length === 0) return null;
+  const ready = (ids: string[]): string | undefined => ids.find((id) => c.actions.some((a) => a.id === `use_${id}`) && !c.resources[`_used_${id}`] && combat.canUse(`use_${id}`).ok);
+  const typeOf = (o: Creature): string | undefined => MONSTERS.find((m) => m.id === o.defId)?.type;
+  const free = ready(FREEDOM_ITEMS);
+  if (free && !hasFlag(c, 'freedom') && foes.some((h) => appliesAny(h, BINDING))) return { type: 'action', actionId: `use_${free}` };
+  const ward = ready(WARDING_ITEMS);
+  if (ward && !WARDED_TYPES.some((t) => hasFlag(c, `ward_${t}`))) {
+    const warded = foes.filter((h) => WARDED_TYPES.includes(typeOf(h) ?? ''));
+    if (warded.some((h) => appliesAny(h, MIND) || MONSTERS.find((m) => m.id === h.defId)?.role === 'boss') || warded.length >= 2) return { type: 'action', actionId: `use_${ward}` };
+  }
+  const dust = ready(DUST_ITEMS);
+  if (dust) {
+    const hidden = foes.find((h) => (h.conditions.some((x) => x.condition === 'invisible') || hasFlag(h, 'unseen')) && Math.max(Math.abs(h.pos.x - c.pos.x), Math.abs(h.pos.y - c.pos.y)) <= 4);
+    if (hidden) return { type: 'action', actionId: `use_${dust}`, point: { x: hidden.pos.x, y: hidden.pos.y } };
   }
   return null;
 }

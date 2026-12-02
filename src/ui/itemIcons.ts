@@ -72,6 +72,7 @@ const POTION: Record<string, ItemIconName> = {
   potion_of_heroism: 'potion_luck', potion_of_bless: 'potion_starlight', potion_of_shield_of_faith: 'potion_starlight', potion_of_false_life: 'potion_heart',
   potion_of_longstrider: 'potion_feather', potion_of_protection: 'potion_starlight', potion_of_aid: 'potion_heart', potion_of_blur: 'potion_vapour',
   potion_of_barkskin: 'potion_tonic', potion_of_fire_shield: 'potion_fire', potion_of_mirror_image: 'potion_moon', potion_of_death_ward: 'potion_death',
+  potion_of_freedom_of_movement: 'potion_feather', dust_of_appearance: 'potion_vapour',
   potion_of_greater_invisibility: 'potion_vapour', potion_of_polymorph: 'potion_moon', potion_of_stoneskin: 'potion_tonic',
 };
 

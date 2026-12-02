@@ -18,7 +18,7 @@ import { abilityMod, flagPool } from './util';
  *   searchable cache off the boss room, with a note (the hint); the bot and the companion use `banesOf` / `kitOf` to play around it.
  *
  * TODO (kits that wait on items another change is adding): Stunning Strike (Monk), Reckless Attack (Barbarian), Menacing Attack and
- * Commander's Strike (Battle Master), Dust of Appearance (Assassin / invisible foes), bottled Freedom of Movement and bottled Protection
+ * Commander's Strike (Battle Master), Dust of Appearance as an Assassin bane (it reveals the unseen, it does not stop a sneak attack), Warding Draught
  * from Evil and Good (a second bane for the Dark priest and the undead kits).
  */
 
@@ -166,7 +166,7 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It spoils its aim.',
     name: 'Assassin',
     hint: 'Notes warn the boss strikes from the blind side. Anything that makes it miss blunts the knife.',
-    danger: 'It stabs for big extra damage unless it misses.',
+    danger: 'It stabs hard from the blind side.',
     trigger: 'start',
     eligible: { goblin_boss: 2, pirate_captain: 2, tough_boss: 2, cloaker: 3, gladiator: 1, vampire_spawn: 1 },
     banes: ['potion_of_blur', 'potion_of_mirror_image', 'potion_of_greater_invisibility'],
@@ -182,10 +182,10 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It frees you.',
     name: 'Grappler',
     hint: 'Notes warn the boss seizes and crushes. Slick oil or a giant\'s strength breaks the hold.',
-    danger: 'It grabs you, then hits you while you are held.',
+    danger: 'It grabs you, then hits you hard.',
     trigger: 'start',
     eligible: { ogre: 2, hill_giant: 2, stone_giant: 2, otyugh: 3, shambling_mound: 3, chuul: 2, treant: 2, werebear: 2 },
-    banes: ['oil_of_slipperiness', 'potion_of_giant_strength_hill'],
+    banes: ['potion_of_freedom_of_movement', 'oil_of_slipperiness', 'potion_of_giant_strength_hill'],
     apply(boss) {
       // Seize: a bonus-action grapple (Strength save). A grappled hero is also held fast (Restrained), so it is hit with advantage.
       const dc = dcOf(boss, 'str');
@@ -208,7 +208,7 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It stops the howl.',
     name: 'Pack alpha',
     hint: 'Notes warn the boss howls when hurt, and the pack loses its nerve. Courage helps.',
-    danger: 'It howls when hurt. A brave heart ignores it.',
+    danger: 'It howls when hurt. Stay brave.',
     trigger: 'bloodied',
     eligible: { goblin_boss: 3, ghoul: 3, werebear: 2, hill_giant: 1 },
     banes: ['potion_of_heroism'],
@@ -235,7 +235,7 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It beats its speed.',
     name: 'Warlord',
     hint: 'Notes warn the boss fights on when hurt, swinging twice. Speed beats it.',
-    danger: 'When hurt it swings twice and shrugs off spells.',
+    danger: 'When hurt it swings twice.',
     trigger: 'bloodied',
     eligible: { pirate_captain: 3, tough_boss: 3, gladiator: 3, goblin_boss: 1 },
     banes: ['potion_of_speed'],
@@ -272,10 +272,10 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It stops the hold.',
     name: 'Dark priest',
     hint: 'Notes warn the boss freezes people in place. Slippery limbs cannot be held.',
-    danger: 'It can freeze you in place. Do not let it.',
+    danger: 'It can freeze you in place.',
     trigger: 'recharge',
     eligible: { goblin_boss: 2, green_hag: 2, night_hag: 2, vampire_spawn: 2, oni: 2, ghoul: 1 },
-    banes: ['oil_of_slipperiness'],
+    banes: ['potion_of_freedom_of_movement', 'oil_of_slipperiness'],
     apply(boss) {
       // Hold Person on its first turn, then again whenever it recharges on a 5 or 6.
       const dc = casterOf(boss).dc + 2;
@@ -298,7 +298,7 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It dulls the light.',
     name: 'Spirit guardian',
     hint: 'Notes warn the boss walks in a ring of fierce light. Warding against it helps a lot.',
-    danger: 'A ring of spirits burns everything near it.',
+    danger: 'Spirits burn all who stand close.',
     trigger: 'start',
     eligible: { vampire_spawn: 2, ghoul: 2, night_hag: 2, green_hag: 2, oni: 1 },
     banes: ['potion_of_resistance_radiant'],
@@ -312,7 +312,7 @@ export const BOSS_KITS: BossKit[] = [
     nudge: 'It cancels the curse.',
     name: 'Hexer',
     hint: 'Notes warn the boss curses its foes, so they fail more. A blessing cancels it.',
-    danger: 'It curses you: smaller attacks and weaker saves.',
+    danger: 'It curses you. You hit and save worse.',
     trigger: 'start',
     eligible: { green_hag: 3, night_hag: 3, mage: 2, oni: 2, rakshasa: 2, archmage: 2, goblin_boss: 1 },
     banes: ['potion_of_bless', 'potion_of_heroism'],

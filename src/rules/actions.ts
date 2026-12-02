@@ -50,6 +50,38 @@ export function aggressiveAction(): ActionDef {
   };
 }
 
+export const RECKLESS_ID = 'reckless_attack';
+export const COMMANDERS_STRIKE_ID = 'commanders_strike';
+
+/** Reckless Attack (Barbarian): free, before the first attack of the turn. Advantage on melee weapon attacks, and on attacks against you, until your next turn. */
+export function recklessAction(): ActionDef {
+  return {
+    id: RECKLESS_ID,
+    name: 'Reckless Attack',
+    description: 'Before your first attack: advantage on your melee weapon attacks this turn, but attacks against you have advantage until your next turn.',
+    icon: 'aggressive',
+    cost: 'free',
+    targeting: { kind: 'self' },
+    effects: ['reckless'],
+  };
+}
+
+/**
+ * Commander's Strike (Battle Master): give up one attack and use a bonus action. An ally that can see you makes one weapon attack
+ * as a reaction, adding one superiority die to the damage.
+ */
+export function commandersStrikeAction(): ActionDef {
+  return {
+    id: COMMANDERS_STRIKE_ID,
+    name: "Commander's Strike",
+    description: 'Bonus action, giving up one attack: an ally within 30 ft that sees you makes a weapon attack as a reaction, adding a superiority die to the damage.',
+    icon: 'aggressive',
+    cost: 'bonus',
+    targeting: { kind: 'creature', melee: false, range: 6, friendly: true },
+    effects: ['commandersStrike'],
+  };
+}
+
 export const SHOVE_PUSH_ID = 'shove_push';
 export const SHOVE_TRIP_ID = 'shove_trip';
 

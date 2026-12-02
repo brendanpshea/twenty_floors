@@ -177,6 +177,8 @@ export const PASSIVE_FLAGS = {
   armorRune: '_armorRune',
   /** Followed by a creature type: attacks by that type have disadvantage. */
   wardPrefix: '_ward_',
+  /** Freedom of Movement: difficult terrain is free, speed cannot be cut, grapples and restraints fall away. */
+  freedom: '_freedom',
   /** Pool whose current value is the bonus. */
   rangedAc: '_rangedAc',
   /** Pool whose current value is the reach in cells; the two flags beside it say how it works. */

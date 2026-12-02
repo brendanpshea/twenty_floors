@@ -26,20 +26,21 @@ export interface BuffDef {
   /** One sentence for the player; the potion adds how long it lasts. */
   summary: string;
   /** Rarity and whether a potion of it exists. Omitted: the spell is for casters only. */
-  potion?: { rarity: ItemRarity; srdName?: string };
+  /** `name`: the bottle's own name (default "Potion of <spell>"). `shares`: the potion also works on the drinker's companion (ItemDef.sharesWithCompanion). */
+  potion?: { rarity: ItemRarity; srdName?: string; name?: string; shares?: boolean };
 }
 
 const b = (d: BuffDef): BuffDef => d;
 
 export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
   [
-    b({ id: 'bless', name: 'Bless', level: 1, concentration: true, fights: 1, passives: [{ type: 'bless' }], summary: 'Adds 1d4 to your attack rolls and saving throws.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'bless', name: 'Bless', level: 1, concentration: true, fights: 1, passives: [{ type: 'bless' }], summary: 'Adds 1d4 to your attack rolls and saving throws.', potion: { rarity: 'uncommon', shares: true } }),
     b({ id: 'shield_of_faith', name: 'Shield of Faith', level: 1, concentration: true, fights: 1, passives: [{ type: 'acBonus', amount: 2 }], summary: '+2 Armor Class.', potion: { rarity: 'uncommon' } }),
     // 2d4 + 4 Temporary Hit Points; the average is given.
     b({ id: 'false_life', name: 'False Life', level: 1, concentration: false, fights: 1, passives: [{ type: 'tempHp', amount: 9 }], summary: '9 temporary hit points.', potion: { rarity: 'uncommon' } }),
     b({ id: 'longstrider', name: 'Longstrider', level: 1, concentration: false, fights: 3, passives: [{ type: 'speedBonus', cells: 2 }], summary: '+10 ft speed.', potion: { rarity: 'uncommon' } }),
     // Attack disadvantage by the attacker's type is the `ward_<type>` flags; combat.ts also makes the holder immune to being Charmed or Frightened by those types (and gives advantage on saves against such effects already on it). Not kept: possession.
-    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack with disadvantage and cannot charm or frighten you.', potion: { rarity: 'uncommon' } }),
+    b({ id: 'protection', name: 'Protection from Evil and Good', level: 1, concentration: true, fights: 1, passives: [{ type: 'wardVersus', versus: ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'] }], summary: 'Aberrations, celestials, elementals, fey, fiends and undead attack with disadvantage and cannot charm or frighten you.', potion: { rarity: 'uncommon', name: 'Warding Draught', shares: true } }),
     b({ id: 'aid', name: 'Aid', level: 2, concentration: false, fights: 3, passives: [{ type: 'maxHpBonus', flat: 5 }], summary: 'Raises your hit points and their maximum by 5.', potion: { rarity: 'uncommon' } }),
     b({ id: 'blur', name: 'Blur', level: 2, concentration: true, fights: 1, passives: [{ type: 'attackersDisadvantage' }], summary: 'Attacks against you have disadvantage.', potion: { rarity: 'uncommon' } }),
     // Armor Class cannot be less than 17.
@@ -57,8 +58,8 @@ export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
     b({ id: 'armor_of_agathys_3', name: 'Armor of Agathys', level: 3, concentration: false, fights: 1, passives: [{ type: 'tempHp', amount: 15 }, { type: 'retaliate', dice: '15', damageType: 'cold', name: 'Armor of Agathys' }], summary: '15 temporary hit points; a creature that hits you in melee takes 15 cold damage.' }),
     // Resistance to one energy type (combat.ts picks the type the enemies deal most, fire as a fallback; fire here is that fallback).
     b({ id: 'protection_from_energy', name: 'Protection from Energy', level: 3, concentration: true, fights: 1, passives: [{ type: 'resistance', damageType: 'fire' }], summary: 'Resistance to one energy type.' }),
-    // Speed and spells cannot Paralyze or Restrain you. Not kept: ignoring difficult terrain and escaping nonmagical restraints.
-    b({ id: 'freedom_of_movement', name: 'Freedom of Movement', level: 4, concentration: false, fights: 1, passives: [{ type: 'conditionImmunity', condition: 'paralyzed' }, { type: 'conditionImmunity', condition: 'restrained' }], summary: 'Cannot be paralyzed or restrained.' }),
+    // Nothing paralyzes, restrains, grapples or slows you (every source, not only magic: HOUSE RULE, simpler than tracking what is magical); a grapple already on you falls away, and difficult terrain costs no extra movement.
+    b({ id: 'freedom_of_movement', name: 'Freedom of Movement', level: 4, concentration: false, fights: 1, passives: [{ type: 'conditionImmunity', condition: 'paralyzed' }, { type: 'conditionImmunity', condition: 'restrained' }, { type: 'conditionImmunity', condition: 'grappled' }, { type: 'conditionImmunity', condition: 'slowed' }, { type: 'freedom' }], summary: 'Cannot be paralyzed, restrained, grappled or slowed. Grapples fall away and difficult terrain costs no extra movement.', potion: { rarity: 'rare', name: 'Draught of Loose Limbs', shares: true } }),
     // Warm shield: resistance to cold; a creature that hits you with a melee attack takes 2d8 fire. (The chill shield is the mirror image and is not offered.)
     b({ id: 'fire_shield', name: 'Fire Shield', level: 4, concentration: false, fights: 1, passives: [{ type: 'resistance', damageType: 'cold' }, { type: 'retaliate', dice: '2d8', damageType: 'fire' }], summary: 'Cold resistance. Creatures that hit you in melee take 2d8 fire damage.', potion: { rarity: 'rare' } }),
     // Three duplicates; a hit is turned onto one of them on a d6 roll of 3 or higher for any duplicate left.

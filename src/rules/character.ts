@@ -756,6 +756,14 @@ function passiveSpeed(pc: PlayerCharacter): number {
   return creaturePassives(pc).reduce((n, p) => n + (p.type === 'speedBonus' ? p.cells : 0), 0);
 }
 
+/**
+ * HOUSE RULE (ItemDef.sharesWithCompanion): the passives of the hero's running potions that also work on the companion, for the same
+ * fights. Temporary hit points come once, with the drink, so they are left out here (the combat engine gives them when it is drunk in a fight).
+ */
+export function sharedPassivesOf(pc: PlayerCharacter): PassiveEffect[] {
+  return (pc.timed ?? []).filter((t) => getItem(t.id)?.sharesWithCompanion === true).flatMap((t) => t.passives.filter((p) => p.type !== 'tempHp'));
+}
+
 /** The passives the combat engine reads as hidden resource flags (they are not shown to the player). */
 function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, ResourcePool>): void {
   const ps = creaturePassives(pc);
@@ -787,6 +795,7 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
     if (p.type === 'bonusWeaponDice') resources[PASSIVE_FLAGS.bonusDice] = { name: p.dice, current: 1, max: 0, refresh: 'longRest' };
     if (p.type === 'retaliate') resources[PASSIVE_FLAGS.retaliate] = { name: `${p.dice}:${p.damageType}`, current: 1, max: 0, refresh: 'longRest' };
   }
+  if (hasPassive(pc, 'freedom')) resources[PASSIVE_FLAGS.freedom] = flagPool('freedom');
   if (hasPassive(pc, 'bless')) resources[PASSIVE_FLAGS.blessed] = flagPool('blessed');
   if (hasPassive(pc, 'attackersDisadvantage')) resources[PASSIVE_FLAGS.blur] = flagPool('blur');
   for (const p of ps) if (p.type === 'wardVersus') for (const t of p.versus) resources[PASSIVE_FLAGS.wardPrefix + t] = flagPool('ward_' + t);
@@ -1007,6 +1016,21 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     if (!item?.consumable || stack.quantity <= 0 || !quick.includes(item.id)) continue;
     const key = `item:${item.id}`;
     resources[key] = { name: item.name, current: stack.quantity, max: stack.quantity, refresh: 'longRest' };
+    const dust = item.consumable.effect === 'timed' ? item.consumable.passives.find((p) => p.type === 'revealInvisible') : undefined;
+    if (dust && dust.type === 'revealInvisible') {
+      // Dust of Appearance: thrown at a point within 20 ft, a 10-ft cloud (combat.ts plays `dustReveal`).
+      actions.push({
+        id: `use_${item.id}`,
+        name: item.name,
+        description: `Throw at a spot within 20 ft: invisible creatures within 10 ft of it become visible and cannot hide or turn invisible for ${dust.rounds} rounds.`,
+        icon: 'potion',
+        cost: 'action',
+        targeting: { kind: 'point', range: 4, area: { shape: 'sphere', size: 2 } },
+        uses: { resource: key, amount: 1 },
+        effects: [`dustReveal:${dust.rounds}`],
+      });
+      continue;
+    }
     if (item.consumable.effect === 'timed') {
       const lines = item.consumable.passives.map(describePassive).filter((t): t is string => t !== null);
       actions.push({
@@ -1200,6 +1224,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     actions,
     resources,
     ...(riders.length > 0 ? { riders } : {}),
+    ...(sharedPassivesOf(pc).length > 0 ? { sharedPassives: sharedPassivesOf(pc) } : {}),
     visual: { ...sp.info.visual },
     dead: false,
   };
@@ -1224,7 +1249,7 @@ export function syncFromCreature(pc: PlayerCharacter, creature: Creature): Playe
     const stack = next.inventory.find((s) => s.itemId === id);
     const def = getItem(id);
     // A timed consumable used in the fight starts its effect (this fight counts, so it is ticked below).
-    if (stack && def?.consumable?.effect === 'timed' && pool.current < stack.quantity) {
+    if (stack && def?.consumable?.effect === 'timed' && pool.current < stack.quantity && !def.consumable.passives.some((p) => p.type === 'revealInvisible')) {
       withTimed = addTimedEffect(withTimed, { id: def.id, name: def.name, passives: def.consumable.passives, fightsLeft: def.consumable.fights, ...(def.consumable.hover ? { hover: true } : {}) });
     }
     if (stack) stack.quantity = Math.max(0, pool.current);
@@ -1979,6 +2004,7 @@ export function useConsumable(pc: PlayerCharacter, itemId: string, rng: Rng): { 
   const effect = item.consumable;
   const stack = pc.inventory.find((s) => s.itemId === itemId && s.quantity > 0);
   if (!stack) throw new Error(`You do not have ${item.name}`);
+  if (effect.effect === 'timed' && effect.passives.some((p) => p.type === 'revealInvisible')) throw new Error('Throw it in a fight, at what you cannot see.');
   if (effect.effect === 'timed') {
     const used = addTimedEffect(pc, { id: item.id, name: item.name, passives: effect.passives, fightsLeft: effect.fights, ...(effect.hover ? { hover: true } : {}) });
     // Temporary hit points come once, with the drink; they do not stack with those already held.
