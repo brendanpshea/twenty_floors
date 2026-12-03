@@ -26,7 +26,6 @@ export const OBJECT_MODELS: Record<string, ObjectModel> = {
   obj_cage: { variant: { pack: 'q_fantasy', node: 'Cage_Small', s: 1.2 }, tintMix: 0.3, glow: 0 },
   obj_urn: { variant: { pack: 'q_fantasy', node: 'Vase_2', s: 1.2 }, tintMix: 0.2, glow: 0 },
   obj_frost_urn: { variant: { pack: 'q_fantasy', node: 'Vase_4', s: 1.5 }, tintMix: 0.55, glow: 0.3 },
-  obj_idol: { variant: { pack: 'pp_qd', node: 'statue_plinth', s: 0.55 }, tintMix: 0.6, glow: 0.3 },
 };
 
 export const objectModel = (key: string): ObjectModel | undefined => OBJECT_MODELS[key];

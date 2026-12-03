@@ -3,6 +3,7 @@ import type { AnimationAction, AnimationMixer, Material } from 'three';
 import type { AnimName, Faction, ThemeId } from '../core/types';
 import { buildRestSite } from './restSite';
 import { GeoBuilder } from './gb';
+import { buildObjectModel, disposeObjectModel, hasObjectModel } from './objectProcModels';
 
 /** A visual for one entity: either a procedural stand-in or a loaded model. */
 export interface Figure {
@@ -317,7 +318,18 @@ const OBJECT_GLOW: Record<string, number> = { obj_keg: 0.25, obj_jar: 0.4, obj_f
  * a soul jar or a canopic jar, as a few primitives in the model's own tint. Plain-looking kinds (crate, urn, sarcophagus, web bundle) carry no glow, so
  * a hidden spawner looks like dressing. Squashes on a hit like a blob.
  */
+/** Per-figure variation for the procedural object models (visual only, so a simple running count is enough). */
+let objectSeed = 0;
+
 function buildObject(key: string, tint: number): Figure {
+  // Kinds with a procedural model (src/render/objectProcModels.ts: lathe jars, a helix coil, noise-shaped pods, eggs and cocoons).
+  if (hasObjectModel(key)) {
+    const root = buildObjectModel(key, ++objectSeed) as Group;
+    const glow = new Set<Material>(root.userData['glow'] as Material[]);
+    // The self-lit parts keep their glow: flash and fade act on the rest.
+    const materials = (root.userData['materials'] as Material[]).filter((m) => !glow.has(m));
+    return { root, parts: { body: root.children[0] as Mesh }, materials, height: root.userData['height'] as number, kind: 'blob', dispose() { disposeObjectModel(root); } };
+  }
   const mat = new MeshLambertMaterial({ vertexColors: true });
   // Volatile, hatching, sealed and anchor figures are faintly self-lit in their tint, so they read at a glance; plain dressing (crate, coffin, urn, web bundle) is not.
   const glow = OBJECT_GLOW[key];
