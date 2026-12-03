@@ -2,7 +2,7 @@ import type { Rng } from '../core/rng';
 import type { Creature, DamageType, FloorPlan, GridPos, MonsterDef, NavGrid, ThemeId } from '../core/types';
 import type { TemplateId } from './summon';
 import { CellKind } from '../core/types';
-import { tacticOf } from './tactics';
+import { summarize, tacticOf } from './tactics';
 
 /**
  * FIGHT OBJECTIVES (HOUSE RULE): now and then a fight is more than "drop every enemy to 0 HP". An objective is a small clock that ticks
@@ -105,19 +105,22 @@ export const RITUAL_ELEMENT: Partial<Record<ThemeId, DamageType>> = { crypt: 'ne
 export const TOPPLE_ID = 'topple_focus';
 export const RING_ID = 'ring_gong';
 
-/** Chanters: the cults' and temples' casters by name, then any non-boss caster or controller of a kind that speaks a rite (not beasts, oozes, constructs, plants or elementals). */
+/** Chanters: the cults' and temples' casters by name, then any non-boss thinker with a spell-like action or a caster or controller routine (not beasts, oozes, constructs or plants). */
 const CHANTER_IDS = new Set(['cultist', 'cultist_fanatic', 'priest_acolyte', 'priest']);
-const CHANTER_TYPES = new Set(['humanoid', 'fiend', 'fey', 'undead', 'celestial', 'aberration', 'monstrosity']);
-/** Runners: a creature that can understand a gong and run to it (humanoids, fey, fiends, the undead, monstrosities, dragons and elementals), medium or smaller, at least 30 ft of speed; the lowest of the room is the one that runs. */
-const RUNNER_TYPES = new Set(['humanoid', 'fey', 'fiend', 'undead', 'monstrosity', 'dragon', 'elemental']);
+const NO_RITE_TYPES = new Set(['beast', 'ooze', 'construct', 'plant']);
+/** Runners: any non-boss that can understand a gong (Int 4 or more) and run to it (30 ft of speed or more), large or smaller. */
+const RUNNER_SIZES = new Set(['tiny', 'small', 'medium', 'large']);
 /** Purposes of rooms where a ritual belongs (src/gen/dressData.ts). */
 const RITUAL_PURPOSES = new Set(['shrine', 'sacrifice', 'ossuary', 'reliquary', 'sanctuary', 'tomb']);
 
 export function isChanterDef(d: MonsterDef): boolean {
-  return CHANTER_IDS.has(d.id) || (CHANTER_TYPES.has(d.type) && d.role !== 'boss' && ['caster', 'controller'].includes(tacticOf(d)));
+  if (CHANTER_IDS.has(d.id)) return true;
+  if (d.role === 'boss' || NO_RITE_TYPES.has(d.type) || d.abilities.int < 4) return false;
+  const sum = summarize(d);
+  return sum.spell > 0 || sum.control || ['caster', 'controller'].includes(tacticOf(d));
 }
 export function isRunnerDef(d: MonsterDef): boolean {
-  return RUNNER_TYPES.has(d.type) && d.role !== 'boss' && d.speedFt >= 30 && (d.size === 'tiny' || d.size === 'small' || d.size === 'medium');
+  return d.role !== 'boss' && d.abilities.int >= 4 && d.speedFt >= 30 && RUNNER_SIZES.has(d.size);
 }
 
 export const ritualRounds = (depth: number): number => (depth <= OBJECTIVES.ritual.rounds.upTo ? OBJECTIVES.ritual.rounds.early : OBJECTIVES.ritual.rounds.late);
@@ -161,8 +164,9 @@ export function planObjectives(plan: FloorPlan, placed: readonly Placed[], defOf
       return d !== undefined && isChanterDef(d);
     });
     // The runner is the lowest of the room's runner kinds (then the fastest), never the chanter.
+    const strongest = [...here].sort((x, y) => ((defOf(y.creature)?.cr ?? 0) - (defOf(x.creature)?.cr ?? 0)) || y.creature.maxHp - x.creature.maxHp || x.creature.id.localeCompare(y.creature.id))[0];
     const runner = here
-      .filter((m) => m !== chanter && defOf(m.creature) !== undefined && isRunnerDef(defOf(m.creature) as MonsterDef))
+      .filter((m) => m !== chanter && m !== strongest && defOf(m.creature) !== undefined && isRunnerDef(defOf(m.creature) as MonsterDef))
       .sort((x, y) => (defOf(x.creature) as MonsterDef).cr - (defOf(y.creature) as MonsterDef).cr || (defOf(y.creature) as MonsterDef).speedFt - (defOf(x.creature) as MonsterDef).speedFt || x.creature.id.localeCompare(y.creature.id))[0];
     const joinRoom = runner ? joinRoomFor(plan, placed, room.id) : undefined;
     const gong = runner && joinRoom !== undefined ? gongCell(plan, nav, here, runner.creature, dice.fork('gong')) : undefined;
