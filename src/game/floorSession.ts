@@ -21,6 +21,7 @@ import { cellDistance, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
 import { makeObjects } from './objects';
+import { syncObjectMarks } from './objectMarks';
 import { creatureById, lookOf, shownVisual, isSeen, livingMonsters, monsterDef, setEntityVisible } from './floorState';
 import { CAST_PREFIX, PRAYER_ID, buildHudModel } from './hudModel';
 import { makeCompanionRuntime, rebuildCompanion } from './party';
@@ -760,6 +761,7 @@ export class FloorSession {
     this.addBossChestPrompt(model);
     this.deps.ui.setHud(model);
     this.updateThreatMarks();
+    syncObjectMarks(this.state, this.combat.combat, this.deps.renderer);
     this.updateHints(model, busy);
     if (this.entered) this.lowHp.update(model, this.state);
     // A quiet moment after something happened: keep the mid-floor snapshot fresh (throttled).

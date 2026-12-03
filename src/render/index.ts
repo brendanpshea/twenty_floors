@@ -184,6 +184,7 @@ class RendererImpl implements RendererWithDebug {
       theme: () => this.plan?.theme ?? 'crypt',
       lavaY: () => this.lavaSurfaceY,
       onStep: (from, to) => this.onEntityStep(from, to),
+      objectModels: () => this.quality !== 'low',
     });
     this.rig = new CameraRig(canvas);
     this.picker = new Picker(this.rig.camera, canvas, this.entities, this.searchMarkers);
@@ -508,7 +509,7 @@ class RendererImpl implements RendererWithDebug {
 
   setEntityState(
     id: string,
-    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; silhouette?: number; searchable?: boolean; keyed?: boolean },
+    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; silhouette?: number; searchable?: boolean; keyed?: boolean; badge?: string | null },
   ): void {
     this.entities.setState(id, state);
   }

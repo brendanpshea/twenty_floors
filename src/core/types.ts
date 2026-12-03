@@ -1917,6 +1917,10 @@ export interface CombatApi {
   validTargets(actionId: string, withObjects?: boolean): string[];
   /** The attackable objects in this fight (src/core/objects.ts), broken ones included. Not in `order`; `creatures()` lists them too (they take a cell). */
   objects(): Creature[];
+  /** A hatching object: rounds left before it breaks open (counted at the start of each round); undefined for anything else. */
+  hatchLeft?(id: string): number | undefined;
+  /** What a boss draws from its standing anchors now (regen per turn start, resists all damage) and how many stand; zeros for any other creature. */
+  anchorBoonOf?(id: string): { regen: number; resistAll: boolean; standing: number };
   /** Chance (0..1) that this attack hits, or that the target fails the save; null if not applicable. */
   hitChance(actionId: string, targetId: string): number | null;
   /** A runed weapon's attack on this target: whether its spell would fire, as one short line, and the area it would cover (empty for a single target). Null for any other action. */
@@ -2154,6 +2158,8 @@ export interface Renderer3D {
       searchable?: boolean;
       /** A small gold key glints over the entity: the floor's key-carrier, or the hero holding the key up for a moment. */
       keyed?: boolean;
+      /** A round badge over an attackable object: 'hatch:3' (rounds left), 'hatch:!' (it will hatch in a fight), 'seal' (sealed) or 'anchor'; null removes it. */
+      badge?: string | null;
     },
   ): void;
   /** Rising text above an entity or cell. */

@@ -16,6 +16,7 @@ import {
   Sprite,
   SpriteMaterial,
   CanvasTexture,
+  SRGBColorSpace,
 } from 'three';
 import type { AnimationAction, Material, MeshLambertMaterial, Object3D, Quaternion } from 'three';
 import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../core/types';
@@ -23,6 +24,8 @@ import { hpBandOf } from '../core/hpBand';
 import type { ModelCache } from './modelCache';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
+import { buildObjectFigure, objectPack } from './objectModels';
+import { loadPropModels, packsReady } from './propModels';
 import { GeoBuilder } from './gb';
 import { StatusMarks, veilFor } from './statusMarks';
 import { STATUS_IDS, type StatusId } from './spellFx';
@@ -89,6 +92,9 @@ export class Entity {
   /** The floor's key: a small gold key glinting over the key-carrier (or rising over the hero as it is picked up), and how long it has been up. */
   keySprite: Sprite | null = null;
   keyT = 0;
+  /** An attackable object's badge over it (src/game/objectMarks.ts): 'hatch:3' (countdown), 'hatch:!' (will hatch), 'seal' or 'anchor'. */
+  badge: string | null = null;
+  badgeSprite: Sprite | null = null;
   /** Lasting condition and buff markers (statusMarks.ts): the ids, and the group of meshes they draw. */
   statuses: StatusId[] = [];
   statusGroup: Group | null = null;
@@ -194,6 +200,8 @@ export interface EntityHost {
   lavaY?(): number | null;
   /** A creature has just arrived at cell `to` coming from `from` (liquid ripples). */
   onStep?(from: GridPos, to: GridPos): void;
+  /** False on the low tier: attackable objects keep their procedural stand-ins instead of the prop-pack models. */
+  objectModels?(): boolean;
 }
 
 /** Owns all entities: spawning, movement, procedural and clip animation, overlays. */
@@ -285,6 +293,17 @@ export class EntityManager {
     this.pickDirty = true;
 
     const token = ++e.swapToken;
+    const pack = objectPack(visual.model);
+    if (pack && this.host.objectModels?.() !== false) {
+      const swap = (): void => {
+        const cur = this.entities.get(id);
+        if (cur !== e || e.swapToken !== token) return;
+        const fig = buildObjectFigure(visual.model, visual.tint);
+        if (fig) this.swapFigure(e, fig);
+      };
+      if (packsReady([pack])) swap();
+      else void loadPropModels('', [pack]).then(swap);
+    }
     void this.host.models.create(visual.model, visual.tint, visual).then((model) => {
       if (!model) return;
       const cur = this.entities.get(id);
@@ -600,7 +619,7 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean; badge?: string | null },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
@@ -612,6 +631,7 @@ export class EntityManager {
     if (st.marked !== undefined) this.setMarked(e, st.marked && !(e.dead && st.dead !== false));
     if (st.lost !== undefined) this.setLost(e, st.lost);
     if (st.keyed !== undefined) this.setKeyed(e, st.keyed && !e.dead);
+    if (st.badge !== undefined) this.setBadge(e, e.dead ? null : st.badge);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));
     if (st.images !== undefined) this.setImages(e, Math.max(0, Math.min(3, Math.round(st.images))));
@@ -845,6 +865,14 @@ export class EntityManager {
         e.keySprite.scale.set(0.9 * s * pulse * (0.5 + 0.5 * ease), 0.9 * s * pulse * (0.5 + 0.5 * ease), 1);
         e.keySprite.position.y = e.height * e.grow * (0.45 + 0.55 * ease) + 0.55 * ease + 0.07 * Math.sin(time * 2.6);
         e.keySprite.visible = !e.dead;
+      }
+      if (e.badgeSprite) {
+        const urgent = e.badge === 'hatch:1';
+        const pulse = 1 + (urgent ? 0.14 : 0.05) * Math.sin(time * (urgent ? 7 : 3));
+        const sz = 0.62 * Math.max(0.9, e.height / 1.4) * pulse;
+        e.badgeSprite.scale.set(sz, sz, 1);
+        e.badgeSprite.position.y = e.height * e.grow + 0.5 + 0.05 * Math.sin(time * 2.2);
+        e.badgeSprite.visible = !e.dead;
       }
       if (e.lostSprite) {
         const s = Math.max(0.8, e.height / 1.8) * e.grow;
@@ -1347,6 +1375,87 @@ export class EntityManager {
     e.root.add(sp);
   }
 
+  private badgeMats = new Map<string, SpriteMaterial | null>();
+
+  /** Show, change or remove the badge over an object (a hatching countdown, a lock, an anchor gem). */
+  private setBadge(e: Entity, badge: string | null): void {
+    if (badge === e.badge) return;
+    e.badge = badge;
+    if (e.badgeSprite) {
+      e.root.remove(e.badgeSprite);
+      e.badgeSprite = null;
+    }
+    if (!badge) return;
+    const mat = this.badgeMaterial(badge);
+    if (!mat) return;
+    const sp = new Sprite(mat);
+    sp.renderOrder = 32;
+    sp.position.y = e.height * e.grow + 0.5;
+    e.badgeSprite = sp;
+    e.root.add(sp);
+  }
+
+  /** A round badge drawn on a canvas, shared by kind: amber with the number for a countdown, a pale padlock for a sealed object, a teal gem for an anchor. Null without a canvas (tests). */
+  private badgeMaterial(badge: string): SpriteMaterial | null {
+    const have = this.badgeMats.get(badge);
+    if (have !== undefined) return have;
+    let mat: SpriteMaterial | null = null;
+    try {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 128;
+      const g = cv.getContext('2d');
+      if (g) {
+        const [kind, text = ''] = badge.split(':');
+        const colour = kind === 'hatch' ? ['#ffb23a', '#5a2a00'] : kind === 'anchor' ? ['#6ff0d0', '#0a3a34'] : ['#c8d0e0', '#2a3040'];
+        g.beginPath();
+        g.arc(64, 64, 52, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(20,16,12,0.82)';
+        g.fill();
+        g.lineWidth = 7;
+        g.strokeStyle = colour[0]!;
+        g.stroke();
+        g.fillStyle = colour[0]!;
+        g.strokeStyle = colour[1]!;
+        g.lineJoin = 'round';
+        g.lineCap = 'round';
+        if (kind === 'hatch') {
+          g.font = `bold ${text.length > 1 ? 54 : 70}px system-ui, sans-serif`;
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.lineWidth = 6;
+          g.fillText(text, 64, 68);
+        } else if (kind === 'anchor') {
+          g.beginPath();
+          g.moveTo(64, 30);
+          g.lineTo(88, 64);
+          g.lineTo(64, 98);
+          g.lineTo(40, 64);
+          g.closePath();
+          g.fill();
+          g.lineWidth = 5;
+          g.stroke();
+        } else {
+          // A padlock: body and shackle.
+          g.fillRect(44, 62, 40, 32);
+          g.lineWidth = 8;
+          g.strokeStyle = colour[0]!;
+          g.beginPath();
+          g.arc(64, 62, 15, Math.PI, 0);
+          g.stroke();
+          g.fillStyle = colour[1]!;
+          g.fillRect(61, 72, 6, 12);
+        }
+        const tex = new CanvasTexture(cv);
+        tex.colorSpace = SRGBColorSpace;
+        mat = new SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false });
+      }
+    } catch {
+      mat = null;
+    }
+    this.badgeMats.set(badge, mat);
+    return mat;
+  }
+
   private keyMat: SpriteMaterial | null | undefined;
   /** One shared gold-key sprite material, drawn on a canvas (null where there is no canvas, e.g. in tests). */
   private keyMaterial(): SpriteMaterial | null {
@@ -1437,6 +1546,7 @@ export class EntityManager {
     this.setStatuses(e, []);
     this.setMarked(e, false);
     this.setKeyed(e, false);
+    this.setBadge(e, null);
   }
 
   private setStatuses(e: Entity, ids: string[]): void {

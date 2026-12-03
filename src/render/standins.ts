@@ -333,6 +333,7 @@ function buildObject(key: string, tint: number): Figure {
       height = 0.6;
       break;
     case 'obj_urn':
+    case 'obj_frost_urn':
       g.ico(0.3, 1, tint, { y: 0.32, sy: 1.15 }).cyl(0.14, 0.18, 0.14, 8, dark, { y: 0.62 });
       height = 0.8;
       break;
@@ -353,6 +354,11 @@ function buildObject(key: string, tint: number): Figure {
       height = 1.3;
       break;
     case 'obj_sarcophagus':
+      // Sealed: iron bands and a pale seal on the lid, so it reads as locked.
+      g.box(0.6, 0.5, 1.3, tint, { y: 0.25 }).box(0.66, 0.12, 1.36, dark, { y: 0.56 }).box(0.68, 0.14, 0.1, iron, { y: 0.58, z: -0.3 }).box(0.68, 0.14, 0.1, iron, { y: 0.58, z: 0.3 }).ico(0.08, 0, 0xa0e0ff, { y: 0.7, shade: 1.5 });
+      height = 0.8;
+      break;
+    case 'obj_coffin':
       g.box(0.6, 0.5, 1.3, tint, { y: 0.25 }).box(0.66, 0.12, 1.36, dark, { y: 0.56 });
       height = 0.7;
       break;

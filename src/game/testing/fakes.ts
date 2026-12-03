@@ -121,8 +121,14 @@ export class FakeRenderer implements Renderer3D {
   keyed = new Set<string>();
   /** Every change of the key glint, in order ("m_1_0:on", "player:off"). */
   keyEvents: string[] = [];
-  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean }): void {
+  /** The badge over each attackable object right now ('hatch:3', 'seal', 'anchor'); absent: none. */
+  badges = new Map<string, string>();
+  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean; badge?: string | null }): void {
     this.need(id, 'setEntityState');
+    if (state.badge !== undefined) {
+      if (state.badge) this.badges.set(id, state.badge);
+      else this.badges.delete(id);
+    }
     if (state.keyed !== undefined) {
       this.keyEvents.push(`${id}:${state.keyed ? 'on' : 'off'}`);
       if (state.keyed) this.keyed.add(id);

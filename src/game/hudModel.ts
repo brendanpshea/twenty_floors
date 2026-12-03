@@ -4,6 +4,8 @@ import type { ActionDef, CombatApi, HudFeatureSource, Condition, Creature, Hazar
 import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import { featPools } from '../rules/character';
 import { isSummon } from '../rules/summon';
+import { objectTip } from '../rules/objects';
+import { anchorKindFor } from '../core/objects';
 import { getSpecies, speciesResources } from '../rules/species';
 import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
@@ -491,9 +493,16 @@ export function buildHudModel(inp: HudInputs): HudModel {
       conditions: conditionsOf(target),
       faction: target.faction,
     };
-    const desc = target.id === 'player' ? undefined : target.object ? target.object.tip : monsterDef(target.defId)?.description;
+    const desc = target.id === 'player' ? undefined : target.object ? objectTip(target.object, state.depth, inCombat ? combat?.hatchLeft?.(target.id) : undefined) : monsterDef(target.defId)?.description;
     const isBoss = target.resources['_boss'] !== undefined;
     if (desc || isBoss) t.description = `${isBoss ? 'Floor boss. ' : ''}${desc ?? ''}`.trim();
+    // A boss bound to anchors: what they give it now (src/core/objects.ts).
+    const boon = inCombat && combat && target.faction === 'enemy' ? combat.anchorBoonOf?.(target.id) : undefined;
+    if (boon && boon.standing > 0) {
+      const kind = anchorKindFor(target.defId);
+      const what = boon.resistAll ? 'resists all damage' : `regains ${boon.regen} HP a turn`;
+      t.description = `${t.description ? `${t.description} ` : ''}Anchored: ${what} while ${boon.standing} ${(kind?.label ?? 'anchor').toLowerCase()}${boon.standing === 1 ? '' : 's'} stand${boon.standing === 1 ? 's' : ''}.`;
+    }
     const wornCollar = target.id === 'companion' && state.companion?.state.collar ? getItem(state.companion.state.collar) : undefined;
     if (wornCollar) t.description = `${t.description ? `${t.description} ` : ''}Wears ${wornCollar.name}.`;
     const enemy = target.faction === 'enemy';
