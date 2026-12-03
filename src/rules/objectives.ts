@@ -46,9 +46,12 @@ export const OBJECTIVES = {
     summon: { base: 2, per: 4, max: 5 },
   },
   alarm: {
-    /** The gong is this many walking steps from the runner (path steps, not straight lines) when a cell like that exists. */
-    gongMin: 4,
-    gongMax: 6,
+    /**
+     * The gong is this many walking steps from the runner (path steps, not straight lines): at least a full Dash of a 30 ft runner,
+     * so the heroes get a turn or two to stop it. It stands in the runner's room or in the room it rouses (most rooms are too small).
+     */
+    gongMin: 12,
+    gongMax: 16,
     /** Rounds between the ring and the arrival: 1 is the lair pattern (rung during a round, here at the next count 20). */
     delay: 1,
     /** At most this many creatures of the neighbouring room come. */
@@ -169,7 +172,7 @@ export function planObjectives(plan: FloorPlan, placed: readonly Placed[], defOf
       .filter((m) => m !== chanter && m !== strongest && defOf(m.creature) !== undefined && isRunnerDef(defOf(m.creature) as MonsterDef))
       .sort((x, y) => (defOf(x.creature) as MonsterDef).cr - (defOf(y.creature) as MonsterDef).cr || (defOf(y.creature) as MonsterDef).speedFt - (defOf(x.creature) as MonsterDef).speedFt || x.creature.id.localeCompare(y.creature.id))[0];
     const joinRoom = runner ? joinRoomFor(plan, placed, room.id) : undefined;
-    const gong = runner && joinRoom !== undefined ? gongCell(plan, nav, here, runner.creature, dice.fork('gong')) : undefined;
+    const gong = runner && joinRoom !== undefined ? gongCell(plan, nav, [...here, ...placed.filter((m) => plan.roomIds[m.creature.pos.y * plan.width + m.creature.pos.x] === joinRoom)], runner.creature, joinRoom, dice.fork('gong')) : undefined;
     const weights: { kind: ObjectiveKind; w: number }[] = [];
     if (chanter) weights.push({ kind: 'ritual', w: OBJECTIVES.weights.ritual * (RITUAL_PURPOSES.has(room.purpose ?? '') ? OBJECTIVES.weights.ritualShrine : 1) });
     if (runner && joinRoom !== undefined && gong) weights.push({ kind: 'alarm', w: OBJECTIVES.weights.alarm });
@@ -219,10 +222,11 @@ function joinRoomFor(plan: FloorPlan, placed: readonly Placed[], roomId: number)
 }
 
 /**
- * Where the gong stands: a free floor cell of the room, `gongMin` to `gongMax` walking steps from the runner, preferring a way that is not
- * a straight line (a longer walk than the straight distance), away from doors and off every creature and slot.
+ * Where the gong stands: a free floor cell of the runner's room or of the room it rouses, `gongMin` to `gongMax` walking steps from the
+ * runner, preferring a way that is not a straight line (a longer walk than the straight distance), away from doors and off every
+ * creature and slot.
  */
-function gongCell(plan: FloorPlan, nav: NavGrid, here: readonly Placed[], runner: Creature, rng: Rng): GridPos | undefined {
+function gongCell(plan: FloorPlan, nav: NavGrid, here: readonly Placed[], runner: Creature, joinRoom: number, rng: Rng): GridPos | undefined {
   const { width: W } = plan;
   const roomId = plan.roomIds[runner.pos.y * W + runner.pos.x] as number;
   const taken = new Set<number>();
@@ -234,7 +238,7 @@ function gongCell(plan: FloorPlan, nav: NavGrid, here: readonly Placed[], runner
   for (let dy = -A.gongMax; dy <= A.gongMax; dy++) {
     for (let dx = -A.gongMax; dx <= A.gongMax; dx++) {
       const p = { x: runner.pos.x + dx, y: runner.pos.y + dy };
-      if (!nav.inBounds(p) || plan.kinds[p.y * W + p.x] !== CellKind.Floor || plan.roomIds[p.y * W + p.x] !== roomId || taken.has(p.y * W + p.x)) continue;
+      if (!nav.inBounds(p) || plan.kinds[p.y * W + p.x] !== CellKind.Floor || (plan.roomIds[p.y * W + p.x] !== roomId && plan.roomIds[p.y * W + p.x] !== joinRoom) || taken.has(p.y * W + p.x)) continue;
       if (doorNear(plan, p)) continue;
       const path = nav.findPath(runner.pos, p);
       if (!path || path.length < A.gongMin || path.length > A.gongMax) continue;
