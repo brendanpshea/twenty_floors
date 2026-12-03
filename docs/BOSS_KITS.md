@@ -75,7 +75,7 @@ Stored as `CachePlacement.bane`, so it is deterministic per seed and needs no sa
 
 When the fight opens (and again when the kit's trick comes in at Bloodied) the companion says "Drink the <item>! <what it does>." through the bark system
 (`bossBane`, `bossDanger`; both "core" kinds, so they respect Chatter off and Fewer). With no bane in the pack it names the danger at the start. Nothing is said when the bane is already working.
-A companion that cannot talk (the Blink Dog, the Pseudodragon) shows a short narrated line in italics in its own bubble instead of "!":
+Every companion now says the bane line in its own words. (Formerly the Blink Dog and the Pseudodragon showed a short narrated line in italics instead of "!":)
 "*Riddle nudges your Potion of Speed.*" and "*Riddle growls. It stops the howl...*" (the danger line). A line in stars that contains spaces is drawn in italics
 without the stars (`src/render/floatText.ts`). Chosen over the hero speaking because the bubble stays on the animal the hint comes from; the line stays under 60 characters.
 

@@ -38,16 +38,19 @@ describe('bark data', () => {
     for (const p of pools) for (const k of KINDS) for (const l of lines(p[k])) expect(l.say.split(/\s+/).length, l.say).toBeLessThanOrEqual(6);
   });
 
-  it('beasts never talk: only a "!" and sound words in *stars*', () => {
-    for (const c of COMPANIONS.filter((x) => x.voice === 'beast')) {
-      for (const k of KINDS) for (const l of lines(BARKS[c.id]?.[k])) expect(l.say, `${c.id} ${k}`).toMatch(/^(!|\*[a-z]+[!?]?\*|! \*[a-z]+\*)$/);
-    }
+  it('the beast fallback pool (no companion uses it) is sound words only', () => {
     for (const k of KINDS) for (const l of lines(DEFAULT_POOLS.beast[k])) expect(l.say, `default ${k}`).toMatch(/^(!|\*[a-z]+[!?]?\*|! \*[a-z]+\*)$/);
   });
 
-  it('who is a beast: the Sphinx speaks, the Blink Dog and the Pseudodragon do not', () => {
-    const voice = Object.fromEntries(COMPANIONS.map((c) => [c.id, c.voice]));
-    expect(voice).toEqual({ sphinx_of_wonder: 'speech', pseudodragon: 'beast', blink_dog: 'beast' });
+  it('every companion talks (the owner wants companions to speak, in their own voice) and has its own line for every kind', () => {
+    for (const c of COMPANIONS) {
+      expect(c.voice, c.id).toBe('speech');
+      for (const k of KINDS) {
+        const own = lines(BARKS[c.id]?.[k]);
+        expect(own.length, `${c.id} ${k}`).toBeGreaterThan(0);
+        for (const l of own) expect(l.say, `${c.id} ${k}`).not.toMatch(/^(!|\*[^*]+\*)$/);
+      }
+    }
   });
 
   it('lessons come in the order stance, ability, dispersal, rest', () => {

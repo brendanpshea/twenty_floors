@@ -232,6 +232,13 @@ floors 2 to 20 are tuned for a hero plus a companion.
   slot for casters, Find Steed for paladins, a ranger feature); nobody can
   yet.
 - **Growth shows.** Its model changes at a few level thresholds.
+- **Every companion talks (owner's standing rule).** All companions speak in
+  their own voice, beasts included: the Pseudodragon through its telepathy,
+  the Blink Dog through the hero's bond. Every new effect, enemy tactic or
+  objective that the player should react to gets a short line in EACH
+  companion's voice (src/data/companionBarks.ts) saying what to do. Never
+  sound words or narrated italics only. A test checks that every companion
+  speaks and has its own line for every bark kind.
 
 ## Milestone 1 (vertical slice)
 

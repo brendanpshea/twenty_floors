@@ -110,8 +110,7 @@ export class BarkDirector {
   /**
    * A boss kit is on the floor (src/rules/bossKits.ts): when the fight opens, and again when its trick comes in (Bloodied), the companion
    * names the bane the hero holds ("Drink the Potion of Heroism!"), or, at the start, the danger when there is none. Never when the bane
-   * is already working. A companion that cannot talk (the Blink Dog, the Pseudodragon) shows a short narrated line in italics instead
-   * ("*Dog nudges your Potion of Speed.*"), so the hint stays readable. It respects the Chatter setting like any other bark.
+   * is already working. Every companion talks (a 'beast' voice, unused now, would show a short narrated line in italics instead). It respects the Chatter setting like any other bark.
    */
   bossKit(kit: BossKit, when: 'start' | 'bloodied', bossDefId?: string): void {
     const { state } = this.ctx;

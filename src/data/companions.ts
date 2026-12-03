@@ -94,13 +94,14 @@ export const COMPANIONS: CompanionDef[] = [
   //   takes an action to wake it. Only the Poisoned part (1 hour) is encoded below.
   // - Fly 60 ft: the `speedFt` of 15 is the walking speed only.
   // - Skills Perception +5, Stealth +4; Senses Blindsight 10 ft, Darkvision 60 ft, Passive
-  //   Perception 15; Languages: understands Common and Draconic but cannot speak.
+  //   Perception 15; Languages: understands Common and Draconic but cannot speak;
+  //   Limited Telepathy (simple ideas): in the game it talks to the hero in their head.
   {
     id: 'pseudodragon',
     name: 'Pseudodragon',
     role: 'blaster',
     card: { signature: 'Fire Bolt', blurb: 'Stays back and burns foes.' },
-    voice: 'beast',
+    voice: 'speech',
     description:
       'A cat-sized dragon that blasts foes with fire and force.',
     base: {
@@ -187,13 +188,14 @@ export const COMPANIONS: CompanionDef[] = [
   // - Teleport (bonus action, Recharge 4-6): the dog teleports up to 40 ft to an unoccupied
   //   space it can see. Not modelled as an action yet; the skirmisher kit will need it.
   // - Skills Perception +5, Stealth +5; Senses Darkvision 60 ft, Passive Perception 15;
-  //   Languages: Blink Dog, understands Elvish and Sylvan but cannot speak them.
+  //   Languages: Blink Dog, understands Elvish and Sylvan but cannot speak them;
+  //   in the game the hero understands it through their bond, so it talks.
   {
     id: 'blink_dog',
     name: 'Blink Dog',
     role: 'skirmisher',
     card: { signature: 'Blink and flank', blurb: 'Blinks in behind foes.' },
-    voice: 'beast',
+    voice: 'speech',
     description:
       'A silver hound that blinks in to flank.',
     base: {

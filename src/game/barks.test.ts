@@ -100,12 +100,12 @@ describe('lessons (the introduction on floor 2)', () => {
 });
 
 describe('spotting', () => {
-  it('the companion spots a trap its senses beat (Blink Dog passive 15 vs DC 11): a bubble "!", nothing in the log, the trap shown', async () => {
+  it('the companion spots a trap its senses beat (Blink Dog passive 15 vs DC 11): it says so, nothing in the log, the trap shown', async () => {
     const f = await floor({ companion: 'blink_dog' });
     const t = put(f, 'hiddenPit', nearCompanion(f));
     f.ctx.reveal();
     expect(t.spotted).toBe(true);
-    expect(f.barkFloats().map((x) => x.text)[0]).toMatch(/^!/);
+    expect(f.barkFloats().map((x) => x.text)[0]).toMatch(/trap|floor/i);
     expect(f.st.log.some((l) => l.startsWith('Riddle'))).toBe(false);
     expect(f.barkFloats()[0]?.at).toBe('companion');
   });
@@ -245,14 +245,14 @@ describe('settings', () => {
 });
 
 describe('beasts and speakers', () => {
-  it('a beast never speaks words: bubble is "!" or *sound*, nothing goes to the log', async () => {
+  it('the Pseudodragon talks in its own voice, in a bubble only', async () => {
     const f = await floor({ companion: 'pseudodragon' });
     f.barks.say('hurt25');
-    f.advance(30_000);
-    f.barks.say('spotMonsters');
-    for (const b of f.barkFloats()) expect(b.text).toMatch(/^(!|\*[a-z]+[!?]?\*|! \*[a-z]+\*)$/);
-    expect(f.barkFloats().length).toBe(2);
-    expect(f.st.log.some((l) => /pseudodragon|growl|yelp|whimper/i.test(l))).toBe(false);
+    const said = f.barkFloats().map((b) => b.text);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/[a-z]{3}/i);
+    expect(said[0]).not.toMatch(/^\*/);
+    expect(f.st.log.some((l) => l.includes(said[0] as string))).toBe(false);
   });
 
   it('the Sphinx speaks in a bubble only', async () => {
@@ -263,7 +263,7 @@ describe('beasts and speakers', () => {
   });
 });
 
-describe('boss kit nudge for a companion that cannot talk', () => {
+describe('boss kit nudge, every companion', () => {
   const kit = async (companion: string, chatter?: 'on' | 'fewer' | 'off') => {
     const f = await floor({ companion, ...(chatter ? { chatter } : {}) });
     f.st.pc.inventory.push({ itemId: 'potion_of_speed', quantity: 1 });
@@ -272,11 +272,9 @@ describe('boss kit nudge for a companion that cannot talk', () => {
     return f.h.renderer.speech.map((x) => x.text);
   };
 
-  it('a speaker says the line; a Blink Dog shows a short narrated one naming the potion', async () => {
+  it('the Sphinx and the Blink Dog both say it, naming the potion', async () => {
     expect((await kit('sphinx_of_wonder'))[0]).toMatch(/^Drink the Potion of Speed!/);
-    const dog = (await kit('blink_dog'))[0] ?? '';
-    expect(dog).toMatch(/^\*.+ nudges your Potion of Speed\.\*$/);
-    expect(dog.length).toBeLessThanOrEqual(60);
+    expect((await kit('blink_dog'))[0]).toMatch(/^Drink the Potion of Speed!/);
   });
 
   it('with Chatter off nothing is said', async () => {
@@ -292,12 +290,12 @@ describe('barks for tactics and escapes, in each companion voice', () => {
     return f.h.renderer.speech.map((x) => x.text);
   };
 
-  it('the key-holder fleeing, the vampire misting, the coffin: a speaker says it, the beasts show a narrated or sound line', async () => {
+  it('the key-holder fleeing, the vampire misting, the coffin: every companion says it in its own words', async () => {
     expect((await said('sphinx_of_wonder', (b) => b.escape('keyholderFlees')))[0]).toMatch(/door|key/i);
     expect((await said('sphinx_of_wonder', (b) => b.escape('vampireMist')))[0]).toMatch(/coffin/i);
     expect((await said('sphinx_of_wonder', (b) => b.escape('coffinArrive')))[0]).toBeTruthy();
-    expect((await said('blink_dog', (b) => b.escape('keyholderFlees')))[0]).toMatch(/^\*.+\*$/);
-    expect((await said('pseudodragon', (b) => b.escape('vampireMist')))[0]).toMatch(/^\*.+\*$/);
+    expect((await said('blink_dog', (b) => b.escape('keyholderFlees')))[0]).toMatch(/boss|door/i);
+    expect((await said('pseudodragon', (b) => b.escape('vampireMist')))[0]).toMatch(/coffin/i);
   });
 
   it('Shield, Counterspell, Misty Step and a lair warning each get a line, once per fight', async () => {
@@ -313,7 +311,7 @@ describe('barks for tactics and escapes, in each companion voice', () => {
   });
 
   it('the ritual and alarm barks are in the companion voice too', async () => {
-    expect((await said('blink_dog', (b) => b.objective('alarm')))[0]).toMatch(/^\*.+\*$/);
+    expect((await said('blink_dog', (b) => b.objective('alarm')))[0]).toMatch(/runner|gong/i);
     expect((await said('sphinx_of_wonder', (b) => b.objective('ritual')))[0]).toMatch(/chant/i);
   });
 
