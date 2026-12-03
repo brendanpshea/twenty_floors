@@ -7,7 +7,7 @@ import { createCombat } from './combat';
 import { resetItemCatalog, setItemCatalog } from './items';
 import { MONSTERS } from '../data/monsters';
 import { instantiateMonster } from './monster';
-import { instantiateObject } from './objects';
+import { blastZone, instantiateObject, objectBurst, objectTip } from './objects';
 import { FIXTURE_ITEMS, makeBuild, spawn } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
 
@@ -235,4 +235,45 @@ describe('anchors', () => {
 
 it('the master switch is on by default', () => {
   expect(OBJECT_TUNING.enabled).toBe(true);
+});
+
+describe('what the player sees of an object', () => {
+  it('a keg blast covers the square and lists every creature in it, friends included', () => {
+    const h = hero(6, 5);
+    const rat = spawn('giant_rat', 'rat', 9, 5);
+    const far = spawn('giant_rat', 'far', 14, 11);
+    const keg = obj('powder_keg', 'k', 8, 5);
+    const zone = blastZone(nav, keg.pos, objectBurst(keg)!.radius, [h, rat, far, keg], keg.id);
+    expect(objectBurst(keg)).toEqual({ radius: 2, type: 'fire' });
+    expect(zone.cells).toHaveLength(25);
+    expect(zone.victims.map((v) => v.id).sort()).toEqual(['player', 'rat']);
+  });
+
+  it('only volatile objects have a burst', () => {
+    expect(objectBurst(obj('egg_sac', 'e', 3, 3))).toBeUndefined();
+    expect(objectBurst(obj('sarcophagus', 's', 3, 3))).toBeUndefined();
+  });
+
+  it('the tooltip says type and radius for a volatile one, the countdown for a hatching one, and nothing for a hidden one', () => {
+    expect(objectTip(obj('powder_keg', 'k', 3, 3).object!, 5)).toMatch(/^Powder keg: explodes, fire, 2 squares\./);
+    expect(objectTip(obj('alchemist_jar', 'j', 3, 3).object!, 5)).toMatch(/explodes, acid, 1 square\./);
+    expect(objectTip(obj('egg_sac', 'e', 3, 3).object!, 5, 2)).toContain('in 2 rounds');
+    expect(objectTip(obj('egg_sac', 'e', 3, 3).object!, 5, 1)).toContain('next round');
+    expect(objectTip(obj('sarcophagus', 's', 3, 3).object!, 5)).toContain('sealed');
+    expect(objectTip(obj('plain_sarcophagus', 'p', 3, 3).object!, 5)).toBe('');
+    expect(objectTip(obj('plain_crate', 'c', 3, 3).object!, 5)).toBe('');
+  });
+
+  it('the combat counts a hatching object down and reports the anchors a boss draws from', () => {
+    const h = hero(2, 5);
+    const lich = realLich(12, 5);
+    const jars = [obj('soul_jar', 'o1', 9, 3, 17, 'lich'), obj('soul_jar', 'o2', 9, 7, 17, 'lich')];
+    const sac = obj('egg_sac', 'e', 5, 9);
+    const combat = createCombat([h, lich, ...jars, sac], nav, new Rng(4));
+    combat.begin();
+    expect(combat.hatchLeft?.('e')).toBe(3);
+    expect(combat.hatchLeft?.('o1')).toBeUndefined();
+    expect(combat.anchorBoonOf?.('lich')).toEqual({ regen: 20, resistAll: false, standing: 2 });
+    expect(combat.anchorBoonOf?.('player')).toEqual({ regen: 0, resistAll: false, standing: 0 });
+  });
 });

@@ -1,4 +1,5 @@
 import { shotLook } from './shotLook';
+import { OBJECT_DEBRIS } from '../core/objects';
 import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, HazardView, LairMarkView, VisualEffect } from '../core/types';
@@ -1188,7 +1189,15 @@ export class Playback {
       case 'object': {
         // An attackable object (src/core/objects.ts): the hatching clock, what came out, a boss's anchors.
         const at = e.at;
-        if (e.fx === 'tick') r.floatText(at, e.text === '1' ? 'Hatches next round!' : `Hatches in ${e.text}`, 'info');
+        if (e.fx === 'broken') {
+          // The object is gone: a sound, its name over the spot, and what it leaves on the floor (a bursting one adds its own scorch and cloud).
+          if (isSeen(state, at)) {
+            audio.play(e.cls === 'anchor' ? 'thunderHit' : 'hitBlunt');
+            if (e.cls !== 'volatile') r.floatText(at, e.cls === 'hidden' ? 'Smashed!' : 'Broken!', 'damage');
+          }
+          const decal = OBJECT_DEBRIS[e.kind];
+          if (decal) r.addDecal?.(decal, at);
+        } else if (e.fx === 'tick') r.floatText(at, e.text === '1' ? 'Hatches next round!' : `Hatches in ${e.text}`, 'info');
         else if (e.fx === 'hatch' || e.fx === 'release') {
           r.floatText(at, e.fx === 'hatch' ? 'Hatched!' : 'Something was inside!', 'damage');
           audio.play('spellCast');

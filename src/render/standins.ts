@@ -309,6 +309,9 @@ function buildBlob(tint: number): Figure {
   };
 }
 
+/** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */
+const OBJECT_GLOW: Record<string, number> = { obj_keg: 0.25, obj_jar: 0.4, obj_frost_urn: 0.35, obj_coil: 0.45, obj_pod: 0.4, obj_egg: 0.5, obj_idol: 0.3, obj_sarcophagus: 0.15, obj_cage: 0.1, obj_soul_jar: 0.5, obj_canopic: 0.3 };
+
 /**
  * An attackable object (src/core/objects.ts): a keg, a jar, an urn, a coil, a pod, an egg sac, an idol, a sarcophagus, a cage, a crate, a web bundle,
  * a soul jar or a canopic jar, as a few primitives in the model's own tint. Plain-looking kinds (crate, urn, sarcophagus, web bundle) carry no glow, so
@@ -316,6 +319,9 @@ function buildBlob(tint: number): Figure {
  */
 function buildObject(key: string, tint: number): Figure {
   const mat = new MeshLambertMaterial({ vertexColors: true });
+  // Volatile, hatching, sealed and anchor figures are faintly self-lit in their tint, so they read at a glance; plain dressing (crate, coffin, urn, web bundle) is not.
+  const glow = OBJECT_GLOW[key];
+  if (glow) mat.emissive.setHex(tint).multiplyScalar(glow);
   const root = new Group();
   const g = new GeoBuilder();
   const dark = mulHex(tint, 0.55);
@@ -333,6 +339,7 @@ function buildObject(key: string, tint: number): Figure {
       height = 0.6;
       break;
     case 'obj_urn':
+    case 'obj_frost_urn':
       g.ico(0.3, 1, tint, { y: 0.32, sy: 1.15 }).cyl(0.14, 0.18, 0.14, 8, dark, { y: 0.62 });
       height = 0.8;
       break;
@@ -353,6 +360,11 @@ function buildObject(key: string, tint: number): Figure {
       height = 1.3;
       break;
     case 'obj_sarcophagus':
+      // Sealed: iron bands and a pale seal on the lid, so it reads as locked.
+      g.box(0.6, 0.5, 1.3, tint, { y: 0.25 }).box(0.66, 0.12, 1.36, dark, { y: 0.56 }).box(0.68, 0.14, 0.1, iron, { y: 0.58, z: -0.3 }).box(0.68, 0.14, 0.1, iron, { y: 0.58, z: 0.3 }).ico(0.08, 0, 0xa0e0ff, { y: 0.7, shade: 1.5 });
+      height = 0.8;
+      break;
+    case 'obj_coffin':
       g.box(0.6, 0.5, 1.3, tint, { y: 0.25 }).box(0.66, 0.12, 1.36, dark, { y: 0.56 });
       height = 0.7;
       break;

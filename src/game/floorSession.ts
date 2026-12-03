@@ -21,6 +21,8 @@ import { cellDistance, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
 import { makeObjects } from './objects';
+import { OBJECT_DEBRIS } from '../core/objects';
+import { syncObjectMarks } from './objectMarks';
 import { creatureById, lookOf, shownVisual, isSeen, livingMonsters, monsterDef, setEntityVisible } from './floorState';
 import { CAST_PREFIX, PRAYER_ID, buildHudModel } from './hudModel';
 import { makeCompanionRuntime, rebuildCompanion } from './party';
@@ -378,6 +380,9 @@ export class FloorSession {
       this.spawn(c.id, c.visual, c.pos, { faction: 'object', size: c.size });
       renderer.setEntityState(c.id, { visible: false, hpFraction: 1 });
       state.entityVisible.set(c.id, false);
+      // A resumed floor: what was broken leaves its decal again (derived from the broken object, not stored twice).
+      const debris = c.dead ? OBJECT_DEBRIS[c.defId] : undefined;
+      if (debris) renderer.addDecal?.(debris, c.pos);
     }
     for (const ch of state.chests) {
       this.spawn(ch.id, { model: ch.key ? 'chest_key' : ch.boss || ch.vault ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
@@ -760,6 +765,7 @@ export class FloorSession {
     this.addBossChestPrompt(model);
     this.deps.ui.setHud(model);
     this.updateThreatMarks();
+    syncObjectMarks(this.state, this.combat.combat, this.deps.renderer);
     this.updateHints(model, busy);
     if (this.entered) this.lowHp.update(model, this.state);
     // A quiet moment after something happened: keep the mid-floor snapshot fresh (throttled).

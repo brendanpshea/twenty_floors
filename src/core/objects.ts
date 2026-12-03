@@ -1,3 +1,4 @@
+import type { DecalId } from './decals';
 import type { DamageType, ObjectInfo, ThemeId } from './types';
 
 /**
@@ -84,16 +85,16 @@ export const OBJECT_KINDS: ObjectKindDef[] = [
   // ------------------------------------------------------------------ volatile: they burst when broken
   { id: 'powder_keg', label: 'Powder keg', cls: 'volatile', material: 'wood', size: 'medium', fragile: true, model: 'obj_keg', tint: GLOW.fire, themes: ['warrens', 'hold', 'depths', 'foundry', 'ruin', 'hell', 'sewers'], burst: { type: 'fire', radius: 2, diceBase: 1, dicePerDepth: 2, label: 'Powder keg', after: 'burning' }, ignites: ['fire'], tip: 'Powder keg: explodes (fire). Any fire sets it off.' },
   { id: 'alchemist_jar', label: "Alchemist's jar", cls: 'volatile', material: 'glass', size: 'small', fragile: true, model: 'obj_jar', tint: GLOW.acid, themes: ['library', 'crypt', 'sewers', 'fungal', 'necropolis', 'hold'], burst: { type: 'acid', radius: 1, diceBase: 1, dicePerDepth: 2, label: "Alchemist's jar", after: 'corrode' }, tip: "Alchemist's jar: bursts (acid)." },
-  { id: 'frost_urn', label: 'Frost urn', cls: 'volatile', material: 'stone', size: 'medium', fragile: true, model: 'obj_urn', tint: GLOW.cold, themes: ['ice', 'peaks', 'library', 'crypt', 'drowned'], burst: { type: 'cold', radius: 2, diceBase: 1, dicePerDepth: 2, label: 'Frost urn', after: 'ice' }, tip: 'Frost urn: shatters in a freezing burst (cold).' },
+  { id: 'frost_urn', label: 'Frost urn', cls: 'volatile', material: 'stone', size: 'medium', fragile: true, model: 'obj_frost_urn', tint: GLOW.cold, themes: ['ice', 'peaks', 'library', 'crypt', 'drowned'], burst: { type: 'cold', radius: 2, diceBase: 1, dicePerDepth: 2, label: 'Frost urn', after: 'ice' }, tip: 'Frost urn: shatters in a freezing burst (cold).' },
   { id: 'lightning_coil', label: 'Lightning coil', cls: 'volatile', material: 'iron', size: 'medium', fragile: false, model: 'obj_coil', tint: GLOW.lightning, themes: ['foundry', 'peaks', 'library', 'hell'], burst: { type: 'lightning', radius: 2, diceBase: 1, dicePerDepth: 2, label: 'Lightning coil' }, ignites: ['lightning'], tip: 'Lightning coil: discharges (lightning) when broken or struck by lightning.' },
   { id: 'spore_pod', label: 'Spore pod', cls: 'volatile', material: 'wood', size: 'small', fragile: true, model: 'obj_pod', tint: GLOW.poison, themes: ['fungal', 'marsh', 'forest', 'sewers', 'drowned'], burst: { type: 'poison', radius: 2, diceBase: 1, dicePerDepth: 2, label: 'Spore pod', after: 'cloud' }, tip: 'Spore pod: bursts in a cloud of spores (poison).' },
   // ------------------------------------------------------------------ spawners: they release enemies
-  { id: 'egg_sac', label: 'Egg sac', cls: 'hatching', material: 'bone', size: 'medium', fragile: true, model: 'obj_egg', tint: 0xe6e0c8, themes: ['fungal', 'forest', 'marsh', 'warrens', 'depths', 'ruin'], spawn: { pool: ['giant_spider', 'ettercap', 'phase_spider', 'drider'], rounds: 3, share: 0.35, max: 3, verb: 'hatches' }, tip: 'Egg sac: hatches spiders unless it is destroyed first.' },
+  { id: 'egg_sac', label: 'Egg sac', cls: 'hatching', material: 'bone', size: 'medium', fragile: true, model: 'obj_egg', tint: 0xdde8a8, themes: ['fungal', 'forest', 'marsh', 'warrens', 'depths', 'ruin'], spawn: { pool: ['giant_spider', 'ettercap', 'phase_spider', 'drider'], rounds: 3, share: 0.35, max: 3, verb: 'hatches' }, tip: 'Egg sac: hatches spiders unless it is destroyed first.' },
   { id: 'summoning_idol', label: 'Summoning idol', cls: 'hatching', material: 'stone', size: 'medium', fragile: false, model: 'obj_idol', tint: 0xa04838, themes: ['hell', 'foundry', 'library', 'ruin', 'hold'], spawn: { pool: ['imp', 'magma_mephit', 'hell_hound', 'bearded_devil', 'barbed_devil', 'vrock'], rounds: 3, share: 0.35, max: 3, verb: 'calls forth' }, tip: 'Summoning idol: calls forth fiends unless it is destroyed first.' },
   { id: 'sarcophagus', label: 'Sealed sarcophagus', cls: 'sealed', material: 'stone', size: 'large', fragile: false, model: 'obj_sarcophagus', tint: 0x8a8070, themes: ['crypt', 'necropolis', 'ruin', 'drowned', 'library'], spawn: { pool: ['skeleton', 'ghoul', 'ghast', 'wight', 'wraith', 'vampire_spawn'], share: 0.45, max: 3, verb: 'opens' }, tip: 'Sealed sarcophagus: breaking it lets the dead out.' },
   { id: 'cage', label: 'Locked cage', cls: 'sealed', material: 'iron', size: 'medium', fragile: false, model: 'obj_cage', tint: 0x6a6a72, themes: ['warrens', 'hold', 'forest', 'depths', 'peaks', 'ice'], spawn: { pool: ['wolf', 'dire_wolf', 'tiger', 'saber_toothed_tiger', 'giant_ape'], share: 0.45, max: 2, verb: 'bursts open' }, tip: 'Locked cage: breaking it frees what is inside.' },
   // ------------------------------------------------------------------ hidden spawners: plain dressing with something inside (never flagged, never warned about)
-  { id: 'plain_sarcophagus', label: 'Sarcophagus', cls: 'hidden', material: 'stone', size: 'large', fragile: false, model: 'obj_sarcophagus', tint: 0x8a8070, themes: ['crypt', 'necropolis', 'ruin', 'drowned', 'library'], spawn: { pool: ['skeleton', 'ghoul', 'ghast', 'wight', 'wraith', 'vampire_spawn'], share: 0.45, max: 3, verb: 'bursts open' }, tip: 'Sarcophagus' },
+  { id: 'plain_sarcophagus', label: 'Sarcophagus', cls: 'hidden', material: 'stone', size: 'large', fragile: false, model: 'obj_coffin', tint: 0x8a8070, themes: ['crypt', 'necropolis', 'ruin', 'drowned', 'library'], spawn: { pool: ['skeleton', 'ghoul', 'ghast', 'wight', 'wraith', 'vampire_spawn'], share: 0.45, max: 3, verb: 'bursts open' }, tip: 'Sarcophagus' },
   { id: 'plain_crate', label: 'Crate', cls: 'hidden', material: 'wood', size: 'medium', fragile: true, model: 'obj_crate', tint: 0x9a7a4a, themes: ['warrens', 'hold', 'depths', 'sewers', 'foundry', 'hell'], spawn: { pool: ['giant_rat', 'wolf', 'bugbear_warrior', 'ogre', 'hell_hound', 'barbed_devil'], share: 0.4, max: 3, verb: 'bursts open' }, tip: 'Crate' },
   { id: 'plain_urn', label: 'Urn', cls: 'hidden', material: 'stone', size: 'small', fragile: true, model: 'obj_urn', tint: 0xb0a090, themes: ['crypt', 'necropolis', 'library', 'ice', 'peaks', 'marsh', 'drowned'], spawn: { pool: ['specter', 'shadow', 'ghost', 'wraith', 'banshee_queen'], share: 0.4, max: 2, verb: 'cracks open' }, tip: 'Urn' },
   { id: 'web_bundle', label: 'Web bundle', cls: 'hidden', material: 'bone', size: 'medium', fragile: true, model: 'obj_cocoon', tint: 0xd8d8cc, themes: ['fungal', 'forest', 'marsh', 'warrens', 'depths', 'ruin'], spawn: { pool: ['giant_spider', 'ettercap', 'phase_spider', 'drider'], share: 0.4, max: 3, verb: 'splits open' }, tip: 'Web bundle' },
@@ -124,3 +125,22 @@ export function burstDice(k: ObjectKindDef, depth: number): number {
   if (!b) return 0;
   return Math.max(1, Math.round((b.diceBase + Math.floor(depth / b.dicePerDepth)) * OBJECT_TUNING.damageScale));
 }
+
+/** What a broken object leaves on the floor (a decal from src/core/decals.ts), by kind. */
+export const OBJECT_DEBRIS: Record<string, DecalId> = {
+  powder_keg: 'broken_keg',
+  alchemist_jar: 'broken_acid_jar',
+  frost_urn: 'broken_frost_urn',
+  lightning_coil: 'broken_coil',
+  spore_pod: 'broken_spore_pod',
+  egg_sac: 'broken_egg_sac',
+  summoning_idol: 'broken_idol',
+  sarcophagus: 'broken_sarcophagus',
+  plain_sarcophagus: 'broken_sarcophagus',
+  cage: 'dust_rubble',
+  plain_crate: 'broken_crate',
+  plain_urn: 'dust_rubble',
+  web_bundle: 'broken_cocoon',
+  soul_jar: 'broken_soul_jar',
+  canopic_jar: 'broken_canopic',
+};

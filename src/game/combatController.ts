@@ -1,4 +1,5 @@
 import { objectsInRooms } from './objects';
+import { blastZone, objectBurst } from '../rules/objects';
 import { cancelHow, onInputChange, tapWord, usesPointer } from '../input/device';
 import type { ActionDef, CellHighlight, CombatApi, CombatBeginOptions, Command, CompanionStance, GameEvent, GridPos, PickResult, RiderPolicy } from '../core/types';
 import {
@@ -608,6 +609,15 @@ export class CombatController {
     if (this.mode === 'target' && this.selectedActionId) {
       const actionId = this.selectedActionId;
       if (ent && combat.validTargets(actionId, true).includes(ent)) {
+        // A volatile object with you or your companion in its blast: the first tap (no hover on touch) shows the blast, the second confirms.
+        const blast = this.blastOf(ent);
+        if (blast && blast.friends.length > 0 && this.ctx.state.targetId !== ent) {
+          this.ctx.state.targetId = ent;
+          this.hoverEnt = ent;
+          this.renderHighlights();
+          this.ctx.hud();
+          return;
+        }
         await this.run(() => this.perform({ type: 'action', actionId, targetId: ent }));
       } else if (ent) {
         this.ctx.state.targetId = ent;
@@ -649,7 +659,9 @@ export class CombatController {
     if (ent) {
       this.ctx.state.targetId = ent;
       if (ent === 'player' || ent === 'companion' || combat.creature(ent)?.faction !== 'enemy') {
-        // Yourself, your companion and your summoned allies are looked at, never attacked.
+        // Yourself, your companion and your summoned allies are looked at, never attacked. An object is never hit by a stray tap either: pick an attack first.
+        const o = combat.creature(ent);
+        if (o?.faction === 'object') this.ctx.prompt(`${o.name}: pick an attack, then ${tapWord().toLowerCase()} it.`, 2600);
         this.ctx.hud();
         return;
       }
@@ -773,6 +785,7 @@ export class CombatController {
         this.selectedActionId = actionId;
         this.setTargetable(valid);
         this.aimPrompt = () => `${a.name}: choose a target. ${cancelHow()}`;
+        this.areaWarning = '';
         this.ctx.prompt(this.aimPrompt());
         break;
       }
@@ -1200,6 +1213,7 @@ export class CombatController {
         const step = adv?.command.type === 'move' ? adv.command.path[adv.command.path.length - 1] : undefined;
         if (step) out.push({ pos: step, style: 'path' });
       }
+      out.push(...this.blastHighlights(this.hoverEnt));
       const h = this.hoverCell;
       const plan = this.hoverEnt && !this.quickAttackFor(this.hoverEnt) ? this.approachPlan(this.hoverEnt) : null;
       if (plan) {
@@ -1218,6 +1232,7 @@ export class CombatController {
       }
       // With a push aimed: where the hovered or selected target would land ('danger' when that is a pit or lava).
       out.push(...this.pushLanding());
+      out.push(...this.blastHighlights(this.hoverEnt ?? this.ctx.state.targetId));
     } else if (this.mode === 'point' && this.selectedActionId && this.hoverCell) {
       const state = this.ctx.state;
       const comp = state.companion && !state.companion.dispersed ? state.companion.creature : null;
@@ -1232,7 +1247,41 @@ export class CombatController {
       }
       this.warnArea(warn.length === 0 ? '' : warn.length > 1 ? 'You and your companion are in the area' : `${warn[0]} in the area`);
     }
+    if (this.mode === 'move' || this.mode === 'target') this.warnArea(this.blastNote(this.mode === 'target' ? (this.hoverEnt ?? this.ctx.state.targetId) : this.hoverEnt));
     r.setHighlights(out);
+  }
+
+  /**
+   * The blast of a volatile object (a keg, a jar, an urn, a coil, a pod) as the player should see it before breaking it: the ground it covers and who
+   * stands in it, friends included. Null for anything else. Same square and line-of-sight rule as the burst itself (src/rules/objects.ts).
+   */
+  private blastOf(id: string | null): { cells: GridPos[]; friends: string[]; foes: number } | null {
+    const combat = this.combat;
+    const o = id ? combat?.creature(id) : undefined;
+    if (!combat || !o || o.dead || o.hp <= 0) return null;
+    const b = objectBurst(o);
+    if (!b) return null;
+    const zone = blastZone(this.ctx.state.nav, o.pos, b.radius, combat.creatures(), o.id);
+    const friends = zone.victims.filter((v) => v.faction === 'player' || v.faction === 'ally').map((v) => (v.id === 'player' ? 'You' : v.name));
+    return { cells: zone.cells, friends, foes: zone.victims.filter((v) => v.faction === 'enemy').length };
+  }
+
+  /** The blast area of the hovered or selected volatile object: area tint, a warning tint on the hero's and the companion's cells. */
+  private blastHighlights(id: string | null): CellHighlight[] {
+    const blast = this.blastOf(id);
+    if (!blast) return [];
+    const state = this.ctx.state;
+    const comp = state.companion && !state.companion.dispersed ? state.companion.creature : null;
+    return blast.cells.map((pos) => ({ pos, style: samePos(pos, state.player.pos) || (comp !== null && samePos(pos, comp.pos)) ? ('danger' as const) : ('area' as const) }));
+  }
+
+  /** A line under the aim naming who the blast would hit ("Blast: you and Pseudodragon, 2 foes"), shown while a volatile object is hovered or selected. */
+  private blastNote(id: string | null): string {
+    const blast = this.blastOf(id);
+    if (!blast) return '';
+    const o = this.combat?.creature(id as string);
+    const parts = [...(blast.friends.length > 0 ? [blast.friends.join(' and ')] : []), ...(blast.foes > 0 ? [`${blast.foes} foe${blast.foes === 1 ? '' : 's'}`] : [])];
+    return `${o?.name ?? 'Blast'}: ${parts.length > 0 ? `${parts.join(', ')} in the blast.` : 'nobody in the blast.'}${blast.friends.length > 0 && !usesPointer() ? ` ${tapWord()} again to confirm.` : ''}`;
   }
 
   /**
@@ -1284,7 +1333,7 @@ export class CombatController {
   private warnArea(text: string): void {
     if (text === this.areaWarning) return;
     this.areaWarning = text;
-    this.ctx.prompt(text !== '' ? text : (this.pointPrompt ?? undefined));
+    this.ctx.prompt(text !== '' ? text : (this.pointPrompt ?? (this.mode === 'target' ? this.aimPrompt?.() : undefined)));
   }
 
   /** Nothing worth doing is left this turn. */

@@ -5817,6 +5817,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     creature: (id) => byId.get(id),
     creatures: () => all,
     objects: () => all.filter((c) => c.faction === 'object'),
+    hatchLeft: (id) => hatchLeft.get(id),
+    anchorBoonOf: (id) => {
+      const c = byId.get(id);
+      if (!c) return { regen: 0, resistAll: false, standing: 0 };
+      const b = anchorBoonOf(c);
+      return { ...b, standing: b.regen > 0 || b.resistAll ? standingAnchors(c.defId) : 0 };
+    },
     lostTrack: () => [...lost].filter(([id]) => isAlive(byId.get(id) as Creature)).map(([id, cell]) => ({ id, cell })),
     heroHidden: () => heroHiddenShown,
     get heroStealth() {
