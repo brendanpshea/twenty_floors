@@ -167,6 +167,11 @@ const SECTIONS: Section[] = [
     text: 'From floor 10, vents glow the round before they erupt: step off them. Cracked floor and thin ice are spotted like traps; shoved or heavy creatures break through. In the dragon\'s lair, marked cells are struck or poisoned the next round: move off them.',
   },
   {
+    icons: ['eye', 'shove'],
+    title: 'Fight goals',
+    text: 'Some fights have a clock, shown as a chip in the turn order. A chanting caster finishes its ritual unless you kill it, hurt it so the chant slips, hold it, or knock over its focus (an action next to it). A runner rings a gong to call the next room: stop it first.',
+  },
+  {
     icons: ['role-healer', 'stance-focus'],
     title: 'Companion',
     text: 'From floor 2 an ally fights beside you. Set its stance: Close, Back, Focus or Guard. It speaks up now and then; turn that down under Companion chatter in the pause menu.',

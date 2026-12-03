@@ -1373,9 +1373,9 @@ export class Hud {
   private updateTile(item: TileItem, e: HudInitiativeEntry): void {
     item.entry = e;
     const comp = e.faction === 'ally' && this.model?.companion?.name === e.name ? this.model.companion : undefined;
-    const cls = `tf-tile tf-tile--${e.faction}${e.lair ? ' tf-tile--lair' : ''}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}${e.surprised ? ' is-surprised' : ''}`;
+    const cls = `tf-tile tf-tile--${e.faction}${e.lair ? ' tf-tile--lair' : ''}${e.chip ? ' tf-tile--wide' : ''}${comp ? ' is-companion' : ''}${e.active ? ' is-active' : ''}${e.dead ? ' is-dead' : ''}${e.surprised ? ' is-surprised' : ''}`;
     if (item.el.className !== cls) item.el.className = cls;
-    const label = e.lair ? 'Lair' : tileLabel(e.name, e.faction);
+    const label = e.chip ?? (e.lair ? 'Lair' : tileLabel(e.name, e.faction));
     setText(item.letter, label);
     item.letter.dataset['len'] = String(label.length);
     const hasFace = e.faction === 'enemy' && setMonsterPortrait(item.face, e.defId, e.id, this.model?.floor.depth ?? 1, 'tile');

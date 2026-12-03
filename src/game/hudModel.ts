@@ -76,9 +76,11 @@ export interface HudInputs {
  */
 /** The boss's lair acts on count 20: a small "Lair" chip stands where it falls in the order (after `lairAt` creatures of it). */
 function withLairChip(combat: CombatApi, entries: HudInitiativeEntry[]): HudInitiativeEntry[] {
-  const at = combat.lairAt;
+  // A fight objective (src/rules/objectives.ts) stands in the order on the same count 20 ("Ritual 2/4", "Alarm!").
+  const objective = combat.objective;
+  const at = combat.lairAt ?? objective?.at;
   if (at === undefined) return entries;
-  const chip: HudInitiativeEntry = { id: 'lair', name: 'Lair', faction: 'enemy', hpFraction: 0, active: false, dead: false, lair: combat.lairNext ?? 'The lair acts on count 20, once a round.' };
+  const chip: HudInitiativeEntry = { id: 'lair', name: objective && combat.lairAt === undefined ? objective.chip : 'Lair', faction: 'enemy', hpFraction: 0, active: false, dead: false, lair: (combat.lairAt === undefined ? objective?.tip : undefined) ?? combat.lairNext ?? 'The lair acts on count 20, once a round.', ...(objective && combat.lairAt === undefined ? { chip: objective.chip } : {}) };
   const at0 = combat.order.length > 0 ? combat.order : combat.creatures().map((x) => x.id);
   const rank = new Map(at0.map((id, i) => [id, i] as const));
   const k = entries.findIndex((e) => (rank.get(e.id) ?? 0) >= at);

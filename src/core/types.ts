@@ -15,6 +15,7 @@ import type { LairInfo } from './lair';
 import type { PlacedDecal } from './decals';
 import type { PlacedRug } from './rugs';
 import type { PlacedHanging } from './hangings';
+import type { ObjectiveView } from '../rules/objectives';
 
 // ---------------------------------------------------------------------------
 // Grid and world
@@ -1746,6 +1747,9 @@ export type GameEvent =
    * announced for the next round and lingering zones (`primed` while they only warn). 'strike': these cells were hit now (effect, then
    * the saves and damage follow as ordinary events). 'tremor': the lair shakes; `primed` announces it for the next round. 'clear': nothing left.
    */
+  | { type: 'objective'; fx: 'start' | 'tick' | 'primed' | 'broken' | 'restart' | 'ring' | 'ended' | 'done'; kind: 'ritual' | 'alarm'; text: string; at?: GridPos }
+  /** A creature of the floor joins the fight in progress (an alarm's reinforcements) at a cell by the door. */
+  | { type: 'join'; creatureId: string; at: GridPos; creature: Creature }
   | { type: 'lairFx'; fx: 'show' | 'strike' | 'tremor' | 'clear'; marks?: LairMarkView[]; cells?: GridPos[]; element?: DamageType; primed?: boolean; label?: string }
   | { type: 'trap'; trapId: string; name: string; creatureId: string; at: GridPos; cells: GridPos[]; damageType: DamageType; spent: boolean }
   | { type: 'conditionAdded'; creatureId: string; condition: Condition }
@@ -1857,6 +1861,8 @@ export interface CombatApi {
   readonly lairAt: number | undefined;
   /** What the lair has announced and not yet landed, for the HUD. */
   readonly lairNext: string | undefined;
+  /** The fight's objective (src/rules/objectives.ts), while it is on: the chip text, what stops it, and who to go for. Undefined when there is none or it is over. */
+  readonly objective: ObjectiveView | undefined;
   /** Cells the active creature can still walk to this turn (includes its own cell at cost 0). */
   reachable(): ReachableCell[];
   /**
@@ -2251,6 +2257,8 @@ export interface HudInitiativeEntry {
   key?: boolean;
   /** The boss's lair, acting on Initiative count 20: a small "Lair" chip, not a creature. The text is its tooltip (what it has announced). */
   lair?: string;
+  /** The chip's own label when it is not the lair's ("Ritual 2/4", "Alarm!"): a fight objective stands in the order like the lair does (`lair` holds its tooltip). */
+  chip?: string;
 }
 
 /** A complete snapshot of what the HUD shows. The game layer rebuilds and pushes it on every change. */

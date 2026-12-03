@@ -11,6 +11,6 @@ export { roomFeatures, hasFeature } from './features';
 export type { RoomFeatures } from './features';
 export { PROP_OBSTACLE, obstacleOfProp } from './obstacles';
 export type { ObstacleKind } from './obstacles';
-export { dressEncounters, familyOf } from './dress';
+export { dressEncounters, dressObjectives, familyOf } from './dress';
 export type { MonsterFamily } from './dress';
 export { placeHazards, stillConnected } from './hazards';

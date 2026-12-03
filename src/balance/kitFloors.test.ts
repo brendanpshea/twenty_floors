@@ -2,17 +2,20 @@ import { describe, it } from 'vitest';
 import type { ThemeId } from '../core/types';
 import { ENCOUNTER_TUNING } from '../rules';
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
+import { OBJECTIVES } from '../rules/objectives';
 import { measureFloor } from './floorFit.shared';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
 /**
  * Whole-floor first-try clear rates with boss kits off and on (opt-in: KITFLOORS=1). KF_DEPTHS (default 3,6,9,12,15,18), KF_RUNS (default 20),
- * KF_THEME (a theme to play the floors on instead of the fixed run's, e.g. necropolis), KF_CHANCE (kit chance, default 1), KF_MODES (default off,natural), KF_KITHP / KF_KITDC / KF_DMG (JSON or number overrides of KIT_TUNING), KF_KIT (hero kit, default a).
+ * KF_THEME (a theme to play the floors on instead of the fixed run's, e.g. necropolis), KF_CHANCE (kit chance, default 1), KF_MODES (default off,natural), KF_KITHP / KF_KITDC / KF_DMG (JSON or number overrides of KIT_TUNING), KF_KIT (hero kit, default a), KF_OBJ (off: no fight objectives, the reference; default on), KF_OBJCHANCE (their chance, default OBJECTIVES.chance).
  */
 describe('boss kit floor clears', () => {
   it.skipIf(!env['KITFLOORS'])('REPORT floors', () => {
     KIT_TUNING.chance = Number(env['KF_CHANCE'] ?? 1);
+    if (env['KF_OBJ'] === 'off') OBJECTIVES.mode = 'off';
+    if (env['KF_OBJCHANCE']) OBJECTIVES.chance = Number(env['KF_OBJCHANCE']);
     if (env['KF_KITHP']) Object.assign(KIT_TUNING.kitHp, JSON.parse(env['KF_KITHP']));
     if (env['KF_KITDMG']) Object.assign(KIT_TUNING.kitDmg, JSON.parse(env['KF_KITDMG']));
     if (env['KF_KITDC']) Object.assign(KIT_TUNING.kitDc, JSON.parse(env['KF_KITDC']));

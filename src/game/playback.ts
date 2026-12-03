@@ -344,6 +344,9 @@ export class Playback {
         case 'summon':
           this.placeSummon(e);
           break;
+        case 'join':
+          this.placeJoin(e);
+          break;
         case 'dismiss':
           this.clearStatuses(e.creatureId);
           state.shownDead.add(e.creatureId);
@@ -355,6 +358,14 @@ export class Playback {
           break;
       }
     }
+  }
+
+  /** A creature of the floor joins the fight in progress (an alarm's reinforcements): it steps out at the door. */
+  private placeJoin(e: Extract<GameEvent, { type: 'join' }>): void {
+    const { state, deps } = this.ctx;
+    deps.renderer.placeEntity(e.creatureId, e.at);
+    state.shownHp.set(e.creatureId, e.creature.hp);
+    setEntityVisible(this.ctx, e.creatureId, isSeen(state, e.at));
   }
 
   /** A summoned creature joins the fight: it is a creature of the fight in play (not of the floor) with a figure on the board. */
@@ -1147,6 +1158,27 @@ export class Playback {
           const mon = state.monsters.find((m) => m.creature.id === e.creatureId);
           const decal = mon ? deathDecalFor(mon.def?.type) : null;
           if (mon && decal) r.addDecal?.(decal, mon.creature.pos);
+        }
+        this.ctx.hud();
+        break;
+      }
+      case 'join': {
+        this.placeJoin(e);
+        if (isEntityVisible(state, e.creatureId)) {
+          audio.play('spellCast');
+          void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+          await deps.delay(this.wait(350, 0.3));
+        }
+        this.ctx.hud();
+        break;
+      }
+      case 'objective': {
+        // The objective's clock (src/rules/objectives.ts): a banner and the companion's word as it opens, a float over the place as it moves on.
+        if (e.fx === 'start') {
+          deps.ui.banner(e.text);
+          this.ctx.barks?.objective(e.kind);
+        } else if (e.fx !== 'done' && e.fx !== 'ended' && e.text) {
+          r.floatText(e.at ?? state.player.pos, e.text, e.fx === 'tick' ? 'info' : 'damage');
         }
         this.ctx.hud();
         break;

@@ -146,6 +146,12 @@
   cursor: default;
   background: linear-gradient(180deg, rgba(58, 30, 86, 0.92), rgba(24, 12, 38, 0.96));
 }
+/* A fight objective's chip ("Ritual 2/4", "Alarm!") is a little wider than the lair's. */
+.tf-tile--wide {
+  width: auto;
+  min-width: 40px;
+  padding: 0 6px;
+}
 .tf-tile--lair .tf-bar {
   display: none;
 }

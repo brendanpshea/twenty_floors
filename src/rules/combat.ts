@@ -61,6 +61,7 @@ import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, ty
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
 import { LAIR_ACTIONS, burstCells, lairActionThreatens, pickLairAction } from './lairActions';
+import { OBJECTIVES, RING_ID, RITUAL_ELEMENT, RITUAL_SPIRITS, TOPPLE_ID, type ObjectiveSpec, type ObjectiveView } from './objectives';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -152,6 +153,8 @@ export interface CombatOptions {
   heroStealth?: { bonus: number; mode: RollMode };
   /** The boss room's cells for lair actions (default: the nav grid's `bossRoomCells`). For tests. */
   lairRoom?: readonly GridPos[];
+  /** A fight objective (src/rules/objectives.ts): a ritual to stop or an alarm to prevent. It ticks on the lair's count-20 pseudo-turn. */
+  objective?: ObjectiveSpec;
 }
 
 /**
@@ -206,6 +209,23 @@ function breakFreeAction(): ActionDef {
   };
 }
 
+/** Fight objectives (src/rules/objectives.ts): a hero-side creature next to a ritual's focus may knock it over; the runner rings the gong. */
+function toppleAction(): ActionDef {
+  return {
+    id: TOPPLE_ID,
+    name: 'Knock Over Focus',
+    description: `Use your action to knock over the ritual's focus: Strength or Dexterity check against DC ${OBJECTIVES.ritual.toppleDc}. The chant fails.`,
+    icon: 'special',
+    cost: 'action',
+    targeting: { kind: 'self' },
+    effects: ['toppleFocus'],
+  };
+}
+
+function ringAction(): ActionDef {
+  return { id: RING_ID, name: 'Ring the Gong', description: 'Use your action to ring the alarm gong.', icon: 'special', cost: 'action', targeting: { kind: 'self' }, effects: ['ringGong'] };
+}
+
 function canBreakFree(c: Creature): boolean {
   return c.conditions.some((x) => x.condition === 'restrained' && x.rounds === null);
 }
@@ -221,6 +241,8 @@ export function findAction(c: Creature, id: string): ActionDef | undefined {
   if (own) return own;
   if (id === BREAK_FREE_ID && canBreakFree(c)) return breakFreeAction();
   if (id === PULL_OUT_ID) return pullOutAction();
+  if (id === TOPPLE_ID) return toppleAction();
+  if (id === RING_ID) return ringAction();
   if (id === SHOVE_PUSH_ID) return shoveFor(c, shovePushAction());
   if (id === SHOVE_TRIP_ID) return shoveFor(c, shoveTripAction());
   return undefined;
@@ -886,9 +908,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** The boss's lair takes its turn: what was announced lands, the next action is announced. */
   function lairTurn(): void {
+    objectiveTurn();
+    if (over) return;
     const boss = lairBoss();
     if (!boss) {
-      lairClear();
+      if (obj.phase === 'over' || objSpec === undefined) lairClear();
       return;
     }
     const actions = lairDefOf(boss) as LairAction[];
@@ -918,6 +942,289 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (lairSlot === undefined || lairSlot !== Math.min(position, order.length) || lairFiredRound === round || round < 1) return;
     lairFiredRound = round;
     lairTurn();
+  }
+
+  // ------------------------------------------------------------------ fight objectives (src/rules/objectives.ts)
+  const objSpec = OBJECTIVES.mode === 'on' ? options.objective : undefined;
+  /** The objective's state. Ritual: 'chant' (the chanter holds the chant), 'idle' (broken, may begin again), 'over'. Alarm: 'run', 'ringing', 'over'. */
+  const obj = { phase: (objSpec?.kind === 'alarm' ? 'run' : 'idle') as 'idle' | 'chant' | 'run' | 'ringing' | 'over', progress: 0, startedRound: 1, ringRound: -1 };
+  /** (A function, so the checks after a call that may end the objective are not narrowed away.) */
+  /** The runner started this turn next to the gong, so it may ring it. */
+  let ringOk = false;
+  const objOver = (): boolean => obj.phase === 'over';
+  const objChanter = (): Creature | undefined => (objSpec?.kind === 'ritual' ? byId.get(objSpec.chanterId) : undefined);
+  const objRunner = (): Creature | undefined => (objSpec?.kind === 'alarm' ? byId.get(objSpec.runnerId) : undefined);
+
+  function objectiveText(): { chip: string; tip: string } | undefined {
+    if (!objSpec) return undefined;
+    if (objSpec.kind === 'ritual') {
+      const c = objChanter();
+      if (!c) return undefined;
+      const n = objSpec.rounds;
+      if (obj.phase === 'chant') {
+        const last = obj.progress >= n - 1;
+        return { chip: `Ritual ${Math.min(obj.progress, n)}/${n}`, tip: `${c.name} is chanting${last ? ' and is nearly done' : ''}. Kill or bind it, knock over its focus (an action next to it), or hurt it so the chant slips.` };
+      }
+      return { chip: `Ritual 0/${n}`, tip: `${c.name}'s chant is broken. It begins again if it can still chant.` };
+    }
+    const r = objRunner();
+    if (!r) return undefined;
+    if (obj.phase === 'ringing') return { chip: 'Alarm!', tip: 'The gong has rung. More foes are coming in at the doors.' };
+    return { chip: 'Alarm', tip: `${r.name} runs for the gong. Kill, bind or block it before it rings.` };
+  }
+
+  function objectiveView(): ObjectiveView | undefined {
+    if (!objSpec || !began || over || obj.phase === 'over' || lairSlot === undefined) return undefined;
+    const text = objectiveText();
+    if (!text) return undefined;
+    const prime = objSpec.kind === 'ritual' ? objChanter() : obj.phase === 'run' ? objRunner() : undefined;
+    return { kind: objSpec.kind, chip: text.chip, tip: text.tip, at: lairSlot, priorityIds: prime && isAlive(prime) ? [prime.id] : [], warning: lairPending !== undefined, cell: objSpec.kind === 'ritual' ? objSpec.focus : objSpec.gong };
+  }
+
+  /** The objective is finished: stopped, or done. Clears what it had marked on the board. */
+  function objEnd(text: string | undefined, fx: 'ended' | 'done'): void {
+    if (!objSpec || obj.phase === 'over') return;
+    obj.phase = 'over';
+    const c = objChanter();
+    if (c && conc.has(c.id)) {
+      // The chant ends quietly (no "concentration ends" line: the objective's own line says what happened).
+      conc.delete(c.id);
+      delete c.resources['_concentration'];
+      feature(c, 'concentrationEnd', 'Concentration ends', {});
+    }
+    if (lairPending) {
+      lairPending = undefined;
+      emit({ type: 'lairFx', fx: 'clear' });
+    }
+    if (text) log(text);
+    emit({ type: 'objective', fx, kind: objSpec.kind, text: text ?? '' });
+  }
+
+  const chanterBound = (c: Creature): boolean => c.conditions.some((x) => x.condition === 'grappled' || x.condition === 'restrained');
+  const chanterAble = (c: Creature): boolean => isAlive(c) && !isIncapacitated(c) && !chanterBound(c) && objSpec?.kind === 'ritual' && sameCell(c.pos, objSpec.focus);
+
+  /** The chant is a concentration: it ends by the ordinary rules (damage, incapacity, death), and this is where it is noticed. */
+  function chantBroken(c: Creature): void {
+    if (obj.phase !== 'chant') return;
+    obj.phase = 'idle';
+    obj.progress = 0;
+    if (lairPending) {
+      lairPending = undefined;
+      emit({ type: 'lairFx', fx: 'clear' });
+    }
+    if (!isAlive(c)) {
+      objEnd(`${c.name} falls. The chant dies with it.`, 'ended');
+      return;
+    }
+    log(`${c.name}'s chant is broken!`);
+    emit({ type: 'objective', fx: 'broken', kind: 'ritual', text: `${c.name}'s chant is broken!` });
+  }
+
+  function chantBegin(c: Creature): void {
+    obj.phase = 'chant';
+    obj.progress = 0;
+    obj.startedRound = Math.max(1, round);
+    beginConcentration(c, undefined, 'the chant', () => chantBroken(c), 99);
+  }
+
+  /** What stops an objective without any one blow: the chanter gone from its focus, bound or held; the runner dead. */
+  function objSync(): void {
+    if (!objSpec || obj.phase === 'over') return;
+    if (objSpec.kind === 'ritual') {
+      const c = objChanter();
+      if (!c || !isAlive(c) || hasCondition(c, 'petrified')) {
+        objEnd(`${c?.name ?? 'The chanter'} falls. The chant dies with it.`, 'ended');
+        return;
+      }
+      if (!sameCell(c.pos, objSpec.focus)) {
+        objEnd(`${c.name} is pulled from the circle. The ritual fails.`, 'ended');
+        return;
+      }
+      if (obj.phase === 'chant' && (isIncapacitated(c) || chanterBound(c))) endConcentration(c, chanterBound(c) ? 'held fast' : 'incapacitated');
+      return;
+    }
+    const r = objRunner();
+    if (obj.phase === 'run' && (!r || !isAlive(r) || hasCondition(r, 'petrified'))) objEnd('The runner falls. The alarm is stopped.', 'ended');
+  }
+
+  /** The chanter's own turn is spent chanting (true), or the chant is begun again if it was broken and the chanter can still chant. */
+  function chantTurn(c: Creature): boolean {
+    if (!objSpec || objSpec.kind !== 'ritual' || c.id !== objSpec.chanterId || obj.phase === 'over') return false;
+    objSync();
+    if (objOver()) return false;
+    if (obj.phase === 'idle') {
+      if (!chanterAble(c)) return false;
+      chantBegin(c);
+      log(`${c.name} starts the chant again.`);
+      emit({ type: 'objective', fx: 'restart', kind: 'ritual', text: `${c.name} starts the chant again.` });
+    }
+    if (obj.phase !== 'chant' || isIncapacitated(c)) return false;
+    emit({ type: 'turnStart', creatureId: c.id });
+    log(`${c.name} chants.`);
+    turn.movementLeft = 0;
+    return true;
+  }
+
+  /** The fight opens: the objective is named, and a ritual is already under way. */
+  function objectiveOpen(): void {
+    if (!objSpec) return;
+    if (objSpec.kind === 'ritual') {
+      const c = objChanter();
+      if (!c || !isAlive(c)) {
+        obj.phase = 'over';
+        return;
+      }
+      chantBegin(c);
+      log(`${c.name} begins to chant. Stop the chant!`);
+      emit({ type: 'objective', fx: 'start', kind: 'ritual', text: 'Stop the chant!', at: { ...objSpec.focus } });
+    } else {
+      const r = objRunner();
+      if (!r || !isAlive(r)) {
+        obj.phase = 'over';
+        return;
+      }
+      log(`${r.name} runs for the gong!`);
+      emit({ type: 'objective', fx: 'start', kind: 'alarm', text: `${r.name} runs for the gong!`, at: { ...objSpec.gong } });
+    }
+  }
+
+  /** The consequence of a finished chant. */
+  function ritualLands(c: Creature, spec: Extract<ObjectiveSpec, { kind: 'ritual' }>): void {
+    const R = OBJECTIVES.ritual;
+    if (spec.consequence === 'heal') {
+      log('A dark glow mends the foes!');
+      for (const o of all) {
+        if (!isAlive(o) || isFriendlySide(o) || o.hp >= o.maxHp) continue;
+        const amount = Math.min(Math.max(1, Math.round(o.maxHp * R.healShare)), o.maxHp - o.hp);
+        o.hp += amount;
+        emit({ type: 'heal', targetId: o.id, amount, hpAfter: o.hp });
+      }
+    } else if (spec.consequence === 'summon') {
+      const template = RITUAL_SPIRITS[spec.theme] ?? 'shadow';
+      const level = Math.min(R.summon.max, Math.max(R.summon.base, R.summon.base + Math.floor(depth / R.summon.per)));
+      const fake: ActionDef = { id: 'ritual_summon', name: 'Ritual', description: 'The ritual calls a spirit.', icon: 'special', cost: 'free', targeting: { kind: 'self' } };
+      castSummon(c, fake, `aid:${template}:${level}:0`);
+    } else if (lairPending) {
+      lairLand(c, lairPending);
+      lairPending = undefined;
+      emit({ type: 'lairFx', fx: 'show', marks: lairMarks() });
+    }
+  }
+
+  /** The telegraph of the last round of the chant: a blast marks its cells, the others only warn. */
+  function ritualPrime(c: Creature, spec: Extract<ObjectiveSpec, { kind: 'ritual' }>): void {
+    if (spec.consequence !== 'blast') {
+      log('The chant is almost done!');
+      return;
+    }
+    const B = OBJECTIVES.ritual.blast;
+    const heroes = all.filter((o) => isAlive(o) && isFriendlySide(o));
+    if (heroes.length === 0) return;
+    const cells = new Map<number, GridPos>();
+    for (let i = 0; i < B.bursts; i++) {
+      const anchor = (heroes[i % heroes.length] as Creature).pos;
+      const centre = i < heroes.length || rng.chance(LAIR_ACTIONS.aimChance) ? anchor : (rng.pick(heroes) as Creature).pos;
+      for (const p of burstCells(centre, 1, (q) => nav.inBounds(q) && nav.isWalkable(q))) cells.set(p.y * nav.width + p.x, p);
+    }
+    const element: DamageType = RITUAL_ELEMENT[spec.theme] ?? 'force';
+    const action: LairAction = {
+      id: 'ritual_blast',
+      name: 'Ritual Blast',
+      warn: 'The air crackles around you…',
+      lands: 'The ritual breaks over you!',
+      element,
+      area: { shape: 'burst', radius: 1, count: B.bursts },
+      save: { ability: 'dex', dc: B.dcBase + Math.floor(depth / B.dcPer), halfOnSave: true },
+      damage: { dice: `${B.diceBase + Math.floor(depth / B.dicePer)}d8`, type: element },
+    };
+    lairPending = { action, bossId: c.id, cells: [...cells.values()] };
+    log('The chant is almost done! Marked cells are about to be struck!');
+    emit({ type: 'lairFx', fx: 'show', marks: lairMarks(), label: action.warn });
+  }
+
+  /** Once a round, on the lair's count: the clock moves on. */
+  function objectiveTurn(): void {
+    if (!objSpec || obj.phase === 'over') return;
+    objSync();
+    if (objOver()) return;
+    if (objSpec.kind === 'ritual') {
+      const c = objChanter() as Creature;
+      if (obj.phase !== 'chant' || obj.startedRound >= round) return;
+      obj.progress += 1;
+      if (obj.progress >= objSpec.rounds) {
+        log(`${c.name}'s chant is complete!`);
+        ritualLands(c, objSpec);
+        objEnd(undefined, 'done');
+        return;
+      }
+      if (obj.progress === objSpec.rounds - 1) {
+        ritualPrime(c, objSpec);
+        emit({ type: 'objective', fx: 'primed', kind: 'ritual', text: 'The chant is almost done!', at: { ...objSpec.focus } });
+      } else {
+        log(`The chant grows (${obj.progress}/${objSpec.rounds}).`);
+        emit({ type: 'objective', fx: 'tick', kind: 'ritual', text: `${obj.progress}/${objSpec.rounds}` });
+      }
+      return;
+    }
+    if (obj.phase === 'ringing' && round >= obj.ringRound + objSpec.delay) {
+      const spec = objSpec;
+      const came: Creature[] = [];
+      spec.joiners.forEach((j, i) => {
+        if (!isAlive(j) || byId.has(j.id)) return;
+        const home = spec.entries[i] ?? j.pos;
+        const free = (p: GridPos): boolean => nav.inBounds(p) && nav.isWalkable(p) && occupiedBy(p) === undefined && !(options.traps && liveTrapAt(options.traps, p));
+        let spot: GridPos | undefined;
+        for (let r = 0; r <= 4 && !spot; r++) {
+          for (let dy = -r; dy <= r && !spot; dy++) for (let dx = -r; dx <= r && !spot; dx++) if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free({ x: home.x + dx, y: home.y + dy })) spot = { x: home.x + dx, y: home.y + dy };
+        }
+        if (!spot) return;
+        j.pos = spot;
+        all.push(j);
+        byId.set(j.id, j);
+        order.push(j.id);
+        came.push(j);
+        emit({ type: 'join', creatureId: j.id, at: { x: spot.x, y: spot.y }, creature: j });
+      });
+      log(came.length > 0 ? 'Reinforcements burst in at the doors!' : 'The gong echoes, but nobody comes.');
+      objEnd(undefined, 'done');
+    }
+  }
+
+  /** The runner spends its action at the gong. */
+  function ringGong(c: Creature): void {
+    if (!objSpec || objSpec.kind !== 'alarm' || obj.phase !== 'run') return;
+    obj.phase = 'ringing';
+    obj.ringRound = round;
+    log(`${c.name} strikes the gong! Help is coming.`);
+    emit({ type: 'objective', fx: 'ring', kind: 'alarm', text: 'Alarm!', at: { ...objSpec.gong } });
+  }
+
+  /** A hero-side creature next to the ritual's focus may knock it over (Strength or Dexterity check). */
+  function canTopple(c: Creature): boolean {
+    return objSpec?.kind === 'ritual' && obj.phase !== 'over' && isFriendlySide(c) && chebyshev(c.pos, objSpec.focus) <= 1;
+  }
+
+  /** The runner may ring the gong from a cell next to it (or on it). */
+  function canRing(c: Creature): boolean {
+    // The runner must start its turn at the gong: the turn it arrives is spent arriving.
+    return objSpec?.kind === 'alarm' && obj.phase === 'run' && c.id === objSpec.runnerId && ringOk && chebyshev(c.pos, objSpec.gong) <= 1;
+  }
+
+  function toppleFocus(c: Creature): void {
+    if (!objSpec || objSpec.kind !== 'ritual' || obj.phase === 'over') return;
+    const d20 = rng.die(20);
+    const ability: Ability = abilityMod(c.abilities.str) >= abilityMod(c.abilities.dex) ? 'str' : 'dex';
+    const bonus = abilityMod(c.abilities[ability]);
+    const dc = OBJECTIVES.ritual.toppleDc;
+    const success = d20 + bonus >= dc;
+    emit({ type: 'saveRoll', creatureId: c.id, ability, d20, bonus, total: d20 + bonus, dc, success });
+    if (success) objEnd(`${c.name} knocks over the focus! The ritual fails.`, 'ended');
+    else log(`${c.name} struggles with the focus.`);
+  }
+
+  /** An end the objective itself calls (neither kind so far ends the fight on its own; a later one may: an early win, or a loss). */
+  function objEnding(): Faction | undefined {
+    return undefined;
   }
 
   /** A cell a hero-side creature should not end a move on: marked for the next lair turn, or ground that bites. */
@@ -3925,6 +4232,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
     if (a.effects?.includes('pullOut') && targetsFor(c, a).length === 0) return { ok: false, reason: 'No friend is in the water next to you' };
+    if (a.effects?.includes('toppleFocus') && !canTopple(c)) return { ok: false, reason: 'No ritual focus within reach' };
+    if (a.effects?.includes('ringGong') && !canRing(c)) return { ok: false, reason: 'The gong is out of reach' };
     if (a.effects?.includes('rouse')) {
       const downed = all.filter((o) => o.downed && isAlive(o) && isFriendlySide(o) === isFriendlySide(c));
       if (downed.length === 0) return { ok: false, reason: 'No one is down' };
@@ -4080,10 +4389,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       fell(downedHero);
     }
     const friendly = all.some((c) => isAlive(c) && c.faction === 'player' && !hasCondition(c, 'petrified') && (c.downed === undefined || companionStands()));
-    if (enemy && friendly) return false;
+    const ended = objEnding();
+    if (enemy && friendly && ended === undefined) return false;
     over = true;
     if (hz) hz.inCombat = false;
-    winner = enemy ? 'enemy' : 'player';
+    winner = ended ?? (enemy ? 'enemy' : 'player');
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
     // Summoned creatures last one fight: they vanish with it.
     for (const o of all) if (isSummon(o)) dismissSummon(o, 'fight');
@@ -4169,6 +4479,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       turn.movementLeft = 0;
       return false;
     }
+    // A chanter's turn is its chant (src/rules/objectives.ts).
+    if (objSpec !== undefined && chantTurn(c)) return false;
+    objSync();
+    ringOk = objSpec?.kind === 'alarm' && c.id === objSpec.runnerId && chebyshev(c.pos, objSpec.gong) <= 1;
     for (const cond of c.conditions.filter((x) => x.condition === 'dodging')) removeCondition(c, cond);
     emit({ type: 'turnStart', creatureId: c.id });
     noOpportunity.delete(c.id);
@@ -5032,6 +5346,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (fx.includes('disengage')) addSelfCondition(c, 'disengaged');
     if (fx.includes('dodge')) addSelfCondition(c, 'dodging');
+    if (fx.includes('toppleFocus')) return toppleFocus(c);
+    if (fx.includes('ringGong')) return ringGong(c);
     if (fx.includes('breakFree')) {
       const d20 = rng.die(20);
       const bonus = abilityMod(c.abilities.str);
@@ -5267,7 +5583,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       );
       for (const r of rolled) order.push(r.c.id);
       // The boss's lair acts on count 20, losing ties: after every creature that rolled 20 or more.
-      if (all.some((c) => lairDefOf(c) !== undefined)) lairSlot = rolled.filter((r) => r.total >= 20).length;
+      if (objSpec !== undefined || all.some((c) => lairDefOf(c) !== undefined)) lairSlot = rolled.filter((r) => r.total >= 20).length;
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
       // Boss kit: the boss's trick is named as the fight opens (the kit's own text: src/rules/bossKits.ts).
@@ -5276,6 +5592,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (k && isAlive(c)) feature(c, 'bossKit', k.name, {});
       }
       if (checkOver()) return events;
+      objectiveOpen();
       // HOUSE RULE (Ambush): the hero alone takes a free turn first ("round 0"); the companion does not. The monsters are caught
       // flat-footed: their reactions are spent until their own first turn (startTurn refreshes them), so no opportunity attacks.
       if (options.ambush && hero && isAlive(hero)) {
@@ -5358,6 +5675,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     get lairNext() {
       return lairPending?.action.warn;
     },
+    get objective() {
+      return objectiveView();
+    },
     safeReach: false,
     unsafeCell(p: GridPos): boolean {
       if ((!hz && lairSlot === undefined) || !began || over) return false;
@@ -5380,6 +5700,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const c = active();
       const out = [...c.actions];
       if (canBreakFree(c) && !out.some((a) => a.id === BREAK_FREE_ID)) out.push(breakFreeAction());
+      if (canTopple(c)) out.push(toppleAction());
+      if (canRing(c)) out.push(ringAction());
       // A friend next to someone in the freezing water of broken ice can pull it out.
       if (icy.size > 0 && all.some((o) => o !== c && icy.has(o.id) && isAlive(o) && isFriendlySide(o) === isFriendlySide(c) && chebyshev(o.pos, c.pos) <= 1)) out.push(pullOutAction());
       // Shove (SRD Unarmed Strike): generated for everyone; each takes the place of one attack.

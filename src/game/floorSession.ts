@@ -8,7 +8,8 @@ import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import { selectThreatMarks } from '../ui/offscreenMarks';
 import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, ThreatMark, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
-import { createNavGrid, dressEncounters, generateFloor } from '../gen';
+import { createNavGrid, dressEncounters, dressObjectives, generateFloor } from '../gen';
+import { planObjectives } from '../rules/objectives';
 import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
@@ -222,6 +223,9 @@ export class FloorSession {
     const placed = buildEncounters(plan, MONSTERS, floorRng.fork('encounters'));
     // Dress rooms after their monsters (webs, slime, scorch, gnawed bones); flat props only, so nothing else changes.
     dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: monsterDef(p.creature.defId), pos: p.creature.pos })));
+    // Fight objectives (src/rules/objectives.ts): fixed by the floor's seed; their places get a mark on the floor.
+    const objectives = planObjectives(plan, placed, (c) => monsterDef(c.defId), nav, floorRng.fork('objectives'));
+    dressObjectives(plan, [...objectives.values()].map((o) => ({ kind: o.kind, cell: o.kind === 'ritual' ? o.focus : o.gong })));
     const pc = enterFloor(run.pc);
     this.entryCharacter = pc;
     // The monsters as generated: what the snapshot stores each one's changes against.
@@ -247,6 +251,7 @@ export class FloorSession {
       puzzleKinds: [],
       speed: this.deps.options.speed ?? this.prefs.speed(),
       noticed: new Set<string>(),
+      objectives,
       monsters: placed.map((p) => ({
         creature: p.creature,
         roomId: p.roomId,

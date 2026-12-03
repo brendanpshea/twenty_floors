@@ -119,6 +119,19 @@ export class BarkDirector {
     }
   }
 
+  /**
+   * A fight objective opens (src/rules/objectives.ts): the companion says what to do about it, once per fight. A companion that cannot talk
+   * (the Blink Dog, the Pseudodragon) shows a short narrated line in italics instead.
+   */
+  objective(kind: 'ritual' | 'alarm'): void {
+    const flag = `objective:${kind}`;
+    if (this.mem.fight.has(flag) || !this.ctx.state.companion) return;
+    const beast = this.ctx.state.companion.def.voice === 'beast';
+    const who = this.ctx.state.companion.creature.name;
+    const line = kind === 'ritual' ? (beast ? `*${who} barks at the chanter.*` : 'Stop that chanting!') : beast ? `*${who} snarls at the runner.*` : 'Stop that runner before it rings the gong!';
+    if (this.say('bossDanger', { line })) this.mem.fight.add(flag);
+  }
+
   /** The companion took damage (hit points after). Fires at half and at a quarter, once each per fight. */
   companionHurt(hpAfter: number, maxHp: number): void {
     if (hpAfter <= 0 || maxHp <= 0) return;

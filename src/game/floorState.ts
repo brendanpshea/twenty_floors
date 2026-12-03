@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, CompanionState, Creature, FloorPlan, GridPos, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import type { PrepEntry, TrapInstance } from '../rules';
+import type { ObjectivePlan } from '../rules/objectives';
 import type { GameDeps } from './deps';
 import type { HazardVisuals } from './hazards';
 import type { GearResult, PackIntent } from './gear';
@@ -98,6 +99,8 @@ export interface FloorState {
   pc: PlayerCharacter;
   player: Creature;
   monsters: MonsterState[];
+  /** The floor's fight objectives by room (src/rules/objectives.ts): fixed by the floor's seed; a fight takes the one of its room when it begins. */
+  objectives: Map<number, ObjectivePlan>;
   /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
   summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */

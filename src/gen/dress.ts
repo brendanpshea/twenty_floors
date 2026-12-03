@@ -816,3 +816,39 @@ export function dressEncounters(plan: FloorPlan, monsters: Array<{ roomId: numbe
   }
   return total;
 }
+
+/**
+ * Fight objectives (src/rules/objectives.ts): the places they use get a mark the hero can read. A ritual's focus (where the chanter stands)
+ * is a spell circle on the floor with a brazier beside it; an alarm's gong is a lone prop of the theme's (placeholders: a brazier, a
+ * campfire, an urn or a standing stone, until there is a gong of its own). Flat props only (nothing blocks), so nothing else changes.
+ * Returns how many marks were added.
+ */
+export function dressObjectives(plan: FloorPlan, marks: ReadonlyArray<{ kind: 'ritual' | 'alarm'; cell: GridPos }>): number {
+  const { width: w, height: h } = plan;
+  let total = 0;
+  const dctx = decalContext(plan);
+  const has = (x: number, y: number): boolean => plan.props.some((p) => p.pos.x === x && p.pos.y === y);
+  for (const m of marks) {
+    const rng = new Rng(hashSeed(plan.seed, `objdress:${plan.depth}:${m.cell.x},${m.cell.y}`));
+    if (m.kind === 'ritual') {
+      if (tryAddDecal(plan, dctx, plan.theme === 'hell' ? 'hell_circle' : 'arcane_circle', m.cell.x + 0.5, m.cell.y + 0.5, rng, { s: 2.2 })) total++;
+      const room = plan.roomIds[m.cell.y * w + m.cell.x];
+      const beside = rng
+        .shuffle(NEI4.slice())
+        .map(([dx, dy]) => ({ x: m.cell.x + dx, y: m.cell.y + dy }))
+        .find((p) => p.x >= 0 && p.y >= 0 && p.x < w && p.y < h && plan.kinds[p.y * w + p.x] === K.Floor && plan.roomIds[p.y * w + p.x] === room && !has(p.x, p.y) && !plan.spawns.some((s) => s.pos.x === p.x && s.pos.y === p.y));
+      const type = ['brazier', 'candles', 'urn'].find((t) => propAllowed(plan.theme, t));
+      if (beside && type) {
+        plan.props.push({ type, pos: beside, rotation: rng.int(0, 3), blocking: false });
+        total++;
+      }
+    } else if (!has(m.cell.x, m.cell.y)) {
+      const type = ['brazier', 'campfire', 'urn', 'standing_stone'].find((t) => propAllowed(plan.theme, t));
+      if (type) {
+        plan.props.push({ type, pos: { x: m.cell.x, y: m.cell.y }, rotation: rng.int(0, 3), blocking: false });
+        total++;
+      }
+    }
+  }
+  return total;
+}

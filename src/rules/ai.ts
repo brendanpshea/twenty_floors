@@ -11,6 +11,7 @@ import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
 import { trimMove } from './hazardView';
 import { areHostile, chebyshev, isAlive } from './util';
+import { OBJECTIVES, RING_ID, TOPPLE_ID } from './objectives';
 
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
@@ -217,6 +218,8 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
       if (denialBlocked(combat, c, a, id)) continue;
       let score = valueOf(combat, c, a, t) * attention(combat, c, t) + (t.id === 'player' ? 0.01 : 0);
       if (a.uses && (c.resources[a.uses.resource]?.current ?? 0) > 0) score *= 1.6;
+      // A fight objective (src/rules/objectives.ts): the hero's side goes for the chanter and the runner first.
+      if (c.faction !== 'enemy' && combat.objective?.priorityIds.includes(id)) score *= OBJECTIVES.botPriority;
       if (!best || score > best.score) best = { actionId: a.id, targetId: id, score, recharge, melee };
     }
     if (best) out.push(best);
@@ -356,6 +359,15 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     }
   }
   if (hostiles.length === 0) return end;
+  // A fight objective: the runner runs for its gong; the hero's side knocks over a ritual's focus when that beats hitting, and heads for the chanter or runner.
+  const run = runnerCommand(combat, nav, c, occupiedByOther);
+  if (run) return run;
+  if (c.faction !== 'enemy') {
+    const topple = toppleCommand(combat, c);
+    if (topple) return topple;
+    const pri = priorityHostiles(combat, c, hostiles);
+    if (pri.length > 0) hostiles = pri;
+  }
   // Boss kit tricks (src/rules/bossKits.ts) are opened with as soon as they can be used, before the role logic.
   const kit = kitCommand(combat, nav, c, hostiles);
   if (kit) return kit;
@@ -515,6 +527,54 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   const walk = pathPrefix(nav, c.pos, best.path, turn.movementLeft, occupiedByOther);
   if (walk.length === 0) return end;
   return { type: 'move', path: walk };
+}
+
+/** The alarm's runner Dashes for the gong, and rings it (an action) when it started its turn next to it. Null for everyone else. */
+function runnerCommand(combat: CombatApi, nav: NavGrid, c: Creature, occupied: (p: GridPos) => boolean): Command | null {
+  const o = combat.objective;
+  if (!o || o.kind !== 'alarm' || o.priorityIds[0] !== c.id) return null;
+  const end: Command = { type: 'endTurn' };
+  if (combat.canUse(RING_ID).ok) return { type: 'action', actionId: RING_ID };
+  const gong = o.cell;
+  if (chebyshev(c.pos, gong) <= 1) return end;
+  const raw = nav.findPath(c.pos, gong, { blocked: (p) => !(p.x === gong.x && p.y === gong.y) && occupied(p) });
+  if (!raw || raw.length === 0) return end;
+  const stop = raw.findIndex((p) => chebyshev(p, gong) <= 1);
+  const path = stop >= 0 ? raw.slice(0, stop + 1) : raw;
+  if (!combat.turn.actionUsed && combat.canUse('dash').ok) return { type: 'action', actionId: 'dash' };
+  const walk = pathPrefix(nav, c.pos, path, combat.turn.movementLeft, occupied);
+  return walk.length > 0 ? { type: 'move', path: walk } : end;
+}
+
+/**
+ * The hero's side knocks over a ritual's focus (an action) when the chanter is next to it and one blow would not finish it (the
+ * Strength or Dexterity check is about even odds, and it ends the chant for good).
+ */
+function toppleCommand(combat: CombatApi, c: Creature): Command | null {
+  const o = combat.objective;
+  if (!o || o.kind !== 'ritual' || combat.turn.actionUsed || !combat.canUse(TOPPLE_ID).ok) return null;
+  const chanter = combat.creature(o.priorityIds[0] ?? '');
+  if (!chanter || !isAlive(chanter)) return null;
+  let blow = 0;
+  for (const a of c.actions) {
+    if (!isOffense(a) || !combat.validTargets(a.id).includes(chanter.id)) continue;
+    blow = Math.max(blow, valueOf(combat, c, a, chanter));
+  }
+  return chanter.hp > blow * 1.1 ? { type: 'action', actionId: TOPPLE_ID } : null;
+}
+
+/**
+ * The hero's side goes for the chanter or the runner: when one can be hit this turn it is the only foe considered; when none can, and nothing
+ * stands next to the hero, the walk is toward it. Otherwise (a foe in melee, the chanter far) the usual order stands.
+ */
+function priorityHostiles(combat: CombatApi, c: Creature, hostiles: Creature[]): Creature[] {
+  const ids = combat.objective?.priorityIds ?? [];
+  const pri = hostiles.filter((h) => ids.includes(h.id));
+  if (pri.length === 0) return [];
+  const reach = Math.max(1, ...c.actions.filter((a) => isOffense(a)).map((a) => reachOf(c, a)));
+  const near = pri.filter((h) => chebyshev(c.pos, h.pos) <= combat.turn.movementLeft + reach);
+  if (near.length > 0) return near;
+  return hostiles.some((h) => chebyshev(c.pos, h.pos) <= 1) ? [] : pri;
 }
 
 /**

@@ -37,6 +37,7 @@ import { hazardInfoAt } from './hazards';
 import { Prefs } from './prefs';
 import type { Playback } from './playback';
 import { fightFingerprint } from './resume';
+import { buildObjective } from '../rules/objectives';
 import { markBodies } from './search';
 import { settleKey } from './lock';
 import type { FightOp, FightRecord } from './resume';
@@ -203,10 +204,12 @@ export class CombatController {
       monsters.filter((m) => !m.creature.dead && m.creature.hp > 0).map((m) => foeStealthProfile(m.creature, m.def, m.boss, this.alerted.has(m.creature.id))),
       comp ? [comp.creature.id] : [],
     );
+    // A fight objective of the room (src/rules/objectives.ts), from the floor's plan: taken before these monsters count as having fought.
+    const objective = buildObjective(state.plan, state.nav, state.objectives, monsters, state.monsters, (c) => this.alerted.has(c.id)) ?? undefined;
     for (const m of monsters) this.alerted.add(m.creature.id);
     const preparedNow = state.prepared;
     state.prepared = []; // used up by this fight
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc) });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}) });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();

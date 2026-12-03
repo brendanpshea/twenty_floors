@@ -37,7 +37,7 @@ export function createPartyDriver(stance: CompanionStance = 'close', policy: Pol
       let events: GameEvent[];
       // Floor hazards: this turn is played by an AI or the bot, which keeps off a vent about to erupt, thin ice and tiles that would
       // give way, and knows only the hazards its side has noticed (src/rules/hazardView.ts).
-      const hazards = nav.hazards !== undefined || combat.lairAt !== undefined;
+      const hazards = nav.hazards !== undefined || combat.lairAt !== undefined || combat.objective?.warning === true;
       const who = combat.creature(combat.activeId);
       const view = hazards && who ? hazardNav(nav, who) : nav;
       if (hazards) combat.safeReach = true;

@@ -1,5 +1,6 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
 import { setQuickSlot } from '../rules/character';
+import { buildObjective, planObjectives, type ObjectiveSpec } from '../rules/objectives';
 import { QUICK_SLOTS } from '../core/types';
 import { arrowFor, floorArrow, usesBow } from '../rules/arrows';
 import { autoPrepare, preparedPlanner } from '../rules/prepare';
@@ -191,6 +192,7 @@ function fight(
   rng: Rng,
   party?: Party,
   depth = 1,
+  objective?: ObjectiveSpec,
 ): FightOutcome {
   // HOUSE RULE (Prepared Hunter): the group is treated as scouted; the hero prepares its spells before the fight (the same rule the bot uses).
   const prep = autoPrepare(pc, [], monsters);
@@ -200,7 +202,7 @@ function fight(
   const companion = party && !isDispersed(party.state)
     ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]), companionFeats(pc).battleBond)
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
+  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const events: GameEvent[] = [
     ...combat.begin({
@@ -257,6 +259,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const placed = buildEncounters(plan, MONSTERS, new Rng(hashSeed(floorSeed(runSeed, depth), 'encounters')));
   const rng = new Rng(hashSeed(floorSeed(runSeed, depth), `dice:${opts.attempt ?? 0}`));
   const byRoom = (id: number): PlacedMonster[] => placed.filter((m) => m.roomId === id);
+  // Fight objectives (src/rules/objectives.ts): the same plan as the game's, from the floor's seed; the monsters that have fought are not drawn in again.
+  const objectives = planObjectives(plan, placed, (c) => MONSTERS.find((m) => m.id === c.defId), nav, new Rng(floorSeed(runSeed, depth)).fork('objectives'));
+  const fought = new Set<string>();
 
   const route = routeToBoss(plan);
   const visit: number[] = [];
@@ -488,7 +493,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       at = freeCell(at, group);
       const role = group.some((m) => plan.rooms.find((r) => r.id === m.roomId)?.role === 'boss') ? 'boss' : roleOfTarget === 'boss' ? 'combat' : (plan.rooms.find((r) => r.id === group[0]?.roomId)?.role ?? 'combat');
       const hpBefore = cur.hp / cur.maxHp;
-      const out = fight(cur, group.map((m) => m.creature), nav, at, policy, rng, party, depth);
+      const objective = buildObjective(plan, nav, objectives, group, placed, (c) => fought.has(c.id)) ?? undefined;
+      for (const m of group) fought.add(m.creature.id);
+      const out = fight(cur, group.map((m) => m.creature), nav, at, policy, rng, party, depth, objective);
       result.log.push({ roomId: group[0]?.roomId ?? -1, role, monsters: group.map((m) => m.creature.defId), hpBefore, won: out.won });
       cur = out.pc;
       if (party && out.companion) party.state = out.companion;

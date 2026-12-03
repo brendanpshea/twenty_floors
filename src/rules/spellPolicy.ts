@@ -60,7 +60,9 @@ function itemSpellCommand(combat: CombatApi, c: Creature): Command | null {
   if (spells.length === 0 || combat.turn.actionUsed) return null;
   const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
   if (hostiles.length === 0) return null;
-  const bosses = hostiles.filter((h) => h.level >= 1 || MONSTERS.find((m) => m.id === h.defId)?.role === 'boss');
+  // The chanter of a ritual and the runner of an alarm (src/rules/objectives.ts) are worth a control spell like a boss.
+  const priority = combat.objective?.priorityIds ?? [];
+  const bosses = hostiles.filter((h) => h.level >= 1 || MONSTERS.find((m) => m.id === h.defId)?.role === 'boss' || priority.includes(h.id));
   const important = hostiles.length >= 2 || bosses.length > 0;
   const hurt = c.hp <= c.maxHp * 0.5;
   // Weapon baseline: the best attack available this turn.
