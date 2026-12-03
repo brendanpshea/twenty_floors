@@ -53,6 +53,8 @@ export function logLine(e: GameEvent, nameOf: (id: string) => string): string | 
       return `${nameOf(e.creatureId)} is defeated.`;
     case 'dismiss':
       return e.reason === 'fight' ? null : `${nameOf(e.creatureId)} vanishes.`;
+    case 'escape':
+      return e.kind === 'mist' ? `${nameOf(e.creatureId)} turns to mist and flees.` : `${nameOf(e.creatureId)} steps through a door in the air and is gone.`;
     case 'trap':
       return `${nameOf(e.creatureId)} sets off ${/^[aeiou]/i.test(e.name) ? 'an' : 'a'} ${e.name.toLowerCase()}!`;
     case 'log':

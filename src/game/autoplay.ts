@@ -94,7 +94,9 @@ export async function runBot(
             if (!keyChest.opened && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(keyChest.id);
             continue;
           }
-          const keyRoom = state.plan.lock.key.room;
+          // The key-carrier may have fled to another room (src/rules/escape.ts): the bot goes where it stands now.
+          const carrier = state.monsters.find((m) => m.creature.id === state.lock?.carrierId && !m.creature.dead && m.creature.hp > 0);
+          const keyRoom = carrier?.roomId ?? state.plan.lock.key.room;
           if (!ignoredRooms.has(keyRoom) && livingMonsters(state).some((m) => m.roomId === keyRoom)) {
             const target = roomTarget(session, before, keyRoom);
             if (target) {

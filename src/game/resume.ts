@@ -64,6 +64,8 @@ export interface FloorBase {
   bodies?: [string, number][];
   /** The lock: [opened | forceSpent << 1 | key earned << 2, forcing tries]. Absent when the floor has none (and in older snapshots). */
   lock?: [number, number];
+  /** The escaper: [escaped | met << 1, the room it went to or -1]. Absent when the floor has none (and in older snapshots). */
+  escape?: [number, number];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
   hazards?: [number, number][];
   /** Fog of war, one bit per cell, base64. */
@@ -201,7 +203,7 @@ export function planHash(plan: FloorPlan, monsters: readonly Creature[], traps: 
 export function fightFingerprint(combat: CombatApi): string {
   const parts = [`${combat.round}:${combat.activeId}:${combat.isOver ? 1 : 0}`];
   for (const c of combat.creatures()) {
-    parts.push(`${c.id}:${c.hp}:${c.tempHp}:${c.pos.x},${c.pos.y}:${c.dead ? 1 : 0}:${c.downed ? `${c.downed.successes}${c.downed.failures}` : '-'}:${c.conditions.map((x) => x.condition).join('+')}`);
+    parts.push(`${c.id}:${c.hp}:${c.tempHp}:${c.pos.x},${c.pos.y}:${c.dead ? 1 : c.away ? 2 : 0}:${c.downed ? `${c.downed.successes}${c.downed.failures}` : '-'}:${c.conditions.map((x) => x.condition).join('+')}`);
   }
   return hashString(parts.join('|'));
 }

@@ -283,3 +283,44 @@ describe('boss kit nudge for a companion that cannot talk', () => {
     expect(await kit('blink_dog', 'off')).toEqual([]);
   });
 });
+
+describe('barks for tactics and escapes, in each companion voice', () => {
+  const said = async (companion: string, say: (b: import('./barks').BarkDirector) => void): Promise<string[]> => {
+    const f = await floor({ companion });
+    f.advance(60_000);
+    say(f.barks);
+    return f.h.renderer.speech.map((x) => x.text);
+  };
+
+  it('the key-holder fleeing, the vampire misting, the coffin: a speaker says it, the beasts show a narrated or sound line', async () => {
+    expect((await said('sphinx_of_wonder', (b) => b.escape('keyholderFlees')))[0]).toMatch(/door|key/i);
+    expect((await said('sphinx_of_wonder', (b) => b.escape('vampireMist')))[0]).toMatch(/coffin/i);
+    expect((await said('sphinx_of_wonder', (b) => b.escape('coffinArrive')))[0]).toBeTruthy();
+    expect((await said('blink_dog', (b) => b.escape('keyholderFlees')))[0]).toMatch(/^\*.+\*$/);
+    expect((await said('pseudodragon', (b) => b.escape('vampireMist')))[0]).toMatch(/^\*.+\*$/);
+  });
+
+  it('Shield, Counterspell, Misty Step and a lair warning each get a line, once per fight', async () => {
+    for (const k of ['foeShield', 'foeCounter', 'foeMistyStep', 'lairTelegraph'] as const) {
+      const f = await floor();
+      f.advance(60_000);
+      f.barks.tactic(k);
+      expect(f.h.renderer.speech.length, k).toBe(1);
+      f.advance(60_000);
+      f.barks.tactic(k);
+      expect(f.h.renderer.speech.length, `${k} again`).toBe(1);
+    }
+  });
+
+  it('the ritual and alarm barks are in the companion voice too', async () => {
+    expect((await said('blink_dog', (b) => b.objective('alarm')))[0]).toMatch(/^\*.+\*$/);
+    expect((await said('sphinx_of_wonder', (b) => b.objective('ritual')))[0]).toMatch(/chant/i);
+  });
+
+  it('Chatter off: silence', async () => {
+    const f = await floor({ chatter: 'off' });
+    f.advance(60_000);
+    f.barks.escape('vampireMist');
+    expect(f.h.renderer.speech.length).toBe(0);
+  });
+});

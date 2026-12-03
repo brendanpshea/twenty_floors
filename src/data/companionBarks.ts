@@ -24,6 +24,17 @@ export type BarkKind =
   /** A boss kit (src/rules/bossKits.ts): the hero holds its bane (the line names it), or has none (the line names the danger). */
   | 'bossBane'
   | 'bossDanger'
+  /** Fight tactics, in the companion's own voice: an enemy's Shield, Counterspell and Misty Step, a lair action's warning, a ritual, an alarm. */
+  | 'foeShield'
+  | 'foeCounter'
+  | 'foeMistyStep'
+  | 'lairTelegraph'
+  | 'objRitual'
+  | 'objAlarm'
+  /** Escapes (src/rules/escape.ts): the key-holder runs to guard the door; the vampire turns to mist; the hero reaches the coffin. */
+  | 'keyholderFlees'
+  | 'vampireMist'
+  | 'coffinArrive'
   /** Floor 1, once a run: a remark about the hero's species (SPECIES_BARKS). */
   | 'meetSpecies';
 
@@ -56,6 +67,15 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   bossDown: { tier: 'extra', major: false, teach: false },
   bossBane: { tier: 'core', major: true, teach: false },
   bossDanger: { tier: 'core', major: true, teach: false },
+  foeShield: { tier: 'core', major: false, teach: false },
+  foeCounter: { tier: 'core', major: false, teach: false },
+  foeMistyStep: { tier: 'core', major: false, teach: false },
+  lairTelegraph: { tier: 'core', major: true, teach: false },
+  objRitual: { tier: 'core', major: false, teach: false },
+  objAlarm: { tier: 'core', major: false, teach: false },
+  keyholderFlees: { tier: 'core', major: true, teach: false },
+  vampireMist: { tier: 'core', major: true, teach: false },
+  coffinArrive: { tier: 'core', major: true, teach: false },
   meetSpecies: { tier: 'extra', major: false, teach: true },
 };
 
@@ -84,6 +104,15 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     bossDown: ['Well fought!', 'It is done.'],
     bossBane: ['Use your potion!'],
     bossDanger: ['Careful. This one is dangerous.'],
+    foeShield: ['Shield! Try a save spell.', 'It shielded. Strike again.'],
+    foeCounter: ['It counters spells! Strike!', 'It counters. Use steel.'],
+    foeMistyStep: ['It blinked! Close in!', 'It stepped away. Follow!'],
+    lairTelegraph: ['The room stirs. Move!', 'Step off the marks!'],
+    objRitual: ['Stop that chanting!', 'Break the chant!'],
+    objAlarm: ['Stop that runner!', 'Stop it ringing the gong!'],
+    keyholderFlees: ['It ran to guard the door!', 'The key went with it!'],
+    vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
+    coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
   },
   beast: {
     teachStance: ['*chirp*'],
@@ -103,6 +132,15 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     bossDown: ['*howl*'],
     bossBane: ['!'],
     bossDanger: ['*growl*'],
+    foeShield: ['*growl*'],
+    foeCounter: ['*growl*'],
+    foeMistyStep: ['*growl*'],
+    lairTelegraph: ['*growl*'],
+    objRitual: ['*growl*'],
+    objAlarm: ['*growl*'],
+    keyholderFlees: ['*growl*'],
+    vampireMist: ['*growl*'],
+    coffinArrive: ['*growl*'],
   },
 };
 
@@ -127,6 +165,15 @@ export const BARKS: Record<string, BarkPool> = {
     bossDown: ['Well fought!', 'It is done.', 'We did it.'],
     bossBane: ['Use your potion!', 'Drink it now!'],
     bossDanger: ['Careful. This one is dangerous.', 'Be wary of this one.'],
+    foeShield: ['Shield! Try a save spell.', 'It shielded. Strike again.', 'Its shield will drop soon.'],
+    foeCounter: ['It counters spells! Strike!', 'It counters. Use steel.'],
+    foeMistyStep: ['It blinked! Close in!', 'It stepped away. Follow!'],
+    lairTelegraph: ['The room stirs. Move!', 'Step off the marks!'],
+    objRitual: ['Stop that chanting!', 'Break the chant!'],
+    objAlarm: ['Stop that runner!', 'Stop it ringing the gong!'],
+    keyholderFlees: ['It ran to guard the door!', 'The key went with it!', 'It guards the door. Key too!'],
+    vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
+    coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
   },
   // Pseudodragon: understands speech but cannot talk. Chirps, hisses, puffs smoke.
   pseudodragon: {
@@ -161,6 +208,15 @@ export const BARKS: Record<string, BarkPool> = {
     bossDown: ['*chirp!*', '*puff!*'],
     bossBane: ['!', '! *hiss*'],
     bossDanger: ['*hiss*', '! *hiss*'],
+    foeShield: ['! *hiss*', '*hiss*'],
+    foeCounter: ['! *hiss*', '*hiss*'],
+    foeMistyStep: ['! *hiss*', '*hiss*'],
+    lairTelegraph: ['! *hiss*', '*hiss*'],
+    objRitual: ['! *hiss*', '*hiss*'],
+    objAlarm: ['! *hiss*', '*hiss*'],
+    keyholderFlees: ['! *hiss*', '*hiss*'],
+    vampireMist: ['! *hiss*', '*hiss*'],
+    coffinArrive: ['! *hiss*', '*hiss*'],
   },
   // Blink Dog: a fey hound. Barks, yips and whines.
   blink_dog: {
@@ -195,6 +251,15 @@ export const BARKS: Record<string, BarkPool> = {
     bossDown: ['*howl*', '*woof!*', '*yip!*'],
     bossBane: ['!', '! *woof*'],
     bossDanger: ['*growl*', '! *growl*'],
+    foeShield: ['! *woof*', '*growl*'],
+    foeCounter: ['! *woof*', '*growl*'],
+    foeMistyStep: ['! *woof*', '*growl*'],
+    lairTelegraph: ['! *woof*', '*growl*'],
+    objRitual: ['! *woof*', '*growl*'],
+    objAlarm: ['! *woof*', '*growl*'],
+    keyholderFlees: ['! *woof*', '*growl*'],
+    vampireMist: ['! *woof*', '*growl*'],
+    coffinArrive: ['! *woof*', '*growl*'],
   },
 };
 

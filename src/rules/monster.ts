@@ -48,6 +48,15 @@ export function addFeatures(c: { resources: Record<string, ResourcePool>; action
       targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, uses: { resource: 'mistyStep', amount: 1 }, effects: ['teleport'],
     });
   }
+  if (feats?.dimensionDoor) {
+    const name = feats.dimensionDoor.name ?? 'Dimension Door';
+    resources['dimensionDoor'] = { name, current: feats.dimensionDoor.uses, max: 0, refresh: 'floor' };
+    actions.push({
+      id: 'dimension_door', name, description: 'Action: step through space to another place and leave the fight.', icon: 'spell', cost: 'action',
+      targeting: { kind: 'self' }, uses: { resource: 'dimensionDoor', amount: 1 }, effects: ['escapeFight'],
+    });
+  }
+  if (feats?.mistyEscape) resources['_mistyEscape'] = { name: 'Misty Escape', current: 1, max: 0, refresh: 'floor' };
   if (feats?.superiority) {
     const sup = feats.superiority;
     resources['_superiority'] = { name: `${sup.die}:${sup.dc}`, current: sup.dice, max: 0, refresh: 'floor' };

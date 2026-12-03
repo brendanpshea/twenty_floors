@@ -3,6 +3,7 @@ import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, C
 import { MONSTERS } from '../data/monsters';
 import type { PrepEntry, TrapInstance } from '../rules';
 import type { ObjectivePlan } from '../rules/objectives';
+import type { EscapePlan } from '../rules/escape';
 import type { GameDeps } from './deps';
 import type { HazardVisuals } from './hazards';
 import type { GearResult, PackIntent } from './gear';
@@ -13,6 +14,21 @@ export interface MonsterState {
   roomId: number;
   def: MonsterDef | undefined;
   boss: boolean;
+}
+
+/** The floor's escaper in play (src/rules/escape.ts, src/game/escape.ts): who may slip away, and what has happened. Saved in the resume snapshot. */
+export interface EscapeState {
+  plan: EscapePlan;
+  /** It has left a fight (it is somewhere else, hurt, until the hero meets it again). */
+  escaped: boolean;
+  /** Where it went (the room id). */
+  room: number | null;
+  /** The hero has met it again (a fight with it began after it escaped). */
+  met: boolean;
+  /** Where the key-holder would go if it left the fight now (set as a fight begins; not saved). */
+  pending: number | null;
+  /** The room the hero was last in (to notice a new one; not saved). */
+  lastRoom: number;
 }
 
 export interface ChestState {
@@ -101,6 +117,8 @@ export interface FloorState {
   monsters: MonsterState[];
   /** The floor's fight objectives by room (src/rules/objectives.ts): fixed by the floor's seed; a fight takes the one of its room when it begins. */
   objectives: Map<number, ObjectivePlan>;
+  /** The floor's escaper (a key-holder caster, or the vampire boss), when it has one. */
+  escape: EscapeState | null;
   /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
   summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */

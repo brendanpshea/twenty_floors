@@ -2,7 +2,8 @@ import { describe, it } from 'vitest';
 import type { ThemeId } from '../core/types';
 import { LATE_BOSS, creatureKit } from '../rules/bossKits';
 import { LAIR_ACTIONS } from '../rules/lairActions';
-import { measureRooms } from './rooms';
+import { ESCAPES } from '../rules/escape';
+import { escapeStats, measureRooms } from './rooms';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
@@ -58,6 +59,31 @@ describe('lair action boss rooms', () => {
       const noBane = winRate(f.theme, f.depth, n, true);
       const withBane = winRate(f.theme, f.depth, n, true, bane);
       console.log(`${f.boss.padEnd(20)} ${f.theme.padEnd(7)} d${String(f.depth).padEnd(3)} lair off ${pct(off).padStart(4)}  lair no bane ${pct(noBane).padStart(4)}  with bane ${pct(withBane).padStart(4)} (${bane ?? 'none'})`);
+    }
+  }, 1_800_000);
+});
+
+/**
+ * Escapes on vs off (opt-in: ESCAPEFIT=1; src/rules/escape.ts): the vampire boss room (a second fight at the coffin) and the ordinary rooms of caster floors
+ * (a key-holder mage or archmage that steps out, then is fought alone). ESCAPES_OFF=1 turns them off for any other measurement in this file. ESC_N fights a cell.
+ */
+describe('escapes', () => {
+  if (env['ESCAPES_OFF']) ESCAPES.enabled = false;
+  it.skipIf(!env['ESCAPEFIT'])('REPORT escapes on vs off', () => {
+    const n = Number(env['ESC_N'] ?? 40);
+    const run = (theme: ThemeId, depth: number, only: 'boss' | 'combat', on: boolean): string => {
+      ESCAPES.enabled = on;
+      escapeStats.left = 0;
+      const r = measureRooms(theme, depth, { floors: n, seed0: 700, only });
+      const rooms = r.outcomes.filter((o) => (only === 'boss' ? o.role === 'boss' : o.role !== 'boss'));
+      const win = rooms.filter((o) => !o.heroDied).length / Math.max(1, rooms.length);
+      return `${pct(win)} (${rooms.length} fights, ${escapeStats.left} escapes)`;
+    };
+    try {
+      for (const f of [{ theme: 'ruin' as ThemeId, depth: 13 }, { theme: 'ruin' as ThemeId, depth: 15 }]) console.log(`vampire boss ${f.theme} d${f.depth}  off ${run(f.theme, f.depth, 'boss', false)}  on ${run(f.theme, f.depth, 'boss', true)}`);
+      for (const f of [{ theme: 'library' as ThemeId, depth: 8 }, { theme: 'library' as ThemeId, depth: 13 }, { theme: 'ruin' as ThemeId, depth: 10 }]) console.log(`casters ${f.theme} d${f.depth}  off ${run(f.theme, f.depth, 'combat', false)}  on ${run(f.theme, f.depth, 'combat', true)}`);
+    } finally {
+      ESCAPES.enabled = true;
     }
   }, 1_800_000);
 });

@@ -42,6 +42,7 @@ import {
 } from '../rules';
 import { cacheAtPick, cacheInfo, searchCache, searchable } from './search';
 import { gateAt, gateShut, gateText, giveKey, nearGate, restedAtDoor, seenGateCell, settleKey, useGate, withoutKey } from './lock';
+import { noteRoom, shortRestEscape } from './escape';
 import type { Rng } from '../core/rng';
 import type { PuzzleGrade, PuzzleRequest, PuzzleResult, PuzzleSpec } from '../core/types';
 import { nextDifficulty, pickKind, updateSkill } from '../puzzles';
@@ -569,6 +570,7 @@ export class Explore {
         // Thin ice the hero did not notice gives way underfoot.
         if (await iceUnderfoot(this.ctx, (e) => this.hooks.play(e), state.player)) return;
 
+        noteRoom(this.ctx);
         const trigger = this.combatTrigger();
         if (trigger) {
           this.goal = null;
@@ -885,6 +887,7 @@ export class Explore {
       state.shortRestsLeft -= 1;
       restedAtDoor(state);
       const companionGain = this.restCompanion(false);
+      shortRestEscape(this.ctx);
       deps.audio.play('rest');
       deps.ui.banner('Short rest');
       await deps.delay(500);

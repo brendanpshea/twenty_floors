@@ -706,6 +706,8 @@ export interface Creature {
   sharedPassives?: PassiveEffect[];
   visual: VisualSpec;
   dead: boolean;
+  /** Left the fight alive (Dimension Door, Misty Escape): out of the fight like the dead, but not dead; the game puts it elsewhere when the fight ends. See `isAlive`. */
+  away?: boolean;
   /**
    * HOUSE RULE (Downed, not dead): the hero at 0 HP with a companion still in the fight is Unconscious, not dead, and rolls
    * SRD death saving throws. Present only while down; a downed creature counts as alive (see `isAlive`).
@@ -878,6 +880,14 @@ export interface MonsterDef {
     shield?: { uses: number };
     counterspell?: { uses: number };
     mistyStep?: { uses: number };
+    /**
+     * Escape (src/rules/escape.ts; the game switches it on for one creature a floor): `dimensionDoor` (action, `uses` a fight; SRD Dimension Door,
+     * or Teleport for the archmage, named by `name`): the key-holder leaves the fight for a room the hero can reach without the key, at its current
+     * hit points, when it is below ESCAPES.keyholder.hpFraction of them. `mistyEscape` (SRD Vampire, Misty Escape): at 0 hit points, unless the
+     * blow was radiant, it turns to mist and goes to its coffin.
+     */
+    dimensionDoor?: { uses: number; name?: string };
+    mistyEscape?: boolean;
     /**
      * Summon Aid (generic summoner): when `trigger` is met the creature spends its action to call ONE scaled ally (see SummonSpec in
      * src/rules/summon.ts: a template at spell level `level`) that fights on its side until the fight ends, it is slain or the summoner's
@@ -1785,6 +1795,8 @@ export type GameEvent =
    * 'fight' (the fight ended). No body, no loot, no experience.
    */
   | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight'; at: GridPos }
+  /** A creature leaves the fight alive: 'door' (Dimension Door or Teleport) or 'mist' (a vampire's Misty Escape). The game layer sets it down elsewhere when the fight ends. */
+  | { type: 'escape'; creatureId: string; kind: 'door' | 'mist'; at: GridPos }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
   | {
       type: 'deathBurst';

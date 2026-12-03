@@ -26,7 +26,7 @@ export function clone<T>(value: T): T {
 
 /** Alive: not dead and above 0 HP, or downed (the hero at 0 HP, unconscious and rolling death saves; see Creature.downed). */
 export function isAlive(c: Creature): boolean {
-  return !c.dead && (c.hp > 0 || c.downed !== undefined);
+  return !c.dead && !c.away && (c.hp > 0 || c.downed !== undefined);
 }
 
 /** Player and allies are one side; everything else the other. */

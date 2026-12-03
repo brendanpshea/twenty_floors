@@ -10,6 +10,7 @@ import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Cre
 import { MONSTERS } from '../data/monsters';
 import { createNavGrid, dressEncounters, dressObjectives, generateFloor } from '../gen';
 import { planObjectives } from '../rules/objectives';
+import { applyEscapeBits, escapeBits, planKeyholder, planVampire } from './escape';
 import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
@@ -226,6 +227,8 @@ export class FloorSession {
     // Fight objectives (src/rules/objectives.ts): fixed by the floor's seed; their places get a mark on the floor.
     const objectives = planObjectives(plan, placed, (c) => monsterDef(c.defId), nav, floorRng.fork('objectives'));
     dressObjectives(plan, [...objectives.values()].map((o) => ({ kind: o.kind, cell: o.kind === 'ritual' ? o.focus : o.gong })));
+    // The vampire boss's coffin (src/rules/escape.ts): fixed by the seed, drawn on the floor.
+    const escape = planVampire(plan, nav, placed, floorRng.fork('escape'));
     const pc = enterFloor(run.pc);
     this.entryCharacter = pc;
     // The monsters as generated: what the snapshot stores each one's changes against.
@@ -252,6 +255,7 @@ export class FloorSession {
       speed: this.deps.options.speed ?? this.prefs.speed(),
       noticed: new Set<string>(),
       objectives,
+      escape,
       monsters: placed.map((p) => ({
         creature: p.creature,
         roomId: p.roomId,
@@ -296,6 +300,8 @@ export class FloorSession {
     const state = this.state;
     state.stairsOpen = !state.monsters.some((m) => m.boss);
     if (state.lock) state.lock.carrierId = pickCarrier(state);
+    state.escape ??= planKeyholder(state);
+    if (state.escape) state.escape.lastRoom = state.plan.roomIds[state.plan.entrance.y * state.plan.width + state.plan.entrance.x] ?? -1;
     state.companion = makeCompanionRuntime(state, snap?.base.companion?.state ?? run.companion);
     if (state.revealAll) state.seen.fill(1);
     this.planHash = planHash(plan, this.pristine, state.traps);
@@ -423,6 +429,7 @@ export class FloorSession {
       traps: [],
       caches: st.caches.filter((c) => c.kind === 'cache').map((c) => cacheBits(c, trapBits)),
       ...(st.lock ? { lock: lockBits(st.lock) } : {}),
+      ...(st.escape ? { escape: escapeBits(st.escape) } : {}),
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       seen: encodeSeen(st.seen),
@@ -482,6 +489,7 @@ export class FloorSession {
     if (base.bossChest) st.chests.push({ id: 'chest_boss', pos: { x: base.bossChest.x, y: base.bossChest.y }, opened: false, boss: true });
     if (base.keyChest && st.plan.lock?.key.in === 'guard') st.chests.push({ id: KEY_CHEST_ID, pos: { x: base.keyChest.x, y: base.keyChest.y }, opened: false, key: true });
     if (st.lock) applyLockBits(st.lock, base.lock);
+    applyEscapeBits(st, base.escape);
     for (const id of base.opened) {
       const c = st.chests.find((x) => x.id === id);
       if (!c) throw new Error(`The snapshot has a chest ${id} the floor does not`);

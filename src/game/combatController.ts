@@ -38,6 +38,7 @@ import { Prefs } from './prefs';
 import type { Playback } from './playback';
 import { fightFingerprint } from './resume';
 import { buildObjective } from '../rules/objectives';
+import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
 import type { FightOp, FightRecord } from './resume';
@@ -118,7 +119,10 @@ export class CombatController {
     deps.renderer.setHighlights([]);
     deps.ui.banner('Combat!');
     this.ctx.say('Combat begins.');
+    const esc = this.ctx.state.escape;
+    const atCoffin = esc?.plan.kind === 'vampire' && esc.escaped && !esc.met && monsters.some((m) => m.creature.id === escaperId(esc));
     const { combat, beginOptions, boss } = this.setupFight(monsters);
+    if (atCoffin) this.ctx.barks?.escape('coffinArrive');
     // The fight is on: snapshot it now (a reload during the intro rebuilds it, it does not undo it).
     this.afterCommand?.();
     const intro = !!boss && !deps.options.autoplay && typeof deps.ui.bossIntro === 'function';
@@ -209,7 +213,8 @@ export class CombatController {
     for (const m of monsters) this.alerted.add(m.creature.id);
     const preparedNow = state.prepared;
     state.prepared = []; // used up by this fight
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}) });
+    const escape = escapeSpec(state, monsters);
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}), ...(escape ? { escape } : {}) });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();
@@ -486,6 +491,7 @@ export class CombatController {
     }
     if (comp) this.syncCompanionAfterFight();
     this.dropBossChest();
+    settleEscape(this.ctx);
     markBodies(this.ctx, fought);
     settleKey(this.ctx);
     const sealedBefore = !state.stairsOpen;

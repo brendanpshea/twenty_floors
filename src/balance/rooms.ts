@@ -3,6 +3,7 @@ import { contestBeginOptions, heroVanishStealth } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import type { CompanionStance, CompanionState, Creature, FloorPlan, GameEvent, GridPos, NavGrid, PlayerCharacter, Room, ThemeId } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import { ESCAPES, mistRegain } from '../rules/escape';
 import { createNavGrid, generateFloor } from '../gen';
 import {
   buildEncounters,
@@ -123,6 +124,9 @@ function doorwayCell(plan: FloorPlan, nav: NavGrid, room: Room, taken: GridPos[]
   return cell;
 }
 
+/** How many fights had an escaper leave (the harness then played its second fight). */
+export const escapeStats = { left: 0, vampire: 0 };
+
 function fightRoom(
   pc: PlayerCharacter,
   companionState: CompanionState | undefined,
@@ -151,7 +155,13 @@ function fightRoom(
       }
     }
   const companion = companionState && !isDispersed(companionState) ? createCompanion(requireCompanion(companionId), bondHeroLevel(pc), companionState, cpos, companionFeats(pc).battleBond) : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
+  // Escapes (src/rules/escape.ts): the vampire boss (Misty Escape) or a key-holder caster (Dimension Door) may leave this fight; the harness then plays
+  // the fight the game would hold later, the escaper alone at the hit points it left with (a vampire at the coffin after a few rooms of mist; a caster
+  // after the hero's short rest), with the hero as the first fight left it.
+  const escaper = ESCAPES.enabled
+    ? monsters.find((m) => (m.resources['_mistyEscape']?.current ?? 0) > 0 && m.resources['_boss'] !== undefined) ?? (room.role !== 'boss' ? monsters.find((m) => (m.resources['dimensionDoor']?.current ?? 0) > 0) : undefined)
+    : undefined;
+  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(escaper ? { escape: { id: escaper.id, kind: escaper.resources['_mistyEscape'] ? 'vampire' as const : 'keyholder' as const } } : {}) });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [
     ...combat.begin({
@@ -168,7 +178,29 @@ function fightRoom(
     }
     events.push(...driver.playTurn(combat, nav));
   }
-  const won = combat.winner === 'player' && !timedOut;
+  let last = combat;
+  if (escaper?.away && combat.winner === 'player' && !timedOut) {
+    escapeStats.left++;
+    if (escaper.resources['_mistyEscape']) escapeStats.vampire++;
+    delete escaper.away;
+    escaper.conditions = [];
+    if (escaper.resources['_mistyEscape']) for (let i = 0; i < 4; i++) escaper.hp = mistRegain(escaper);
+    else escaper.hp = Math.min(escaper.maxHp, escaper.hp + Math.round(escaper.maxHp * ESCAPES.keyholder.shortRestShare));
+    escaper.pos = doorwayCell(plan, nav, room, [hero.pos]);
+    hero.conditions = [];
+    const second = createCombat(companion ? [hero, companion, escaper] : [hero, escaper], nav, rng.fork('second'), { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
+    events.push(...second.begin({}));
+    guard = 0;
+    while (!second.isOver) {
+      if (second.round > MAX_ROUNDS || guard++ > 4000) {
+        timedOut = true;
+        break;
+      }
+      events.push(...driver.playTurn(second, nav));
+    }
+    last = second;
+  }
+  const won = last.winner === 'player' && !timedOut;
   roomDebug.onFight?.(events, won, room.role);
   const dealt: Record<string, number> = {};
   let sw = 0;
@@ -196,7 +228,7 @@ function fightRoom(
     companionLoss: companion ? 1 - Math.max(0, companion.hp) / companion.maxHp : 0,
     heroDied: !won,
     companionDowned: companion ? companion.dead || companion.hp <= 0 : false,
-    rounds: combat.round,
+    rounds: combat.round + (last === combat ? 0 : last.round),
     secondWind: sw,
     actionSurge: surge,
     potions,

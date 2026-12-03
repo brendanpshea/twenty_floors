@@ -347,6 +347,13 @@ export class Playback {
         case 'join':
           this.placeJoin(e);
           break;
+        case 'escape':
+          this.clearStatuses(e.creatureId);
+          state.shownDead.add(e.creatureId);
+          state.shownHp.set(e.creatureId, 0);
+          this.ctx.deps.renderer.setEntityState(e.creatureId, { visible: false, selected: false, targetable: false });
+          state.entityVisible.set(e.creatureId, false);
+          break;
         case 'dismiss':
           this.clearStatuses(e.creatureId);
           state.shownDead.add(e.creatureId);
@@ -642,6 +649,7 @@ export class Playback {
       this.showLair(e.fx === 'show' ? e.marks ?? [] : []);
       // A lair action announced: the warning floats over the marked cells.
       const seenMark = e.fx === 'show' && e.label ? (e.marks ?? []).find((m) => m.primed && isSeen(state, m.cell)) : undefined;
+      if (e.fx === 'show' && e.label) this.ctx.barks?.tactic('lairTelegraph');
       if (e.label && seenMark) r.floatText(seenMark.cell, e.label, 'info');
       else if (e.label && e.fx === 'show' && !(e.marks ?? []).some((m) => m.primed)) r.floatText(state.player.pos, e.label, 'info');
       return;
@@ -894,6 +902,11 @@ export class Playback {
             }
             this.ctx.barks?.bossKit(k, 'start', boss?.defId);
           }
+        }
+        // Enemy tricks (Shield, Counterspell, Misty Step): the companion says what to do about them, in its own voice.
+        if (e.id === 'shield' || e.id === 'counterspell' || e.id === 'mistyStep') {
+          const who = creatureById(this.ctx.state, e.creatureId);
+          if (who && who.faction === 'enemy') this.ctx.barks?.tactic(e.id === 'shield' ? 'foeShield' : e.id === 'counterspell' ? 'foeCounter' : 'foeMistyStep');
         }
         if (e.id === 'downed' || e.id === 'getUp' || e.id === 'deathSavePass' || e.id === 'deathSaveFail' || e.id === 'stable') {
           await this.downedFeature(e);
@@ -1190,6 +1203,22 @@ export class Playback {
         void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
         r.floatText(e.creatureId, e.creature.name, 'info');
         await deps.delay(this.wait(500, 0.3));
+        this.ctx.hud();
+        break;
+      }
+      case 'escape': {
+        // Out of the fight alive: the same vanish, no body. The creature stays on the floor (it is set down elsewhere when the fight ends).
+        this.clearStatuses(e.creatureId);
+        state.shownDead.add(e.creatureId);
+        state.shownHp.set(e.creatureId, 0);
+        if (isEntityVisible(state, e.creatureId)) {
+          void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
+          r.floatText(e.creatureId, e.kind === 'mist' ? 'Mist!' : 'Gone!', 'info');
+          await deps.delay(this.wait(500, 0.3));
+        }
+        r.setEntityState(e.creatureId, { visible: false, selected: false, targetable: false });
+        state.entityVisible.set(e.creatureId, false);
+        this.ctx.barks?.escape(e.kind === 'mist' ? 'vampireMist' : 'keyholderFlees');
         this.ctx.hud();
         break;
       }

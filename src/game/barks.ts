@@ -5,6 +5,19 @@ import { banesFor, type BossKit } from '../rules/bossKits';
 import { getItem } from '../rules';
 import type { SessionCtx } from './floorState';
 
+/** What a companion that cannot talk does for these kinds (shown in italics with its name: "*Dog growls at the shield.*"). */
+const NARRATED: Partial<Record<BarkKind, string>> = {
+  foeShield: 'growls at the shimmer',
+  foeCounter: 'snaps at the caster',
+  foeMistyStep: 'darts after it',
+  lairTelegraph: 'tugs you off the marks',
+  objRitual: 'barks at the chanter',
+  objAlarm: 'snarls at the runner',
+  keyholderFlees: 'points at the door, key and all',
+  vampireMist: 'sniffs for the coffin',
+  coffinArrive: 'growls at the coffin',
+};
+
 /**
  * The companion's short lines on the floor: asks the rules (src/rules/barks.ts) whether it may speak, then shows a speech bubble over
  * the companion (only while it is in view). Barks never go in the log. Fights, traps, hazards and rests call `say`; exploring calls `calm`.
@@ -77,10 +90,10 @@ export class BarkDirector {
   }
 
   /** Once per fight: `flag` is spent by the first call. */
-  once(flag: string, kind: BarkKind): boolean {
+  once(flag: string, kind: BarkKind, opts: { line?: string } = {}): boolean {
     if (this.mem.fight.has(flag)) return false;
     this.mem.fight.add(flag);
-    return this.say(kind);
+    return this.say(kind, opts);
   }
 
   /** A calm moment while exploring (the hero moved): the next lesson, if it is time. */
@@ -126,10 +139,26 @@ export class BarkDirector {
   objective(kind: 'ritual' | 'alarm'): void {
     const flag = `objective:${kind}`;
     if (this.mem.fight.has(flag) || !this.ctx.state.companion) return;
-    const beast = this.ctx.state.companion.def.voice === 'beast';
-    const who = this.ctx.state.companion.creature.name;
-    const line = kind === 'ritual' ? (beast ? `*${who} barks at the chanter.*` : 'Stop that chanting!') : beast ? `*${who} snarls at the runner.*` : 'Stop that runner before it rings the gong!';
-    if (this.say('bossDanger', { line })) this.mem.fight.add(flag);
+    const k = kind === 'ritual' ? 'objRitual' : 'objAlarm';
+    if (this.say(k, this.narrated(k))) this.mem.fight.add(flag);
+  }
+
+  /** What a companion that cannot talk shows instead of a line, in italics ("*Dog barks at the chanter.*"); nothing for a speaker (its own pool is used). */
+  private narrated(kind: BarkKind): { line?: string } {
+    const rt = this.ctx.state.companion;
+    const text = NARRATED[kind];
+    if (!rt || rt.def.voice !== 'beast' || !text) return {};
+    return { line: `*${rt.creature.name} ${text}.*` };
+  }
+
+  /** A tactic of the fight, once per fight each: an enemy's Shield, Counterspell or Misty Step, or a lair action's warning. The companion says what to do about it. */
+  tactic(kind: 'foeShield' | 'foeCounter' | 'foeMistyStep' | 'lairTelegraph'): void {
+    this.once(`tactic:${kind}`, kind, this.narrated(kind));
+  }
+
+  /** An escape (src/rules/escape.ts): the key-holder flees to guard the door, the vampire turns to mist, the hero reaches the coffin. Once each per fight. */
+  escape(kind: 'keyholderFlees' | 'vampireMist' | 'coffinArrive'): void {
+    this.once(`escape:${kind}`, kind, this.narrated(kind));
   }
 
   /** The companion took damage (hit points after). Fires at half and at a quarter, once each per fight. */

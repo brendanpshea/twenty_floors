@@ -61,6 +61,7 @@ import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, ty
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
 import { LAIR_ACTIONS, burstCells, lairActionThreatens, pickLairAction } from './lairActions';
+import { ESCAPES, type EscapeSpec } from './escape';
 import { OBJECTIVES, RING_ID, RITUAL_ELEMENT, RITUAL_SPIRITS, TOPPLE_ID, type ObjectiveSpec, type ObjectiveView } from './objectives';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
@@ -155,6 +156,8 @@ export interface CombatOptions {
   lairRoom?: readonly GridPos[];
   /** A fight objective (src/rules/objectives.ts): a ritual to stop or an alarm to prevent. It ticks on the lair's count-20 pseudo-turn. */
   objective?: ObjectiveSpec;
+  /** The one creature that may leave this fight alive (src/rules/escape.ts): a key-holder's Dimension Door, or a vampire's Misty Escape. Omitted: nobody does. */
+  escape?: EscapeSpec;
 }
 
 /**
@@ -1223,6 +1226,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     emit({ type: 'objective', fx: 'ring', kind: 'alarm', text: 'Alarm!', at: { ...objSpec.gong } });
   }
 
+  // ------------------------------------------------------------------ escapes (src/rules/escape.ts)
+
+  /** This creature may leave the fight alive: it is the one the game named, and it is a foe. */
+  function canEscape(c: Creature): boolean {
+    return ESCAPES.enabled && options.escape !== undefined && options.escape.id === c.id && c.faction === 'enemy' && !c.away && !c.dead;
+  }
+
+  /** The creature leaves the fight alive. It is out of the initiative like the fallen; the game layer sets it down elsewhere once the fight is over. */
+  function escapeFight(c: Creature, kind: 'door' | 'mist'): void {
+    c.away = true;
+    endConcentration(c, 'left');
+    dismissSummonsOf(c.id, 'summoner');
+    emit({ type: 'escape', creatureId: c.id, kind, at: { x: c.pos.x, y: c.pos.y } });
+    log(kind === 'mist' ? `${c.name} turns to mist and flees!` : `${c.name} steps through a door in the air and is gone!`);
+  }
+
   /** A hero-side creature next to the ritual's focus may knock it over (Strength or Dexterity check). */
   function canTopple(c: Creature): boolean {
     return objSpec?.kind === 'ritual' && obj.phase !== 'over' && isFriendlySide(c) && chebyshev(c.pos, objSpec.focus) <= 1;
@@ -2011,6 +2030,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (saveFailures > 0) {
       deathSaveFailures(target, saveFailures, 'hit');
+      return;
+    }
+    // SRD Vampire, Misty Escape: dropped to 0 hit points, it turns to mist (not by radiant damage), once, if there is a coffin to go to.
+    const mist = target.resources['_mistyEscape'];
+    if (target.hp === 0 && !survived && mist && mist.current > 0 && type !== 'radiant' && canEscape(target)) {
+      mist.current = 0;
+      target.hp = ESCAPES.vampire.startHp;
+      escapeFight(target, 'mist');
       return;
     }
     if (target.hp === 0 && !survived) {
@@ -4257,6 +4284,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.effects?.includes('layOnHands') && (c.resources['layOnHands']?.current ?? 0) <= 0) return { ok: false, reason: 'No healing left in the pool' };
     if (a.effects?.includes('pullOut') && targetsFor(c, a).length === 0) return { ok: false, reason: 'No friend is in the water next to you' };
     if (a.effects?.includes('toppleFocus') && !canTopple(c)) return { ok: false, reason: 'No ritual focus within reach' };
+    if (a.effects?.includes('escapeFight') && !canEscape(c)) return { ok: false, reason: 'It has nowhere to go' };
     if (a.effects?.includes('ringGong') && !canRing(c)) return { ok: false, reason: 'The gong is out of reach' };
     if (a.effects?.includes('rouse')) {
       const downed = all.filter((o) => o.downed && isAlive(o) && isFriendlySide(o) === isFriendlySide(c));
@@ -5242,6 +5270,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('teleport') && point) {
       c.pos = { x: point.x, y: point.y };
       emit({ type: 'move', creatureId: c.id, path: [{ x: point.x, y: point.y }] });
+      if (c.faction === 'enemy') feature(c, 'mistyStep', 'Misty Step', {});
       log(`${c.name} steps through the mist.`);
       return;
     }
@@ -5372,6 +5401,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('dodge')) addSelfCondition(c, 'dodging');
     if (fx.includes('toppleFocus')) return toppleFocus(c);
     if (fx.includes('ringGong')) return ringGong(c);
+    if (fx.includes('escapeFight')) return escapeFight(c, 'door');
     if (fx.includes('breakFree')) {
       const d20 = rng.die(20);
       const bonus = abilityMod(c.abilities.str);
@@ -5607,7 +5637,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       );
       for (const r of rolled) order.push(r.c.id);
       // The boss's lair acts on count 20, losing ties: after every creature that rolled 20 or more.
-      if (objSpec !== undefined || all.some((c) => lairDefOf(c) !== undefined)) lairSlot = rolled.filter((r) => r.total >= 20).length;
+      // (A boss met away from its boss room, such as a vampire at its coffin, brings no lair with it.)
+      if (objSpec !== undefined || all.some((c) => lairDefOf(c) !== undefined && (lairRoomKeys.size === 0 || inLairRoom(c.pos)))) lairSlot = rolled.filter((r) => r.total >= 20).length;
       emit({ type: 'combatStart', order: [...order] });
       log(`Initiative: ${rolled.map((r) => `${r.c.name} ${r.total}`).join(', ')}.`);
       // Boss kit: the boss's trick is named as the fight opens (the kit's own text: src/rules/bossKits.ts).

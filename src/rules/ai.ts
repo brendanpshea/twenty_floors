@@ -12,6 +12,7 @@ import { exposedToPush } from './terrain';
 import { trimMove } from './hazardView';
 import { areHostile, chebyshev, isAlive } from './util';
 import { OBJECTIVES, RING_ID, TOPPLE_ID } from './objectives';
+import { ESCAPES } from './escape';
 
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
@@ -220,6 +221,8 @@ export function bestChoices(combat: CombatApi, nav: NavGrid, c: Creature, hostil
       if (a.uses && (c.resources[a.uses.resource]?.current ?? 0) > 0) score *= 1.6;
       // A fight objective (src/rules/objectives.ts): the hero's side goes for the chanter and the runner first.
       if (c.faction !== 'enemy' && combat.objective?.priorityIds.includes(id)) score *= OBJECTIVES.botPriority;
+      // An escape (src/rules/escape.ts): a caster about to step through its door is finished first, before it takes the key away.
+      if (c.faction !== 'enemy' && ESCAPES.enabled && t.faction === 'enemy' && (t.resources['dimensionDoor']?.current ?? 0) > 0 && t.hp < t.maxHp * (ESCAPES.keyholder.hpFraction + 0.2)) score *= ESCAPES.botPriority;
       if (!best || score > best.score) best = { actionId: a.id, targetId: id, score, recharge, melee };
     }
     if (best) out.push(best);
@@ -367,6 +370,11 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     if (topple) return topple;
     const pri = priorityHostiles(combat, c, hostiles);
     if (pri.length > 0) hostiles = pri;
+  }
+  // Escape (src/rules/escape.ts): the key-holder caster below its fraction of hit points steps through Dimension Door or Teleport.
+  if (c.faction === 'enemy' && !turn.actionUsed) {
+    const door = c.actions.find((a) => a.id === 'dimension_door');
+    if (door && ESCAPES.enabled && ESCAPES.keyholder.enabled && c.hp < c.maxHp * ESCAPES.keyholder.hpFraction && combat.canUse(door.id).ok) return { type: 'action', actionId: door.id };
   }
   // Boss kit tricks (src/rules/bossKits.ts) are opened with as soon as they can be used, before the role logic.
   const kit = kitCommand(combat, nav, c, hostiles);

@@ -22,6 +22,10 @@ const LEGENDARY: Record<string, MonsterLegendary> = {
 /** Caster-boss defences (MonsterDef.features: Shield, Counterspell, Misty Step; SRD 5e spell slots become uses a fight). Only the lich for now. */
 const FEATURES: Record<string, NonNullable<MonsterDef['features']>> = {
   lich: { shield: { uses: 2 }, counterspell: { uses: 1 }, mistyStep: { uses: 2 } },
+  // Escapes (src/rules/escape.ts): the mage's Dimension Door (4th level, once), the archmage's Teleport (SRD, once), the vampire's Misty Escape (SRD).
+  mage: { dimensionDoor: { uses: 1 } },
+  archmage: { dimensionDoor: { uses: 1, name: 'Teleport' } },
+  vampire: { mistyEscape: true },
 };
 
 export function addLateBossToughness(defs: MonsterDef[]): MonsterDef[] {
