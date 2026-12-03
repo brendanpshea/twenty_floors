@@ -29,13 +29,24 @@ export function isAlive(c: Creature): boolean {
   return !c.dead && !c.away && (c.hp > 0 || c.downed !== undefined);
 }
 
-/** Player and allies are one side; everything else the other. */
+/** Player and allies are one side; everything else the other. An object (faction 'object') belongs to neither: it is on the enemy side of the board but never acts. */
 export function isFriendlySide(c: Creature): boolean {
-  return c.faction !== 'enemy';
+  return c.faction === 'player' || c.faction === 'ally';
 }
 
+/** An attackable object (src/core/objects.ts): a keg, a jar, an egg sac. */
+export function isObject(c: Pick<Creature, 'faction'>): boolean {
+  return c.faction === 'object';
+}
+
+/** Not hostile and neither an object: a creature that fights on the same side (or is the creature itself). */
+export function areAllies(a: Creature, b: Creature): boolean {
+  return a.faction !== 'object' && b.faction !== 'object' && isFriendlySide(a) === isFriendlySide(b);
+}
+
+/** Hostile sides. An object is hostile to nobody (and nobody to it): the hero's side may still ATTACK it, which the combat engine allows for its own reasons. */
 export function areHostile(a: Creature, b: Creature): boolean {
-  return isFriendlySide(a) !== isFriendlySide(b);
+  return a.faction !== 'object' && b.faction !== 'object' && isFriendlySide(a) !== isFriendlySide(b);
 }
 
 /**

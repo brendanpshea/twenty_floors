@@ -48,7 +48,7 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
-import { abilityMod, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide } from './util';
+import { abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide, isObject } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
@@ -63,6 +63,8 @@ import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
 import { LAIR_ACTIONS, burstCells, lairActionThreatens, pickLairAction } from './lairActions';
 import { ESCAPES, type EscapeSpec } from './escape';
 import { OBJECTIVES, RING_ID, RITUAL_ELEMENT, RITUAL_SPIRITS, TOPPLE_ID, type ObjectiveSpec, type ObjectiveView } from './objectives';
+import { OBJECT_TUNING, objectKind } from '../core/objects';
+import { anchorBoon, burstSpec, releasedCreature } from './objects';
 import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
@@ -732,7 +734,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
     }
     lair.expire(round);
-    if (!all.some((o) => isAlive(o) && isFriendlySide(o)) || !all.some((o) => isAlive(o) && !isFriendlySide(o))) return;
+    if (!all.some((o) => isAlive(o) && isFriendlySide(o)) || !all.some((o) => isAlive(o) && o.faction === 'enemy')) return;
     // 2. The next round's marks.
     const live = all.filter((o) => isAlive(o) && isFriendlySide(o) && lair.inLair(o.pos));
     if (round >= LAIR_TUNING.firstRound && live.length > 0) {
@@ -1110,7 +1112,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (spec.consequence === 'heal') {
       log('A dark glow mends the foes!');
       for (const o of all) {
-        if (!isAlive(o) || isFriendlySide(o) || o.hp >= o.maxHp) continue;
+        if (!isAlive(o) || o.faction !== 'enemy' || o.hp >= o.maxHp) continue;
         const amount = Math.min(Math.max(1, Math.round(o.maxHp * R.healShare)), o.maxHp - o.hp);
         o.hp += amount;
         emit({ type: 'heal', targetId: o.id, amount, hpAfter: o.hp });
@@ -1297,6 +1299,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function hazardRound(): void {
     huntNoise();
+    objectRound();
     if (!hz) return;
     hz.inCombat = true;
     hz.round = round;
@@ -1429,7 +1432,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       (o) =>
         o !== att &&
         isAlive(o) &&
-        isFriendlySide(o) === isFriendlySide(att) &&
+        areAllies(o, att) &&
         !isIncapacitated(o) &&
         chebyshev(o.pos, tgt.pos) <= 1,
     );
@@ -1504,7 +1507,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (TERRAIN_TUNING.flanking && melee && d <= 1) {
       const ox = 2 * tgt.pos.x - att.pos.x;
       const oy = 2 * tgt.pos.y - att.pos.y;
-      if (all.some((o) => o !== att && isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(att) && o.pos.x === ox && o.pos.y === oy)) adv = true;
+      if (all.some((o) => o !== att && isAlive(o) && !isIncapacitated(o) && areAllies(o, att) && o.pos.x === ox && o.pos.y === oy)) adv = true;
     }
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
     // Reckless Attack: advantage on its own melee weapon attacks, and attacks against it have advantage, until its next turn.
@@ -1554,7 +1557,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Oathbow: the sworn enemy gets no benefit from half or three-quarters cover against the bow.
     let cover = t.kind === 'creature' && !deadeye && !(isOathbowShot(a) && swornId === tgt.id) ? coverBonusFor(nav, all, att.pos, tgt.pos) : 0;
     // HOUSE RULE (Kobold Scalewarden, Shield Wall): a creature next to a living ally with the trait has half cover against an attacker farther than one cell away.
-    if (t.kind === 'creature' && !deadeye && cover < TERRAIN_TUNING.coverHalf && chebyshev(att.pos, tgt.pos) > 1 && all.some((o) => o !== tgt && isAlive(o) && o.traits.includes('shieldWall') && !areHostile(o, tgt) && chebyshev(o.pos, tgt.pos) <= 1)) cover = TERRAIN_TUNING.coverHalf;
+    if (t.kind === 'creature' && !deadeye && cover < TERRAIN_TUNING.coverHalf && chebyshev(att.pos, tgt.pos) > 1 && all.some((o) => o !== tgt && isAlive(o) && o.traits.includes('shieldWall') && areAllies(o, tgt) && chebyshev(o.pos, tgt.pos) <= 1)) cover = TERRAIN_TUNING.coverHalf;
     return { bonus, mode: mergeMode(adv, dis), critMin, cover };
   }
 
@@ -1731,7 +1734,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const inAura = (o: Creature, c: Creature): boolean => o.id === c.id || (o.id === 'player' && c.id === 'companion') || chebyshev(o.pos, c.pos) <= (hasFlag(o, 'auraWide') ? 6 : 2);
   /** Paladin auras (Protection, Devotion, Courage): the holder and friends it covers (see `inAura`), while the holder can act. */
   function auraHolders(c: Creature, flag: string): Creature[] {
-    return all.filter((o) => isAlive(o) && !isIncapacitated(o) && isFriendlySide(o) === isFriendlySide(c) && o.resources[flag] !== undefined && inAura(o, c));
+    return all.filter((o) => isAlive(o) && !isIncapacitated(o) && areAllies(o, c) && o.resources[flag] !== undefined && inAura(o, c));
   }
   /** Aura of Protection: the Charisma bonus (minimum +1) to every saving throw. */
   const auraSaveBonus = (c: Creature): number => auraHolders(c, '_auraProtection').reduce((m, o) => Math.max(m, o.resources['_auraProtection']?.current ?? 0), 0);
@@ -1777,6 +1780,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function rollSave(c: Creature, ability: Ability, dc: number, applies?: Condition, opts: { magical?: boolean; heavy?: number; origin?: GridPos; forceDis?: boolean; forceAdv?: boolean; vs?: Creature } = {}): boolean {
     // SRD cover: +2 / +5 to Dexterity saves against an effect with a point of origin on the other side of the cover.
     const cover = ability === 'dex' && opts.origin ? coverBonusFor(nav, all, opts.origin, c.pos) : 0;
+    // An object has no saving throws: an area simply damages it.
+    if (c.faction === 'object') return false;
     const bonus = saveBonus(c, ability) + cover + (autoFailsSave(c, ability) ? 0 : rollMod(c));
     if (autoFailsSave(c, ability)) {
       emit({ type: 'saveRoll', creatureId: c.id, ability, d20: 0, bonus, total: 0, dc, success: false });
@@ -1910,11 +1915,16 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const ironclad = target.resources['_ironclad']?.current ?? 0;
     if (ironclad > 0 && amount > 0 && (type === 'bludgeoning' || type === 'piercing' || type === 'slashing')) amount = Math.max(0, amount - ironclad);
     let modifier: 'none' | 'resisted' | 'vulnerable' | 'immune' = 'none';
+    // A keg or a coil is set off at once by its own kind of damage (any fire at all).
+    if (target.faction === 'object' && amount > 0 && !target.immunities.includes(type)) {
+      const k = objectKind(target.defId);
+      if (k?.ignites?.includes(type)) amount = Math.max(amount, target.hp + target.tempHp);
+    }
     if (target.immunities.includes(type)) {
       amount = 0;
       modifier = 'immune';
     } else {
-      if (target.resistances.includes(type) || hasCondition(target, 'petrified') || (isRaging(target) && (type === 'bludgeoning' || type === 'piercing' || type === 'slashing'))) {
+      if (target.resistances.includes(type) || anchorBoonOf(target).resistAll || hasCondition(target, 'petrified') || (isRaging(target) && (type === 'bludgeoning' || type === 'piercing' || type === 'slashing'))) {
         amount = Math.floor(amount / 2);
         modifier = 'resisted';
       }
@@ -2117,7 +2127,111 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
   }
 
+  // ------------------------------------------------------------------ attackable objects (src/core/objects.ts)
+
+  /** Hatching spawners: object id -> rounds left (counted from the start of the fight; 0 and it breaks open). */
+  const hatchLeft = new Map<string, number>();
+  /** Anchors: boss defId -> how many of its anchors stood as the fight began (the boon only exists if any did) and how many still stand. */
+  const anchorsAtStart = new Map<string, number>();
+  let releaseSeq = 0;
+  const standingAnchors = (bossId: string): number => all.filter((o) => o.object?.cls === 'anchor' && o.object.bossId === bossId && isAlive(o)).length;
+  /** The boon a boss gets from its standing anchors (none when it had none at the start of the fight). */
+  const anchorBoonOf = (c: Creature): { regen: number; resistAll: boolean } => {
+    if (c.faction !== 'enemy' || !(anchorsAtStart.get(c.defId) ?? 0)) return { regen: 0, resistAll: false };
+    return anchorBoon(c.defId, standingAnchors(c.defId));
+  };
+
+  function setupObjects(): void {
+    for (const o of all) {
+      if (o.faction !== 'object' || !isAlive(o) || !o.object) continue;
+      if (o.object.cls === 'anchor' && o.object.bossId && all.some((b) => b.defId === o.object?.bossId && b.faction === 'enemy' && isAlive(b))) anchorsAtStart.set(o.object.bossId, (anchorsAtStart.get(o.object.bossId) ?? 0) + 1);
+      if (o.object.cls === 'hatching') hatchLeft.set(o.id, objectKind(o.object.kind)?.spawn?.rounds ?? 3);
+    }
+    for (const [boss, n] of anchorsAtStart) {
+      const b = all.find((x) => x.defId === boss && x.faction === 'enemy' && isAlive(x));
+      if (b) log(`${n} ${objectKind(all.find((o) => o.object?.bossId === boss)?.object?.kind ?? '')?.label.toLowerCase() ?? 'anchor'}${n === 1 ? '' : 's'} bind${n === 1 ? 's' : ''} ${b.name} to this place.`);
+    }
+  }
+
+  /** Free cells next to an object for what it releases (nearest first). */
+  function releaseCells(o: Creature, n: number): GridPos[] {
+    const foe = all.find((x) => x.id === 'player' && isAlive(x));
+    return summonCells(nav, o.pos, n, (p) => (p.x === o.pos.x && p.y === o.pos.y ? false : occupiedBy(p) !== undefined || (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined)), foe?.pos);
+  }
+
+  /** The creatures an object holds come out and join the fight (they act from the end of the round). */
+  function releaseFrom(o: Creature, text: string): void {
+    const holds = o.object?.holds ?? [];
+    const cells = releaseCells(o, holds.length);
+    const came: Creature[] = [];
+    holds.forEach((defId, i) => {
+      const pos = cells[i];
+      if (!pos) return;
+      const c = releasedCreature(defId, `rel_${++releaseSeq}`, pos);
+      const alike = all.filter((x) => x.name === c.name || x.name.startsWith(`${c.name} `)).length;
+      if (alike > 0) c.name = `${c.name} ${String.fromCharCode(65 + alike)}`;
+      all.push(c);
+      byId.set(c.id, c);
+      order.push(c.id);
+      came.push(c);
+      emit({ type: 'summon', creatureId: c.id, summonerId: o.id, at: { x: pos.x, y: pos.y }, creature: c });
+    });
+    log(`${text} ${came.length > 0 ? came.map((c) => c.name).join(', ') : 'nothing'}.`);
+    emit({ type: 'object', fx: o.object?.cls === 'sealed' || o.object?.cls === 'hidden' ? 'release' : 'hatch', creatureId: o.id, kind: o.object?.kind ?? '', cls: o.object?.cls ?? 'sealed', text: came.map((c) => c.name).join(', '), at: { x: o.pos.x, y: o.pos.y } });
+  }
+
+  /** An object is destroyed: a volatile one bursts, a sealed one lets its creatures out, an anchor loosens its boss's hold. */
+  function objectFell(o: Creature, hatched = false): void {
+    const info = o.object;
+    if (!info) return;
+    o.dead = true;
+    o.hp = 0;
+    hatchLeft.delete(o.id);
+    const k = objectKind(info.kind);
+    const at = { x: o.pos.x, y: o.pos.y };
+    emit({ type: 'object', fx: 'broken', creatureId: o.id, kind: info.kind, cls: info.cls, text: o.name, at });
+    if (info.cls === 'volatile' && k) {
+      const spec = burstSpec(k, depth);
+      if (spec) detonate(o, spec);
+    }
+    emit({ type: 'dismiss', creatureId: o.id, reason: hatched ? 'hatched' : 'broken', at });
+    if (info.cls === 'sealed' || info.cls === 'hidden') {
+      log(`${o.name} is broken open!`);
+      releaseFrom(o, `${o.name} ${k?.spawn?.verb ?? 'opens'}:`);
+    } else if (info.cls === 'hatching' && hatched) {
+      releaseFrom(o, `${o.name} ${k?.spawn?.verb ?? 'hatches'}:`);
+    } else if (info.cls === 'anchor' && info.bossId) {
+      const left = standingAnchors(info.bossId);
+      const boss = all.find((x) => x.defId === info.bossId && x.faction === 'enemy' && isAlive(x));
+      log(left > 0 ? `${o.name} is broken. ${left} left.` : `${o.name} is broken. ${boss?.name ?? 'The boss'} is unanchored!`);
+      emit({ type: 'object', fx: left > 0 ? 'anchorBroken' : 'unanchored', creatureId: o.id, kind: info.kind, cls: info.cls, text: boss?.name ?? '', at, left });
+    } else log(`${o.name} is destroyed.`);
+  }
+
+  /** At the start of each round: a hatching spawner counts down; at 0 it breaks open. */
+  function objectRound(): void {
+    if (round < 1) return;
+    for (const o of all) {
+      if (o.faction !== 'object' || !isAlive(o) || o.object?.cls !== 'hatching') continue;
+      let left = hatchLeft.get(o.id);
+      if (left === undefined) continue;
+      if (round > 1) left -= 1;
+      hatchLeft.set(o.id, left);
+      const at = { x: o.pos.x, y: o.pos.y };
+      if (left <= 0) {
+        objectFell(o, true);
+        continue;
+      }
+      log(`${o.name} will break open in ${left}.`);
+      emit({ type: 'object', fx: 'tick', creatureId: o.id, kind: o.object.kind, cls: o.object.cls, text: `${left}`, at, left });
+    }
+  }
+
   function fell(target: Creature): void {
+    if (target.faction === 'object') {
+      objectFell(target);
+      return;
+    }
     target.dead = true;
     target.hp = 0;
     delete target.downed;
@@ -2401,7 +2515,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   // ------------------------------------------------------------------ summons
 
   /** Living summoned creatures on the side of `c`. */
-  const sideSummons = (c: Creature): Creature[] => all.filter((o) => isAlive(o) && isSummon(o) && isFriendlySide(o) === isFriendlySide(c));
+  const sideSummons = (c: Creature): Creature[] => all.filter((o) => isAlive(o) && isSummon(o) && areAllies(o, c));
 
   /** One summoned creature is gone (no body): it stops existing for the fight. */
   function dismissSummon(s: Creature, reason: 'slain' | 'concentration' | 'summoner' | 'fight'): void {
@@ -2567,7 +2681,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     dealDamage(tgt, halved ? Math.floor(amount / 2) : amount, rs.def.effect.damageType, att.id, crit);
     // Smite of Protection (Paladin 15): the paladin and allies in the aura have half cover (+2 AC) until the paladin's next turn.
     if (hasFlag(att, 'smiteProtection') && !coverUntil.has(att.id)) {
-      const covered = all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && inAura(att, o));
+      const covered = all.filter((o) => isAlive(o) && areAllies(o, att) && inAura(att, o));
       for (const o of covered) o.ac += 2;
       coverUntil.set(att.id, covered);
       log(`${att.name}'s smite shields the nearby allies (half cover until the next turn).`);
@@ -2652,7 +2766,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** An area rune shot would catch the hero (unless the area starts at it) or a friendly creature. */
   function runeBlastCatchesAlly(att: Creature, cells: GridPos[], fromSelf: boolean): boolean {
-    return all.some((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && !(fromSelf && o === att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y));
+    return all.some((o) => isAlive(o) && areAllies(o, att) && !(fromSelf && o === att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y));
   }
 
   function castBestowCurse(att: Creature, a: ActionDef, tgt: Creature): void {
@@ -3003,7 +3117,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const group =
       reach === undefined
         ? [tgt]
-        : all.filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && (chebyshev(o.pos, att.pos) <= parseInt(reach, 10) || (att.id === 'player' && o.id === 'companion')));
+        : all.filter((o) => isAlive(o) && areAllies(o, att) && (chebyshev(o.pos, att.pos) <= parseInt(reach, 10) || (att.id === 'player' && o.id === 'companion')));
     const offs = group.map((o) => applyLive(o, def.passives));
     const off = (): void => offs.forEach((f) => f());
     if (def.concentration) beginConcentration(att, a, def.name, off);
@@ -3055,7 +3169,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // HOUSE RULE: Aid lasts the fight (it is 8 hours in the SRD, but no state outlives a combat here). Up to three allies in 30 ft.
       const bonus = 5 + parseInt(fxVal(a, 'aidBonus') ?? '0', 10);
       const group = all
-        .filter((o) => isAlive(o) && !o.downed && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, att.pos) <= 6)
+        .filter((o) => isAlive(o) && !o.downed && areAllies(o, att) && chebyshev(o.pos, att.pos) <= 6)
         .sort((x, y) => (x.id === tgt.id ? -1 : 0) - (y.id === tgt.id ? -1 : 0) || x.hp / x.maxHp - y.hp / y.maxHp)
         .slice(0, 3);
       for (const o of group) {
@@ -3341,7 +3455,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const dc = 8 + abilityMod(att.abilities.str) + att.proficiencyBonus;
     const outs = modOutcomes(tgt);
     // Experiment (TERRAIN_TUNING.shoveHelpAdvantage): with an ally of the shover next to the target, or the target Prone, the save has disadvantage.
-    const help = TERRAIN_TUNING.shoveHelpAdvantage && (hasCondition(tgt, 'prone') || all.some((o) => o !== att && o !== tgt && isAlive(o) && !isIncapacitated(o) && !areHostile(att, o) && chebyshev(o.pos, tgt.pos) <= 1));
+    const help = TERRAIN_TUNING.shoveHelpAdvantage && (hasCondition(tgt, 'prone') || all.some((o) => o !== att && o !== tgt && isAlive(o) && !isIncapacitated(o) && areAllies(att, o) && chebyshev(o.pos, tgt.pos) <= 1));
     const modeOf = (ab: Ability): RollMode => {
       const m = saveMode(tgt, ab);
       return help ? (m === 'advantage' ? 'normal' : 'disadvantage') : m;
@@ -3665,7 +3779,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let pushV = 0;
     if (tgt.size !== 'huge' && isAlive(tgt)) {
       const plan = planPush(nav, (p) => occupiedBy(p, tgt.id) !== undefined, tgt.pos, Math.sign(tgt.pos.x - att.pos.x), Math.sign(tgt.pos.y - att.pos.y), 2);
-      const near = all.filter((o) => o !== tgt && isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, tgt.pos) <= 1).length;
+      const near = all.filter((o) => o !== tgt && isAlive(o) && areAllies(o, att) && chebyshev(o.pos, tgt.pos) <= 1).length;
       pushV = pushValue(plan, depth, tgt.hp, near, (ty) => typeFactor(tgt, ty), {});
     }
     const ownValue: Record<string, number> = { push: pushV, sap: 3, slow: 2, vex: 3, topple: 4, cleave: 3, graze: 2, nick: 0 };
@@ -3764,7 +3878,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const dx = Math.sign(tgt.pos.x - att.pos.x);
     const dy = Math.sign(tgt.pos.y - att.pos.y);
     const plan = planPush(nav, (p) => occupiedBy(p, tgt.id) !== undefined, tgt.pos, dx, dy, 1);
-    const near = all.filter((o) => o !== tgt && isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && chebyshev(o.pos, tgt.pos) <= 1).length;
+    const near = all.filter((o) => o !== tgt && isAlive(o) && areAllies(o, att) && chebyshev(o.pos, tgt.pos) <= 1).length;
     const value = pushValue(plan, depth, tgt.hp, near, (ty) => typeFactor(tgt, ty), {});
     const trap = plan.path.some((c) => liveTrapAt(options.traps, c) !== undefined);
     const best = (ranged: boolean): number =>
@@ -4028,7 +4142,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // attacker is within 5 ft of the target and the roll does not have disadvantage.
       const sneak = att.resources['_sneakAttack'];
       if (sneak && sneak.current > 0 && isAlive(tgt) && a.attack && !a.effects?.includes('spell') && sneakUsed.get(att.id) !== turnKey()) {
-        const allyNear = all.some((o) => o !== att && isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && !isIncapacitated(o) && chebyshev(o.pos, tgt.pos) <= 1);
+        const allyNear = all.some((o) => o !== att && isAlive(o) && areAllies(o, att) && !isIncapacitated(o) && chebyshev(o.pos, tgt.pos) <= 1);
         if (lastAttackMode === 'advantage' || ((allyNear || hasFlag(att, 'sneakAlways')) && lastAttackMode !== 'disadvantage')) {
           sneakUsed.set(att.id, turnKey());
           const extra = rollDice(rng, `${sneak.current}d6`, { crit }).total;
@@ -4137,7 +4251,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const fx = a.effects ?? [];
     const push = fx.includes('thunderwavePush');
     let targets = all.filter(
-      (o) => isAlive(o) && !(centeredOnSelf && o === att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
+      (o) => isAlive(o) && !(centeredOnSelf && o === att) && !(isObject(o) && att.faction === 'enemy') && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
     holdSpell(att, a);
@@ -4148,7 +4262,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Area healing (Mass Healing Word, Mass Cure Wounds): up to six friendly creatures in the area, most hurt first.
     if (a.heal && !a.damage) {
       const friends = all
-        .filter((o) => isAlive(o) && isFriendlySide(o) === isFriendlySide(att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y))
+        .filter((o) => isAlive(o) && areAllies(o, att) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y))
         .sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)
         .slice(0, 6);
       for (const t of friends) heal(t, a.heal);
@@ -4192,7 +4306,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return all
       .filter((o) => {
         if (!isAlive(o)) return false;
-        const sideOk = t.friendly ? isFriendlySide(o) === isFriendlySide(att) : areHostile(att, o);
+        const sideOk = t.friendly ? areAllies(o, att) : areHostile(att, o) || (isObject(o) && isFriendlySide(att));
         if (isShove(def) && !canShoveSize(att.size, o.size)) return false;
         // Vanish: an enemy that lost track of the hero cannot target it.
         if (o.id === 'player' && att.faction === 'enemy' && lost.has(att.id)) return false;
@@ -4287,7 +4401,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.effects?.includes('escapeFight') && !canEscape(c)) return { ok: false, reason: 'It has nowhere to go' };
     if (a.effects?.includes('ringGong') && !canRing(c)) return { ok: false, reason: 'The gong is out of reach' };
     if (a.effects?.includes('rouse')) {
-      const downed = all.filter((o) => o.downed && isAlive(o) && isFriendlySide(o) === isFriendlySide(c));
+      const downed = all.filter((o) => o.downed && isAlive(o) && areAllies(o, c));
       if (downed.length === 0) return { ok: false, reason: 'No one is down' };
       if (houseRouseUsed && !downed.some((o) => potionOf(o))) return { ok: false, reason: 'Nothing left to rouse with' };
     }
@@ -4345,7 +4459,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (isSpellAction(a) && a.targeting.kind === 'creature' && targetsFor(c, a).length === 0) {
       const t = a.targeting;
-      const sideOk = (o: Creature): boolean => (t.friendly ? isFriendlySide(o) === isFriendlySide(c) : areHostile(c, o));
+      const sideOk = (o: Creature): boolean => (t.friendly ? areAllies(o, c) : areHostile(c, o) || (isObject(o) && isFriendlySide(c)));
       const max = t.melee ? t.range : (t.longRange ?? t.range);
       const blocked = all.some((o) => isAlive(o) && sideOk(o) && chebyshev(c.pos, o.pos) <= max);
       return { ok: false, reason: blocked ? 'No line of sight' : 'No target in range' };
@@ -4432,7 +4546,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // HOUSE RULE: a petrified creature stays petrified until the fight ends (there is no Greater Restoration in the game), so
     // it counts as out of the fight, on either side: a fight where the hero is dead or petrified is lost, and one where every
     // enemy is dead or petrified is won.
-    const enemy = all.some((c) => isAlive(c) && !isFriendlySide(c) && !hasCondition(c, 'petrified'));
+    const enemy = all.some((c) => isAlive(c) && c.faction === 'enemy' && !hasCondition(c, 'petrified'));
     // HOUSE RULE (Downed, not dead): a downed hero keeps the fight going while a companion stands; once nobody is left to help
     // it (and the enemy still stands) the downed hero dies at once. A fight won with the hero down leaves it up at 1 HP.
     const downedHero = all.find((c) => c.faction === 'player' && c.downed !== undefined && isAlive(c));
@@ -4518,6 +4632,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (c.faction === 'enemy') feature(c, 'regeneration', 'Regenerates', { amount: c.hp - before });
         log(`${c.name} regenerates ${c.hp - before} HP.`);
       }
+    }
+    // Anchors (soul jars): each standing one mends its boss at the start of the boss's turn.
+    const anchored = anchorBoonOf(c);
+    if (anchored.regen > 0 && isAlive(c) && c.hp < c.maxHp) {
+      const before = c.hp;
+      c.hp = Math.min(c.maxHp, c.hp + anchored.regen);
+      feature(c, 'regeneration', 'Soul jars', { amount: c.hp - before });
+      log(`${c.name} draws ${c.hp - before} HP from ${standingAnchors(c.defId)} standing anchor${standingAnchors(c.defId) === 1 ? '' : 's'}.`);
     }
     if (lostTurn.delete(c.id) && isAlive(c)) {
       emit({ type: 'turnStart', creatureId: c.id });
@@ -4879,7 +5001,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           const cells = computeAreaCells(nav, c.pos, origin, t.range, t.area);
           const inside = (o: Creature): boolean => cells.some((p) => p.x === o.pos.x && p.y === o.pos.y);
           const caught = foes.filter(inside);
-          const friends = all.filter((o) => o !== c && isAlive(o) && !areHostile(c, o) && inside(o)).length;
+          const friends = all.filter((o) => o !== c && isAlive(o) && areAllies(c, o) && inside(o)).length;
           if (caught.length === 0 || friends >= caught.length) continue;
           const value = worth(a, caught);
           if (!plan || value > plan.value) plan = { name: opt.name, a, value, cells, origin: t.range === 0 && !aimedAtFoe ? c.pos : origin };
@@ -5591,6 +5713,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       events = [];
       // Stealth and surprise, decided before the fight (src/rules/stealth.ts): a Surprised creature has Disadvantage on Initiative.
+      setupObjects();
       for (const text of options.notes ?? []) log(text);
       const shocked = new Set(options.surprised ?? []);
       for (const c of all) if (shocked.has(c.id) && isAlive(c)) surprised.push(c.id);
@@ -5613,7 +5736,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const crowd = new Map<string, number>();
       for (const c of all) if (c.faction === 'enemy' && c.defId) crowd.set(c.defId, (crowd.get(c.defId) ?? 0) + 1);
       const shared = new Map<string, { d20: number; first: number }>();
-      const rolled = all.map((c, i) => {
+      // Objects take no turns: they are not in the initiative.
+      const rolled = all.filter((c) => c.faction !== 'object').map((c, i) => {
         const key = c.faction === 'enemy' && c.defId && (crowd.get(c.defId) ?? 0) >= GROUP_INITIATIVE_MIN ? c.defId : undefined;
         const prior = key ? shared.get(key) : undefined;
         let d20: number;
@@ -5653,7 +5777,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (options.ambush && hero && isAlive(hero)) {
         ambushTurn = true;
         log('You strike from hiding.');
-        for (const c of all) if (isAlive(c) && !isFriendlySide(c)) reactionUsed.add(c.id);
+        for (const c of all) if (isAlive(c) && c.faction === 'enemy') reactionUsed.add(c.id);
         idx = order.indexOf(hero.id);
         round = 0;
         hazardRound();
@@ -5692,6 +5816,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
     creature: (id) => byId.get(id),
     creatures: () => all,
+    objects: () => all.filter((c) => c.faction === 'object'),
     lostTrack: () => [...lost].filter(([id]) => isAlive(byId.get(id) as Creature)).map(([id, cell]) => ({ id, cell })),
     heroHidden: () => heroHiddenShown,
     get heroStealth() {
@@ -5758,7 +5883,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (canTopple(c)) out.push(toppleAction());
       if (canRing(c)) out.push(ringAction());
       // A friend next to someone in the freezing water of broken ice can pull it out.
-      if (icy.size > 0 && all.some((o) => o !== c && icy.has(o.id) && isAlive(o) && isFriendlySide(o) === isFriendlySide(c) && chebyshev(o.pos, c.pos) <= 1)) out.push(pullOutAction());
+      if (icy.size > 0 && all.some((o) => o !== c && icy.has(o.id) && isAlive(o) && areAllies(o, c) && chebyshev(o.pos, c.pos) <= 1)) out.push(pullOutAction());
       // Shove (SRD Unarmed Strike): generated for everyone; each takes the place of one attack.
       for (const s of [shoveFor(c, shovePushAction()), shoveFor(c, shoveTripAction())]) if (!out.some((a) => a.id === s.id)) out.push(s);
       // A Push-mastery weapon (or Tactical Master) says so when its next blow would knock a creature into a hazard.
@@ -5780,11 +5905,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return useCheck(active(), actionId);
     },
 
-    validTargets(actionId) {
+    validTargets(actionId, withObjects = false) {
       if (!began && !precasting) return [];
       const c = active();
       const a = findAction(c, actionId);
-      return a ? targetsFor(c, a) : [];
+      if (!a) return [];
+      const ids = targetsFor(c, a);
+      // The bot and the AIs never see objects here (they have their own policy: src/rules/objectPolicy.ts); the interface asks for them.
+      return withObjects ? ids : ids.filter((id) => byId.get(id)?.faction !== 'object');
     },
 
     hitChance(actionId, targetId) {

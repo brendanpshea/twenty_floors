@@ -7,7 +7,7 @@ import { isHumanoid } from './monster';
 import { creatureTactic } from './tactics';
 import { exposedToPush, planPush, pushValue } from './terrain';
 import { averageDice } from './dice';
-import { areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
  * Behaviour by tactic for monsters (see MonsterTactic). `tacticCommand` is asked first by the generic AI
@@ -100,7 +100,7 @@ export function tacticCommand(combat: CombatApi, nav: NavGrid, c: Creature, host
     nav,
     c,
     hostiles,
-    allies: others.filter((o) => !areHostile(c, o) && !isIncapacitated(o)),
+    allies: others.filter((o) => areAllies(c, o) && !isIncapacitated(o)),
     mem: memOf(combat, c),
     tactic,
     occ: (p) => others.some((o) => o.pos.x === p.x && o.pos.y === p.y),
@@ -362,7 +362,7 @@ function rangedCommand(ctx: Ctx): Command | null {
 // ---------------------------------------------------------------- skirmisher
 
 function protection(ctx: Ctx, t: Creature): number {
-  const defenders = ctx.combat.creatures().filter((o) => isAlive(o) && o !== t && !areHostile(t, o) && chebyshev(o.pos, t.pos) <= 1).length;
+  const defenders = ctx.combat.creatures().filter((o) => isAlive(o) && o !== t && areAllies(t, o) && chebyshev(o.pos, t.pos) <= 1).length;
   return t.ac + 2 * defenders;
 }
 

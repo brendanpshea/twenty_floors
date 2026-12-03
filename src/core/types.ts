@@ -396,7 +396,8 @@ export type Condition =
   | 'outlined';
 
 export type Size = 'tiny' | 'small' | 'medium' | 'large' | 'huge';
-export type Faction = 'player' | 'ally' | 'enemy';
+/** 'object': an attackable thing (a keg, a jar, an egg sac; src/core/objects.ts). It takes no turns, is no enemy and is not in the initiative; only the hero's side may target it. */
+export type Faction = 'player' | 'ally' | 'enemy' | 'object';
 export type ActionCost = 'action' | 'bonus' | 'reaction' | 'free';
 
 export type Skill =
@@ -706,6 +707,8 @@ export interface Creature {
   sharedPassives?: PassiveEffect[];
   visual: VisualSpec;
   dead: boolean;
+  /** Set on an attackable object (faction 'object'): what it is. Present only on objects (see src/core/objects.ts). */
+  object?: ObjectInfo;
   /** Left the fight alive (Dimension Door, Misty Escape): out of the fight like the dead, but not dead; the game puts it elsewhere when the fight ends. See `isAlive`. */
   away?: boolean;
   /**
@@ -713,6 +716,18 @@ export interface Creature {
    * SRD death saving throws. Present only while down; a downed creature counts as alive (see `isAlive`).
    */
   downed?: DeathSaves;
+}
+
+/** What an attackable object is (the Creature's `defId` is its kind id in OBJECT_KINDS). */
+export interface ObjectInfo {
+  kind: string;
+  cls: 'anchor' | 'volatile' | 'hatching' | 'sealed' | 'hidden';
+  /** One line for the tooltip ("Powder keg: explodes (fire)"). */
+  tip: string;
+  /** Anchors: the boss (defId) this one weakens. */
+  bossId?: string;
+  /** Spawners: the creatures it holds (monster ids), fixed when the floor is made. */
+  holds?: string[];
 }
 
 /** SRD death saving throws of a downed creature: three successes make it stable, three failures kill it. */
@@ -1758,6 +1773,11 @@ export type GameEvent =
    * the saves and damage follow as ordinary events). 'tremor': the lair shakes; `primed` announces it for the next round. 'clear': nothing left.
    */
   | { type: 'objective'; fx: 'start' | 'tick' | 'primed' | 'broken' | 'restart' | 'ring' | 'ended' | 'done'; kind: 'ritual' | 'alarm'; text: string; at?: GridPos }
+  /**
+   * Something happens to an attackable object (src/core/objects.ts): 'tick' (a hatching one is closer), 'hatch' / 'release' (creatures come out; `text` names them),
+   * 'broken' (it fell; a volatile one's burst follows as a deathBurst), 'anchorBroken' (a boss's anchor fell; `left` still stand), 'unanchored' (the last one fell).
+   */
+  | { type: 'object'; fx: 'tick' | 'hatch' | 'release' | 'broken' | 'anchorBroken' | 'unanchored'; creatureId: string; kind: string; cls: ObjectInfo['cls']; text: string; at: GridPos; left?: number }
   /** A creature of the floor joins the fight in progress (an alarm's reinforcements) at a cell by the door. */
   | { type: 'join'; creatureId: string; at: GridPos; creature: Creature }
   | { type: 'lairFx'; fx: 'show' | 'strike' | 'tremor' | 'clear'; marks?: LairMarkView[]; cells?: GridPos[]; element?: DamageType; primed?: boolean; label?: string }
@@ -1794,7 +1814,7 @@ export type GameEvent =
    * A summoned creature is gone: 'slain' (0 hit points), 'concentration' (its summoner lost the spell), 'summoner' (the summoner fell) or
    * 'fight' (the fight ended). No body, no loot, no experience.
    */
-  | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight'; at: GridPos }
+  | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight' | 'broken' | 'hatched'; at: GridPos }
   /** A creature leaves the fight alive: 'door' (Dimension Door or Teleport) or 'mist' (a vampire's Misty Escape). The game layer sets it down elsewhere when the fight ends. */
   | { type: 'escape'; creatureId: string; kind: 'door' | 'mist'; at: GridPos }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
@@ -1894,7 +1914,9 @@ export interface CombatApi {
   /** Whether the active creature can use this action right now, and why not. */
   canUse(actionId: string): { ok: boolean; reason?: string };
   /** Ids of creatures the active creature could legally target with this action from where it stands. */
-  validTargets(actionId: string): string[];
+  validTargets(actionId: string, withObjects?: boolean): string[];
+  /** The attackable objects in this fight (src/core/objects.ts), broken ones included. Not in `order`; `creatures()` lists them too (they take a cell). */
+  objects(): Creature[];
   /** Chance (0..1) that this attack hits, or that the target fails the save; null if not applicable. */
   hitChance(actionId: string, targetId: string): number | null;
   /** A runed weapon's attack on this target: whether its spell would fire, as one short line, and the area it would cover (empty for a single target). Null for any other action. */

@@ -6,7 +6,7 @@ import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
 import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { slotsLeft } from './slots';
-import { areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
  * The scripted hero's use of spells (Magic Initiate): ranged cantrips while closing or when they beat the
@@ -47,7 +47,7 @@ const isWeapon = (a: ActionDef): boolean => !!a.attack && !isSpellAction(a) && a
 
 /** True when a friendly creature other than the caster (the companion) stands in the area. */
 function friendInside(combat: CombatApi, caster: Creature, cells: GridPos[]): boolean {
-  return combat.creatures().some((o) => o !== caster && isAlive(o) && !areHostile(caster, o) && cells.some((q) => q.x === o.pos.x && q.y === o.pos.y));
+  return combat.creatures().some((o) => o !== caster && isAlive(o) && areAllies(caster, o) && cells.some((q) => q.x === o.pos.x && q.y === o.pos.y));
 }
 
 /**

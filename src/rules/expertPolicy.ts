@@ -12,7 +12,7 @@ import { creatureTactic } from './tactics';
 import { isArcher, rangedWeapon } from './archer';
 import { concentratingOn } from './spells';
 import { TERRAIN_TUNING, exposedToPush, planPush, pushValue, type PushPlan } from './terrain';
-import { areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
  * The EXPERT scripted hero: the specification of what "good play" means in this game, and the yardstick the balance
@@ -269,7 +269,7 @@ function bestStrike(ctx: Ctx): Play | null {
       if (a.targeting.range > 0 && chebyshev(c.pos, aim.pos) > a.targeting.range) continue;
       const area = combat.areaCells(a.id, aim.pos);
       const inside = combat.creatures().filter((o) => isAlive(o) && o !== c && area.some((q) => q.x === o.pos.x && q.y === o.pos.y));
-      if (inside.some((o) => !areHostile(c, o))) continue;
+      if (inside.some((o) => areAllies(c, o))) continue;
       let v = 0;
       for (const o of inside) {
         v += valueOf(combat, c, a, o) + priority(ctx, o);
@@ -547,7 +547,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
       nav,
       c,
       enemies,
-      allies: others.filter((x) => !areHostile(c, x)),
+      allies: others.filter((x) => areAllies(c, x)),
       depth: combatDepth(combat),
       occ: (p) => others.some((x) => x.pos.x === p.x && x.pos.y === p.y),
     };

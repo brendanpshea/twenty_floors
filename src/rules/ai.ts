@@ -10,7 +10,7 @@ import { isHumanoid } from './monster';
 import { creatureTactic } from './tactics';
 import { exposedToPush } from './terrain';
 import { trimMove } from './hazardView';
-import { areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, isAlive } from './util';
 import { OBJECTIVES, RING_ID, TOPPLE_ID } from './objectives';
 import { ESCAPES } from './escape';
 
@@ -133,7 +133,7 @@ function singleValue(combat: CombatApi, a: ActionDef, target: Creature): number 
     // Control that allies can exploit (prone, restrained, paralyzed, stunned) is worth more with allies at the target.
     if (['prone', 'restrained', 'paralyzed', 'stunned', 'incapacitated'].includes(a.applies.condition)) {
       const me = combat.creature(combat.activeId);
-      const near = me ? combat.creatures().filter((o) => isAlive(o) && o !== me && !areHostile(me, o) && chebyshev(o.pos, target.pos) <= 1).length : 0;
+      const near = me ? combat.creatures().filter((o) => isAlive(o) && o !== me && areAllies(me, o) && chebyshev(o.pos, target.pos) <= 1).length : 0;
       control += 3 * near + (a.applies.condition === 'paralyzed' || a.applies.condition === 'stunned' ? 6 : 0);
     }
     // A condition that turns into a worse one when its save fails (restrained, then petrified) is a turn-ending threat.

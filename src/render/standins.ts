@@ -34,6 +34,7 @@ export const FACTION_TINT: Record<Faction, number> = {
   player: 0x4a86d8,
   ally: 0x4fbf78,
   enemy: 0xc4503c,
+  object: 0xa89878,
 };
 
 const mulHex = (hex: number, f: number): number => {
