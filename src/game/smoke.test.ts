@@ -170,8 +170,10 @@ async function smokeFloor(theme: ThemeId, depth: number, seed: number, hero: Qui
     const over = (session as unknown as { combat: { combat?: { isOver: boolean } } }).combat.combat?.isOver === true;
     if (hud.combat.initiative.length < 2 && !over) badHud.push('initiative shorter than two');
     if (hud.player.hp < 0 || hud.player.hp > hud.player.maxHp) badHud.push(`hero hp out of range ${hud.player.hp}`);
-    const names = new Set(hud.combat.initiative.map((e) => e.name));
-    if (names.size !== hud.combat.initiative.length) badHud.push('two initiative entries with the same name');
+    // Grouped crowd entries (with a count) are named by their kind and may repeat when a kind's turns are split.
+    const singles = hud.combat.initiative.filter((e) => e.count === undefined);
+    const names = new Set(singles.map((e) => e.name));
+    if (names.size !== singles.length) badHud.push('two initiative entries with the same name');
   };
   try {
     await runBot(session, { maxSteps: BOT_STEPS });

@@ -326,6 +326,19 @@ export const DEATH_BURST = { enabled: true };
 
 export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, options: CombatOptions = {}): CombatApi {
   const all = creatures;
+  // Creatures from two rooms can meet in one fight with the same name ("Manticore" twice): later ones take the next free letter.
+  for (let i = 0; i < all.length; i++) {
+    const c = all[i] as Creature;
+    if (c.epithet || !all.slice(0, i).some((o) => o.name === c.name)) continue;
+    const base = c.name.replace(/ [A-Z]$/, '');
+    for (let k = 1; k < 26; k++) {
+      const n = `${base} ${String.fromCharCode(65 + k)}`;
+      if (!all.some((o) => o.name === n)) {
+        c.name = n;
+        break;
+      }
+    }
+  }
   const depth = Math.max(1, Math.floor(options.depth ?? 1));
   /** Stealth (src/rules/stealth.ts): the hero slipped in unseen and has advantage on its first attack, which gives it away. */
   const opener = new Set<string>();
@@ -1179,6 +1192,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         }
         if (!spot) return;
         j.pos = spot;
+        // A joiner from another room may share a name with one already here ("Goblin" and "Goblin"): give it the next free letter.
+        if (!j.epithet && all.some((o) => o.name === j.name)) {
+          const base = j.name.replace(/ [A-Z]$/, '');
+          for (let k = 1; k < 26; k++) {
+            const n = `${base} ${String.fromCharCode(65 + k)}`;
+            if (!all.some((o) => o.name === n)) {
+              j.name = n;
+              break;
+            }
+          }
+        }
         all.push(j);
         byId.set(j.id, j);
         order.push(j.id);
