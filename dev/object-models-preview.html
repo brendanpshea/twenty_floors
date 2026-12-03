@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Twenty Floors: object models preview</title>
+    <style>html,body{margin:0;height:100%;background:#0b0a10;overflow:hidden}canvas{display:block;width:100%;height:100%}</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      import { AmbientLight, Color, DirectionalLight, HemisphereLight, Mesh, MeshLambertMaterial, NeutralToneMapping, PerspectiveCamera, PlaneGeometry, Scene, WebGLRenderer } from 'three';
+      import { OBJECT_MODEL_KINDS, buildObjectModel } from '/src/render/objectModels.ts';
+      // ?mode=row (default, close-up rows) | game (game camera distance); ?kind= one kind; ?seed=; ?pitch= ?dist=
+      const q = new URLSearchParams(location.search);
+      const mode = q.get('mode') ?? 'row';
+      const seed0 = Number(q.get('seed') ?? 1);
+      const canvas = document.getElementById('c');
+      const gl = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+      gl.toneMapping = NeutralToneMapping;
+      gl.setPixelRatio(1);
+      gl.setSize(innerWidth, innerHeight, false);
+      const scene = new Scene();
+      scene.background = new Color(0x15121c);
+      scene.add(new HemisphereLight(0xdfe6ff, 0x4a3f36, 1.5), new AmbientLight(0xffffff, 0.4));
+      const key = new DirectionalLight(0xfff0d8, 2.2);
+      key.position.set(-14, 26, 9);
+      scene.add(key);
+      const floor = new Mesh(new PlaneGeometry(60, 60), new MeshLambertMaterial({ color: 0x4a4350 }));
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+      const cam = new PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
+      const kinds = q.get('kind') ? [q.get('kind')] : OBJECT_MODEL_KINDS;
+      const rows = mode === 'row' ? 2 : 1;
+      kinds.forEach((k, i) => {
+        for (let r = 0; r < rows; r++) {
+          const o = buildObjectModel(k, seed0 + r * 7);
+          o.position.set((i - (kinds.length - 1) / 2) * 1.2, 0, r * 1.2 - (rows - 1) * 0.6);
+          o.rotation.y = 0.5;
+          scene.add(o);
+        }
+      });
+      const pitch = ((q.get('pitch') ? Number(q.get('pitch')) : mode === 'game' ? 55 : 35) * Math.PI) / 180;
+      const dist = Number(q.get('dist') ?? (mode === 'game' ? 22 : 9));
+      cam.position.set(0, Math.sin(pitch) * dist + 0.3, Math.cos(pitch) * dist);
+      cam.lookAt(0, 0.3, 0);
+      gl.render(scene, cam);
+      window.__done = true;
+    </script>
+  </body>
+</html>
