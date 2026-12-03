@@ -8,9 +8,10 @@ import { CellKind } from '../core/types';
  *
  *  - KEY-HOLDER: the foe that carries the floor's key, when it is a caster with Dimension Door (mage) or Teleport (archmage) and drops
  *    below `hpFraction` of its hit points on its turn, uses it: it leaves the fight at its current hit points, key and all, and stands in
- *    the room nearest the boss door that the hero can reach WITHOUT the key (never the boss room, the sealed room or anything behind a
- *    locked door: that would lock the floor). It joins that room's encounter, or waits there alone. Never in the boss fight, and not when
- *    there is no such room.
+ *    the boss room when the key is the boss-door key: it uses the key, the door OPENS (so the hero can follow and nothing is locked off), and it
+ *    waits there at its hit points to join the boss. For any other key (a vault's) it goes to the room nearest the boss that the hero reaches
+ *    without the key, never the sealed room or anything behind another lock, joining that room's encounter or waiting alone. Never in the boss
+ *    fight, and not when there is no such room.
  *  - VAMPIRE (SRD Misty Escape): the floor's vampire boss, dropped to 0 hit points by anything but radiant damage, turns to mist and
  *    goes to its coffin, a prop in a room away from the boss room. It lies there at 1 hit point and regains a share of its hit points
  *    each time the hero enters a room (up to a cap). Reaching the coffin room starts the fight; the boss room's lair does not follow it.
@@ -81,6 +82,11 @@ function bossAnchor(plan: FloorPlan): GridPos | undefined {
  * the entrance, the sealed room and the rooms in `avoid` (the rooms of the fight it leaves). Undefined when there is none.
  */
 export function keyholderRoom(plan: FloorPlan, nav: NavGrid, avoid: readonly number[]): number | undefined {
+  // The boss-door key: it uses the key on the way, so the door opens behind it and it joins the boss; the hero can follow (no softlock).
+  if (plan.lock?.kind === 'boss') {
+    const boss = plan.rooms.find((r) => r.role === 'boss');
+    return boss && !avoid.includes(boss.id) ? boss.id : undefined;
+  }
   const anchor = bossAnchor(plan);
   if (!anchor) return undefined;
   let best: { id: number; d: number } | undefined;

@@ -158,7 +158,7 @@ describe('where escapers go (many seeds)', () => {
     return floodReach(p, p.entrance, cost);
   };
 
-  it('the key-holder never flees into the boss room, the sealed room or anywhere the key is needed', () => {
+  it('a boss-door key-holder runs into the boss room (the door opens behind it); a vault key-holder never enters the vault or the boss room', () => {
     let found = 0;
     let withLock = 0;
     for (const plan of plans) {
@@ -169,6 +169,11 @@ describe('where escapers go (many seeds)', () => {
       if (room === undefined) continue;
       found++;
       const r = plan.rooms.find((x) => x.id === room)!;
+      if (plan.lock?.kind === 'boss') {
+        expect(r.role, `${plan.seed}/${plan.depth}`).toBe('boss');
+        expect(room).toBe(plan.lock.room);
+        continue;
+      }
       expect(r.role, `${plan.seed}/${plan.depth}`).not.toBe('boss');
       expect(r.role).not.toBe('entrance');
       expect(plan.lock?.room).not.toBe(room);

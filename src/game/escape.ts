@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { Creature, FloorPlan, GridPos, NavGrid } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { ESCAPES, freeCellNear, keyholderRoom, mistRegain, planCoffin, type EscapePlan, type EscapeSpec } from '../rules/escape';
+import { openGate } from './lock';
 import { isSeen, samePos, setEntityVisible, type EscapeState, type FloorState, type MonsterState, type SessionCtx } from './floorState';
 
 /**
@@ -78,6 +79,11 @@ export function settleEscape(ctx: SessionCtx): boolean {
   if (room === null || !cell) return false; // nowhere to land (cannot happen on a planned floor): it stays
   esc.escaped = true;
   esc.room = room;
+  // The boss-door key was used on the way: the door opens (the hero may follow).
+  if (esc.plan.kind === 'keyholder' && state.plan.lock?.kind === 'boss' && state.plan.lock.room === room && state.lock && !state.lock.opened) {
+    openGate(ctx);
+    ctx.say('The boss door swings open.');
+  }
   m.roomId = room;
   c.pos = cell;
   deps.renderer.placeEntity(c.id, cell);

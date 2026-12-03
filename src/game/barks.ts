@@ -13,7 +13,7 @@ const NARRATED: Partial<Record<BarkKind, string>> = {
   lairTelegraph: 'tugs you off the marks',
   objRitual: 'barks at the chanter',
   objAlarm: 'snarls at the runner',
-  keyholderFlees: 'points at the door, key and all',
+  keyholderFlees: 'points at the opened door',
   vampireMist: 'sniffs for the coffin',
   coffinArrive: 'growls at the coffin',
 };

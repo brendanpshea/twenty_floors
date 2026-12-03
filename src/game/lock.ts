@@ -34,7 +34,10 @@ export function pickCarrier(state: FloorState): string | null {
   const lockRoom = state.plan.lock?.room;
   const strength = (m: MonsterState): number => m.def?.xp ?? m.creature.maxHp;
   const best = (list: MonsterState[]): MonsterState | undefined => list.reduce<MonsterState | undefined>((b, m) => (b === undefined || strength(m) > strength(b) ? m : b), undefined);
-  const mine = best(state.monsters.filter((m) => m.roomId === src.room && !m.boss));
+  // A caster that can step through a door (src/rules/escape.ts) is the likelier bearer: the key then has somewhere to run.
+  const caster = (m: MonsterState): boolean => m.def?.features?.dimensionDoor !== undefined;
+  const inRoom = state.monsters.filter((m) => m.roomId === src.room && !m.boss);
+  const mine = best(inRoom.some(caster) ? inRoom.filter(caster) : inRoom);
   return (mine ?? best(state.monsters.filter((m) => !m.boss && m.roomId !== lockRoom)))?.creature.id ?? null;
 }
 

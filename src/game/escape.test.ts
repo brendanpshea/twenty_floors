@@ -97,13 +97,13 @@ describe('the vampire floor', () => {
 
 describe('the key-holder caster', () => {
   /** A floor whose key-carrier is a mage-like caster: the carrier's def is given Dimension Door for the test. */
-  async function keyholderFloor() {
+  async function keyholderFloor(kind?: 'boss' | 'vault') {
     for (let seed = 1; seed <= 60; seed++) {
       for (let depth = 3; depth <= 12; depth++) {
         const probe = await enter(seed, depth);
         const id = probe.st.lock?.carrierId;
         const m = probe.st.monsters.find((x) => x.creature.id === id);
-        if (!m || m.boss || !probe.st.plan.lock) continue;
+        if (!m || m.boss || !probe.st.plan.lock || (kind && probe.st.plan.lock.kind !== kind)) continue;
         if (keyholderRoom(probe.st.plan, probe.st.nav, [m.roomId]) === undefined) continue;
         const d = MONSTERS.find((x) => x.id === m.creature.defId) as { features?: unknown };
         if (!savedFeatures.has(m.creature.defId)) savedFeatures.set(m.creature.defId, d.features);
@@ -127,8 +127,9 @@ describe('the key-holder caster', () => {
     expect(escapeSpec(st, [m])).toBeUndefined();
   });
 
-  it('it lands where the hero can go without the key; the key marker follows; a short rest heals it; a reload keeps it', async () => {
-    const f = await keyholderFloor();
+  for (const kind of ['boss', 'vault'] as const) it(`${kind} key: it lands where the hero can follow; a short rest heals it; a reload keeps it`, async () => {
+    const f = await keyholderFloor(kind);
+    expect(f.st.plan.lock!.kind).toBe(kind);
     const { st, ctx } = f;
     const esc = st.escape!;
     const m = st.monsters.find((x) => x.creature.id === escaperId(esc))!;
@@ -139,12 +140,22 @@ describe('the key-holder caster', () => {
     expect(settleEscape(ctx)).toBe(true);
     expect(m.roomId).not.toBe(from);
     expect(m.roomId).toBe(esc.pending);
-    expect(m.roomId).not.toBe(st.plan.lock!.room);
-    expect(st.plan.rooms.find((r) => r.id === m.roomId)!.role).not.toBe('boss');
-    expect(reachableWithoutKey(st.plan, st.nav, m.creature.pos)).toBe(true);
-    // The key goes with it: still the carrier, still shown.
+    if (st.plan.lock!.kind === 'boss') {
+      // The boss-door key: it ran to its master and the door is open, so the hero can follow.
+      expect(st.plan.rooms.find((r) => r.id === m.roomId)!.role).toBe('boss');
+      expect(st.lock!.opened).toBe(true);
+      expect(st.nav.findPath(st.plan.entrance, m.creature.pos)).not.toBeNull();
+      // It stands in the boss room: a fight there takes the boss and it together.
+      const inRoom = st.monsters.filter((x) => x.roomId === m.roomId && !x.creature.dead).map((x) => x.creature.id);
+      expect(inRoom).toEqual(expect.arrayContaining([m.creature.id, st.monsters.find((x) => x.boss)!.creature.id]));
+    } else {
+      expect(m.roomId).not.toBe(st.plan.lock!.room);
+      expect(st.plan.rooms.find((r) => r.id === m.roomId)!.role).not.toBe('boss');
+      expect(reachableWithoutKey(st.plan, st.nav, m.creature.pos)).toBe(true);
+      expect(st.lock!.opened).toBe(false);
+      expect(carrierShown(st, m.creature.id)).toBe(true);
+    }
     expect(st.lock!.carrierId).toBe(m.creature.id);
-    expect(carrierShown(st, m.creature.id)).toBe(true);
     // Short rest while it is away: it recovers a share of its hit points.
     const hp = m.creature.hp;
     shortRestEscape(ctx);
@@ -157,6 +168,7 @@ describe('the key-holder caster', () => {
     expect(m2.roomId).toBe(m.roomId);
     expect(m2.creature.pos).toEqual(m.creature.pos);
     expect(m2.creature.hp).toBe(m.creature.hp);
+    expect(g.st.lock!.opened).toBe(st.lock!.opened);
     // Met again: no more short rests for it, and no second escape (the door is spent).
     escapeSpec(g.st, [m2]);
     expect(g.st.escape?.met).toBe(true);
