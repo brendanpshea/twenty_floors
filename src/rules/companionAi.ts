@@ -7,6 +7,7 @@ import { concentratingOn, isSpellAction } from './spells';
 import { creatureTactic } from './tactics';
 import { exposedToPush, nextToHazard } from './terrain';
 import { PULL_OUT_ID } from './actions';
+import { objectCommand } from './objectPolicy';
 import { areHostile, chebyshev, isAlive, isFriendlySide } from './util';
 
 /**
@@ -680,6 +681,6 @@ export function runCompanionTurn(combat: CombatApi, nav: NavGrid, stance: Compan
       const held = cb.validTargets(PULL_OUT_ID)[0];
       if (held !== undefined) return { type: 'action', actionId: PULL_OUT_ID, targetId: held };
     }
-    return chooseCompanionCommand(cb, nav, stance, focusTargetId);
+    return objectCommand(cb, nav) ?? chooseCompanionCommand(cb, nav, stance, focusTargetId);
   });
 }

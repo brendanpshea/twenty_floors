@@ -1185,6 +1185,24 @@ export class Playback {
         this.ctx.hud();
         break;
       }
+      case 'object': {
+        // An attackable object (src/core/objects.ts): the hatching clock, what came out, a boss's anchors.
+        const at = e.at;
+        if (e.fx === 'tick') r.floatText(at, e.text === '1' ? 'Hatches next round!' : `Hatches in ${e.text}`, 'info');
+        else if (e.fx === 'hatch' || e.fx === 'release') {
+          r.floatText(at, e.fx === 'hatch' ? 'Hatched!' : 'Something was inside!', 'damage');
+          audio.play('spellCast');
+          if (e.cls === 'hidden') this.ctx.barks?.objectEvent('surprise');
+        } else if (e.fx === 'anchorBroken') {
+          r.floatText(at, `${e.left} left`, 'info');
+          this.ctx.barks?.objectEvent('anchorBroken');
+        } else if (e.fx === 'unanchored') {
+          r.floatText(at, 'Unanchored!', 'info');
+          this.ctx.barks?.objectEvent('unanchored');
+        }
+        this.ctx.hud();
+        break;
+      }
       case 'objective': {
         // The objective's clock (src/rules/objectives.ts): a banner and the companion's word as it opens, a float over the place as it moves on.
         if (e.fx === 'start') {
@@ -1227,7 +1245,7 @@ export class Playback {
         this.clearStatuses(e.creatureId);
         state.shownDead.add(e.creatureId);
         state.shownHp.set(e.creatureId, 0);
-        if (isEntityVisible(state, e.creatureId)) {
+        if (isEntityVisible(state, e.creatureId) && e.reason !== 'broken' && e.reason !== 'hatched') {
           void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
           await deps.delay(this.wait(400, 0.3));
         }

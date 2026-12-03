@@ -20,6 +20,7 @@ import type { GearResult, PackIntent } from './gear';
 import { cellDistance, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
+import { makeObjects } from './objects';
 import { creatureById, lookOf, shownVisual, isSeen, livingMonsters, monsterDef, setEntityVisible } from './floorState';
 import { CAST_PREFIX, PRAYER_ID, buildHudModel } from './hudModel';
 import { makeCompanionRuntime, rebuildCompanion } from './party';
@@ -256,6 +257,7 @@ export class FloorSession {
       noticed: new Set<string>(),
       objectives,
       escape,
+      objects: makeObjects(plan, placed.find((p) => p.creature.resources['_boss'] !== undefined)?.creature.defId),
       monsters: placed.map((p) => ({
         creature: p.creature,
         roomId: p.roomId,
@@ -371,6 +373,12 @@ export class FloorSession {
       renderer.setEntityState(c.id, { visible: false, hpFraction: 1 });
       state.entityVisible.set(c.id, false);
     }
+    for (const o of state.objects) {
+      const c = o.creature;
+      this.spawn(c.id, c.visual, c.pos, { faction: 'object', size: c.size });
+      renderer.setEntityState(c.id, { visible: false, hpFraction: 1 });
+      state.entityVisible.set(c.id, false);
+    }
     for (const ch of state.chests) {
       this.spawn(ch.id, { model: ch.key ? 'chest_key' : ch.boss || ch.vault ? 'chest_boss' : 'chest' }, ch.pos, { faction: 'ally', size: 'small' });
       renderer.setEntityState(ch.id, { visible: false });
@@ -432,6 +440,7 @@ export class FloorSession {
       ...(st.escape ? { escape: escapeBits(st.escape) } : {}),
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
+      objects: st.objects.map((o) => (o.creature.dead ? 0 : Math.max(1, o.creature.hp))),
       seen: encodeSeen(st.seen),
       shortRestsLeft: st.shortRestsLeft,
       tomePity: st.tomePity,
@@ -513,6 +522,15 @@ export class FloorSession {
       body.searched = searched === 1;
       st.caches.push(body);
     }
+    // Attackable objects: hit points left by index (0 = broken for good).
+    (Array.isArray(base.objects) ? base.objects : []).forEach((hp, i) => {
+      const o = st.objects[i];
+      if (!o || typeof hp !== 'number') return;
+      if (hp <= 0) {
+        o.creature.dead = true;
+        o.creature.hp = 0;
+      } else o.creature.hp = Math.min(o.creature.maxHp, hp);
+    });
     st.nav.hazards?.restore(Array.isArray(base.hazards) ? base.hazards : []);
     seedHazardVisuals(st);
     if (!st.revealAll) st.seen = decodeSeen(base.seen, st.plan.width * st.plan.height);
@@ -546,6 +564,11 @@ export class FloorSession {
     this.pendingRestUsed = [];
     for (const c of st.chests) if (c.opened) r.setEntityState(c.id, { dead: true });
     for (const t of st.traps) showTrap(this.ctx, t);
+    for (const o of st.objects) {
+      const c = o.creature;
+      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0, visible: false });
+      else if (c.hp < c.maxHp) r.setEntityState(c.id, { hpFraction: c.hp / c.maxHp });
+    }
     for (const m of st.monsters) {
       const c = m.creature;
       if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0, searchable: st.caches.some((b) => b.monsterId === c.id && !b.searched) });
@@ -855,6 +878,7 @@ export class FloorSession {
         this.deps.renderer.setEntityState(m.creature.id, ghost ? { visible: true, silhouette: SCOUT.veil } : { silhouette: 1 });
       }
     }
+    for (const o of state.objects) setEntityVisible(this.ctx, o.creature.id, !o.creature.dead && o.creature.hp > 0 && isSeen(state, o.creature.pos));
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
     detectTraps(this.ctx);
@@ -921,6 +945,8 @@ export class FloorSession {
     r.removeEntity('player');
     if (this.state.companion) r.removeEntity('companion');
     for (const m of this.state.monsters) r.removeEntity(m.creature.id);
+    for (const o of this.state.objects) r.removeEntity(o.creature.id);
+    for (const s of this.state.summons) r.removeEntity(s.id);
     for (const c of this.state.chests) r.removeEntity(c.id);
     for (const rs of this.state.restSites) r.removeEntity(rs.id);
     for (const t of this.state.traps) showTrap(this.ctx, t, true);

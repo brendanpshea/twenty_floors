@@ -12,6 +12,7 @@ import { creatureTactic } from './tactics';
 import { isArcher, rangedWeapon } from './archer';
 import { concentratingOn } from './spells';
 import { TERRAIN_TUNING, exposedToPush, planPush, pushValue, type PushPlan } from './terrain';
+import { objectCommand } from './objectPolicy';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
@@ -672,4 +673,5 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
 }
 
 /** The expert hero with every behaviour on. */
-export const expertPolicy: (combat: CombatApi, nav: NavGrid) => Command = makeExpertPolicy();
+const innerExpert = makeExpertPolicy();
+export const expertPolicy: (combat: CombatApi, nav: NavGrid) => Command = (combat, nav) => objectCommand(combat, nav) ?? innerExpert(combat, nav);

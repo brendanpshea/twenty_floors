@@ -309,6 +309,83 @@ function buildBlob(tint: number): Figure {
   };
 }
 
+/**
+ * An attackable object (src/core/objects.ts): a keg, a jar, an urn, a coil, a pod, an egg sac, an idol, a sarcophagus, a cage, a crate, a web bundle,
+ * a soul jar or a canopic jar, as a few primitives in the model's own tint. Plain-looking kinds (crate, urn, sarcophagus, web bundle) carry no glow, so
+ * a hidden spawner looks like dressing. Squashes on a hit like a blob.
+ */
+function buildObject(key: string, tint: number): Figure {
+  const mat = new MeshLambertMaterial({ vertexColors: true });
+  const root = new Group();
+  const g = new GeoBuilder();
+  const dark = mulHex(tint, 0.55);
+  const light = mulHex(tint, 1.25);
+  const wood = 0x6a4a2a;
+  const iron = 0x4a4a52;
+  let height = 0.8;
+  switch (key) {
+    case 'obj_keg':
+      g.cyl(0.34, 0.34, 0.7, 10, wood, { y: 0.35 }).cyl(0.36, 0.36, 0.06, 10, iron, { y: 0.2 }).cyl(0.36, 0.36, 0.06, 10, iron, { y: 0.55 }).ico(0.1, 0, tint, { y: 0.76, shade: 1.3 });
+      height = 0.9;
+      break;
+    case 'obj_jar':
+      g.cyl(0.2, 0.26, 0.4, 8, tint, { y: 0.2, top: light }).cyl(0.1, 0.1, 0.14, 8, dark, { y: 0.47 });
+      height = 0.6;
+      break;
+    case 'obj_urn':
+      g.ico(0.3, 1, tint, { y: 0.32, sy: 1.15 }).cyl(0.14, 0.18, 0.14, 8, dark, { y: 0.62 });
+      height = 0.8;
+      break;
+    case 'obj_coil':
+      g.cyl(0.3, 0.34, 0.2, 8, iron, { y: 0.1 }).cyl(0.12, 0.12, 0.7, 8, tint, { y: 0.55, shade: 0.8 }).ico(0.2, 0, light, { y: 1.0, shade: 1.3 });
+      height = 1.2;
+      break;
+    case 'obj_pod':
+      g.ico(0.3, 1, tint, { y: 0.3, sy: 0.9 }).cone(0.1, 0.25, 6, dark, { y: 0.66 });
+      height = 0.8;
+      break;
+    case 'obj_egg':
+      g.ico(0.36, 1, tint, { y: 0.4, sy: 1.25 }).ico(0.2, 0, mulHex(tint, 0.85), { x: 0.3, y: 0.2, z: 0.15 }).ico(0.16, 0, mulHex(tint, 0.9), { x: -0.28, y: 0.25, z: -0.1 });
+      height = 1.0;
+      break;
+    case 'obj_idol':
+      g.box(0.5, 0.15, 0.5, dark, { y: 0.08 }).box(0.34, 0.6, 0.3, tint, { y: 0.45 }).ico(0.2, 0, tint, { y: 0.9, shade: 1.1 }).cone(0.05, 0.2, 5, 0xffa030, { x: -0.1, y: 1.1 }).cone(0.05, 0.2, 5, 0xffa030, { x: 0.1, y: 1.1 });
+      height = 1.3;
+      break;
+    case 'obj_sarcophagus':
+      g.box(0.6, 0.5, 1.3, tint, { y: 0.25 }).box(0.66, 0.12, 1.36, dark, { y: 0.56 });
+      height = 0.7;
+      break;
+    case 'obj_cage':
+      g.box(0.8, 0.08, 0.8, iron, { y: 0.04 }).box(0.8, 0.08, 0.8, iron, { y: 0.9 });
+      for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35], [0, -0.35], [0, 0.35], [-0.35, 0], [0.35, 0]]) g.box(0.06, 0.86, 0.06, tint, { x, y: 0.47, z });
+      height = 1.0;
+      break;
+    case 'obj_crate':
+      g.box(0.7, 0.6, 0.7, tint, { y: 0.3 }).box(0.74, 0.08, 0.74, dark, { y: 0.1 }).box(0.74, 0.08, 0.74, dark, { y: 0.5 });
+      height = 0.7;
+      break;
+    case 'obj_cocoon':
+      g.ico(0.34, 1, tint, { y: 0.45, sy: 1.5 }).cone(0.04, 0.5, 4, mulHex(tint, 0.8), { x: 0.2, y: 0.05, z: 0.2, rx: 0.4 });
+      height = 1.0;
+      break;
+    case 'obj_soul_jar':
+      g.cyl(0.18, 0.22, 0.46, 8, dark, { y: 0.23 }).ico(0.2, 1, tint, { y: 0.6, shade: 1.3, top: 0xffffff }).cyl(0.1, 0.1, 0.08, 8, iron, { y: 0.48 });
+      height = 0.9;
+      break;
+    case 'obj_canopic':
+      g.cyl(0.2, 0.24, 0.45, 8, tint, { y: 0.22 }).ico(0.19, 1, dark, { y: 0.55, sy: 0.8 }).box(0.2, 0.06, 0.04, 0x2a2a30, { y: 0.3, z: 0.22 });
+      height = 0.8;
+      break;
+    default:
+      g.box(0.6, 0.6, 0.6, tint, { y: 0.3 });
+  }
+  const geo = g.build()!;
+  const body = new Mesh(geo, mat);
+  root.add(body);
+  return { root, parts: { body }, materials: [mat], height, kind: 'blob', dispose() { geo.dispose(); mat.dispose(); } };
+}
+
 /** Chest glow detail: false on 'low' quality (floor glow only; no shaft or motes). Set by the renderer. */
 let chestRich = true;
 export function setChestDetail(rich: boolean): void {
@@ -507,8 +584,9 @@ function buildChest(boss: boolean, key = false): Figure {
 }
 
 /** Which procedural stand-in a model key gets when no authored model is available (see createStandIn). */
-export function standInKind(model: string): 'rest' | 'chest' | 'blob' | 'beast' | 'humanoid' {
+export function standInKind(model: string): 'rest' | 'chest' | 'blob' | 'beast' | 'humanoid' | 'object' {
   const k = model.toLowerCase();
+  if (k.startsWith('obj_')) return 'object';
   if (k === 'rest_site') return 'rest';
   if (k.includes('chest') || k === 'boss_chest') return 'chest';
   if (/(slime|ooze|blob|cube|jelly|pudding)/.test(k)) return 'blob';
@@ -522,6 +600,7 @@ export function createStandIn(model: string, tint: number | undefined, faction: 
   const kind = standInKind(k);
   if (kind === 'rest') return buildRestSite(theme);
   const col = tint ?? FACTION_TINT[faction];
+  if (kind === 'object') return buildObject(k, tint ?? 0xa89878);
   if (kind === 'chest') return buildChest(k === 'chest_boss' || k === 'boss_chest', k === 'chest_key');
   if (kind === 'blob') return buildBlob(tint ?? 0x6fbf5a);
   if (kind === 'beast') return buildBeast(k, tint ?? 0x8a6a4a);

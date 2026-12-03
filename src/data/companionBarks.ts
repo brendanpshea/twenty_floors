@@ -32,6 +32,14 @@ export type BarkKind =
   | 'lairTelegraph'
   | 'objRitual'
   | 'objAlarm'
+  /** Attackable objects (src/core/objects.ts): a keg next to the foes, an egg sac hatching, a sealed one (a warning), a boss's anchors (present, one broken, all broken) and a hidden spawner that opened (a surprise: said after the fact). */
+  | 'objKeg'
+  | 'objHatch'
+  | 'objSealed'
+  | 'objAnchor'
+  | 'objAnchorBroken'
+  | 'objUnanchored'
+  | 'objSurprise'
   /** Escapes (src/rules/escape.ts): the key-holder runs to guard the door; the vampire turns to mist; the hero reaches the coffin. */
   | 'keyholderFlees'
   | 'vampireMist'
@@ -74,6 +82,13 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   lairTelegraph: { tier: 'core', major: true, teach: false },
   objRitual: { tier: 'core', major: false, teach: false },
   objAlarm: { tier: 'core', major: false, teach: false },
+  objKeg: { tier: 'core', major: false, teach: false },
+  objHatch: { tier: 'core', major: false, teach: false },
+  objSealed: { tier: 'core', major: false, teach: false },
+  objAnchor: { tier: 'core', major: false, teach: false },
+  objAnchorBroken: { tier: 'core', major: false, teach: false },
+  objUnanchored: { tier: 'core', major: false, teach: false },
+  objSurprise: { tier: 'core', major: false, teach: false },
   keyholderFlees: { tier: 'core', major: true, teach: false },
   vampireMist: { tier: 'core', major: true, teach: false },
   coffinArrive: { tier: 'core', major: true, teach: false },
@@ -111,6 +126,13 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     lairTelegraph: ['The room stirs. Move!', 'Step off the marks!'],
     objRitual: ['Stop that chanting!', 'Break the chant!'],
     objAlarm: ['Stop that runner!', 'Stop it ringing the gong!'],
+    objKeg: ['Shoot the keg near them!', 'That keg will blow. Use it!'],
+    objHatch: ['That sac is hatching!', 'Break it before it hatches!'],
+    objSealed: ['Leave it sealed. Risky!', 'Something is locked inside.'],
+    objAnchor: ['Those jars feed it!', 'Break the jars first!'],
+    objAnchorBroken: ['One jar down!', 'Good. Break the rest!'],
+    objUnanchored: ['It is unanchored! Strike!', 'Nothing holds it now!'],
+    objSurprise: ['Something was inside!', 'It was hiding something!'],
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
@@ -139,6 +161,13 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     lairTelegraph: ['*growl*'],
     objRitual: ['*growl*'],
     objAlarm: ['*growl*'],
+    objKeg: ['*growl*'],
+    objHatch: ['*growl*'],
+    objSealed: ['*growl*'],
+    objAnchor: ['*growl*'],
+    objAnchorBroken: ['*growl*'],
+    objUnanchored: ['*growl*'],
+    objSurprise: ['*yelp!*'],
     keyholderFlees: ['*growl*'],
     vampireMist: ['*growl*'],
     coffinArrive: ['*growl*'],
@@ -172,6 +201,13 @@ export const BARKS: Record<string, BarkPool> = {
     lairTelegraph: ['The room stirs. Move!', 'Step off the marks!'],
     objRitual: ['Stop that chanting!', 'Break the chant!'],
     objAlarm: ['Stop that runner!', 'Stop it ringing the gong!'],
+    objKeg: ['That keg would burn them.', 'Break it near them.'],
+    objHatch: ['The sac will hatch soon.', 'Break it while you can.'],
+    objSealed: ['Best leave it sealed.', 'Something sleeps inside.'],
+    objAnchor: ['The jars hold it here.', 'Shatter them, quickly.'],
+    objAnchorBroken: ['A jar is broken. Well.', 'Fewer bind it now.'],
+    objUnanchored: ['Its anchors are gone!', 'Now it can be slain.'],
+    objSurprise: ['Something was inside!', 'We woke it. Careful.'],
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!', 'They will face us together.'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
@@ -201,6 +237,13 @@ export const BARKS: Record<string, BarkPool> = {
     lairTelegraph: ['The room wakes. Move!', 'Off the marks, quick!'],
     objRitual: ['Stop that chanting!', 'Break the chant! Now!'],
     objAlarm: ['Stop the runner!', 'It runs for the gong!'],
+    objKeg: ['Fire and a keg. Lovely.', 'Let me light that keg!'],
+    objHatch: ['It hatches! Smash the sac!', 'Burn the sac. Now!'],
+    objSealed: ['Do not crack that. Yet.', 'Locked for a reason.'],
+    objAnchor: ['Jars feed it. Smash them!', 'Break the jars, hero!'],
+    objAnchorBroken: ['A jar down. More!', 'Crack the next one!'],
+    objUnanchored: ['Unbound! Burn it down!', 'Nothing feeds it now!'],
+    objSurprise: ['Something was inside!', 'Well. That was rude.'],
     keyholderFlees: ['It fled to its master!', 'It opened the boss door!'],
     vampireMist: ['Mist! It flees to its coffin.', 'Coffin. Finish it there.'],
     coffinArrive: ['The coffin! Burn it!', 'It is weak. End it!'],
@@ -230,6 +273,13 @@ export const BARKS: Record<string, BarkPool> = {
     lairTelegraph: ['The room moves! Run!', 'Off the marks! Quick!'],
     objRitual: ['Stop the chanting!', 'Break the song!'],
     objAlarm: ['Catch the runner!', 'It runs for the gong!'],
+    objKeg: ['Keg! Pop it! Boom!', 'Bite the keg! Back!'],
+    objHatch: ['Eggs! They hatch soon!', 'Smash the eggs!'],
+    objSealed: ['Do not open that!', 'Smells bad inside!'],
+    objAnchor: ['Jars! Smash the jars!', 'Jars make it strong!'],
+    objAnchorBroken: ['One jar gone!', 'More jars! Smash!'],
+    objUnanchored: ['No jars! Bite it now!', 'It is weak now!'],
+    objSurprise: ['Something was inside!', 'It was in there!'],
     keyholderFlees: ['It ran to the boss!', 'Boss door is open!'],
     vampireMist: ['It went to its coffin!', 'Find the coffin!'],
     coffinArrive: ['Coffin! It is here!', 'Weak now! Bite it!'],

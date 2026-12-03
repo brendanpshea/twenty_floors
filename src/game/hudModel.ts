@@ -491,7 +491,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       conditions: conditionsOf(target),
       faction: target.faction,
     };
-    const desc = target.id === 'player' ? undefined : monsterDef(target.defId)?.description;
+    const desc = target.id === 'player' ? undefined : target.object ? target.object.tip : monsterDef(target.defId)?.description;
     const isBoss = target.resources['_boss'] !== undefined;
     if (desc || isBoss) t.description = `${isBoss ? 'Floor boss. ' : ''}${desc ?? ''}`.trim();
     const wornCollar = target.id === 'companion' && state.companion?.state.collar ? getItem(state.companion.state.collar) : undefined;

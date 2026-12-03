@@ -16,6 +16,13 @@ const NARRATED: Partial<Record<BarkKind, string>> = {
   keyholderFlees: 'points at the opened door',
   vampireMist: 'sniffs for the coffin',
   coffinArrive: 'growls at the coffin',
+  objKeg: 'sniffs at the keg',
+  objHatch: 'snaps at the sac',
+  objSealed: 'whines at the seal',
+  objAnchor: 'growls at the jars',
+  objAnchorBroken: 'barks at the jars',
+  objUnanchored: 'bares its teeth',
+  objSurprise: 'yelps at what came out',
 };
 
 /**
@@ -153,6 +160,24 @@ export class BarkDirector {
   /** A tactic of the fight, once per fight each: an enemy's Shield, Counterspell or Misty Step, or a lair action's warning. The companion says what to do about it. */
   tactic(kind: 'foeShield' | 'foeCounter' | 'foeMistyStep' | 'lairTelegraph'): void {
     this.once(`tactic:${kind}`, kind, this.narrated(kind));
+  }
+
+  /**
+   * The fight opens with attackable objects in it (src/core/objects.ts): once each, the companion points the main one out (a boss's anchors, a
+   * hatching sac, a sealed one: a warning, a keg beside the foes). A HIDDEN spawner is never mentioned: it looks like plain dressing.
+   */
+  objectsAtStart(objects: readonly { cls: string; pos: { x: number; y: number } }[], foes: readonly { pos: { x: number; y: number } }[]): void {
+    const live = objects;
+    if (live.some((o) => o.cls === 'anchor')) this.once('obj:anchor', 'objAnchor', this.narrated('objAnchor'));
+    else if (live.some((o) => o.cls === 'hatching')) this.once('obj:hatch', 'objHatch', this.narrated('objHatch'));
+    else if (live.some((o) => o.cls === 'sealed')) this.once('obj:sealed', 'objSealed', this.narrated('objSealed'));
+    else if (live.some((o) => o.cls === 'volatile' && foes.some((f) => Math.max(Math.abs(f.pos.x - o.pos.x), Math.abs(f.pos.y - o.pos.y)) <= 3))) this.once('obj:keg', 'objKeg', this.narrated('objKeg'));
+  }
+
+  /** Something happened to an object (a playback event): an anchor broke, a boss was unanchored, a hidden spawner opened (said after the fact). */
+  objectEvent(fx: 'anchorBroken' | 'unanchored' | 'surprise'): void {
+    const kind: BarkKind = fx === 'anchorBroken' ? 'objAnchorBroken' : fx === 'unanchored' ? 'objUnanchored' : 'objSurprise';
+    this.say(kind, this.narrated(kind));
   }
 
   /** An escape (src/rules/escape.ts): the key-holder flees to guard the door, the vampire turns to mist, the hero reaches the coffin. Once each per fight. */

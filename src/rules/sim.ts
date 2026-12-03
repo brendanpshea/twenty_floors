@@ -6,6 +6,7 @@ import { spellCommand } from './spellPolicy';
 import { averageDice, maxDice } from './dice';
 import { toCreature, perksOf } from './character';
 import { attacksLeft, createCombat } from './combat';
+import { objectCommand } from './objectPolicy';
 import { banesFor, kitOf } from './bossKits';
 import { instantiateMonster } from './monster';
 import { flagPool, hasFlag, isAlive } from './util';
@@ -63,6 +64,8 @@ export function playerPolicy(combat: CombatApi, nav: NavGrid): Command {
   if (!hasFlag(c, 'tacticalAuto')) c.resources['_tacticalAuto'] = flagPool('tacticalAuto');
   const upkeep = heroUpkeep(combat, c);
   if (upkeep) return upkeep;
+  const onObject = objectCommand(combat, nav);
+  if (onObject) return onObject;
   const cast = spellCommand(combat, c, nav);
   if (cast) return cast;
   const kite = archerRetreat(combat, nav, c);

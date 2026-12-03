@@ -12,6 +12,7 @@ function taken(state: FloorState, p: GridPos): boolean {
   return (
     samePos(p, state.player.pos) ||
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && samePos(m.creature.pos, p)) ||
+    state.objects.some((o) => !o.creature.dead && samePos(o.creature.pos, p)) ||
     state.chests.some((c) => samePos(c.pos, p)) ||
     state.restSites.some((r) => samePos(r.pos, p)) ||
     state.traps.some((t) => t.spotted && !t.spent && samePos(t.pos, p)) ||

@@ -52,7 +52,7 @@ export function logLine(e: GameEvent, nameOf: (id: string) => string): string | 
     case 'death':
       return `${nameOf(e.creatureId)} is defeated.`;
     case 'dismiss':
-      return e.reason === 'fight' ? null : `${nameOf(e.creatureId)} vanishes.`;
+      return e.reason === 'fight' || e.reason === 'broken' || e.reason === 'hatched' ? null : `${nameOf(e.creatureId)} vanishes.`;
     case 'escape':
       return e.kind === 'mist' ? `${nameOf(e.creatureId)} turns to mist and flees.` : `${nameOf(e.creatureId)} steps through a door in the air and is gone.`;
     case 'trap':

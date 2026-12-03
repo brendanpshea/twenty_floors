@@ -9,6 +9,12 @@ import type { HazardVisuals } from './hazards';
 import type { GearResult, PackIntent } from './gear';
 import type { FloorOutcome } from './deps';
 
+/** An attackable object of the floor (src/core/objects.ts): a creature of faction 'object' in a room. Broken ones stay broken (the resume snapshot keeps them). */
+export interface ObjectState {
+  creature: Creature;
+  roomId: number;
+}
+
 export interface MonsterState {
   creature: Creature;
   roomId: number;
@@ -115,6 +121,8 @@ export interface FloorState {
   pc: PlayerCharacter;
   player: Creature;
   monsters: MonsterState[];
+  /** The floor's attackable objects (kegs, jars, egg sacs, a boss's anchors), in placement order. They join the fight of their room. */
+  objects: ObjectState[];
   /** The floor's fight objectives by room (src/rules/objectives.ts): fixed by the floor's seed; a fight takes the one of its room when it begins. */
   objectives: Map<number, ObjectivePlan>;
   /** The floor's escaper (a key-holder caster, or the vampire boss), when it has one. */
@@ -246,7 +254,7 @@ export function monsterDef(defId: string): MonsterDef | undefined {
 export function creatureById(state: FloorState, id: string): Creature | undefined {
   if (id === 'player') return state.player;
   if (id === 'companion') return state.companion?.creature;
-  return state.monsters.find((m) => m.creature.id === id)?.creature ?? state.summons.find((c) => c.id === id);
+  return state.monsters.find((m) => m.creature.id === id)?.creature ?? state.summons.find((c) => c.id === id) ?? state.objects.find((o) => o.creature.id === id)?.creature;
 }
 
 export function isSeen(state: FloorState, p: GridPos): boolean {
@@ -284,6 +292,7 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
     state.summons.some((s) => !s.dead && s.hp > 0 && s.pos.x === p.x && s.pos.y === p.y) ||
     state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
+    state.objects.some((o) => !o.creature.dead && o.creature.hp > 0 && o.creature.pos.x === p.x && o.creature.pos.y === p.y) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
     (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y)) ||

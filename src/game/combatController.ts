@@ -1,3 +1,4 @@
+import { objectsInRooms } from './objects';
 import { cancelHow, onInputChange, tapWord, usesPointer } from '../input/device';
 import type { ActionDef, CellHighlight, CombatApi, CombatBeginOptions, Command, CompanionStance, GameEvent, GridPos, PickResult, RiderPolicy } from '../core/types';
 import {
@@ -122,6 +123,10 @@ export class CombatController {
     const esc = this.ctx.state.escape;
     const atCoffin = esc?.plan.kind === 'vampire' && esc.escaped && !esc.met && monsters.some((m) => m.creature.id === escaperId(esc));
     const { combat, beginOptions, boss } = this.setupFight(monsters);
+    this.ctx.barks?.objectsAtStart(
+      combat.objects().filter((o) => !o.dead && o.object).map((o) => ({ cls: (o.object as { cls: string }).cls, pos: o.pos })),
+      monsters.filter((m) => !m.creature.dead).map((m) => ({ pos: m.creature.pos })),
+    );
     if (atCoffin) this.ctx.barks?.escape('coffinArrive');
     // The fight is on: snapshot it now (a reload during the intro rebuilds it, it does not undo it).
     this.afterCommand?.();
@@ -198,7 +203,9 @@ export class CombatController {
     // A dispersed companion is away until a long rest: not placed, not in the initiative.
     const comp = state.companion && !state.companion.dispersed ? state.companion : null;
     if (comp) this.placeCompanion();
-    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...monsters.map((m) => m.creature)];
+    // Attackable objects of the rooms the monsters stand in join the fight (they take no turn: src/core/objects.ts).
+    const objs = objectsInRooms(state.objects, new Set(monsters.map((m) => m.roomId))).map((o) => o.creature);
+    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...monsters.map((m) => m.creature), ...objs];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
     const rng = state.floorRng.fork(`combat:${this.attempt}:${this.fightNo++}`);
     // Stealth and surprise, rolled once as the encounter starts (src/rules/stealth.ts), from its own fork of the floor's rng.
@@ -600,7 +607,7 @@ export class CombatController {
     const ent = this.creatureAtPick(pick);
     if (this.mode === 'target' && this.selectedActionId) {
       const actionId = this.selectedActionId;
-      if (ent && combat.validTargets(actionId).includes(ent)) {
+      if (ent && combat.validTargets(actionId, true).includes(ent)) {
         await this.run(() => this.perform({ type: 'action', actionId, targetId: ent }));
       } else if (ent) {
         this.ctx.state.targetId = ent;
@@ -718,7 +725,7 @@ export class CombatController {
         this.ctx.prompt(check.reason ?? "You can't shove now.", 2200);
         return;
       }
-      const valid = combat.validTargets(actionId);
+      const valid = combat.validTargets(actionId, true);
       if (valid.length === 0) {
         this.ctx.deps.audio.play('uiError');
         this.ctx.prompt('Nothing to shove in reach.', 2000);
@@ -756,7 +763,7 @@ export class CombatController {
         await this.run(() => this.perform({ type: 'action', actionId }));
         return;
       case 'creature': {
-        const valid = combat.validTargets(actionId);
+        const valid = combat.validTargets(actionId, true);
         if (valid.length === 0) {
           this.ctx.deps.audio.play('uiError');
           this.ctx.prompt('No target in range.', 2000);
@@ -1095,7 +1102,7 @@ export class CombatController {
           a.targeting.kind === 'creature' &&
           !a.targeting.friendly &&
           combat.canUse(a.id).ok &&
-          combat.validTargets(a.id).includes(targetId),
+          combat.validTargets(a.id, true).includes(targetId),
       );
     const melee = cands.find((a) => a.targeting.kind === 'creature' && a.targeting.melee);
     return (melee ?? cands[0])?.id ?? null;
@@ -1317,7 +1324,7 @@ function isWeaponAttack(a: ActionDef): boolean {
 }
 
 function hasWhere(combat: CombatApi, a: ActionDef): boolean {
-  if (a.targeting.kind === 'creature') return combat.validTargets(a.id).length > 0;
+  if (a.targeting.kind === 'creature') return combat.validTargets(a.id, true).length > 0;
   return true;
 }
 

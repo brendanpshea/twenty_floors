@@ -1,3 +1,5 @@
+import { placeObjects } from '../gen/objects';
+import { instantiateObject } from '../rules/objects';
 import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroVanishStealth } from '../rules/stealth';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
@@ -138,13 +140,14 @@ function fightRoom(
   policy: PolicyFn,
   stance: CompanionStance,
   rng: Rng,
+  objs: Creature[] = [],
 ): Omit<RoomOutcome, 'role' | 'onRoute'> {
-  const at = doorwayCell(plan, nav, room, monsters.map((m) => m.pos));
+  const at = doorwayCell(plan, nav, room, [...monsters, ...objs].map((m) => m.pos));
   // HOUSE RULE (Prepared Hunter): prepared before the fight, as in the floor harness and the game's bot.
   const prep = autoPrepare(pc, [], monsters);
   pc = prep.pc;
   const hero = toCreature(pc, at);
-  const taken = [at, ...monsters.map((m) => m.pos)];
+  const taken = [at, ...monsters.map((m) => m.pos), ...objs.map((m) => m.pos)];
   let cpos: GridPos = at;
   outer: for (let r = 1; r < 5; r++)
     for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
@@ -161,7 +164,7 @@ function fightRoom(
   const escaper = ESCAPES.enabled
     ? monsters.find((m) => (m.resources['_mistyEscape']?.current ?? 0) > 0 && m.resources['_boss'] !== undefined) ?? (room.role !== 'boss' ? monsters.find((m) => (m.resources['dimensionDoor']?.current ?? 0) > 0) : undefined)
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(escaper ? { escape: { id: escaper.id, kind: escaper.resources['_mistyEscape'] ? 'vampire' as const : 'keyholder' as const } } : {}) });
+  const combat = createCombat(companion ? [hero, companion, ...monsters, ...objs] : [hero, ...monsters, ...objs], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(escaper ? { escape: { id: escaper.id, kind: escaper.resources['_mistyEscape'] ? 'vampire' as const : 'keyholder' as const } } : {}) });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [
     ...combat.begin({
@@ -305,6 +308,8 @@ export interface MeasureOptions {
   companion?: string;
   /** Fight only the rooms of this role (the others are skipped): the tuner searches ordinary rooms and boss rooms separately. */
   only?: 'combat' | 'boss';
+  /** false: no attackable objects in the fights (the 'objects off' column). */
+  objects?: boolean;
 }
 
 /** Fight every combat room and the boss room of `floors` generated floors of a pairing, once each, from a rested party. */
@@ -326,6 +331,8 @@ export function measureRooms(theme: ThemeId, depth: number, opts: MeasureOptions
     const placed = buildEncounters(plan, MONSTERS, new Rng(hashSeed(floorSeed(runSeed, depth), 'encounters')));
     const onRoute = new Set(routeToBoss(plan));
     const rng = new Rng(hashSeed(floorSeed(runSeed, depth), 'rooms'));
+    const bossId = placed.find((m) => m.creature.resources['_boss'] !== undefined)?.creature.defId;
+    const floorObjects = opts.objects === false ? [] : placeObjects(plan, bossId ? { bossId } : {});
     const roomIds = [...new Set(placed.map((m) => m.roomId))];
     for (const id of roomIds) {
       const room = plan.rooms.find((r) => r.id === id) as Room;
@@ -339,7 +346,8 @@ export function measureRooms(theme: ThemeId, depth: number, opts: MeasureOptions
         else side++;
       }
       const hero: PlayerCharacter = { ...base, ...(opts.bane ? { inventory: [...base.inventory, { itemId: opts.bane, quantity: 1 }] } : {}) };
-      const r = fightRoom(hero, companion, companionId, group, plan, nav, room, policy, stance, rng);
+      const objs = floorObjects.filter((o) => o.roomId === id).map((o) => instantiateObject(o, plan.depth, plan.seed, bossId));
+      const r = fightRoom(hero, companion, companionId, group, plan, nav, room, policy, stance, rng, objs);
       outcomes.push({ role, onRoute: onRoute.has(id), ...r });
     }
   }
