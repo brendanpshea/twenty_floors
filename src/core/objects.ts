@@ -99,7 +99,7 @@ export const OBJECT_KINDS: ObjectKindDef[] = [
   { id: 'web_bundle', label: 'Web bundle', cls: 'hidden', material: 'bone', size: 'medium', fragile: true, model: 'obj_cocoon', tint: 0xd8d8cc, themes: ['fungal', 'forest', 'marsh', 'warrens', 'depths', 'ruin'], spawn: { pool: ['giant_spider', 'ettercap', 'phase_spider', 'drider'], share: 0.4, max: 3, verb: 'splits open' }, tip: 'Web bundle' },
   // ------------------------------------------------------------------ anchors: a boss draws strength from them
   { id: 'soul_jar', label: 'Soul jar', cls: 'anchor', material: 'crystal', size: 'small', fragile: false, model: 'obj_soul_jar', tint: 0x9ad0c0, themes: [], anchor: { boss: 'lich', boon: 'regen', regen: 10, hpPerDepth: 1 }, tip: 'Soul jar: the lich regains 10 HP a turn for each one that stands.' },
-  { id: 'canopic_jar', label: 'Canopic jar', cls: 'anchor', material: 'stone', size: 'small', fragile: false, model: 'obj_canopic', tint: 0xc8b070, themes: [], anchor: { boss: 'mummy_lord', boon: 'resist', hpPerDepth: 1 }, tip: 'Canopic jar: while any stands, the mummy lord resists all damage.' },
+  { id: 'canopic_jar', label: 'Canopic jar', cls: 'anchor', material: 'stone', size: 'small', fragile: false, model: 'obj_canopic', tint: 0xc8b070, themes: [], anchor: { boss: 'mummy_lord', boon: 'resist', hpPerDepth: 0.5 }, tip: 'Canopic jar: while any stands, the mummy lord resists all damage.' },
 ];
 
 export const objectKind = (id: string): ObjectKindDef | undefined => OBJECT_KINDS.find((k) => k.id === id);

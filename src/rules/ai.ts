@@ -157,6 +157,8 @@ export function valueOf(combat: CombatApi, c: Creature, a: ActionDef, target: Cr
     v = singleValue(combat, a, target);
   }
   if (v >= target.hp) v += KILL_BONUS;
+  // A boss bound to anchors (soul jars) wants whoever is breaking them: a creature next to one of its anchors is worth more to hit.
+  if (c.faction === 'enemy' && c.resources['_boss'] !== undefined && combat.objects().some((o) => o.object?.cls === 'anchor' && o.object.bossId === c.defId && isAlive(o) && chebyshev(o.pos, target.pos) <= 1)) v *= 1.3;
   return v;
 }
 

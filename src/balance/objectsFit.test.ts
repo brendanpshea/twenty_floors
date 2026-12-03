@@ -31,6 +31,7 @@ describe('anchors in the boss room', () => {
       return boss.length === 0 ? NaN : boss.filter((o) => !o.heroDied).length / boss.length;
     };
     for (const c of cells) {
+      if (env['OBJ_ONLY'] && env['OBJ_ONLY'] !== c.boss) continue;
       const bane = creatureKit(c.boss)?.banes[0];
       const off = rate(c, false);
       const offBane = rate(c, false, bane);
