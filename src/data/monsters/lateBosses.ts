@@ -19,7 +19,7 @@ const LEGENDARY: Record<string, MonsterLegendary> = {
   erinyes: { options: [], resistance: 1 },
 };
 
-/** Caster-boss defences (MonsterDef.features: Shield, Counterspell, Misty Step; SRD 5e spell slots become uses a fight). Only the lich for now. */
+/** Caster-boss defences (MonsterDef.features: Shield, Counterspell, Misty Step; SRD 5e spell slots become uses a fight), and the escape features (Dimension Door or its like, Misty Escape; src/rules/escape.ts). */
 const FEATURES: Record<string, NonNullable<MonsterDef['features']>> = {
   lich: { shield: { uses: 2 }, counterspell: { uses: 1 }, mistyStep: { uses: 2 }, dimensionDoor: { uses: 1, name: 'Teleport' } },
   // Escapes (src/rules/escape.ts): the mage's Dimension Door (4th level, once), the archmage's Teleport (SRD, once), the vampire's Misty Escape (SRD).

@@ -1,6 +1,6 @@
 # Status and handoff
 
-Last updated 30 November 2026. A snapshot for whoever picks the work up next,
+Last updated 3 December 2026. A snapshot for whoever picks the work up next,
 in a new session or on another machine. `docs/DESIGN.md` has the design and
 its decisions; this file only says where things stand.
 
@@ -10,14 +10,26 @@ The full game, floors 1 to 20, deployed by GitHub Actions to
 https://brendanpshea.github.io/twenty_floors/ on every push to `main`
 (the workflow runs type-check, tests and build first, on Node 24).
 
-- A Champion Fighter, levels 1 to 20, built from one of three play-style
-  presets; Human, Dwarf, Elf; four backgrounds with origin feats, including
-  Magic Initiate (26 cantrips and level 1 spells).
-- Twenty generated floors across sixteen themes. Floors 1 to 3 keep fixed
-  themes; from floor 4 the themes vary with the run seed.
+- Heroes of levels 1 to 20: Fighter (Champion or Wizard Knight), Paladin or
+  Ranger, each from play-style presets; nine species (Human, Dwarf, Elf,
+  Halfling, Orc, Dragonborn, Tiefling and the original Hopling and
+  Whiskerfolk); four backgrounds with origin feats, including Magic Initiate
+  (26 cantrips and level 1 spells).
+- Twenty generated floors across seventeen themes (the drowned temple and
+  the sunken necropolis are the newest). Floors 1 to 3 keep fixed themes; from
+  floor 4 the themes vary with the run seed (`THEME_RANGE`).
+- Boss floors: a boss may roll a kit and hides its bane on the floor (70% of
+  floors from floor 3), has a made-up name and a cinematic intro card, and
+  from floor 10 is tougher by a gently rising ramp; dragons, the aboleth, the
+  lich, the mummy lord and the vampire have lair actions (docs/BOSS_KITS.md).
+- Fights can have an objective (a chanting caster or a gong runner), foes can
+  escape (a key-holder caster, the vampire to its coffin), and kegs, egg
+  sacs, sarcophagi and soul jars are objects to attack (docs/DESIGN.md).
+- Summons (items, spells, monster and boss features) and the Power Word
+  spells; the Scaleborn, five original dragonborn soldiers.
 - A companion from floor 2 (Sphinx of Wonder, Pseudodragon or Blink Dog) with
   its own level table, kit and player-chosen stance, and short spoken lines
-  (a setting in the pause menu). The lines are speech bubbles over its head
+  in its own voice, beasts included (a setting in the pause menu). The lines are speech bubbles over its head
   (one at a time, about 2.5 s, `Renderer3D.say`), never log entries.
 - Terrain as a weapon: Shove, falls and lava (1d6 per floor depth), slams into
   fire and spikes, prone in water, ice slides, cover. Every theme places push
@@ -26,7 +38,7 @@ https://brendanpshea.github.io/twenty_floors/ on every push to `main`
   leader, lurker, guard) and stand in formations.
 - Long rests at rest sites, Hit Dice short rests, Last Stand; all SRD weapons
   and armor with +1 to +3 variants; all eight weapon masteries; weapon sets.
-- About 190 SRD monsters plus 12 original high-tier ones (see "High-tier humanoids and undead"); 107 of the deeper ones have their own model or an
+- About 190 SRD monsters plus 12 original high-tier ones and the 5 Scaleborn (see "High-tier humanoids and undead"); 107 of the deeper ones have their own model or an
   honest variant, 47 still use a stand-in.
 - Synthesized sound, pause menu, saves, an autoplay bot (`?autoplay=1`,
   `?expert=1` for the terrain-aware policy).
@@ -151,15 +163,17 @@ Music gaps (pieces still wanted):
 
 ## Wall hangings (1 December 2026)
 
-47 owner-generated hangings (`public/assets/hangings/`) hang flat on wall faces of hold, crypt and library floors (data: `src/core/hangings.ts`, `HANGINGS` with themes, kind banner/shield/cloth and a style `set`; `HANGING_TUNING`; any ThemeId may be listed, but only hold/crypt/library are enabled because jagged, rough and foliage walls wobble). A floor picks ONE style set by seed (fewer than 2 rows: the theme's whole table). Placement: `src/gen/hangings.ts`, last in `finalize` (after the decals; `plan.hangings`; `validateHangings`); the north and west faces only (the default camera's side), centred on the face in front of a floor cell, none on or beside doors, props, wall-mounted props, entrance, exit, rest spots or hazards, 2 per room (3 in the boss hall), 14 per floor, never two within 2 cells on one wall, wide pieces (tapestries) only with a free neighbouring wall cell. Rendering: `src/render/hangings.ts`, one mesh, one material and an atlas of just the floor's images (lazy: no floor without hangings loads one), quad 2 cm in front of the wall, lit by the baked light, hidden where the occlusion shader lowers the wall; none on the low tier. Plans are regenerated from the seed, so saves need no change. Preview: `render-preview.html?gen=1&theme=hold&depth=8&seed=4&at=hanging&cam=a&dist=11&follow=0`.
+55 owner-generated hangings (`public/assets/hangings/`; 47 at first, then the drowned temple's and the necropolis's 8) hang flat on wall faces of hold, crypt, library, ruin, hell, necropolis and drowned floors (data: `src/core/hangings.ts`, `HANGINGS` with themes, kind banner/shield/cloth and a style `set`; `HANGING_TUNING`; any ThemeId may be listed, but only the dressed-masonry themes are enabled because jagged, rough and foliage walls wobble; `HANGING_SET_WEIGHT` favours the tidal set in the drowned temple and the ancient set in the necropolis). A floor picks ONE style set by seed (fewer than 2 rows: the theme's whole table). Placement: `src/gen/hangings.ts`, last in `finalize` (after the decals; `plan.hangings`; `validateHangings`); the north and west faces only (the default camera's side), centred on the face in front of a floor cell, none on or beside doors, props, wall-mounted props, entrance, exit, rest spots or hazards, 2 per room (3 in the boss hall), 14 per floor, never two within 2 cells on one wall, wide pieces (tapestries) only with a free neighbouring wall cell. Rendering: `src/render/hangings.ts`, one mesh, one material and an atlas of just the floor's images (lazy: no floor without hangings loads one), quad 2 cm in front of the wall, lit by the baked light, hidden where the occlusion shader lowers the wall; none on the low tier. Plans are regenerated from the seed, so saves need no change. Preview: `render-preview.html?gen=1&theme=hold&depth=8&seed=4&at=hanging&cam=a&dist=11&follow=0`.
 
 ## Floor rugs (30 November 2026)
 
-13 rug textures (`public/assets/rugs/`, owner-generated) are in the game. Data: `src/core/rugs.ts` (`RUGS`: id, file, pixel size, themes, slots boss/landmark/room, purposes, size in cells, tint; `RUG_TUNING`). Adding the second set is a file plus a row (a test fails if a file has no row or the stated size is wrong). Placement: `src/gen/rugs.ts`, last in `finalize` (after dressing, landmark and hazards; stored as `plan.rugs`; checked by `validateRugs`). Rendering: `src/render/rugs.ts`, one mesh and one material per floor, flat quads split per cell (fog of war reveals per cell), atlas packed at load from only the rugs the floor uses (about 512x512, 1.3 MB with mipmaps; low tier half size, rugs kept on low), so one draw call and about 100 triangles.
+31 rug textures (`public/assets/rugs/`, owner-generated; 13 at first, 14 more on 1 December, 4 for the drowned temple and necropolis on 2 December) are in the game. Data: `src/core/rugs.ts` (`RUGS`: id, file, pixel size, themes, slots boss/landmark/room, purposes, size in cells, tint; `RUG_TUNING`). Adding a rug is a file plus a row (a test fails if a file has no row or the stated size is wrong). Placement: `src/gen/rugs.ts`, last in `finalize` (after dressing, landmark and hazards; stored as `plan.rugs`; checked by `validateRugs`). Rendering: `src/render/rugs.ts`, one mesh and one material per floor, flat quads split per cell (fog of war reveals per cell), atlas packed at load from only the rugs the floor uses (about 512x512, 1.3 MB with mipmaps; low tier half size, rugs kept on low), so one draw call and about 100 triangles.
 
-Rules: only plain Floor cells of one elevation in one room; no door cell, hazard, blocking prop (small clutter may lie on a rug), entrance, exit, rest spot or chasm edge; not on the cells just inside a doorway (except the boss runner); no overlaps; at most 4 per floor, about 2.8 on average; deterministic by seed; hell has none. Boss hall: a runner (3 to 6 cells; the generator's halls have a central dais, so it is usually 3) from a door toward the boss where the theme has one, else the theme's big rug (4 to 6 cells, down to 3) in the middle; the landmark gets one 70% of the time; ordinary rooms 38% (treasure more), not in wet, broken or overgrown purposes. Cave and crypt halls with stepped daises often fit none (boss rug in about 40% of crypt halls, 25% of ice). Preview: `render-preview.html?gen=1&theme=..&at=bossrug|rug|landmark&herorug=1`.
+Rules: only plain Floor cells of one elevation in one room; no door cell, hazard, blocking prop (small clutter may lie on a rug), entrance, exit, rest spot or chasm edge; not on the cells just inside a doorway (except the boss runner); no overlaps; at most 4 per floor, about 2.8 on average; deterministic by seed; every theme may have them (hell has the hellhound hide, the iron mat and the skull rug). Boss hall: a runner (3 to 6 cells; the generator's halls have a central dais, so it is usually 3) from a door toward the boss where the theme has one, else the theme's big rug (4 to 6 cells, down to 3) in the middle; the landmark gets one 70% of the time; ordinary rooms 38% (treasure more), not in wet, broken or overgrown purposes. Cave and crypt halls with stepped daises often fit none (boss rug in about 40% of crypt halls, 25% of ice). Preview: `render-preview.html?gen=1&theme=..&at=bossrug|rug|landmark&herorug=1`.
 
 ## Floor decals (30 November 2026)
+
+*2 December 2026: 20 more decals (48 in all): eight for the drowned temple and the necropolis (silt_algae, barnacle_crust, kelp_tangle, silt_streak, gilded_seal, beetle_trail, tile_mosaic_broken, sand_spill, placed by theme in `placeExtraDecals`) and the twelve `broken_*` marks of the attackable objects (`OBJECT_DEBRIS`, `src/core/objects.ts`; drawn where an object is broken, also on a resume).*
 
 *1 December 2026: 16 more decals (28 in all; second sheet): acid_pool, ash_pile, bone_scatter, dust_rubble, gem_scatter, hell_circle (replaces arcane_circle in hell), ice_puddle, lava_crack, lightning_burn, poison_mist, potion_spill, sand_drift, spider_web, straw_scatter, tar_puddle, water_puddle. Placed by `placeExtraDecals` (gen/decals.ts, own rng forks, after the first-sheet rules; themes, room purposes, hazards, lair colour) and, in `dressEncounters`, spider webs (spider rooms) and acid pools (acid oozes). `maxStatic` is now 44 (extras stop 6 short of it, for the encounter dressing). No stable/kennel/apothecary/desert ids exist; straw uses barracks/camp/den/nest, potions study/archive/smithy/sacrifice, sand the ruin theme.*
 
@@ -1102,15 +1116,14 @@ parameters reach any floor: `?depth=1..20`, `?theme=<id>`, `?peace=1`
 
 ## The Drowned Temple (`drowned`, 2 December 2026)
 
-A sixteenth theme for randomized runs (`THEME_RANGE` 10 to 16, home floor 13 for the audit and the preview; the fixed run is unchanged). Half-flooded
+The sixteenth theme, for randomized runs (`THEME_RANGE` 10 to 16, home floor 13 for the audit and the preview; the fixed run is unchanged). Half-flooded
 temple halls: water is a walkable, slow Water cell (cost 2) and every room keeps a dry way through.
 
 - **Generator** `src/gen/themes/drowned.ts`: the crypt lattice like the library. Rooms: narthex (entrance), nave (a channel down the long axis, pillars
   along both banks), cloister (ring of pillars round a tide pool), flooded hall, vault (treasure), sanctum (boss: raised dais, moat, dry cross-walk). One set
   piece a floor: tide hall, sunken court, colonnade. `...theme=drowned&depth=13`.
 - **Look** `LOOKS.drowned`: teal-grey limestone, dark water, cyan accents; liquid kind `tide` (new in `liquid.ts`: caustics and a faint glow); dressed walls,
-  so the hangings work (the eldritch set: jellyfish, tentacle moon, eyes, loop stair, lone door, inverted city); decals reuse moss patch (algae), water
-  puddle and dust rubble; no rugs. Music: Debussy Arabesque 1, Chopin Prelude 15, Schubert Impromptu D 899 No. 3. Ambience: a swell, hollow stone, drips, a deep bell.
+  so the hangings work (the tidal set, weighted double: kraken pearl, sunken colonnade, wave shield, scales and bell; and the eldritch set: jellyfish, tentacle moon, eyes, loop stair, lone door, inverted city); decals: moss patch (algae), dust rubble, silt algae, barnacle crust, kelp tangle, silt streak and a broken mosaic (heavier in the boss hall); rugs: wave mosaic (boss, landmark, room), reed mat, round reed mat and the seaweed net. Music: Debussy Arabesque 1, Chopin Prelude 15, Schubert Impromptu D 899 No. 3. Ambience: a swell, hollow stone, drips, a deep bell.
 - **Props** (`src/render/propsTheme/drowned.ts`, code-built, no models): `coral`, `kelp`, `shell_pile`, `anchor`, `sunken_altar`, `drowned_statue`,
   `giant_clam` (glows), `glow_anemone` (a light), `sunken_chest`, and the landmark `lm_drowned_shrine` (glowing orb above a ring of pillars). Shell piles and
   kelp are dropped first under the tablet triangle cap (`PROP_DROP_ORDER`). Vignettes: reef, wreckage, tidepool, drownedshrine; purposes reef, wreck,
@@ -1317,7 +1330,7 @@ formations are done. Remaining, in order:
 3. Chests locked by generated puzzles (timer sets loot quality; skippable for
    less), built as a general minigame system.
 4. NPC and monster encounters that offer a game instead of a fight.
-5. Interactive props (toppling bookshelves, kicking over braziers).
+5. Interactive props: attackable objects (kegs, egg sacs, sarcophagi, soul jars) are in, see "Attackable objects" below; toppling bookshelves and kicking over braziers are not.
 
 ## Known problems
 
@@ -1345,7 +1358,7 @@ formations are done. Remaining, in order:
    renderer preview (`/dev/render-preview.html?gen=1`, key `O` or `&overview=1`;
    `&piece=moat` steps the seed to the next floor with that set piece) but not
    in the game itself, where it would need a fog-of-war-aware map view.
-3. A second class.
+3. More classes (Paladin and Ranger are in; Wizard Knight is a Fighter subclass).
 
 ## How the work has been organised
 
@@ -1700,7 +1713,7 @@ variants) and run a balance pass; the variants cost more XP than their bases, so
 
 ## The Sunken Necropolis (2 December 2026)
 
-A sixteenth theme, `necropolis`, a buried desert tomb city: sand-choked halls of sandstone and blue-black basalt, gilded burial goods, braziers, beetle husks and trapped corridors.
+The seventeenth theme, `necropolis` (the drowned temple is the sixteenth), a buried desert tomb city: sand-choked halls of sandstone and blue-black basalt, gilded burial goods, braziers, beetle husks and trapped corridors.
 Home floor 17 (`HOME_DEPTH`), `THEME_RANGE` 14 to 19, so randomized runs place it on one or two of those floors (the fixed run is unchanged).
 
 - **Layout** (`src/gen/themes/necropolis.ts`): the crypt's lattice of mirror-symmetric halls and straight 2-wide corridors (`genCrypt` with a `necropolis` option: no moat, fewer cross rooms, a new
@@ -1711,7 +1724,7 @@ Home floor 17 (`HOME_DEPTH`), `THEME_RANGE` 14 to 19, so randomized runs place i
   `burial_goods`, `scarab_cluster`, `bier`, and the landmark `lm_tomb_gate` (a sealed gate with glowing invented glyphs; light `LIGHT_DEFS`). Glyphs are invented bars and ticks, no real script or symbol.
   Reused: sarcophagus, statue, brazier, fallen and broken columns. Droppable under the triangle cap: `scarab_cluster`, `sand_drift`, `burial_goods`.
 - **Dressing** (`dressData.ts`): purposes burial, embalming, frieze, sanded, reliquary; vignettes jars, cases, stelae, biers, sarcophagi, offerings, sandfall, beetles. `sanded` takes no rug or hanging.
-  Decals: sand drift, dust rubble, bone scatter (existing art). Rugs: crimson medallion and runner, candle, grey. Hangings: plaque beast (ancient set) or deco sun, chevrons, shapes (machine set).
+  Decals: sand drift, dust rubble, bone scatter, sand spill, beetle trail, gilded seal (boss hall and reliquary) and broken mosaic. Rugs: crimson medallion and runner, candle, grey, reed mat, round reed mat, and the glyph runner. Hangings: the ancient set (plaque beast plus frieze procession, scarab banner, stone lion plaque and gilded lozenge, weighted double) or the machine set (deco sun, chevrons, golem, shapes).
 - **Look and sound**: warm ochre floor, dark basalt walls, brazier gold with faded turquoise accents (`themeLooks.ts`); ambience bed of dry draught, drone, falling sand, beetle ticks and a far bell; music Satie
   Gnossiennes 1 to 3 and the Death of Aase.
 - **Traps** (`gen/traps.ts`): the necropolis gets one more trap than its depth gives and puts nearly all in corridors; the pit is a Sand Pit, the statue casts necrotic.
@@ -1720,3 +1733,55 @@ Home floor 17 (`HOME_DEPTH`), `THEME_RANGE` 14 to 19, so randomized runs place i
 - **Bosses**: mummy lord 14 to 16, lich 17 to 19 (`THEME_TUNING.necropolis`). The ruin keeps only the vampire (13) and has its giants back (14 cloud giant, 16 and 18 storm giant).
   Boss kits, banes and lair actions are the boss's, so they carry over (docs/BOSS_KITS.md).
 - Preview: `/dev/render-preview.html?gen=1&theme=necropolis&depth=17&enc=2` (new `traps=1&at=trap&trapN=0` shows a floor's traps). Tests: `src/gen/necropolis.test.ts`; `KF_THEME=necropolis` for `kitFloors.test.ts`.
+
+## Boss kits, banes, names and the intro (1 to 3 December 2026)
+
+Detail, tables and measurements: `docs/BOSS_KITS.md`. A floor's boss may roll ONE of thirteen kits (Berserker, Assassin, Grappler, Pack alpha, Warlord, Dark priest, Spirit guardian, Hexer, Monk master, Reckless brute, Duelist, Warded foe, Summoner; `src/rules/bossKits.ts`, `BOSS_KITS`) on 70% of floors from floor 3 (`KIT_TUNING.chance`), seeded from the floor seed. A kit is a few extra tricks (monster Rage, Sneak Attack, Seize, Hold Person, Spirit Guardians, Fear, Stunning Strike, Reckless Attack, Cutting Words, Dread Presence and Charm, Summon Aid...). One consumable on the same floor, its **bane**, counters it: a cache the hero can find (never in the boss room, DC 8, a note tied to it). A boss with no kit has a **creature bane** for its own signature threat (dragons: the breath's Resistance, Heroism, Speed). The companion says "Drink the ..." when the fight opens; the bot drinks it. Kitted bosses have at least 12 x floor + 36 hit points, at most 1.5 times from a kit; all tuning is in `KIT_TUNING` with `kit@boss@lo-hi` keys.
+
+- **Names and intro.** Every floor boss has a made-up name and an epithet (a Markov model per creature family, `src/rules/bossNames.ts`; samples in `docs/BOSS_NAMES_SAMPLE.md`). The fight opens with a cinematic intro card (portrait, name, one spoken line, the bane in the pack or the floor's note; 3 s, 1.2 s for a family seen before in the run; any key skips; the Talk chip is off).
+- **Floor clears** (expert hero + Blink Dog, kits at 0.7, 60 runs a cell, seeds 4000 + depth, 2 December): floors 3 to 20 reached 72, 68, 67, 68, 65, 67, 72, 63, 58, 58, 58, 57, 57, 52, 58, 52, 55, 42% against the target 72 - 1.4 x (floor - 3) (72 down to 47); floor 9 stays 8 high (its room budget jumps in chunks) and floor 20 is 5 low. The necropolis floors 14 to 19: 63, 50, 50, 53, 53, 50.
+- **Late-boss toughness** (the gently rising curve, floors 10 to 19): archmage, erinyes, marilith, balor and rakshasa carry summon spells, Power Words and Legendary Resistance (`src/data/monsters/lateBosses.ts`); non-iconic late bosses (fire, cloud and storm giant, marilith, erinyes) got kits; `LATE_BOSS` raises boss hit points, damage, DC and attack by a per-floor step table (cut on the lair bosses, `perBoss`). Floors 3 to 9 are smoothed with `hpEase` and `depthScale`.
+- **The lich casts like a 5e lich:** Misty Step out of melee, Shield and Counterspell reactions (`MonsterDef.features`, generic; `casterDefences.test.ts`).
+- Not done: the intro's "Talk" parley, a second boss phase; the assassin bane (Dust of Appearance reveals but does not stop a sneak attack).
+
+## Lair actions and the undead lair floors (3 December 2026)
+
+Detail: `docs/BOSS_KITS.md`, "Lair actions". A boss with a lair list (adult white, silver and green dragons, the aboleth, the lich, the mummy lord, the vampire; the adult red dragon's list is data only, floor 20 keeps `src/core/lair.ts`) takes one lair turn a round on Initiative count 20 while the fight is in its boss room. It lands what it announced the turn before and announces a new, different action, its cells marked on the board, with a violet "Lair" chip on the initiative strip. Actions are data (`src/data/monsters/lairActions.ts`: bursts, lines, saves, difficult or slick or hurting ground, a summoned spirit). Hero and companion step off marked cells. The lich and the mummy lord moved from the ruin to the necropolis (mummy lord 14 to 16, lich 17 to 19); the ruin kept the vampire (13) and got its cloud and storm giants back.
+
+Boss-room win rates, lair off / on with no bane / with the bane (40 fights a cell): white dragon ice 12 70 / 40 / 70, ice 16 63 / 55 / 63; silver ice 17 93 / 75 / 83; green ruin 15 78 / 35 / 53, ruin 17 75 / 53 / 68; aboleth marsh 10 75 / 38 / 73; vampire ruin 13 68 / 23 / 50; mummy lord necropolis 14 80 / 25 / 85 and 16 75 / 45 / 75; lich necropolis 17 65 / 30 / 85 and 18 90 / 75 / 85 (the necropolis rows at 20 fights). The lair costs the hero 10 to 40 points. The ramp is reduced on these bosses so the lair does the work.
+
+## Summons, summon spells and Power Words (2 December 2026)
+
+Detail: `docs/SUMMONS.md`, `docs/SUMMON_SPELLS.md`. A summon is a creature that joins the fight on its summoner's initiative and plays on its own (monster AI, or the companion AI on the hero's side): at most 3 a side, gone with no loot when the fight ends, it drops, the summoner's concentration breaks or the summoner dies. Spirit templates (fire, earth, air, water, and the new celestial, drake, thicket, aberrant, shadow) scale with the cast level and are capped at half the floor depth. Sources: summon items (Elemental Gem, Bag of Tricks, Figurine of Wondrous Power, Horn of Valhalla; a pool refreshed by taking the stairs), the Summon Aid monster feature and the Summoner boss kit, eleven "Call ... Spirit" spells (Ranger 5/9/13, Paladin 17, Wizard Knight 13/19) that the bot plays, boss lair actions, and the summon spells and Power Words of the five late bosses. Power Word Stun, Kill and Heal are in the engine; no playable class reaches an 8th or 9th level slot, so only monsters cast them today. Measured: items lift a floor 4 boss room from 25% to 31 to 50%, a floor 7 one from 63% to 69 to 88%, and the stone golem duel (floor 10) from 18% to 58 to 80%; Call Wild Spirit adds about 5 points for a Ranger of level 5 to 8 and nothing above (tables in the two docs).
+
+## The Scaleborn (2 December 2026)
+
+Detail: `docs/SCALEBORN.md`. Five original dragonborn soldiers of CR 3 to 7 (Rimescale Stalker, Venomscale Whisperer, Cinderscale Ravager, Stormscale Windfist, Mirescale Bloodcaller; `src/data/monsters/scaleborn.ts`), one per chromatic colour and a class no other humanoid plays, each with a breath weapon and a **Death Throe** (a burst when it dies, with ground effects drawn on the board). They use generic engine pieces (monster Rage, Relentless, Hunter's Mark, Volley, Cutting Words, Bardic Inspiration, Deflect Missiles, Twinned and Quickened spells), appear in peaks, ruin, hell, ice and, as tomb-robbers, the necropolis, from floor 5 (Stalker) to 14 (Bloodcaller) by CR (`monsterMinDepth`), have whole dragonborn heads built from parts on the existing rigs, and were checked against SRD monsters of the same CR (`SCALEBORN_SIM=1`).
+
+## Fight objectives (3 December 2026)
+
+Rules: `docs/DESIGN.md`, "Fight objectives". On about 28% of the eligible ordinary combat rooms from floor 3 (`OBJECTIVES.chance`, `src/rules/objectives.ts`) the fight has a clock beside "kill everything", ticking on the same count-20 turn as lair actions, shown as a chip on the initiative strip, with a banner and a bark in each companion's voice.
+
+- **Ritual:** a caster chants for 3 rounds (4 from floor 9) at a focus. Damage forces a concentration save; grappling it, dragging it off, or knocking over the focus (Strength or Dexterity, DC 12) stops it. If it finishes, a spirit comes, the enemies heal 20% or three bursts hit the hero's side.
+- **Alarm:** a fast low foe dashes for a gong 12 to 16 walking steps away (at least a full Dash, in its own room or the room it rouses; the first commit put it 4 to 6 steps off); ringing it brings up to 4 creatures from the next room a round later.
+
+Planned from the seed, stored per floor; the sim bot and the companion go for the chanter and the runner first (weight 3). Tests: `src/rules/objectives.test.ts`, `src/game/objectives.test.ts`. Measurement: inside `KITFLOORS=1` (`KF_OBJ=off`, `KF_OBJCHANCE`). Whole-floor clears with objectives and objects on, floors 3, 6, 9, 12, 15, 18 (40 runs, 3 December): 70, 78, 63, 40, 50, 48% against 78, 65, 70, 58, 55, 55% with both off; floor 12 (the clay golem floor) is the one that may need a retune (docs/BALANCE.md).
+
+## Escapes (3 December 2026)
+
+Rules: `docs/DESIGN.md`, "Escapes". At most one escaper a floor, planned from the seed (`ESCAPES`, `src/rules/escape.ts`, `src/game/escape.ts`). The **key-holder** (a mage, archmage or another caster with Dimension Door, Teleport, Plane Shift, Etherealness...) below 40% hit points leaves the fight with the key. The boss-door key-holder runs into the boss room and opens the door behind it, then waits to join the boss, so nothing is locked off; a vault key goes to the room nearest the boss that the hero reaches without the key. The **vampire** (SRD Misty Escape) turns to mist at 0 hit points (not radiant) and lies at 1 hit point in a coffin in another room, regaining 10% per room the hero enters (up to 50%); the second fight is at the coffin. A planning count over 12 seeds and floors 5 to 19 gave 16 key-holder escapers in 180 floors. Escapes on vs off in rooms: no large effect (docs/BALANCE.md).
+
+## Attackable objects (3 December 2026)
+
+Rules and table: `docs/DESIGN.md`, "Attackable objects". Fifteen kinds in `src/core/objects.ts` (`OBJECT_KINDS`, `OBJECT_TUNING`):
+
+- volatile: powder keg, alchemist's jar, frost urn, lightning coil, spore pod (they burst when broken, and chain);
+- hatching and sealed spawners: egg sac and summoning idol; sarcophagus and cage;
+- hidden spawners: plain sarcophagus, crate, urn, web bundle (they look like dressing);
+- boss anchors: the lich's soul jars (10 HP a turn each) and the mummy lord's canopic jars (resistance to all damage).
+
+An object is a Creature of faction `object` (`src/rules/objects.ts`): DMG armor class by material and hit points by size, no turn, never in the initiative, attacked only by the hero's side. Placement `src/gen/objects.ts` (floor 2 on; spawners floor 3 on), bot and companion policy `src/rules/objectPolicy.ts`, badges `src/game/objectMarks.ts`. In the UI: a blast square preview on hover or aim, tooltips, round badges (hatch countdown, padlock, anchor gem), a break sound and a floor decal (the twelve `broken_*` decals). Models: pack models for keg, crate, coffin, altar, cage and vases (`src/render/objectModels.ts`), code-built models for jar, coil, pod, egg sac, idol, soul jar, canopic jar and cocoon (`src/render/objectProcModels.ts`). Switches: `OBJECT_TUNING.enabled`; harness knobs `KF_OBJECTS=off`, `KF_OBJSTATS=1`, `OBJECTFIT=1` (anchors: up to 45 points harder in the lich 17 room with its bane in the pack, little else; docs/BALANCE.md).
+
+## Balance harnesses
+
+Every harness, its switch, what it measures, its run time and the latest numbers are in `docs/BALANCE.md`. The difficulty target is a first-try whole-floor clear of 72 - 1.4 x (floor - 3) percent (plus or minus 8) for the expert hero with a Blink Dog.

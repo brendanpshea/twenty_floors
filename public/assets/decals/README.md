@@ -1,7 +1,7 @@
 # Floor decal textures (wired into the game)
 
-Twenty-eight top-down floor decals, cut from two 4 x 4 grids the project owner generated with an image model (first sheet
-30 November 2026, second sheet 1 December 2026 on a magenta key instead of the painted checkerboard). The key was
+Forty-eight top-down floor decals, cut from 4 x 4 grids the project owner generated with an image model (first sheet
+30 November 2026, second sheet 1 December 2026 on a magenta key instead of the painted checkerboard; a third and a fourth sheet on 2 and 3 December, below). The key was
 removed per pixel (background estimate, colour unmixing), then longest side 256 px, WebP.
 
 First sheet: blood_pool, blood_smear, scorch_blast, ember_burn, slime_toxic, slime_trail, ichor_splat, frost_patch,

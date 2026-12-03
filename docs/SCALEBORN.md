@@ -56,7 +56,7 @@ instead); Hunter's Mark needs no concentration; the Stalker is "hidden" through 
 
 The five join the encounter tables of `peaks` (floors 5-16 when it stands in), `ruin` (16-17), `hell` (18-19) and, the Stalker, `ice`
 (14-15), at the same XP cost as any other standard monster. `ENCOUNTER_TUNING.monsterMinDepth` keeps each from floors well below its CR
-(table above), and `ENCOUNTER_TEMPLATES` has Scaleborn warbands for peaks, ruin and hell (a Whisperer or Bloodcaller with a Ravager and a
+(table above), and `ENCOUNTER_TEMPLATES` has Scaleborn warbands for peaks, ruin, hell and the necropolis (where they are the tomb-robbers among the undead) (a Whisperer or Bloodcaller with a Ravager and a
 Windfist). The Dragon's Lair (floor 20) is staged by hand (`lairEncounters.ts`) and does not field them.
 
 ## Models

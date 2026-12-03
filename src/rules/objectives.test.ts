@@ -336,7 +336,7 @@ describe('planning', () => {
           expect(a.plan.rooms.find((r) => r.id === roomId)?.neighbors).toContain(p.joinRoom);
           expect(a.placed.some((m) => m.roomId === p.joinRoom)).toBe(true);
           expect(a.plan.rooms.find((r) => r.id === p.joinRoom)?.role).toBe('combat');
-          // The gong is 4 to 6 steps from the runner.
+          // The gong is `gongMin` to `gongMax` (12 to 16) walking steps from the runner.
           const runner = here.find((m) => m.creature.id === p.runnerId)!.creature;
           const path = a.nav.findPath(runner.pos, p.gong);
           expect(path && path.length >= OBJECTIVES.alarm.gongMin && path.length <= OBJECTIVES.alarm.gongMax).toBe(true);

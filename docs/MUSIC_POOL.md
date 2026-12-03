@@ -1,5 +1,7 @@
 # Music pool: first batch (shipped)
 
+Status 3 December 2026: this page is the audit of the first twelve pieces only. `public/assets/music/midi/` now holds 34 MIDI files (later additions include Satie's Gymnopedies and Gnossiennes, Chopin preludes, Bach, Schumann, more Grieg and Mussorgsky; the Drowned Temple plays Debussy Arabesque 1, Chopin Prelude 15 and Schubert Impromptu D 899 No. 3, the Sunken Necropolis Satie Gnossiennes 1 to 3 and the Death of Aase). The "slot" column below is the first batch's intent; the live assignment of pieces to themes is `PIECES` and `ASSIGNMENT` in `src/audio/music/pieces.ts`.
+
 Twelve candidate piano pieces prepared by `node tools/audio/prep-pool.mjs` from `assets-src/music/midi_ready` (raw, git-ignored).
 Output: `public/assets/music/midi/<id>.mid` plus `public/assets/music/pool.json`. They are now in `PIECES`/`ASSIGNMENT` (owner approved all twelve); `pool.json` remains the preview list. Audition: `npm run dev`, open `/dev/music-preview.html`, section "Pool (preview)".
 

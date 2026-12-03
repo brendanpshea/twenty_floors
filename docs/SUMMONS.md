@@ -1,6 +1,6 @@
 # Summons
 
-Real summoning: an effect that puts creatures into the current fight. Used by items and by a monster feature today; written so a player spell can call it later.
+Real summoning: an effect that puts creatures into the current fight. Used by items, by player spells (docs/SUMMON_SPELLS.md), by monsters (the Summon Aid feature, the Summoner boss kit, the late bosses' spells) and by the boss lair actions (a spirit rises on the lair's turn; docs/BOSS_KITS.md).
 
 Code: `src/rules/summon.ts` (templates, specs, caps, placement), `combat.ts` (`castSummon`, dismissal), `src/rules/monster.ts` + `src/data/summonAid.ts` (monster feature), `src/rules/character.ts` (`grantItemSummons`), `src/data/magicItems.ts` (the items). Tests: `src/rules/summon.test.ts`. Measurement: `src/balance/summons.test.ts` (opt-in, `SUMMONS=1`).
 

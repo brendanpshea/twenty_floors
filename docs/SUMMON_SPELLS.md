@@ -60,7 +60,7 @@ Rangers and paladins can also prepare them before a fight (`prep`: the Prepared 
 - Others (paladin, knight): after Haste, Greater Invisibility and Stoneskin, when none of them can be cast. A Wizard Knight that cast the spirit BEFORE Haste lost 18 points (the spell takes its whole Attack action and a 4th-level spirit is weaker than Haste), so Haste stays first.
 - Precast (`smartPrep`): a ranger's one concentration spell is the first of Elemental / Woodland Beings / Animals, then the spirits (best first). A paladin 17 prepares Call Celestial Spirit instead of Bless or Protection from Evil and Good (the Smite reserve stays).
 
-## Monster-usable versions (not attached to any monster)
+## Monster-usable versions (on five late bosses)
 
 `monsterSpellAction(spellId, { uses, level, dc })` in `src/rules/monsterSpells.ts` returns an `ActionDef` a `MonsterDef` can list in `actions`: no slot, `uses` times a floor, `level` (summons) the level of the spirit (default the spell's own), `dc` Power Word Stun's save (default 17). A summon takes the caster's numbers from its own abilities and proficiency bonus (`casterProfile`: proficiency + best of Int, Wis, Cha). `MONSTER_CASTABLE_SPELLS` lists the ids.
 
@@ -68,9 +68,9 @@ Rangers and paladins can also prepare them before a fight (`prep`: the Prepared 
 actions: [..., monsterSpellAction('call_shadow_spirit', { level: 5 }), monsterSpellAction('power_word_stun', { dc: 19 })]
 ```
 
-The monster AI (`ai.ts`, through `castPolicy.ts`) plays them before the role logic: a Power Word first (only on a target under its line, see below), then a summon in rounds 1-4 of a fight with a hostile worth it, never while the caster holds another concentration or has a spirit standing. No stock monster has one (a test checks the monster list), so no fight and no encounter changed.
+The monster AI (`ai.ts`, through `castPolicy.ts`) plays them before the role logic: a Power Word first (only on a target under its line, see below), then a summon in rounds 1-4 of a fight with a hostile worth it, never while the caster holds another concentration or has a spirit standing. Five late bosses carry them (`src/data/monsters/lateBosses.ts`, "Gently rising curve" in docs/BOSS_KITS.md): archmage (Call Clockwork Spirit L5, Power Word Stun DC 19), erinyes (Call Cinder Spirit L6), marilith (Cinder L7), balor (Cinder L8, Power Word Kill) and rakshasa (Cinder L6, Power Word Stun DC 19), one use each a fight; a test (`summonSpells.test.ts`) lists exactly these five.
 
-### Suggested future attachments
+### Suggested future attachments (archmage, rakshasa, balor, marilith and erinyes are done, above)
 
 | Monster | Gives |
 |---|---|
