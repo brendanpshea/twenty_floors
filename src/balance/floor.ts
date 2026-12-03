@@ -1,5 +1,7 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
 import { setQuickSlot } from '../rules/character';
+import { placeObjects } from '../gen/objects';
+import { instantiateObject } from '../rules/objects';
 import { buildObjective, planObjectives, type ObjectiveSpec } from '../rules/objectives';
 import { QUICK_SLOTS } from '../core/types';
 import { arrowFor, floorArrow, usesBow } from '../rules/arrows';
@@ -53,6 +55,41 @@ import {
 } from '../rules';
 import { SHORT_RESTS_PER_LONG_REST, type CompanionStance, type CompanionState } from '../core/types';
 import { getItem } from '../rules/items';
+
+/**
+ * Attackable objects (src/core/objects.ts) in the floor harness: placed by the game's own placement (src/gen/objects.ts), joined to the fights of their
+ * room, played by the ordinary policies (src/rules/objectPolicy.ts). `enabled` false (KF_OBJECTS=off in the kit-floor report) leaves the floors bare.
+ * `stats` counts, over every simulated floor since the last reset, what was placed (`placed:<kind>`), what broke and who broke it
+ * (`broken:<kind>:<hero|companion|enemy|chain|timer>`), what hatched (`hatched:<kind>`), what a sealed or hidden spawner released and who opened it
+ * (`released:<kind>:<by>`), the burst damage dealt (`burst:<hero|companion|foes>`) and `runs`.
+ */
+export const FLOOR_OBJECTS: { enabled: boolean; stats: Record<string, number> } = { enabled: true, stats: {} };
+export function resetObjectStats(): void {
+  FLOOR_OBJECTS.stats = {};
+}
+const bump = (key: string, n = 1): void => {
+  FLOOR_OBJECTS.stats[key] = (FLOOR_OBJECTS.stats[key] ?? 0) + n;
+};
+
+/** Tally what the objects did in one fight's events. */
+function tallyObjects(events: GameEvent[], objects: Creature[], companionId: string | undefined): void {
+  const kindOf = new Map(objects.map((o) => [o.id, o.object?.kind ?? o.defId]));
+  const lastHit = new Map<string, string>();
+  const by = (src: string | undefined): string => (src === 'player' ? 'hero' : src !== undefined && src === companionId ? 'companion' : src !== undefined && kindOf.has(src) ? 'chain' : 'enemy');
+  const brokenBy = new Map<string, string>();
+  events.forEach((e, i) => {
+    if (e.type === 'damage') {
+      if (kindOf.has(e.targetId) && e.sourceId !== undefined) lastHit.set(e.targetId, e.sourceId);
+      if (e.sourceId !== undefined && kindOf.has(e.sourceId) && !kindOf.has(e.targetId)) bump(`burst:${e.targetId === 'player' ? 'hero' : e.targetId === companionId ? 'companion' : 'foes'}`, e.amount);
+    } else if (e.type === 'object' && e.fx === 'broken') {
+      const next = events.slice(i + 1, i + 4).find((x) => x.type === 'dismiss' && x.creatureId === e.creatureId);
+      const hatched = next !== undefined && next.type === 'dismiss' && next.reason === 'hatched';
+      const who = hatched ? 'timer' : by(lastHit.get(e.creatureId));
+      brokenBy.set(e.creatureId, who);
+      bump(hatched ? `hatched:${e.kind}` : `broken:${e.kind}:${who}`);
+    } else if (e.type === 'object' && e.fx === 'release') bump(`released:${e.kind}:${brokenBy.get(e.creatureId) ?? 'enemy'}`);
+  });
+}
 
 /** Debug: when set to an array, the events of every lost fight (every fight with `all`) are appended to it. */
 export let DEBUG_EVENTS: GameEvent[] | undefined;
@@ -193,6 +230,7 @@ function fight(
   party?: Party,
   depth = 1,
   objective?: ObjectiveSpec,
+  objects: Creature[] = [],
 ): FightOutcome {
   // HOUSE RULE (Prepared Hunter): the group is treated as scouted; the hero prepares its spells before the fight (the same rule the bot uses).
   const prep = autoPrepare(pc, [], monsters);
@@ -200,9 +238,9 @@ function fight(
   const hero = toCreature(pc, at);
   // A dispersed companion (0 HP in an earlier fight) stays away until a long rest, as in the game.
   const companion = party && !isDispersed(party.state)
-    ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos)]), companionFeats(pc).battleBond)
+    ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos)]), companionFeats(pc).battleBond)
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters] : [hero, ...monsters], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
+  const combat = createCombat(companion ? [hero, companion, ...monsters, ...objects] : [hero, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const events: GameEvent[] = [
     ...combat.begin({
@@ -212,6 +250,7 @@ function fight(
   ];
   let rounds = 0;
   const finish = (won: boolean, killer?: string): FightOutcome => {
+    if (objects.length > 0) tallyObjects(events, objects, companion?.id);
     const out: FightOutcome = { pc: syncFromCreature(pc, hero), won, heroPos: hero.pos };
     if (killer !== undefined) out.killer = killer;
     if (party && companion) {
@@ -262,6 +301,11 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   // Fight objectives (src/rules/objectives.ts): the same plan as the game's, from the floor's seed; the monsters that have fought are not drawn in again.
   const objectives = planObjectives(plan, placed, (c) => MONSTERS.find((m) => m.id === c.defId), nav, new Rng(floorSeed(runSeed, depth)).fork('objectives'));
   const fought = new Set<string>();
+  // Attackable objects: the game's placement, once the boss is known; a broken one stays broken for the rest of the floor.
+  const bossDef = placed.find((m) => m.creature.resources['_boss'] !== undefined)?.creature.defId;
+  const floorObjects = FLOOR_OBJECTS.enabled ? placeObjects(plan, bossDef ? { bossId: bossDef } : {}).map((p) => ({ roomId: p.roomId, creature: instantiateObject(p, plan.depth, plan.seed, bossDef) })) : [];
+  bump('runs');
+  for (const o of floorObjects) bump(`placed:${o.creature.object?.kind ?? o.creature.defId}`);
 
   const route = routeToBoss(plan);
   const visit: number[] = [];
@@ -343,7 +387,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   };
 
   const freeCell = (p: GridPos, group: PlacedMonster[]): GridPos => {
-    const taken = new Set(group.map((m) => `${m.creature.pos.x},${m.creature.pos.y}`));
+    const taken = new Set([...group.map((m) => m.creature), ...floorObjects.filter((o) => !o.creature.dead && o.creature.hp > 0).map((o) => o.creature)].map((c) => `${c.pos.x},${c.pos.y}`));
     if (!taken.has(`${p.x},${p.y}`)) return p;
     for (let r = 1; r < 6; r++) {
       for (let dy = -r; dy <= r; dy++) {
@@ -495,7 +539,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       const hpBefore = cur.hp / cur.maxHp;
       const objective = buildObjective(plan, nav, objectives, group, placed, (c) => fought.has(c.id)) ?? undefined;
       for (const m of group) fought.add(m.creature.id);
-      const out = fight(cur, group.map((m) => m.creature), nav, at, policy, rng, party, depth, objective);
+      const rooms = new Set(group.map((m) => m.roomId));
+      const fightObjects = floorObjects.filter((o) => rooms.has(o.roomId) && !o.creature.dead && o.creature.hp > 0).map((o) => o.creature);
+      const out = fight(cur, group.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects);
       result.log.push({ roomId: group[0]?.roomId ?? -1, role, monsters: group.map((m) => m.creature.defId), hpBefore, won: out.won });
       cur = out.pc;
       if (party && out.companion) party.state = out.companion;
