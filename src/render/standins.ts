@@ -309,6 +309,9 @@ function buildBlob(tint: number): Figure {
   };
 }
 
+/** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */
+const OBJECT_GLOW: Record<string, number> = { obj_keg: 0.25, obj_jar: 0.4, obj_frost_urn: 0.35, obj_coil: 0.45, obj_pod: 0.4, obj_egg: 0.5, obj_idol: 0.3, obj_sarcophagus: 0.15, obj_cage: 0.1, obj_soul_jar: 0.5, obj_canopic: 0.3 };
+
 /**
  * An attackable object (src/core/objects.ts): a keg, a jar, an urn, a coil, a pod, an egg sac, an idol, a sarcophagus, a cage, a crate, a web bundle,
  * a soul jar or a canopic jar, as a few primitives in the model's own tint. Plain-looking kinds (crate, urn, sarcophagus, web bundle) carry no glow, so
@@ -316,6 +319,9 @@ function buildBlob(tint: number): Figure {
  */
 function buildObject(key: string, tint: number): Figure {
   const mat = new MeshLambertMaterial({ vertexColors: true });
+  // Volatile, hatching, sealed and anchor figures are faintly self-lit in their tint, so they read at a glance; plain dressing (crate, coffin, urn, web bundle) is not.
+  const glow = OBJECT_GLOW[key];
+  if (glow) mat.emissive.setHex(tint).multiplyScalar(glow);
   const root = new Group();
   const g = new GeoBuilder();
   const dark = mulHex(tint, 0.55);

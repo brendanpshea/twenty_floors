@@ -123,6 +123,11 @@ export class FakeRenderer implements Renderer3D {
   keyEvents: string[] = [];
   /** The badge over each attackable object right now ('hatch:3', 'seal', 'anchor'); absent: none. */
   badges = new Map<string, string>();
+  /** Floor decals left so far (what a broken object leaves, a dead monster's remains), in order. */
+  decals: { id: string; at: GridPos }[] = [];
+  addDecal(id: string, at: GridPos): void {
+    this.decals.push({ id, at: { ...at } });
+  }
   setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean; badge?: string | null }): void {
     this.need(id, 'setEntityState');
     if (state.badge !== undefined) {

@@ -869,9 +869,9 @@ export class EntityManager {
       if (e.badgeSprite) {
         const urgent = e.badge === 'hatch:1';
         const pulse = 1 + (urgent ? 0.14 : 0.05) * Math.sin(time * (urgent ? 7 : 3));
-        const sz = 0.62 * Math.max(0.9, e.height / 1.4) * pulse;
+        const sz = 0.95 * Math.max(0.9, e.height / 1.4) * pulse;
         e.badgeSprite.scale.set(sz, sz, 1);
-        e.badgeSprite.position.y = e.height * e.grow + 0.5 + 0.05 * Math.sin(time * 2.2);
+        e.badgeSprite.position.y = e.height * e.grow + 0.65 + 0.05 * Math.sin(time * 2.2);
         e.badgeSprite.visible = !e.dead;
       }
       if (e.lostSprite) {

@@ -1196,7 +1196,7 @@ export class Playback {
             if (e.cls !== 'volatile') r.floatText(at, e.cls === 'hidden' ? 'Smashed!' : 'Broken!', 'damage');
           }
           const decal = OBJECT_DEBRIS[e.kind];
-          if (decal && e.kind !== 'powder_keg') r.addDecal?.(decal, at);
+          if (decal) r.addDecal?.(decal, at);
         } else if (e.fx === 'tick') r.floatText(at, e.text === '1' ? 'Hatches next round!' : `Hatches in ${e.text}`, 'info');
         else if (e.fx === 'hatch' || e.fx === 'release') {
           r.floatText(at, e.fx === 'hatch' ? 'Hatched!' : 'Something was inside!', 'damage');

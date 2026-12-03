@@ -22,7 +22,7 @@ export const OBJECT_MODELS: Record<string, ObjectModel> = {
   obj_keg: { variant: { pack: 'kk_dungeon', node: 'keg_decorated', s: 0.44 }, tintMix: 0.3, glow: 0.22 },
   obj_crate: { variant: { pack: 'kk_dungeon', node: 'crates_stacked', s: 0.45 }, tintMix: 0.2, glow: 0 },
   obj_coffin: { variant: { pack: 'kk_halloween', node: 'coffin', s: 0.62 }, tintMix: 0.1, glow: 0 },
-  obj_sarcophagus: { variant: { pack: 'kk_halloween', node: 'coffin_decorated', s: 0.62 }, tintMix: 0.35, glow: 0.12 },
+  obj_sarcophagus: { variant: { pack: 'kn_graveyard', node: 'altar-stone', s: 1.5 }, tintMix: 0.35, glow: 0.12 },
   obj_cage: { variant: { pack: 'q_fantasy', node: 'Cage_Small', s: 1.2 }, tintMix: 0.3, glow: 0 },
   obj_urn: { variant: { pack: 'q_fantasy', node: 'Vase_2', s: 1.2 }, tintMix: 0.2, glow: 0 },
   obj_frost_urn: { variant: { pack: 'q_fantasy', node: 'Vase_4', s: 1.5 }, tintMix: 0.55, glow: 0.3 },

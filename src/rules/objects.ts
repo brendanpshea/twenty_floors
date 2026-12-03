@@ -119,12 +119,12 @@ const squares = (n: number): string => `${n} square${n === 1 ? '' : 's'}`;
 
 /**
  * The tooltip of an object: what it is, what it does and what the player should know before swinging ("Powder keg: explodes, fire, 2 squares").
- * `hatchLeft` is the countdown of a hatching one in a fight. Hidden spawners say nothing beyond their name: they look like dressing.
+ * `hatchLeft` is the countdown of a hatching one in a fight. Hidden spawners say nothing beyond their name (an empty tip): they look like dressing.
  */
 export function objectTip(info: NonNullable<Creature['object']>, depth: number, hatchLeft?: number): string {
   const k = objectKind(info.kind);
   if (!k) return info.tip;
-  if (info.cls === 'hidden') return k.label;
+  if (info.cls === 'hidden') return '';
   if (info.cls === 'volatile' && k.burst) {
     const b = k.burst;
     return `${k.label}: explodes, ${b.type}, ${squares(b.radius)}. ${burstDice(k, depth)}d6, Dexterity save DC ${burstDc(depth)} for half. Hurts friend and foe.${k.ignites?.length ? ` ${k.ignites.map((t) => t[0]!.toUpperCase() + t.slice(1)).join(' and ')} sets it off at once.` : ''}`;
