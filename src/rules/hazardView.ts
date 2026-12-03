@@ -1,5 +1,11 @@
 import type { Command, CombatApi, Creature, NavGrid } from '../core/types';
 import type { FloorHazards } from '../core/hazards';
+import { hasFlag } from './util';
+
+/** Oozes (slimes, puddings, jellies, cubes), fliers, hoverers, objects and anything immune to acid are not touched by green slime. */
+export function slimeProof(c: Creature): boolean {
+  return hasFlag(c, 'flying') || hasFlag(c, 'hover') || c.faction === 'object' || c.immunities.includes('acid') || /ooze|slime|pudding|jelly|cube/.test(c.defId);
+}
 
 /**
  * What a creature knows of the floor's hazards (src/core/hazards.ts) when it plans a turn. The monsters live there: they know every
@@ -11,13 +17,23 @@ import type { FloorHazards } from '../core/hazards';
  */
 export function hazardNav(nav: NavGrid, who: Creature): NavGrid {
   const hz = nav.hazards;
-  if (!hz || who.faction === 'enemy') return nav;
+  if (!hz) return nav;
+  // Green slime burns whoever steps into it: paths go around it when they can (a path through it is the fallback, never a dead end).
+  const around = hz.list.some((h) => h.kind === 'slime') && !slimeProof(who);
+  const slimeAware = (n: NavGrid): NavGrid =>
+    !around
+      ? n
+      : {
+          ...n,
+          findPath: (from, to, opts) => n.findPath(from, to, { ...opts, blocked: (p) => (!(p.x === to.x && p.y === to.y) && hz.slimeAt(p) !== undefined) || (opts?.blocked ? opts.blocked(p) : false) }) ?? n.findPath(from, to, opts),
+        };
+  if (who.faction === 'enemy') return slimeAware(nav);
   const view = Object.create(hz) as FloorHazards;
   view.fragileAt = (p) => {
     const h = hz.at(p);
-    return h && h.kind !== 'vent' && hz.spotted.has(h.id) ? h.kind : null;
+    return h && (h.kind === 'crack' || h.kind === 'thinIce') && hz.spotted.has(h.id) ? h.kind : null;
   };
-  return { ...nav, hazards: view };
+  return slimeAware({ ...nav, hazards: view });
 }
 
 /**

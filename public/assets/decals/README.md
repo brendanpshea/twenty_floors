@@ -15,3 +15,5 @@ The table (pixel size, size in cells, dim) is src/core/decals.ts; placement is s
 Third sheet (Drowned Temple, Sunken Necropolis): silt_algae, barnacle_crust, kelp_tangle, silt_streak, gilded_seal, beetle_trail, tile_mosaic_broken, sand_spill.
 
 Fourth sheet (broken objects): broken_keg, broken_acid_jar, broken_frost_urn, broken_coil, broken_spore_pod, broken_egg_sac, broken_idol, broken_soul_jar, broken_canopic, broken_crate, broken_sarcophagus, broken_cocoon.
+
+Dried copies (slime_toxic_old, slime_trail_old, acid_pool_old): darker, desaturated, matte versions of the three slime and acid decals, processed from the originals with PIL (luminance squashed to a dull olive-umber, no highlights). Static dressing is drawn with these (`staticLook` in src/core/decals.ts); fight decals (a dying ooze, acid spit) keep the bright originals, so only the live green slime hazard (src/render/hazards.ts) is bright and glossy.

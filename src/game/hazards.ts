@@ -1,4 +1,4 @@
-import { HAZARD_TUNING, iceColdDice, iceEscapeDc, noticeDc, ventDc, ventDice, type FloorHazards, type PlacedHazard } from '../core/hazards';
+import { HAZARD_TUNING, isOpenHazard, slimeDc, slimeDice, iceColdDice, iceEscapeDc, noticeDc, ventDc, ventDice, type FloorHazards, type PlacedHazard } from '../core/hazards';
 import type { Rng } from '../core/rng';
 import type { Creature, GameEvent, GridPos, HazardView } from '../core/types';
 import { fallDice, heroTrapSense, rollTrapDice } from '../rules';
@@ -36,6 +36,7 @@ function viewOf(state: FloorState, hz: FloorHazards, h: PlacedHazard): HazardVie
   if (!isSeen(state, h.pos)) return null;
   const vis = state.hazardVis;
   if (h.kind === 'vent') return { kind: 'vent', element: h.element ?? 'fire', primed: vis.primed.has(h.id), label: h.label };
+  if (h.kind === 'slime') return { kind: 'slime', label: h.label };
   if (vis.gone.has(h.id)) return { kind: h.kind, gone: true, label: h.label };
   return hz.spotted.has(h.id) ? { kind: h.kind, label: h.label } : null;
 }
@@ -79,7 +80,7 @@ export function detectHazards(ctx: SessionCtx): void {
   const dc = noticeDc(state.depth);
   const found: PlacedHazard[] = [];
   for (const h of hz.list) {
-    if (h.kind === 'vent' || hz.checked.has(h.id) || hz.gone.has(h.id)) continue;
+    if (isOpenHazard(h) || hz.checked.has(h.id) || hz.gone.has(h.id)) continue;
     if (cellDistance(state.player.pos, h.pos) > HAZARD_TUNING.detectRange || !state.nav.hasLineOfSight(state.player.pos, h.pos)) continue;
     hz.checked.add(h.id);
     if (sense.passive >= dc) {
@@ -112,6 +113,7 @@ export function hazardInfoAt(state: FloorState, p: GridPos): string | null {
     const element = h.element === 'cold' ? 'cold' : 'fire';
     return `${cap(h.label)}: it glows the round before it erupts, hitting its cell and the cells around it in a fight (Dex DC ${ventDc(depth)}, ${ventDice(depth)}d6 ${element}, half on a save).`;
   }
+  if (h.kind === 'slime') return `${cap(h.label)}: difficult terrain. Stepping onto it or starting a turn in it burns: Dex DC ${slimeDc(depth)}, ${slimeDice(depth)}d10 acid, half on a save. Fliers and oozes are unharmed.`;
   if (!hz.spotted.has(h.id)) return null;
   if (hz.gone.has(h.id)) return h.kind === 'crack' ? 'A pit where the floor gave way.' : 'Open, freezing water.';
   if (h.kind === 'crack') return `${cap(h.label)}: gives way under a Large creature or anyone shoved onto it (a fall: ${fallDice(depth, 'fall')}d6).`;

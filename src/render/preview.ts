@@ -52,6 +52,7 @@ let setPiece = '';
 /** `?piece=moat` steps the seed forward (at most 200 times) to the next floor built around that set piece. */
 let wantPiece = params.get('piece');
 let overview = params.get('overview') === '1';
+let hazFocus: GridPos | undefined;
 let heroCell: GridPos = { x: 0, y: 0 };
 let trapSpots: ReturnType<typeof placeTraps> = [];
 let chestCellG: GridPos = { x: 0, y: 0 };
@@ -554,6 +555,11 @@ async function setup(): Promise<void> {
     }
     renderer.focusCamera({ x: Math.round((d.boss.cell.x + d.hero.x) / 2), y: Math.round((d.boss.cell.y + d.hero.y) / 2) }, { instant: true });
   }
+  // `hazards=1`: the plan's floor hazards (green slime on the damp floors, vents, cracks, ice) drawn as the game shows them; the camera goes to the first slime cell.
+  if (params.get('hazards') === '1') {
+    for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
+    hazFocus = (plan.hazards ?? []).find((h) => h.kind === 'slime')?.pos;
+  }
   if (params.get('hazard') === '1') {
     // Danger markers on every chasm / lava cell near the hero, plus a few water cells.
     const cells: CellHighlight[] = [];
@@ -839,7 +845,7 @@ function applyOrbit(): void {
     if (d) propRoom = { x: Math.floor(d.x), y: Math.floor(d.y) };
   }
   const atCell: GridPos | undefined = propRoom ?? (at === 'rest0' ? plan.restSpots[0] : at === 'rest1' ? plan.restSpots[1] : at === 'trap' ? trapSpots[Number(params.get('trapN') ?? 0)]?.pos : at === 'exit' ? plan.exit : at === 'entrance' ? plan.entrance : at === 'chest' ? chestCellG : at === 'boss' ? bossRoom?.center : undefined);
-  const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : null);
+  const fx = params.get('focus') ?? (atCell ? `${atCell.x},${atCell.y}` : hazFocus ? `${hazFocus.x},${hazFocus.y}` : null);
   const hero = plan.entrance;
   const presets: Record<string, { yaw: number; pitch: number; dist: number }> = {
     a: { yaw: 0.55, pitch: 0.96, dist: 22 },

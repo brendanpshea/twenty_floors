@@ -1,7 +1,7 @@
 import { BufferAttribute, BufferGeometry, CanvasTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, SRGBColorSpace } from 'three';
 import type { Texture } from 'three';
 import { OBJECT_DEBRIS, OBJECT_TUNING } from '../core/objects';
-import { DECAL_TUNING, DEATH_DECAL_IDS, decalById, decalExtent, type DecalDef, type DecalId, type PlacedDecal } from '../core/decals';
+import { DECAL_TUNING, DEATH_DECAL_IDS, decalById, decalExtent, staticLook, type DecalDef, type DecalId, type PlacedDecal } from '../core/decals';
 import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import type { Bake } from './bake';
@@ -44,7 +44,7 @@ export function pushCapped<T>(list: T[], item: T, cap: number): T | undefined {
 
 /** The images a floor's decals need: its plan's, and the death decals when `fight`. */
 export function decalsNeeded(plan: Pick<FloorPlan, 'decals'> & { depth?: number }, fight: boolean): DecalDef[] {
-  const ids = new Set<DecalId>((plan.decals ?? []).map((d) => d.id));
+  const ids = new Set<DecalId>((plan.decals ?? []).map((d) => staticLook(d.id)));
   if (fight) for (const id of DEATH_DECAL_IDS) ids.add(id);
   // What a broken attackable object leaves (src/core/objects.ts): only on floors that can have objects.
   if (fight && OBJECT_TUNING.enabled && (plan.depth ?? 0) >= OBJECT_TUNING.minDepth) for (const id of Object.values(OBJECT_DEBRIS)) ids.add(id);
@@ -85,7 +85,7 @@ export function buildDecals(plan: FloorPlan, fow: Fow, bake: Bake, topH: Float32
     texture.needsUpdate = true;
   }
 
-  const stat: PlacedDecal[] = (plan.decals ?? []).filter((d) => rects.has(d.id));
+  const stat: PlacedDecal[] = (plan.decals ?? []).map((d) => ({ ...d, id: staticLook(d.id) })).filter((d) => rects.has(d.id));
   const fights: PlacedDecal[] = [];
   const cap = stat.length + (fight ? DECAL_TUNING.deathCap : 0);
   const pos = new Float32Array(cap * 12);

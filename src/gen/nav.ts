@@ -14,6 +14,8 @@ export function buildCost(plan: FloorPlan): Uint8Array {
     cost[i] = k === CellKind.Floor || k === CellKind.Door ? 1 : k === CellKind.Water ? 2 : 0;
   }
   if (plan.difficult) for (const i of plan.difficult) if (cost[i] === 1) cost[i] = 2;
+  // Green slime is difficult terrain.
+  if (plan.hazards) for (const h of plan.hazards) if (h.kind === 'slime' && cost[h.pos.y * plan.width + h.pos.x] === 1) cost[h.pos.y * plan.width + h.pos.x] = 2;
   for (const p of plan.props) {
     if (p.blocking && p.pos.x >= 0 && p.pos.y >= 0 && p.pos.x < plan.width && p.pos.y < plan.height) {
       cost[p.pos.y * plan.width + p.pos.x] = 0;

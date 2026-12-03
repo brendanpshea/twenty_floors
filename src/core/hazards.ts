@@ -9,7 +9,7 @@ import { lairSpec } from './lair';
  * src/game/hazards.ts. This file holds the data, the pure numbers and the mutable per-floor state.
  */
 
-export type HazardKind = 'vent' | 'crack' | 'thinIce';
+export type HazardKind = 'vent' | 'crack' | 'thinIce' | 'slime';
 
 /** One hazard as the generator placed it (stored on the FloorPlan, so a seed always gives the same floor). */
 export interface PlacedHazard {
@@ -23,6 +23,7 @@ export interface PlacedHazard {
   phase?: number;
   /** Thin ice: which patch it belongs to. */
   patch?: number;
+  /** Slime: which patch it belongs to is `patch` as well. */
   /** Shown name ("steam vent", "brimstone vent", "thin ice", "rotten boards"). */
   label: string;
 }
@@ -33,6 +34,8 @@ export interface ThemeHazards {
   /** `nearChasm`: cracked tiles prefer cells next to a chasm (edges), then any open floor in a room. */
   cracks?: { count: [number, number]; label: string };
   thin?: { count: [number, number]; patches: [number, number]; label: string };
+  /** Green slime patches: `patches` patches of `size` cells each, from `HAZARD_TUNING.slime.minDepth`. */
+  slime?: { patches: [number, number]; size: [number, number]; label: string };
 }
 
 export const HAZARD_TUNING = {
@@ -85,6 +88,29 @@ export const HAZARD_TUNING = {
     coldDepthDiv: 4,
     coldScale: 1,
   },
+  /**
+   * Green slime (HOUSE RULE, adapted from the DMG's green slime): a patch of corrosive ooze on the floor, in plain sight. Difficult terrain
+   * (2 movement a cell); a creature that steps onto it, is shoved onto it or starts its turn in it makes a Dexterity save and takes
+   * `dice`d10 acid, half on a save (once a turn for each creature). Fliers, hoverers, oozes and acid-immune creatures are not touched.
+   * DMG departure: the real slime is a creature that eats metal and wood and clings; here it is a floor patch that only burns.
+   * Unlike the deep-floor hazards it starts early, in damp or ooze-friendly themes, and is never hidden.
+   */
+  slime: {
+    minDepth: 2,
+    dcBase: 10,
+    dcDepthDiv: 6,
+    /** Dice (d10): 1 + floor(depth / diceDepthDiv), at most maxDice. */
+    diceDepthDiv: 6,
+    maxDice: 4,
+    themes: {
+      sewers: { patches: [1, 2], size: [2, 4], label: 'green slime' },
+      depths: { patches: [1, 2], size: [2, 4], label: 'green slime' },
+      fungal: { patches: [1, 2], size: [2, 4], label: 'green slime' },
+      marsh: { patches: [1, 2], size: [2, 3], label: 'green slime' },
+      warrens: { patches: [1, 1], size: [2, 3], label: 'green slime' },
+      crypt: { patches: [1, 1], size: [2, 3], label: 'green slime' },
+    } as Partial<Record<ThemeId, NonNullable<ThemeHazards['slime']>>>,
+  },
   /** How close (cells, with line of sight) a hidden cracked tile or thin ice must be before the hero gets to notice it. */
   detectRange: 4,
 };
@@ -98,6 +124,25 @@ export function hazardsFor(depth: number, theme: ThemeId, lairColour?: DragonCol
     return s.vents || s.thin || s.cracks ? { ...(s.vents ? { vents: s.vents } : {}), ...(s.thin ? { thin: s.thin } : {}), ...(s.cracks ? { cracks: s.cracks } : {}) } : null;
   }
   return HAZARD_TUNING.themes[theme] ?? null;
+}
+
+/** The slime spec of a floor (floors 2+, the themes listed; never the dragon's lair), or null. */
+export function slimeFor(depth: number, theme: ThemeId, lairColour?: DragonColour): ThemeHazards['slime'] | null {
+  if (!HAZARD_TUNING.enabled || lairColour || depth < HAZARD_TUNING.slime.minDepth) return null;
+  return HAZARD_TUNING.slime.themes[theme] ?? null;
+}
+
+/** Hazards that are never hidden: vents and slime (the rest have to be noticed). */
+export function isOpenHazard(h: Pick<PlacedHazard, 'kind'>): boolean {
+  return h.kind === 'vent' || h.kind === 'slime';
+}
+
+export function slimeDc(depth: number): number {
+  return HAZARD_TUNING.slime.dcBase + Math.floor(depth / HAZARD_TUNING.slime.dcDepthDiv);
+}
+export function slimeDice(depth: number): number {
+  const t = HAZARD_TUNING.slime;
+  return Math.max(1, Math.min(t.maxDice, 1 + Math.floor(depth / t.diceDepthDiv)));
 }
 
 // ----------------------------------------------------------------------- numbers
@@ -154,7 +199,7 @@ export class FloorHazards {
   /** Counters for the balance harness and tests: what the hazards did this floor. */
   /** The dragon's lair effects (floor 20 only): see src/core/lair.ts. */
   lair?: LairFx;
-  readonly stats = { eruptions: 0, eruptionHits: 0, collapses: 0, collapseFalls: 0, iceBreaks: 0, shoves: 0, monsterShoves: 0, climbOuts: 0 };
+  readonly stats = { eruptions: 0, eruptionHits: 0, collapses: 0, collapseFalls: 0, iceBreaks: 0, shoves: 0, monsterShoves: 0, climbOuts: 0, slimeHits: 0 };
   private readonly byCell = new Map<number, PlacedHazard>();
   private nav: NavGrid | null = null;
   private width: number;
@@ -163,7 +208,10 @@ export class FloorHazards {
     this.list = list;
     this.width = width;
     this.depth = depth;
-    for (const h of list) this.byCell.set(h.pos.y * width + h.pos.x, h);
+    for (const h of list) {
+      this.byCell.set(h.pos.y * width + h.pos.x, h);
+      if (h.kind === 'slime') this.spotted.add(h.id);
+    }
   }
 
   /** Connect the nav grid whose cells collapse and break (called by createNavGrid). */
@@ -195,16 +243,22 @@ export class FloorHazards {
     return this.list.filter((h) => h.kind === 'vent');
   }
 
+  /** Slime on a cell, if any. */
+  slimeAt(p: GridPos): PlacedHazard | undefined {
+    const h = this.at(p);
+    return h && h.kind === 'slime' ? h : undefined;
+  }
+
   /** What would give way under a creature ending a move on the cell: 'crack' or 'thinIce'. */
   fragileAt(p: GridPos): 'crack' | 'thinIce' | null {
     const h = this.at(p);
-    return h && h.kind !== 'vent' ? h.kind : null;
+    return h && (h.kind === 'crack' || h.kind === 'thinIce') ? h.kind : null;
   }
 
   /** Mark a tile collapsed or ice broken, and turn the nav cell into a chasm or water. */
   breakAt(p: GridPos): PlacedHazard | undefined {
     const h = this.at(p);
-    if (!h || h.kind === 'vent') return undefined;
+    if (!h || (h.kind !== 'crack' && h.kind !== 'thinIce')) return undefined;
     this.gone.add(h.id);
     this.spotted.add(h.id);
     this.convert(h);
@@ -243,7 +297,7 @@ export class FloorHazards {
 
   /** Noticed by the hero (vents are always in plain sight). */
   isKnown(h: PlacedHazard): boolean {
-    return h.kind === 'vent' || this.spotted.has(h.id);
+    return isOpenHazard(h) || this.spotted.has(h.id);
   }
 
   /** A plain list of the ids noticed or gone, for the mid-floor snapshot: [index, bits] with bit 0 noticed, bit 1 gone. */
@@ -259,6 +313,7 @@ export class FloorHazards {
   restore(state: readonly (readonly [number, number])[]): void {
     for (const h of this.list) if (this.gone.has(h.id)) this.unconvert(h);
     this.spotted.clear();
+    for (const h of this.list) if (h.kind === 'slime') this.spotted.add(h.id);
     this.gone.clear();
     this.checked.clear();
     for (const [i, bits] of state) {

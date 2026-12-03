@@ -1,4 +1,4 @@
-import { HAZARD_TUNING, noticeDc } from '../core/hazards';
+import { HAZARD_TUNING, isOpenHazard, noticeDc } from '../core/hazards';
 import type { CompanionDef } from '../core/types';
 import { DETECT_RANGE, trapDefOf, scoutExtra } from '../rules';
 import { abilityMod } from '../rules/util';
@@ -52,7 +52,16 @@ export function companionLook(ctx: SessionCtx): void {
   const dc = noticeDc(state.depth);
   for (const h of hz.list) {
     const id = `haz:${h.id}`;
-    if (h.kind === 'vent' || hz.spotted.has(h.id) || hz.gone.has(h.id) || state.companionLooked.has(id)) continue;
+    if (h.kind === 'slime') {
+      // Slime is in plain sight: the companion warns once for each patch, when it comes into view nearby.
+      const patch = `haz:slime:${h.patch ?? 0}`;
+      if (state.companionLooked.has(patch) || cellDistance(at, h.pos) > HAZARD_TUNING.detectRange + 2 || !state.nav.hasLineOfSight(at, h.pos)) continue;
+      state.companionLooked.add(patch);
+      const spoke = ctx.barks?.say('spotSlime', { key: patch }) ?? false;
+      if (!spoke) ctx.say(`${name} points out the ${h.label}: it burns.`);
+      continue;
+    }
+    if (isOpenHazard(h) || hz.spotted.has(h.id) || hz.gone.has(h.id) || state.companionLooked.has(id)) continue;
     if (cellDistance(at, h.pos) > HAZARD_TUNING.detectRange || !state.nav.hasLineOfSight(at, h.pos)) continue;
     state.companionLooked.add(id);
     if (passive < dc) continue;

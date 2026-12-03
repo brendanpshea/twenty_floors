@@ -13,6 +13,7 @@ export type DecalId =
   | 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill'
   | 'acid_pool' | 'ash_pile' | 'bone_scatter' | 'dust_rubble' | 'gem_scatter' | 'hell_circle' | 'ice_puddle' | 'lava_crack' | 'lightning_burn' | 'poison_mist' | 'potion_spill' | 'sand_drift' | 'spider_web' | 'straw_scatter' | 'tar_puddle' | 'water_puddle'
   | 'silt_algae' | 'barnacle_crust' | 'kelp_tangle' | 'silt_streak' | 'gilded_seal' | 'beetle_trail' | 'tile_mosaic_broken' | 'sand_spill'
+  | 'slime_toxic_old' | 'slime_trail_old' | 'acid_pool_old'
   | 'broken_keg' | 'broken_acid_jar' | 'broken_frost_urn' | 'broken_coil' | 'broken_spore_pod' | 'broken_egg_sac' | 'broken_idol' | 'broken_soul_jar' | 'broken_canopic' | 'broken_crate' | 'broken_sarcophagus' | 'broken_cocoon';
 
 export interface DecalDef {
@@ -67,6 +68,11 @@ export const DECALS: readonly DecalDef[] = [
   { id: 'beetle_trail', file: 'beetle_trail.webp', w: 256, h: 255, size: [1.2, 1.7], dim: 0.85 },
   { id: 'tile_mosaic_broken', file: 'tile_mosaic_broken.webp', w: 256, h: 255, size: [1.5, 2.2], dim: 0.85 },
   { id: 'sand_spill', file: 'sand_spill.webp', w: 256, h: 254, size: [1.3, 1.9], dim: 0.85 },
+  // Dried residue (processed copies of the slime and acid decals: darker, desaturated, matte): the dressing's version, so a floor's
+  // old stains do not read as the live slime hazard. Fight decals (a dying ooze, acid spit) keep the bright originals.
+  { id: 'slime_toxic_old', file: 'slime_toxic_old.webp', w: 256, h: 234, size: [1, 1.3], dim: 0.8 },
+  { id: 'slime_trail_old', file: 'slime_trail_old.webp', w: 253, h: 256, size: [1.3, 1.8], dim: 0.8 },
+  { id: 'acid_pool_old', file: 'acid_pool_old.webp', w: 256, h: 252, size: [1.0, 1.5], dim: 0.8 },
   // Broken attackable objects (4th sheet, 3 December 2026): left where an object breaks.
   { id: 'broken_keg', file: 'broken_keg.webp', w: 256, h: 248, size: [0.9, 1.2], dim: 0.85 },
   { id: 'broken_acid_jar', file: 'broken_acid_jar.webp', w: 256, h: 182, size: [0.9, 1.2], dim: 0.85 },
@@ -139,3 +145,9 @@ export function decalExtent(def: Pick<DecalDef, 'w' | 'h'>, s: number): [number,
   const m = Math.max(def.w, def.h);
   return [(s * def.w) / m, (s * def.h) / m];
 }
+
+/** Static (dressing) decals that are old stains: drawn with the dried, matte copy; the bright originals are for what a fight leaves. */
+export const DRIED_LOOK: Readonly<Partial<Record<DecalId, DecalId>>> = { slime_toxic: 'slime_toxic_old', slime_trail: 'slime_trail_old', acid_pool: 'acid_pool_old' };
+
+/** The decal id a placed static decal is drawn with. */
+export const staticLook = (id: DecalId): DecalId => DRIED_LOOK[id] ?? id;

@@ -14,6 +14,7 @@ export type BarkKind =
   | 'spotTrap'
   | 'spotCrack'
   | 'spotIce'
+  | 'spotSlime'
   | 'spotMonsters'
   | 'spotCache'
   | 'hurt50'
@@ -66,6 +67,7 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   spotTrap: { tier: 'core', major: true, teach: false },
   spotCrack: { tier: 'core', major: true, teach: false },
   spotIce: { tier: 'core', major: true, teach: false },
+  spotSlime: { tier: 'core', major: true, teach: false },
   spotMonsters: { tier: 'core', major: true, teach: false },
   spotCache: { tier: 'extra', major: false, teach: false },
   hurt50: { tier: 'extra', major: false, teach: false },
@@ -110,6 +112,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotTrap: ['Trap ahead.', 'Careful. A trap.'],
     spotCrack: ['That floor looks weak.'],
     spotIce: ['That ice looks thin.'],
+    spotSlime: ['That green slime burns.'],
     spotMonsters: ['Something ahead.', 'We are not alone.'],
     spotCache: ['Look there.', 'Something is hidden there.'],
     hurt50: ['I am hurt.', 'That stung.'],
@@ -145,6 +148,7 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     spotTrap: ['!'],
     spotCrack: ['!'],
     spotIce: ['!'],
+    spotSlime: ['!'],
     spotMonsters: ['!'],
     spotCache: ['!'],
     hurt50: ['*whines*'],
@@ -185,6 +189,7 @@ export const BARKS: Record<string, BarkPool> = {
     spotTrap: ['Trap ahead.', 'Careful. A trap.', 'Wait. Something is rigged.'],
     spotCrack: ['Something is off about that floor.', 'That floor looks weak.'],
     spotIce: ['That ice looks thin.', 'Thin ice. Careful.'],
+    spotSlime: ['Green slime. It burns.', 'Do not step in that.'],
     spotMonsters: ['Something ahead.', 'I hear movement.', 'We are not alone.'],
     spotCache: ['Look there.', 'Something is hidden.'],
     hurt50: ['I am hurt.', 'That stung.', 'Half my strength is gone.'],
@@ -221,6 +226,7 @@ export const BARKS: Record<string, BarkPool> = {
     spotTrap: ['Trap. Mind your feet.', 'That tile smells wrong.', 'A trap. Obviously.'],
     spotCrack: ['That floor is rotten.', 'Cracks. Do not step there.'],
     spotIce: ['Thin ice. I fly. You walk.', 'That ice will break.'],
+    spotSlime: ['Acid slime. I fly. You walk.', 'That green muck burns.'],
     spotMonsters: ['Company ahead.', 'I sense minds ahead.', 'Foes. Many of them.'],
     spotCache: ['Something shiny there.', 'Ooh. Look there.'],
     hurt50: ['Ow! My scales!', 'That was rude.', 'I am singed.'],
@@ -257,6 +263,7 @@ export const BARKS: Record<string, BarkPool> = {
     spotTrap: ['Trap! I smell it!', 'Stop! Trap here!', 'Bad floor! Trap!'],
     spotCrack: ['Floor is cracked! Careful!', 'That floor will fall!'],
     spotIce: ['Ice is thin! Careful!', 'Cold paws. Thin ice!'],
+    spotSlime: ['Green slime! Stinks! Burns!', 'Do not step in it!'],
     spotMonsters: ['I smell foes!', 'Something ahead!', 'Enemies! Lots!'],
     spotCache: ['Sniff! Something there!', 'I found something!'],
     hurt50: ['Ow! I am hurt!', 'That bit me!', 'Still fighting!'],

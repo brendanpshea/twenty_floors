@@ -1,4 +1,4 @@
-import { AdditiveBlending, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry } from 'three';
+import { AdditiveBlending, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry } from 'three';
 import type { BufferGeometry, Material, Object3D } from 'three';
 import type { GridPos, HazardView } from '../core/types';
 import { CELL, hash2 } from './util';
@@ -102,6 +102,31 @@ export class HazardMarkers {
         const mat = new MeshBasicMaterial({ color: view.primed ? tint : view.element === 'cold' ? 0xdcefff : 0xb8b0a8, transparent: true, opacity: 0, depthWrite: false });
         const m = add(new SphereGeometry(0.2, 6, 5), mat, 0.1);
         puffs.push({ mesh: m, phase: (i / n + hash2(seed, i, 3) * 0.2) % 1 });
+      }
+    } else if (view.kind === 'slime') {
+      // Green slime: a bright, glossy, wet puddle (the opposite of the dull dried stains), a bright rim as the hazard outline and a few bubbles.
+      const blob = new Shape();
+      const n = 16;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        const r = CELL * (0.52 + hash2(cell.x * 7 + i, cell.y * 5, 21) * 0.1);
+        const x = Math.cos(a) * r;
+        const y = Math.sin(a) * r;
+        if (i === 0) blob.moveTo(x, y);
+        else blob.lineTo(x, y);
+      }
+      blob.closePath();
+      const gloss = new MeshPhongMaterial({ color: 0x4fe01c, emissive: 0x145a06, specular: 0xe8ffd0, shininess: 120, side: DoubleSide, transparent: true, opacity: 0.93, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+      add(new ShapeGeometry(blob).rotateX(-Math.PI / 2), gloss, 0.03);
+      add(new ShapeGeometry(blob).rotateX(-Math.PI / 2).scale(0.62, 1, 0.62), new MeshPhongMaterial({ color: 0x8cff3c, emissive: 0x1f7a0a, specular: 0xffffff, shininess: 160, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.045);
+      const rim = decal(0xc8ff4a, 0.5, true);
+      add(new RingGeometry(CELL * 0.47, CELL * 0.54, 20).rotateX(-Math.PI / 2), rim, 0.055);
+      glow.push(rim);
+      for (let i = 0; i < 3; i++) {
+        const b = add(new SphereGeometry(0.09 + hash2(seed, i, 22) * 0.07, 8, 6), new MeshPhongMaterial({ color: 0xb8ff70, specular: 0xffffff, shininess: 200 }), 0.06);
+        b.scale.y = 0.6;
+        b.position.x = (hash2(seed, i, 23) - 0.5) * 1.1;
+        b.position.z = (hash2(seed, i, 24) - 0.5) * 1.1;
       }
     } else if (view.kind === 'mark') {
       // The dragon's lair (src/core/lair.ts): a strike announced for the next round, or a zone that lingers (fog, an acid pool).

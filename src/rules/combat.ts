@@ -57,8 +57,9 @@ import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
 import { SUMMON_CAP, casterProfile, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
+import { slimeProof } from './hazardView';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
-import { HAZARD_TUNING, iceColdDice, iceEscapeDc, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
+import { HAZARD_TUNING, iceColdDice, iceEscapeDc, slimeDc, slimeDice, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
 import { LAIR_TUNING, type StrikeSpec, type ZoneSpec } from '../core/lair';
 import { LAIR_ACTIONS, burstCells, lairActionThreatens, pickLairAction } from './lairActions';
 import { ESCAPES, type EscapeSpec } from './escape';
@@ -1340,9 +1341,32 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     icy.set(c.id, { x: at.x, y: at.y });
   }
 
+  /** Once a turn for each creature and slime cell (the key is the creature and the turn). */
+  const slimeKey = new Map<string, string>();
+
+  /**
+   * Green slime (HOUSE RULE, src/core/hazards.ts): a creature that steps onto a slime cell, is shoved onto it or starts its turn in it makes
+   * a Dexterity save or takes acid damage (half on a save). Fliers, hoverers, oozes and creatures immune to acid are not touched.
+   */
+  function slimeHit(c: Creature, at: GridPos): void {
+    if (!hz || !isAlive(c) || airborne(c) || slimeProof(c)) return;
+    const h = hz.slimeAt(at);
+    if (!h) return;
+    if (slimeKey.get(`${c.id}|${h.id}`) === turnKey()) return;
+    slimeKey.set(`${c.id}|${h.id}`, turnKey());
+    const raw = rollDice(rng, `${slimeDice(depth)}d10`).total;
+    const saved = rollSave(c, 'dex', slimeDc(depth), undefined, { origin: h.pos });
+    const dmg = trapIO.areaDamage ? trapIO.areaDamage(c, raw, saved, true) : saved ? Math.floor(raw / 2) : raw;
+    hz.stats.slimeHits += 1;
+    log(`${c.name} is burned by the ${h.label}.`);
+    if (dmg > 0 || !saved) dealDamage(c, dmg, 'acid', undefined, false);
+  }
+
   /** A creature ends a move (or is forced) onto a cell: a Large or bigger one, or a shoved one, collapses a cracked tile; any weight breaks thin ice. */
   function settleOnFragile(c: Creature, shoved: boolean, source?: Creature, origin?: GridPos): void {
     if (!hz || !isAlive(c) || airborne(c)) return;
+    slimeHit(c, c.pos);
+    if (!isAlive(c)) return;
     const kind = hz.fragileAt(c.pos);
     if (kind === 'crack') {
       const t = HAZARD_TUNING.crack;
@@ -1359,6 +1383,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function unsafeToEnd(c: Creature, p: GridPos): boolean {
     if (lairThreatAt(c, p)) return true;
     if (!hz) return false;
+    if (!slimeProof(c) && hz.slimeAt(p)) return true;
     if (!airborne(c)) {
       const fr = hz.fragileAt(p);
       const h = fr ? hz.at(p) : undefined;
@@ -4702,6 +4727,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     applyOngoing(c, 'targetTurnStart', c);
     if (groundFx.length > 0 && isAlive(c)) groundHit(c, c.pos);
     if (lairGround.length > 0 && isAlive(c)) lairGroundHit(c, c.pos);
+    if (hz && isAlive(c)) slimeHit(c, c.pos);
     for (const holder of all) if (holder !== c && isAlive(c)) applyOngoing(holder, 'sourceTurnStart', c);
     if (!isAlive(c)) return false;
     // Thin ice that broke: freezing water, cold damage at the start of each of the creature's turns.
@@ -5236,6 +5262,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (lairGround.length > 0) {
         flush();
         lairGroundHit(c, next);
+        if (!isAlive(c) || c.downed) break;
+      }
+      if (hz && hz.slimeAt(next)) {
+        flush();
+        slimeHit(c, next);
         if (!isAlive(c) || c.downed) break;
       }
       const trap = liveTrapAt(options.traps, next);

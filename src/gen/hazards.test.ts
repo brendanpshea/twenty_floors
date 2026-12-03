@@ -17,7 +17,9 @@ describe('which floors get hazards', () => {
     expect(hazardsFor(9, 'foundry')).toBeNull();
     expect(hazardsFor(12, 'warrens')).toBeNull();
     expect(hazardsFor(12, 'foundry')).not.toBeNull();
-    for (const plan of [...floors('foundry', 9), ...floors('ruin', 8), ...floors('ice', 4), ...floors('warrens', 12), ...floors('library', 11)]) expect(plan.hazards).toBeUndefined();
+    for (const plan of [...floors('foundry', 9), ...floors('ruin', 8), ...floors('ice', 4), ...floors('library', 11)]) expect(plan.hazards).toBeUndefined();
+    // (green slime, src/rules/slime.test.ts, is its own table: warrens floors can have it, but none of the deep-floor kinds.)
+    for (const plan of floors('warrens', 12)) expect((plan.hazards ?? []).filter((h) => h.kind !== 'slime')).toEqual([]);
     // The lair has no table entry of its own: its hazards follow the dragon's colour (src/core/lair.ts; src/rules/lair.test.ts), and a lair floor above floor 20 has none.
     for (const plan of floors('lair', 5)) expect(plan.hazards).toBeUndefined();
     HAZARD_TUNING.enabled = false;

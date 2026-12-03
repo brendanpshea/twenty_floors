@@ -24,7 +24,15 @@ describe('decals renderer', () => {
     const plan = { decals: [{ id: 'moss_patch' as const, x: 1, y: 1, s: 1, rot: 0, tone: 0 }] };
     expect(decalsNeeded(plan, false).map((d) => d.id)).toEqual(['moss_patch']);
     expect(decalsNeeded(plan, true).map((d) => d.id).sort()).toEqual(['moss_patch', ...DEATH_DECAL_IDS].sort());
-    expect(DECALS.length).toBe(48);
+    expect(DECALS.length).toBe(51);
+  });
+
+  it('static slime and acid dressing loads the dried copy, a fight still has the bright originals', () => {
+    const plan = { decals: [{ id: 'slime_toxic' as const, x: 1, y: 1, s: 1, rot: 0, tone: 0 }] };
+    expect(decalsNeeded(plan, false).map((d) => d.id)).toEqual(['slime_toxic_old']);
+    const fight = decalsNeeded(plan, true).map((d) => d.id);
+    expect(fight).toContain('slime_toxic_old');
+    expect(fight).toContain('slime_toxic');
   });
 
   it('draws one mesh, adds fight decals up to the cap, hides blood, and makes none on the low tier', () => {

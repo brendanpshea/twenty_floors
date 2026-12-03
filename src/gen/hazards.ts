@@ -1,4 +1,4 @@
-import { HAZARD_TUNING, hazardsFor, type PlacedHazard } from '../core/hazards';
+import { HAZARD_TUNING, hazardsFor, slimeFor, type PlacedHazard } from '../core/hazards';
 import { Rng, hashSeed } from '../core/rng';
 import { CellKind, type FloorPlan, type GridPos } from '../core/types';
 import { floodReach, buildCost } from './nav';
@@ -119,8 +119,9 @@ export function stillConnected(plan: FloorPlan, blocked: readonly GridPos[], bas
 
 /** Roll the floor's hazards and store them on the plan (`plan.hazards`, absent when there are none). */
 export function placeHazards(plan: FloorPlan): void {
-  const spec = hazardsFor(plan.depth, plan.theme, plan.lair?.colour);
-  if (!spec) return;
+  const spec = hazardsFor(plan.depth, plan.theme, plan.lair?.colour) ?? {};
+  const slime = slimeFor(plan.depth, plan.theme, plan.lair?.colour);
+  if (Object.keys(spec).length === 0 && !slime) return;
   const rng = new Rng(hashSeed(plan.seed, `hazards:${plan.theme}:${plan.depth}`));
   const c = buildCtx(plan, rng);
   const base = floodReach(plan, plan.entrance);
@@ -216,5 +217,67 @@ export function placeHazards(plan: FloorPlan): void {
     }
   }
 
+  if (slime) placeSlime(c, slime, placed, base);
+
   if (placed.length > 0) plan.hazards = placed;
+}
+
+/**
+ * Green slime patches: a few per floor, in damp corners. Blobs of `size` cells grown in one room from a seed cell that likes walls
+ * (the more wall around a cell, the likelier), on plain floor with no prop, never on or next to a door, the stairs, the entrance, a rest
+ * spot, a chest or a formation slot, never in the entrance room; the floor must stay connected with every slime cell closed, so no
+ * required path crosses it. Its own rng stream, so nothing else on the floor moves.
+ */
+function placeSlime(c: Ctx, spec: NonNullable<ReturnType<typeof slimeFor>>, placed: PlacedHazard[], base: Uint8Array): void {
+  const { plan } = c;
+  const rng = new Rng(hashSeed(plan.seed, `slime:${plan.theme}:${plan.depth}`));
+  const doorNear = new Uint8Array(c.w * c.h);
+  for (let i = 0; i < c.w * c.h; i++) {
+    if (plan.kinds[i] !== CellKind.Door) continue;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const x = (i % c.w) + dx;
+      const y = ((i / c.w) | 0) + dy;
+      if (x >= 0 && y >= 0 && x < c.w && y < c.h) doorNear[y * c.w + x] = 1;
+    }
+  }
+  const slots = new Uint8Array(c.w * c.h);
+  for (const s of plan.spawns) slots[s.pos.y * c.w + s.pos.x] = 1;
+  const ok = (p: GridPos): boolean => {
+    const i = idx(c, p);
+    return plan.kinds[i] === CellKind.Floor && !c.banned[i] && !c.taken[i] && !doorNear[i] && !slots[i];
+  };
+  const pool = candidates(c, {}).filter((p) => ok(p) && walkNeighbours(c, p) >= 3);
+  const patches = rng.int(spec.patches[0], spec.patches[1]);
+  const usedRooms = new Set<number>();
+  for (let pi = 0; pi < patches; pi++) {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const free = pool.filter((p) => ok(p));
+      const fresh = free.filter((p) => !usedRooms.has(plan.roomIds[idx(c, p)] as number));
+      const from = fresh.length > 0 ? fresh : free;
+      if (from.length === 0) return;
+      // Damp corners first: weight by how much wall is around the cell.
+      const seed = rng.weighted(from, from.map((p) => 1 + Math.max(0, 8 - walkNeighbours(c, p)) ** 2));
+      const room = plan.roomIds[idx(c, seed)] as number;
+      const want = rng.int(spec.size[0], spec.size[1]);
+      const blob: GridPos[] = [seed];
+      const inBlob = new Set([idx(c, seed)]);
+      for (let guard = 0; blob.length < want && guard < 60; guard++) {
+        const from2 = rng.pick(blob);
+        const d = rng.pick([[1, 0], [-1, 0], [0, 1], [0, -1]] as const);
+        const q = { x: from2.x + d[0], y: from2.y + d[1] };
+        if (q.x < 0 || q.y < 0 || q.x >= c.w || q.y >= c.h || inBlob.has(idx(c, q))) continue;
+        if (!ok(q) || plan.roomIds[idx(c, q)] !== room) continue;
+        inBlob.add(idx(c, q));
+        blob.push(q);
+      }
+      if (blob.length < Math.min(2, want)) continue;
+      if (!stillConnected(plan, [...placed.map((h) => h.pos), ...blob], base)) continue;
+      for (const q of blob) {
+        placed.push({ id: `hz_${placed.length}`, kind: 'slime', pos: q, patch: pi, label: spec.label });
+        c.taken[idx(c, q)] = 1;
+      }
+      usedRooms.add(room);
+      break;
+    }
+  }
 }

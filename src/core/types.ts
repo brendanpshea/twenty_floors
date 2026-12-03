@@ -2080,7 +2080,7 @@ export interface ThreatMark {
 
 /** How a floor hazard is drawn (see Renderer3D.setHazard). */
 export interface HazardView {
-  kind: 'vent' | 'crack' | 'thinIce' | 'mark';
+  kind: 'vent' | 'crack' | 'thinIce' | 'slime' | 'mark';
   /** Vents: what it breathes, and whether it glows (it erupts at the start of the next round). Marks: the damage type of the effect (tints it). */
   element?: 'fire' | 'cold' | DamageType;
   /** Marks: a strike (telegraphed hit) or a lingering zone. */
