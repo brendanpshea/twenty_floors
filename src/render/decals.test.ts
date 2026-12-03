@@ -24,7 +24,7 @@ describe('decals renderer', () => {
     const plan = { decals: [{ id: 'moss_patch' as const, x: 1, y: 1, s: 1, rot: 0, tone: 0 }] };
     expect(decalsNeeded(plan, false).map((d) => d.id)).toEqual(['moss_patch']);
     expect(decalsNeeded(plan, true).map((d) => d.id).sort()).toEqual(['moss_patch', ...DEATH_DECAL_IDS].sort());
-    expect(DECALS.length).toBe(36);
+    expect(DECALS.length).toBe(48);
   });
 
   it('draws one mesh, adds fight decals up to the cap, hides blood, and makes none on the low tier', () => {

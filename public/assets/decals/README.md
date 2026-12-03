@@ -13,3 +13,5 @@ lightning_burn, poison_mist, potion_spill, sand_drift, spider_web, straw_scatter
 The table (pixel size, size in cells, dim) is src/core/decals.ts; placement is src/gen/decals.ts and dressEncounters.
 
 Third sheet (Drowned Temple, Sunken Necropolis): silt_algae, barnacle_crust, kelp_tangle, silt_streak, gilded_seal, beetle_trail, tile_mosaic_broken, sand_spill.
+
+Fourth sheet (broken objects): broken_keg, broken_acid_jar, broken_frost_urn, broken_coil, broken_spore_pod, broken_egg_sac, broken_idol, broken_soul_jar, broken_canopic, broken_crate, broken_sarcophagus, broken_cocoon.

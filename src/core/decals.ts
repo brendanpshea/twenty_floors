@@ -12,7 +12,8 @@ import type { CreatureType, ThemeId } from './types';
 export type DecalId =
   | 'blood_pool' | 'blood_smear' | 'scorch_blast' | 'ember_burn' | 'slime_toxic' | 'slime_trail' | 'ichor_splat' | 'frost_patch' | 'moss_patch' | 'claw_marks' | 'arcane_circle' | 'coin_spill'
   | 'acid_pool' | 'ash_pile' | 'bone_scatter' | 'dust_rubble' | 'gem_scatter' | 'hell_circle' | 'ice_puddle' | 'lava_crack' | 'lightning_burn' | 'poison_mist' | 'potion_spill' | 'sand_drift' | 'spider_web' | 'straw_scatter' | 'tar_puddle' | 'water_puddle'
-  | 'silt_algae' | 'barnacle_crust' | 'kelp_tangle' | 'silt_streak' | 'gilded_seal' | 'beetle_trail' | 'tile_mosaic_broken' | 'sand_spill';
+  | 'silt_algae' | 'barnacle_crust' | 'kelp_tangle' | 'silt_streak' | 'gilded_seal' | 'beetle_trail' | 'tile_mosaic_broken' | 'sand_spill'
+  | 'broken_keg' | 'broken_acid_jar' | 'broken_frost_urn' | 'broken_coil' | 'broken_spore_pod' | 'broken_egg_sac' | 'broken_idol' | 'broken_soul_jar' | 'broken_canopic' | 'broken_crate' | 'broken_sarcophagus' | 'broken_cocoon';
 
 export interface DecalDef {
   id: DecalId;
@@ -66,6 +67,19 @@ export const DECALS: readonly DecalDef[] = [
   { id: 'beetle_trail', file: 'beetle_trail.webp', w: 256, h: 255, size: [1.2, 1.7], dim: 0.85 },
   { id: 'tile_mosaic_broken', file: 'tile_mosaic_broken.webp', w: 256, h: 255, size: [1.5, 2.2], dim: 0.85 },
   { id: 'sand_spill', file: 'sand_spill.webp', w: 256, h: 254, size: [1.3, 1.9], dim: 0.85 },
+  // Broken attackable objects (4th sheet, 3 December 2026): left where an object breaks.
+  { id: 'broken_keg', file: 'broken_keg.webp', w: 256, h: 248, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_acid_jar', file: 'broken_acid_jar.webp', w: 256, h: 182, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_frost_urn', file: 'broken_frost_urn.webp', w: 256, h: 178, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_coil', file: 'broken_coil.webp', w: 256, h: 187, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_spore_pod', file: 'broken_spore_pod.webp', w: 256, h: 216, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_egg_sac', file: 'broken_egg_sac.webp', w: 256, h: 183, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_idol', file: 'broken_idol.webp', w: 256, h: 187, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_soul_jar', file: 'broken_soul_jar.webp', w: 234, h: 256, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_canopic', file: 'broken_canopic.webp', w: 256, h: 169, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_crate', file: 'broken_crate.webp', w: 256, h: 195, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_sarcophagus', file: 'broken_sarcophagus.webp', w: 256, h: 145, size: [0.9, 1.2], dim: 0.85 },
+  { id: 'broken_cocoon', file: 'broken_cocoon.webp', w: 256, h: 221, size: [0.9, 1.2], dim: 0.85 },
 ];
 
 export const decalById = (id: string): DecalDef | undefined => DECALS.find((d) => d.id === id);
