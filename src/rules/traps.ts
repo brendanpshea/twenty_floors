@@ -1,6 +1,6 @@
 import type { Rng } from '../core/rng';
 import type { Ability, Condition, Creature, DamageType, GameEvent, GridPos, NavGrid, PlayerCharacter, ThemeId } from '../core/types';
-import { trapDef, trapTierIndex, trapVariant, type TrapDef, type TrapId, type TrapTier } from '../data/traps';
+import { TRAP_LINGER, trapDef, trapTierIndex, trapVariant, type TrapDef, type TrapId, type TrapLinger, type TrapTier } from '../data/traps';
 import { effectiveAbilities } from './character';
 import { autoFailsSave, saveMode } from './conditions';
 import type { RollMode } from './conditions';
@@ -71,7 +71,7 @@ export function trapEffectText(t: TrapInstance): string {
   const tier = trapTier(t);
   switch (t.kind) {
     case 'fallingNet':
-      return `Dex DC ${tier.dc} or Restrained`;
+      return `Dex DC ${tier.dc} or ${tier.outDice} damage (Restrained in a fight)`;
     case 'hiddenPit':
       return `${tier.dice} fall damage`;
     case 'spikedPit':
@@ -97,7 +97,7 @@ export function trapAverageDamage(t: TrapInstance): number {
   const tier = trapTier(t);
   switch (t.kind) {
     case 'fallingNet':
-      return 0;
+      return averageDice(tier.outDice ?? '0');
     case 'poisonedDarts':
       return 2 * averageDice(tier.dice);
     case 'spikedPit':
@@ -147,8 +147,8 @@ export interface DisarmResult {
   bonus: number;
   total: number;
   dc: number;
-  /** 'success': the trap is removed. 'fail': nothing happens, try again. 'trigger': failed by 5 or more, it goes off on the hero. */
-  outcome: 'success' | 'fail' | 'trigger';
+  /** 'success': the trap is removed. 'trigger': any failure sets it off on the hero (HOUSE RULE). */
+  outcome: 'success' | 'trigger';
 }
 
 /** The hero's Dexterity (Sleight of Hand) bonus: Dex modifier, plus proficiency when trained (double with expertise). */
@@ -162,7 +162,7 @@ export function rollDisarm(t: TrapInstance, pc: PlayerCharacter, rng: Rng): Disa
   const bonus = disarmBonus(pc);
   const d20 = rng.die(20);
   const total = d20 + bonus;
-  return { d20, bonus, total, dc, outcome: total >= dc ? 'success' : total <= dc - 5 ? 'trigger' : 'fail' };
+  return { d20, bonus, total, dc, outcome: total >= dc ? 'success' : 'trigger' };
 }
 
 // ------------------------------------------------------------------ setting it off
@@ -170,6 +170,10 @@ export function rollDisarm(t: TrapInstance, pc: PlayerCharacter, rng: Rng): Disa
 /** What the rules need from whoever resolves a trap: the fight (src/rules/combat.ts) or the exploring game. */
 export interface TrapIO {
   nav: NavGrid;
+  /** True inside a fight: conditions hold (a net restrains). Out of a fight traps only deal damage, plus a rare lingering effect. */
+  inCombat: boolean;
+  /** Out of a fight: leave a lingering condition on the victim (TRAP_LINGER). */
+  linger?(c: Creature, effect: TrapLinger): void;
   /** Roll dice. */
   roll(dice: string): number;
   /** Living creatures standing on any of these cells. */
@@ -231,6 +235,12 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
 
   const victims = def.shape === 'self' || def.pit ? [victim] : [victim, ...io.creaturesIn(cells).filter((c) => c !== victim)];
   let endsMove = false;
+  /** HOUSE RULE: out of a fight, a hurt hero rarely carries a condition into the next one (TRAP_LINGER). */
+  const lingers = (c: Creature): void => {
+    const L = TRAP_LINGER[t.kind];
+    if (io.inCombat || !io.linger || !L || c.id !== 'player' || !io.isAlive(c)) return;
+    if (io.roll('1d100') <= Math.round(L.chance * 100)) io.linger(c, L);
+  };
 
   switch (t.kind) {
     case 'hiddenPit':
@@ -247,8 +257,13 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
     case 'fallingNet': {
       io.note('A net drops!');
       const big = victim.size === 'huge';
-      if (big || io.save(victim, 'dex', tier.dc, t.pos)) io.note(`${victim.name} dodges the net.`);
-      else io.condition(victim, 'restrained', tier.dc);
+      const saved = big || io.save(victim, 'dex', tier.dc, t.pos);
+      if (saved) io.note(`${victim.name} dodges the net.`);
+      else if (io.inCombat) io.condition(victim, 'restrained', tier.dc);
+      else {
+        io.damage(victim, io.roll(tier.outDice ?? '0'), 'bludgeoning');
+        lingers(victim);
+      }
       break;
     }
     case 'poisonedDarts': {
@@ -259,6 +274,7 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
       for (let i = 0; i < n; i++) total += io.roll(tier.dice);
       io.note(`${n} dart${n === 1 ? '' : 's'} hit ${victim.name}.`);
       io.damage(victim, total, t.damageType);
+      lingers(victim);
       break;
     }
     default: {
@@ -270,7 +286,7 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
         const half = def.halfOnSave;
         const dmg = io.areaDamage ? io.areaDamage(v, amount, saved, half) : saved ? (half ? Math.floor(amount / 2) : 0) : amount;
         if (dmg > 0) io.damage(v, dmg, t.damageType);
-        if (!saved && def.condition && io.isAlive(v)) io.condition(v, def.condition);
+        if (!saved && def.condition && io.inCombat && io.isAlive(v)) io.condition(v, def.condition);
       }
       break;
     }

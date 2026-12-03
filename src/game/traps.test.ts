@@ -6,6 +6,7 @@ import type { TrapId } from '../data/traps';
 import type { FloorOutcome } from './deps';
 import { FloorSession } from './floorSession';
 import { samePos } from './floorState';
+import { clearTrapEffects } from './traps';
 import { quickCharacter } from './quickBuild';
 import { ScriptedRng } from '../rules/testing/fixtures';
 import { makeHarness, until } from './testing/fakes';
@@ -100,14 +101,33 @@ describe('a trap while exploring', () => {
     expect(f.outcome()).toEqual({ type: 'dead', killedBy: 'Hidden Pit' });
   });
 
-  it('the Falling Net does not hold a hero outside a fight: it pulls free', async () => {
+  it('the Falling Net outside a fight is damage only: it never restrains', async () => {
     const f = await floor({ wis: 1 });
     const { at, goal } = crossing(f, false);
-    f.st.trapRng = fixedRng([1]); // fails the save
+    f.st.trapRng = fixedRng([1, 3, 3, 3, 3, 99]); // fails the save, 4d6 or so, no lingering effect
     put(f, 'fallingNet', at);
+    const hp = f.st.player.hp;
     await f.s.explore.walkToCell(goal);
     expect(f.st.player.conditions.some((c) => c.condition === 'restrained')).toBe(false);
-    expect(f.st.log.some((l) => /pulls free of the net/.test(l))).toBe(true);
+    expect(f.st.player.hp).toBeLessThan(hp);
+    expect(f.st.log.some((l) => /pulls free/.test(l))).toBe(false);
+  });
+
+  it('a rare lingering effect rides into the next fight, runs out there, and a rest clears it', async () => {
+    const f = await floor({ wis: 1, hp: 80 });
+    const { at, goal } = crossing(f, false);
+    f.st.trapRng = fixedRng([1, 5, 5, 5, 5, 1]); // fails the save, damage, d100 = 1: lingers
+    put(f, 'fallingNet', at);
+    await f.s.explore.walkToCell(goal);
+    const slowed = () => f.st.player.conditions.find((c) => c.condition === 'slowed');
+    expect(slowed()).toMatchObject({ rounds: 5, sourceId: 'trap' });
+    expect(f.st.log.some((l) => /bruised and slowed/.test(l))).toBe(true);
+    // A rebuild of the hero (a potion, gear) keeps it.
+    (f.s as unknown as { ctx: { rebuildPlayer(): void } }).ctx.rebuildPlayer();
+    expect(slowed()).toBeDefined();
+    // The condition is on the creature that enters the next fight; clearing is what a rest does.
+    clearTrapEffects(f.st.player);
+    expect(slowed()).toBeUndefined();
   });
 
   it('a companion that follows onto a trap that is still live (the statue resets) sets it off too', async () => {
@@ -226,26 +246,14 @@ describe('disarming', () => {
     expect(f.st.log.some((l) => /^You disarm the hidden pit \(Sleight of Hand 15 vs DC 15\)\.$/.test(l))).toBe(true);
   });
 
-  it('failing by less than 5 changes nothing and the hero can try again', async () => {
-    const { f, t } = await setup(11);
-    const hp = f.st.player.hp;
-    await f.s.explore.disarm(t.id);
-    expect(f.st.traps).toContain(t);
-    expect(t.sprung).toBe(false);
-    expect(f.st.player.hp).toBe(hp);
-    expect(f.st.log.some((l) => /fail to disarm the hidden pit/.test(l))).toBe(true);
-    // The click on the trap offers it again.
-    await f.s.explore.tap({ cell: t.pos, entityId: null });
-    expect(f.h.ui.confirms).toHaveLength(2);
-  });
-
-  it('failing by 5 or more sets it off on the hero', async () => {
-    const { f, t } = await setup(10);
+  it('any failed check sets the trap off on the hero (no second try)', async () => {
+    const { f, t } = await setup(14);
     const hp = f.st.player.hp;
     await f.s.explore.disarm(t.id);
     expect(t.sprung).toBe(true);
     expect(f.st.player.hp).toBeLessThan(hp);
-    expect(f.st.log.some((l) => /goes off \(Sleight of Hand 10 vs DC 15\)/.test(l))).toBe(true);
+    expect(f.st.log.some((l) => /goes off \(Sleight of Hand 14 vs DC 15\)/.test(l))).toBe(true);
+    expect(f.st.log.some((l) => /fail to disarm/.test(l))).toBe(false);
   });
 
   it('declining the question does nothing; clicking a spotted trap walks next to it first', async () => {

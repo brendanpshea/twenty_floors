@@ -197,19 +197,13 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
     const dc = trapDefOf(trap).disarmDc;
     const answer = await deps.ui.confirm({
       title: `Trapped ${c.label}`,
-      lines: [cacheTrapText(trap), `Disarm: Sleight of Hand DC ${dc}. Fail by 5 or more and it goes off.`],
+      lines: [cacheTrapText(trap), `Disarm: Sleight of Hand DC ${dc}. Fail and it goes off.`],
       confirmLabel: 'Disarm',
       cancelLabel: 'Leave',
     });
     if (!answer.ok || state.finished) return false;
     const r = rollDisarm(trap, syncFromCreature(state.pc, state.player), state.trapRng.fork(`disarm:${trap.id}:${hooks.nextDisarm()}`));
     const roll = `Sleight of Hand ${r.total} vs DC ${r.dc}`;
-    if (r.outcome === 'fail') {
-      deps.audio.play('uiError');
-      ctx.say(`You fail to disarm the trap (${roll}).`);
-      ctx.prompt('Failed. Tap it to try again.', 2500);
-      return false;
-    }
     if (r.outcome === 'trigger') {
       ctx.say(`The trap goes off (${roll}).`);
       await springOnWalker(ctx, (e) => hooks.play(e), trap, state.player, { x: c.pos.x - state.player.pos.x, y: c.pos.y - state.player.pos.y });

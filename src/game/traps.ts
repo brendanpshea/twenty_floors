@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { Creature, DamageType, GameEvent, GridPos, NavGrid, ThemeId } from '../core/types';
 import { placeTraps } from '../gen';
+import { makeCondition } from '../rules/conditions';
 import {
   DETECT_RANGE,
   avoidingNav,
@@ -27,6 +28,9 @@ import { samePos } from './floorState';
  * Traps in play: rolled per attempt, spotted by passive Perception, set off by the hero or the companion, shown on the floor.
  * The rules are in src/rules/traps.ts and, inside a fight, src/rules/combat.ts; this is the glue for exploring.
  */
+
+/** Marks a condition that a trap left on the hero (HOUSE RULE, see TRAP_LINGER in src/data/traps.ts). */
+export const TRAP_SOURCE = 'trap';
 
 /** The floor's traps for this attempt: from the floor's rng forked with the attempt number, so a retry re-rolls them. */
 export function makeTraps(plan: Parameters<typeof placeTraps>[0], floorRng: Rng, attempt: number, theme: ThemeId): TrapInstance[] {
@@ -150,6 +154,14 @@ function exploreIO(state: FloorState, events: GameEvent[], full: ReadonlySet<str
   const all = (): Creature[] => [state.player, ...(state.companion && !state.companion.dispersed ? [state.companion.creature] : [])];
   return {
     nav: state.nav,
+    inCombat: false,
+    // HOUSE RULE: a rare lingering condition on the hero (TRAP_LINGER); it is dropped by any rest and at the end of the next fight.
+    linger: (c, effect) => {
+      if (c.conditions.some((x) => x.condition === effect.condition)) return;
+      c.conditions.push(makeCondition(effect.condition, effect.rounds, TRAP_SOURCE));
+      events.push({ type: 'conditionAdded', creatureId: c.id, condition: effect.condition });
+      events.push({ type: 'log', text: effect.text });
+    },
     roll: (dice) => rollTrapDice(rng, dice),
     creaturesIn: (cells) => all().filter((o) => !o.dead && o.hp > 0 && cells.some((p) => samePos(p, o.pos))),
     areaCells: (shape, origin, toward, size) => computeAreaCells(state.nav, origin, toward, 0, { shape, size }),
@@ -159,11 +171,8 @@ function exploreIO(state: FloorState, events: GameEvent[], full: ReadonlySet<str
       return r.success;
     },
     damage: (c, amount, type) => plainDamage(c, amount, type, events, full.has(c.id)),
-    condition: (c, condition) => {
-      if (c.conditions.some((x) => x.condition === condition)) return;
-      c.conditions.push({ condition, rounds: null });
-      events.push({ type: 'conditionAdded', creatureId: c.id, condition });
-    },
+    // Conditions mean nothing out of a fight (nobody has a turn to spend): traps only deal damage here.
+    condition: () => undefined,
     isAlive: (c) => !c.dead && c.hp > 0,
     note: (text) => events.push({ type: 'log', text }),
     emit: (e) => events.push(e),
@@ -173,7 +182,7 @@ function exploreIO(state: FloorState, events: GameEvent[], full: ReadonlySet<str
 /**
  * A hero or companion walked onto a live trap while exploring. Resolves it (saves, damage, conditions), plays the events and
  * updates the marker. A hero at 0 HP ends the floor; a companion at 0 HP is dispersed. Returns true when the hero died.
- * HOUSE RULE: a Falling Net out of a fight holds for a moment and the creature pulls free (there is no action to spend).
+ * HOUSE RULE: out of a fight a trap only deals damage (a Falling Net is a weighted net), and rarely leaves a short condition.
  */
 export async function springOnWalker(
   ctx: SessionCtx,
@@ -184,17 +193,10 @@ export async function springOnWalker(
 ): Promise<boolean> {
   const { state } = ctx;
   const events: GameEvent[] = [];
+  const before = new Set(state.player.conditions);
   const full = new Set<string>();
   for (const c of [state.player, ...(state.companion && !state.companion.dispersed ? [state.companion.creature] : [])]) if (c.hp >= c.maxHp) full.add(c.id);
   springTrap(trap, victim, exploreIO(state, events, full, state.trapRng.fork(`spring:${trap.id}:${trap.charges}`)), heading);
-  // The net: out of a fight the victim just pulls free after a moment.
-  for (const c of [state.player, state.companion?.creature]) {
-    if (c && c.conditions.some((x) => x.condition === 'restrained' && x.rounds === null)) {
-      c.conditions = c.conditions.filter((x) => !(x.condition === 'restrained' && x.rounds === null));
-      events.push({ type: 'log', text: `${c.name} pulls free of the net.` });
-      events.push({ type: 'conditionRemoved', creatureId: c.id, condition: 'restrained' });
-    }
-  }
   showTrap(ctx, trap);
   await play(events);
   state.shownHp.clear();
@@ -212,8 +214,23 @@ export async function springOnWalker(
     ctx.finish({ type: 'dead', killedBy: trap.name });
     return true;
   }
+  const lingered = state.player.conditions.some((x) => x.sourceId === TRAP_SOURCE && !before.has(x));
+  if (lingered && !state.player.dead) {
+    const poison = state.player.conditions.some((x) => x.sourceId === TRAP_SOURCE && x.condition === 'poisoned');
+    ctx.barks?.say(poison ? 'trapPoison' : 'trapSlow');
+  }
   ctx.hud();
   return false;
+}
+
+/** Drop the lingering trap effects (a rest cleans them). */
+export function clearTrapEffects(c: Creature): void {
+  c.conditions = c.conditions.filter((x) => x.sourceId !== TRAP_SOURCE);
+}
+
+/** The lingering trap effects on a creature (they survive a rebuild of the hero between fights). */
+export function trapEffects(c: Creature): Creature['conditions'] {
+  return c.conditions.filter((x) => x.sourceId === TRAP_SOURCE);
 }
 
 /** The live trap on this cell, for walkers. */

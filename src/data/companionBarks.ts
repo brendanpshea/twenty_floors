@@ -41,6 +41,9 @@ export type BarkKind =
   | 'objAnchorBroken'
   | 'objUnanchored'
   | 'objSurprise'
+  /** A trap leaves the hero poisoned or slowed for the next fight (src/data/traps.ts TRAP_LINGER). */
+  | 'trapPoison'
+  | 'trapSlow'
   /** Escapes (src/rules/escape.ts): the key-holder runs to guard the door; the vampire turns to mist; the hero reaches the coffin. */
   | 'keyholderFlees'
   | 'vampireMist'
@@ -91,6 +94,8 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   objAnchorBroken: { tier: 'core', major: false, teach: false },
   objUnanchored: { tier: 'core', major: false, teach: false },
   objSurprise: { tier: 'core', major: false, teach: false },
+  trapPoison: { tier: 'core', major: true, teach: false },
+  trapSlow: { tier: 'core', major: true, teach: false },
   keyholderFlees: { tier: 'core', major: true, teach: false },
   vampireMist: { tier: 'core', major: true, teach: false },
   coffinArrive: { tier: 'core', major: true, teach: false },
@@ -136,6 +141,8 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     objAnchorBroken: ['One jar down!', 'Good. Break the rest!'],
     objUnanchored: ['It is unanchored! Strike!', 'Nothing holds it now!'],
     objSurprise: ['Something was inside!', 'It was hiding something!'],
+    trapPoison: ['Poisoned. Be careful.'],
+    trapSlow: ['You are slowed. Careful.'],
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
@@ -172,6 +179,8 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     objAnchorBroken: ['*growl*'],
     objUnanchored: ['*growl*'],
     objSurprise: ['*yelp!*'],
+    trapPoison: ['*hiss*'],
+    trapSlow: ['*whine*'],
     keyholderFlees: ['*growl*'],
     vampireMist: ['*growl*'],
     coffinArrive: ['*growl*'],
@@ -213,6 +222,8 @@ export const BARKS: Record<string, BarkPool> = {
     objAnchorBroken: ['A jar is broken. Well.', 'Fewer bind it now.'],
     objUnanchored: ['Its anchors are gone!', 'Now it can be slain.'],
     objSurprise: ['Something was inside!', 'We woke it. Careful.'],
+    trapPoison: ['You are poisoned. Rest soon.', 'The poison will fade.'],
+    trapSlow: ['You limp. Stay careful.', 'Mind that leg.'],
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!', 'They will face us together.'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
@@ -250,6 +261,8 @@ export const BARKS: Record<string, BarkPool> = {
     objAnchorBroken: ['A jar down. More!', 'Crack the next one!'],
     objUnanchored: ['Unbound! Burn it down!', 'Nothing feeds it now!'],
     objSurprise: ['Something was inside!', 'Well. That was rude.'],
+    trapPoison: ['Poisoned! Hold still. Rest.', 'Ugh, poison. Rest soon.'],
+    trapSlow: ['Slowed? Walk it off.', 'You are limping. Ha.'],
     keyholderFlees: ['It fled to its master!', 'It opened the boss door!'],
     vampireMist: ['Mist! It flees to its coffin.', 'Coffin. Finish it there.'],
     coffinArrive: ['The coffin! Burn it!', 'It is weak. End it!'],
@@ -287,6 +300,8 @@ export const BARKS: Record<string, BarkPool> = {
     objAnchorBroken: ['One jar gone!', 'More jars! Smash!'],
     objUnanchored: ['No jars! Bite it now!', 'It is weak now!'],
     objSurprise: ['Something was inside!', 'It was in there!'],
+    trapPoison: ['You are poisoned! Rest!', 'Poison! Be careful!'],
+    trapSlow: ['Your leg! Slow down!', 'You are slowed! Careful!'],
     keyholderFlees: ['It ran to the boss!', 'Boss door is open!'],
     vampireMist: ['It went to its coffin!', 'Find the coffin!'],
     coffinArrive: ['Coffin! It is here!', 'Weak now! Bite it!'],

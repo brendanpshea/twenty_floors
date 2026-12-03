@@ -39,7 +39,7 @@ import { ensureQuality } from './quality';
 import { validCharacter, writeSave } from './save';
 import { KEY_CHEST_ID, VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, pickCarrier, settleKey, showCarrier, showGate } from './lock';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
-import { detectTraps, makeTraps, showTrap, trapRngFor } from './traps';
+import { detectTraps, makeTraps, showTrap, trapEffects, trapRngFor } from './traps';
 import { lairSpec, lairTitle } from '../core/lair';
 import { detectHazards, newHazardVisuals, seedHazardVisuals, syncHazards } from './hazards';
 import { RESUME_VERSION, applyCreatureDiff, applyTrapBits, creatureDiff, decodeSeen, encodeSeen, isEmptyDiff, planHash, trapBits, writeResume } from './resume';
@@ -738,6 +738,8 @@ export class FloorSession {
       rebuildPlayer: () => {
         const prev = this.state.player;
         this.state.player = this.makePlayer(this.state.pc, prev.pos);
+        // A condition a trap left on the hero lasts until a rest or the end of the next fight (src/data/traps.ts TRAP_LINGER).
+        this.state.player.conditions.push(...trapEffects(prev));
         // Spell effects on the hero show on the figure: a new form (Polymorph), size, a see-through body, duplicates.
         const now = shownVisual(this.state.player);
         if (now.visual.model !== shownVisual(prev).visual.model) {

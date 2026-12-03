@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ActionDef, Creature, GameEvent, GridPos, NavGrid } from '../core/types';
-import { TRAPS, trapDef, trapTierIndex, trapVariant, trapsForDepth, type TrapId } from '../data/traps';
+import { TRAPS, TRAP_LINGER, trapDef, trapTierIndex, trapVariant, trapsForDepth, type TrapId } from '../data/traps';
 import { runAiTurn } from './ai';
 import { createCharacter, toCreature } from './character';
 import { createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { resetItemCatalog, setItemCatalog } from './items';
-import { createTrap, detectTrap, disarmBonus, liveTrapAt, rollDisarm, trapAverageDamage, trapEffectText, trapFailChance, trapSummary, trapTier, type TrapInstance } from './traps';
+import { createTrap, detectTrap, disarmBonus, liveTrapAt, rollDisarm, springTrap, trapAverageDamage, trapEffectText, trapFailChance, trapSummary, trapTier, type TrapInstance } from './traps';
 import { FIXTURE_ITEMS, ScriptedRng, makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
 import { flagPool } from './util';
@@ -151,10 +151,10 @@ describe('disarming (Sleight of Hand)', () => {
     return r;
   };
 
-  it('succeeds at the DC, fails by less than 5 (try again), triggers at 5 or more short', () => {
+  it('succeeds at the DC; any failure sets the trap off (HOUSE RULE)', () => {
     const t = trap('hiddenPit', 5, 5); // DC 15
     expect(rollDisarm(t, pc, roll(15)).outcome).toBe('success');
-    expect(rollDisarm(t, pc, roll(11)).outcome).toBe('fail');
+    expect(rollDisarm(t, pc, roll(14)).outcome).toBe('trigger');
     expect(rollDisarm(t, pc, roll(10)).outcome).toBe('trigger');
     expect(rollDisarm(t, pc, roll(15))).toMatchObject({ dc: 15, total: 15 });
   });
@@ -162,8 +162,7 @@ describe('disarming (Sleight of Hand)', () => {
   it('the wire traps are easier (DC 11)', () => {
     const t = trap('fallingNet', 5, 5);
     expect(rollDisarm(t, pc, roll(11)).outcome).toBe('success');
-    expect(rollDisarm(t, pc, roll(7)).outcome).toBe('fail');
-    expect(rollDisarm(t, pc, roll(6)).outcome).toBe('trigger');
+    expect(rollDisarm(t, pc, roll(10)).outcome).toBe('trigger');
   });
 
   it('is Dexterity plus proficiency when trained in Sleight of Hand', () => {
@@ -241,6 +240,59 @@ describe('a trap in a fight', () => {
     const ev = combat.execute({ type: 'action', actionId: 'break_free' });
     expect(ev.find((e) => e.type === 'saveRoll')).toMatchObject({ dc: 12, success: true });
     expect(h.conditions.some((c) => c.condition === 'restrained')).toBe(false);
+  });
+
+  it('the net out of a fight is damage only (never restrained), and rarely lingers (TRAP_LINGER)', () => {
+    const run = (rolls: number[], saves: boolean) => {
+      const t = trap('fallingNet', 4, 4, 5); // tier 1: 4d6
+      const h = hero(4, 4);
+      const q = [...rolls];
+      const notes: string[] = [];
+      const hits: [number, string][] = [];
+      const lingered: string[] = [];
+      const cond: string[] = [];
+      springTrap(
+        t,
+        h,
+        {
+          nav: arena(),
+          inCombat: false,
+          roll: () => q.shift() ?? 1,
+          creaturesIn: () => [],
+          areaCells: () => [],
+          save: () => saves,
+          damage: (_c, n, ty) => hits.push([n, ty]),
+          condition: (_c, c) => cond.push(c),
+          linger: (_c, e) => lingered.push(e.condition),
+          isAlive: () => true,
+          note: (x) => notes.push(x),
+          emit: () => undefined,
+        },
+        { x: 1, y: 0 },
+      );
+      return { hits, lingered, cond };
+    };
+    const a = run([14, 50], false); // 4d6 = 14, d100 = 50: no linger
+    expect(a).toEqual({ hits: [[14, 'bludgeoning']], lingered: [], cond: [] });
+    expect(run([14, 12], false).lingered).toEqual(['slowed']); // d100 <= 12
+    expect(run([14, 13], false).lingered).toEqual([]);
+    expect(run([], true).hits).toEqual([]); // a made save: nothing
+    expect(TRAP_LINGER.poisonedDarts?.condition).toBe('poisoned');
+    for (const l of Object.values(TRAP_LINGER)) expect(l.chance).toBeLessThanOrEqual(0.15);
+  });
+
+  it('a lingering trap condition carried into a fight is felt there and expires after its rounds', () => {
+    const h = hero(3, 4);
+    h.conditions.push({ condition: 'poisoned', rounds: 2, sourceId: 'trap' });
+    const combat = createCombat([h, foe('f', 12, 4)], arena(), new ScriptedRng(5), { depth: 1 });
+    combat.begin();
+    until(combat, 'player');
+    expect(h.conditions.some((c) => c.condition === 'poisoned')).toBe(true);
+    for (let i = 0; i < 3; i++) {
+      until(combat, 'f');
+      until(combat, 'player');
+    }
+    expect(h.conditions.some((c) => c.condition === 'poisoned')).toBe(false);
   });
 
   it('the darts hit for 1d3 darts of the tier damage on a failed save, poison (acid in the sewers)', () => {
