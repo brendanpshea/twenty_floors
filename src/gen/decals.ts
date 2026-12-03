@@ -4,6 +4,7 @@ import type { FloorPlan, Room } from '../core/types';
 import { CellKind } from '../core/types';
 import { NEI4, NEI8 } from './grid';
 import { rugFootprint } from './rugs';
+import { anchorScore, inClearCentre, satelliteOffsets, wallDistance } from './composition';
 
 /**
  * Floor decals: where they go (the painted stains of public/assets/decals, see core/decals.ts). Runs after the rugs in
@@ -71,6 +72,9 @@ const STAINS: ReadonlySet<DecalId> = new Set(['blood_pool', 'blood_smear', 'scor
 export function tryAddDecal(plan: FloorPlan, ctx: DecalCtx, id: DecalId, x: number, y: number, rng: Rng, o: { s?: number } = {}): boolean {
   const def = decalById(id);
   if (!def) return false;
+  // Round first: the stored point (two decimals) is what must lie on floor.
+  x = +x.toFixed(2);
+  y = +y.toFixed(2);
   const list = plan.decals ?? (plan.decals = []);
   if (list.length >= DECAL_TUNING.maxStatic) return false;
   const s = o.s ?? +(def.size[0] + rng.next() * (def.size[1] - def.size[0])).toFixed(2);
@@ -90,6 +94,92 @@ export function tryAddDecal(plan: FloorPlan, ctx: DecalCtx, id: DecalId, x: numb
 
 /** A point inside cell `i`, a little off its centre. */
 const jitterIn = (W: number, i: number, rng: Rng): [number, number] => [(i % W) + 0.5 + (rng.next() - 0.5) * 0.5, ((i / W) | 0) + 0.5 + (rng.next() - 0.5) * 0.5];
+
+
+// ---------------------------------------------------------------------------
+// Composition: decals follow logic (see composition.ts). A decal group grows from a seed that is anchored to the room (a wall
+// run, a corner, the edge of water, the foot of the thing that made the stain), a hero with smaller satellites round it;
+// open floor, and in a big room above all the middle, stays clear.
+
+/** Decals that are deliberate centrepieces or loot piles placed by their own rules: never clustered or pushed to the walls. */
+const OWN_RULES: ReadonlySet<string> = new Set(['arcane_circle', 'hell_circle', 'gilded_seal', 'tile_mosaic_broken', 'coin_spill', 'gem_scatter']);
+/** Stains left by a fire: they gather round the things that burn. */
+const FIRE_STAINS: ReadonlySet<string> = new Set(['scorch_blast', 'ember_burn', 'ash_pile', 'lava_crack']);
+const FIRE_PROPS: ReadonlySet<string> = new Set(['brazier', 'forge', 'campfire', 'lm_cauldron', 'cauldron', 'lm_works']);
+/** Trails and streaks lie along a wall (they run with the room's edge). */
+const TRAILS: ReadonlySet<string> = new Set(['slime_trail', 'blood_smear', 'silt_streak', 'beetle_trail']);
+
+/** Score of putting a decal of `id` on cell i (higher is better): anchored to walls, corners, water, fires; open floor loses. */
+function decalAppeal(plan: FloorPlan, id: DecalId, i: number, fires: Array<[number, number]>): number {
+  const W = plan.width;
+  const x = i % W;
+  const y = (i / W) | 0;
+  const wd = wallDistance(plan, x, y, 3);
+  let corner = 0;
+  for (const [dx, dy] of NEI4) if (plan.kinds[(y + dy) * W + x + dx] !== CellKind.Floor && plan.kinds[(y + dy) * W + x + dx] !== CellKind.Door) corner++;
+  let s = anchorScore(wd, corner) * (TRAILS.has(id) ? 0.7 : 1);
+  if (FIRE_STAINS.has(id) && fires.length) {
+    const d = Math.min(...fires.map((f) => Math.hypot(f[0] - x, f[1] - y)));
+    s += d <= 2.5 ? 2.5 - d : -1;
+  }
+  return s;
+}
+
+/**
+ * Places `want` decals of `id` as one group: the seed on the best cell (caller's `score` plus anchoring plus noise), then smaller
+ * satellites at spaced offsets round it. A single wanted decal sometimes brings two small companions along (puddles and
+ * moss seldom lie alone). Returns how many were placed.
+ */
+function clusterScatter(plan: FloorPlan, ctx: DecalCtx, id: DecalId, cells: number[], want: number, rg: Rng, score: ((i: number) => number) | undefined, limit: number): number {
+  const W = plan.width;
+  const def = decalById(id);
+  if (!def || want <= 0) return 0;
+  const roomId = cells.length ? (plan.roomIds[cells[0] as number] as number) : -1;
+  const bounds = plan.rooms[roomId]?.bounds;
+  const fires = plan.props.filter((p) => FIRE_PROPS.has(p.type)).map((p) => [p.pos.x, p.pos.y] as [number, number]);
+  const own = OWN_RULES.has(id);
+  const total = (): number => plan.decals?.length ?? 0;
+  const scored = cells
+    .filter((i) => own || !bounds || !inClearCentre(bounds, floorCount(plan, roomId), (i % W) + 0.5, ((i / W) | 0) + 0.5))
+    .map((i) => ({ i, s: (score ? score(i) : 0) + (own ? 0 : decalAppeal(plan, id, i, fires)) + rg.next() * 1.2 }))
+    .sort((a, b) => b.s - a.s);
+  let n = 0;
+  let hero: [number, number, number] | null = null;
+  for (const c of scored.slice(0, 40)) {
+    if (total() >= limit) break;
+    const [x, y] = jitterIn(W, c.i, rg);
+    const s = own ? undefined : +(def.size[0] + (0.55 + rg.next() * 0.45) * (def.size[1] - def.size[0])).toFixed(2);
+    if (tryAddDecal(plan, ctx, id, x, y, rg, s === undefined ? {} : { s })) {
+      hero = [x, y, s ?? (plan.decals?.[total() - 1]?.s as number)];
+      n++;
+      break;
+    }
+  }
+  if (!hero || own) return n;
+  const extra = want > 1 ? want - 1 : rg.chance(0.4) ? 2 : 0;
+  const offs = satelliteOffsets(rg, extra + 1);
+  for (const o of offs) {
+    if (total() >= limit) break;
+    const s = +Math.max(def.size[0] * 0.75, hero[2] * (0.45 + rg.next() * 0.25)).toFixed(2);
+    // Satellites hug the hero: pushed out far enough that the pair do not overlap.
+    const reach = hero[2] * 0.3 + s * 0.3 + 0.5;
+    const len = Math.hypot(o[0], o[1]) || 1;
+    const k = Math.max(1, reach / len);
+    if (tryAddDecal(plan, ctx, id, hero[0] + o[0] * k, hero[1] + o[1] * k, rg, { s })) n++;
+  }
+  return n;
+}
+
+const floorCounts = new WeakMap<FloorPlan, Map<number, number>>();
+function floorCount(plan: FloorPlan, roomId: number): number {
+  let m = floorCounts.get(plan);
+  if (!m) {
+    m = new Map();
+    for (let i = 0; i < plan.roomIds.length; i++) if (plan.kinds[i] === CellKind.Floor) m.set(plan.roomIds[i] as number, (m.get(plan.roomIds[i] as number) ?? 0) + 1);
+    floorCounts.set(plan, m);
+  }
+  return m.get(roomId) ?? 0;
+}
 
 export function placeDecals(plan: FloorPlan, rng: Rng): void {
   plan.decals = [];
@@ -122,17 +212,7 @@ export function placeDecals(plan: FloorPlan, rng: Rng): void {
   const rooms = plan.rooms.filter((r) => r.role !== 'passage');
   const chest = plan.spawns.filter((s) => s.role === 'chest');
   /** Tries up to `want` decals of `id` on random cells of the list (the favoured ones first when `score` is given). */
-  const scatter = (id: DecalId, cells: number[], want: number, rg: Rng, score?: (i: number) => number): number => {
-    const order = rg.shuffle(cells.slice());
-    if (score) order.sort((a, b) => score(b) - score(a));
-    let n = 0;
-    for (const i of order) {
-      if (n >= want) break;
-      const [x, y] = jitterIn(W, i, rg);
-      if (tryAddDecal(plan, ctx, id, x, y, rg)) n++;
-    }
-    return n;
-  };
+  const scatter = (id: DecalId, cells: number[], want: number, rg: Rng, score?: (i: number) => number): number => clusterScatter(plan, ctx, id, cells, want, rg, score, DECAL_TUNING.maxStatic);
 
   for (const room of rooms) {
     const cells = cellsOf(room);
@@ -197,17 +277,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
   const wallN = (i: number): number => NEI8.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === CellKind.Wall).length;
   const cornerN = (i: number): number => NEI4.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === CellKind.Wall).length;
   const nearKind = (i: number, k: CellKind): number => NEI8.filter(([dx, dy]) => plan.kinds[((((i / W) | 0) + dy) * W) + (i % W) + dx] === k).length;
-  const scatter = (id: DecalId, cells: number[], want: number, rg: Rng, score?: (i: number) => number): number => {
-    const order = rg.shuffle(cells.slice());
-    if (score) order.sort((a, b) => score(b) - score(a));
-    let n = 0;
-    for (const i of order) {
-      if (n >= want || (plan.decals?.length ?? 0) >= limit) break;
-      const [x, y] = jitterIn(W, i, rg);
-      if (tryAddDecal(plan, ctx, id, x, y, rg)) n++;
-    }
-    return n;
-  };
+  const scatter = (id: DecalId, cells: number[], want: number, rg: Rng, score?: (i: number) => number): number => clusterScatter(plan, ctx, id, cells, want, rg, score, limit);
   const lair = plan.lair?.colour;
   const rooms = plan.rooms.filter((r) => r.role !== 'passage');
   const chest = plan.spawns.filter((s) => s.role === 'chest');

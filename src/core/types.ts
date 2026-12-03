@@ -99,7 +99,7 @@ export interface PropPlacement {
   rotation: number;
   /** True if the prop occupies its cell (the cell is then not walkable). */
   blocking: boolean;
-  /** Drawing scale (default 1). Only the compact landmark variant sets it (see dress.ts). */
+  /** Drawing scale (default 1). The compact landmark variant and clustered groups (hero larger, satellites smaller; see composition.ts) set it. */
   scale?: number;
 }
 

@@ -4,6 +4,7 @@ import { solveElevation } from '../elevation';
 import { GenFail, Grid, K, NEI4, NEI8, dist, fbm2 } from '../grid';
 import type { MissionGraph } from '../graph';
 import type { DecorCtx, Layout } from '../layout';
+import { Balance, clusterSize, farBias, groupScales, satelliteOffsets, visualWeight } from '../composition';
 
 /**
  * The Sundered Depths: verticality.
@@ -482,37 +483,68 @@ function decorate(ctx: DecorCtx, accent: number): void {
     for (const [dx, dy] of NEI8) if (g.kind(x + dx, y + dy) === K.Chasm) return true;
     return false;
   };
-  const crystal = (x: number, y: number): boolean => {
-    const ok = props.place('crystal', x, y, rng.int(0, 3), true);
-    if (ok) props.tint.set(g.idx(x, y), rng.chance(0.25) ? (accent === 0x55d8ff ? 0xa070ff : 0x55d8ff) : accent);
-    return ok;
-  };
+  const wallAdj = (x: number, y: number): boolean => NEI4.some(([dx, dy]) => g.kind(x + dx, y + dy) === K.Wall);
 
   for (const r of ctx.rooms) {
     const cells = r.cells.filter((i) => g.kinds[i] === K.Floor);
     const rimCells = (): number[] => cells.filter((i) => props.free(...at(i)) && nearChasm(...at(i)));
     const count = r.role === 'boss' ? rng.int(7, 10) : r.role === 'combat' ? rng.int(3, 5) : rng.int(2, 3);
+    // Crystals grow in groups (see composition.ts): a hero with smaller satellites, on the chasm rim, in the quadrant that is
+    // lightest so far and toward the far (north-west) side, which the camera does not hide.
+    const bal = new Balance(r.bounds);
+    const groups: number[] = [];
     let placed = 0;
-    for (let c = 0; c < count * 2 && placed < count; c++) {
-      const rim = rimCells();
+    for (let c = 0; c < count && placed < count; c++) {
+      const rim = rimCells().filter((i) => groups.every((o) => Math.hypot((o % w) - (i % w), ((o / w) | 0) - ((i / w) | 0)) >= 4));
       if (!rim.length) break;
-      const [sx, sy] = at(rng.pick(rim));
-      if (crystal(sx, sy)) placed++;
-      for (const [dx, dy] of rng.shuffle([...NEI8]).slice(0, rng.int(0, 2))) {
-        if (placed >= count) break;
-        const x = sx + dx;
-        const y = sy + dy;
-        if (g.inb(x, y) && nearChasm(x, y) && crystal(x, y)) placed++;
+      const scored = rim.map((i) => {
+        const [x, y] = at(i);
+        return { i, s: bal.bonus(x, y) * 2 + farBias(r.bounds, x, y) * 1.5 + rng.next() * 1.5 };
+      });
+      scored.sort((a, b) => b.s - a.s);
+      const n = clusterSize(rng, count - placed);
+      const scales = groupScales(rng, n);
+      const hue = rng.chance(0.25) ? (accent === 0x55d8ff ? 0xa070ff : 0x55d8ff) : accent;
+      const put = (x: number, y: number, k: number): boolean => {
+        if (!props.place('crystal', x, y, rng.int(0, 3), true)) return false;
+        (props.list[props.list.length - 1] as { scale?: number }).scale = +(scales[k] as number).toFixed(2);
+        props.tint.set(g.idx(x, y), k === 0 || rng.chance(0.8) ? hue : accent);
+        bal.add(x, y, visualWeight('crystal', scales[k] as number));
+        placed++;
+        return true;
+      };
+      // The hero on the best spot that will take it, then satellites at spaced offsets (any free cell near the rim or a wall).
+      let hx = -1;
+      let hy = -1;
+      for (const c of scored.slice(0, 14)) {
+        const [x, y] = at(c.i);
+        if (put(x, y, 0)) {
+          hx = x;
+          hy = y;
+          groups.push(c.i);
+          break;
+        }
+      }
+      if (hx < 0) continue;
+      let k = 1;
+      for (const o of satelliteOffsets(rng, n + 4)) {
+        if (k >= n) break;
+        const x = hx + Math.round(o[0]);
+        const y = hy + Math.round(o[1]);
+        if (!g.inb(x, y) || !(nearChasm(x, y) || wallAdj(x, y) || (edge[g.idx(x, y)] as number) <= 2)) continue;
+        if (put(x, y, k)) k++;
       }
     }
 
-    // Ruined colonnade: two staggered rows of broken pillars through the middle.
+    // Ruined colonnade: two staggered rows of broken pillars through the middle. A row that would be left with fewer than
+    // three standing pillars is dropped again (no lone pillar), and combat rooms only get it when it is far from the middle.
     if (r.role === 'boss' || (r.role === 'combat' && rng.chance(0.6))) {
       const inner = cells.filter((i) => (edge[i] as number) >= 3);
       if (inner.length) {
         const [px, py] = at(rng.pick(inner));
         const alongX = rng.chance(0.5);
         const len = r.role === 'boss' ? 3 : 2;
+        const mark = props.list.length;
         for (let k = -len; k <= len; k++) {
           if (k === 0 && r.role !== 'boss') continue;
           for (const off of [-2, 2]) {
@@ -522,6 +554,9 @@ function decorate(ctx: DecorCtx, accent: number): void {
             if (g.inb(x, y) && (edge[g.idx(x, y)] as number) >= 2) props.place('broken_pillar', x, y, rng.int(0, 3), true);
           }
         }
+        if (props.list.length - mark < 3 && r.role !== 'boss') {
+          for (const p of props.list.splice(mark)) props.occ[g.idx(p.pos.x, p.pos.y)] = 0;
+        }
       }
     }
 
@@ -529,10 +564,17 @@ function decorate(ctx: DecorCtx, accent: number): void {
     const rim = rimCells();
     rng.shuffle(rim);
     for (let k = 0; k < Math.min(rim.length, rng.int(2, 4)); k++) props.place('chain', ...at(rim[k] as number), rng.int(0, 3), false);
-    for (let k = 0; k < 3; k++) {
-      const spot = cells.filter((i) => props.free(...at(i)));
-      if (!spot.length) break;
-      props.place(rng.chance(0.5) ? 'rubble' : 'bones', ...at(rng.pick(spot)), rng.int(0, 3), false);
+    // Rubble and bones lie in a heap against a wall, not strewn about: a hero heap with smaller bits round it.
+    const wallSpots = cells.filter((i) => props.free(...at(i)) && wallAdj(...at(i)));
+    if (wallSpots.length) {
+      const [hx, hy] = at(rng.pick(wallSpots));
+      const offs: Array<[number, number]> = [[0, 0], ...satelliteOffsets(rng, 3)];
+      offs.forEach((o, k) => {
+        const x = hx + Math.round(o[0]);
+        const y = hy + Math.round(o[1]);
+        if (!g.inb(x, y) || (k > 0 && !wallAdj(x, y))) return;
+        if (props.place(k === 1 && rng.chance(0.5) ? 'bones' : 'rubble', x, y, rng.int(0, 3), false)) (props.list[props.list.length - 1] as { scale?: number }).scale = k === 0 ? 1.15 : 0.75;
+      });
     }
   }
   // Chains and rubble on the bridges.

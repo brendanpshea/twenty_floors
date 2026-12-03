@@ -2,7 +2,7 @@ import { placeHazards } from './hazards';
 import { placeRugs } from './rugs';
 import { placeHangings } from './hangings';
 import { placeDecals } from './decals';
-import { composePlan } from './compose';
+import { arrangeProps, composePlan } from './compose';
 import { placeDifficult } from './difficult';
 import { poolLevels } from '../core/pools';
 import { LAIR_TUNING, lairColourFor } from '../core/lair';
@@ -162,6 +162,8 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
     const id = g.room[g.idx(p.x, p.y)] as number;
     return id >= 0 ? purposeLight(req.theme, plan.rooms[id]?.purpose) : null;
   });
+  // Composition (src/gen/compose.ts): loose clutter in open floor is carried to the walls and corners, the middle of big rooms cleared.
+  arrangeProps(plan, rng.fork('arrange'), new Set(dressed.flatMap((d) => d.route)), props.keepFree);
   // The deep floors' hazards (vents, cracked tiles, thin ice): their own rng stream, after everything else is placed.
   // The final floor: the dragon's colour (from the floor seed) and its stages (src/core/lair.ts). Before the hazards, which follow the colour.
   if (req.theme === 'lair' && req.depth >= 20 && LAIR_TUNING.enabled) {
