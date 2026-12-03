@@ -16,8 +16,14 @@ import type { DamageType, ThemeId } from '../core/types';
  * - The pits have no save (as in the SRD) and the lid stays open afterwards. The creature climbs out at once and its move ends.
  * - Detect DCs are the pressure plate / lid / wire DCs (the statue's glyph DC 10 is not used). The hero notices with passive Perception
  *   (the SRD asks for Investigation on pits and the stone; the game has one passive score).
+ * - Falling Net: HOUSE RULE. Restraint means nothing outside a fight (nobody has a turn to waste), so out of combat the net is a
+ *   weighted net that does bludgeoning damage (`outDice`, Dexterity save negates). Inside a fight it restrains as in the SRD.
+ *   Other conditions (the stone's Prone) are not applied out of combat either.
+ * - Lingering effects: HOUSE RULE (TRAP_LINGER). A few traps, rarely, leave a short condition on the hero that rides into the next
+ *   fight (Poisoned darts, a Slowed limb from the net). It runs out after a few rounds of that fight, or at any rest.
  * - Disarm: HOUSE RULE. The SRD disarms by cutting a wire, wedging a spike or defacing a glyph, with no check. Here that is one
- *   Dexterity (Sleight of Hand) check against the trap's own detect DC.
+ *   Dexterity (Sleight of Hand) check against the trap's own detect DC, and a failed check sets the trap off on the
+ *   disarmer (no second try).
  */
 
 export type TrapId = 'collapsingRoof' | 'fallingNet' | 'fireStatue' | 'hiddenPit' | 'poisonedDarts' | 'rollingStone' | 'spikedPit';
@@ -34,6 +40,25 @@ export interface TrapTier {
   cells?: number;
   /** Pit depth in feet, for the text. */
   feet?: number;
+  /** HOUSE RULE: damage dice out of combat for a trap that only holds in a fight (the Falling Net). */
+  outDice?: string;
+}
+
+/** A rare condition a trap leaves on the hero out of combat (HOUSE RULE). Tunable: change `chance` (0..1) or the effect. */
+export interface TrapLinger {
+  /** Chance (0..1) that a hero who was hurt by the trap carries the effect. */
+  chance: number;
+  condition: 'poisoned' | 'slowed';
+  /** Rounds it lasts once a fight starts (it does not tick while exploring). */
+  rounds: number;
+  /** Short log line. */
+  text: string;
+}
+
+/** Which traps linger, and how often. About one trap in eight that hurts the hero out of combat leaves something behind. */
+export const TRAP_LINGER: Partial<Record<TrapId, TrapLinger>> = {
+  fallingNet: { chance: 0.12, condition: 'slowed', rounds: 5, text: 'You are bruised and slowed.' },
+  poisonedDarts: { chance: 0.15, condition: 'poisoned', rounds: 10, text: 'The poison lingers. You are poisoned.' },
 }
 
 export interface TrapDef {
@@ -97,12 +122,12 @@ export const TRAPS: readonly TrapDef[] = [
     detectDc: 11,
     disarmDc: 11,
     blurb: 'A tripwire drops a heavy net.',
-    // The DC is both the Dexterity save and the Strength (Athletics) check to get out.
+    // The DC is both the Dexterity save and (in a fight) the Strength (Athletics) check to get out. Out of a fight: outDice.
     tiers: [
-      { dc: 10, dice: '0' },
-      { dc: 12, dice: '0' },
-      { dc: 14, dice: '0' },
-      { dc: 16, dice: '0' },
+      { dc: 10, dice: '0', outDice: '2d6' },
+      { dc: 12, dice: '0', outDice: '4d6' },
+      { dc: 14, dice: '0', outDice: '8d6' },
+      { dc: 16, dice: '0', outDice: '12d6' },
     ],
   },
   {

@@ -53,7 +53,7 @@ import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } f
 import { adjacentRestSite, canLongRest, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
-import { liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
+import { clearTrapEffects, liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
 import { hazardInfoAt, iceUnderfoot } from './hazards';
 import type { ChestState, MonsterState, SessionCtx } from './floorState';
 import {
@@ -639,8 +639,8 @@ export class Explore {
   }
 
   /**
-   * "Disarm (Sleight of Hand DC 15)?" then one Sleight of Hand check. Success removes the trap. Failing by 5 or more sets it off
-   * on the hero; failing by less changes nothing and the hero may try again. Out of a fight only; the bot never tries.
+   * "Disarm (Sleight of Hand DC 15)?" then one Sleight of Hand check. Success removes the trap. HOUSE RULE: any failure sets it off
+   * on the hero. Out of a fight only; the bot never tries.
    */
   async disarm(trapId: string): Promise<void> {
     const { state, deps } = this.ctx;
@@ -650,7 +650,7 @@ export class Explore {
     const dc = trapDef(trap.kind).disarmDc;
     const answer = await deps.ui.confirm({
       title: `Disarm (Sleight of Hand DC ${dc})?`,
-      lines: [`${trap.name}: ${trapEffectText(trap)}.`, 'Fail by 5 or more and it goes off.'],
+      lines: [`${trap.name}: ${trapEffectText(trap)}.`, 'Fail and it goes off.'],
       confirmLabel: 'Disarm',
       cancelLabel: 'Leave it',
     });
@@ -663,10 +663,6 @@ export class Explore {
       deps.audio.play('uiConfirm');
       deps.renderer.floatText(trap.pos, 'Disarmed', 'info');
       this.ctx.say(`You disarm the ${trap.name.toLowerCase()} (${roll}).`);
-    } else if (r.outcome === 'fail') {
-      deps.audio.play('uiError');
-      this.ctx.say(`You fail to disarm the ${trap.name.toLowerCase()} (${roll}).`);
-      this.ctx.prompt('Failed. Click the trap to retry.', 2500);
     } else {
       this.ctx.say(`The ${trap.name.toLowerCase()} goes off (${roll}).`);
       await springOnWalker(this.ctx, (e) => this.hooks.play(e), trap, state.player, { x: trap.pos.x - state.player.pos.x, y: trap.pos.y - state.player.pos.y });
@@ -891,6 +887,7 @@ export class Explore {
       deps.audio.play('rest');
       deps.ui.banner('Short rest');
       await deps.delay(500);
+      clearTrapEffects(state.player);
       this.ctx.rebuildPlayer();
       deps.renderer.setEntityState('player', { hpFraction: state.player.hp / state.player.maxHp });
       if (r.healed > 0) deps.renderer.floatText('player', `+${r.healed}`, 'heal');
@@ -973,6 +970,7 @@ export class Explore {
       state.prepared = []; // a rest drops prepared spells (no refund)
       state.shortRestsLeft = SHORT_RESTS_PER_LONG_REST;
       restedAtDoor(state);
+      clearTrapEffects(state.player);
       this.ctx.rebuildPlayer();
       this.restCompanion(true);
       const gained = state.player.hp - before;

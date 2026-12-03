@@ -587,3 +587,7 @@ Esc backs out. Keys are ignored in text fields and with Ctrl, Alt or Meta held.
 
 The last-used input (`<html data-input>`) decides hints: key badges and
 "Space to use it" hints show for mouse and keyboard players, never for touch.
+
+### Traps out of combat (HOUSE RULE)
+
+Conditions mean nothing when no one has a turn to spend, so out of a fight a trap only deals damage. The Falling Net becomes a weighted net (Dex save or 2d6 / 4d6 / 8d6 / 12d6 bludgeoning by tier); in a fight it still restrains (SRD). The rolling stone's Prone is likewise skipped out of a fight. A few traps rarely leave a short condition on the hero (`TRAP_LINGER` in `src/data/traps.ts`: net 12% Slowed for 5 rounds, poisoned darts 15% Poisoned for 10 rounds). It does not tick while exploring, survives potions and gear changes, runs out in the next fight, and any rest clears it. A failed disarm check always sets the trap off on the disarmer (no retry); this also applies to rigged caches.

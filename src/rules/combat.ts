@@ -613,6 +613,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** The rules' trap resolver wired to this fight's saves, damage and conditions. */
   const trapIO: TrapIO = {
+    inCombat: true,
     nav,
     roll: (dice) => rollTrapDice(rng, dice),
     creaturesIn: (cells) => all.filter((o) => isAlive(o) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y)),

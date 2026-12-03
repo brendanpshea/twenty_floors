@@ -23,6 +23,8 @@ const NARRATED: Partial<Record<BarkKind, string>> = {
   objAnchorBroken: 'barks at the jars',
   objUnanchored: 'bares its teeth',
   objSurprise: 'yelps at what came out',
+  trapPoison: 'whines at the poison',
+  trapSlow: 'nudges your leg',
 };
 
 /**
