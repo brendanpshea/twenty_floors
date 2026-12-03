@@ -64,8 +64,8 @@ describe('landmarks', () => {
     }
   });
 
-  it('only landmarks carry a drawing scale', () => {
-    for (const { r } of runs) for (const p of r.plan.props) if (!p.type.startsWith('lm_')) expect(p.scale).toBeUndefined();
+  it('only landmarks and clustered satellites (crystal groups, rubble heaps) carry a drawing scale', () => {
+    for (const { r } of runs) for (const p of r.plan.props) if (!p.type.startsWith('lm_') && !['crystal', 'rubble'].includes(p.type)) expect(p.scale).toBeUndefined();
   });
 
   it('at least 90% of floors have one, for every theme, at every depth it appears on', () => {

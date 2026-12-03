@@ -6,6 +6,7 @@ import type { PropLayer, RoomInfo } from './layout';
 import { rugFootprint } from './rugs';
 import { decalContext, tryAddDecal } from './decals';
 import { COMPOSE, roomClutter } from './compose';
+import { Balance, COMPOSITION, TALL_PROPS, farBias, visualWeight } from './composition';
 import type { DecalId } from '../core/decals';
 import { PROP_OBSTACLE } from './obstacles';
 import { PROP_BLOCKING, propAllowed } from './validate';
@@ -308,6 +309,12 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
 
     let left = budget;
     const anchors: number[] = [];
+    const bal = new Balance(r.bounds);
+    const bigRoom = r.cells.filter((i) => g.kinds[i] === K.Floor).length >= COMPOSITION.bigRoom;
+    let centrepiece = false;
+    const weigh = (from: number): void => {
+      for (const p of env.props.list.slice(from)) bal.add(p.pos.x + 0.5, p.pos.y + 0.5, visualWeight(p.type, p.scale ?? 1));
+    };
     if (lm && lm.room === r.id && lmType) {
       const x = lm.cell % w;
       const y = (lm.cell / w) | 0;
@@ -315,6 +322,8 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
         rec.landmark = lmType;
         if (lm.tier > 0) (env.props.list[env.props.list.length - 1] as PropPlacement).scale = LANDMARK_SCALE[Math.min(lm.tier, 2)] as number;
         anchors.push(lm.cell);
+        centrepiece = true;
+        weigh(env.props.list.length - 1);
         for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) env.props.keepFree[lm.cell + dy * w + dx] = 1;
       }
     }
@@ -325,15 +334,22 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
         const name = f === 0 ? (names[0] as string) : rr.pick(names.length > 1 ? names.slice(1) : names);
         const vig = VIGNETTES[name];
         if (!vig) continue;
-        const cands = anchorCands(env, r, vig.anchor, route, rr, anchors, slots);
+        // One deliberate centrepiece in a big room (the landmark counts); the middle is otherwise left clear.
+        const mid = vig.anchor === 'centre' || vig.anchor === 'open';
+        if (mid && bigRoom && centrepiece) continue;
+        const tall = vig.pieces.some((pc) => TALL_PROPS.has(pc.t));
+        const cands = anchorCands(env, r, vig.anchor, route, rr, anchors, slots, { bal, tall });
         for (const c of cands.slice(0, 14)) {
           const rolls = vig.pieces.map(() => rr.next());
+          const before = env.props.list.length;
           const got = placeVignette(env, vig, c.i, c.f, rolls, Math.min(left, f === 0 ? Math.ceil(budget * (td.mirror ? 0.5 : 0.75)) : left), ok);
           if (got === 0) continue;
           left -= got;
           rec.placed += got;
           rec.focal++;
           anchors.push(c.i);
+          if (mid) centrepiece = true;
+          weigh(before);
           // Built rooms: the same vignette mirrored across the room's axis, if it fits.
           if (td.mirror && left >= got) {
             const m = mirrorCand(env, r, c, vig.anchor);
@@ -357,7 +373,7 @@ export function dressRooms(env: DressEnv, rng: Rng): RoomDress[] {
     // Touches: one prop in a quiet inner corner, away from the focal spots.
     const touches = Math.min(left, r.role === 'boss' ? 2 : level === 'bare' ? 1 : 2);
     if (touches > 0 && td.touch.length > 0) {
-      const corners = anchorCands(env, r, 'corner', route, rr, anchors, slots).filter((c) => anchors.every((a) => cheb(a, c.i, w) >= 3));
+      const corners = anchorCands(env, r, 'corner', route, rr, anchors, slots, { bal, tall: false }).filter((c) => anchors.every((a) => cheb(a, c.i, w) >= 3));
       let n = 0;
       for (const c of corners) {
         if (n >= touches) break;
@@ -463,7 +479,7 @@ export function roomRoute(env: DressEnv, r: RoomInfo): Set<number> {
 }
 
 /** Anchor cells of a kind in a room, with the frame a vignette is laid out in, best first. */
-function anchorCands(env: DressEnv, r: RoomInfo, anchor: Anchor, route: Set<number>, rng: Rng, avoid: number[], slots: GridPos[]): Cand[] {
+function anchorCands(env: DressEnv, r: RoomInfo, anchor: Anchor, route: Set<number>, rng: Rng, avoid: number[], slots: GridPos[], comp?: { bal: Balance; tall: boolean }): Cand[] {
   const { g, doorDist, edge } = env;
   const w = g.w;
   const out: Cand[] = [];
@@ -521,6 +537,8 @@ function anchorCands(env: DressEnv, r: RoomInfo, anchor: Anchor, route: Set<numb
       score += d < 4 ? -8 : Math.min(d, 10) * 0.25;
     }
     for (const s of slots) if (Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) <= 1) score -= 1.5;
+    // Composition: toward the lightest part of the room; tall pieces toward the far (north-west) walls, which the camera does not hide.
+    if (comp) score += comp.bal.bonus(x + 0.5, y + 0.5) * 2.5 + (comp.tall ? farBias(r.bounds, x + 0.5, y + 0.5) * 3 : 0);
     out.push({ i, f: rng.pick(frames), score });
   }
   return out.sort((a, b) => b.score - a.score);
