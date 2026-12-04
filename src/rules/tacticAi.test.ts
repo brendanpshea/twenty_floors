@@ -462,3 +462,58 @@ describe('encounter placement by post', () => {
     }
   });
 });
+
+describe('holding back is bounded', () => {
+  const by = (id: string): MonsterDef => MONSTERS.find((m) => m.id === id) as MonsterDef;
+
+  it('a green hag behind a rat swarm, far from the hero, closes in and fights within a few rounds', () => {
+    const nav = createOpenRoomNav(40, 11, {});
+    const h = hero(3, 5);
+    const hag = instantiateMonster(by('green_hag'), 'hag', at(30, 5));
+    const rats = [0, 1, 2, 3].map((i) => instantiateMonster(by('giant_rat'), `rat${i}`, at(12, 3 + i)));
+    const combat = createCombat([h, hag, ...rats], nav, new ScriptedRng(3), { depth: 4 });
+    combat.begin();
+    let acted = 0;
+    for (let i = 0; i < 60 && combat.round <= 6 && !combat.isOver; i++) {
+      const id = combat.activeId;
+      if (id === 'player') {
+        combat.execute({ type: 'endTurn' });
+        continue;
+      }
+      const ev = runAiTurn(combat, nav);
+      if (id === 'hag' && ev.some((e) => e.type === 'actionUsed' || e.type === 'move')) acted++;
+    }
+    const pos = (combat.creature('hag') as Creature).pos;
+    expect(acted).toBeGreaterThanOrEqual(4);
+    expect(chebyshev(pos, h.pos)).toBeLessThanOrEqual(12);
+  });
+
+  it('no melee monster stands idle three turns running while an enemy is reachable', () => {
+    const idleBy: string[] = [];
+    for (const def of MONSTERS) {
+      if (!def.actions.some((a) => a.attack && a.targeting.kind === 'creature' && a.targeting.melee)) continue;
+      if (tacticOf(def) === 'guard' || tacticOf(def) === 'lurker') continue; // posts and ambushes wait by design
+      const nav = createOpenRoomNav(30, 11, {});
+      const h = hero(2, 5);
+      const m = instantiateMonster(def, 'm', at(20, 5));
+      const ally = instantiateMonster(by('giant_rat'), 'ally', at(14, 5));
+      const combat = createCombat([h, m, ally], nav, new ScriptedRng(3), { depth: 4 });
+      combat.begin();
+      let idle = 0;
+      let worst = 0;
+      for (let i = 0; i < 40 && combat.round <= 8 && !combat.isOver; i++) {
+        const id = combat.activeId;
+        if (id === 'player') {
+          combat.execute({ type: 'endTurn' });
+          continue;
+        }
+        const ev = runAiTurn(combat, nav);
+        if (id !== 'm') continue;
+        idle = ev.some((e) => e.type === 'actionUsed' || e.type === 'move') ? 0 : idle + 1;
+        worst = Math.max(worst, idle);
+      }
+      if (worst >= 3) idleBy.push(def.id);
+    }
+    expect(idleBy).toEqual([]);
+  });
+});

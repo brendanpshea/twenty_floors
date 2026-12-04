@@ -50,6 +50,9 @@ interface Mem {
   moves: number;
   retreated: boolean;
   disengaged: boolean;
+  /** Consecutive rounds the creature held its ground doing nothing (see `hold`). */
+  idle: number;
+  idleRound: number;
 }
 const memory = new WeakMap<CombatApi, Map<string, Mem>>();
 
@@ -78,7 +81,7 @@ function memOf(combat: CombatApi, c: Creature): Mem {
   if (!all) memory.set(combat, (all = new Map()));
   let m = all.get(c.id);
   if (!m) {
-    m = { start: { x: c.pos.x, y: c.pos.y }, alerted: false, round: combat.round, moves: 0, retreated: false, disengaged: false };
+    m = { start: { x: c.pos.x, y: c.pos.y }, alerted: false, round: combat.round, moves: 0, retreated: false, disengaged: false, idle: 0, idleRound: -9 };
     all.set(c.id, m);
   }
   if (m.round !== combat.round) {
@@ -88,6 +91,22 @@ function memOf(combat: CombatApi, c: Creature): Mem {
     m.disengaged = false;
   }
   return m;
+}
+
+/** Rounds in a row a holding creature (leader, controller) may do nothing before it joins the fight (the generic AI closes in). */
+const MAX_IDLE_ROUNDS = 2;
+
+/**
+ * "Holds its ground behind its allies" with a bound: a creature that already did nothing for MAX_IDLE_ROUNDS rounds in a row (an enemy
+ * is out of its reach and its allies are not bringing the fight to it), or that owns a ranged option but has no shot (out of range or
+ * sight: it has to move to a firing position), returns null so the generic AI walks it toward the enemy. Otherwise it waits.
+ */
+function hold(ctx: Ctx, hasRanged: boolean): Command | null {
+  const m = ctx.mem;
+  m.idle = m.idleRound === ctx.combat.round - 1 || m.idleRound === ctx.combat.round ? m.idle + (m.idleRound === ctx.combat.round ? 0 : 1) : 1;
+  m.idleRound = ctx.combat.round;
+  if (hasRanged || m.idle > MAX_IDLE_ROUNDS) return null;
+  return END;
 }
 
 /** The next command for a monster with a tactic, or null for the generic AI. */
@@ -477,7 +496,7 @@ function leaderCommand(ctx: Ctx): Command | null {
     const shot = strikeNow(ctx, false);
     if (shot) return shot;
   }
-  return END; // holds its ground behind its allies
+  return hold(ctx, options.length > 0); // holds its ground behind its allies, but a shooter with no shot moves up
 }
 
 // ---------------------------------------------------------------- controller
@@ -649,7 +668,7 @@ function controllerCommand(ctx: Ctx): Command | null {
     if (shot) return shot;
   }
   if (lonely || touching) return null; // alone it fights on like a caster; cornered, the generic AI strikes what is adjacent
-  return END; // holds its ground behind its allies
+  return hold(ctx, range > 0); // holds its ground behind its allies, but a caster with no shot moves up
 }
 
 // -------------------------------------------------------------------- lurker
