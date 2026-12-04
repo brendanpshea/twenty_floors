@@ -7,7 +7,7 @@ import { PICTURE_COLOR_SIZES, PICTURE_SIZES } from './pictureMasks';
 import { pictureCaption } from './pictureNames';
 import { pickPicture, pictureGroup, picturePool, pictureThemes } from './picturePool';
 import { pictureColorMap, pictureMask } from './picturecross';
-import { SCENES, SCENE_DENSITY, SCENE_SIDES, isIconKey, isSceneKey, scene, sceneUrl, scenesOfSide } from './scenes';
+import { BIG_MIN_SIDE, BIG_SIDE, SCENES, SCENE_DENSITY, SCENE_SIDES, isIconKey, isSceneKey, scene, sceneUrl, scenesOfSide } from './scenes';
 
 describe('hand-composed scenes and sheet icons', () => {
   it('there are some of each kind, with unique keys, names and grids, on the supported sides', () => {
@@ -19,8 +19,10 @@ describe('hand-composed scenes and sheet icons', () => {
     expect(new Set(SCENES.map((s) => s.rows.join('/'))).size).toBe(SCENES.length);
     for (const s of SCENES) {
       expect(SCENE_SIDES, s.key).toContain(s.side);
-      expect(PICTURE_SIZES as readonly number[], s.key).toContain(s.side);
-      if (s.colors) expect(PICTURE_COLOR_SIZES as readonly number[], s.key).toContain(s.side);
+      if (s.side < BIG_MIN_SIDE) {
+        expect(PICTURE_SIZES as readonly number[], s.key).toContain(s.side);
+        if (s.colors) expect(PICTURE_COLOR_SIZES as readonly number[], s.key).toContain(s.side);
+      } else expect(s.side, s.key).toBeLessThanOrEqual(BIG_SIDE);
     }
   });
 
@@ -35,6 +37,7 @@ describe('hand-composed scenes and sheet icons', () => {
       expect(s.name, s.key).toMatch(/^[a-z][a-z' -]*[a-z]$/);
       expect(s.name, s.key).not.toMatch(/cross|star|letter|crescent|flag|rune/);
       expect(pictureCaption(s.key), s.key).toMatch(/^(A|An) [a-z][a-z' -]*[a-z]\.$/);
+      expect(pictureCaption(s.key).startsWith('An '), s.key).toBe(/^[aeiou]/.test(s.name));
       expect(sceneUrl(s.key), s.key).toMatch(/^data:image\/svg\+xml,/);
       if (s.colors) {
         expect(s.palette?.length, s.key).toBeGreaterThanOrEqual(2);
@@ -59,6 +62,23 @@ describe('hand-composed scenes and sheet icons', () => {
         expect(cs.count, `${s.key} unique`).toBe(1);
         expect(cs.capped, s.key).toBe(false);
       }
+    }
+  });
+
+  it('the 19 and 20 tile boards solve and grade quickly (each under a second on the line solver, the count search included)', () => {
+    const big = SCENES.filter((s) => s.side >= 19);
+    expect(big.length).toBeGreaterThan(10);
+    for (const s of big) {
+      const n = s.side;
+      const t0 = performance.now();
+      if (s.colors) {
+        const { rows, cols } = colorCluesOf(s.colors as number[], n, n);
+        expect(countColorSolutions({ w: n, h: n, rows, cols }, s.palette?.length ?? 3, undefined, 60000).count, s.key).toBe(1);
+      } else {
+        const { rows, cols } = cluesOfMask(s.mask, n, n);
+        expect(countSolutions({ w: n, h: n, rows, cols }, undefined, 60000).count, s.key).toBe(1);
+      }
+      expect(performance.now() - t0, `${s.key} solve time`).toBeLessThan(1000);
     }
   });
 
@@ -87,31 +107,45 @@ describe('scenes in the picture pool', () => {
 
   it('every side with scenes has them in its pool, and none leak into other pools', () => {
     for (const s of SCENES) {
-      expect(picturePool(s.side, s.colors !== undefined)).toContain(s.key);
-      expect(picturePool(s.side, s.colors === undefined)).not.toContain(s.key);
+      const at = s.side >= BIG_MIN_SIDE ? BIG_SIDE : s.side;
+      expect(picturePool(at, s.colors !== undefined)).toContain(s.key);
+      expect(picturePool(at, s.colors === undefined)).not.toContain(s.key);
     }
     for (const side of [5, 6, 7, 8, 9]) expect(picturePool(side, false).some((k) => isSceneKey(k))).toBe(false);
   });
 
-  it('scenes are the largest single group on a size that has them, with the photo-derived pictures still in the mix', () => {
-    for (const [side, colour] of [[12, false], [10, true], [12, true]] as const) {
-      expect(scenesOfSide(side, colour).length).toBeGreaterThan(0);
-      const sc = share(side, colour, 'scene');
-      expect(sc, `side ${side}${colour ? ' colour' : ''}`).toBeGreaterThan(0.3);
-      expect(sc, `side ${side}${colour ? ' colour' : ''}`).toBeLessThan(0.55);
-      expect(share(side, colour, 'monster') + share(side, colour, 'decal'), `side ${side}`).toBeGreaterThan(0.15);
-    }
-    const obj = share(15, false, 'object');
+  it('the sheet icons and colour scenes are a modest part of the mix on the sizes that have them, with the photo-derived pictures still in it', () => {
+    const obj = share(12, false, 'object');
     expect(obj).toBeGreaterThan(0.05);
     expect(obj).toBeLessThan(0.2);
-    expect(share(15, false, 'scene')).toBeGreaterThan(share(15, false, 'object'));
+    expect(share(12, false, 'monster') + share(12, false, 'decal')).toBeGreaterThan(0.2);
+    expect(scenesOfSide(15, true).length).toBeGreaterThan(5);
+    const sc = share(15, true, 'scene');
+    expect(sc).toBeGreaterThan(0.2);
+    expect(sc).toBeLessThan(0.45);
+    expect(share(15, true, 'monster') + share(15, true, 'decal')).toBeGreaterThan(0.15);
+  });
+
+  it('the big boards (a scene of 16 to 20 tiles a side) offer only scenes that fit the screen, with no photo-derived picture', () => {
+    for (const colour of [false, true]) {
+      const pool = picturePool(BIG_SIDE, colour);
+      expect(pool.length).toBeGreaterThan(10);
+      expect(pool.every((k) => isSceneKey(k) && (scene(k)?.side ?? 0) >= BIG_MIN_SIDE)).toBe(true);
+      for (let i = 0; i < 300; i++) {
+        const k = pickPicture(new Rng(900 + i), BIG_SIDE, colour, { maxSide: 17 }) as string;
+        expect(scene(k)?.side, k).toBeLessThanOrEqual(17);
+        expect(scene(k)?.side, k).toBeGreaterThanOrEqual(BIG_MIN_SIDE);
+      }
+    }
+    expect(share(BIG_SIDE, false, 'object')).toBeGreaterThan(0.2);
+    expect(share(BIG_SIDE, false, 'scene')).toBeGreaterThan(0.1);
   });
 
   it('boards generated at the top difficulties use scenes as drawn, in colour where they have it', () => {
     const seen = new Set<string>();
     for (let seed = 1; seed <= 400; seed++) {
       for (const d of [6, 7, 8, 10]) {
-        const inst = generatePuzzle({ kind: 'picturecross', seed, difficulty: d, theme: 'crypt' });
+        const inst = generatePuzzle({ kind: 'picturecross', seed, difficulty: d, theme: 'crypt', maxSide: 20 });
         if (inst.kind !== 'picturecross') throw new Error('kind');
         const key = inst.data.picture;
         if (!key || !isSceneKey(key)) continue;
@@ -128,5 +162,6 @@ describe('scenes in the picture pool', () => {
       }
     }
     expect(seen.size).toBeGreaterThanOrEqual(6);
+    expect([...seen].some((k) => (scene(k)?.side ?? 0) >= BIG_MIN_SIDE)).toBe(true);
   });
 });

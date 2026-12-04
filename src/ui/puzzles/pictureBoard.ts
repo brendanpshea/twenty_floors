@@ -297,7 +297,7 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
     cols: w + rowEm * 0.46 + 0.2,
     rows: rowsN + colEm * 0.46 + 0.2,
     toolRows: 2.2,
-    minCell: colour && w >= 10 ? 24 : 28,
+    minCell: colour && w >= 17 ? 20 : colour && w >= 10 ? 24 : w >= 17 ? 24 : 28,
     setCell(px) {
       const font = Math.max(11, Math.min(20, Math.round(px * 0.46)));
       el.style.setProperty('--pz-cell', `${px}px`);

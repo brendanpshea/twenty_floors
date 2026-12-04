@@ -54,7 +54,8 @@ def sheet(scenes, path, cols=4, cell=300, label_h=58):
         b = board(s, px)
         img.paste(b, (x + (cell - b.width) // 2, y + 12))
         d.rectangle([x + (cell - b.width) // 2 - 1, y + 11, x + (cell - b.width) // 2 + b.width, y + 12 + b.height], outline=(150, 140, 120))
-        cap = f"{s['side']}x{s['side']}  A {s['name']}."
+        art = 'An' if s['name'][0] in 'aeiou' else 'A'
+        cap = f"{s['side']}x{s['side']}  {art} {s['name']}."
         for j, line in enumerate(textwrap.wrap(cap, 38)[:2]):
             d.text((x + 14, y + 12 + b.height + 8 + j * 18), line, fill=(40, 40, 40), font=f)
     img.save(path)

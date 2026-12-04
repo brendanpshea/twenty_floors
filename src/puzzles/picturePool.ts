@@ -9,7 +9,7 @@ import { MONSTERS } from '../data/monsters';
 import type { ThemeId } from '../core/types';
 import type { Rng } from '../core/rng';
 import { PIXEL_SIDES, isPixelKey, pixelIcon, pixelIconsOfSide } from './pixelIcons';
-import { isSceneKey, scene, scenesOfSide } from './scenes';
+import { BIG_SIDE, isSceneKey, scene, scenesOfSide } from './scenes';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 
 export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel' | 'scene' | 'object';
@@ -166,6 +166,8 @@ export const monsterOnFloor = (key: string, floor: number): boolean => floor >= 
 export interface PoolWant {
   theme?: ThemeId;
   floor?: number;
+  /** The screen's longest board side: at BIG_SIDE only scenes that fit are offered. */
+  maxSide?: number;
 }
 
 /** Pictures with a stored shape at a side (the quality filter's survivors), in a stable order. Colour: those with a colour map. */
@@ -174,7 +176,10 @@ export function picturePool(side: number, colour: boolean): readonly string[] {
   const id = `${side}:${colour ? 1 : 0}`;
   let pool = poolCache.get(id);
   if (!pool) {
-    if (!colour && PIXEL_SIDES.includes(side)) {
+    if (side === BIG_SIDE) {
+      // the big boards: only the scenes and icons drawn at 16 tiles or more
+      pool = scenesOfSide(side, colour).map((s) => s.key);
+    } else if (!colour && PIXEL_SIDES.includes(side)) {
       // 5 x 5 and 6 x 6: only the hand-drawn icons (a downsampled painting is a blob at these sizes).
       pool = pixelIconsOfSide(side).map((i) => i.key);
     } else if (colour) {
@@ -205,6 +210,9 @@ export const RARE_CAP = 0.05;
 /** Shares of the picks on the sizes that have them: the composed scenes (one colour or colour) and the single objects. */
 export const SCENE_SHARE = 0.4;
 export const OBJECT_SHARE = 0.12;
+/** ... but no more than this much per picture the kind has on that side, so a handful of them are not shown over and over. */
+export const SCENE_PER_PICTURE = 0.05;
+export const OBJECT_PER_PICTURE = 0.015;
 
 /** The weighted buckets for a side. Exported for the tests (they measure the mix). */
 export function pictureBuckets(side: number, colour: boolean, want: PoolWant): Bucket[] {
@@ -227,6 +235,7 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
   const obj = mk(0);
   for (const key of pool) {
     const g = pictureGroup(key);
+    if (side === BIG_SIDE && want.maxSide !== undefined && (scene(key)?.side ?? 0) > want.maxSide) continue;
     const themes = pictureThemes(key);
     const on = want.theme !== undefined && themes.includes(want.theme);
     const push = (b: Bucket, w = 1): void => {
@@ -274,13 +283,22 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
   // The hand-composed scenes are the main draw on the big boards; the single objects from the icon sheets are a modest extra.
   const others = [...base, sil, itemMain, itemRare].filter((b) => b.keys.length > 0 && b.weight > 0);
   const restW = others.reduce((a, b) => a + b.weight, 0);
+  if (restW === 0) {
+    // the big boards (no photo-derived masks that large): scenes mostly, with the single objects now and then
+    // (weighted by the square root of how many each kind has, so a few scenes are not shown over and over)
+    scn.weight = Math.sqrt(scn.keys.length);
+    obj.weight = Math.sqrt(obj.keys.length);
+    return [scn, obj].filter((b) => b.keys.length > 0 && b.weight > 0);
+  }
   if (obj.keys.length > 0) {
-    obj.weight = (restW * OBJECT_SHARE) / (1 - OBJECT_SHARE);
+    const os = Math.min(OBJECT_SHARE, OBJECT_PER_PICTURE * obj.keys.length);
+    obj.weight = (restW * os) / (1 - os);
     others.push(obj);
   }
   if (scn.keys.length > 0) {
     const have = restW + obj.weight;
-    scn.weight = (have * SCENE_SHARE) / (1 - SCENE_SHARE);
+    const ss = Math.min(SCENE_SHARE, SCENE_PER_PICTURE * scn.keys.length);
+    scn.weight = (have * ss) / (1 - ss);
     others.push(scn);
   }
   return others;
