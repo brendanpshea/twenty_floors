@@ -17,7 +17,11 @@
       import { MONSTERS } from '/src/data/monsters.ts';
       import { variationFor } from '/src/render/variation.ts';
       import { gearRoleOf } from '/src/render/monsterGear.ts';
+      import { FACE_TUNING } from '/src/render/faces.ts';
+      import { HAIR_TUNING } from '/src/render/facialHair.ts';
       const q = new URLSearchParams(location.search);
+      // &face=0: the models as they were (no painted face, skin tone or coded hair). &expr=attack|hurt|dead|smug|neutral: the painted expression.
+      if (q.get('face') === '0') { FACE_TUNING.enabled = false; HAIR_TUNING.enabled = false; }
       const ids = (q.get('ids') ?? 'pirate,pirate_captain').split(',');
       const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35), elev: Number(q.get('elev') ?? 0.18) });
       window.__p = p;
@@ -26,9 +30,11 @@
       const looks = q.get('vary') === '1' ? defs.map((d, i) => {
         const id = `${q.get('seed') ?? 'e'}${i}`;
         const unique = d.role === 'boss';
-        return { variation: variationFor(id, unique), seed: id, gearRole: gearRoleOf(d), creatureType: q.get('look') === '0' ? undefined : d.type };
+        return { variation: variationFor(id, unique), seed: id, gearRole: gearRoleOf(d), creatureType: q.get('look') === '0' ? undefined : d.type, defId: d.id, unique };
       }) : undefined;
-      p.show(defs.map((d) => d.visual), looks ?? (q.get('look') === '0' ? undefined : defs.map((d) => ({ creatureType: d.type })))).then(() => { window.__gear = p.figures.map((f) => f.gearIds); document.title = 'ready'; });
+      p.show(defs.map((d) => d.visual), looks ?? (q.get('look') === '0' ? undefined : defs.map((d) => ({ creatureType: d.type })))).then(() => { window.__gear = p.figures.map((f) => f.gearIds);
+        if (q.get('expr')) p.figures.forEach((f) => f.face?.set(q.get('expr')));
+        window.__faces = p.figures.map((f) => f.face?.expression ?? null); document.title = 'ready'; });
     </script>
   </body>
 </html>

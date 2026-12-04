@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: portrait mismatch report</title>
+  </head>
+  <body>
+    <script type="module">
+      // Compares each face-capable monster model's own skin, hair and cloth colours with its portrait's (src/data/portraitColors.ts).
+      // Driven by tools/assets/portrait-mismatch.mjs, which prints window.__rows; the page itself shows nothing.
+      import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+      import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+      import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+      import { MONSTERS } from '/src/data/monsters.ts';
+      import { PORTRAIT_COLORS } from '/src/data/portraitColors.ts';
+      import { rigFor, colorClash } from '/src/render/faceRig.ts';
+      import { faceEligibility } from '/src/render/faces.ts';
+      const manifest = await (await fetch('assets/manifest.json')).json();
+      const L = new GLTFLoader();
+      L.setMeshoptDecoder(MeshoptDecoder);
+      const rows = [];
+      const done = new Map();
+      for (const d of MONSTERS) {
+        const entry = manifest.models[d.visual.model];
+        const portrait = PORTRAIT_COLORS[d.id];
+        if (!entry || !portrait) continue;
+        let rig = done.get(entry.url);
+        if (rig === undefined) {
+          const g = await L.loadAsync(entry.url);
+          rig = rigFor(entry.url, clone(g.scene));
+          done.set(entry.url, rig);
+        }
+        if (!rig) continue;
+        const names = [];
+        const g2 = await L.loadAsync(entry.url);
+        g2.scene.traverse((o) => { if (o.isMesh) names.push(o.name); });
+        if (!faceEligibility(d, d.visual, names).ok) continue;
+        rows.push({
+          id: d.id, model: d.visual.model, role: d.role,
+          skin: [rig.skin, portrait.skin], hair: [rig.hair, portrait.hair], cloth: [rig.cloth, portrait.cloth],
+          clash: { skin: colorClash(rig.skin, portrait.skin), hair: colorClash(rig.hair, portrait.hair), cloth: rig.cloth < 0 ? 0 : colorClash(rig.cloth, portrait.cloth) },
+        });
+      }
+      window.__rows = rows;
+      document.title = 'ready';
+    </script>
+  </body>
+</html>

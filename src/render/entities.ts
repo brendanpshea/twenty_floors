@@ -23,6 +23,7 @@ import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../c
 import { hpBandOf } from '../core/hpBand';
 import type { ModelCache, ModelLook } from './modelCache';
 import { variationFor } from './variation';
+import { expressionFor } from './faces';
 import { gearRoleOf, isUnique, monsterDef } from './monsterGear';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
@@ -293,6 +294,8 @@ export class EntityManager {
       look.seed = id;
       look.gearRole = gearRoleOf(def);
       look.creatureType = def.type;
+      look.defId = def.id;
+      look.unique = unique;
       if (vary) {
         e.varyScale = vary.scale;
         e.varyWidth = vary.width;
@@ -1046,6 +1049,8 @@ export class EntityManager {
       }
     }
     const shot = pending && pending.started ? pending : null;
+    // Painted face follows what the figure is doing (strike snarls, hit winces, death closes the eyes).
+    e.figure.face?.set(expressionFor((pending ?? shot)?.anim, e.dead || pending?.anim === 'death'));
     let u = 0;
     if (shot) {
       shot.t += dt;
