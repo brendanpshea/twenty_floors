@@ -48,6 +48,10 @@ export type BarkKind =
   | 'keyholderFlees'
   | 'vampireMist'
   | 'coffinArrive'
+  /** Parley (src/rules/parley.ts): a talker offers a game instead of a fight; the hero wins it (the talker joins); the hero loses (the fight begins). */
+  | 'parleyOffer'
+  | 'parleyWin'
+  | 'parleyLose'
   /** Floor 1, once a run: a remark about the hero's species (SPECIES_BARKS). */
   | 'meetSpecies';
 
@@ -99,6 +103,9 @@ export const BARK_KINDS: Record<BarkKind, BarkKindDef> = {
   keyholderFlees: { tier: 'core', major: true, teach: false },
   vampireMist: { tier: 'core', major: true, teach: false },
   coffinArrive: { tier: 'core', major: true, teach: false },
+  parleyOffer: { tier: 'core', major: true, teach: false },
+  parleyWin: { tier: 'core', major: true, teach: false },
+  parleyLose: { tier: 'core', major: true, teach: false },
   meetSpecies: { tier: 'extra', major: false, teach: true },
 };
 
@@ -146,6 +153,9 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
+    parleyOffer: ['A game? Careful.', 'Think before you answer.'],
+    parleyWin: ['Well reasoned!', 'You outwitted it.'],
+    parleyLose: ['Wrong! Draw your steel!', 'Ready yourself!'],
   },
   beast: {
     teachStance: ['*chirp*'],
@@ -184,6 +194,9 @@ export const DEFAULT_POOLS: Record<CompanionDef['voice'], BarkPool> = {
     keyholderFlees: ['*growl*'],
     vampireMist: ['*growl*'],
     coffinArrive: ['*growl*'],
+    parleyOffer: ['*growl*'],
+    parleyWin: ['*chirp!*'],
+    parleyLose: ['*growl*'],
   },
 };
 
@@ -227,6 +240,9 @@ export const BARKS: Record<string, BarkPool> = {
     keyholderFlees: ['It opened the boss door!', 'It ran to its master!', 'They will face us together.'],
     vampireMist: ["It'll lie in its coffin.", 'Finish it at its coffin!'],
     coffinArrive: ['The coffin! End it now!', 'It is weak. Strike!'],
+    parleyOffer: ['A game? Careful.', 'Think before you play.'],
+    parleyWin: ['Well reasoned!', 'You outwitted it.'],
+    parleyLose: ['A pity. Draw your steel!', 'Ready yourself!'],
   },
   // Pseudodragon: speaks in your head (its limited telepathy). Proud, quick, a little smug; loves fire.
   pseudodragon: {
@@ -266,6 +282,9 @@ export const BARKS: Record<string, BarkPool> = {
     keyholderFlees: ['It fled to its master!', 'It opened the boss door!'],
     vampireMist: ['Mist! It flees to its coffin.', 'Coffin. Finish it there.'],
     coffinArrive: ['The coffin! Burn it!', 'It is weak. End it!'],
+    parleyOffer: ['A game? Beware.', 'Ooh, a puzzle. Careful.'],
+    parleyWin: ['Ha! Outsmarted it!', 'Clever, you.'],
+    parleyLose: ['Oops. Fight time!', 'Stand ready!'],
   },
   // Blink Dog: a fey hound; you understand it through your bond. Eager, loyal, short bursts, led by its nose.
   blink_dog: {
@@ -305,6 +324,9 @@ export const BARKS: Record<string, BarkPool> = {
     keyholderFlees: ['It ran to the boss!', 'Boss door is open!'],
     vampireMist: ['It went to its coffin!', 'Find the coffin!'],
     coffinArrive: ['Coffin! It is here!', 'Weak now! Bite it!'],
+    parleyOffer: ['A game? Careful.', 'Think hard, friend.'],
+    parleyWin: ['You were right! Good!', 'Clever one!'],
+    parleyLose: ['It tricked us! Fight!', 'Wrong! Get ready!'],
   },
 };
 

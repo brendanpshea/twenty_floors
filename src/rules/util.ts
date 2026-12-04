@@ -65,3 +65,7 @@ export function flagPool(name: string): Creature['resources'][string] {
 export function isHiddenResource(key: string): boolean {
   return key.startsWith('_');
 }
+
+/** The hidden flag a parley ally carries (src/rules/parley.ts): a talker that won over by the hero's game and fights for it for the rest of the floor. Not a summon. */
+export const PARLEY_FLAG = '_parley';
+export const isParleyAlly = (c: { resources: Record<string, unknown> }): boolean => c.resources[PARLEY_FLAG] !== undefined;

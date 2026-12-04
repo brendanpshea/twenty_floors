@@ -108,6 +108,19 @@ export interface CompanionRuntime {
   dispersed: boolean;
 }
 
+/**
+ * The floor's parley (HOUSE RULE, src/rules/parley.ts, src/game/parley.ts): the key-carrier is a talker that offers a game. One attempt per
+ * floor. Saved in the resume snapshot (phase and surprise); the carrier's own changes (it is an ally once won) ride in its creature diff.
+ */
+export interface ParleyState {
+  /** The talker that carries the key (a creature id). */
+  carrierId: string;
+  /** open: not offered yet; declined: the hero chose to fight; won: the talker is the hero's ally; lost: the game was lost and the fight follows. */
+  phase: 'open' | 'declined' | 'won' | 'lost';
+  /** The foes get a free surprise round in the fight that follows a lost game (cleared when that fight ends). */
+  surprise: boolean;
+}
+
 export type FloorMode = 'explore' | 'combat';
 
 /** Everything about the floor in play. Plain data, shared by the controllers. */
@@ -127,6 +140,8 @@ export interface FloorState {
   objectives: Map<number, ObjectivePlan>;
   /** The floor's escaper (a key-holder caster, or the vampire boss), when it has one. */
   escape: EscapeState | null;
+  /** The floor's parley, when its key-carrier offers a game (src/game/parley.ts). */
+  parley: ParleyState | null;
   /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
   summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
@@ -274,7 +289,7 @@ export function isEntityVisible(state: FloorState, id: string): boolean {
 }
 
 export function livingMonsters(state: FloorState): MonsterState[] {
-  return state.monsters.filter((m) => !m.creature.dead && m.creature.hp > 0);
+  return state.monsters.filter((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.faction !== 'ally');
 }
 
 /**
@@ -291,7 +306,7 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean; cross
   return (p) =>
     (comp !== null && comp.pos.x === p.x && comp.pos.y === p.y) ||
     state.summons.some((s) => !s.dead && s.hp > 0 && s.pos.x === p.x && s.pos.y === p.y) ||
-    state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
+    state.monsters.some((m) => !m.creature.dead && m.creature.hp > 0 && m.creature.faction !== 'ally' && m.creature.pos.x === p.x && m.creature.pos.y === p.y && !(stepOver && (SIZE_RANK[m.creature.size] ?? 2) > (SIZE_RANK[state.player.size] ?? 2))) ||
     state.objects.some((o) => !o.creature.dead && o.creature.hp > 0 && o.creature.pos.x === p.x && o.creature.pos.y === p.y) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||

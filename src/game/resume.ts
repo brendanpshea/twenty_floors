@@ -66,6 +66,8 @@ export interface FloorBase {
   lock?: [number, number];
   /** The escaper: [escaped | met << 1, the room it went to or -1]. Absent when the floor has none (and in older snapshots). */
   escape?: [number, number];
+  /** The parley: [phase (0 open, 1 declined, 2 won, 3 lost), surprise]. Absent when the floor has none (and in older snapshots). The talker's own changes (it is an ally once won) are in `monsters`. */
+  parley?: [number, number];
   /** Attackable objects: hit points left by index in placement order (0 = broken). Absent in older snapshots. */
   objects?: number[];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */

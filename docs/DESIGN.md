@@ -148,8 +148,9 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
 - **Gold has to buy more than healing potions.** SRD gear with tactical uses
   (oil, alchemist's fire, holy water, caltrops, nets), spell scrolls, other
   potions, services; limited stock and limited carrying.
-- **Later:** NPCs and monsters who offer a game instead of a fight (chess
-  problems, word games, riddles, wagers), built on the same puzzle system.
+- **Parley:** a talking foe can offer a game instead of a fight (see "Parley
+  (HOUSE RULE)"). More games (chess problems, word games, riddles, wagers)
+  can follow on the same plumbing.
 - **Skill should pay.** Balance compares a naive scripted hero with one that
   uses terrain and targets sensibly; thinking should win by a wide margin.
 
@@ -383,6 +384,27 @@ Barks exist for the key-holder fleeing, the mist and the coffin in each companio
 ### Lair actions (floors 10-19, HOUSE RULE built on the SRD's lair actions)
 
 A boss with a lair list (white, silver and green adult dragons, aboleth, lich, mummy lord, vampire; `src/data/monsters/lairActions.ts`) takes one lair turn a round on Initiative count 20 while it lives and the fight is in its boss room with a hero-side creature in it: it lands what it announced on the last lair turn, then announces the next (never the same one twice running), its cells marked on the board so the hero always has a turn to step out. A violet "Lair" chip stands on the initiative strip. An action is data (a burst, a line or a boss-centred area; a save, damage, a condition or a shove; difficult ground, slick ice, hurting ground for some rounds; or a summoned spirit). Monsters ignore the marks and are never hurt by them; the sim bot and the companion keep off marked cells. Everything, the numbers, the table of bosses and measurements is in docs/BOSS_KITS.md ("Lair actions"); the engine is `lairTurn` in `src/rules/combat.ts` and the tunables `LAIR_ACTIONS` in `src/rules/lairActions.ts`. The adult red dragon's actions exist only in data: floor 20 keeps its own system (below). The late-boss ramp is reduced on these bosses (`LATE_BOSS.perBoss`) so the lair does the work.
+
+### Parley (floors 3+, HOUSE RULE)
+
+Not in the SRD. On about three floors in ten (`PARLEY_TUNING` in `src/rules/parley.ts`: `chance` 0.3, `minFloor` 3) whose key is carried by a foe, that
+carrier is a **talker**: a humanoid, hag, fey, devil, naga, sphinx, vampire, wight or lich (`PARLEY_TALKERS`; never a beast, ooze, mindless undead or
+construct). It is the strongest talker already in the key's room, or the strongest foe there is swapped for a talker of about its strength that fits the
+floor's theme and depth, and it gets a made-up name and epithet like a boss. Chosen from the floor seed, so the game and the balance harness agree; nothing new is saved.
+**No bane** is hidden on a parley floor.
+
+When the fight with the talker would start, an offer card in its voice gives two choices, **Fight** or **Play**. One attempt a floor. The game is
+**knights and knaves** (ported from the owner's puzzle pack, `src/puzzles/knights/`): the talker and its guards are the islanders, named by the game's
+own name generator (never the pack's names), their sentences rebuilt from the claim trees, the yes/no questions dressed as dungeon facts. The puzzle
+shows the worlds table (tap a row to cross it off) and, after a wrong answer, why. The pack's rating (470 to 2400) maps to a 1 to 10 level kept per kind
+and nudged up with depth.
+
+- **Win:** the hero gets the key and the talker **joins the hero** as an AI ally for the rest of the floor. Its guards still fight.
+- **Lose:** the fight starts at once and the foes get a free surprise round (they all act before the hero's side in round one).
+- **Fight** or backing out: a plain fight, and the game is not offered again.
+- Companion barks for the offer, a win and a loss (`parleyOffer`, `parleyWin`, `parleyLose`), at most 28 characters, one voiced line each.
+- The bot (autoplay and the balance harness) always plays, and wins with a chance from the puzzle level (`botWinChance`). `PARLEY_CONTROL.mode`
+  ('auto', 'on', 'off') forces it for tests; `parleyFloors.test.ts` (`PARLEYFLOORS=1`) compares parley floors with the same floors under a bane.
 
 ### Boss kits, names and the intro (HOUSE RULES)
 

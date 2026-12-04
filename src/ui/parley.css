@@ -1,0 +1,162 @@
+/* The parley (src/ui/parley.ts): the offer card (reuses the boss intro card) and the knights and knaves puzzle (reuses the puzzle panel). */
+
+.tf-layer--bossintro.tf-pk-open {
+  cursor: default;
+}
+.tf-pk-stakes {
+  margin-top: 10px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+}
+.tf-pk-win {
+  color: var(--tf-teal-hi);
+}
+.tf-pk-lose {
+  color: var(--tf-amber);
+}
+
+.tf-pk .tf-pz-panel {
+  width: min(560px, calc(100vw - 16px));
+}
+.tf-pk-main {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+  overflow-y: auto;
+}
+.tf-pk-main > * {
+  flex-shrink: 0;
+}
+.tf-pk .tf-pz-btn[hidden] {
+  display: none;
+}
+.tf-pk-says {
+  margin: 0;
+  padding: 8px 10px 8px 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 14px;
+}
+.tf-pk-says li {
+  margin: 3px 0;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+.tf-pk-says li.is-hint {
+  background: rgba(227, 154, 61, 0.2);
+}
+.tf-pk-name {
+  font-weight: 600;
+  color: var(--tf-gold-hi);
+}
+.tf-pk-muted {
+  color: var(--tf-dim);
+  font-style: italic;
+}
+.tf-pk-tablewrap {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tf-pk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.tf-pk-table caption {
+  text-align: left;
+  padding-bottom: 4px;
+  color: var(--tf-dim);
+  font-size: 12px;
+}
+.tf-pk-table th,
+.tf-pk-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--tf-line-soft);
+  text-align: left;
+  vertical-align: middle;
+}
+.tf-pk-table th {
+  color: var(--tf-gold);
+  font-weight: 600;
+}
+.tf-pk-table tbody tr {
+  cursor: pointer;
+}
+.tf-pk-cross {
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--tf-line);
+  border-radius: 6px;
+  background: var(--tf-ink-2);
+  color: var(--tf-blood-hi);
+  line-height: 1;
+}
+.tf-pk-role {
+  text-transform: capitalize;
+}
+.tf-pk-knight {
+  color: var(--tf-teal-hi);
+}
+.tf-pk-knave {
+  color: #f1a3a6;
+}
+.tf-pk-spy {
+  color: var(--tf-violet);
+}
+.tf-pk-table tr.is-crossed td:not(:first-child):not(.tf-pk-why) {
+  text-decoration: line-through;
+  opacity: 0.45;
+}
+.tf-pk-table tr.is-hint {
+  background: rgba(227, 154, 61, 0.18);
+}
+.tf-pk-table tr.is-marked {
+  background: rgba(226, 74, 80, 0.22);
+}
+.tf-pk-why {
+  min-width: 0;
+  color: var(--tf-dim);
+  font-size: 12px;
+}
+.tf-pk-answers {
+  display: grid;
+  gap: 8px;
+}
+.tf-pk-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.tf-pk-answer .tf-pk-name {
+  flex: 1 1 100%;
+}
+.tf-pk-choice {
+  min-height: 40px;
+  flex: 0 1 auto;
+}
+.tf-pk-choice[aria-pressed='true'] {
+  border-color: var(--tf-gold-hi);
+  background: linear-gradient(180deg, #4a3d1f, #2d2514);
+  color: var(--tf-gold-hi);
+}
+.tf-pk-note {
+  min-height: 1.4em;
+  font-size: 14px;
+  color: var(--tf-dim);
+}
+.tf-pk-note.is-good {
+  color: var(--tf-teal-hi);
+}
+.tf-pk-note.is-bad {
+  color: #f1a3a6;
+}
+.tf-pk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}

@@ -20,6 +20,7 @@ import { chestCell, enrichRoom, seedHazards } from './stage';
 import { addWalls } from './walls';
 import { placeCaches } from './caches';
 import { placeLock } from './lock';
+import { parleyFloor } from '../rules/parley';
 
 export interface FloorRequest {
   seed: number;
@@ -187,6 +188,12 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
   // The locked side room and its key (src/gen/lock.ts): after the caches (the key hides in one), own rng stream, nothing moved.
   const lock = placeLock(plan, rng.fork('lock'));
   if (lock) plan.lock = lock;
+  // Parley (HOUSE RULE, src/rules/parley.ts): on some floors whose key a foe carries, that foe offers a game instead of a fight, and parley replaces the
+  // boss's bane (the cache that held it stays an ordinary cache). From the seed alone, so a resumed floor and the balance harness agree.
+  if (parleyFloor(plan)) {
+    plan.parley = true;
+    for (const c of plan.caches ?? []) delete c.bane;
+  }
   // Room composition: clutter budget, one story per room, clusters instead of stragglers (src/gen/compose.ts).
   composePlan(plan, rng.fork('compose'));
   if (plan.decals && plan.decals.length === 0) delete plan.decals;

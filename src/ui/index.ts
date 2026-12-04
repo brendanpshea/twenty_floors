@@ -25,6 +25,7 @@ import { Hud } from './hud';
 import { buildHub } from './hub';
 import { buildInventory } from './inventory';
 import { BossIntroCard } from './bossIntro';
+import { ParleyOfferCard, createParleyView } from './parley';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { LootToast } from './lootToast';
 import { TrackToast } from './trackToast';
@@ -70,6 +71,7 @@ export function createUi(root: HTMLElement): GameUi {
   let screenOpen = false;
 
   const bossIntroCard = new BossIntroCard(introLayer);
+  const parleyCard = new ParleyOfferCard(introLayer);
   const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const actionToasts = new ActionToasts(toastLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const trackToast = new TrackToast(trackLayer, () => screenOpen || confirmOpen || puzzleOpen);
@@ -87,6 +89,7 @@ export function createUi(root: HTMLElement): GameUi {
   let confirmOpen = false;
   let puzzleOpen = false;
   const puzzleView = createPuzzleView(puzzleLayer);
+  const parleyView = createParleyView(puzzleLayer);
   // Kinds of lock the player has met (the first time shows the explainer); kept across sessions when storage works.
   const seenKinds = new Set<PuzzleKind>();
   try {
@@ -267,6 +270,23 @@ export function createUi(root: HTMLElement): GameUi {
         syncInert();
       }
     },
+
+    /** The parley's knights and knaves puzzle over the paused floor. Always resolves. */
+    playParley: async (req) => {
+      tooltip.hide();
+      puzzleOpen = true;
+      syncInert();
+      try {
+        return await parleyView.play(req);
+      } finally {
+        puzzleOpen = false;
+        syncInert();
+      }
+    },
+
+    parleyOffer: (info) => parleyCard.show(info),
+
+    parleyOfferEnd: () => parleyCard.close(),
 
     showDeath: (info) => modal<'retry' | 'quit'>((done) => buildDeath(info, done)),
 

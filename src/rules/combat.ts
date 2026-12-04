@@ -48,7 +48,7 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
-import { abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide, isObject } from './util';
+import { abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide, isObject, isParleyAlly } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
@@ -2272,13 +2272,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       m.dead = true;
       emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
     }
-    if (target.faction === 'ally' && !isSummon(target)) log(`${target.name} is dispersed.`);
+    if (target.faction === 'ally' && !isSummon(target)) log(isParleyAlly(target) ? `${target.name} falls.` : `${target.name} is dispersed.`);
     endConcentration(target, 'dead');
     dismissSummonsOf(target.id, 'summoner');
   }
 
   /** A companion is still in the fight: alive and not turned to stone (the condition for the hero to fall Downed instead of dead). */
-  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && !isSummon(o) && isAlive(o) && !hasCondition(o, 'petrified'));
+  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && !isSummon(o) && !isParleyAlly(o) && isAlive(o) && !hasCondition(o, 'petrified'));
 
   /** HOUSE RULE (Downed, not dead): the hero falls Unconscious (incapacitated, prone: SRD Unconscious) at 0 HP. */
   function goDown(t: Creature): void {
@@ -5791,6 +5791,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           a.g - b.g ||
           a.i - b.i,
       );
+      // HOUSE RULE (parley lost): the foes get a free surprise round: every enemy acts before the hero's side in the first round.
+      if (options.foesFirst) rolled.sort((a, b) => Number(b.c.faction === 'enemy') - Number(a.c.faction === 'enemy'));
       for (const r of rolled) order.push(r.c.id);
       // The boss's lair acts on count 20, losing ties: after every creature that rolled 20 or more.
       // (A boss met away from its boss room, such as a vampire at its coffin, brings no lair with it.)

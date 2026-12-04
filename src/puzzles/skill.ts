@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng';
 import { PUZZLE_KINDS } from './types';
 import type { Grade, PlayerSkill, PuzzleKind, PuzzleResult } from './types';
+import type { RatedKind } from '../core/types';
 
 /** New players start gentle. */
 export const START_RATING = 2;
@@ -14,7 +15,7 @@ export function newSkill(): PlayerSkill {
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 /** The rating used for a kind: its own once played, otherwise the overall one. */
-export function ratingFor(skill: PlayerSkill, kind: PuzzleKind): number {
+export function ratingFor(skill: PlayerSkill, kind: RatedKind): number {
   return skill.byKind[kind] ?? skill.overall;
 }
 
@@ -27,7 +28,7 @@ export function seenKinds(skill: PlayerSkill): PuzzleKind[] {
  * Difficulty 1..10 from the player's rating for this kind, nudged up by up to
  * ~1.5 levels from depth 1 to depth 20 so deeper chests are a little harder.
  */
-export function nextDifficulty(skill: PlayerSkill, kind: PuzzleKind, depth: number): number {
+export function nextDifficulty(skill: PlayerSkill, kind: RatedKind, depth: number): number {
   const d = Math.max(1, Math.min(20, depth));
   const nudge = (1.5 * (d - 1)) / 19;
   return clamp(Math.round(ratingFor(skill, kind) + nudge), 1, 10);
@@ -40,7 +41,7 @@ function expected(rating: number, difficulty: number): number {
 }
 
 /** Elo-like update: the more the result beats expectation, the more the rating moves. K shrinks as games accumulate. */
-export function updateSkill(skill: PlayerSkill, kind: PuzzleKind, difficulty: number, result: PuzzleResult): PlayerSkill {
+export function updateSkill(skill: PlayerSkill, kind: RatedKind, difficulty: number, result: PuzzleResult): PlayerSkill {
   const playedKind = skill.playedByKind[kind] ?? 0;
   // Measured at the original pace, so easier reward thresholds do not make the model think the player is stronger.
   const score = SCORE[result.paceGrade ?? result.grade];

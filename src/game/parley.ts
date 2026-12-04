@@ -1,0 +1,236 @@
+import { Rng, hashSeed } from '../core/rng';
+import type { GridPos, ParleyOfferInfo, ParleyRequest, PuzzleResult } from '../core/types';
+import { MAX_ISLANDERS, makeKnights, promptFor, type KnightsPuzzle } from '../puzzles/knights';
+import { nextDifficulty, updateSkill } from '../puzzles/skill';
+import { PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
+import { familyOf, generateName, shortName, type BossFamily } from '../rules/bossNames';
+import { cellDistance } from './fog';
+import { giveKey } from './lock';
+import { companionSpot } from './party';
+import { samePos, setEntityVisible, type MonsterState, type ParleyState, type SessionCtx } from './floorState';
+
+/** The pack's own names: never an islander here (the names come from the game's own made-up name generator). */
+const PACK_NAMES = new Set(['Abel', 'Bob', 'Alice', 'Bess', 'Agnes', 'Beatrice', 'Arthur', 'Basil', 'Clara', 'Carol', 'Conrad', 'Cedric']);
+
+/** The hero's ally of this floor: the talker that won the game and joined, while it stands. */
+export function parleyAlly(state: SessionCtx['state']): MonsterState | undefined {
+  if (state.parley?.phase !== 'won') return undefined;
+  return state.monsters.find((m) => m.creature.id === state.parley?.carrierId && m.creature.faction === 'ally' && !m.creature.dead && m.creature.hp > 0);
+}
+
+/** The names of the islanders besides the sub-boss: made up from the sub-boss's family, once per floor, in a fixed order. */
+export function islanderNames(seed: number, family: BossFamily, bossName: string): string[] {
+  const out: string[] = [];
+  const taken = new Set<string>([bossName]);
+  for (let i = 0; out.length < MAX_ISLANDERS - 1 && i < 200; i++) {
+    const name = generateName(family, new Rng(hashSeed(seed, `parley:island:${i}`)));
+    if (taken.has(name) || PACK_NAMES.has(name)) continue;
+    taken.add(name);
+    out.push(name);
+  }
+  return out;
+}
+
+/** The puzzle of a floor's parley, at the player's rating (1..10, nudged up a little with depth). Same floor, same rating: the same puzzle. */
+export function parleyPuzzle(ctx: SessionCtx, carrier: MonsterState): { puzzle: KnightsPuzzle; difficulty: number } {
+  const { state } = ctx;
+  const difficulty = nextDifficulty(ctx.puzzleSkill(), 'knights', state.depth);
+  const family = familyOf(carrier.creature.defId, carrier.def?.type);
+  const boss = shortName(carrier.creature);
+  const seed = hashSeed(state.plan.seed, 'parley:puzzle');
+  return { puzzle: makeKnights(seed, difficulty, boss, islanderNames(state.plan.seed, family, boss)), difficulty };
+}
+
+/** The hostile talker among the foes a fight is about to start with, when its game has not been offered yet. */
+function openCarrier(ctx: SessionCtx, monsters: MonsterState[]): MonsterState | undefined {
+  const { state, deps } = ctx;
+  const p = state.parley;
+  if (!p || p.phase !== 'open' || deps.options.peace) return undefined;
+  return monsters.find((m) => m.creature.id === p.carrierId && m.creature.faction === 'enemy' && !m.creature.dead && m.creature.hp > 0);
+}
+
+/** How a parley ended, for the fight that may follow. */
+export interface ParleyOutcome {
+  /** The foes still to fight (the talker is not one of them once it has joined). */
+  monsters: MonsterState[];
+}
+
+/**
+ * The offer (before combat begins): the talker's card with Fight or Play; Play is the knights and knaves puzzle. Win: the key and the talker
+ * joins the hero (its guards still fight). Lose: the fight starts at once and the foes get a free surprise round (`state.parley.surprise`).
+ * Fight (or no way to offer): the fight as it was. One attempt a floor: the phase leaves 'open' for good as soon as it is answered.
+ * The bot always plays, and wins with a chance from the puzzle's rating (src/rules/parley.ts botWinChance).
+ */
+export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Promise<ParleyOutcome> {
+  const { state, deps } = ctx;
+  const carrier = openCarrier(ctx, monsters);
+  const parley = state.parley;
+  if (!carrier || !parley) return { monsters };
+  const bot = deps.options.autoplay === true;
+  if (!bot && (typeof deps.ui.parleyOffer !== 'function' || typeof deps.ui.playParley !== 'function')) return { monsters };
+  const c = carrier.creature;
+  const family = familyOf(c.defId, carrier.def?.type);
+  const seed = state.plan.seed;
+  let win: boolean;
+  if (bot) {
+    const { difficulty } = parleyPuzzle(ctx, carrier);
+    win = state.floorRng.fork('parley:bot').next() < botWinChance(difficulty);
+  } else {
+    ctx.barks?.parley('offer');
+    deps.renderer.focusCamera(c.pos);
+    const info: ParleyOfferInfo = {
+      defId: c.defId,
+      key: c.id,
+      depth: state.depth,
+      name: shortName(c),
+      epithet: c.epithet ?? '',
+      typeLabel: carrier.def?.name ?? c.name,
+      line: parleyLine(seed, family),
+      win: 'the key, and it joins you for the floor.',
+      lose: 'it strikes first.',
+    };
+    let choice: 'fight' | 'play';
+    try {
+      choice = await (deps.ui.parleyOffer as NonNullable<typeof deps.ui.parleyOffer>)(info);
+    } finally {
+      deps.ui.parleyOfferEnd?.();
+    }
+    if (choice === 'fight') {
+      parley.phase = 'declined';
+      return { monsters };
+    }
+    const { puzzle, difficulty } = parleyPuzzle(ctx, carrier);
+    const req: ParleyRequest = { title: `A game with ${shortName(c)}`, foe: shortName(c), prompt: promptFor(puzzle), data: puzzle.data, bossIndex: puzzle.bossIndex, difficulty, type: puzzle.type };
+    parley.phase = 'declined'; // answered for good, whatever happens next (a closed tab is a forfeit)
+    const r = await (deps.ui.playParley as NonNullable<typeof deps.ui.playParley>)(req);
+    win = r.solved && !r.backedOut;
+    if (r.backedOut) {
+      // Left the table: no game, no penalty; the fight as it was.
+      return { monsters };
+    }
+    const grade = r.solved ? (r.hintsUsed === 0 ? 'gold' : 'silver') : 'none';
+    const result: PuzzleResult = { outcome: r.solved ? 'solved' : 'failed', grade, seconds: r.seconds, mistakes: r.solved ? 0 : 1, hintsUsed: r.hintsUsed, moves: 0, paceGrade: grade };
+    ctx.setPuzzleSkill(updateSkill(ctx.puzzleSkill(), 'knights', difficulty, result));
+  }
+  if (win) {
+    parley.phase = 'won';
+    joinHero(ctx, carrier);
+    ctx.say(`${shortName(c)} yields. ${parleyWinLine(seed)}`);
+    ctx.say('You get the key. It joins you for this floor.');
+    giveKey(ctx);
+    ctx.barks?.parley('win');
+    ctx.hud();
+    return { monsters: monsters.filter((m) => m !== carrier) };
+  }
+  parley.phase = 'lost';
+  parley.surprise = true;
+  ctx.say(`${shortName(c)}: "${parleyLoseLine(seed)}"`);
+  ctx.barks?.parley('lose');
+  return { monsters };
+}
+
+/** The talker becomes the hero's ally: its creature changes side, its figure is drawn again as one of the party and stands beside the hero. */
+function joinHero(ctx: SessionCtx, m: MonsterState): void {
+  const { state, deps } = ctx;
+  const c = makeParleyAlly(m.creature);
+  deps.renderer.removeEntity(c.id);
+  const spot = allySpot(ctx, c.pos);
+  if (spot) c.pos = spot;
+  deps.renderer.spawnEntity(c.id, c.visual, c.pos, { faction: 'ally', size: c.size });
+  deps.renderer.setEntityState(c.id, { visible: true, hpFraction: c.maxHp > 0 ? c.hp / c.maxHp : 1, keyed: false });
+  state.entityVisible.set(c.id, true);
+  setEntityVisible(ctx, c.id, true);
+}
+
+/** A free cell beside the hero for the ally (not the hero's, the companion's or a foe's). */
+function allySpot(ctx: SessionCtx, from: GridPos): GridPos | null {
+  const { state } = ctx;
+  const comp = state.companion && !state.companion.dispersed ? state.companion.creature.pos : null;
+  for (let r = 1; r <= 4; r++) {
+    let best: { p: GridPos; d: number } | null = null;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const p = { x: state.player.pos.x + dx, y: state.player.pos.y + dy };
+        if (!state.nav.inBounds(p) || !state.nav.isWalkable(p) || state.nav.hazardAt(p) !== 'none') continue;
+        if (samePos(p, state.plan.exit) || (comp && samePos(p, comp)) || state.chests.some((ch) => samePos(ch.pos, p)) || state.restSites.some((s) => samePos(s.pos, p))) continue;
+        if (state.monsters.some((o) => o.creature.faction === 'enemy' && !o.creature.dead && samePos(o.creature.pos, p))) continue;
+        if (state.traps.some((t) => t.spotted && !t.spent && samePos(t.pos, p))) continue;
+        const d = cellDistance(from, p);
+        if (!best || d < best.d) best = { p, d };
+      }
+    }
+    if (best) return best.p;
+  }
+  return null;
+}
+
+/** Put the ally on a free cell beside the hero as a fight starts (the companion's own rule: close, and not on the hero). */
+export function placeAlly(ctx: SessionCtx): void {
+  const ally = parleyAlly(ctx.state);
+  if (!ally) return;
+  const c = ally.creature;
+  if (cellDistance(c.pos, ctx.state.player.pos) <= 3 && !samePos(c.pos, ctx.state.player.pos)) return;
+  const spot = companionSpot(ctx.state, ctx.state.player.pos, c.pos, 3) ?? allySpot(ctx, c.pos);
+  if (!spot) return;
+  c.pos = spot;
+  ctx.deps.renderer.placeEntity(c.id, spot);
+}
+
+/** After each step: the ally follows the hero, taking the cell the companion (or the hero) left. Far behind or cut off, it appears beside the hero. */
+export function allyFollows(ctx: SessionCtx, heroFrom: GridPos, trail: GridPos): Promise<void> {
+  const { state, deps } = ctx;
+  const ally = parleyAlly(state);
+  if (!ally) return Promise.resolve();
+  const c = ally.creature;
+  const target = samePos(trail, heroFrom) ? heroFrom : trail;
+  if (samePos(c.pos, target)) return Promise.resolve();
+  const d = cellDistance(c.pos, target);
+  const path = d <= 3 ? state.nav.findPath(c.pos, target, { maxCost: 4 }) : null;
+  if (!path || path.length === 0 || samePos(target, state.player.pos)) {
+    if (d <= 1 && !samePos(target, state.player.pos)) {
+      c.pos = { ...target };
+      return deps.renderer.moveEntity(c.id, [target]);
+    }
+    const spot = companionSpot(state, state.player.pos, c.pos, 3);
+    if (spot) {
+      c.pos = spot;
+      deps.renderer.placeEntity(c.id, spot);
+    }
+    return Promise.resolve();
+  }
+  c.pos = { ...target };
+  return deps.renderer.moveEntity(c.id, path);
+}
+
+/**
+ * After a won fight: an ally at or under PARLEY_TUNING.allyLeavesAt of its hit points leaves (the weakening knob, off unless the harness
+ * says so); one that fell stays down. Returns true when it left.
+ */
+export function afterFightAlly(ctx: SessionCtx): boolean {
+  const ally = parleyAlly(ctx.state);
+  if (!ally || !allyLeaves(ally.creature)) return false;
+  const c = ally.creature;
+  c.dead = true;
+  c.hp = 0;
+  ctx.deps.renderer.setEntityState(c.id, { dead: true, visible: false, hpFraction: 0 });
+  ctx.state.entityVisible.set(c.id, false);
+  ctx.say(`${shortName(c)} has had enough and leaves.`);
+  return true;
+}
+
+export { PARLEY_TUNING };
+
+const PHASES: ParleyState['phase'][] = ['open', 'declined', 'won', 'lost'];
+
+/** The parley as the resume snapshot keeps it: [phase, surprise]. */
+export function parleyBits(p: ParleyState): [number, number] {
+  return [PHASES.indexOf(p.phase), p.surprise ? 1 : 0];
+}
+
+/** Put a snapshot's parley back on a freshly built floor (the talker's side and wounds come from its creature diff). */
+export function applyParleyBits(p: ParleyState, bits: [number, number] | undefined): void {
+  if (!Array.isArray(bits)) return;
+  p.phase = PHASES[bits[0]] ?? 'open';
+  p.surprise = bits[1] === 1;
+}

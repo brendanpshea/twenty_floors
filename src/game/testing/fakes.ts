@@ -24,7 +24,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
-import type { SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
+import type { ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -207,6 +207,8 @@ export interface FakeUiScript {
   puzzle?: PuzzleResult[];
   /** The answer to the help-mode question (default 'standard'). */
   help?: HelpMode;
+  /** Parley: the choices on the offer card and the results of the games, in order. Setting it makes the fake offer parleys (absent: it never does, the fight begins as before). */
+  parley?: { choice?: ('fight' | 'play')[]; result?: ParleyResult[] };
 }
 
 export class FakeUi implements GameUi {
@@ -225,10 +227,27 @@ export class FakeUi implements GameUi {
   /** Called when the title screen is requested after the script ran out. */
   onIdle: () => void = () => undefined;
 
+  /** Every parley offer card and every knights and knaves game put to the player (set only when the script has `parley`). */
+  offers: ParleyOfferInfo[] = [];
+  games: ParleyRequest[] = [];
+  parleyOffer?: GameUi['parleyOffer'];
+  playParley?: GameUi['playParley'];
+
   constructor(
     public script: FakeUiScript = {},
     private build: () => CharacterBuild = quickBuild,
-  ) {}
+  ) {
+    if (script.parley) {
+      this.parleyOffer = async (info) => {
+        this.offers.push(info);
+        return this.script.parley?.choice?.shift() ?? 'fight';
+      };
+      this.playParley = async (req) => {
+        this.games.push(req);
+        return this.script.parley?.result?.shift() ?? { solved: true, hintsUsed: 0, seconds: 20, backedOut: false };
+      };
+    }
+  }
 
   get hud(): HudModel | undefined {
     return this.huds[this.huds.length - 1];

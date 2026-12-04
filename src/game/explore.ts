@@ -50,6 +50,7 @@ import { PRAYER_ID } from './hudModel';
 import { describeLoot, gradeWords, lootFor, rewardPreview, rewardWords, type TomeRoll } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
+import { allyFollows } from './parley';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
@@ -569,8 +570,11 @@ export class Explore {
           break;
         }
         deps.audio.play(state.plan.kinds[step.y * state.plan.width + step.x] === CellKind.Water ? 'stepWater' : 'step');
+        // The parley ally (src/game/parley.ts) trails the companion (or the hero), taking the cell it leaves.
+        const trail = state.companion && !state.companion.dispersed ? { ...state.companion.creature.pos } : pos;
         const followed = this.companionFollows(pos);
-        await this.ctx.guard(Promise.all([deps.renderer.moveEntity('player', [step]), followed]), 1200);
+        const allyMoved = allyFollows(this.ctx, pos, trail);
+        await this.ctx.guard(Promise.all([deps.renderer.moveEntity('player', [step]), followed, allyMoved]), 1200);
         state.player.pos = { x: step.x, y: step.y };
         this.ctx.reveal();
 
