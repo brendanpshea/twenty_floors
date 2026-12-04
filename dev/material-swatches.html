@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: material swatches</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a2a38; }
+      canvas { width: 100vw; height: 100vh; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // Every material recipe on a sphere and a chunky box stand-in; second row is the low tier (no noise). ?seed=x changes the per-instance noise.
+      import * as THREE from 'three';
+      import { applyMaterialRecipe, RECIPE_IDS } from '/src/render/materials.ts';
+      const q = new URLSearchParams(location.search);
+      const canvas = document.getElementById('c');
+      const r = new THREE.WebGLRenderer({ canvas, antialias: true });
+      r.setPixelRatio(2);
+      r.setSize(innerWidth, innerHeight, false);
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x2a2a38);
+      scene.add(new THREE.HemisphereLight(0xdde6ff, 0x554433, 1.4));
+      const sun = new THREE.DirectionalLight(0xfff0d8, 2.2);
+      sun.position.set(2, 3, 4);
+      scene.add(sun);
+      const n = RECIPE_IDS.length;
+      const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 100);
+      cam.position.set(0, -0.4, 9.2);
+      cam.lookAt(0, -0.4, 0);
+      const sphere = new THREE.SphereGeometry(0.52, 48, 32);
+      const box = new THREE.BoxGeometry(0.8, 0.9, 0.8, 2, 2, 2);
+      RECIPE_IDS.forEach((id, i) => {
+        const x = (i - (n - 1) / 2) * 1.2;
+        [['high', 0.65, sphere], ['high', -0.35, box], ['low', -1.4, sphere]].forEach(([quality, y, geo]) => {
+          const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x888888, roughness: 0.6, metalness: 0.2 }));
+          m.position.set(x, y, 0);
+          if (geo === box) m.rotation.set(0.3, 0.6, 0);
+          applyMaterialRecipe(m, id, { seed: q.get('seed') ?? 'swatch', quality });
+          scene.add(m);
+        });
+      });
+      r.render(scene, cam);
+      window.__r = r;
+      document.title = 'ready';
+    </script>
+  </body>
+</html>
