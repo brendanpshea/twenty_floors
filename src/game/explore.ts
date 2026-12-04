@@ -196,7 +196,9 @@ export class Explore {
   private pathHighlights(cell: GridPos | null): CellHighlight[] {
     const { state } = this.ctx;
     if (!cell || !state.nav.isWalkable(cell) || blockedAt(state)(cell) || samePos(cell, state.player.pos)) return [];
-    const path = state.nav.findPath(state.player.pos, cell, { blocked: this.blockedFn() }) ?? state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) });
+    const path = state.nav.findPath(state.player.pos, cell, { blocked: this.blockedFn() }) ?? state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) })
+      // Last resort: wade through spotted slime when it is the only way (generation keeps the floor connected, but props and chests can close the gap).
+      ?? state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true, crossSlime: true }) });
     return path ? path.map((pos) => ({ pos, style: 'path' as const })) : [];
   }
 
@@ -367,7 +369,7 @@ export class Explore {
       if (samePos(cell, state.plan.exit)) await this.takeStairs();
       return;
     }
-    if (!state.nav.isWalkable(cell) || !state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true }) })) {
+    if (!state.nav.isWalkable(cell) || !state.nav.findPath(state.player.pos, cell, { blocked: blockedAt(state, { crossTraps: true, crossSlime: true }) })) {
       this.ctx.prompt("Can't get there.", 1800);
       return;
     }
@@ -461,7 +463,7 @@ export class Explore {
       for (let dx = -1; dx <= 1; dx++) {
         const n = { x: pos.x + dx, y: pos.y + dy };
         if ((dx === 0 && dy === 0) || !state.nav.isWalkable(n) || blockedAt(state, { crossTraps: true })(n)) continue;
-        const path = samePos(n, state.player.pos) ? [] : state.nav.findPath(state.player.pos, n, { blocked: blockedAt(state, { crossTraps: true }) });
+        const path = samePos(n, state.player.pos) ? [] : (state.nav.findPath(state.player.pos, n, { blocked: blockedAt(state, { crossTraps: true }) }) ?? state.nav.findPath(state.player.pos, n, { blocked: blockedAt(state, { crossTraps: true, crossSlime: true }) }));
         if (path && (!best || path.length < best.path.length)) best = { cell: n, path };
       }
     }
@@ -539,6 +541,11 @@ export class Explore {
             this.crossOk.add(trap.id);
             path = state.nav.findPath(pos, g.cell, { blocked: this.blockedFn() });
           }
+        }
+        if (!path) {
+          // Only a way through spotted slime is left: wade through (unconfirmed traps still block).
+          const slimeOk = blockedAt(state, { crossTraps: true, crossSlime: true });
+          path = state.nav.findPath(pos, g.cell, { blocked: (p) => slimeOk(p) || state.traps.some((t) => t.spotted && !t.spent && samePos(t.pos, p) && !this.crossOk.has(t.id)) });
         }
         const step = path?.[0];
         if (!step) {

@@ -283,7 +283,7 @@ export function livingMonsters(state: FloorState): MonsterState[] {
  */
 const SIZE_RANK: Record<string, number> = { tiny: 0, small: 1, medium: 2, large: 3, huge: 4 };
 
-export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}): (p: GridPos) => boolean {
+export function blockedAt(state: FloorState, opts: { crossTraps?: boolean; crossSlime?: boolean } = {}): (p: GridPos) => boolean {
   // Walking never stops at the companion (the hero swaps places with it); in a fight it is a body like any other.
   const comp = state.mode === 'combat' && state.companion && !state.companion.dispersed ? state.companion.creature : null;
   // Halfling Nimbleness: in a fight the hero may path through the space of a larger creature (the rules reject ending the move there).
@@ -296,14 +296,14 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean } = {}
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
     (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y)) ||
-    spottedHazardAt(state, p);
+    spottedHazardAt(state, p, opts.crossSlime === true);
 }
 
 /** A cracked tile or patch of thin ice the hero has noticed: paths go around it (the floor stays connected without stepping on a hazard). */
-function spottedHazardAt(state: FloorState, p: GridPos): boolean {
+function spottedHazardAt(state: FloorState, p: GridPos, crossSlime = false): boolean {
   const hz = state.nav.hazards;
   const h = hz?.at(p);
-  return h !== undefined && h.kind !== 'vent' && hz !== undefined && hz.spotted.has(h.id);
+  return h !== undefined && h.kind !== 'vent' && !(crossSlime && h.kind === 'slime') && hz !== undefined && hz.spotted.has(h.id);
 }
 
 /** Push an entity's visibility to the renderer only when it changed. */
