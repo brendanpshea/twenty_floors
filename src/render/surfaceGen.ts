@@ -1,29 +1,33 @@
 /**
- * Generated surfaces, the pure half (no three.js, no DOM): the parameter table per theme, the tile generators (flagstone floor,
- * dressed-stone wall) and the per-floor material mask. src/render/surfaces.ts turns these into textures and a shader patch.
+ * Generated surfaces, the pure half (no three.js, no DOM): the tile generators (flagstone, brick, rock, bare earth) and the per-floor
+ * material mask. The parameter table per theme is in surfaceSets.ts; src/render/surfaces.ts turns tiles into textures and a shader patch.
  *
- * Pilot: crypt only (owner-approved, December 2026). A theme gets surfaces by having a row in SURFACE_SETS; everything below is
- * data driven from that row, so more themes are a table entry (plus, for now, one grade: see surfaces.ts).
+ * A theme gets surfaces by having a row in SURFACE_SETS; everything below is data driven from that row.
  *
- * Tiles are arrays of RGBA bytes, `res` x `res`, seamless on both axes (every noise is periodic, every Voronoi wraps):
+ * Tiles are arrays of RGBA bytes, `res` x `res`, seamless on both axes (every noise is periodic, every cell layout wraps):
  *  - albedo: RGB = a MULTIPLIER on the vertex colour (the palette, baked light and wear are already there), stored / ALBEDO_SCALE;
  *    A = roughness (spare for a later specular term; the Lambert surface does not read it).
  *  - normal: R, G = surface slope along the tile's u and v (stored as 0.5 + 0.5 * slope / SLOPE_RANGE), B = cavity (1 open,
  *    0 deep crevice: mortar, cracks, pits; used for moss and dirt), A = height.
- * Deterministic per (set seed, variant). Cost is O(res^2) per tile with a handful of operations per pixel.
+ *
+ * Seams between tiles: the shader picks a variant per tile in world space with no rotation, so neighbouring tiles of different
+ * variants must meet cleanly. The cell layout (stones, joints, per-stone tone) and the large noises are therefore shared by every
+ * variant of a set; what differs between variants (cracks, pits) fades out towards the tile border.
+ * Deterministic per (set seed, variant). The layout is built once per set and tier; each variant then costs a few operations a pixel.
  */
 import type { FloorPlan, QualityLevel, ThemeId } from '../core/types';
 import { CellKind } from '../core/types';
 import type { ResolvedWear, WearFields } from './floorWear';
 import { sampleField } from './floorWear';
+import { SURFACE_SETS } from './surfaceSets';
 import { CELL, clamp } from './util';
 
 /** Albedo bytes are the multiplier divided by this (so a multiplier up to 1.25 fits). */
 export const ALBEDO_SCALE = 1.25;
 /** Normal bytes encode slopes in [-SLOPE_RANGE, SLOPE_RANGE]. */
 export const SLOPE_RANGE = 3;
-/** World size (units) of one floor tile (one cell) and one wall tile. */
-export const FLOOR_TILE_WORLD = CELL;
+/** World size (units) of one floor tile (two cells: the stone pattern is continuous across the cell edge inside it) and one wall tile. */
+export const FLOOR_TILE_WORLD = CELL * 2;
 export const WALL_TILE_WORLD = 3.2;
 
 export interface Tile {
@@ -33,39 +37,47 @@ export interface Tile {
   normal: Uint8Array;
 }
 
-export interface FloorSurface {
-  /** Stones per tile edge, one entry per variant (cycled): few big flags, many small ones. */
-  grids: number[];
-  /** Half width of the mortar line, world units. */
+/**
+ * How a tile is cut up:
+ *  - voronoi: irregular stones (flagstone, natural rock, clods); `cells` = [across, down] feature points per tile
+ *  - grid: rectangles, odd rows offset by `stagger` (square tiles, running-bond brick); `cells` = [columns, rows]
+ *  - courses: staggered courses of blocks of uneven width (dressed masonry); `course` and `blocks` apply
+ *  - none: one surface (grass, mud, packed earth): only the noises show
+ */
+export type TileLayout = 'voronoi' | 'grid' | 'courses' | 'none';
+
+export interface TileStyle {
+  layout: TileLayout;
+  cells: [number, number];
+  /** Voronoi: how far feature points wander from their lattice cell centre (0 regular .. 1 wild). */
+  jitter: number;
+  /** Grid: 0.5 = running bond, 0 = stacked. */
+  stagger: number;
+  /** Courses: height (world units; the tile holds round(WALL_TILE_WORLD / course) courses) and blocks per course across a tile. */
+  course: number;
+  blocks: [number, number];
+  /** Half width of the joint, world units, and how softly it fades (0.012 crisp mortar, 0.04 a worn crevice). */
   mortar: number;
+  soft: number;
   /** Edge chipping amplitude (world units). */
   chip: number;
   /** Per-stone tone spread (0.1 = +-10%) and warm/cool hue spread. */
   toneVar: number;
   hueVar: number;
-  /** Mortar brightness relative to a stone. */
+  /** Mottling across the surface, peak to peak (0.2 = +-10%). */
+  mottle: number;
+  /** Joint brightness relative to a stone. */
   mortarTone: number;
-  /** Hairline cracks per tile, [min, max]. */
+  /** Hairline cracks per tile, [min, max] (not for courses, which use `crackChance`). */
   cracks: [number, number];
+  /** Courses: chance that a block is cracked. */
+  crackChance: number;
   /** Depth of the bump (world units) for the normal map. */
   depth: number;
   /** Surface pitting amplitude 0..1. */
   pit: number;
-}
-
-export interface WallSurface {
-  /** Course height (world units; the tile holds round(WALL_TILE_WORLD / course) courses). */
-  course: number;
-  /** Blocks per course across one tile, [min, max]. */
-  blocks: [number, number];
-  mortar: number;
-  toneVar: number;
-  hueVar: number;
-  mortarTone: number;
-  /** Chance that a block is cracked (cracks never cross a tile edge). */
-  cracked: number;
-  depth: number;
-  pit: number;
+  /** Overall albedo multiplier: below 1 for pale themes, so warm lights do not clip to white. */
+  albedo: number;
 }
 
 export interface SurfaceGrade {
@@ -79,12 +91,15 @@ export interface SurfaceGrade {
   contrast: number;
   /** renderer.toneMappingExposure for this theme. */
   exposure: number;
+  /** Lit surfaces roll off above this luminance (0 = off) keeping their hue, so a warm or cold light never clips a pale floor to white. */
+  knee: number;
 }
 
 export interface SurfaceSet {
   seed: number;
-  floor: FloorSurface;
-  wall: WallSurface;
+  floor: TileStyle;
+  /** Null: no wall surface (foliage walls keep their vertex colours). */
+  wall: TileStyle | null;
   /** Extra darkening where the floor meets a wall (the bake's corner term; 0 = none). */
   cavity: number;
   /** Strength multipliers for the mask layers (damp / wear / soot / grime / dust). */
@@ -94,18 +109,7 @@ export interface SurfaceSet {
   grade: SurfaceGrade;
 }
 
-export const SURFACE_SETS: Partial<Record<ThemeId, SurfaceSet>> = {
-  crypt: {
-    seed: 0x5eed1c,
-    floor: { grids: [2, 3, 2, 3, 3, 2, 3, 2], mortar: 0.02, chip: 0.012, toneVar: 0.12, hueVar: 0.7, mortarTone: 0.5, cracks: [1, 3], depth: 0.06, pit: 0.5 },
-    wall: { course: 0.4, blocks: [3, 4], mortar: 0.024, toneVar: 0.12, hueVar: 0.8, mortarTone: 0.42, cracked: 0.14, depth: 0.07, pit: 0.6 },
-    cavity: 0.22,
-    mask: { damp: 1, wear: 1, soot: 1, grime: 1, dust: 1, grimeWidth: 0.6 },
-    moss: [0.34, 0.56, 0.3],
-    grade: { saturation: 0.86, blackPoint: 0.014, shadowTint: [0.94, 0.995, 1.07], contrast: 0.2, exposure: 1.0 },
-  },
-};
-
+export { SURFACE_SETS };
 export const surfaceSetFor = (theme: ThemeId): SurfaceSet | undefined => SURFACE_SETS[theme];
 
 export interface SurfaceTier {
@@ -122,14 +126,22 @@ export interface SurfaceTier {
 }
 
 /** The tunables: `enabled` is the master switch (`?surfaces=0` in the preview), the rest is per quality tier. */
-export const SURFACE_TUNING: { enabled: boolean; grade: boolean; normalStrength: number; tiers: Record<QualityLevel, SurfaceTier> } = {
+export const SURFACE_TUNING: {
+  enabled: boolean;
+  grade: boolean;
+  normalStrength: number;
+  /** Theme texture sets kept (generated once and shared by floors; the least recently used is freed beyond this). */
+  cacheSets: number;
+  tiers: Record<QualityLevel, SurfaceTier>;
+} = {
   enabled: true,
   grade: true,
   normalStrength: 1,
+  cacheSets: 2,
   tiers: {
-    low: { res: 128, floorVariants: 4, wallVariants: 2, normals: false, mask: false, rubble: false },
-    medium: { res: 256, floorVariants: 6, wallVariants: 3, normals: true, mask: true, rubble: false },
-    high: { res: 512, floorVariants: 8, wallVariants: 4, normals: true, mask: true, rubble: true },
+    low: { res: 128, floorVariants: 3, wallVariants: 2, normals: false, mask: false, rubble: false },
+    medium: { res: 256, floorVariants: 4, wallVariants: 2, normals: true, mask: true, rubble: false },
+    high: { res: 512, floorVariants: 4, wallVariants: 2, normals: true, mask: true, rubble: true },
   },
 };
 
@@ -282,52 +294,65 @@ function stampCrack(cr: Float32Array, res: number, r: () => number, x: number, y
   }
 }
 
-// ---- floor tile ----------------------------------------------------------------------------------------------------
+// ---- cell layouts --------------------------------------------------------------------------------------------------
 
-/** One seamless flagstone tile covering FLOOR_TILE_WORLD: irregular Voronoi stones, mortar, chipped edges, tone per stone, hairline cracks. */
-export function genFloorTile(set: SurfaceSet, variant: number, res: number, withNormal: boolean): Tile {
-  const F = set.floor;
-  const seed = mixSeed(set.seed, 1000 + variant);
+/** One cut of a tile into stones: which stone each pixel is in, how far (world units) from its edge, per-stone character. */
+interface Layout {
+  id: Int32Array;
+  edge: Float32Array;
+  /** Per-pixel tilt of the face (courses only). */
+  tilt: Float32Array | null;
+  tone: Float32Array;
+  hue: Float32Array;
+  dome: Float32Array;
+  lift: Float32Array;
+  /** Courses: centre (tile units) and width of every block that does not wrap the tile edge, where a crack may start. */
+  crackSpots: { u: number; v: number; w: number }[];
+}
+
+function newLayout(res: number, ids: number, r: () => number, S: TileStyle, tilt: boolean): Layout {
+  const L: Layout = {
+    id: new Int32Array(res * res),
+    edge: new Float32Array(res * res).fill(9),
+    tilt: tilt ? new Float32Array(res * res) : null,
+    tone: new Float32Array(ids),
+    hue: new Float32Array(ids),
+    dome: new Float32Array(ids),
+    lift: new Float32Array(ids),
+    crackSpots: [],
+  };
+  for (let i = 0; i < ids; i++) {
+    L.tone[i] = 1 + (r() - 0.5) * 2 * S.toneVar;
+    L.hue[i] = (r() - 0.5) * 2 * S.hueVar;
+    L.dome[i] = 0.5 + 0.5 * r();
+    L.lift[i] = (r() - 0.5) * 0.25;
+  }
+  return L;
+}
+
+/** Irregular Voronoi stones on a wrapped lattice of jittered feature points. */
+function voronoiLayout(S: TileStyle, res: number, tileWorld: number, seed: number): Layout {
+  const [Gx, Gy] = S.cells;
   const r = rng32(seed);
-  const G = F.grids[variant % F.grids.length]!;
-  const TS = FLOOR_TILE_WORLD;
-  // Feature points: one per grid cell, jittered, with a tone, a hue and a dome height per stone.
-  const px = new Float32Array(G * G);
-  const py = new Float32Array(G * G);
-  const tone = new Float32Array(G * G);
-  const hue = new Float32Array(G * G);
-  const dome = new Float32Array(G * G);
-  const lift = new Float32Array(G * G);
-  for (let gy = 0; gy < G; gy++) {
-    for (let gx = 0; gx < G; gx++) {
-      const i = gy * G + gx;
-      px[i] = (gx + 0.5 + (r() - 0.5) * 0.8) / G;
-      py[i] = (gy + 0.5 + (r() - 0.5) * 0.8) / G;
-      tone[i] = 1 + (r() - 0.5) * 2 * F.toneVar;
-      hue[i] = (r() - 0.5) * 2 * F.hueVar;
-      dome[i] = 0.5 + 0.5 * r();
-      lift[i] = (r() - 0.5) * 0.25;
+  const L = newLayout(res, Gx * Gy, r, S, false);
+  const px = new Float32Array(Gx * Gy);
+  const py = new Float32Array(Gx * Gy);
+  const wob = 0.4 * S.jitter;
+  for (let gy = 0; gy < Gy; gy++) {
+    for (let gx = 0; gx < Gx; gx++) {
+      px[gy * Gx + gx] = (gx + 0.5 + (r() - 0.5) * 2 * wob) / Gx;
+      py[gy * Gx + gx] = (gy + 0.5 + (r() - 0.5) * 2 * wob) / Gy;
     }
   }
-  const nMot = new Fbm(mixSeed(seed, 1), 4, 3);
-  const nChip = new Fbm(mixSeed(seed, 2), 16, 2);
-  const nPit = new Fbm(mixSeed(seed, 3), 32, 2);
-  const h = new Float32Array(res * res);
-  const cav = new Float32Array(res * res);
-  const rough = new Float32Array(res * res);
-  const albedo = new Uint8Array(res * res * 4);
-  const stoneAt = new Int16Array(res * res);
-  const edgeD = new Float32Array(res * res);
   const cx = new Float64Array(9);
   const cy = new Float64Array(9);
   const ci = new Int32Array(9);
   for (let y = 0; y < res; y++) {
     const qy = (y + 0.5) / res;
-    const gyc = Math.floor(qy * G);
+    const gyc = Math.floor(qy * Gy);
     for (let x = 0; x < res; x++) {
       const qx = (x + 0.5) / res;
-      const gxc = Math.floor(qx * G);
-      // Nearest and second candidates among the 3 x 3 grid cells (wrapped).
+      const gxc = Math.floor(qx * Gx);
       let best = 1e9;
       let bi = 0;
       let bx = 0;
@@ -337,9 +362,9 @@ export function genFloorTile(set: SurfaceSet, variant: number, res: number, with
         for (let ox = -1; ox <= 1; ox++) {
           const gx = gxc + ox;
           const gy = gyc + oy;
-          const i = (((gy % G) + G) % G) * G + (((gx % G) + G) % G);
-          const fx = px[i]! + Math.floor(gx / G);
-          const fy = py[i]! + Math.floor(gy / G);
+          const i = (((gy % Gy) + Gy) % Gy) * Gx + (((gx % Gx) + Gx) % Gx);
+          const fx = px[i]! + Math.floor(gx / Gx);
+          const fy = py[i]! + Math.floor(gy / Gy);
           cx[n9] = fx;
           cy[n9] = fy;
           ci[n9] = i;
@@ -359,95 +384,50 @@ export function genFloorTile(set: SurfaceSet, variant: number, res: number, with
         if (k === bi) continue;
         const dx = cx[k]! - bx;
         const dy = cy[k]! - by;
-        const l = Math.hypot(dx, dy) || 1;
+        const l = Math.sqrt(dx * dx + dy * dy) || 1;
         const d = ((cx[k]! - qx) * (cx[k]! - qx) + (cy[k]! - qy) * (cy[k]! - qy) - best) / (2 * l);
         if (d < ed) ed = d;
       }
       const o = y * res + x;
-      stoneAt[o] = ci[bi]!;
-      edgeD[o] = ed * TS * 1; // world units
+      L.id[o] = ci[bi]!;
+      L.edge[o] = ed * tileWorld;
     }
   }
-  // Cracks first (stamped over the tile), so heights and tones can use them.
-  const cr = new Float32Array(res * res);
-  const nCracks = F.cracks[0] + Math.floor(r() * (F.cracks[1] - F.cracks[0] + 1));
-  const crackRad = Math.max(0.8, res / 420);
-  for (let c = 0; c < nCracks; c++) {
-    const n = 5 + Math.floor(r() * 9);
-    stampCrack(cr, res, r, r() * res, r() * res, r() * Math.PI * 2, n, res * (0.035 + 0.04 * r()), crackRad, r() < 0.4 ? 1 : 0);
-  }
+  return L;
+}
+
+/** Rectangles: `cols` x `rows`, odd rows shifted by `stagger` of a column (rows are made even when staggered, so the tile wraps). */
+function gridLayout(S: TileStyle, res: number, tileWorld: number, seed: number): Layout {
+  const cols = S.cells[0];
+  const rows = S.stagger > 0 && S.cells[1] % 2 ? S.cells[1] + 1 : S.cells[1];
+  const L = newLayout(res, cols * rows, rng32(seed), S, false);
   for (let y = 0; y < res; y++) {
+    const fv = ((y + 0.5) / res) * rows;
+    const row = Math.floor(fv);
+    const dV = Math.min(fv - row, row + 1 - fv) * (tileWorld / rows);
+    const shift = row % 2 ? S.stagger : 0;
     for (let x = 0; x < res; x++) {
+      const fu = ((x + 0.5) / res) * cols - shift;
+      const cf = Math.floor(fu);
+      const col = ((cf % cols) + cols) % cols;
+      const dU = Math.min(fu - cf, cf + 1 - fu) * (tileWorld / cols);
       const o = y * res + x;
-      const u = (x + 0.5) / res;
-      const v = (y + 0.5) / res;
-      const si = stoneAt[o]!;
-      // Chipped, wavering edge.
-      const chip = (nChip.at(u, v) - 0.5) * 2 * F.chip + (nMot.at(u, v) - 0.5) * F.chip;
-      const d = edgeD[o]! + chip;
-      const stone = smooth(F.mortar, F.mortar + 0.012, d);
-      const bevel = smooth(F.mortar, F.mortar + 0.09, d);
-      const pit = nPit.at(u, v);
-      const cc = cr[o]!;
-      // Height: mortar low, stone with a rounded rim and a gentle dome, pits and cracks cut in.
-      const top = 0.62 + lift[si]! + 0.18 * dome[si]! * bevel + (pit - 0.5) * 0.12 * F.pit;
-      let ht = stone > 0.5 ? top * (0.6 + 0.4 * bevel) : 0.12 + (pit - 0.5) * 0.08;
-      ht = ht * stone + (0.12 + (pit - 0.5) * 0.08) * (1 - stone);
-      ht -= cc * 0.35 * stone;
-      h[o] = clamp(ht, 0, 1);
-      // Albedo multiplier.
-      const mott = 0.9 + 0.2 * nMot.at(u, v);
-      let t = tone[si]! * mott * (1 + (pit - 0.5) * 0.14 * F.pit);
-      // The rim of a stone is a little lighter where it chipped.
-      t *= 1 + 0.07 * (1 - bevel) * stone;
-      const hh = hue[si]! * 0.045;
-      let rr = t * (1 + hh);
-      let gg = t;
-      let bb = t * (1 - hh);
-      const mt = F.mortarTone * (0.85 + 0.3 * pit);
-      rr = rr * stone + mt * (1 - stone) * (1 + 0.04);
-      gg = gg * stone + mt * (1 - stone);
-      bb = bb * stone + mt * (1 - stone) * (1 - 0.02);
-      const k = 1 - 0.62 * cc;
-      rr *= k;
-      gg *= k;
-      bb *= k;
-      const a = o * 4;
-      albedo[a] = enc(rr / ALBEDO_SCALE);
-      albedo[a + 1] = enc(gg / ALBEDO_SCALE);
-      albedo[a + 2] = enc(bb / ALBEDO_SCALE);
-      albedo[a + 3] = 255;
-      // Cavity: 1 open, dark in the joints and cracks, a little in the pits.
-      cav[o] = clamp(stone * (0.55 + 0.45 * bevel) * (1 - 0.7 * cc) * (1 - 0.35 * Math.max(0, 0.5 - pit) * F.pit), 0, 1);
-      rough[o] = stone > 0.5 ? 0.82 : 0.95;
+      L.id[o] = row * cols + col;
+      L.edge[o] = Math.min(dU, dV);
     }
   }
-  const tile: Tile = { res, albedo, normal: withNormal ? new Uint8Array(res * res * 4) : new Uint8Array(0) };
-  if (withNormal) packNormals(h, cav, res, F.depth, TS, rough, tile);
-  else for (let i = 3; i < albedo.length; i += 4) albedo[i] = 255;
-  return tile;
+  return L;
 }
 
-// ---- wall tile -----------------------------------------------------------------------------------------------------
-
-interface WallLayout {
-  courses: number;
-  /** Per course: sorted block start positions in [0, 1) tile units and the per-block tone / hue / tilt. */
-  starts: number[][];
-  tone: number[][];
-  hue: number[][];
-  tiltU: number[][];
-  tiltV: number[][];
-}
-
-/** The block layout of the wall tile: the same for every variant of a set, so variants join without a visible seam. */
-function wallLayout(set: SurfaceSet): WallLayout {
-  const W = set.wall;
-  const r = rng32(mixSeed(set.seed, 7));
-  const courses = Math.max(2, Math.round(WALL_TILE_WORLD / W.course));
-  const L: WallLayout = { courses, starts: [], tone: [], hue: [], tiltU: [], tiltV: [] };
+/** Staggered courses of blocks of uneven width, each block tilted a little (chiselled, not machined). */
+function coursesLayout(S: TileStyle, res: number, tileWorld: number, seed: number): Layout {
+  const r = rng32(seed);
+  const courses = Math.max(2, Math.round(tileWorld / S.course));
+  const starts: number[][] = [];
+  const base: number[] = [];
+  let ids = 0;
   for (let c = 0; c < courses; c++) {
-    const n = W.blocks[0] + Math.floor(r() * (W.blocks[1] - W.blocks[0] + 1));
+    const n = S.blocks[0] + Math.floor(r() * (S.blocks[1] - S.blocks[0] + 1));
     const widths: number[] = [];
     let sum = 0;
     for (let i = 0; i < n; i++) {
@@ -457,107 +437,203 @@ function wallLayout(set: SurfaceSet): WallLayout {
     }
     // A random offset staggers the joints course to course (and wraps, so the tile repeats).
     const off = r();
-    const starts: number[] = [];
+    const st: number[] = [];
     let acc = 0;
     for (let i = 0; i < n; i++) {
-      starts.push((off + acc / sum) % 1);
+      st.push((off + acc / sum) % 1);
       acc += widths[i]!;
     }
-    // Keep them sorted, remembering which block each start belongs to.
-    const order = starts.map((s, i) => [s, i] as const).sort((a, b) => a[0] - b[0]);
-    L.starts.push(order.map((o) => o[0]));
-    L.tone.push(order.map(() => 1 + (r() - 0.5) * 2 * W.toneVar));
-    L.hue.push(order.map(() => (r() - 0.5) * 2 * W.hueVar));
-    L.tiltU.push(order.map(() => (r() - 0.5) * 0.5));
-    L.tiltV.push(order.map(() => (r() - 0.5) * 0.5));
+    st.sort((a, b) => a - b);
+    starts.push(st);
+    base.push(ids);
+    ids += n;
+  }
+  const L = newLayout(res, ids, r, S, true);
+  const tiltU = Array.from({ length: ids }, () => (r() - 0.5) * 0.5);
+  const tiltV = Array.from({ length: ids }, () => (r() - 0.5) * 0.5);
+  for (let c = 0; c < courses; c++) {
+    const st = starts[c]!;
+    for (let b = 0; b < st.length; b++) {
+      const u1 = b + 1 < st.length ? st[b + 1]! : st[0]! + 1;
+      if (u1 <= 1 && st[b]! >= 0.12 && u1 <= 0.88) L.crackSpots.push({ u: (st[b]! + u1) / 2, v: (c + 0.5) / courses, w: u1 - st[b]! });
+    }
+  }
+  for (let y = 0; y < res; y++) {
+    const v = (y + 0.5) / res;
+    const cf = v * courses;
+    const c = Math.min(courses - 1, Math.floor(cf));
+    const fv = cf - c;
+    const dV = Math.min(fv, 1 - fv) * (1 / courses) * tileWorld;
+    const st = starts[c]!;
+    for (let x = 0; x < res; x++) {
+      const u = (x + 0.5) / res;
+      let b = st.length - 1;
+      for (let k = 0; k < st.length; k++) if (st[k]! <= u) b = k;
+      else break;
+      const s0 = st[b]!;
+      const s1 = b + 1 < st.length ? st[b + 1]! : st[0]! + 1;
+      const uu = u >= s0 ? u : u + 1;
+      const o = y * res + x;
+      const id = base[c]! + b;
+      L.id[o] = id;
+      L.edge[o] = Math.min(Math.min(uu - s0, s1 - uu) * tileWorld, dV);
+      const fu = (uu - s0) / (s1 - s0) - 0.5;
+      L.tilt![o] = (fu * tiltU[id]! + (fv - 0.5) * tiltV[id]!) * 0.3;
+    }
   }
   return L;
 }
 
-/** One seamless dressed-stone wall tile: staggered courses of blocks with recessed mortar, pitted faces, a few cracked blocks. */
-export function genWallTile(set: SurfaceSet, variant: number, res: number, withNormal: boolean): Tile {
-  const W = set.wall;
-  const L = wallLayout(set);
-  const seed = mixSeed(set.seed, 2000 + variant);
-  const r = rng32(seed);
-  const TS = WALL_TILE_WORLD;
-  const nPit = new Fbm(mixSeed(seed, 3), 24, 2);
-  const nMot = new Fbm(mixSeed(set.seed, 4), 4, 3); // shared by variants: the blocks' mottling is part of the layout
-  const nChip = new Fbm(mixSeed(seed, 5), 16, 2);
-  const h = new Float32Array(res * res);
-  const cav = new Float32Array(res * res);
-  const rough = new Float32Array(res * res);
-  const albedo = new Uint8Array(res * res * 4);
-  // Cracks: a few blocks away from the u edge (the layout is shared by variants, so an edge crack would show a seam).
-  const cr = new Float32Array(res * res);
-  const crackRad = Math.max(0.8, res / 420);
-  for (let c = 0; c < L.courses; c++) {
-    const starts = L.starts[c]!;
-    for (let b = 0; b < starts.length; b++) {
-      if (r() >= W.cracked) continue;
-      const u0 = starts[b]!;
-      const u1 = b + 1 < starts.length ? starts[b + 1]! : starts[0]! + 1;
-      if (u1 > 1 || u0 < 0.03 || u1 > 0.97) continue; // wraps or touches the tile edge
-      const cu = (u0 + u1) / 2;
-      const cvv = (c + 0.5) / L.courses;
-      const dir = r() < 0.5 ? 1 : -1;
-      stampCrack(cr, res, r, (cu - dir * (u1 - u0) * 0.35) * res, (cvv - 0.3 / L.courses) * res, Math.PI / 2 + dir * 0.35, 5 + Math.floor(r() * 4), (res / L.courses) * 0.18, crackRad, r() < 0.5 ? 1 : 0);
-    }
-  }
-  const mortU = W.mortar / TS; // half widths in tile units
-  const mortV = W.mortar / TS;
+function layoutFor(S: TileStyle, res: number, tileWorld: number, seed: number): Layout {
+  if (S.layout === 'voronoi') return voronoiLayout(S, res, tileWorld, seed);
+  if (S.layout === 'grid') return gridLayout(S, res, tileWorld, seed);
+  if (S.layout === 'courses') return coursesLayout(S, res, tileWorld, seed);
+  return newLayout(res, 1, rng32(seed), { ...S, toneVar: 0, hueVar: 0 }, false);
+}
+
+// ---- the shared tile builder ---------------------------------------------------------------------------------------
+
+/** What every variant of a set shares at one resolution: the layout and the noise terms that must not change across a tile edge. */
+interface TileBase {
+  S: TileStyle;
+  res: number;
+  tileWorld: number;
+  seed: number;
+  layout: Layout;
+  stone: Float32Array;
+  bevel: Float32Array;
+  mott: Float32Array;
+  pit: Float32Array;
+  /** 0 at the tile border, 1 from WINDOW inside: variant-only detail is multiplied by this. */
+  win: Float32Array;
+}
+
+const WINDOW = 0.07;
+const PIT_BASE = 28;
+
+function tileBase(S: TileStyle, seed: number, res: number, tileWorld: number, wall: boolean): TileBase {
+  const layout = layoutFor(S, res, tileWorld, seed);
+  const nMot = new Fbm(mixSeed(seed, 1), 4, 3);
+  const nChip = new Fbm(mixSeed(seed, 2), 16, 2);
+  const nPit = new Fbm(mixSeed(seed, 3), PIT_BASE, 2);
+  const n = res * res;
+  const stone = new Float32Array(n);
+  const bevel = new Float32Array(n);
+  const mott = new Float32Array(n);
+  const pit = new Float32Array(n);
+  const win = new Float32Array(n);
+  const hasJoint = S.layout !== 'none';
+  const bev = wall ? 0.05 : 0.09;
   for (let y = 0; y < res; y++) {
     const v = (y + 0.5) / res;
-    const cf = v * L.courses;
-    const c = Math.min(L.courses - 1, Math.floor(cf));
-    const fv = cf - c; // 0..1 within the course
-    const dV = Math.min(fv, 1 - fv) * (1 / L.courses) * TS; // world distance to the course line
-    const starts = L.starts[c]!;
     for (let x = 0; x < res; x++) {
       const u = (x + 0.5) / res;
-      // Block: the last start at or before u, wrapping to the final one.
-      let b = starts.length - 1;
-      for (let k = 0; k < starts.length; k++) if (starts[k]! <= u) b = k;
-      else break;
-      const s0 = starts[b]!;
-      const s1 = b + 1 < starts.length ? starts[b + 1]! : starts[0]! + 1;
-      const uu = u >= s0 ? u : u + 1;
-      const dU = Math.min(uu - s0, s1 - uu) * TS;
-      const chip = (nChip.at(u, v) - 0.5) * 0.012;
-      const d = Math.min(dU, dV) + chip;
-      const stone = smooth(W.mortar, W.mortar + 0.008, d);
-      const bevel = smooth(W.mortar, W.mortar + 0.05, d);
       const o = y * res + x;
-      const pit = nPit.at(u, v);
-      const cc = cr[o]!;
-      // Face: each block tilts a little (chiselled, not machined), pits and cracks cut in.
-      const fu = (uu - s0) / (s1 - s0) - 0.5;
-      const tilt = fu * L.tiltU[c]![b]! + (fv - 0.5) * L.tiltV[c]![b]!;
-      let ht = 0.62 + tilt * 0.3 + 0.12 * bevel + (pit - 0.5) * 0.16 * W.pit;
-      ht = ht * stone + (0.1 + (pit - 0.5) * 0.06) * (1 - stone);
-      ht -= cc * 0.4 * stone;
-      h[o] = clamp(ht, 0, 1);
-      const mott = 0.9 + 0.2 * nMot.at(u, v);
-      let t = L.tone[c]![b]! * mott * (1 + (pit - 0.5) * 0.18 * W.pit);
-      t *= 1 + 0.06 * (1 - bevel) * stone;
-      const hh = L.hue[c]![b]! * 0.045;
-      const mt = W.mortarTone * (0.85 + 0.3 * pit);
-      const k = 1 - 0.62 * cc;
-      const a = o * 4;
-      albedo[a] = enc(((t * (1 + hh)) * stone + mt * (1 - stone)) * k / ALBEDO_SCALE);
-      albedo[a + 1] = enc((t * stone + mt * (1 - stone)) * k / ALBEDO_SCALE);
-      albedo[a + 2] = enc(((t * (1 - hh)) * stone + mt * (1 - stone)) * k / ALBEDO_SCALE);
-      albedo[a + 3] = 255;
-      cav[o] = clamp(stone * (0.5 + 0.5 * bevel) * (1 - 0.7 * cc) * (1 - 0.3 * Math.max(0, 0.5 - pit) * W.pit), 0, 1);
-      rough[o] = stone > 0.5 ? 0.88 : 0.96;
+      const chip = (nChip.at(u, v) - 0.5) * 2 * S.chip + (nMot.at(u, v) - 0.5) * S.chip;
+      const d = hasJoint ? layout.edge[o]! + chip : 9;
+      stone[o] = smooth(S.mortar, S.mortar + S.soft, d);
+      bevel[o] = smooth(S.mortar, S.mortar + bev + S.soft, d);
+      mott[o] = 1 + (nMot.at(u, v) - 0.5) * S.mottle;
+      pit[o] = nPit.at(u, v);
+      win[o] = smooth(0, WINDOW, Math.min(u, 1 - u, v, 1 - v));
     }
   }
-  void mortU;
-  void mortV;
-  const tile: Tile = { res, albedo, normal: withNormal ? new Uint8Array(res * res * 4) : new Uint8Array(0) };
-  if (withNormal) packNormals(h, cav, res, W.depth, TS, rough, tile);
+  return { S, res, tileWorld, seed, layout, stone, bevel, mott, pit, win };
+}
+
+/** One variant: cracks, pits and the colour and height fields, as an albedo/normal tile. */
+function shadeTile(B: TileBase, variant: number, withNormal: boolean, wall: boolean): Tile {
+  const { S, res, layout: L, stone, bevel, win } = B;
+  const vseed = mixSeed(B.seed, 500 + variant);
+  const r = rng32(vseed);
+  const nPitV = new Fbm(mixSeed(vseed, 3), PIT_BASE, 2);
+  const n = res * res;
+  const cr = new Float32Array(n);
+  const crackRad = Math.max(0.8, res / 420);
+  if (S.layout === 'courses') {
+    // A few blocks, well inside the tile (the layout is shared by variants, so a crack at the edge would show a seam).
+    const courses = Math.max(2, Math.round(B.tileWorld / S.course));
+    for (const spot of L.crackSpots) {
+      if (r() >= S.crackChance) continue;
+      const dir = r() < 0.5 ? 1 : -1;
+      stampCrack(cr, res, r, (spot.u - dir * spot.w * 0.35) * res, (spot.v - 0.3 / courses) * res, Math.PI / 2 + dir * 0.35, 5 + Math.floor(r() * 4), (res / courses) * 0.18, crackRad, r() < 0.5 ? 1 : 0);
+    }
+  } else {
+    const nCracks = S.cracks[0] + Math.floor(r() * (S.cracks[1] - S.cracks[0] + 1));
+    for (let c = 0; c < nCracks; c++) {
+      stampCrack(cr, res, r, res * (0.15 + 0.7 * r()), res * (0.15 + 0.7 * r()), r() * Math.PI * 2, 5 + Math.floor(r() * 9), res * (0.035 + 0.04 * r()), crackRad, r() < 0.4 ? 1 : 0);
+    }
+  }
+  const h = new Float32Array(n);
+  const cav = new Float32Array(n);
+  const rough = new Float32Array(n);
+  const albedo = new Uint8Array(n * 4);
+  const domeAmp = wall ? 0.12 : 0.18;
+  const pitH = wall ? 0.16 : 0.12;
+  const pitTone = wall ? 0.18 : 0.14;
+  const gain = S.albedo / ALBEDO_SCALE;
+  for (let y = 0; y < res; y++) {
+    const v = (y + 0.5) / res;
+    for (let x = 0; x < res; x++) {
+      const o = y * res + x;
+      const w = win[o]!;
+      const id = L.id[o]!;
+      const st = stone[o]!;
+      const bv = bevel[o]!;
+      const pit = B.pit[o]! + (nPitV.at((x + 0.5) / res, v) - B.pit[o]!) * w;
+      const cc = Math.min(1, cr[o]! * w);
+      // Height: joint low, stone with a rounded rim and a gentle dome (or tilt), pits and cracks cut in.
+      const low = 0.12 + (pit - 0.5) * 0.08;
+      let ht = wall ? 0.62 + (L.tilt ? L.tilt[o]! : 0) + domeAmp * bv + (pit - 0.5) * pitH * S.pit : (0.62 + L.lift[id]! + domeAmp * L.dome[id]! * bv + (pit - 0.5) * pitH * S.pit) * (st > 0.5 ? 0.6 + 0.4 * bv : 0);
+      if (!wall && st <= 0.5) ht = low;
+      ht = ht * st + low * (1 - st);
+      ht -= cc * 0.35 * st;
+      h[o] = clamp(ht, 0, 1);
+      // Albedo multiplier.
+      let t = L.tone[id]! * B.mott[o]! * (1 + (pit - 0.5) * pitTone * S.pit);
+      t *= 1 + 0.07 * (1 - bv) * st;
+      const hh = L.hue[id]! * 0.045;
+      const mt = S.mortarTone * (0.85 + 0.3 * pit);
+      const k = (1 - 0.62 * cc) * gain;
+      const a = o * 4;
+      albedo[a] = enc((t * (1 + hh) * st + mt * 1.04 * (1 - st)) * k);
+      albedo[a + 1] = enc((t * st + mt * (1 - st)) * k);
+      albedo[a + 2] = enc((t * (1 - hh) * st + mt * 0.98 * (1 - st)) * k);
+      albedo[a + 3] = 255;
+      // Cavity: 1 open, dark in the joints and cracks, a little in the pits.
+      cav[o] = clamp(st * (0.55 + 0.45 * bv) * (1 - 0.7 * cc) * (1 - 0.35 * Math.max(0, 0.5 - pit) * S.pit), 0, 1);
+      rough[o] = st > 0.5 ? 0.85 : 0.95;
+    }
+  }
+  const tile: Tile = { res, albedo, normal: withNormal ? new Uint8Array(n * 4) : new Uint8Array(0) };
+  if (withNormal) packNormals(h, cav, res, S.depth, B.tileWorld, rough, tile);
   else for (let i = 3; i < albedo.length; i += 4) albedo[i] = 255;
   return tile;
+}
+
+const floorBase = (set: SurfaceSet, res: number): TileBase => tileBase(set.floor, mixSeed(set.seed, 1000), res, FLOOR_TILE_WORLD, false);
+const wallBase = (set: SurfaceSet, res: number): TileBase => tileBase(set.wall!, mixSeed(set.seed, 2000), res, WALL_TILE_WORLD, true);
+
+/** The floor tile of one variant (builds the shared layout each call; genSurfaceTiles shares it). */
+export function genFloorTile(set: SurfaceSet, variant: number, res: number, withNormal: boolean): Tile {
+  return shadeTile(floorBase(set, res), variant, withNormal, false);
+}
+
+/** The wall tile of one variant. */
+export function genWallTile(set: SurfaceSet, variant: number, res: number, withNormal: boolean): Tile {
+  return shadeTile(wallBase(set, res), variant, withNormal, true);
+}
+
+/** All the tiles a set needs at a tier: floor variants first, then wall variants (none for a set without a wall surface). */
+export function genSurfaceTiles(set: SurfaceSet, tier: SurfaceTier): Tile[] {
+  const tiles: Tile[] = [];
+  const fb = floorBase(set, tier.res);
+  for (let i = 0; i < tier.floorVariants; i++) tiles.push(shadeTile(fb, i, tier.normals, false));
+  if (set.wall) {
+    const wb = wallBase(set, tier.res);
+    for (let i = 0; i < tier.wallVariants; i++) tiles.push(shadeTile(wb, i, tier.normals, true));
+  }
+  return tiles;
 }
 
 // ---- the per-floor material mask -----------------------------------------------------------------------------------

@@ -100,13 +100,39 @@ export interface PlacedDecal {
   tone: number;
 }
 
+/** The scatter decals thinned by DECAL_TUNING.scatter. */
+export const AMBIENT_DECALS: ReadonlySet<DecalId> = new Set<DecalId>(['dust_rubble', 'ash_pile', 'sand_drift', 'sand_spill', 'silt_streak', 'silt_algae', 'bone_scatter', 'moss_patch', 'frost_patch', 'tar_puddle', 'beetle_trail']);
+
 export const DECAL_TUNING = {
   /** Master switch: off, no floor has static decals. */
   enabled: true,
   /** Most static decals on one floor (the encounter dressing's included). */
   maxStatic: 44,
-  /** Crypt (generated surfaces, src/render/surfaces.ts): the mask now carries dust and grime, so the random dust and bone scatter is thinner. Set-piece decals are untouched. */
-  cryptScatter: 0.4,
+  /**
+   * Per theme, a multiplier on the chance of ambient scatter (AMBIENT_DECALS: dust, rubble, ash, sand, silt, bone chips, moss, frost):
+   * the generated surfaces (src/render/surfaces.ts) now carry dust, grime, damp and soot in the material mask, so the random decals
+   * that said the same thing are thinner. Fixed by theme (not by the surfaces switch) so a floor plan never depends on rendering.
+   * Set-piece decals (blood, scorch, lava cracks, water puddles, circles, coins, the crypt's bone piles in tombs) are untouched.
+   */
+  scatter: {
+    warrens: 0.6,
+    crypt: 0.4,
+    depths: 0.6,
+    sewers: 0.6,
+    fungal: 0.7,
+    hold: 0.6,
+    library: 0.6,
+    foundry: 0.5,
+    ice: 0.7,
+    ruin: 0.6,
+    hell: 0.5,
+    lair: 0.6,
+    forest: 0.8,
+    marsh: 0.7,
+    drowned: 0.6,
+    peaks: 0.7,
+    necropolis: 0.5,
+  } satisfies Record<ThemeId, number>,
   /** Chance that an eligible room gets moss, frost, an arcane circle or a coin spill. */
   roomChance: 0.45,
   /** Death and spell decals kept per floor; the oldest is removed first. */

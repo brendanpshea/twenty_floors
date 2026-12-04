@@ -58,7 +58,7 @@ export interface FloorBuild {
   liquid: { kind: LiquidKind; cells: number[]; surfaceY: Float32Array } | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
   wallBase: Float32Array;
-  /** Generated surfaces of this floor (crypt pilot, see surfaces.ts): what tier made them and what it cost. Null: none. */
+  /** Generated surfaces of this floor (see surfaces.ts): what tier made them and what it cost. Null: none. */
   surfaces: SurfaceStats | null;
   dispose(): void;
 }
@@ -111,7 +111,7 @@ const BANDS_WALL: Record<string, Band[]> = {
     [0.4, 1, 0.72, 0.42],
   ],
 };
-/** Dressed walls with generated surfaces: the foot is darker (cavity where wall meets floor); the texture carries the rest. */
+/** Walls with generated surfaces: the foot is darker (cavity where wall meets floor); the texture carries the rest. */
 const BANDS_WALL_SURF: Band[] = [
   [0, 0.1, 0.6, 0.92],
   [0.1, 0.55, 0.92, 0.82],
@@ -679,7 +679,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   // ---- wear fields, layouts, macro features (floorWear.ts) ----
   const wear = detail ? resolveWear(detail.wear, detail.slabs) : null;
   const fields = detail && wear ? computeWearFields(plan, wear) : null;
-  // Generated surfaces (crypt pilot): textured stone, normal map and material mask. The mask takes over the wear tint and the wall grime.
+  // Generated surfaces: textured stone, normal map and material mask. The mask takes over the wear tint and the wall grime.
   const surf = detail && wear && fields ? createSurfaces(plan, look.id, liquidTier, { fields, wear }) : null;
   const surfMask = !!surf?.maskActive;
   const layouts: SlabLayout[] = detail && wear && rich ? pickLayouts(plan, wear) : [];
@@ -1061,7 +1061,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
           let gA = ga;
           let gB = gb;
           if (isWalkKind(nk)) {
-            bands = surf && style === 'dressed' ? BANDS_WALL_SURF : BANDS_WALL[style]!;
+            bands = surf?.wallActive ? BANDS_WALL_SURF : BANDS_WALL[style]!;
             botA = botB = surface(nx, ny);
           } else if (nk === CellKind.Chasm) {
             const ref = refMax[idx]!;
@@ -1141,7 +1141,8 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
         }
       }
       if (cx === plan.entrance.x && cy === plan.entrance.y) alb = mix3(alb, stoneC, 0.5);
-      const groove = scale3(alb, look.groove);
+      // With generated surfaces the stone pattern runs on across cell edges, so the bevel between cells is nearly invisible.
+      const groove = scale3(alb, surf ? 1 - (1 - look.groove) * 0.2 : look.groove);
       const yi = g + 0.04 + off;
       const plainStone = !!detail && k === CellKind.Floor && !isBridge && !carpet;
       const lay: SlabLayout = !plainStone || surf ? 'plain' : !rich ? (detail.slabs ? 'classic' : 'plain') : layoutAt(idx);
@@ -1221,11 +1222,16 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
         const o1 = O[(d + 1) % 4]!;
         const i0 = In[d]!;
         const i1 = In[(d + 1) % 4]!;
-        setV(va, o0[0], g, o0[1], groove, 1);
-        setV(vb, o1[0], g, o1[1], groove, 1);
-        setV(vc, i1[0], yi, i1[1], alb, 0.85);
-        setV(vd, i0[0], yi, i0[1], alb, 0.85);
-        quad(buf, va, vb, vc, vd, idx, DIRS[d]![0] * 0.4, 1, DIRS[d]![1] * 0.4);
+        // With generated surfaces the bevel between two cells at one height lies almost flat, so it does not catch light as a straight line.
+        const nx = cx + DIRS[d]![0];
+        const ny = cy + DIRS[d]![1];
+        const flat = !!surf && isWalkKind(kindAt(nx, ny)) && Math.abs(surface(nx, ny) - g) < 0.01;
+        const gy = flat ? yi - 0.008 : g;
+        setV(va, o0[0], gy, o0[1], groove, 1);
+        setV(vb, o1[0], gy, o1[1], groove, 1);
+        setV(vc, i1[0], yi, i1[1], alb, flat ? 1 : 0.85);
+        setV(vd, i0[0], yi, i0[1], alb, flat ? 1 : 0.85);
+        quad(buf, va, vb, vc, vd, idx, flat ? 0 : DIRS[d]![0] * 0.4, 1, flat ? 0 : DIRS[d]![1] * 0.4);
       }
       for (let d = 0; d < 4; d++) {
         const nx = cx + DIRS[d]![0];
