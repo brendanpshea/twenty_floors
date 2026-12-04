@@ -2,15 +2,21 @@ import { Rng, hashSeed } from '../core/rng';
 import type { GridPos, ParleyOfferInfo, ParleyRequest, PuzzleResult } from '../core/types';
 import { MAX_ISLANDERS, makeKnights, promptFor, type KnightsPuzzle } from '../puzzles/knights';
 import { nextDifficulty, updateSkill } from '../puzzles/skill';
-import { PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
+import { PACK_NAMES, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
 import { familyOf, generateName, shortName, type BossFamily } from '../rules/bossNames';
 import { cellDistance } from './fog';
 import { giveKey } from './lock';
+import { Prefs } from './prefs';
 import { companionSpot } from './party';
 import { samePos, setEntityVisible, type MonsterState, type ParleyState, type SessionCtx } from './floorState';
 
-/** The pack's own names: never an islander here (the names come from the game's own made-up name generator). */
-const PACK_NAMES = new Set(['Abel', 'Bob', 'Alice', 'Bess', 'Agnes', 'Beatrice', 'Arthur', 'Basil', 'Clara', 'Carol', 'Conrad', 'Cedric']);
+
+/** The companion that gives the hints in the puzzle and the lessons: the travelling one, while it is with the hero and chatter is on. */
+function companionFor(ctx: SessionCtx): { companion?: { id: string; name: string } } {
+  const comp = ctx.state.companion;
+  if (!comp || comp.dispersed || comp.creature.dead || new Prefs(ctx.deps.storage).chatter() === 'off') return {};
+  return { companion: { id: comp.def.id, name: comp.creature.name } };
+}
 
 /** The hero's ally of this floor: the talker that won the game and joined, while it stands. */
 export function parleyAlly(state: SessionCtx['state']): MonsterState | undefined {
@@ -88,6 +94,7 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
       line: parleyLine(seed, family),
       win: 'the key, and it joins you for the floor.',
       lose: 'it strikes first.',
+      ...companionFor(ctx),
     };
     let choice: 'fight' | 'play';
     try {
@@ -100,7 +107,7 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
       return { monsters };
     }
     const { puzzle, difficulty } = parleyPuzzle(ctx, carrier);
-    const req: ParleyRequest = { title: `A game with ${shortName(c)}`, foe: shortName(c), prompt: promptFor(puzzle), data: puzzle.data, bossIndex: puzzle.bossIndex, difficulty, type: puzzle.type };
+    const req: ParleyRequest = { title: `A game with ${shortName(c)}`, foe: shortName(c), prompt: promptFor(puzzle), data: puzzle.data, bossIndex: puzzle.bossIndex, difficulty, type: puzzle.type, ...companionFor(ctx) };
     parley.phase = 'declined'; // answered for good, whatever happens next (a closed tab is a forfeit)
     const r = await (deps.ui.playParley as NonNullable<typeof deps.ui.playParley>)(req);
     win = r.solved && !r.backedOut;

@@ -2,7 +2,7 @@ import { Rng, hashSeed } from '../core/rng';
 import type { Creature, FloorPlan, MonsterDef } from '../core/types';
 import { ENCOUNTER_TUNING, type PlacedMonster } from './encounters';
 import { instantiateMonster } from './monster';
-import { nameBoss, type BossFamily } from './bossNames';
+import { generateName, nameBoss, type BossFamily } from './bossNames';
 import { PARLEY_FLAG, flagPool, isParleyAlly } from './util';
 
 /**
@@ -146,3 +146,16 @@ export function parleyLine(seed: number, family: BossFamily): string {
 }
 export const parleyWinLine = (seed: number): string => new Rng(hashSeed(seed, 'parleywin')).pick(WIN_LINES);
 export const parleyLoseLine = (seed: number): string => new Rng(hashSeed(seed, 'parleylose')).pick(LOSE_LINES);
+
+/** The pack's own names: never a person in a game or a lesson here (the names come from the game's own made-up name generator). */
+export const PACK_NAMES: ReadonlySet<string> = new Set(['Abel', 'Bob', 'Alice', 'Bess', 'Agnes', 'Beatrice', 'Arthur', 'Basil', 'Clara', 'Carol', 'Conrad', 'Cedric']);
+
+/** Made-up names for the people in the practice lessons: the same name source as the parley's, fixed, so the lessons read the same every time. */
+export function practiceNames(count = 3): string[] {
+  const out: string[] = [];
+  for (let i = 0; out.length < count && i < 200; i++) {
+    const name = generateName('humanoid', new Rng(hashSeed(1, `parley:practice:${i}`)));
+    if (!out.includes(name) && !PACK_NAMES.has(name) && !out.some((o) => o[0] === name[0])) out.push(name);
+  }
+  return out;
+}
