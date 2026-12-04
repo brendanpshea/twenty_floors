@@ -21,11 +21,17 @@
       import { HAIR_TUNING } from '/src/render/facialHair.ts';
       import { UNDEAD_TUNING } from '/src/render/undeadPlan.ts';
       import { STRIP_COMPONENTS } from '/src/render/stripComponents.ts';
+      import { FIEND_TUNING } from '/src/render/fiendPlan.ts';
       const q = new URLSearchParams(location.search);
       // &undead=0: no undead variety (eye glow, wear, missing parts, silhouettes). &seed=x: id prefix.
       if (q.get('undead') === '0') UNDEAD_TUNING.enabled = false;
       // &strip=0: keep the baked-in pieces (the imp's halo).
       if (q.get('strip') === '0') for (const k of Object.keys(STRIP_COMPONENTS)) delete STRIP_COMPONENTS[k];
+      // &fiend=0: no fiend variety (family skin, brands, horns, wings, tails, proportions). &parts=0 / &brand=0 / &skin=0: one piece off.
+      if (q.get('fiend') === '0') FIEND_TUNING.enabled = false;
+      if (q.get('parts') === '0') FIEND_TUNING.parts = false;
+      if (q.get('brand') === '0') FIEND_TUNING.brand = false;
+      if (q.get('skin') === '0') FIEND_TUNING.skin = false;
       if (q.get('trails') === '0') UNDEAD_TUNING.trails = false;
       // &face=0: the models as they were (no painted face, skin tone or coded hair). &expr=attack|hurt|dead|smug|neutral: the painted expression.
       if (q.get('face') === '0') { FACE_TUNING.enabled = false; HAIR_TUNING.enabled = false; }

@@ -12,6 +12,8 @@ import { addOutline, creatureLookFor, outlineWanted, patchBody } from './creatur
 import { stripModel } from './stripComponents';
 import { undeadPlanFor } from './undeadPlan';
 import { applyMissing, attachUndead, isRigEye, lookSpecFor, tintRigEyes } from './undeadWear';
+import { fiendPlanFor } from './fiendPlan';
+import { applyHeadScale, attachFiend, ensureFigAttrs, fiendLookSpec, hideBaked } from './fiendLook';
 import type { Outline } from './creatureLook';
 import { jitterColor } from './variation';
 import { applyMaterialRecipe, recipeForMonster } from './materials';
@@ -150,7 +152,10 @@ export class ModelCache {
     const lookDef = extra?.look?.defId ? monsterDef(extra.look.defId) : undefined;
     const plan = lookDef ? undeadPlanFor(lookDef, extra?.look?.seed ?? lookDef.id, !!extra?.look?.unique) : null;
     const sil = plan?.silhouette;
-    inner.scale.set(s * (sil?.width ?? 1), s * (sil?.height ?? 1), s * (sil?.width ?? 1));
+    // Fiend variety (src/render/fiendPlan.ts): family skin, brand, horns, wings, tail and proportions.
+    const fplan = lookDef ? fiendPlanFor(lookDef, extra?.look?.seed ?? lookDef.id, !!extra?.look?.unique) : null;
+    const fw = fplan?.proportion.width ?? 1;
+    inner.scale.set(s * (sil?.width ?? 1) * fw, s * (sil?.height ?? 1) * (fplan?.proportion.height ?? 1), s * (sil?.width ?? 1) * fw);
     root.add(inner);
     const mats: Material[] = [];
     // Real models keep their own colours: only 35% of the tint is multiplied in (ghosts take more, to read as a dark wraith).
@@ -222,6 +227,16 @@ export class ModelCache {
     }
     // Type shading (rim, drain, glow, shimmer) on the body materials, then the dark hull outline beside each body mesh; both before gear and parts are added.
     let outline: Outline | null = null;
+    let fiendBaked: { horn?: number; bone?: number; membrane?: number } = {};
+    let headScaled: string | undefined;
+    if (spec && fplan) {
+      fiendBaked = hideBaked(inner, fplan);
+      headScaled = applyHeadScale(inner, fplan);
+      if (fplan.skin || fplan.brand) {
+        if (ensureFigAttrs(inner)) spec = fiendLookSpec(spec, fplan);
+        else spec = { ...spec, eyes: spec.eyes && fplan.eye !== undefined ? { ...spec.eyes, color: fplan.eye } : spec.eyes };
+      }
+    }
     if (spec) {
       if (plan?.eye) tintRigEyes(inner, plan.eye.color);
       patchBody(inner, plan ? (lookSpecFor(spec, plan, inner) ?? spec) : spec, isRigEye);
@@ -297,6 +312,7 @@ export class ModelCache {
     if (plan && spec) {
       strip = applyMissing(inner, plan).bone?.name;
     }
+    let fiendBuilt: ReturnType<typeof attachFiend> | undefined;
     if (extra?.fur) {
       const before = mats.length;
       dressFur(inner, extra.fur, mats);
@@ -312,10 +328,10 @@ export class ModelCache {
       let clip = AnimationClip.findByName(loaded.clips, name);
       if (!clip) continue;
       // A forearm scaled away for a missing limb must not be scaled back by the clip.
-      if (strip) {
-        const stripName = strip;
+      const stripNames = [strip, headScaled].filter((n): n is string => !!n);
+      if (stripNames.length) {
         clip = clip.clone();
-        clip.tracks = clip.tracks.filter((t) => !(t.name.startsWith(`${stripName}.`) && t.name.endsWith('.scale')));
+        clip.tracks = clip.tracks.filter((t) => !(stripNames.some((n) => t.name.startsWith(`${n}.`)) && t.name.endsWith('.scale')));
       }
       const act = mixer.clipAction(clip);
       if (a === 'idle' || a === 'walk') {
@@ -330,12 +346,18 @@ export class ModelCache {
       actions[a] = act;
     }
     // Wear and trails are placed against the idle pose (the rest pose of some rigs has the hips on the floor), then the clips are released.
-    if (plan && spec) {
+    if ((plan || fplan) && spec) {
       actions.idle?.play();
       mixer.update(0);
       inner.updateMatrixWorld(true);
-      undeadBuilt = attachUndead(inner, plan, extra?.look?.seed ?? lookDef!.id, lookDef!.id);
-      mats.push(...undeadBuilt.materials);
+      if (plan) {
+        undeadBuilt = attachUndead(inner, plan, extra?.look?.seed ?? lookDef!.id, lookDef!.id);
+        mats.push(...undeadBuilt.materials);
+      }
+      if (fplan && (fplan.horns || fplan.wings || fplan.tail)) {
+        fiendBuilt = attachFiend(inner, fplan, extra?.look?.seed ?? lookDef!.id, fiendBaked);
+        mats.push(...fiendBuilt.materials);
+      }
       mixer.stopAllAction();
     }
     return {
@@ -359,6 +381,7 @@ export class ModelCache {
         for (const a of gear) a.dispose();
         dressed?.dispose();
         undeadBuilt?.dispose();
+        fiendBuilt?.dispose();
       },
     };
   }

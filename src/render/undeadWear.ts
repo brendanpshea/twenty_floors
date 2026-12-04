@@ -56,7 +56,7 @@ export function lookSpecFor(base: CreatureLookSpec | null, plan: UndeadPlan, inn
 
 // ---- bones and placement ------------------------------------------------------------------------------------------------
 
-const BONE_NAMES = {
+export const BONE_NAMES = {
   head: /^head$/i,
   chest: /^(chest|spine2|torso)$/i,
   hips: /^(hips|body1|root)$/i,
@@ -64,7 +64,7 @@ const BONE_NAMES = {
 };
 
 /** The figure's height in root units from the bone positions (a skinned mesh's box ignores the armature's scale on some rigs); the highest bone is the head's base unless the rig has a head-top bone, so a head's worth is added. */
-function figureHeight(inner: Object3D): number {
+export function figureHeight(inner: Object3D): number {
   let lo = Infinity;
   let hi = -Infinity;
   let topBone = false;
@@ -89,7 +89,7 @@ export function findBone(inner: Object3D, re: RegExp): Object3D | undefined {
 }
 
 /** Puts `obj` (authored in figure-height units, y up, z forward) on `bone` so it stands upright at root-space point `at` now and follows the bone afterwards. */
-function place(bone: Object3D, obj: Object3D, at: Vector3, h: number): void {
+export function place(bone: Object3D, obj: Object3D, at: Vector3, h: number): void {
   bone.updateWorldMatrix(true, false);
   const want = new Matrix4().makeTranslation(at.x, at.y, at.z).scale(new Vector3(h, h, h));
   const local = new Matrix4().copy(bone.matrixWorld).invert().multiply(want);
