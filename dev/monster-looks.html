@@ -19,7 +19,14 @@
       import { gearRoleOf } from '/src/render/monsterGear.ts';
       import { FACE_TUNING } from '/src/render/faces.ts';
       import { HAIR_TUNING } from '/src/render/facialHair.ts';
+      import { UNDEAD_TUNING } from '/src/render/undeadPlan.ts';
+      import { STRIP_COMPONENTS } from '/src/render/stripComponents.ts';
       const q = new URLSearchParams(location.search);
+      // &undead=0: no undead variety (eye glow, wear, missing parts, silhouettes). &seed=x: id prefix.
+      if (q.get('undead') === '0') UNDEAD_TUNING.enabled = false;
+      // &strip=0: keep the baked-in pieces (the imp's halo).
+      if (q.get('strip') === '0') for (const k of Object.keys(STRIP_COMPONENTS)) delete STRIP_COMPONENTS[k];
+      if (q.get('trails') === '0') UNDEAD_TUNING.trails = false;
       // &face=0: the models as they were (no painted face, skin tone or coded hair). &expr=attack|hurt|dead|smug|neutral: the painted expression.
       if (q.get('face') === '0') { FACE_TUNING.enabled = false; HAIR_TUNING.enabled = false; }
       const ids = (q.get('ids') ?? 'pirate,pirate_captain').split(',');
