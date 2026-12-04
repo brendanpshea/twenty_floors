@@ -325,7 +325,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
     }
     // A web in a corner (crypt, depths and forest stand for the cave-like themes).
     if ((theme === 'crypt' || theme === 'depths' || theme === 'forest') && rg.chance(0.25)) scatter('spider_web', cells.filter((i) => cornerN(i) >= 2), 1, rg);
-    if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
+    if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25 * DECAL_TUNING.cryptScatter)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
     else if (purpose === 'den' || purpose === 'nest') near('bone_scatter', 0.5, 2);
     if (purpose === 'barracks' || purpose === 'camp' || purpose === 'den' || purpose === 'nest') near('straw_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
     if (purpose === 'study' || purpose === 'archive' || purpose === 'smithy' || purpose === 'sacrifice') near('potion_spill', purpose === 'study' ? 0.5 : 0.25, 1);
@@ -353,7 +353,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
   for (const h of plan.hazards ?? []) {
     if ((plan.decals?.length ?? 0) >= limit) break;
     const [x, y] = [h.pos.x + 0.5, h.pos.y + 0.5];
-    if (h.kind === 'crack' && rv.chance(0.6)) tryAddDecal(plan, ctx, 'dust_rubble', x, y, rv, { s: 1.6 });
+    if (h.kind === 'crack' && rv.chance(0.6 * (theme === 'crypt' ? DECAL_TUNING.cryptScatter : 1))) tryAddDecal(plan, ctx, 'dust_rubble', x, y, rv, { s: 1.6 });
     else if (h.kind === 'thinIce' && rv.chance(0.35)) tryAddDecal(plan, ctx, 'ice_puddle', x, y, rv);
     else if (h.kind === 'vent' && h.element === 'cold' && rv.chance(0.5)) tryAddDecal(plan, ctx, 'ice_puddle', x + (rv.next() - 0.5), y + (rv.next() - 0.5), rv);
     else if (h.kind === 'vent' && h.element === 'fire') {

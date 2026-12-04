@@ -26,6 +26,8 @@ import type { LiquidKind } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
 import type { MacroFeature, SlabLayout } from './floorWear';
+import { createSurfaces } from './surfaces';
+import type { SurfaceStats } from './surfaces';
 import { chordOf, computeWearFields, crackMultiplier, pickLayouts, planMacros, resolveWear, sampleField, splitPoly, tileCuts } from './floorWear';
 
 export const WALL_HEIGHT = 1.6;
@@ -56,6 +58,8 @@ export interface FloorBuild {
   liquid: { kind: LiquidKind; cells: number[]; surfaceY: Float32Array } | null;
   /** Base (floor-level) height of each wall cell, NaN elsewhere. For picking under occlusion. */
   wallBase: Float32Array;
+  /** Generated surfaces of this floor (crypt pilot, see surfaces.ts): what tier made them and what it cost. Null: none. */
+  surfaces: SurfaceStats | null;
   dispose(): void;
 }
 
@@ -107,6 +111,12 @@ const BANDS_WALL: Record<string, Band[]> = {
     [0.4, 1, 0.72, 0.42],
   ],
 };
+/** Dressed walls with generated surfaces: the foot is darker (cavity where wall meets floor); the texture carries the rest. */
+const BANDS_WALL_SURF: Band[] = [
+  [0, 0.1, 0.6, 0.92],
+  [0.1, 0.55, 0.92, 0.82],
+  [0.55, 1, 0.94, 0.62],
+];
 const BANDS_CLIFF: Band[] = [
   [0, 0.18, 0.85, 0.4],
   [0.18, 0.5, 0.4, 0.12],
@@ -669,6 +679,9 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   // ---- wear fields, layouts, macro features (floorWear.ts) ----
   const wear = detail ? resolveWear(detail.wear, detail.slabs) : null;
   const fields = detail && wear ? computeWearFields(plan, wear) : null;
+  // Generated surfaces (crypt pilot): textured stone, normal map and material mask. The mask takes over the wear tint and the wall grime.
+  const surf = detail && wear && fields ? createSurfaces(plan, look.id, liquidTier, { fields, wear }) : null;
+  const surfMask = !!surf?.maskActive;
   const layouts: SlabLayout[] = detail && wear && rich ? pickLayouts(plan, wear) : [];
   const unit = (c: number[]): number[] => {
     const m = Math.max(c[0]!, c[1]!, c[2]!, 1e-4);
@@ -1048,7 +1061,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
           let gA = ga;
           let gB = gb;
           if (isWalkKind(nk)) {
-            bands = BANDS_WALL[style]!;
+            bands = surf && style === 'dressed' ? BANDS_WALL_SURF : BANDS_WALL[style]!;
             botA = botB = surface(nx, ny);
           } else if (nk === CellKind.Chasm) {
             const ref = refMax[idx]!;
@@ -1074,7 +1087,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
       }
 
       // Floor, Door, Water
-      tintFn = fields ? wearTint : null;
+      tintFn = fields && !surfMask ? wearTint : null;
       const g = surface(cx, cy);
       minElev = Math.min(minElev, g);
       let alb: number[];
@@ -1131,10 +1144,10 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
       const groove = scale3(alb, look.groove);
       const yi = g + 0.04 + off;
       const plainStone = !!detail && k === CellKind.Floor && !isBridge && !carpet;
-      const lay: SlabLayout = !plainStone ? 'plain' : !rich ? (detail.slabs ? 'classic' : 'plain') : layoutAt(idx);
+      const lay: SlabLayout = !plainStone || surf ? 'plain' : !rich ? (detail.slabs ? 'classic' : 'plain') : layoutAt(idx);
       if (plainStone && lay === 'bond') bondTile(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, hash2(plan.roomIds[idx]!, plan.seed, 5) < 0.5);
       else if (plainStone && (lay === 'flag' || lay === 'plates' || lay === 'radial' || lay === 'border')) cutTile(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, lay);
-      else if (plainStone && detail.slabs) slabs(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb);
+      else if (plainStone && detail.slabs && !surf) slabs(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb);
       else {
         setV(va, x0 + INSET, yi, z0 + INSET, alb, 1);
         setV(vb, x1 - INSET, yi, z0 + INSET, alb, 1);
@@ -1151,7 +1164,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
         const gm = mix3(WHITE, grimeMul, 1 - 0.45 * wornHere);
         for (let d = 0; d < 4; d++) {
           if (kindAt(cx + DIRS[d]![0], cy + DIRS[d]![1]) !== CellKind.Wall) continue;
-          grimeEdge(idx, d, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, detail.grimeDepth * gk, gm);
+          if (!surfMask) grimeEdge(idx, d, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, detail.grimeDepth * gk, gm);
           if (wallDir < 0 || hash2(cx, cy, 80 + d) < 0.5) wallDir = d;
         }
         if (cracked && plainStone) organicCrack(buf, idx, cx, cy, x0 + INSET, z0 + INSET, x1 - INSET, z1 - INSET, yi, alb, wallDir);
@@ -1425,7 +1438,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     chain(f.main, f.width, taper, 0);
     f.branches.forEach((b, k) => chain(b, f.width * 0.6, 0.9, 1 + k));
   };
-  tintFn = fields ? wearTint : null;
+  tintFn = fields && !surfMask ? wearTint : null;
   for (const f of macros) drawMacro(f);
   tintFn = null;
 
@@ -1501,6 +1514,10 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   const floorMat = new MeshLambertMaterial({ vertexColors: true });
   fow.patch(floorMat, { occlude: true, hero: true });
   disposables.push(floorMat);
+  if (surf) {
+    surf.apply(floorMat);
+    disposables.push(surf);
+  }
   const solids: Mesh[] = [];
   for (const b of chunks.values()) {
     if (b.pos.length === 0) continue;
@@ -1642,6 +1659,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     decals,
     liquid: liquidKind && liquidCells.length ? { kind: liquidKind, cells: liquidCells, surfaceY: liquidY } : null,
     wallBase,
+    surfaces: surf?.stats ?? null,
     dispose() {
       for (const d of disposables) d.dispose();
       group.clear();

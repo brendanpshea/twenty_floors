@@ -133,7 +133,9 @@ describe('floor build', () => {
       const plan = planOf(theme, 2);
       const rich = measure(plan, theme, true);
       const low = measure(plan, theme, false);
-      expect(rich.n).toBeGreaterThan(low.n);
+      // Crypt has generated surfaces (plain tiles, the mask instead of grime strips on medium and up): about the same count.
+      if (theme === 'crypt') expect(rich.n).toBeGreaterThan(low.n * 0.9);
+      else expect(rich.n).toBeGreaterThan(low.n);
       expect(rich.n).toBeLessThan(low.n * 1.3);
       expect(rich.maxCell).toBeLessThan(plan.width * plan.height);
       expect(measure(plan, theme, true)).toEqual(rich);
