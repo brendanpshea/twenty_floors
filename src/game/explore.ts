@@ -287,6 +287,7 @@ export class Explore {
   async step(dx: number, dy: number): Promise<void> {
     if (this.occupied) return;
     const { state } = this.ctx;
+    this.ctx.deps.renderer.resumeFollow?.();
     const to = { x: state.player.pos.x + dx, y: state.player.pos.y + dy };
     const special =
       state.chests.some((c) => samePos(c.pos, to)) ||
@@ -528,6 +529,8 @@ export class Explore {
   private async walk(goal: Goal): Promise<void> {
     const { state, deps } = this.ctx;
     this.goal = goal;
+    // A new move hands the camera back to the hero (a drag or look-around only suspended the follow).
+    deps.renderer.resumeFollow?.();
     if (this.walking) return;
     this.walking = true;
     this.crossOk.clear();

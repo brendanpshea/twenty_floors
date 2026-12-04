@@ -40,6 +40,15 @@ export const CAMERA_TUNING = {
   /** A walk longer than this many cells that leaves the frame is followed instead of framed. */
   longPathCells: 5,
 
+  // ---- exploring: the hero is followed with a dead zone ----
+  /**
+   * While exploring, the hero may wander inside the middle of the clear part of the screen without the camera moving. These are the dead
+   * zone's half sizes as a fraction of the clear box's half width / half height (0.55 = the middle 55 percent). Past it the camera glides
+   * just far enough to keep the hero on the zone's edge, so it follows during the walk, not after it.
+   */
+  exploreDeadZoneX: 0.55,
+  exploreDeadZoneY: 0.5,
+
   // ---- timing ----
   /** The camera arrives in roughly this many milliseconds (the rig eases with an exponential; about 90 percent after this long). */
   settleMs: 300,
@@ -97,4 +106,31 @@ export function defaultDistance(v: DefaultZoomInput, t = CAMERA_TUNING): number 
   // Readability: at distance d a world unit is height / (2 d tan(fov/2)) px tall at the target.
   const readableMax = v.height / (2 * Math.tan(MathUtils.degToRad(v.fov) / 2) * t.minPxPerUnit);
   return MathUtils.clamp(res.dist, t.defaultMinDist, Math.max(t.defaultMinDist, Math.min(t.defaultMaxDist, readableMax)));
+}
+
+export interface NdcBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+/** The dead zone inside a clear box (NDC): the same centre, `fx` / `fy` of its half width / height. Pure. */
+export function deadZoneBox(box: NdcBox, fx: number = CAMERA_TUNING.exploreDeadZoneX, fy: number = CAMERA_TUNING.exploreDeadZoneY): NdcBox {
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  const hx = ((box.right - box.left) / 2) * fx;
+  const hy = ((box.top - box.bottom) / 2) * fy;
+  return { left: cx - hx, right: cx + hx, top: cy + hy, bottom: cy - hy };
+}
+
+/**
+ * Where on screen (NDC) the hero should be brought to, given where it is: null while it is inside the dead zone (the camera stays still),
+ * otherwise the nearest point of the dead zone (the camera moves just enough to put the hero there). Pure.
+ */
+export function deadZoneTarget(p: { x: number; y: number }, box: NdcBox, fx: number = CAMERA_TUNING.exploreDeadZoneX, fy: number = CAMERA_TUNING.exploreDeadZoneY): { x: number; y: number } | null {
+  const z = deadZoneBox(box, fx, fy);
+  const x = MathUtils.clamp(p.x, z.left, z.right);
+  const y = MathUtils.clamp(p.y, z.bottom, z.top);
+  return x === p.x && y === p.y ? null : { x, y };
 }

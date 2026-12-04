@@ -417,6 +417,24 @@ export class Hud {
     tl.prepend(this.bagBtn);
     tl.prepend(menu);
 
+    // Camera buttons (wide screens only; on a phone pinch and drag do the job): zoom in and out, and the camera back on the hero.
+    const cam = h('div', 'tf-cam');
+    cam.setAttribute('role', 'group');
+    cam.setAttribute('aria-label', 'Camera');
+    const camBtn = (action: 'zoomIn' | 'zoomOut' | 'recenter', icon: string, label: string, title: string, key: string, body: string): void => {
+      const b = h('button', 'tf-iconbtn tf-cam-btn');
+      b.type = 'button';
+      b.setAttribute('aria-label', label);
+      b.append(createIcon(icon));
+      b.addEventListener('click', () => this.emit({ type: 'camera', action }));
+      this.tip.attach(b, () => ({ title, key, body }));
+      cam.append(b);
+    };
+    camBtn('zoomIn', 'zoomIn', 'Zoom in', 'Zoom in', '+', 'Or scroll the mouse wheel.');
+    camBtn('zoomOut', 'zoomOut', 'Zoom out', 'Zoom out', '-', 'Or scroll the mouse wheel.');
+    camBtn('recenter', 'recenter', 'Centre on hero', 'Centre on hero', keyLabel('camRecenter'), 'Look at your hero again.');
+    this.el.append(cam);
+
     this.initWrap.append(this.initRound, this.initList);
     this.tiles = new KeyedList<HudInitiativeEntry, TileItem>(
       this.initList,

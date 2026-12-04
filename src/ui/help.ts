@@ -119,7 +119,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['dash'],
     title: 'Moving',
-    text: 'Tap or click the floor to walk, or step with W A S D. Drag to turn, scroll or pinch to zoom.',
+    text: 'Tap or click the floor to walk, or step with W A S D. Drag to look around, scroll or pinch to zoom, or use the + and - buttons.',
   },
   {
     icons: ['cost-action', 'cost-bonus'],

@@ -2189,6 +2189,12 @@ export interface Renderer3D {
   focusCamera(pos: GridPos, opts?: { instant?: boolean }): void;
   /** If set, the camera keeps following this entity. Null to stop. */
   followEntity(id: string | null): void;
+  /** Tell the renderer when the hero is exploring (not fighting): the camera then follows it with a dead zone instead of centring it. */
+  setExploreProbe?(fn: () => boolean): void;
+  /** Follow the hero again after a drag or look-around (a new move started). */
+  resumeFollow?(): void;
+  /** One zoom step: the camera distance times `factor` (below 1 is closer), kept as the player's own zoom. */
+  zoomCamera?(factor: number): void;
   /** Tap or click on the 3D view (not fired for drags or UI clicks). */
   onPick(cb: (pick: PickResult) => void): void;
   /** Pointer hover (mouse only); fires when the hovered cell or entity changes. */
@@ -2474,6 +2480,8 @@ export type UiIntent =
   /** Call a dispersed companion back (explore mode; costs what the class feature says). */
   | { type: 'recallCompanion' }
   | { type: 'openMenu' }
+  /** The camera buttons on the HUD: one zoom step in or out, or the camera back on the hero. */
+  | { type: 'camera'; action: 'zoomIn' | 'zoomOut' | 'recenter' }
   /** Open the in-dungeon inventory (explore mode only; ignored in a fight). */
   | { type: 'openInventory' }
   | { type: 'selectCreature'; creatureId: string };

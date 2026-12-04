@@ -406,6 +406,7 @@ export class FloorSession {
     this.ctx.reveal();
     // A guard room with no foe in it shows its chest from the start; nothing appears out of thin air on a floor being entered.
     settleKey(this.ctx, false);
+    renderer.setExploreProbe?.(() => this.state.mode === 'explore');
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
     ui.setLoading(null);
@@ -1184,6 +1185,10 @@ export class FloorSession {
           this.deps.audio.play('uiClick');
           this.safe(this.openMenu());
         }
+        break;
+      case 'camera':
+        if (intent.action === 'recenter') this.recenterCamera();
+        else this.deps.renderer.zoomCamera?.(intent.action === 'zoomIn' ? 1 / 1.25 : 1.25);
         break;
       case 'openInventory':
         if (this.canOpenInventory) {

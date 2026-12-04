@@ -31,6 +31,7 @@
 .tf-hud .tf-hd,
 .tf-hud .tf-sites,
 .tf-hud .tf-menu,
+.tf-hud .tf-cam,
 .tf-hud .tf-bag,
 .tf-hud .tf-floor,
 .tf-hud .tf-init,
@@ -2289,6 +2290,22 @@
    the key needs there, so the slot waits for exploring. */
 @media (max-width: 600px) {
   .tf-hud:not(.is-explore) .tf-keyslot {
+    display: none;
+  }
+}
+
+/* ---------- Camera buttons: a small column at the right edge (wide screens; phones pinch and drag) ---------- */
+.tf-cam {
+  position: absolute;
+  right: var(--tf-pad);
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+@media (max-width: 820px) {
+  .tf-cam {
     display: none;
   }
 }
