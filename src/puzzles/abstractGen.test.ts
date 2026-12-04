@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import { ABSTRACT_CURATED } from './abstractCurated';
-import { ABSTRACT_DENSITY, ABSTRACT_STYLES, abstractIssues, abstractKey, abstractKeys, abstractPicture, abstractUrl, composeAbstract, hasCross, hasPlusBlob, isAbstractKey, parseAbstractKey } from './abstractGen';
+import { ABSTRACT_DENSITY, ABSTRACT_STYLES, STYLE_MIN_SIDE, abstractIssues, abstractKey, abstractKeys, abstractPicture, abstractUrl, composeAbstract, hasCross, hasPlusBlob, isAbstractKey, parseAbstractKey } from './abstractGen';
 import { colorCluesOf, countColorSolutions, solvesByLines } from './colornonogram';
 import { generatePuzzle } from './engine';
 import { cluesOfMask, countSolutions, rate } from './nonogram';
@@ -134,6 +134,54 @@ describe('abstract picture generator', () => {
       }
     }
     expect((performance.now() - t0) / n, `ms per board over ${n}`).toBeLessThan(40);
+  });
+});
+
+describe('cubist, figure and drip styles', () => {
+  const NEW = ['cubist', 'figure', 'drip'] as const;
+  const keysOf = (style: string): string[] => allKeys().filter((k) => parseAbstractKey(k)?.style === style);
+
+  it('each is offered on several sizes, in one colour and in colour, and only from its smallest side', () => {
+    for (const style of NEW) {
+      const ks = keysOf(style).map((k) => parseAbstractKey(k)!);
+      expect(ks.length, style).toBeGreaterThanOrEqual(120);
+      expect(new Set(ks.filter((k) => !k.colour).map((k) => k.side)).size, `${style} bw sizes`).toBeGreaterThanOrEqual(3);
+      expect(ks.some((k) => k.colour), `${style} colour`).toBe(true);
+      for (const k of ks) expect(k.side, style).toBeGreaterThanOrEqual(STYLE_MIN_SIDE[style]);
+    }
+  });
+
+  it('a sample of each is deterministic, in the density window, free of crosses and uniquely solvable by line logic', () => {
+    for (const style of NEW) {
+      const sample = keysOf(style).filter((_, i) => i % 5 === 0);
+      expect(sample.length).toBeGreaterThan(20);
+      for (const key of sample) {
+        const p = abstractPicture(key)!;
+        const q = parseAbstractKey(key)!;
+        expect(composeAbstract(q.style, q.side, q.colour, q.seed), key).toEqual(p);
+        expect(abstractIssues(p.cells, p.side), key).toEqual([]);
+        expect(hasCross(p.cells.map((v) => v > 0), p.side), key).toBe(false);
+        const n = p.side;
+        if (p.colour) {
+          const { rows, cols } = colorCluesOf(p.cells, n, n);
+          expect(solvesByLines({ w: n, h: n, rows, cols }, p.inks.length), `${key} lines`).toBe(true);
+        } else {
+          const { rows, cols } = cluesOfMask(p.cells.map((v) => v > 0), n, n);
+          const r = rate({ w: n, h: n, rows, cols });
+          expect(r.solved && r.level > 0 && r.level <= 2, `${key} level ${r.level}`).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('keeps to its own inks (earths for the facets, black with silver, yellow or red for the drips) and never names a real artist or work', () => {
+    for (const key of keysOf('cubist').filter((k) => /_\d+c_/.test(k))) {
+      const names = abstractPicture(key)!.inks.map((i) => i.name);
+      expect(names[0], key).toBe('black');
+      for (const nm of names.slice(1)) expect(['ochre', 'umber', 'grey'], key).toContain(nm);
+    }
+    for (const key of keysOf('drip').filter((k) => /_\d+c_/.test(k))) expect(abstractPicture(key)!.inks[0]!.name, key).toBe('black');
+    for (const key of allKeys().filter((_, i) => i % 3 === 0)) expect(pictureCaption(key), key).not.toMatch(/picasso|braque|pollock|guernica|mondrian|kandinsky|malevich|klee|miro/i);
   });
 });
 

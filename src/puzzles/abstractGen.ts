@@ -2,7 +2,8 @@
  * Procedural abstract pictures for Picture Lock, in the manner of early twentieth century formalism: each style below is a small
  * grammar that composes a few deliberate elements (bars, blocks, a disc, a wedge, nested squares, steps) with an eye to balance,
  * rather than scattering tiles. De Stijl style grids, Suprematist floating shapes, Bauhaus shapes and nested squares, Constructivist
- * diagonals, Art Deco steps and chevrons, and a sparing op-art wave.
+ * diagonals, Art Deco steps and chevrons, faceted cubist still lifes (overlapping XOR planes), flat bold figures built from crescents and
+ * planes, and drip tangles (smooth meandering lines laid over a half-field), each in its own grammar and not after any particular work.
  *
  * The generator is pure: (style, side, colour, seed) always draws the same picture and the same title. A picture is only offered once
  * it has passed `abstractIssues` here (density, no crosses, stars or speckle) and, in tools/curateAbstract.ts, the solver (unique,
@@ -14,12 +15,12 @@
 import { Rng, hashSeed } from '../core/rng';
 import { ABSTRACT_CURATED } from './abstractCurated';
 
-export type AbstractStyle = 'stijl' | 'supre' | 'bauhaus' | 'albers' | 'constr' | 'deco';
-export const ABSTRACT_STYLES: readonly AbstractStyle[] = ['stijl', 'supre', 'bauhaus', 'albers', 'constr', 'deco'];
+export type AbstractStyle = 'stijl' | 'supre' | 'bauhaus' | 'albers' | 'constr' | 'deco' | 'cubist' | 'figure' | 'drip';
+export const ABSTRACT_STYLES: readonly AbstractStyle[] = ['stijl', 'supre', 'bauhaus', 'albers', 'constr', 'deco', 'cubist', 'figure', 'drip'];
 
 /** The density window an abstract picture keeps to (the game's own window for painted pictures). */
 /** The smallest board a style is offered on: the diagonal and floating grammars need room to read as intended. */
-export const STYLE_MIN_SIDE: Record<AbstractStyle, number> = { stijl: 5, albers: 5, bauhaus: 5, supre: 5, constr: 8, deco: 7 };
+export const STYLE_MIN_SIDE: Record<AbstractStyle, number> = { stijl: 5, albers: 5, bauhaus: 5, supre: 5, constr: 8, deco: 7, cubist: 8, figure: 10, drip: 12 };
 
 export const ABSTRACT_DENSITY = { min: 0.4, max: 0.65 };
 
@@ -35,6 +36,8 @@ const OCHRE: Ink = { hex: '#c0832a', name: 'ochre' };
 const RUST: Ink = { hex: '#92391f', name: 'rust' };
 const GREY: Ink = { hex: '#7f7a73', name: 'grey' };
 const TEAL: Ink = { hex: '#1f6f78', name: 'teal' };
+const UMBER: Ink = { hex: '#6a5443', name: 'umber' };
+const SILVER: Ink = { hex: '#a3abb0', name: 'silver' };
 
 /** Period palettes: primaries with black, ochre earths, the constructivist red and black. Ordered by role (main ink first). */
 const PALETTES: readonly (readonly Ink[])[] = [
@@ -49,6 +52,13 @@ const PALETTES: readonly (readonly Ink[])[] = [
   [BLACK, RED, GREY],
   [BLACK, TEAL, YELLOW],
 ];
+
+/** Palettes of the styles that keep to their own (earth tones for the faceted still lifes, black with a silver or yellow ink for the drips). */
+const STYLE_PALETTES: Partial<Record<AbstractStyle, readonly (readonly Ink[])[]>> = {
+  cubist: [[BLACK, OCHRE, UMBER], [BLACK, UMBER, OCHRE], [BLACK, OCHRE, GREY]],
+  figure: [[BLACK, RED, OCHRE], [BLUE, BLACK, OCHRE], [BLACK, TEAL, YELLOW], [BLACK, BLUE, OCHRE]],
+  drip: [[BLACK, SILVER, YELLOW], [BLACK, YELLOW, RED], [BLACK, SILVER, RED], [BLACK, YELLOW, SILVER]],
+};
 
 export interface AbstractPicture {
   style: AbstractStyle;
@@ -317,7 +327,7 @@ interface Bar extends Rc {
 function stijlCuts(n: number, r: Rng, target: number, gw: number): { rects: Rc[]; bars: Bar[] } | null {
   const rects: Rc[] = [{ x0: 0, y0: 0, x1: n, y1: n }];
   const bars: Bar[] = [];
-  const minD = n <= 7 ? 2 : 3;
+  const minD = n <= 9 ? 2 : 3;
   for (let guard = 0; rects.length < target && guard < 30; guard++) {
     const sorted = [...rects].sort((a, b) => (b.x1 - b.x0) * (b.y1 - b.y0) - (a.x1 - a.x0) * (a.y1 - a.y0));
     const rc = r.chance(0.7) ? (sorted[0] as Rc) : (sorted[Math.min(1, sorted.length - 1)] as Rc);
@@ -351,14 +361,15 @@ const stijl: StyleFn = (n, colour, r, inks, no) => {
   if (!cut) return null;
   const { rects, bars } = cut;
   const order = [...rects].sort((a, b) => rcArea(b) - rcArea(a));
-  if (colour && r.chance(0.55)) {
-    // Neo-plastic proper: black bars on the ground, a few blocks in primary colours, the rest left white.
+  if ((colour && r.chance(0.55)) || (!colour && n >= 8 && r.chance(0.4))) {
+    // Neo-plastic proper: black bars on the ground, a few blocks in primary colours (or black), the rest left white.
     for (const b of bars) c.rect(b.x0, b.y0, b.x1, b.y1, 1);
     const picks = r.shuffle([...order]).slice(0, r.int(2, 3));
     const blockInks = r.shuffle([2, 3]);
-    picks.forEach((q, i) => c.rect(q.x0, q.y0, q.x1, q.y1, blockInks[i % 2] as number));
+    picks.forEach((q, i) => c.rect(q.x0, q.y0, q.x1, q.y1, colour ? (blockInks[i % 2] as number) : 1));
     const big = picks.slice().sort((a, b) => rcArea(b) - rcArea(a))[0] as Rc;
     const bigInk = c.get(big.x0, big.y0);
+    if (!colour) return { c, form: 'bars', title: r.pick([`Bars and blocks, no. ${no}`, `Black bars, black blocks`, `Open fields, no. ${no}`]) };
     return { c, form: 'bars', title: r.pick([`Composition in ${inkName(inks, 1)}, ${inkName(inks, 2)} and ${inkName(inks, 3)}, no. ${no}`, `${CAP(inks[bigInk - 1]?.name ?? 'red')} block, ${inkName(inks, 1)} bars`, `Bars and open fields, no. ${no}`]) };
   }
   // Blocks and gutters: rectangles filled, separated by bare lines of ground; a gutter between two empty fields is drawn as a bar.
@@ -537,8 +548,90 @@ function tri(c: Canvas, x: number, y: number, w: number, h: number, ink: number,
 
 const bauhaus: StyleFn = (n, colour, r, inks, no) => {
   const c = new Canvas(n);
-  const form = n >= 12 ? r.pick(['row', 'row', 'inset', 'pair', 'half', 'wedge', 'wedge', 'pair']) : n >= 9 ? r.pick(['inset', 'pair', 'half', 'pair', 'wedge', 'wedge']) : n >= 7 ? r.pick(['pair', 'pair', 'wedge', 'wedge', 'half']) : r.pick(['pair', 'pair', 'wedge']);
+  const base = n >= 12 ? r.pick(['row', 'row', 'inset', 'pair', 'half', 'wedge', 'wedge', 'pair']) : n >= 9 ? r.pick(['inset', 'pair', 'half', 'pair', 'wedge', 'wedge']) : n >= 7 ? r.pick(['pair', 'pair', 'wedge', 'wedge', 'half']) : r.pick(['pair', 'pair', 'wedge']);
+  // the newer variants take a share of the picks so that no one pairing of forms dominates
+  const form = n >= 8 && r.chance(0.55) ? r.pick(n >= 9 ? ['tiles', 'tiles', 'ring', 'stack', 'arcs', 'arcs'] : ['tiles', 'arcs']) : base;
   const ink = (role: number): number => (colour ? role : 1);
+  if (form === 'tiles') {
+    // a quilt of square tiles, each a quarter disc, a diagonal half, a hollow corner or a solid
+    const k = n >= 15 || (n === 12 && r.chance(0.5)) ? 3 : 2;
+    const t = Math.floor(n / k);
+    const ox = Math.floor((n - t * k) / 2);
+    const oy = n - t * k;
+    const motifs = ['quarter', 'quarter', 'spandrel', 'tri', 'solid'] as const;
+    for (let ty = 0; ty < k; ty++) {
+      for (let tx = 0; tx < k; tx++) {
+        const m = r.pick(motifs);
+        const q = r.int(0, 3);
+        const role = colour ? 1 + ((tx + ty) % 2 === 0 ? 0 : r.int(1, 2)) : 1;
+        for (let y = 0; y < t; y++) {
+          for (let x = 0; x < t; x++) {
+            let u = x + 0.5;
+            let v = y + 0.5;
+            if (q & 1) u = t - u;
+            if (q & 2) v = t - v;
+            const on = m === 'quarter' ? u * u + v * v <= t * t : m === 'spandrel' ? u * u + v * v >= t * t * 0.9 && u * u + v * v <= 2 * t * t : m === 'tri' ? u + v <= t : true;
+            if (on) c.set(ox + tx * t + x, oy + ty * t + y, role);
+          }
+        }
+      }
+    }
+    return { c, form: 'tiles', title: r.pick([`Quilt of quarters, no. ${no}`, `Tiles, no. ${no}`, `Quarter circles and wedges, no. ${no}`]) };
+  }
+  if (form === 'ring') {
+    // a ring with a block beside it
+    const d = evenD(roundTo(n * r.range(0.66, 0.78)));
+    const left = r.chance(0.5);
+    const x0 = left ? 0 : n - d;
+    const y0 = n - d;
+    c.discBox(x0, y0, d, ink(1));
+    const hole = evenD(roundTo(d * r.range(0.4, 0.55)));
+    c.discBox(x0 + (d - hole) / 2 + r.int(-1, 1), y0 + (d - hole) / 2 + r.int(-1, 1), hole, 0);
+    const bw = n - d - 1;
+    if (bw >= 2) {
+      const bh = roundTo(n * r.range(0.3, 0.55));
+      const yy = r.chance(0.5) ? 0 : n - bh;
+      c.rect(left ? n - bw : 0, yy, left ? n : bw, yy + bh, ink(2));
+    }
+    return { c, form: 'ring', title: colour ? r.pick([`${CAP(inkName(inks, 1))} ring, no. ${no}`, `Ring and block, no. ${no}`]) : r.pick([`Ring and block, no. ${no}`, `Circle with a window, no. ${no}`, 'Ring, no. ' + no]) };
+  }
+  if (form === 'stack') {
+    // forms piled up: a wide base, a block, a disc on top
+    const w1 = n - r.int(0, 2) * 2;
+    const h1 = Math.max(2, roundTo(n * r.range(0.2, 0.28)));
+    const w2 = Math.max(4, roundTo(w1 * r.range(0.55, 0.75)));
+    const h2 = Math.max(2, roundTo(n * r.range(0.22, 0.3)));
+    const d = evenD(Math.min(roundTo(n * r.range(0.32, 0.4)), n - h1 - h2 - 2));
+    const cx = r.int(0, 1);
+    c.rect(Math.floor((n - w1) / 2), n - h1, Math.floor((n - w1) / 2) + w1, n, ink(1));
+    const x2 = Math.floor((n - w2) / 2) + cx;
+    c.rect(x2, n - h1 - 1 - h2, x2 + w2, n - h1 - 1, ink(2));
+    const dy = n - h1 - h2 - 2 - d;
+    if (dy < 0 || d < 4) return null;
+    c.discBox(Math.floor((n - d) / 2) + cx, dy, d, ink(colour ? 3 : 1));
+    return { c, form: 'stack', title: colour ? r.pick([`Stack of three, no. ${no}`, `${CAP(inkName(inks, 3))} disc on ${inkName(inks, 2)}, no. ${no}`]) : r.pick([`Stack of forms, no. ${no}`, `Disc, block and base`, `Balance, no. ${no}`]) };
+  }
+  if (form === 'arcs') {
+    // a quarter circle swung from a corner, hollowed by a smaller one, and a block in the far corner
+    const R = roundTo(n * r.range(0.78, 0.95));
+    const q = r.int(0, 3);
+    const hollow = R * r.range(0.4, 0.6);
+    const tmp = new Canvas(n);
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const dd = (x + 0.5) ** 2 + (y + 0.5) ** 2;
+        if (dd <= R * R) tmp.set(x, y, dd <= hollow * hollow ? (colour ? 2 : 0) : 1);
+      }
+    }
+    const rot = transform(tmp, q);
+    c.over(rot);
+    const s = Math.max(2, roundTo(n * r.range(0.22, 0.3)));
+    const far = q === 0 ? [n - s, n - s] : q === 1 ? [0, n - s] : q === 2 ? [n - s, 0] : [0, 0];
+    const blk = new Canvas(n);
+    blk.rect(far[0] as number, far[1] as number, (far[0] as number) + s, (far[1] as number) + s, ink(colour ? 3 : 1));
+    if (!rot.near(blk, 1)) c.over(blk);
+    return { c, form: 'arcs', title: colour ? r.pick([`Quarter circle in ${inkName(inks, 1)}, no. ${no}`, `Swing, no. ${no}`]) : r.pick([`Quarter circles, no. ${no}`, `Swing and block, no. ${no}`, `Arc, no. ${no}`]) };
+  }
   if (form === 'row') {
     // circle, square, triangle on one baseline, graded in size
     const order = r.shuffle(['disc', 'square', 'tri'] as const);
@@ -791,7 +884,331 @@ const deco: StyleFn = (n, colour, r, inks, no) => {
   return { c, form: 'chev', title: colour ? r.pick([`Chevrons in ${inkName(inks, 1)}, no. ${no}`, `Rising chevrons, no. ${no}`]) : r.pick([`Chevrons, no. ${no}`, `Rising chevrons, no. ${no}`, `Stacked roofs, no. ${no}`]) };
 };
 
-const STYLE_FNS: Record<AbstractStyle, StyleFn> = { stijl, supre, bauhaus, albers, constr, deco };
+// --- Shared by the faceted styles: regions as masks, drawn with XOR or with a gutter -------------------------------------------
+
+type Pred = (x: number, y: number) => boolean;
+const maskOf = (n: number, f: Pred): boolean[] => {
+  const m: boolean[] = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) m.push(f(x + 0.5, y + 0.5));
+  return m;
+};
+const rectP = (x0: number, y0: number, x1: number, y1: number): Pred => (x, y) => x >= x0 && x < x1 && y >= y0 && y < y1;
+const discP = (cx: number, cy: number, rad: number): Pred => (x, y) => (x - cx) ** 2 + (y - cy) ** 2 <= rad * rad + 1e-9;
+/** A right isosceles triangle with legs s in the box at (x0, y0): its 45 degree edge makes a staircase. `o` (0..3) turns the right angle to another corner. */
+const wedgeP = (x0: number, y0: number, s: number, o: number): Pred => (x, y) => {
+  let u = x - x0;
+  let v = y - y0;
+  if (u < 0 || v < 0 || u > s || v > s) return false;
+  if (o & 1) u = s - u;
+  if (o & 2) v = s - v;
+  return u + v <= s;
+};
+/** A band of the slope-one diagonal: lo <= x - y <= hi (or x + y when `anti`). */
+const bandP = (lo: number, hi: number, anti: boolean): Pred => (x, y) => {
+  const d = anti ? x + y : x - y;
+  return d >= lo && d <= hi;
+};
+const andP = (a: Pred, b: Pred): Pred => (x, y) => a(x, y) && b(x, y);
+const orP = (...ps: Pred[]): Pred => (x, y) => ps.some((p) => p(x, y));
+const notP = (a: Pred): Pred => (x, y) => !a(x, y);
+/** A shape turned about (cx, cy) by `ang` radians. */
+const turned = (p: Pred, cx: number, cy: number, ang: number): Pred => {
+  const co = Math.cos(ang);
+  const si = Math.sin(ang);
+  return (x, y) => p(cx + (x - cx) * co + (y - cy) * si, cy - (x - cx) * si + (y - cy) * co);
+};
+
+interface Layer {
+  m: boolean[];
+  ink: number;
+}
+/** Overlapping layers, XOR style: one layer shows its ink, two cancel (to ink 1 in colour, to paper in one colour), three show the last again. */
+function xorLayers(n: number, layers: readonly Layer[], colour: boolean): Canvas {
+  const c = new Canvas(n);
+  for (let i = 0; i < n * n; i++) {
+    let cnt = 0;
+    let last = 0;
+    for (const l of layers) {
+      if (l.m[i]) {
+        cnt++;
+        last = l.ink;
+      }
+    }
+    c.a[i] = cnt === 0 ? 0 : cnt % 2 === 1 ? (colour ? last : 1) : colour ? 1 : 0;
+  }
+  return c;
+}
+
+/** Paint a region over the canvas, clearing a gutter of bare ground (g tiles) round it first so it keeps a strong contour. */
+function stamp(c: Canvas, m: readonly boolean[], ink: number, g: number): void {
+  const n = c.n;
+  if (g > 0) {
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        if (m[y * n + x]) continue;
+        let near = false;
+        for (let dy = -g; dy <= g && !near; dy++) for (let dx = -g; dx <= g; dx++) if (x + dx >= 0 && y + dy >= 0 && x + dx < n && y + dy < n && m[(y + dy) * n + x + dx]) near = true;
+        if (near) c.a[y * n + x] = 0;
+      }
+    }
+  }
+  for (let i = 0; i < n * n; i++) if (m[i]) c.a[i] = ink;
+}
+
+const clean = (c: Canvas): boolean => abstractIssues(c.a, c.n).length === 0;
+
+// --- Cubist: a field broken into overlapping facets, in the manner of analytic cubism -------------------------------------
+
+const cubist: StyleFn = (n, colour, r, inks, no) => {
+  // below 10 tiles a jug or a guitar is not legible, so the small boards get the broken planes alone
+  const picked = r.pick(['planes', 'jug', 'jug', 'guitar', 'guitar']);
+  const form = n < 10 ? 'planes' : picked;
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const layers: Layer[] = [];
+    const shard = (ink: number): void => {
+      const k = r.pick(['rect', 'wedge', 'wedge', 'band', 'rect']);
+      const s = Math.round(n * r.range(0.4, 0.8));
+      const x0 = Math.round(r.range(-0.1, 0.55) * n);
+      const y0 = Math.round(r.range(-0.1, 0.55) * n);
+      if (k === 'rect') layers.push({ m: maskOf(n, rectP(x0, y0, x0 + Math.round(s * r.range(0.5, 1)), y0 + s)), ink });
+      else if (k === 'wedge') layers.push({ m: maskOf(n, wedgeP(x0, y0, s, r.int(0, 3))), ink });
+      else {
+        const w = Math.max(2, Math.round(n * r.range(0.14, 0.24)));
+        const anti = r.chance(0.5);
+        const lo = anti ? Math.round(n * r.range(0.5, 1.2)) : Math.round(r.range(-0.4, 0.4) * n);
+        layers.push({ m: maskOf(n, bandP(lo, lo + w, anti)), ink });
+      }
+    };
+    const shardInk = (): number => (colour ? (r.chance(0.65) ? 2 : 3) : 1);
+    let title: string;
+    if (form === 'planes') {
+      const k = n <= 9 ? r.int(3, 4) : n <= 12 ? r.int(4, 5) : r.int(5, 6);
+      for (let i = 0; i < k; i++) shard(shardInk());
+      title = colour ? r.pick([`Broken planes in ${inkName(inks, 2)} and ${inkName(inks, 3)}`, `Facets, no. ${no}`, `Fractured field, no. ${no}`]) : r.pick([`Broken planes, no. ${no}`, `Facets, no. ${no}`, `Fractured field, no. ${no}`, 'Shards in black']);
+    } else {
+      const ang = r.range(-0.35, 0.35);
+      const cx = n * r.range(0.42, 0.58);
+      const cy = n * 0.5;
+      let sil: Pred;
+      let hole: Pred;
+      if (form === 'jug') {
+        const rb = n * r.range(0.28, 0.34);
+        const by = n * r.range(0.6, 0.66);
+        const nk = n >= 12 ? 1.5 : 1;
+        const top = n * r.range(0.1, 0.18);
+        const lip = nk + (n >= 12 ? 1.5 : 1);
+        sil = orP(discP(cx, by, rb), rectP(cx - nk, top + 1.5, cx + nk, by), rectP(cx - lip, top, cx + lip, top + (n >= 12 ? 2 : 1)));
+        hole = discP(cx, by - 0.02 * n, n >= 12 ? 1.6 : 0);
+        title = r.pick(['Still life with jug, in pieces', `Jug and planes, no. ${no}`, 'The jug, taken apart', 'Jug in facets']);
+      } else {
+        const rb = n * r.range(0.25, 0.29);
+        const rw = rb * 0.72;
+        const by = n * r.range(0.66, 0.7);
+        const wy = by - rb * 1.15;
+        const nk = n >= 12 ? 1 : 0.5;
+        sil = orP(discP(cx, by, rb), discP(cx, wy, rw), rectP(cx - nk, n * 0.04, cx + nk, wy));
+        hole = discP(cx, by - rb * 0.2, n >= 12 ? 2 : 1);
+        title = r.pick(['Guitar, in pieces', 'The guitar, taken apart', `Guitar and planes, no. ${no}`, 'Still life with guitar, in facets']);
+      }
+      // the ground behind: a half-field (upright or slanted) that turns the part of the subject over it, and a shard or two
+      const dx = Math.round(r.range(-0.12, 0.12) * n);
+      if (r.chance(0.55)) layers.push({ m: maskOf(n, rectP(cx + dx, -1, n + 1, n + 1)), ink: shardInk() });
+      else {
+        const slope = r.chance(0.5) ? 0.5 : -0.5;
+        layers.push({ m: maskOf(n, (x, y) => x - cx - dx + (y - cy) * slope > 0), ink: shardInk() });
+      }
+      const k = r.int(0, n >= 12 ? 2 : 1);
+      for (let i = 0; i < k; i++) shard(shardInk());
+      if (r.chance(0.25)) layers.push({ m: maskOf(n, rectP(0, Math.round(n * r.range(0.76, 0.84)), n, n)), ink: shardInk() });
+      const sc = turned(sil, cx, cy, ang);
+      layers.push({ m: maskOf(n, sc), ink: colour ? 3 : 1 });
+      // one crease across the silhouette, and the sound hole or the shine on the belly
+      const lo = Math.round(cx - cy + r.range(-0.12, 0.12) * n);
+      const anti = r.chance(0.5);
+      const crease = anti ? bandP(lo + cy * 2 - 0.6, lo + cy * 2 + 0.6, true) : bandP(lo - 0.6, lo + 0.6, false);
+      layers.push({ m: maskOf(n, andP(sc, crease)), ink: 1 });
+      if (r.chance(0.8)) layers.push({ m: maskOf(n, turned(hole, cx, cy, ang)), ink: 1 });
+    }
+    const c = xorLayers(n, layers, colour);
+    const dens = c.count() / (n * n);
+    if (dens < 0.4 || dens > 0.64 || !clean(c)) continue;
+    return { c, form, title };
+  }
+  return null;
+};
+
+// --- Figure: bold flat shapes with a strong contour, a curve against angles ---------------------------------------------------
+
+/** A crescent face (a disc with a bite out of one side) with an eye in its hollow and a nose wedge, in a gutter of bare ground. */
+function crescent(c: Canvas, cx: number, cy: number, R: number, left: boolean, ink: number, eyeInk: number, noseInk: number, nose = true): void {
+  const n = c.n;
+  const dir = left ? -1 : 1;
+  const sh = R * 0.38;
+  const bite = discP(cx + dir * sh, cy - 0.04 * n, R * 0.86);
+  stamp(c, maskOf(n, andP(discP(cx, cy, R), notP(bite))), ink, 1);
+  const e = n >= 12 ? 1.1 : 1;
+  stamp(c, maskOf(n, discP(Math.round(cx + dir * sh * 0.9), Math.round(cy - R * 0.2), e)), eyeInk, 1);
+  const s = Math.max(2, Math.round(R * 0.5));
+  if (nose) stamp(c, maskOf(n, wedgeP(Math.round(cx + dir * sh * 0.7) - (left ? s : 0), Math.round(cy + R * 0.05), s, left ? 3 : 2)), noseInk, 1);
+}
+
+const figure: StyleFn = (n, colour, r, inks, no) => {
+  const form = r.pick(['crescent', 'crescent', 'planes']);
+  const ink = (role: number): number => (colour ? role : 1);
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const c = new Canvas(n);
+    let title: string;
+    if (form === 'planes') {
+      // two cuts make four planes, filled in turn; a disc then crosses a cut, turning what it covers
+      const vx = Math.round(n * r.range(0.35, 0.65));
+      const lo = Math.round(r.range(-0.15, 0.2) * n);
+      const anti = r.chance(0.5);
+      const side = (x: number, y: number): boolean => (anti ? x + y - n * 0.9 : x - y - lo) > 0;
+      const mask = maskOf(n, (x, y) => (x < vx) === side(x, y));
+      const first = r.chance(0.5);
+      for (let i = 0; i < n * n; i++) if (mask[i] === first) c.a[i] = ink(1);
+      const d = evenD(Math.round(n * r.range(0.4, 0.5)));
+      const dcx = vx + r.int(-1, 1);
+      const dcy = Math.round(r.range(0.3, 0.6) * n);
+      const disc = maskOf(n, discP(dcx, dcy, d / 2));
+      for (let i = 0; i < n * n; i++) if (disc[i]) c.a[i] = c.a[i] ? 0 : ink(2);
+      title = r.pick([`Interlocking planes, no. ${no}`, 'Half moon and set square', `Bold planes, no. ${no}`]);
+    } else {
+      // a crescent face with an eye and a nose, set against an angular plane
+      const R = evenD(Math.round(n * r.range(0.62, 0.74))) / 2;
+      const cx = n * r.range(0.4, 0.5);
+      const cy = n * r.range(0.4, 0.5);
+      const plane = maskOf(n, r.chance(0.5) ? wedgeP(Math.round(n * 0.45), Math.round(n * 0.1), Math.round(n * 0.55), 1) : rectP(Math.round(n * 0.55), Math.round(n * 0.12), n, n));
+      stamp(c, plane, ink(2), 0);
+      crescent(c, cx, cy, R, false, ink(1), ink(colour ? 3 : 1), ink(colour ? 3 : 1), r.chance(0.6));
+      title = colour ? r.pick(['Portrait of a crescent', `Crescent and plane, no. ${no}`, `${CAP(inkName(inks, 1))} crescent, no. ${no}`]) : r.pick(['Portrait of a crescent', `Crescent and plane, no. ${no}`, 'Moon face']);
+    }
+    if (r.chance(0.75)) {
+      const t = transform(c, r.int(1, 7));
+      for (let k = 0; k < n * n; k++) c.a[k] = t.a[k] as number;
+    }
+    const dens = c.count() / (n * n);
+    if (dens < 0.4 || dens > 0.64 || !clean(c)) continue;
+    return { c, form, title };
+  }
+  return null;
+};
+
+// --- Drip: a few long meandering lines in a tangle, with a drop or two --------------------------------------------------------
+
+/** One continuous stroke: a random walk with smooth turns, swept by a brush of radius `rad` tiles; it enters from an edge and either runs off the board or loops inside it. */
+function stroke(c: Canvas, r: Rng, rad: number, ink: number, len: number): void {
+  const n = c.n;
+  const edge = r.int(0, 3);
+  const t = r.range(0.15, 0.85) * n;
+  let x = edge === 0 ? t : edge === 1 ? n : edge === 2 ? t : 0;
+  let y = edge === 0 ? 0 : edge === 1 ? t : edge === 2 ? n : t;
+  let th = ([Math.PI / 2, Math.PI, -Math.PI / 2, 0][edge] as number) + r.range(-0.7, 0.7);
+  const bleed = r.chance(0.45);
+  let kappa = r.range(-0.2, 0.2);
+  let hold = 0;
+  let inside = false;
+  const pts: [number, number][] = [];
+  const step = 0.45;
+  for (let i = 0; i < len; i++) {
+    if (--hold <= 0) {
+      kappa = r.range(-0.26, 0.26) * (r.chance(0.3) ? 0.25 : 1);
+      hold = r.int(6, 16);
+    }
+    // keep a looping stroke on the board: turn towards the middle when about to leave
+    const m = 1.2 + rad;
+    if (!bleed && inside && (x < m || y < m || x > n - m || y > n - m)) {
+      const want = Math.atan2(n / 2 - y, n / 2 - x);
+      let dth = want - th;
+      while (dth > Math.PI) dth -= 2 * Math.PI;
+      while (dth < -Math.PI) dth += 2 * Math.PI;
+      kappa = Math.max(-0.3, Math.min(0.3, dth * 0.4));
+    }
+    th += kappa;
+    x += Math.cos(th) * step;
+    y += Math.sin(th) * step;
+    const onBoard = x >= 0 && y >= 0 && x < n && y < n;
+    if (onBoard) inside = true;
+    else if (inside && bleed) break;
+    pts.push([x, y]);
+  }
+  for (let cy = 0; cy < n; cy++) {
+    for (let cx = 0; cx < n; cx++) {
+      const px = cx + 0.5;
+      const py = cy + 0.5;
+      if (pts.some(([qx, qy]) => (qx - px) ** 2 + (qy - py) ** 2 <= rad * rad)) c.a[cy * n + cx] = ink;
+    }
+  }
+}
+
+const drip: StyleFn = (n, colour, r, inks, no) => {
+  const form = r.pick(['tangle', 'tangle', 'skein', 'drops']);
+  for (let attempt = 0; attempt < 40; attempt++) {
+    // the ground: a half of the board (a slanted or upright field); the lines turn it, so a line is ink on paper and paper on ink
+    const gm = r.chance(0.5) ? Math.round(n * r.range(0.25, 0.38)) : -1;
+    const ang = r.range(0, Math.PI);
+    const off = r.range(-0.3, -0.12) * n;
+    const ground = maskOf(n, (x, y) => (gm >= 0 ? x < gm : (x - n / 2) * Math.cos(ang) + (y - n / 2) * Math.sin(ang) < off));
+    const cv = new Canvas(n);
+    const lines = form === 'skein' ? r.int(5, 8) : r.int(4, 6);
+    for (let i = 0; i < lines; i++) {
+      const rad = form === 'skein' ? (r.chance(0.7) ? 0.62 : 1.1) : r.chance(0.5) ? 1.1 : 0.62;
+      const ink = colour ? ([1, 2, 1, 3, 2, 1, 3, 2][i] as number) : 1;
+      // a stroke may cross what is there but must not lie alongside it: otherwise the tangle clots
+      for (let t = 0; t < 25; t++) {
+        const s = new Canvas(n);
+        stroke(s, r, rad, ink, Math.round(n * r.range(5, 9)));
+        const mine = s.count();
+        if (mine < n * 1.2) continue;
+        let over = 0;
+        let beside = 0;
+        for (let k = 0; k < n * n; k++) {
+          if (!s.a[k]) continue;
+          if (cv.a[k]) {
+            over++;
+            continue;
+          }
+          const x = k % n;
+          const y = Math.floor(k / n);
+          let touch = false;
+          for (let dy = -1; dy <= 1 && !touch; dy++) for (let dx = -1; dx <= 1; dx++) if (cv.get(x + dx, y + dy) > 0) touch = true;
+          if (touch) beside++;
+        }
+        if (over > mine * 0.2 || beside > mine * 0.3) continue;
+        cv.over(s);
+        break;
+      }
+    }
+    // a drop or two of paint, clear of the lines
+    const drops = form === 'drops' || (n >= 12 && r.chance(0.5)) ? r.int(1, 3) : 0;
+    for (let k = 0; k < drops; k++) {
+      for (let t = 0; t < 12; t++) {
+        const dx = r.int(0, n - 2);
+        const dy = r.int(0, n - 2);
+        const probe = new Canvas(n);
+        probe.rect(dx, dy, dx + 2, dy + 2, 1);
+        if (cv.near(probe, 1)) continue;
+        cv.rect(dx, dy, dx + 2, dy + 2, colour ? 3 - (k % 2) : 1);
+        break;
+      }
+    }
+    const c = new Canvas(n);
+    for (let i = 0; i < n * n; i++) {
+      const line = cv.a[i] as number;
+      c.a[i] = line > 0 ? (ground[i] && line === 1 ? 0 : colour ? line : 1) : ground[i] ? 1 : 0;
+    }
+    const dens = c.count() / (n * n);
+    if (dens < 0.4 || dens > 0.64 || !clean(c)) continue;
+    const accent = colour ? (inks[2] as Ink).name : '';
+    const title = colour
+      ? r.pick([`Tangle in ${inkName(inks, 1)} and ${accent}`, `Skein in ${inkName(inks, 1)}, ${accent} and ${inkName(inks, 2)}`, `Loops and drops, no. ${no}`])
+      : r.pick(['Tangle in black', `Skein, no. ${no}`, 'Loops and drops', 'Black tangle, white ground']);
+    return { c, form, title };
+  }
+  return null;
+};
+
+const STYLE_FNS: Record<AbstractStyle, StyleFn> = { stijl, supre, bauhaus, albers, constr, deco, cubist, figure, drip };
 
 // ---------------------------------------------------------------------------
 // Entry point
@@ -801,7 +1218,7 @@ const STYLE_FNS: Record<AbstractStyle, StyleFn> = { stijl, supre, bauhaus, alber
 export function composeAbstract(style: AbstractStyle, side: number, colour: boolean, seed: number): AbstractPicture | null {
   if (side < STYLE_MIN_SIDE[style]) return null;
   const r = new Rng(hashSeed(seed >>> 0, `abstract:${style}:${side}:${colour ? 'c' : 'b'}`));
-  const pal = colour ? (r.pick(PALETTES) as readonly Ink[]) : [BLACK];
+  const pal = colour ? (r.pick(STYLE_PALETTES[style] ?? PALETTES) as readonly Ink[]) : [BLACK];
   const no = 1 + (seed % 97);
   const d = STYLE_FNS[style](side, colour, r, colour ? pal : [BLACK, BLACK, BLACK], no);
   if (!d) return null;
