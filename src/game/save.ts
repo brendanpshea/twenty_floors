@@ -2,7 +2,8 @@ import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, Pla
 import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
 import { THEMES } from '../core/themes';
 import { getClass } from '../rules/classes';
-import { LEGACY_SAVE_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey, victoriesKey } from './deps';
+import { validSkill } from '../puzzles/skill';
+import { LEGACY_SAVE_KEY, PUZZLE_SKILL_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey, victoriesKey } from './deps';
 import { runThemes } from './runPlan';
 import type { RunState, StorageLike } from './deps';
 
@@ -70,7 +71,7 @@ export function parseSave(raw: string | null): SaveGame | null {
     if (save.help !== 'guided' && save.help !== 'standard') delete save.help;
     // An old save has no rating: the run starts a new one. A damaged one is dropped, not fatal.
     const rating = (data as { puzzleSkill?: unknown })['puzzleSkill'];
-    if (!isRecord(rating) || !finite(rating['overall']) || !isRecord(rating['byKind']) || !isRecord(rating['playedByKind']) || !finite(rating['played'])) delete save.puzzleSkill;
+    if (!validSkill(rating)) delete save.puzzleSkill;
     if (!finite(save.tomePity) || save.tomePity < 0) delete save.tomePity;
     // A finished run (victory) is never resumed: it counts as no save at all.
     if ((data as { victory?: unknown })['victory'] === true) return null;
@@ -235,6 +236,26 @@ export function loadQuality(storage: StorageLike): QualityLevel | null {
 export function saveQuality(storage: StorageLike, q: QualityLevel): void {
   try {
     storage.set(QUALITY_KEY, q);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** The player's puzzle rating profile (per device); null when absent or damaged. */
+export function loadPuzzleProfile(storage: StorageLike): PlayerSkill | null {
+  try {
+    const raw = storage.get(PUZZLE_SKILL_KEY);
+    if (!raw) return null;
+    const data: unknown = JSON.parse(raw);
+    return validSkill(data) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePuzzleProfile(storage: StorageLike, skill: PlayerSkill): void {
+  try {
+    storage.set(PUZZLE_SKILL_KEY, JSON.stringify(skill));
   } catch {
     /* ignore */
   }

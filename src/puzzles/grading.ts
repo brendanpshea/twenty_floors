@@ -16,7 +16,7 @@ import type { Grade, PuzzleInstance, PuzzleResult, RawResult } from './types';
 export const GRADE_TIME = { gold: 2, silver: 4 };
 
 export function gradeResult(inst: PuzzleInstance, raw: RawResult): PuzzleResult {
-  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, true) };
+  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, true), ...(inst.parSeconds > 0 ? { pace: raw.seconds / inst.parSeconds } : {}) };
 }
 
 /** The pace the player-skill model measures against: par for gold, twice par for silver (unchanged by GRADE_TIME). */

@@ -134,7 +134,13 @@ The owner wants intellectual challenge, not hack and slash. Decided so far:
   sets the quality of the loot. A puzzle can be skipped for a reduced reward.
   Seven kinds (rune grid, tumblers, conduits, wards, picture-cross, potion
   drop, strongbox packing), each provably solvable, with an adaptive 1..10
-  rating per kind and a guided practice lesson. The picture-cross lock draws the chest's own reward:
+  rating per kind and a guided practice lesson. Adaptive means doing well
+  brings tougher puzzles sooner: a few fast golds climb 1-2 levels each, a miss
+  eases down more gently, depth adds only a small nudge, and the knights (and
+  chess) parley games use the same model. The rating is a per-device player
+  profile (`twenty-floors.puzzleSkill`): a new run starts from it minus a 0.5
+  rust margin, never below the starting rating. Content such as big picture
+  boards is gated by the difficulty number, never by depth. The picture-cross lock draws the chest's own reward:
   its filled tiles become the item's painted icon when the lock opens. The
   potion lock is the one turn-based, spatial kind: a fixed queue of two-colour
   capsules is dropped into a flask to clear curse motes (four in a line, chains

@@ -123,4 +123,6 @@ export function victoriesKey(slot: SaveSlot): string {
   return `twenty-floors.victories.${slot}`;
 }
 export const QUALITY_KEY = 'twenty-floors.quality';
+/** The player's puzzle rating, kept per device (it is the player's skill, not a hero's): a new run in any slot starts from it. */
+export const PUZZLE_SKILL_KEY = 'twenty-floors.puzzleSkill';
 export const SHORT_RESTS_PER_FLOOR = SHORT_RESTS_PER_LONG_REST;

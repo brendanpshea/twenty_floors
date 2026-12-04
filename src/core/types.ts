@@ -2904,7 +2904,7 @@ export interface ParleyResult {
 // ---------------------------------------------------------------------------
 
 /** The kinds the player's puzzle rating is kept for: the chest lock kinds, and the parley's knights and knaves. */
-export type RatedKind = PuzzleKind | 'knights';
+export type RatedKind = PuzzleKind | 'knights' | 'chess';
 
 export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards' | 'picturecross' | 'potiondrop' | 'strongbox';
 
@@ -2942,6 +2942,8 @@ export interface PuzzleResult {
    * from. `grade` (what the chest pays) allows more time (GRADE_TIME in src/puzzles/grading.ts). Absent on old saves.
    */
   paceGrade?: PuzzleGrade;
+  /** Seconds over the par time (below 1 is faster than par); a fast gold counts a little extra in the skill model. */
+  pace?: number;
 }
 
 /** The player's puzzle rating, kept in the save. Ratings are on the 1..10 difficulty scale. */

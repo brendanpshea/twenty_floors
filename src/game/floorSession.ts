@@ -38,7 +38,7 @@ import { BarkDirector } from './barks';
 import { companionLook, companionScoutExtra } from './companionSenses';
 import { Prefs } from './prefs';
 import { ensureQuality } from './quality';
-import { validCharacter, writeSave } from './save';
+import { savePuzzleProfile, validCharacter, writeSave } from './save';
 import { KEY_CHEST_ID, VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, pickCarrier, settleKey, showCarrier, showGate } from './lock';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapEffects, trapRngFor } from './traps';
@@ -739,6 +739,8 @@ export class FloorSession {
       puzzleSkill: () => this.run.puzzleSkill ?? newSkill(),
       setPuzzleSkill: (skill) => {
         this.run.puzzleSkill = skill;
+        // The player's profile follows every change, so a new run (any slot) starts from it.
+        if (!this.deps.options.autoplay) savePuzzleProfile(this.deps.storage, skill);
       },
       hint: (def) => {
         if (!this.deps.options.autoplay) this.hints.offer(def, true);

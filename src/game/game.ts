@@ -22,7 +22,8 @@ import { devStartDepth, isDevStart } from './runPlan';
 import type { QuickOptions } from './quickBuild';
 import { ensureQuality } from './quality';
 import { startTitleBackdrop } from './titleBackdrop';
-import { addVictory, deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
+import { runStartSkill } from '../puzzles/skill';
+import { loadPuzzleProfile, addVictory, deleteSave, describeSlots, loadSave, migrateLegacySave, runFromSave, writeSave } from './save';
 import { deleteResume, loadResume } from './resume';
 import type { FloorSnapshot } from './resume';
 
@@ -300,6 +301,8 @@ export class Game {
     const { ui, storage, options } = this.deps;
     let run = start;
     let resume = startResume;
+    // A run with no rating of its own (new game, dev start, old save) starts from the player's stored profile.
+    if (!run.puzzleSkill && !options.autoplay) run.puzzleSkill = runStartSkill(loadPuzzleProfile(storage));
     // What the run counts for its victory screen: falls, floors retried, time on floors.
     const stats: RunStats = run.stats ? { deaths: run.stats.deaths, retried: [...run.stats.retried], playMs: run.stats.playMs } : { deaths: 0, retried: [], playMs: 0 };
     const clock = (): number => (this.deps.now ? this.deps.now() : Date.now());

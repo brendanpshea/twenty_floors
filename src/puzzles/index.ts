@@ -1,7 +1,7 @@
 export * from './types';
 export { generatePuzzle, start, apply, isSolved, isFailed, mistakes, hint, solve } from './engine';
 export { GRADE_TIME, withLockBonus, gradeResult, prospectiveGrade, timeThresholds } from './grading';
-export { newSkill, ratingFor, seenKinds, nextDifficulty, updateSkill, pickKind } from './skill';
+export { newSkill, ratingFor, seenKinds, nextDifficulty, updateSkill, pickKind, runStartSkill, validSkill, START_RATING } from './skill';
 export { simulatePlayer } from './sim';
 export { EXPLAINERS } from './explain';
 export type { Explainer } from './explain';
