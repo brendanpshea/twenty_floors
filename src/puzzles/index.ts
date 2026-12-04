@@ -16,6 +16,7 @@ export { pictureGroup, pictureAssetPath } from './picturePool';
 export { pictureCaption, pictureName } from './pictureNames';
 export { isPixelKey, pixelIconUrl } from './pixelIcons';
 export { isSceneKey, sceneUrl } from './scenes';
+export { abstractUrl, isAbstractKey } from './abstractGen';
 export { generatePotionDrop, potionDropPar, canDrop, ghostOf, planFrom, describeDrop, potionColourName, POTION_HEIGHTS, POTION_MOTES, POTION_SLACK, POTION_COLOURS_BY_LEVEL } from './potiondrop';
 export { generateStrongbox, strongboxPar, strongboxLevel, STRONGBOX_LEVELS, STRONGBOX_LOOKS, STRONGBOX_ANCHORS, canPlace, cellsFor, boxGrid, trayOf, whereInBox, turnWords, pieceName, planFrom as strongboxPlanFrom } from './strongbox';
 export { orientations, turned, normalise, shapeName, classKey, placementCells, solvePacking } from './packing';

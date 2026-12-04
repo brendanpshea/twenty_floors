@@ -10,14 +10,16 @@ import type { ThemeId } from '../core/types';
 import type { Rng } from '../core/rng';
 import { PIXEL_SIDES, isPixelKey, pixelIcon, pixelIconsOfSide } from './pixelIcons';
 import { BIG_SIDE, isSceneKey, scene, scenesOfSide } from './scenes';
+import { abstractKeys, abstractSideOf, abstractStyleOf, isAbstractKey } from './abstractGen';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 
-export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel' | 'scene' | 'object';
+export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel' | 'scene' | 'object' | 'abstract';
 
 /** The group of a picture key: icons are bare names, everything else is "<folder>/<name>". */
 export function pictureGroup(key: string): PictureGroup {
   const slash = key.indexOf('/');
   if (slash < 0) return 'item';
+  if (isAbstractKey(key)) return 'abstract';
   if (isPixelKey(key)) return 'pixel';
   if (isSceneKey(key)) return key.startsWith('ic/') ? 'object' : 'scene';
   const dir = key.slice(0, slash);
@@ -213,6 +215,12 @@ export function colourReadableAtSide(key: string, side: number): boolean {
   return COLOUR_READABLE[side]?.has(key.split('/').pop() as string) ?? false;
 }
 
+/** The board sides of the procedural abstract pictures offered on the big boards (the scenes there are 16 to 20 tiles a side). */
+const BIG_ABSTRACT_SIDES: readonly number[] = [16, 20];
+
+/** The board side a scene, icon or abstract key is drawn on (0 for the other pictures, which exist at several sides). */
+const keySide = (key: string): number => (isAbstractKey(key) ? abstractSideOf(key) : (scene(key)?.side ?? 0));
+
 /** Pictures with a stored shape at a side (the quality filter's survivors), in a stable order. Colour: those with a colour map. */
 const poolCache = new Map<string, readonly string[]>();
 export function picturePool(side: number, colour: boolean): readonly string[] {
@@ -221,16 +229,16 @@ export function picturePool(side: number, colour: boolean): readonly string[] {
   if (!pool) {
     if (side === BIG_SIDE) {
       // the big boards: only the scenes and icons drawn at 16 tiles or more
-      pool = scenesOfSide(side, colour).map((s) => s.key);
+      pool = [...scenesOfSide(side, colour).map((s) => s.key), ...BIG_ABSTRACT_SIDES.flatMap((s) => abstractKeys(s, colour))];
     } else if (!colour && PIXEL_SIDES.includes(side)) {
-      // 5 x 5 and 6 x 6: only the hand-drawn icons (a downsampled painting is a blob at these sizes).
-      pool = pixelIconsOfSide(side).map((i) => i.key);
+      // 5 x 5 and 6 x 6: only the hand-drawn icons (a downsampled painting is a blob at these sizes), and the procedural abstracts.
+      pool = [...pixelIconsOfSide(side).map((i) => i.key), ...abstractKeys(side, false)];
     } else if (colour) {
       const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
-      pool = at < 0 ? [] : [...Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '').filter((k) => colourReadableAtSide(k, side)), ...scenesOfSide(side, true).map((s) => s.key)];
+      pool = at < 0 ? [] : [...Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '').filter((k) => colourReadableAtSide(k, side)), ...scenesOfSide(side, true).map((s) => s.key), ...abstractKeys(side, true)];
     } else {
       const at = (PICTURE_SIZES as readonly number[]).indexOf(side);
-      pool = at < 0 ? [] : [...Object.keys(PICTURE_MASKS).filter((k) => (PICTURE_MASKS[k]?.[at] ?? '') !== '').filter((k) => readableAtSide(k, side)), ...scenesOfSide(side, false).map((s) => s.key)];
+      pool = at < 0 ? [] : [...Object.keys(PICTURE_MASKS).filter((k) => (PICTURE_MASKS[k]?.[at] ?? '') !== '').filter((k) => readableAtSide(k, side)), ...scenesOfSide(side, false).map((s) => s.key), ...abstractKeys(side, false)];
     }
     poolCache.set(id, pool);
   }
@@ -260,6 +268,15 @@ export const OBJECT_PER_PICTURE = 0.015;
 export const COLOUR_OBJECT_SHARE = 0.4;
 export const COLOUR_OBJECT_PER_PICTURE = 0.02;
 
+/**
+ * Share of the picks the procedural abstract pictures (abstractGen.ts) get, by side and mode: a modest slice where the hand-picked pool
+ * is deep (5 to 9), a larger one on the one-colour 10 to 15 boards where it is thin, a small one in colour and on the big boards.
+ * Scaled down when a side has fewer than ABSTRACT_FULL pictures, so a handful are not shown over and over.
+ */
+export const ABSTRACT_SHARE = (side: number, colour: boolean): number => (side === BIG_SIDE ? 0.12 : colour ? 0.2 : side <= 6 ? 0.2 : side <= 9 ? 0.25 : 0.4);
+const ABSTRACT_FULL = 60;
+const abstractShare = (side: number, colour: boolean, count: number): number => ABSTRACT_SHARE(side, colour) * Math.min(1, count / ABSTRACT_FULL);
+
 /** The weighted buckets for a side. Exported for the tests (they measure the mix). */
 export function pictureBuckets(side: number, colour: boolean, want: PoolWant): Bucket[] {
   const pool = picturePool(side, colour);
@@ -279,16 +296,20 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
   const pix = mk(1);
   const scn = mk(0);
   const obj = mk(0);
+  const abs = mk(0);
+  const absCount = new Map<string, number>();
+  for (const key of pool) if (pictureGroup(key) === 'abstract' && !(side === BIG_SIDE && want.maxSide !== undefined && keySide(key) > want.maxSide)) absCount.set(abstractStyleOf(key) ?? '', (absCount.get(abstractStyleOf(key) ?? '') ?? 0) + 1);
   for (const key of pool) {
     const g = pictureGroup(key);
-    if (side === BIG_SIDE && want.maxSide !== undefined && (scene(key)?.side ?? 0) > want.maxSide) continue;
+    if (side === BIG_SIDE && want.maxSide !== undefined && keySide(key) > want.maxSide) continue;
     const themes = pictureThemes(key);
     const on = want.theme !== undefined && themes.includes(want.theme);
     const push = (b: Bucket, w = 1): void => {
       b.keys.push(key);
       b.w.push(w);
     };
-    if (g === 'pixel') push(pix, on ? 4 : 1);
+    if (g === 'abstract') push(abs, 1 / Math.sqrt(absCount.get(abstractStyleOf(key) ?? '') ?? 1));
+    else if (g === 'pixel') push(pix, on ? 4 : 1);
     else if (g === 'scene') push(scn, on ? 3 : 1);
     else if (g === 'object') push(obj, on ? 3 : 1);
     else if (g === 'monster') {
@@ -308,7 +329,13 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     else if (isRareItem(key)) push(itemRare);
     else push(itemMain);
   }
-  if (pix.keys.length > 0) return [pix];
+  if (pix.keys.length > 0) {
+    // 5 x 5 and 6 x 6: the hand-drawn icons, with the procedural abstracts as a modest share
+    if (abs.keys.length === 0) return [pix];
+    const s = abstractShare(side, colour, abs.keys.length);
+    abs.weight = (pix.weight * s) / (1 - s);
+    return [pix, abs];
+  }
   const base = [monTheme, monOther, decTheme, decOther, hero, spell, chest, hang, rug].filter((b) => b.keys.length > 0);
   // A bucket with only a few pictures left after the quality filter weighs less, so the same two do not come up every time.
   for (const b of base) b.weight *= Math.min(1, b.keys.length / 12) ** 1.5;
@@ -334,7 +361,11 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     // (weighted by the square root of how many each kind has, so a few scenes are not shown over and over)
     scn.weight = Math.sqrt(scn.keys.length);
     obj.weight = Math.sqrt(obj.keys.length);
-    return [scn, obj].filter((b) => b.keys.length > 0 && b.weight > 0);
+    if (abs.keys.length > 0) {
+      const s = abstractShare(side, colour, abs.keys.length);
+      abs.weight = ((scn.weight + obj.weight) * s) / (1 - s);
+    }
+    return [scn, obj, abs].filter((b) => b.keys.length > 0 && b.weight > 0);
   }
   if (obj.keys.length > 0) {
     const os = colour ? Math.min(COLOUR_OBJECT_SHARE, COLOUR_OBJECT_PER_PICTURE * obj.keys.length) : Math.min(OBJECT_SHARE, OBJECT_PER_PICTURE * obj.keys.length);
@@ -346,6 +377,13 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     const ss = Math.min(SCENE_SHARE, SCENE_PER_PICTURE * scn.keys.length);
     scn.weight = (have * ss) / (1 - ss);
     others.push(scn);
+  }
+  if (abs.keys.length > 0) {
+    // the procedural abstracts fill what the hand-picked pictures leave thin: a larger share where the hand-picked pool is small
+    const have = others.reduce((a, b) => a + b.weight, 0);
+    const s = abstractShare(side, colour, abs.keys.length);
+    abs.weight = (have * s) / (1 - s);
+    others.push(abs);
   }
   return others;
 }

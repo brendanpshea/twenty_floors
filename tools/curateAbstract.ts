@@ -1,0 +1,112 @@
+/**
+ * Authoring tool for the procedural abstract pictures (src/puzzles/abstractGen.ts): composes candidates per style, side and mode,
+ * keeps those that are uniquely solvable by line logic alone, and prints the seed lists for abstractCurated.ts. Dumps boards as JSON
+ * for tools/renderAbstract.py when ABSTRACT_JSON is set.
+ * Usage: tools/curateAbstract.sh [style] [side] [b|c] [wanted per style/side]   (needs `npm ci` first; - skips an argument)
+ */
+import { writeFileSync } from 'node:fs';
+import { ABSTRACT_STYLES, composeAbstract } from '../src/puzzles/abstractGen';
+import type { AbstractPicture, AbstractStyle } from '../src/puzzles/abstractGen';
+import { cluesOfMask, countSolutions, rate } from '../src/puzzles/nonogram';
+import { colorCluesOf, countColorSolutions, solvesByLines } from '../src/puzzles/colornonogram';
+
+/** 0: not unique; 1 or 2: solved by that line technique; 3: unique but needs what-if. */
+export function solveLevel(p: AbstractPicture): number {
+  const n = p.side;
+  if (p.colour) {
+    const { rows, cols } = colorCluesOf(p.cells, n, n);
+    const cl = { w: n, h: n, rows, cols };
+    if (solvesByLines(cl, p.inks.length)) return 2;
+    const cs = countColorSolutions(cl, p.inks.length, undefined, 20000);
+    return cs.count === 1 && !cs.capped ? 3 : 0;
+  }
+  const mask = p.cells.map((v) => v > 0);
+  const { rows, cols } = cluesOfMask(mask, n, n);
+  const cl = { w: n, h: n, rows, cols };
+  const r = rate(cl);
+  if (r.solved && r.level > 0) return r.level;
+  const cs = countSolutions(cl, undefined, 20000);
+  return cs.count === 1 && !cs.capped ? 3 : 0;
+}
+
+const args = process.argv.slice(2);
+const styleArg = args[0] && args[0] !== '-' ? (args[0] as AbstractStyle) : undefined;
+const sideArg = args[1] && args[1] !== '-' ? Number(args[1]) : undefined;
+const modeArg = args[2] && args[2] !== '-' ? args[2] : undefined;
+const wantArg = Number(args[3] ?? 50);
+const maxSeed = Number(process.env.MAX_SEED ?? 4000);
+const SIDES = [5, 6, 7, 8, 9, 10, 12, 13, 15, 16, 20];
+const out: unknown[] = [];
+const curated: Record<string, Record<string, number[]>> = {};
+for (const colour of [false, true]) {
+  if (modeArg && (modeArg === 'c') !== colour) continue;
+  for (const side of SIDES) {
+    if (sideArg && side !== sideArg) continue;
+    if (colour && side < 10) continue;
+    for (const style of ABSTRACT_STYLES) {
+      if (styleArg && style !== styleArg) continue;
+      const want = side >= 16 ? Math.min(wantArg, 20) : wantArg;
+      let composed = 0;
+      let lineSolvable = 0;
+      let unique = 0;
+      let tried = 0;
+      const seeds: number[] = [];
+      const seen = new Set<string>();
+      const perForm = new Map<string, number>();
+      const cap = style === 'supre' || style === 'albers' || style === 'stijl' ? want : Math.max(6, Math.ceil(want * 0.4));
+      for (let seed = 1; seed <= maxSeed && seeds.length < want; seed++) {
+        tried++;
+        const p = composeAbstract(style, side, colour, seed);
+        if (!p) continue;
+        composed++;
+        const sig = p.cells.join('');
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        const lv = solveLevel(p);
+        if (lv > 0) unique++;
+        if (lv === 0 || lv === 3) continue;
+        lineSolvable++;
+        if ((perForm.get(p.form) ?? 0) >= cap) continue;
+        perForm.set(p.form, (perForm.get(p.form) ?? 0) + 1);
+        seeds.push(seed);
+        out.push({
+          key: `${style}_${side}${colour ? 'c' : 'b'}_${seed}`,
+          style,
+          side,
+          colour,
+          seed,
+          level: lv,
+          title: p.title,
+          form: p.form,
+          rows: Array.from({ length: side }, (_, y) => p.cells.slice(y * side, y * side + side).map((v) => (v === 0 ? '.' : String(v))).join('')),
+          palette: colour ? p.inks.map((i) => i.hex) : null,
+        });
+      }
+      const k = `${side}${colour ? 'c' : 'b'}`;
+      (curated[k] ??= {})[style] = seeds;
+      console.log(`${colour ? 'colour' : 'bw    '} ${String(side).padStart(2)} ${style.padEnd(8)} tried ${String(tried).padStart(5)} composed ${String(composed).padStart(5)} unique ${String(unique).padStart(4)} line ${String(lineSolvable).padStart(4)} kept ${seeds.length}`);
+    }
+  }
+}
+if (process.env.ABSTRACT_JSON) writeFileSync(process.env.ABSTRACT_JSON, JSON.stringify(out));
+if (process.env.ABSTRACT_CURATED) writeFileSync(process.env.ABSTRACT_CURATED, JSON.stringify(curated));
+if (process.env.ABSTRACT_TS) {
+  const lines = Object.keys(curated)
+    .sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b))
+    .map((k) => {
+      const styles = Object.entries(curated[k] as Record<string, number[]>)
+        .filter(([, seeds]) => seeds.length > 0)
+        .map(([st, seeds]) => `${st}: [${seeds.join(',')}]`);
+      return `  '${k}': { ${styles.join(', ')} },`;
+    });
+  const head = `/**
+ * The seeds of the procedural abstract pictures that are offered (see abstractGen.ts), by board side and mode ("10b" one colour,
+ * "10c" colour) and style. GENERATED by tools/curateAbstract.sh (ABSTRACT_TS=...): every one composes, is uniquely solvable by line
+ * logic alone, and passes the checks; abstractGen.test.ts re-verifies them all. Regenerate after changing a grammar.
+ */
+import type { AbstractStyle } from './abstractGen';
+
+export const ABSTRACT_CURATED: Readonly<Record<string, Partial<Record<AbstractStyle, readonly number[]>>>> = {
+`;
+  writeFileSync(process.env.ABSTRACT_TS, `${head}${lines.join('\n')}\n};\n`);
+}

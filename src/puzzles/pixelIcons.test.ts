@@ -46,9 +46,11 @@ describe('hand-drawn pixel icons', () => {
         const inst = generatePuzzle({ kind: 'picturecross', seed, difficulty: d, theme: 'crypt' });
         if (inst.kind !== 'picturecross') throw new Error('kind');
         const key = inst.data.picture as string;
+        expect(inst.data.w).toBe(d === 1 ? 5 : 6);
+        // a hand-drawn icon, or one of the procedural abstract compositions (abstractGen.test.ts checks those)
+        if (key.startsWith('ab/')) continue;
         expect(isPixelKey(key), `d${d} s${seed} ${key}`).toBe(true);
         expect(pixelIcon(key)?.side).toBe(inst.data.w);
-        expect(inst.data.w).toBe(d === 1 ? 5 : 6);
         expect(inst.solution).toEqual([...(pixelIcon(key)?.mask as boolean[])]);
       }
     }
