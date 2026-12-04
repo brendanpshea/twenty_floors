@@ -452,7 +452,7 @@ class RendererImpl implements RendererWithDebug {
     this.rig.setBounds(plan.width, plan.height, CELL);
     this.adaptiveZoom = true;
     this.picker.setFloor(plan.width, plan.height, floor.topH, floor.wallBase);
-    applyGrade(this.gl, look.id);
+    applyGrade(this.gl, look.id, this.scene);
     this.applyQuality();
     this.entities.refreshGround();
     this.highlights.setPalette(look.highlight ?? 'default');

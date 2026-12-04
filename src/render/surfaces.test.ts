@@ -5,7 +5,8 @@ import { computeWearFields, resolveWear } from './floorWear';
 import { LOOKS } from './themeLooks';
 import { buildFloor } from './floorBuilder';
 import { Fow } from './fow';
-import { MASK_TEXELS, SURFACE_SETS, SURFACE_TUNING, computeSurfaceMask, deadEndField, genFloorTile, genWallTile, surfacesFor } from './surfaceGen';
+import { MASK_TEXELS, SURFACE_SETS, SURFACE_TUNING, computeSurfaceMask, deadEndField, genFloorTile, genSurfaceTiles, genWallTile, surfacesFor } from './surfaceGen';
+import { clearSurfaceCache, createSurfaces, surfaceCacheInfo } from './surfaces';
 
 const set = SURFACE_SETS.crypt!;
 /** Mean jump across the tile's wrap-around edges relative to the mean jump between interior neighbours. */
@@ -80,25 +81,94 @@ describe('surface mask', () => {
   });
 });
 
-describe('gating', () => {
-  it('only crypt has a surface set; the switch turns it off', () => {
-    for (const t of Object.keys(LOOKS) as ThemeId[]) expect(!!surfacesFor(t, 'high')).toBe(t === 'crypt');
+describe('every theme', () => {
+  const themes = Object.keys(LOOKS) as ThemeId[];
+  it('has a surface set and its own grade', () => {
+    for (const t of themes) {
+      expect(SURFACE_SETS[t], t).toBeDefined();
+      expect(surfacesFor(t, 'low'), t).not.toBeNull();
+    }
+    const grades = new Set(themes.map((t) => JSON.stringify(SURFACE_SETS[t].grade)));
+    expect(grades.size).toBe(themes.length);
+  });
+  it('makes seamless tiles at the low tier, with no wall tiles for foliage', () => {
+    for (const t of themes) {
+      const set = SURFACE_SETS[t];
+      const tiles = genSurfaceTiles(set, SURFACE_TUNING.tiers.low);
+      expect(tiles.length, t).toBe(SURFACE_TUNING.tiers.low.floorVariants + (set.wall ? SURFACE_TUNING.tiers.low.wallVariants : 0));
+      for (const tile of tiles) expect(edgeRatio(tile.albedo, 128, 1), t).toBeLessThan(3);
+    }
+    expect(SURFACE_SETS.forest.wall).toBeNull();
+    expect(SURFACE_SETS.marsh.wall).toBeNull();
+  });
+  it('joins floor variants at the tile edge (they only differ in the interior)', () => {
+    for (const t of ['crypt', 'sewers', 'peaks'] as const) {
+      const set = SURFACE_SETS[t];
+      const res = 128;
+      const a = genFloorTile(set, 0, res, false);
+      const b = genFloorTile(set, 1, res, false);
+      let jump = 0;
+      let inner = 0;
+      for (let y = 0; y < res; y++) {
+        jump += Math.abs(a.albedo[(y * res + res - 1) * 4 + 1]! - b.albedo[y * res * 4 + 1]!);
+        inner += Math.abs(a.albedo[(y * res + res - 2) * 4 + 1]! - a.albedo[(y * res + res - 1) * 4 + 1]!);
+      }
+      expect(jump / Math.max(1, inner), t).toBeLessThan(2.5);
+    }
+  });
+  it('keeps pale themes from clipping: albedo gain below 1 and a knee', () => {
+    for (const t of ['crypt', 'ice', 'library', 'peaks', 'drowned'] as const) {
+      expect(SURFACE_SETS[t].floor.albedo, t).toBeLessThan(0.9);
+      expect(SURFACE_SETS[t].grade.knee, t).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('gating and cache', () => {
+  it('the switch turns surfaces off', () => {
     SURFACE_TUNING.enabled = false;
     expect(surfacesFor('crypt', 'high')).toBeNull();
     SURFACE_TUNING.enabled = true;
   });
-  it('buildFloor reports surfaces for crypt by tier and none for other themes', () => {
+  it('buildFloor reports surfaces by tier; foliage has no wall surface', () => {
     const plan = generateFloor({ seed: 3, depth: 2, theme: 'crypt' });
     const other = generateFloor({ seed: 3, depth: 4, theme: 'sewers' });
+    const forest = generateFloor({ seed: 3, depth: 4, theme: 'forest' });
     const mk = (p: typeof plan, q: 'low' | 'medium' | 'high') => buildFloor(p, LOOKS[p.theme], new Fow(p.width, p.height), { rich: q !== 'low', quality: q });
     const lo = mk(plan, 'low');
     const me = mk(plan, 'medium');
+    const sw = mk(other, 'medium');
+    const fo = mk(forest, 'medium');
     expect(lo.surfaces?.mask).toBe(false);
     expect(lo.surfaces?.normals).toBe(false);
     expect(me.surfaces?.mask).toBe(true);
     expect(me.surfaces?.res).toBe(256);
-    expect(mk(other, 'high').surfaces).toBeNull();
-    lo.dispose();
-    me.dispose();
+    expect(sw.surfaces).not.toBeNull();
+    expect(fo.surfaces?.wallVariants).toBe(0);
+    for (const f of [lo, me, sw, fo]) f.dispose();
+  });
+  it('shares generated textures between floors of a theme and keeps only a couple of themes', () => {
+    clearSurfaceCache();
+    const mk = (theme: ThemeId, seed: number) => {
+      const plan = generateFloor({ seed, depth: 3, theme });
+      const wear = resolveWear(LOOKS[theme].detail!.wear, true);
+      return createSurfaces(plan, theme, 'low', { fields: computeWearFields(plan, wear), wear })!;
+    };
+    const a1 = mk('crypt', 1);
+    const a2 = mk('crypt', 2);
+    expect(a1.stats.cached).toBe(false);
+    expect(a2.stats.cached).toBe(true);
+    expect(a2.stats.tilesMs).toBe(0);
+    a1.dispose();
+    a2.dispose();
+    for (const t of ['sewers', 'hold', 'ice'] as const) mk(t, 1).dispose();
+    expect(surfaceCacheInfo().keys.length).toBeLessThanOrEqual(SURFACE_TUNING.cacheSets);
+    // A floor still on screen keeps its set while others come and go.
+    clearSurfaceCache();
+    const keep = mk('ruin', 1);
+    for (const t of ['hell', 'lair', 'depths'] as const) mk(t, 1).dispose();
+    expect(surfaceCacheInfo().keys).toContain('ruin:low');
+    keep.dispose();
+    clearSurfaceCache();
   });
 });

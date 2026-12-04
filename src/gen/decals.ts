@@ -1,5 +1,5 @@
 import type { Rng } from '../core/rng';
-import { DECAL_TUNING, MOSS_THEMES, decalById, type DecalId, type PlacedDecal } from '../core/decals';
+import { AMBIENT_DECALS, DECAL_TUNING, MOSS_THEMES, decalById, type DecalId, type PlacedDecal } from '../core/decals';
 import type { FloorPlan, Room } from '../core/types';
 import { CellKind } from '../core/types';
 import { NEI4, NEI8 } from './grid';
@@ -187,6 +187,7 @@ export function placeDecals(plan: FloorPlan, rng: Rng): void {
   const W = plan.width;
   const ctx = decalContext(plan);
   const theme = plan.theme;
+  const thin = DECAL_TUNING.scatter[theme];
 
   // ---- the old flat props become decals ----
   const rc = rng.fork('convert');
@@ -221,9 +222,9 @@ export function placeDecals(plan: FloorPlan, rng: Rng): void {
     const chance = DECAL_TUNING.roomChance;
     const purpose = room.purpose;
     // Moss: wet, overgrown and ruined floors, along the walls.
-    if (MOSS_THEMES.includes(theme) && room.role !== 'boss' && rg.chance(chance * 1.1)) scatter('moss_patch', cells, rg.int(1, 2), rg, (i) => wallSide(i) * 2 + rg.next());
+    if (MOSS_THEMES.includes(theme) && room.role !== 'boss' && rg.chance(chance * 1.1 * thin)) scatter('moss_patch', cells, rg.int(1, 2), rg, (i) => wallSide(i) * 2 + rg.next());
     // Frost: ice floors, scattered.
-    if (theme === 'ice' && rg.chance(chance * 1.2)) scatter('frost_patch', cells, rg.int(1, 3), rg);
+    if (theme === 'ice' && rg.chance(chance * 1.2 * thin)) scatter('frost_patch', cells, rg.int(1, 3), rg);
     // A spell circle: study and archive halls, shrines and reliquaries, near the middle.
     const arcane = ((theme === 'library' && (purpose === 'study' || purpose === 'archive')) || purpose === 'shrine' || purpose === 'reliquary') && rg.chance(0.65);
     if (arcane) {
@@ -268,6 +269,7 @@ const ENCOUNTER_RESERVE = 6;
 function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
   const W = plan.width;
   const theme = plan.theme;
+  const thin = DECAL_TUNING.scatter[theme];
   const limit = DECAL_TUNING.maxStatic - ENCOUNTER_RESERVE;
   const cellsOf = (room: Room): number[] => {
     const out: number[] = [];
@@ -291,7 +293,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
     const purpose = room.purpose;
     const boss = room.role === 'boss';
     const near = (id: DecalId, chance: number, max: number, score?: (i: number) => number): void => {
-      if (rg.chance(chance)) scatter(id, cells, rg.int(1, max), rg, score);
+      if (rg.chance(chance * (AMBIENT_DECALS.has(id) ? thin : 1))) scatter(id, cells, rg.int(1, max), rg, score);
     };
     if (WET.includes(theme) || purpose === 'cistern' || purpose === 'flooded' || purpose === 'reedbed') {
       // Puddles, favouring cells beside water.
@@ -325,7 +327,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
     }
     // A web in a corner (crypt, depths and forest stand for the cave-like themes).
     if ((theme === 'crypt' || theme === 'depths' || theme === 'forest') && rg.chance(0.25)) scatter('spider_web', cells.filter((i) => cornerN(i) >= 2), 1, rg);
-    if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25 * DECAL_TUNING.cryptScatter)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
+    if (BONY.includes(theme) && (purpose === 'ossuary' || purpose === 'tomb' || purpose === 'den' || purpose === 'larder' || purpose === 'reliquary' || (theme === 'crypt' && rg.chance(0.25 * thin)))) near('bone_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
     else if (purpose === 'den' || purpose === 'nest') near('bone_scatter', 0.5, 2);
     if (purpose === 'barracks' || purpose === 'camp' || purpose === 'den' || purpose === 'nest') near('straw_scatter', 0.5, 2, (i) => wallN(i) + rg.next());
     if (purpose === 'study' || purpose === 'archive' || purpose === 'smithy' || purpose === 'sacrifice') near('potion_spill', purpose === 'study' ? 0.5 : 0.25, 1);
@@ -353,7 +355,7 @@ function placeExtraDecals(plan: FloorPlan, ctx: DecalCtx, rng: Rng): void {
   for (const h of plan.hazards ?? []) {
     if ((plan.decals?.length ?? 0) >= limit) break;
     const [x, y] = [h.pos.x + 0.5, h.pos.y + 0.5];
-    if (h.kind === 'crack' && rv.chance(0.6 * (theme === 'crypt' ? DECAL_TUNING.cryptScatter : 1))) tryAddDecal(plan, ctx, 'dust_rubble', x, y, rv, { s: 1.6 });
+    if (h.kind === 'crack' && rv.chance(0.6 * DECAL_TUNING.scatter[theme])) tryAddDecal(plan, ctx, 'dust_rubble', x, y, rv, { s: 1.6 });
     else if (h.kind === 'thinIce' && rv.chance(0.35)) tryAddDecal(plan, ctx, 'ice_puddle', x, y, rv);
     else if (h.kind === 'vent' && h.element === 'cold' && rv.chance(0.5)) tryAddDecal(plan, ctx, 'ice_puddle', x + (rv.next() - 0.5), y + (rv.next() - 0.5), rv);
     else if (h.kind === 'vent' && h.element === 'fire') {
