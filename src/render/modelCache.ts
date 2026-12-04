@@ -13,6 +13,8 @@ import { stripModel } from './stripComponents';
 import { undeadPlanFor } from './undeadPlan';
 import { applyMissing, attachUndead, isRigEye, lookSpecFor, tintRigEyes } from './undeadWear';
 import { fiendPlanFor } from './fiendPlan';
+import { DRAGON_TUNING, dragonPlanFor } from './dragonPlan';
+import { applyMetal, applyShape, attachDragon, dragonLookSpec, hideBakedHorns } from './dragonLook';
 import { applyHeadScale, attachFiend, ensureFigAttrs, fiendLookSpec, hideBaked } from './fiendLook';
 import type { Outline } from './creatureLook';
 import { jitterColor } from './variation';
@@ -154,8 +156,10 @@ export class ModelCache {
     const sil = plan?.silhouette;
     // Fiend variety (src/render/fiendPlan.ts): family skin, brand, horns, wings, tail and proportions.
     const fplan = lookDef ? fiendPlanFor(lookDef, extra?.look?.seed ?? lookDef.id, !!extra?.look?.unique) : null;
-    const fw = fplan?.proportion.width ?? 1;
-    inner.scale.set(s * (sil?.width ?? 1) * fw, s * (sil?.height ?? 1) * (fplan?.proportion.height ?? 1), s * (sil?.width ?? 1) * fw);
+    // Dragon variety (src/render/dragonPlan.ts): colour family palette, age proportions, horns, frill, crest, metal sheen, breath glow.
+    const dplan = lookDef ? dragonPlanFor(lookDef, extra?.look?.seed ?? lookDef.id, !!extra?.look?.unique) : null;
+    const fw = (fplan?.proportion.width ?? 1) * (dplan?.shape.width ?? 1);
+    inner.scale.set(s * (sil?.width ?? 1) * fw, s * (sil?.height ?? 1) * (fplan?.proportion.height ?? 1) * (dplan?.shape.height ?? 1), s * (sil?.width ?? 1) * fw);
     root.add(inner);
     const mats: Material[] = [];
     // Real models keep their own colours: only 35% of the tint is multiplied in (ghosts take more, to read as a dark wraith).
@@ -229,6 +233,9 @@ export class ModelCache {
     let outline: Outline | null = null;
     let fiendBaked: { horn?: number; bone?: number; membrane?: number } = {};
     let headScaled: string | undefined;
+    let shaped: string[] = [];
+    const breath = { ready: { value: 1 } };
+    let bakedHorns: ReturnType<typeof hideBakedHorns> = null;
     if (spec && fplan) {
       fiendBaked = hideBaked(inner, fplan);
       headScaled = applyHeadScale(inner, fplan);
@@ -236,6 +243,12 @@ export class ModelCache {
         if (ensureFigAttrs(inner)) spec = fiendLookSpec(spec, fplan);
         else spec = { ...spec, eyes: spec.eyes && fplan.eye !== undefined ? { ...spec.eyes, color: fplan.eye } : spec.eyes };
       }
+    }
+    if (spec && dplan) {
+      if (dplan.horns && !dplan.nose) bakedHorns = hideBakedHorns(inner);
+      // The figure frame is taken from the bind pose, before the age proportions move the bones.
+      if (ensureFigAttrs(inner) && (dplan.skin || DRAGON_TUNING.glow)) spec = dragonLookSpec(spec, dplan, breath);
+      shaped = applyShape(inner, dplan);
     }
     if (spec) {
       if (plan?.eye) tintRigEyes(inner, plan.eye.color);
@@ -245,6 +258,7 @@ export class ModelCache {
         if (outline) mats.push(outline.material);
       }
     }
+    if (dplan && spec) applyMetal(inner, dplan, extra?.look?.seed ?? lookDef!.id);
     // Constructs: a material recipe over the body (rust, stone cracks, patchwork flesh...) and coded parts (runes, stitches, rivets, a hollow helm).
     const recipeId = recipeForMonster(extra?.look?.defId);
     if (recipeId) applyMaterialRecipe(inner, recipeId, { seed: extra?.look?.seed ?? extra?.look?.defId });
@@ -313,6 +327,7 @@ export class ModelCache {
       strip = applyMissing(inner, plan).bone?.name;
     }
     let fiendBuilt: ReturnType<typeof attachFiend> | undefined;
+    let dragonBuilt: ReturnType<typeof attachDragon> | undefined;
     if (extra?.fur) {
       const before = mats.length;
       dressFur(inner, extra.fur, mats);
@@ -328,7 +343,7 @@ export class ModelCache {
       let clip = AnimationClip.findByName(loaded.clips, name);
       if (!clip) continue;
       // A forearm scaled away for a missing limb must not be scaled back by the clip.
-      const stripNames = [strip, headScaled].filter((n): n is string => !!n);
+      const stripNames = [strip, headScaled, ...shaped].filter((n): n is string => !!n);
       if (stripNames.length) {
         clip = clip.clone();
         clip.tracks = clip.tracks.filter((t) => !(stripNames.some((n) => t.name.startsWith(`${n}.`)) && t.name.endsWith('.scale')));
@@ -346,7 +361,7 @@ export class ModelCache {
       actions[a] = act;
     }
     // Wear and trails are placed against the idle pose (the rest pose of some rigs has the hips on the floor), then the clips are released.
-    if ((plan || fplan) && spec) {
+    if ((plan || fplan || dplan) && spec) {
       actions.idle?.play();
       mixer.update(0);
       inner.updateMatrixWorld(true);
@@ -357,6 +372,10 @@ export class ModelCache {
       if (fplan && (fplan.horns || fplan.wings || fplan.tail || fplan.beard || fplan.spines)) {
         fiendBuilt = attachFiend(inner, fplan, extra?.look?.seed ?? lookDef!.id, fiendBaked);
         mats.push(...fiendBuilt.materials);
+      }
+      if (dplan && (dplan.horns || dplan.frill || dplan.crest)) {
+        dragonBuilt = attachDragon(inner, dplan, extra?.look?.seed ?? lookDef!.id, bakedHorns);
+        mats.push(...dragonBuilt.materials);
       }
       mixer.stopAllAction();
     }
@@ -373,6 +392,7 @@ export class ModelCache {
       face: dressed?.face,
       mixer,
       actions,
+      setBreath: dplan ? (ready: boolean) => void (breath.ready.value = ready ? 1 : 0) : undefined,
       dispose() {
         mixer.stopAllAction();
         mixer.uncacheRoot(inner);
@@ -382,6 +402,7 @@ export class ModelCache {
         dressed?.dispose();
         undeadBuilt?.dispose();
         fiendBuilt?.dispose();
+        dragonBuilt?.dispose();
       },
     };
   }

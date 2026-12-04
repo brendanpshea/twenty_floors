@@ -4789,6 +4789,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           spent.delete(aid);
           if (group) for (const o of c.actions) if (o.effects?.includes(group)) spent.delete(o.id);
           log(`${c.name}'s ${a.name} recharges (rolled ${roll}).`);
+          emit({ type: 'recharge', creatureId: c.id, actionId: a.id, ready: true });
         }
       }
     }
@@ -5372,6 +5373,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       set.add(a.id);
       const group = a.effects?.find((e) => e.startsWith('rechargeGroup:'));
       if (group) for (const o of c.actions) if (o.effects?.includes(group)) set.add(o.id);
+      emit({ type: 'recharge', creatureId: c.id, actionId: a.id, ready: false });
     }
     const fx = a.effects ?? [];
     const summonId = fxVal(a, 'summon');

@@ -128,7 +128,7 @@ export class FakeRenderer implements Renderer3D {
   addDecal(id: string, at: GridPos): void {
     this.decals.push({ id, at: { ...at } });
   }
-  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean; badge?: string | null }): void {
+  setEntityState(id: string, state: { visible?: boolean; dead?: boolean; silhouette?: number; statuses?: string[]; keyed?: boolean; breath?: boolean; badge?: string | null }): void {
     this.need(id, 'setEntityState');
     if (state.badge !== undefined) {
       if (state.badge) this.badges.set(id, state.badge);

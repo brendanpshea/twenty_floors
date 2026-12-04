@@ -28,7 +28,7 @@ export class HeroPreview {
 
   constructor(
     readonly canvas: HTMLCanvasElement,
-    private opts: { turntable?: boolean; spacing?: number; minDist?: number; yaw?: number; elev?: number } = {},
+    private opts: { turntable?: boolean; spacing?: number; minDist?: number; yaw?: number; elev?: number; lookY?: number } = {},
   ) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setClearColor(new Color(0x000000), 0);
@@ -98,8 +98,9 @@ export class HeroPreview {
     // Fit the lineup: distance from the width of the row and the height of a hero.
     const rowW = (this.count - 1) * (this.opts.spacing ?? 1.8) + 1.8;
     const dist = Math.max(this.opts.minDist ?? 5.2, (rowW / 2 / Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.aspect) * 1.0);
-    this.camera.position.set(0, 1.15 + dist * (this.opts.elev ?? 0.18), dist);
-    this.camera.lookAt(0, 0.95, 0);
+    const ly = this.opts.lookY ?? 0.95;
+    this.camera.position.set(0, ly + 0.2 + dist * (this.opts.elev ?? 0.18), dist);
+    this.camera.lookAt(0, ly, 0);
     if (this.opts.turntable) {
       this.spin += dt * 0.6;
       for (const holder of this.rig.children) holder.rotation.y = Math.sin(this.spin) * 0.6;

@@ -322,6 +322,12 @@ export class Playback {
 
   private nameOf = (id: string): string => creatureById(this.ctx.state, id)?.name ?? id;
 
+  /** A damaging recharge action (a breath weapon) was spent or came back: a dragon's throat glow pulses while it is ready. */
+  private breathState(e: Extract<GameEvent, { type: 'recharge' }>): void {
+    const act = creatureById(this.ctx.state, e.creatureId)?.actions.find((a) => a.id === e.actionId);
+    if (act?.damage?.length) this.ctx.deps.renderer.setEntityState(e.creatureId, { breath: e.ready });
+  }
+
   /**
    * A fight rebuilt after a reload (CombatController.resume): the events change the floor the way `play` would (the log,
    * fog and traps spotted on the hero's moves, creatures in a pit, the companion dispersing, who last hit the hero), with
@@ -336,6 +342,9 @@ export class Playback {
         case 'turnStart':
           this.pendingBlink = null;
           state.shownActive = e.creatureId;
+          break;
+        case 'recharge':
+          this.breathState(e);
           break;
         case 'actionUsed':
           if (e.actionId === 'blink' || e.actionId === 'surge_step') this.pendingBlink = e.creatureId;
@@ -965,6 +974,9 @@ export class Playback {
         break;
       case 'roundStart':
         this.expireThroe(e.round);
+        break;
+      case 'recharge':
+        this.breathState(e);
         break;
       case 'lairFx':
         await this.lairFx(e);

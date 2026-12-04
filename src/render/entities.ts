@@ -684,7 +684,7 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean; badge?: string | null },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean; breath?: boolean; badge?: string | null },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
@@ -696,6 +696,7 @@ export class EntityManager {
     if (st.marked !== undefined) this.setMarked(e, st.marked && !(e.dead && st.dead !== false));
     if (st.lost !== undefined) this.setLost(e, st.lost);
     if (st.keyed !== undefined) this.setKeyed(e, st.keyed && !e.dead);
+    if (st.breath !== undefined) e.figure.setBreath?.(st.breath);
     if (st.badge !== undefined) this.setBadge(e, e.dead ? null : st.badge);
     if (st.veil !== undefined) e.veilTarget = Math.max(0.1, Math.min(1, st.veil));
     if (st.silhouette !== undefined) e.ghost = Math.max(0.1, Math.min(1, st.silhouette));

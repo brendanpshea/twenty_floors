@@ -31,6 +31,8 @@ export interface Figure {
   tick?(time: number, castU: number, spent: boolean): void;
   /** Procedural bodies (oozes, elementals, swarms) animate themselves from this state every frame; the entity system skips its own squash and bob for them. */
   animate?(state: BodyAnimState): void;
+  /** Dragons: the breath weapon is recharged (the throat glow pulses) or spent (it settles to a faint idle glow). */
+  setBreath?(ready: boolean): void;
   /** Start phase (0..1 of the clip) of the looping idle and walk clips: set by per-instance variation. */
   loopPhase?: number;
   /** Auto gear worn (accessory ids), for tests and previews. */

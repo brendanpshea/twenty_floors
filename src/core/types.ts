@@ -1836,6 +1836,8 @@ export type GameEvent =
       linger?: { kind: 'burning' | 'ice' | 'cloud' | 'corrode'; cells: GridPos[]; until: number };
     }
   | { type: 'combatEnd'; winner: Faction }
+  /** A recharging action (a breath weapon) was spent (`ready` false) or came back (`ready` true); the renderer drives a dragon's throat glow from it. */
+  | { type: 'recharge'; creatureId: string; actionId: string; ready: boolean }
   /** Anything else worth telling the player (trait triggers, recharge, etc.). */
   | { type: 'log'; text: string };
 
@@ -2169,6 +2171,8 @@ export interface Renderer3D {
       searchable?: boolean;
       /** A small gold key glints over the entity: the floor's key-carrier, or the hero holding the key up for a moment. */
       keyed?: boolean;
+      /** Dragons: the breath weapon is recharged (the throat glow pulses) or spent. */
+      breath?: boolean;
       /** A round badge over an attackable object: 'hatch:3' (rounds left), 'hatch:!' (it will hatch in a fight), 'seal' (sealed) or 'anchor'; null removes it. */
       badge?: string | null;
     },

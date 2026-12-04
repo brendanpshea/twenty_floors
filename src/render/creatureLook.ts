@@ -46,7 +46,13 @@ export interface CreatureLookSpec {
     mottle?: { scale: number; seed: number };
     /** Glowing veins: thin bands of a noise field, pulsing (ember cracks). */
     cracks?: { color: number; strength: number; scale: number };
+    /** Scale relief: rows of rounded scales (cells per figure height) darkening the gaps and the odd scale a shade off. Skipped on the low tier. */
+    scales?: { scale: number; amount: number };
   };
+  /** Second skin tone for materials whose name matches (a dragon's belly and wing membranes); the rest take `skin`. */
+  skinAlt?: { match: RegExp; skin: NonNullable<CreatureLookSpec['skin']> };
+  /** A soft glow on the throat and chest in figure space (a dragon's breath warning): a constant idle level plus a pulse that follows `ready` (a shared 0..1 uniform the owner writes). */
+  glow?: { color: number; idle: number; pulse: number; speed: number; cx: number; cy: number; cz: number; radius: number; ready: { value: number } };
   /** A glowing brand: line segments in a -1..1 cell on the chest, optionally echoed on both sides at `armX` (figure heights), pulsing slowly. */
   brand?: { color: number; strength: number; speed: number; phase: number; segs: number[]; cx: number; cy: number; size: number; width: number; armX?: number };
   /** Opacity of the undamaged figure (the figure's `baseOpacity`). */
@@ -151,12 +157,12 @@ const col = (c: number): Color => new Color(c);
 
 /** Keys the patched program. Uniform values differ per type, so the key only needs the structure. */
 export function lookProgramKey(spec: CreatureLookSpec, eye: boolean): string {
-  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}${spec.skin.cracks ? 'c' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}`;
+  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}${spec.skin.cracks ? 'c' : ''}${spec.skin.scales && quality !== 'low' ? 'z' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}${spec.glow ? 'w' : ''}`;
 }
 
 /** Patches one material in place. A material the spec leaves untouched (no terms) is skipped. Safe to call once per private clone. */
 export function patchMaterial(mat: Material, spec: CreatureLookSpec, eye = false): boolean {
-  if (eye && (spec.skin || spec.brand)) spec = { ...spec, skin: undefined, brand: undefined };
+  if (eye && (spec.skin || spec.brand || spec.glow)) spec = { ...spec, skin: undefined, brand: undefined, glow: undefined, skinAlt: undefined };
   if (!lit(mat)) return false;
   const key = lookProgramKey(spec, eye);
   if (key === 'clook:') return false;
@@ -202,7 +208,7 @@ export function injectLook(shader: ShaderLike, spec: CreatureLookSpec, eye: bool
   }
   let vertHead = '';
   let vertTail = '';
-  if (spec.skin || spec.brand) {
+  if (spec.skin || spec.brand || spec.glow) {
     vertHead += 'attribute vec3 aFig; attribute vec3 aFigN; varying vec3 vFg; varying vec3 vFn;\n';
     vertTail += 'vFg = aFig; vFn = aFigN;\n';
     fragHead += `varying vec3 vFg; varying vec3 vFn;
@@ -230,6 +236,19 @@ ${k.b ? 'float clM = clNoise(vFg * uClMot.x + uClMot.y) * 0.65 + clNoise(vFg * u
 ${k.under ? 'clTone = mix(clTone, uClSkU, clamp(-vFn.y * 0.9 + vFn.z * 0.35 - smoothstep(0.3, 0.75, vFg.y) * 0.6, 0.0, 1.0) * uClSk.z);' : ''}
 diffuseColor.rgb = mix(diffuseColor.rgb, clTone * clShade, uClSk.x);
 ${k.cracks ? 'float clCk = 1.0 - smoothstep(0.0, 0.022, abs(clNoise(vFg * uClCk.x + 11.0) - 0.5)); clCk *= smoothstep(0.35, 0.65, clNoise(vFg * uClCk.x * 0.5 + 3.0));' : ''}\n`;
+    if (k.scales && quality !== 'low') {
+      u.uClScl = { value: new Vector2(k.scales.scale, k.scales.amount) };
+      fragHead += 'uniform vec2 uClScl;\n';
+      afterColor += `{
+  vec2 clP = abs(vFn.x) > abs(vFn.z) ? vec2(vFg.z, vFg.y) : vec2(vFg.x, vFg.y);
+  clP *= uClScl.x;
+  clP.x += 0.5 * floor(clP.y);
+  vec2 clC = fract(clP) - 0.5;
+  float clE = smoothstep(0.18, 0.52, length(clC * vec2(1.0, 1.15)));
+  float clV = clHash(vec3(floor(clP), 3.7));
+  diffuseColor.rgb *= 1.0 - uClScl.y * (clE * 0.9 + clV * 0.35 - 0.12);
+}\n`;
+    }
     if (k.cracks) {
       u.uClCk = { value: new Vector2(k.cracks.scale, 0) };
       u.uClCkCol = { value: col(k.cracks.color).multiplyScalar(k.cracks.strength) };
@@ -266,6 +285,21 @@ if (vFn.z > 0.1) {
 }
 diffuseColor.rgb *= 1.0 - 0.45 * min(clBr, 1.0);\n`;
     beforeOut += 'outgoingLight += uClBrCol * clBr * (0.62 + 0.38 * sin(uClBrT * uClBrP.x + uClBrP.y));\n';
+  }
+  if (spec.glow) {
+    const g = spec.glow;
+    u.uClGwCol = { value: col(g.color) };
+    u.uClGwC = { value: new Vector4(g.cx, g.cy, g.cz, g.radius) };
+    u.uClGwK = { value: new Vector3(g.idle, g.pulse, g.speed) };
+    u.uClGwR = g.ready;
+    u.uClGwT = TIME;
+    fragHead += 'uniform vec3 uClGwCol; uniform vec4 uClGwC; uniform vec3 uClGwK; uniform float uClGwR; uniform float uClGwT;\n';
+    beforeOut += `{
+  vec3 clGd = (vFg - uClGwC.xyz) * vec3(1.0, 1.0, 0.8);
+  float clGw = exp(-dot(clGd, clGd) / (uClGwC.w * uClGwC.w)) * smoothstep(-0.15, 0.35, vFn.z);
+  float clGp = 0.5 + 0.5 * sin(uClGwT * uClGwK.z);
+  outgoingLight += uClGwCol * clGw * (uClGwK.x + uClGwR * uClGwK.y * (0.45 + 0.55 * clGp));
+}\n`;
   }
   if (spec.dirt) {
     const d = spec.dirt;
@@ -430,7 +464,7 @@ export function addOutline(root: Object3D, tuning = LOOK_TUNING): Outline | null
 /** Applies the body shading to every mesh material under `root` (eye meshes get the eye glow). Returns how many materials were patched. */
 export function patchBody(root: Object3D, spec: CreatureLookSpec, eyeTest?: (mesh: Mesh, mat: Material) => boolean): number {
   let n = 0;
-  const plain: CreatureLookSpec | null = spec.skin || spec.brand ? { ...spec, skin: undefined, brand: undefined } : null;
+  const plain: CreatureLookSpec | null = spec.skin || spec.brand || spec.glow ? { ...spec, skin: undefined, brand: undefined, glow: undefined, skinAlt: undefined } : null;
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
@@ -438,8 +472,9 @@ export function patchBody(root: Object3D, spec: CreatureLookSpec, eyeTest?: (mes
     // Skin and brand need the figure-space attributes, and leave horns, eyes, teeth, black trim and held weapons alone.
     const fig = !!mesh.geometry.getAttribute('aFig') && !/horn|eye|teeth|tooth|trident|hammer|blade|shield|club|weapon/i.test(mesh.name);
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-      const own = fig && !/^(black|eye|glow|horn|wing_bone)/i.test(m.name);
-      if (patchMaterial(m, plain && !own ? plain : spec, eye || !!eyeTest?.(mesh, m))) n++;
+      const own = fig && !/^(black|eye|glow|horn|wing_bone|dragon_horn)/i.test(m.name);
+      const mine = spec.skinAlt && spec.skinAlt.match.test(m.name) ? { ...spec, skin: spec.skinAlt.skin, skinAlt: undefined } : spec;
+      if (patchMaterial(m, plain && !own ? plain : mine, eye || !!eyeTest?.(mesh, m))) n++;
     }
   });
   return n;

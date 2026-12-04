@@ -22,6 +22,8 @@
       import { UNDEAD_TUNING } from '/src/render/undeadPlan.ts';
       import { STRIP_COMPONENTS } from '/src/render/stripComponents.ts';
       import { FIEND_TUNING } from '/src/render/fiendPlan.ts';
+      import { DRAGON_TUNING } from '/src/render/dragonPlan.ts';
+      import { setCreatureLookQuality } from '/src/render/creatureLook.ts';
       const q = new URLSearchParams(location.search);
       // &undead=0: no undead variety (eye glow, wear, missing parts, silhouettes). &seed=x: id prefix.
       if (q.get('undead') === '0') UNDEAD_TUNING.enabled = false;
@@ -32,13 +34,19 @@
       if (q.get('parts') === '0') FIEND_TUNING.parts = false;
       if (q.get('brand') === '0') FIEND_TUNING.brand = false;
       if (q.get('skin') === '0') FIEND_TUNING.skin = false;
+      // &dragon=0: no dragon variety. &dparts=0 / &dskin=0 / &dglow=0: one piece off. &quality=low|medium|high. &breath=0: breath spent (idle glow).
+      if (q.get('dragon') === '0') DRAGON_TUNING.enabled = false;
+      if (q.get('dparts') === '0') DRAGON_TUNING.parts = false;
+      if (q.get('dskin') === '0') DRAGON_TUNING.skin = false;
+      if (q.get('dglow') === '0') DRAGON_TUNING.glow = false;
+      if (q.get('quality')) setCreatureLookQuality(q.get('quality'));
       if (q.get('trails') === '0') UNDEAD_TUNING.trails = false;
       // &face=0: the models as they were (no painted face, skin tone or coded hair). &expr=attack|hurt|dead|smug|neutral: the painted expression.
       if (q.get('face') === '0') { FACE_TUNING.enabled = false; HAIR_TUNING.enabled = false; }
       const ids = (q.get('ids') ?? 'pirate,pirate_captain').split(',');
       // &models=slime_gray:0xffffff:1.2,...: show raw model keys (key[:tint[:scale]]) instead of monsters, e.g. for before/after shots.
       const raw = q.get('models') ? q.get('models').split(',').map((x) => { const [model, t, sc] = x.split(':'); return { model, tint: t ? Number(t) : undefined, scale: sc ? Number(sc) : undefined }; }) : null;
-      const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35), elev: Number(q.get('elev') ?? 0.18) });
+      const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35), elev: Number(q.get('elev') ?? 0.18), lookY: q.get('lookY') ? Number(q.get('lookY')) : undefined });
       window.__p = p;
       // &vary=1: per-instance variation and role gear as in the game (creature ids are 'e0', 'e1'... unless &seed=x gives a prefix).
       const defs = raw ? raw.map((v) => ({ visual: v, role: 'standard' })) : ids.map((id) => MONSTERS.find((m) => m.id === id));
@@ -49,6 +57,7 @@
       }) : undefined;
       p.show(defs.map((d) => d.visual), looks ?? (q.get('look') === '0' ? undefined : defs.map((d) => ({ creatureType: d.type })))).then(() => { window.__gear = p.figures.map((f) => f.gearIds);
         if (q.get('expr')) p.figures.forEach((f) => f.face?.set(q.get('expr')));
+        if (q.get('breath')) { const b = q.get('breath').split(','); p.figures.forEach((f, i) => f.setBreath?.(b[i % b.length] === '1')); }
         window.__faces = p.figures.map((f) => f.face?.expression ?? null); document.title = 'ready'; });
     </script>
   </body>

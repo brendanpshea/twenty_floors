@@ -21,8 +21,8 @@ const shaderStub = () => ({
 });
 
 describe('material recipes', () => {
-  it('has all nine recipes with sane parameters', () => {
-    expect(RECIPE_IDS.sort()).toEqual(['bone', 'bronze', 'clay', 'crystal', 'flesh', 'iron', 'marble', 'stone', 'wood']);
+  it('has all ten recipes with sane parameters', () => {
+    expect(RECIPE_IDS.sort()).toEqual(['bone', 'bronze', 'clay', 'crystal', 'flesh', 'gilded', 'iron', 'marble', 'stone', 'wood']);
     for (const id of RECIPE_IDS) {
       const r = MATERIAL_RECIPES[id];
       expect(r.pattern, id).toBe(id);

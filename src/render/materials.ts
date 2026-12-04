@@ -5,7 +5,7 @@ import { hashString, seededRandom } from './variation';
 import { currentLookQuality } from './creatureLook';
 
 /**
- * Material library: nine surface "recipes" (iron, bronze, stone, marble, clay, flesh, wood, crystal, bone) applied to a figure or any
+ * Material library: ten surface "recipes" (iron, bronze, stone, marble, clay, flesh, wood, crystal, bone, gilded) applied to a figure or any
  * mesh by a shader patch plus a few parameters. No textures: the patterns are procedural 3D noise in the mesh's own (bind-pose) object
  * space, so they need no UVs and ride along with skinned animation. The model's own colour is kept only as a light/dark modulation, so a
  * texture atlas still reads as shading (eyes stay dark, the loincloth stays a touch lighter).
@@ -16,7 +16,7 @@ import { currentLookQuality } from './creatureLook';
  *
  * Tiers: low drops the noise (flat recipe colour, roughness and the sheen term: a handful of ALU ops); medium and high get everything.
  */
-export type RecipeId = 'iron' | 'bronze' | 'stone' | 'marble' | 'clay' | 'flesh' | 'wood' | 'crystal' | 'bone';
+export type RecipeId = 'iron' | 'bronze' | 'stone' | 'marble' | 'clay' | 'flesh' | 'wood' | 'crystal' | 'bone' | 'gilded';
 
 export interface MaterialRecipe {
   /** Main colour (sRGB hex). */
@@ -54,6 +54,7 @@ export const MATERIAL_RECIPES: Record<RecipeId, MaterialRecipe> = {
   flesh: { base: 0x9c8a6a, accent: 0xa88574, accent2: 0x7e8a6e, rough: 0.78, metal: 0, mix: 0.88, pattern: 'flesh', scale: 1.5, amount: 0.8, sheen: 0.08, glow: 0, edge: 0, alpha: 1, height: 1.4 },
   wood: { base: 0x7a5232, accent: 0x3e2614, accent2: 0x9a6c40, rough: 0.85, metal: 0, mix: 0.92, pattern: 'wood', scale: 2.4, amount: 0.8, sheen: 0.05, glow: 0, edge: 0, alpha: 1, height: 1.4 },
   crystal: { base: 0x6fb8d8, accent: 0xd8f6ff, accent2: 0x2a5a8a, rough: 0.12, metal: 0.2, mix: 0.95, pattern: 'crystal', scale: 3.0, amount: 0.8, sheen: 0.7, glow: 0.08, edge: 0.9, alpha: 0.82, height: 1.4 },
+  gilded: { base: 0xd8b040, accent: 0x8a6a28, accent2: 0xfff2b8, rough: 0.28, metal: 0.4, mix: 0.7, pattern: 'gilded', scale: 5.0, amount: 0.5, sheen: 0.75, glow: 0, edge: 0, alpha: 1, height: 1.4 },
   bone: { base: 0xd9ceb0, accent: 0x8c7a56, accent2: 0xece4cc, rough: 0.7, metal: 0, mix: 0.9, pattern: 'bone', scale: 3.4, amount: 0.8, sheen: 0.1, glow: 0, edge: 0, alpha: 1, height: 1.4 },
 };
 
@@ -137,6 +138,10 @@ float seam = 1.0 - smoothstep(0.018, 0.05, e); c = mix(c, vec3(0.05, 0.03, 0.04)
   wood: `float gr = 0.5 + 0.5 * sin(q.x * 5.0 + q.z * 1.2 + n * 7.0); c = mix(c, uMtAcc * lum, smoothstep(0.35, 0.95, gr) * 0.7 * uMtP.y);
 c = mix(c, uMtAcc2 * lum, smoothstep(0.6, 0.85, n2) * 0.3);`,
   crystal: `c = mix(c, uMtAcc * lum, smoothstep(0.55, 0.85, n2) * 0.4); c = mix(c, uMtAcc2 * lum, (1.0 - n) * 0.35);`,
+  gilded: `float tarn = smoothstep(0.55, 0.85, n2 * 0.7 + n * 0.4) * uMtP.y;
+c = mix(c, uMtAcc * lum, tarn * 0.55);
+float flk = step(0.86, mtN(q * 3.4 + 1.3)) * (0.5 + 0.5 * mtN(q * 9.0)); c = mix(c, uMtAcc2 * lum * 1.15, flk * 0.35);
+mtRough += tarn * 0.2;`,
   bone: `float pit = smoothstep(0.62, 0.8, mtN(q * 3.2 + 9.0)) * uMtP.y; c = mix(c, uMtAcc * lum, pit * 0.8);
 c = mix(c, uMtAcc2 * lum, smoothstep(0.45, 0.75, n2) * 0.35);`,
 };
@@ -226,12 +231,16 @@ export interface ApplyOptions {
   quality?: QualityLevel;
   /** Overrides the recipe's repaint strength (0..1): a light touch keeps more of a detailed model's own colours. */
   mix?: number;
+  /** Overrides on the recipe's colours and sheen (a metal other than the recipe's own: silver, copper, brass). */
+  tune?: Partial<Pick<MaterialRecipe, 'base' | 'accent' | 'accent2' | 'rough' | 'metal' | 'sheen'>>;
+  /** Materials whose name matches are left alone (horns, eyes). */
+  skip?: RegExp;
 }
 
 /** Patches one lit material in place. Returns an undo, or null when the material cannot take it. */
 export function patchRecipe(mat: Material, id: RecipeId, opts: ApplyOptions = {}, tuning = MATERIAL_TUNING): (() => void) | null {
   if (!tuning.enabled || !lit(mat)) return null;
-  const recipe = MATERIAL_RECIPES[id];
+  const recipe = opts.tune ? { ...MATERIAL_RECIPES[id], ...opts.tune } : MATERIAL_RECIPES[id];
   const noise = tuning.noiseTiers[opts.quality ?? currentLookQuality()];
   const seed = recipeSeedParams(opts.seed ?? id, tuning);
   const prevCompile = mat.onBeforeCompile;
@@ -268,6 +277,7 @@ export function applyMaterialRecipe(target: Object3D | { root: Object3D }, id: R
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (seen.has(m)) continue;
       seen.add(m);
+      if (opts.skip?.test(m.name)) continue;
       const u = patchRecipe(m, id, opts);
       if (u) undo.push(u);
     }
