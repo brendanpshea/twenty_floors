@@ -390,6 +390,15 @@
     display: block;
   }
 }
+/* Room to spare: draw the hero (and the armour, shield and weapon it wears) larger. */
+@media (min-width: 1500px) and (min-height: 780px) {
+  .tf-create-look {
+    left: clamp(8px, 3vw, 80px);
+    bottom: 72px;
+    width: 220px;
+    height: 330px;
+  }
+}
 .tf-create-foot .tf-btn {
   min-width: 120px;
 }
@@ -1067,6 +1076,30 @@
   font-size: 0.68em;
   letter-spacing: 0.12em;
   color: var(--tf-dim);
+}
+.tf-equip-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.tf-equip-row .tf-equip {
+  flex: 1;
+  margin-top: 0;
+  min-width: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* The hero in their gear, beside the slots; hidden on narrow screens where the slots need the room. */
+.tf-char-figure {
+  flex: none;
+  width: 120px;
+  height: 170px;
+  pointer-events: none;
+}
+@media (max-width: 560px) {
+  .tf-char-figure {
+    display: none;
+  }
 }
 .tf-equip {
   display: grid;

@@ -17,24 +17,26 @@ describe('hero bow', () => {
   });
 });
 
-describe('hero body by build', () => {
+describe('hero body by outfit', () => {
   it('maps the three fighter presets to their bodies', () => {
     expect(heroBody(pc('human', DEFENDER))).toBe('hero_knight');
-    expect(heroBody(pc('human', GREAT))).toBe('hero_barbarian');
-    expect(heroBody(pc('human', ARCHER))).toBe('hero_rogue');
-    expect(heroBody(pc('human', TWO_BLADES))).toBe('hero_rogue');
+    expect(heroBody(pc('human', GREAT))).toBe('hero_knight');   // chain mail: the plate body, with a greatsword in hand
+    expect(heroBody(pc('human', ARCHER))).toBe('hero_rogue_bow');
+    expect(heroBody(pc('human', TWO_BLADES))).toBe('hero_rogue');   // a knife in each hand, scale painted on
     expect(presetEquipment('fighter', 'great_weapon')).toMatchObject(GREAT);
     expect(previewVisual('human', 'fighter', 'archer').model).toBe('hero_rogue_bow');   // the archer carries a bow (same rig as hero_rogue)
   });
   it('follows gear changes', () => {
-    expect(heroBody(pc('human', { mainHand: 'longsword' }))).toBe('hero_knight');
-    expect(heroBody(pc('human', { mainHand: 'greatsword', offHand: 'shield' }))).toBe('hero_knight');
-    expect(heroBody(pc('human', { mainHand: 'longsword', ranged: 'longbow' }))).toBe('hero_rogue');
-    expect(heroBody(pc('human', {}))).toBe('hero_knight');
-    // A bow wins over a shield (archers carry one); a shield without a bow is a knight.
-    expect(heroBody(pc('human', { mainHand: 'shortsword', offHand: 'shield', ranged: 'shortbow' }))).toBe('hero_rogue');
-    expect(heroBody(pc('human', { mainHand: 'shortsword', offHand: 'shield', ranged: 'light_crossbow' }))).toBe('hero_rogue');
-    expect(heroBody(pc('human', { mainHand: 'longsword', offHand: 'shield' }))).toBe('hero_knight');
+    expect(heroBody(pc('human', { armor: 'chain_mail', mainHand: 'longsword' }))).toBe('hero_knight');
+    expect(heroBody(pc('human', { armor: 'leather', mainHand: 'longsword' }))).toBe('hero_rogue');
+    expect(heroBody(pc('human', { armor: 'hide', mainHand: 'longsword' }))).toBe('hero_barbarian');
+    expect(heroBody(pc('human', { mainHand: 'greataxe' }))).toBe('hero_barbarian');
+    expect(heroBody(pc('human', { mainHand: 'quarterstaff' }))).toBe('hero_mage');
+    expect(heroBody(pc('human', {}))).toBe('hero_mage');
+    expect(heroBody(pc('human', { mainHand: 'longsword' }))).toBe('hero_rogue');
+    // A bow wins over everything (the archer rig); a crossbow does not.
+    expect(heroBody(pc('human', { armor: 'plate', mainHand: 'shortsword', offHand: 'shield', ranged: 'shortbow' }))).toBe('hero_rogue_bow');
+    expect(heroBody(pc('human', { armor: 'plate', mainHand: 'shortsword', offHand: 'shield', ranged: 'light_crossbow' }))).toBe('hero_knight');
   });
 });
 
@@ -61,7 +63,7 @@ describe('hero look by species', () => {
     expect(heroLook(pc('tiefling', DEFENDER)).attachments.some((p) => p.bone === 'hips')).toBe(true);
   });
   it('treats unknown species as human and returns fresh arrays', () => {
-    expect(heroLook(pc('gnome', GREAT))).toMatchObject({ model: 'hero_barbarian', scale: 1, widthScale: 1, attachments: [] });
+    expect(heroLook(pc('gnome', GREAT))).toMatchObject({ model: 'hero_knight', scale: 1, widthScale: 1, attachments: [] });
     const a = heroVisual(pc('orc', GREAT));
     a.parts![0]!.pos[0] = 99;
     expect(heroVisual(pc('orc', GREAT)).parts![0]!.pos[0]).not.toBe(99);

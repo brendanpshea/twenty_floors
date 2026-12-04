@@ -636,6 +636,21 @@ export interface VisualSpec {
   accessories?: string[];
   /** Fur, ears, muzzle and tail of the folk species (src/render/furFolk.ts). */
   fur?: import('./fur').FurSpec;
+  /** What a hero's gear does to the body model (src/game/heroGear.ts): colours multiplied into the torso, arms and legs, and a rarity glow on worn armour and the held weapon. */
+  dress?: HeroDress;
+}
+
+/** Colour work on a humanoid hero rig; every field optional. Colours are 0xRRGGBB multiplied into the rig's own palette. */
+export interface HeroDress {
+  body?: number;
+  arms?: number;
+  legs?: number;
+  /** Paint the tinted parts a flat colour instead of multiplying it into the rig's palette (leathers and cloth over a rig of another colour). */
+  flat?: boolean;
+  /** Rarity glow (colour) added to the body, arms and legs and any shield mesh: magic armour. */
+  glow?: number;
+  /** Rarity glow on the rig's own held weapon: a magic weapon. */
+  weaponGlow?: number;
 }
 
 /** A low-poly primitive attached to a bone of a model. Positions and sizes are in the model's own (unscaled) units. */
