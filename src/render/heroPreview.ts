@@ -2,8 +2,10 @@ import { AmbientLight, Color, DirectionalLight, Group, HemisphereLight, Perspect
 import type { VisualSpec } from '../core/types';
 import { ModelCache } from './modelCache';
 import type { ModelLook } from './modelCache';
+import { createStandIn, standInKind } from './standins';
 import type { Figure } from './standins';
 import { setCreatureLookTime, setCreatureLookViewport } from './creatureLook';
+import type { BodyAnimState } from './procBodies';
 
 /**
  * A tiny standalone 3D view of one or more heroes (creation screen, dev contact sheet): its own renderer,
@@ -22,6 +24,7 @@ export class HeroPreview {
   private spin = 0;
   private count = 1;
   private sized = '';
+  private animState: BodyAnimState = { time: 0, dt: 0, moving: false, anim: null, u: 0, hp: 1, dead: false, deathU: 0, flash: 0 };
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -39,7 +42,8 @@ export class HeroPreview {
   /** Show these looks side by side (a creation screen passes one). Replaces what was shown. */
   async show(visuals: VisualSpec[], looks?: (ModelLook | undefined)[]): Promise<void> {
     const token = ++this.token;
-    const made = await Promise.all(visuals.map((v, i) => this.models.create(v.model, v.tint, looks?.[i] ? { ...v, look: looks[i] } : v)));
+    // Procedural bodies (oozes, elementals, swarms) are built in code, not loaded.
+    const made = await Promise.all(visuals.map((v, i) => (standInKind(v.model) === 'proc' ? Promise.resolve(createStandIn(v.model, v.tint, 'enemy')) : this.models.create(v.model, v.tint, looks?.[i] ? { ...v, look: looks[i] } : v))));
     if (token !== this.token) {
       for (const f of made) f?.dispose();
       return;
@@ -100,7 +104,15 @@ export class HeroPreview {
       this.spin += dt * 0.6;
       for (const holder of this.rig.children) holder.rotation.y = Math.sin(this.spin) * 0.6;
     } else for (const holder of this.rig.children) holder.rotation.y = this.opts.yaw ?? 0.35;
-    for (const f of this.figures) f.mixer?.update(dt);
+    for (const f of this.figures) {
+      f.mixer?.update(dt);
+      if (f.animate) {
+        const st = this.animState;
+        st.time = now;
+        st.dt = dt;
+        f.animate(st);
+      }
+    }
     this.renderer.render(this.scene, this.camera);
   };
 

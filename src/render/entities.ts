@@ -27,6 +27,7 @@ import { expressionFor } from './faces';
 import { gearRoleOf, isUnique, monsterDef } from './monsterGear';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
+import type { BodyAnimState } from './procBodies';
 import { buildObjectFigure, objectPack } from './objectModels';
 import { loadPropModels, packsReady } from './propModels';
 import { GeoBuilder } from './gb';
@@ -1076,10 +1077,11 @@ export class EntityManager {
     let shade = 1;
 
     const clipBase = !!e.baseAction;
-    const kind = f.kind;
+    // Procedural bodies animate themselves (see procBodies.ts): no stock squash, bob or topple for them.
+    const kind: Figure['kind'] | 'proc' = f.animate ? 'proc' : f.kind;
     if (!e.dead && !(shot && shot.anim === 'death')) {
       if (e.moving) {
-        if (!clipBase || !e.figure.actions?.walk) {
+        if (kind !== 'proc' && (!clipBase || !e.figure.actions?.walk)) {
           const s = Math.sin(e.walkPhase);
           bobY = Math.abs(s) * (kind === 'blob' ? 0.14 : 0.11);
           rotX = 0.07;
@@ -1093,7 +1095,7 @@ export class EntityManager {
           }
           if (kind === 'beast') headX = Math.sin(e.walkPhase * 2) * 0.1;
         }
-      } else if (!clipBase) {
+      } else if (!clipBase && kind !== 'proc') {
         const s = Math.sin(t * 2.2);
         bobY = s * 0.018;
         sy = 1 + s * 0.012;
@@ -1171,7 +1173,7 @@ export class EntityManager {
           // Raise the shield arm and plant the feet: small step back and brace.
           const env = u < 0.25 ? u / 0.25 : u > 0.75 ? (1 - u) / 0.25 : 1;
           const k = env * env * (3 - 2 * env);
-          if (kind === 'beast' || kind === 'blob') {
+          if (kind === 'beast' || kind === 'blob' || kind === 'proc') {
             side = Math.sin(Math.PI * u) * 0.5;
             bobY = 0.12 * Math.sin(Math.PI * u);
             rotZ = -side * 0.35;
@@ -1189,8 +1191,8 @@ export class EntityManager {
           const k = Math.sin(Math.PI * u);
           side = 0.6 * k * (e.seed > 3.14 ? 1 : -1);
           rotZ = -side * 0.4;
-          bobY = (kind === 'beast' || kind === 'blob' ? 0.18 : 0.06) * k;
-          if (kind !== 'beast' && kind !== 'blob') {
+          bobY = (kind === 'beast' || kind === 'blob' || kind === 'proc' ? 0.18 : 0.06) * k;
+          if (kind !== 'beast' && kind !== 'blob' && kind !== 'proc') {
             legL = 0.6 * k;
             legR = -0.5 * k;
           }
@@ -1217,7 +1219,9 @@ export class EntityManager {
       else k = e.deathU;
       const ease = 1 - (1 - k) * (1 - k);
       if (proc && !(f.actions?.death)) {
-        if (kind === 'blob') {
+        if (kind === 'proc') {
+          // the body collapses on its own
+        } else if (kind === 'blob') {
           sy = 1 - 0.8 * ease;
           sxz = 1 + 0.35 * ease;
         } else if (kind === 'beast') {
@@ -1328,6 +1332,19 @@ export class EntityManager {
     if (kx !== 0 || kz !== 0) {
       b.position.x += kx;
       b.position.z += kz;
+    }
+    if (f.animate) {
+      const st = this.animState;
+      st.time = time;
+      st.dt = dt;
+      st.moving = e.moving && !e.dead;
+      st.anim = shot ? shot.anim : null;
+      st.u = u;
+      st.hp = e.hp;
+      st.dead = e.dead;
+      st.deathU = dying ? u : e.deathU;
+      st.flash = flash;
+      f.animate(st);
     }
     if (P.armL) P.armL.rotation.x = armL;
     if (P.armR) P.armR.rotation.x = armR;
@@ -1654,8 +1671,8 @@ export class EntityManager {
     }
     if (force || Math.abs(opacity - e.lastOpacity) > 0.005) {
       e.lastOpacity = opacity;
-      const base = e.figure.baseOpacity ?? 1;
       for (const m of e.figure.materials) {
+        const base = (m.userData['baseOpacity'] as number | undefined) ?? e.figure.baseOpacity ?? 1;
         const wantT = opacity * base < 0.999;
         if (m.transparent !== wantT) {
           m.transparent = wantT;
@@ -1666,6 +1683,8 @@ export class EntityManager {
       }
     }
   }
+
+  private animState: BodyAnimState = { time: 0, dt: 0, moving: false, anim: null, u: 0, hp: 1, dead: false, deathU: 0, flash: 0 };
 
   get currentTime(): number {
     return this.time;

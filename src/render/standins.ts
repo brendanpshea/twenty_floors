@@ -3,6 +3,8 @@ import type { AnimationAction, AnimationMixer, Material } from 'three';
 import type { AnimName, Faction, ThemeId } from '../core/types';
 import { buildRestSite } from './restSite';
 import { GeoBuilder } from './gb';
+import { buildProcBody, hasProcBody } from './procBodies';
+import type { BodyAnimState } from './procBodies';
 import { buildObjectModel, disposeObjectModel, hasObjectModel } from './objectProcModels';
 
 /** A visual for one entity: either a procedural stand-in or a loaded model. */
@@ -26,6 +28,8 @@ export interface Figure {
   kind: 'humanoid' | 'beast' | 'blob' | 'chest' | 'model' | 'rest';
   /** Self-animating figures (rest sites): called every frame. castU is the cast progress 0..1, or -1. */
   tick?(time: number, castU: number, spent: boolean): void;
+  /** Procedural bodies (oozes, elementals, swarms) animate themselves from this state every frame; the entity system skips its own squash and bob for them. */
+  animate?(state: BodyAnimState): void;
   /** Start phase (0..1 of the clip) of the looping idle and walk clips: set by per-instance variation. */
   loopPhase?: number;
   /** Auto gear worn (accessory ids), for tests and previews. */
@@ -314,6 +318,15 @@ function buildBlob(tint: number): Figure {
       mat.dispose();
     },
   };
+}
+
+/** Per-figure variation for the procedural creature bodies. */
+let procSeed = 0;
+
+/** A procedural creature body (src/render/procBodies.ts): oozes, elementals, swarms. Tint overrides the body's own colours when given. */
+function buildProc(key: Parameters<typeof buildProcBody>[0], tint?: number, seed = ++procSeed): Figure {
+  const b = buildProcBody(key, seed, tint);
+  return { root: b.root, parts: {}, materials: b.materials, height: b.height, kind: 'blob', animate: (s) => b.animate(s), dispose: () => b.dispose() };
 }
 
 /** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */
@@ -614,8 +627,9 @@ function buildChest(boss: boolean, key = false): Figure {
 }
 
 /** Which procedural stand-in a model key gets when no authored model is available (see createStandIn). */
-export function standInKind(model: string): 'rest' | 'chest' | 'blob' | 'beast' | 'humanoid' | 'object' {
+export function standInKind(model: string): 'rest' | 'chest' | 'blob' | 'beast' | 'humanoid' | 'object' | 'proc' {
   const k = model.toLowerCase();
+  if (hasProcBody(k)) return 'proc';
   if (k.startsWith('obj_')) return 'object';
   if (k === 'rest_site') return 'rest';
   if (k.includes('chest') || k === 'boss_chest') return 'chest';
@@ -630,6 +644,7 @@ export function createStandIn(model: string, tint: number | undefined, faction: 
   const kind = standInKind(k);
   if (kind === 'rest') return buildRestSite(theme);
   const col = tint ?? FACTION_TINT[faction];
+  if (kind === 'proc') return buildProc(k as Parameters<typeof buildProcBody>[0], tint);
   if (kind === 'object') return buildObject(k, tint ?? 0xa89878);
   if (kind === 'chest') return buildChest(k === 'chest_boss' || k === 'boss_chest', k === 'chest_key');
   if (kind === 'blob') return buildBlob(tint ?? 0x6fbf5a);
