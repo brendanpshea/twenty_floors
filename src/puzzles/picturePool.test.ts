@@ -4,6 +4,7 @@ import { generatePuzzle } from './engine';
 import { PICTURE_COLORS, PICTURE_FLOORS, PICTURE_MASKS } from './pictureMasks';
 import { pictureCaption } from './pictureNames';
 import { pixelIcon } from './pixelIcons';
+import { isSceneKey } from './scenes';
 import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes } from './picturePool';
 import type { ThemeId } from '../core/types';
 
@@ -99,8 +100,8 @@ describe('picture pool', () => {
   });
 
   it('pools hold only pictures the table has at that size; the colour mode adds the busts the one-colour filter rejects', () => {
-    for (const side of [7, 8, 15]) for (const k of picturePool(side, false)) expect(PICTURE_MASKS[k]).toBeDefined();
-    for (const side of [10, 15]) for (const k of picturePool(side, true)) expect(PICTURE_COLORS[k]).toBeDefined();
+    for (const side of [7, 8, 15]) for (const k of picturePool(side, false).filter((q) => !isSceneKey(q))) expect(PICTURE_MASKS[k]).toBeDefined();
+    for (const side of [10, 15]) for (const k of picturePool(side, true).filter((q) => !isSceneKey(q))) expect(PICTURE_COLORS[k]).toBeDefined();
     expect(picturePool(15, true).filter((k) => pictureGroup(k) === 'monster').length).toBeGreaterThan(picturePool(15, false).filter((k) => pictureGroup(k) === 'monster').length * 3);
     expect(picturePool(15, true).some((k) => pictureGroup(k) === 'hero')).toBe(true);
     expect(mix(15, false, {}).by['hero'] ?? 0).toBe(0);

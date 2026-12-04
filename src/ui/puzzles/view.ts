@@ -23,6 +23,8 @@ import {
   pictureCaption,
   pictureGroup,
   isPixelKey,
+  isSceneKey,
+  sceneUrl,
   pixelIconUrl,
   withLockBonus,
 } from '../../puzzles';
@@ -223,6 +225,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       // A hand-drawn pixel icon: drawn crisp (an SVG of squares), gilded like the silhouettes.
       skin.pictureUrl = pixelIconUrl(inst.data.picture);
       skin.pictureGilded = true;
+    } else if (isSceneKey(inst.data.picture)) {
+      // A hand-composed scene or sheet icon: crisp squares; the colour ones in their own inks, the rest gilded.
+      skin.pictureUrl = sceneUrl(inst.data.picture);
+      if (!inst.data.palette) skin.pictureGilded = true;
     } else {
       skin.pictureUrl = pictureUrl(pictureAssetPath(inst.data.picture));
       if (pictureGroup(inst.data.picture) === 'sil') skin.pictureGilded = true;

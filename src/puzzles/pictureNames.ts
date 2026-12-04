@@ -1,6 +1,7 @@
 /** Readable names for every Picture Lock source, shown with the reveal ("A bell."). Pure. */
 import { pictureGroup } from './picturePool';
 import { pixelIcon } from './pixelIcons';
+import { scene } from './scenes';
 
 /** Names that do not read well when made from the file id. */
 const OVERRIDES: Record<string, string> = {
@@ -30,6 +31,9 @@ export function pictureName(key: string): string {
   switch (pictureGroup(key)) {
     case 'pixel':
       return pixelIcon(key)?.name ?? words(id);
+    case 'scene':
+    case 'object':
+      return scene(key)?.name ?? words(id);
     case 'sil':
       return words(id.replace(/^sil_/, ''));
     case 'chest': {

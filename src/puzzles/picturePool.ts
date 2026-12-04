@@ -9,15 +9,17 @@ import { MONSTERS } from '../data/monsters';
 import type { ThemeId } from '../core/types';
 import type { Rng } from '../core/rng';
 import { PIXEL_SIDES, isPixelKey, pixelIcon, pixelIconsOfSide } from './pixelIcons';
+import { isSceneKey, scene, scenesOfSide } from './scenes';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 
-export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel';
+export type PictureGroup = 'monster' | 'hero' | 'decal' | 'item' | 'chest' | 'spell' | 'hanging' | 'rug' | 'sil' | 'pixel' | 'scene' | 'object';
 
 /** The group of a picture key: icons are bare names, everything else is "<folder>/<name>". */
 export function pictureGroup(key: string): PictureGroup {
   const slash = key.indexOf('/');
   if (slash < 0) return 'item';
   if (isPixelKey(key)) return 'pixel';
+  if (isSceneKey(key)) return key.startsWith('ic/') ? 'object' : 'scene';
   const dir = key.slice(0, slash);
   switch (dir) {
     case 'monsters':
@@ -148,6 +150,9 @@ export function pictureThemes(key: string): readonly ThemeId[] {
       return DECAL_THEMES[name] ?? [];
     case 'pixel':
       return pixelIcon(key)?.themes ?? [];
+    case 'scene':
+    case 'object':
+      return scene(key)?.themes ?? [];
     case 'sil':
       return SIL_THEMES[name.replace(/^sil_/, '')] ?? [];
     default:
@@ -174,10 +179,10 @@ export function picturePool(side: number, colour: boolean): readonly string[] {
       pool = pixelIconsOfSide(side).map((i) => i.key);
     } else if (colour) {
       const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
-      pool = at < 0 ? [] : Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '');
+      pool = at < 0 ? [] : [...Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== ''), ...scenesOfSide(side, true).map((s) => s.key)];
     } else {
       const at = (PICTURE_SIZES as readonly number[]).indexOf(side);
-      pool = at < 0 ? [] : Object.keys(PICTURE_MASKS).filter((k) => (PICTURE_MASKS[k]?.[at] ?? '') !== '');
+      pool = at < 0 ? [] : [...Object.keys(PICTURE_MASKS).filter((k) => (PICTURE_MASKS[k]?.[at] ?? '') !== ''), ...scenesOfSide(side, false).map((s) => s.key)];
     }
     poolCache.set(id, pool);
   }
@@ -197,6 +202,9 @@ const SIL_SHARE = (side: number): number => (side <= 7 ? 0.4 : side === 8 ? 0.25
 /** Item icons: at most this share of the picks; potions and swords at most this share. */
 export const ITEM_CAP = 0.14;
 export const RARE_CAP = 0.05;
+/** Shares of the picks on the sizes that have them: the composed scenes (one colour or colour) and the single objects. */
+export const SCENE_SHARE = 0.4;
+export const OBJECT_SHARE = 0.12;
 
 /** The weighted buckets for a side. Exported for the tests (they measure the mix). */
 export function pictureBuckets(side: number, colour: boolean, want: PoolWant): Bucket[] {
@@ -215,6 +223,8 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
   const itemMain = mk(0);
   const itemRare = mk(0);
   const pix = mk(1);
+  const scn = mk(0);
+  const obj = mk(0);
   for (const key of pool) {
     const g = pictureGroup(key);
     const themes = pictureThemes(key);
@@ -224,6 +234,8 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
       b.w.push(w);
     };
     if (g === 'pixel') push(pix, on ? 4 : 1);
+    else if (g === 'scene') push(scn, on ? 3 : 1);
+    else if (g === 'object') push(obj, on ? 3 : 1);
     else if (g === 'monster') {
       if (want.theme === undefined) push(monTheme);
       else if (on) push(monTheme, want.floor !== undefined && monsterOnFloor(key, want.floor) ? 3 : 1);
@@ -259,7 +271,19 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     itemRare.weight = rareW;
     itemMain.weight = itemMain.keys.length > 0 ? total - rareW : 0;
   }
-  return [...base, sil, itemMain, itemRare].filter((b) => b.keys.length > 0 && b.weight > 0);
+  // The hand-composed scenes are the main draw on the big boards; the single objects from the icon sheets are a modest extra.
+  const others = [...base, sil, itemMain, itemRare].filter((b) => b.keys.length > 0 && b.weight > 0);
+  const restW = others.reduce((a, b) => a + b.weight, 0);
+  if (obj.keys.length > 0) {
+    obj.weight = (restW * OBJECT_SHARE) / (1 - OBJECT_SHARE);
+    others.push(obj);
+  }
+  if (scn.keys.length > 0) {
+    const have = restW + obj.weight;
+    scn.weight = (have * SCENE_SHARE) / (1 - SCENE_SHARE);
+    others.push(scn);
+  }
+  return others;
 }
 
 /** Pick a picture for a board side from the pool, by seed. Null when the pool is empty at this side. */
