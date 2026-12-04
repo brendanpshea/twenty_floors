@@ -106,8 +106,8 @@ export const BINDINGS: readonly Binding[] = [
 
   { id: 'camLeft', keys: ['q'], help: { group: 'Camera', text: 'Turn the camera', keys: 'Q / E' } },
   { id: 'camRight', keys: ['e'] },
-  { id: 'camZoomIn', keys: ['+', '='], help: { group: 'Camera', text: 'Zoom in', keys: '+' } },
-  { id: 'camZoomOut', keys: ['-', '_'], help: { group: 'Camera', text: 'Zoom out', keys: '-' } },
+  { id: 'camZoomIn', keys: ['+', '='], help: { group: 'Camera', text: 'Zoom in (the mouse wheel also zooms)', keys: '+' } },
+  { id: 'camZoomOut', keys: ['-', '_'], help: { group: 'Camera', text: 'Zoom out (or scroll the wheel the other way)', keys: '-' } },
   { id: 'camPanUp', keys: ['Shift+w', 'Shift+ArrowUp'], help: { group: 'Camera', text: 'Slide the camera', keys: 'Shift+W A S D or arrows' } },
   { id: 'camPanDown', keys: ['Shift+s', 'Shift+ArrowDown'] },
   { id: 'camPanLeft', keys: ['Shift+a', 'Shift+ArrowLeft'] },

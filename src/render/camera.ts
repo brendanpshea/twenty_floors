@@ -1,7 +1,8 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { CAMERA_HOLD, actionFor, isTypingTarget } from '../input/keymap';
 import type { KeyAction } from '../input/keymap';
-import { CAMERA_TUNING } from './cameraTuning';
+import { CAMERA_TUNING, deadZoneTarget } from './cameraTuning';
+import type { NdcBox } from './cameraTuning';
 import { angleDiff, clamp } from './util';
 
 const PITCH_MIN = MathUtils.degToRad(35);
@@ -54,12 +55,50 @@ export class CameraRig {
   private distMax: number = DIST_MAX;
   private pitchMax = PITCH_MAX;
   /** The view to return to when the overview is switched off; null while it is off. */
-  private beforeOverview: { yaw: number; pitch: number; dist: number; x: number; z: number; follow: CameraRig['follow'] } | null = null;
+  private beforeOverview: { yaw: number; pitch: number; dist: number; x: number; z: number; follow: CameraRig['follow']; softOff: boolean } | null = null;
   private boundsX = 48;
   private boundsZ = 48;
   heightAt: (x: number, z: number) => number = () => 0;
   /** Writes the followed position into `out`; returns false if nothing to follow. */
   follow: ((out: Vector3) => boolean) | null = null;
+  /**
+   * Following with a dead zone (exploring): the hero may move inside the middle of the clear box without the camera moving; past it the camera
+   * glides to keep the hero on the zone's edge. `active` false (a fight) makes it a plain hard follow. Any hand or scripted camera move
+   * (drag, keys, focusOn, frameTo, overview) switches it off until `setSoftFollow` or `resumeFollow` is called again.
+   */
+  soft: { pos: (out: Vector3) => boolean; box: () => NdcBox | undefined; active: () => boolean } | null = null;
+  private softOff = false;
+  private tmp2 = new Vector3();
+  private tmp3 = new Vector3();
+
+  /** Follow with a dead zone and clear any hard follow. */
+  setSoftFollow(soft: NonNullable<CameraRig['soft']>): void {
+    this.soft = soft;
+    this.follow = null;
+    this.softOff = false;
+  }
+
+  /** Hard follow (or none with null); clears any dead-zone follow. */
+  setFollow(f: CameraRig['follow']): void {
+    this.follow = f;
+    this.soft = null;
+    this.softOff = false;
+  }
+
+  /** Nothing is following right now (it was never set, or a pan / framing / focus switched it off). */
+  get followSuspended(): boolean {
+    return this.softOff || (!this.follow && !this.soft);
+  }
+
+  /** Switch a dead-zone follow that a pan or a look-around suspended back on. */
+  resumeFollow(): void {
+    if (this.soft) this.softOff = false;
+  }
+
+  private stopFollow(): void {
+    this.follow = null;
+    this.softOff = true;
+  }
   onTap: ((clientX: number, clientY: number) => void) | null = null;
   onHover: ((clientX: number, clientY: number, inside: boolean) => void) | null = null;
   /** A right click that was not a drag. */
@@ -114,6 +153,13 @@ export class CameraRig {
     if (instant) this.snapNext = true;
   }
 
+  /** One zoom step by a button: the wanted distance times `factor`, counted as the player's own zoom. */
+  zoomBy(factor: number): void {
+    this.userMoves++;
+    this.dist = clamp(this.dist * factor, DIST_MIN, this.distMax);
+    this.noteUserZoom();
+  }
+
   private noteUserZoom(): void {
     this.zoomPref = this.dist / this.baseDist;
   }
@@ -137,7 +183,7 @@ export class CameraRig {
     this.target.set(x, 0, z);
     this.clampTarget();
     this.dist = clamp(dist, DIST_MIN, this.distMax);
-    this.follow = null;
+    this.stopFollow();
     if (instant) this.snapNext = true;
   }
 
@@ -161,8 +207,8 @@ export class CameraRig {
   setOverview(on: boolean): void {
     if (on === this.overview) return;
     if (on) {
-      this.beforeOverview = { yaw: this.yaw, pitch: this.pitch, dist: this.dist, x: this.target.x, z: this.target.z, follow: this.follow };
-      this.follow = null;
+      this.beforeOverview = { yaw: this.yaw, pitch: this.pitch, dist: this.dist, x: this.target.x, z: this.target.z, follow: this.follow, softOff: this.softOff };
+      this.stopFollow();
       this.pitchMax = OVERVIEW_PITCH;
       this.fitOverview();
     } else {
@@ -178,7 +224,10 @@ export class CameraRig {
         this.dist = b.dist;
         this.target.set(b.x, 0, b.z);
         // A follow target chosen while in overview wins over the one saved on the way in.
-        this.follow = this.follow ?? b.follow;
+        if (!this.follow) {
+          this.follow = b.follow;
+          this.softOff = b.softOff;
+        }
       }
     }
     this.snapNext = true;
@@ -202,7 +251,7 @@ export class CameraRig {
   focusOn(x: number, z: number, instant: boolean): void {
     this.target.set(x, 0, z);
     this.clampTarget();
-    this.follow = null;
+    this.stopFollow();
     if (instant) this.snapNext = true;
   }
 
@@ -429,7 +478,7 @@ export class CameraRig {
     this.target.x += -rx * dx * wpp + fx * dy * (wpp / sinP);
     this.target.z += -rz * dx * wpp + fz * dy * (wpp / sinP);
     this.clampTarget();
-    this.follow = null;
+    this.stopFollow();
   }
 
   // ---- per frame ---------------------------------------------------------
@@ -453,7 +502,7 @@ export class CameraRig {
         this.target.x += (rx * kx + fx * kz) * sp;
         this.target.z += (rz * kx + fz * kz) * sp;
         this.clampTarget();
-        this.follow = null;
+        this.stopFollow();
       }
       if (held.has('camLeft')) this.yaw += 1.7 * dt;
       if (held.has('camRight')) this.yaw -= 1.7 * dt;
@@ -465,7 +514,7 @@ export class CameraRig {
       this.target.x = this.tmp.x;
       this.target.z = this.tmp.z;
       this.clampTarget();
-    }
+    } else if (this.soft && !this.softOff) this.softFollowStep();
 
     const snap = this.snapNext;
     this.snapNext = false;
@@ -500,6 +549,41 @@ export class CameraRig {
       if (Math.abs(this.nudgeX) + Math.abs(this.nudgeZ) < 0.002) this.nudgeX = this.nudgeZ = 0;
     }
     this.camera.lookAt(this.focus);
+  }
+
+  /** One frame of the dead-zone follow: move the target only when the hero has left the zone, by just enough to bring it back to the zone's edge. */
+  private softFollowStep(): void {
+    const s = this.soft;
+    if (!s || !s.pos(this.tmp)) return;
+    const hero = this.tmp;
+    if (!s.active()) {
+      this.target.x = hero.x;
+      this.target.z = hero.z;
+      this.clampTarget();
+      return;
+    }
+    const cam = this.camera;
+    cam.updateMatrixWorld();
+    const head = this.tmp2.set(hero.x, hero.y + 0.9, hero.z);
+    const ndc = this.tmp3.copy(head).project(cam);
+    const box = s.box() ?? { left: -1, right: 1, top: 1, bottom: -1 };
+    if (ndc.z > 1) {
+      this.target.x = hero.x;
+      this.target.z = hero.z;
+      this.clampTarget();
+      return;
+    }
+    const want = deadZoneTarget({ x: ndc.x, y: ndc.y }, box);
+    if (!want) return;
+    // Where the ground would have to be, under the current view, for the hero to stand at `want`; slide the view by the difference.
+    const ray = this.tmp3.set(want.x, want.y, 0.5).unproject(cam).sub(cam.position);
+    if (ray.y > -1e-4) return;
+    const t = (head.y - cam.position.y) / ray.y;
+    const px = cam.position.x + ray.x * t;
+    const pz = cam.position.z + ray.z * t;
+    this.target.x = this.focus.x + (head.x - px);
+    this.target.z = this.focus.z + (head.z - pz);
+    this.clampTarget();
   }
 
   /** A small push of the camera along a world direction that eases back (a heavy blow lands). */

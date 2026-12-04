@@ -792,10 +792,29 @@ class RendererImpl implements RendererWithDebug {
     }
     this.followId = id;
     if (id === null) {
-      this.rig.follow = null;
+      this.rig.setFollow(null);
       return;
     }
-    this.rig.follow = (out) => this.entities.position(id, out);
+    const pos = (out: Vector3): boolean => this.entities.position(id, out);
+    // The hero is followed with a dead zone while exploring (a fight keeps it centred); anything else is followed hard.
+    if (id === 'player') this.rig.setSoftFollow({ pos, box: () => this.clearBox(CAMERA_TUNING.frameMargin), active: () => this.exploring() });
+    else this.rig.setFollow(pos);
+  }
+
+  private exploring: () => boolean = () => false;
+  /** The game says whether the hero is exploring (not in a fight): only then is the hero followed with a dead zone. */
+  setExploreProbe(fn: () => boolean): void {
+    this.exploring = fn;
+  }
+
+  zoomCamera(factor: number): void {
+    this.rig.zoomBy(factor);
+  }
+
+  /** The player gave the camera back: follow the hero again after a drag or a look around. Called when a new move starts. */
+  resumeFollow(): void {
+    if (this.followId === 'player' && !this.rig.followSuspended) return;
+    this.followEntity('player');
   }
 
   onPick(cb: (pick: PickResult) => void): void {
