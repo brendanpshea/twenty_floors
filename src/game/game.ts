@@ -316,7 +316,9 @@ export class Game {
     // Saved in the hub (a reload there): back into the hub as it stood, then on to the next floor.
     if (run.hub) {
       resume = null;
-      run = await this.visitHub(run, true);
+      const left = await this.visitHub(run, true);
+      if (!left) return 'quit';
+      run = left;
     }
     for (;;) {
       if (this.stopped) return 'quit';
@@ -353,6 +355,11 @@ export class Game {
       ui.hideHud();
       this.deps.audio.setAmbience(null);
       this.deps.audio.setCombat(false);
+      if (outcome.type === 'saveQuit') {
+        // Back to the title with the save and the floor snapshot kept.
+        session.dispose();
+        return 'quit';
+      }
       if (outcome.type === 'abandon') {
         session.dispose();
         deleteSave(storage, run.slot);
@@ -407,7 +414,10 @@ export class Game {
       };
       const travelling = outcome.companion ?? run.companion;
       if (travelling) next.companion = travelling;
-      run = await this.visitHub(next, false);
+      const left = await this.visitHub(next, false);
+      // Save and quit in the hub: the hub save stands, back to the title.
+      if (!left) return 'quit';
+      run = left;
     }
   }
 
@@ -418,7 +428,7 @@ export class Game {
    * The hub between floors, from a run whose `hub` says which floor was cleared. `resumed`: reopened from a hub save
    * (nothing is granted again). The hub is saved, throttled, after each action. Returns the run for the next floor.
    */
-  private async visitHub(next: RunState, resumed: boolean): Promise<RunState> {
+  private async visitHub(next: RunState, resumed: boolean): Promise<RunState | null> {
     const { ui, storage, options } = this.deps;
     const at = next.hub ?? { cleared: next.depth - 1, levelTaken: false };
     const clock = (): number => (this.deps.now ? this.deps.now() : Date.now());
@@ -450,13 +460,14 @@ export class Game {
     this.hubSaveNow = () => {
       if (open && latest) write(latest);
     };
-    let left: { pc: PlayerCharacter; companion?: CompanionState };
+    let left: { pc: PlayerCharacter; companion?: CompanionState; quit?: true };
     try {
       left = await runHub(ui, this.deps.audio, next.pc, at.cleared, options.autoplay === true && options.headless === true, next.runSeed, next.companion, persist, resumed ? at : undefined);
     } finally {
       open = false;
       this.hubSaveNow = null;
     }
+    if (left.quit) return null;
     const run: RunState = { slot: next.slot, runSeed: next.runSeed, depth: next.depth, pc: left.pc, shortRestsLeft: SHORT_RESTS_PER_FLOOR };
     if (next.help) run.help = next.help;
     if (next.stats) run.stats = next.stats;

@@ -1335,6 +1335,10 @@ export class FloorSession {
         } else if (result.type === 'howToPlay') {
           await this.deps.ui.showHowToPlay();
           continue;
+        } else if (result.type === 'saveQuit') {
+          // Keep the hero: write the mid-floor snapshot so Continue picks up right here.
+          this.writeResumeNow();
+          this.finish({ type: 'saveQuit' });
         } else if (result.type === 'abandon') {
           this.finish({ type: 'abandon' });
         }

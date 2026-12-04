@@ -247,6 +247,7 @@ export class HubFlow {
           break;
         }
         case 'descend':
+        case 'saveQuit':
           break;
       }
     } catch (err) {
@@ -342,17 +343,24 @@ export async function runHub(
   persist?: (hub: HubFlow, now?: boolean) => void,
   /** Reopen a hub saved on an earlier page load (nothing granted again). */
   resumed?: HubSave,
-): Promise<{ pc: PlayerCharacter; companion?: CompanionState }> {
+): Promise<{ pc: PlayerCharacter; companion?: CompanionState; quit?: true }> {
+  let quit = false;
   const hub = new HubFlow(character, clearedDepth, audio, runSeed, (text) => ui.banner('Hub', text), companion, resumed);
   persist?.(hub);
   if (!headless) {
     await ui.showHub(hub.model(), (intent) => {
+      if (intent.type === 'saveQuit') {
+        quit = true;
+        persist?.(hub, true);
+        return hub.model();
+      }
       const model = hub.handle(intent);
       // Gold changes hands for good: an upgrade, a sale or a purchase is written at once (not after the usual pause), so a reload cannot repeat it.
       if (intent.type !== 'descend') persist?.(hub, intent.type === 'smithUpgrade' || intent.type === 'sell' || intent.type === 'buy');
       return model;
     });
   }
+  if (quit) return { pc: hub.pc, quit: true };
   let pc = hub.settle();
   if (headless) {
     hub.autoShop();

@@ -106,6 +106,7 @@ export interface RunState {
 export type FloorOutcome =
   | { type: 'cleared'; pc: PlayerCharacter; companion?: CompanionState; tomePity?: number }
   | { type: 'dead'; killedBy: string }
+  | { type: 'saveQuit' }
   | { type: 'abandon' };
 
 /** The single save of older versions: only read, to move it into a slot. */

@@ -2737,6 +2737,8 @@ export interface HubItemNote {
 }
 
 export type HubIntent =
+  /** Leave for the title with the hub saved as it stands (Continue reopens it). */
+  | { type: 'saveQuit' }
   | { type: 'confirmLevelUp'; choices: Record<string, string> }
   | { type: 'buy'; itemId: string }
   /** The smith changes a piece of plain gear (`slot`: the one worn or wielded; absent: a spare in the pack). */
@@ -3099,4 +3101,5 @@ export type MenuResult =
   /** Back to the default zoom for this screen, camera on the hero. */
   | { type: 'resetView' }
   | { type: 'howToPlay' }
+  | { type: 'saveQuit' }
   | { type: 'abandon' };

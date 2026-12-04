@@ -274,6 +274,8 @@ export function buildMenu(
     how.dataset['key'] = 'howto';
     const controls = button('tf-btn', 'Controls', () => openHowTo(true));
     controls.dataset['key'] = 'controls';
+    const saveQuit = button('tf-btn', 'Save and quit', () => done({ type: 'saveQuit' }));
+    saveQuit.dataset['key'] = 'savequit';
     const abandon = button('tf-btn tf-btn--danger', 'Abandon run', confirm);
     abandon.dataset['key'] = 'abandon';
     box.append(resume, gfx);
@@ -287,7 +289,7 @@ export function buildMenu(
       ? button('tf-btn', 'Music', () => openMusic(state.music!))
       : null;
     if (music) music.dataset['key'] = 'music';
-    box.append(...(music ? [music] : []), resetView, how, controls, abandon);
+    box.append(...(music ? [music] : []), resetView, how, controls, saveQuit, abandon);
     resume.focus({ preventScroll: true });
   };
 

@@ -927,7 +927,14 @@ export function buildHub(
     });
     go.dataset['key'] = 'descend';
     go.disabled = pending;
-    foot.append(hint, go);
+    const quit = button('tf-btn tf-btn--quiet tf-hub-savequit', 'Save and quit', () => {
+      if (finished) return;
+      finished = true;
+      send({ type: 'saveQuit' });
+      done();
+    });
+    quit.dataset['key'] = 'savequit';
+    foot.append(hint, go, quit);
   }
 
   function renderPane(id: HubTabId): HTMLElement {

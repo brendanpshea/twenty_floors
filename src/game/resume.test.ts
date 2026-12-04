@@ -395,3 +395,45 @@ describe('resume in the hub', () => {
     expect(saved?.companion?.name).toBe('Biscuit');
   });
 });
+
+describe('save and quit', () => {
+  it('from the pause menu: back to the title with the save and the floor snapshot kept; Continue resumes the floor', async () => {
+    const h = makeHarness({ peace: true }, { menu: [{ type: 'saveQuit' }] });
+    const game = new Game(h.deps);
+    const end = game.playRun(run());
+    expect(await until(() => game.session?.entered === true)).toBe(true);
+    const s = game.session as FloorSession;
+    s.handleIntent({ type: 'openMenu' });
+    expect(await end).toBe('quit');
+    expect(loadSave(h.storage, 1)?.depth).toBe(DEPTH);
+    expect(h.storage.get(resumeKey(1))).toBeDefined();
+    game.stop();
+
+    const again = makeHarness({ peace: true }, { title: ['continue'] });
+    for (const [k, v] of h.storage.data) again.storage.set(k, v);
+    const g2 = new Game(again.deps);
+    void g2.boot();
+    expect(await until(() => g2.session?.entered === true)).toBe(true);
+    expect(g2.session?.resumed).toBe(true);
+    expect(g2.session?.state.depth).toBe(DEPTH);
+    g2.stop();
+  });
+
+  it('from the hub: back to the title with the hub saved; Continue reopens the hub', async () => {
+    type HubFn = (model: HubModel, onIntent: (i: HubIntent) => HubModel) => Promise<void>;
+    const h = makeHarness({ peace: true });
+    const showHub: HubFn = async (_model, onIntent) => {
+      onIntent({ type: 'saveQuit' });
+    };
+    h.ui.showHub = showHub;
+    const game = new Game(h.deps);
+    const end = game.playRun(run());
+    expect(await until(() => game.session?.entered === true)).toBe(true);
+    (game.session as unknown as { finish(o: { type: 'cleared'; pc: unknown }): void }).finish({ type: 'cleared', pc: (game.session as FloorSession).currentCharacter() });
+    expect(await end).toBe('quit');
+    const saved = loadSave(h.storage, 1);
+    expect(saved?.hub?.cleared).toBe(DEPTH);
+    expect(saved?.depth).toBe(DEPTH + 1);
+    game.stop();
+  });
+});
