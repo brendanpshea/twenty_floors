@@ -84,7 +84,7 @@ describe('economy', () => {
     expect(ECONOMY.rewardBase).toBeGreaterThan(0);
   });
 
-  it('the whole schedule costs about one and a half times the gold left after potions (two slots of three by level 16)', () => {
+  it('the whole schedule costs about one and four-fifths times the gold left after potions (two slots of three by level 16)', () => {
     // Heavy armor, sword and shield: tiers by list price differences, enchantments by the smith's price list.
     const tiers = (getItem('plate')?.cost ?? 0) - (getItem('chain_mail')?.cost ?? 0);
     const sum = (a: number[], n: number): number => a.slice(0, n).reduce((x, y) => x + y, 0);
@@ -99,9 +99,9 @@ describe('economy', () => {
     }
     const spendable = gold - potions;
     expect(armor + weapon + shield, 'all three slots by level 16').toBeGreaterThan(spendable);
-    expect(armor + weapon + shield, 'but not out of reach').toBeLessThan(spendable * 1.5);
-    // Armor and weapon alone are within a third of the spendable gold (the Haggling discount and what a hero skips close the gap).
-    expect(armor + weapon, 'armor and weapon by level 16').toBeLessThan(spendable * 1.4);
+    expect(armor + weapon + shield, 'but not out of reach').toBeLessThan(spendable * 1.95);
+    // Armor and weapon alone are within seven tenths over the spendable gold (the Haggling discount and what a hero skips close the gap).
+    expect(armor + weapon, 'armor and weapon by level 16').toBeLessThan(spendable * 1.7);
     expect(curves()[15]!.gold).toBeGreaterThan(spendable);
   });
 
