@@ -627,6 +627,8 @@ export interface VisualSpec {
   hide?: string[];
   /** Rig body meshes (name substrings: 'Arm', 'Leg', 'Body') painted flat in `headTint`, like scales, in place of the rig's skin and cloth. */
   bare?: string[];
+  /** Gear built in code and worn on a bone (src/render/accessories.ts): 'tricorne', 'bandana', 'eyepatch', 'cutlass'... */
+  accessories?: string[];
   /** Fur, ears, muzzle and tail of the folk species (src/render/furFolk.ts). */
   fur?: import('./fur').FurSpec;
 }

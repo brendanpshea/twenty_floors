@@ -859,7 +859,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         applies: { condition: 'charmed', rounds: 1 },
       },
     ],
-    visual: { model: 'rogue_navy', tint: 0xf06a30, scale: 1.15 },
+    visual: { model: 'rogue_navy', scale: 1.15, hide: ['Knife', 'Cape'], accessories: ['tricorne_captain', 'eyepatch', 'earring', 'longcoat', 'cutlass'] },
     themes: ['hold'],
     role: 'boss',
     description: 'A silver-tongued sea-dog outlaw chief with a pistol.',

@@ -2105,7 +2105,7 @@ const BASE_MONSTERS: MonsterDef[] = [
         applies: { condition: 'charmed', rounds: 1 },
       },
     ],
-    visual: { model: 'rogue_navy' },
+    visual: { model: 'rogue_navy', hide: ['Knife', 'Cape'], accessories: ['bandana', 'eyepatch', 'earring', 'sash', 'cutlass'] },
     themes: ['sewers'],
     role: 'standard',
     description: 'A smuggler in a stolen coat.',
