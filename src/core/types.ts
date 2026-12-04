@@ -2871,10 +2871,30 @@ export interface ParleyOfferInfo {
   lose: string;
   /** The travelling companion, who gives the hints in the practice lessons. Absent: none (or chatter is off). */
   companion?: { id: string; name: string };
+  /** Which game is on offer (absent: knights and knaves). */
+  game?: 'knights' | 'chess';
+  /** The floor's theme (picks the chess piece sets). */
+  theme?: ThemeId;
 }
 
 /** The parley puzzle, as plain data for the view (the logic is in src/puzzles/knights). */
-export interface ParleyRequest {
+export type ParleyRequest = KnightsParleyRequest | ChessParleyRequest;
+
+/** A chess problem for the view (the logic is in src/puzzles/chess): the foe plays the floor's piece set, the hero a contrasting one. */
+export interface ChessParleyRequest {
+  game: 'chess';
+  title: string;
+  foe: string;
+  prompt: string;
+  chess: import('../puzzles/chess').ChessData;
+  theme: ThemeId;
+  difficulty: number;
+  type: string;
+  companion?: { id: string; name: string };
+}
+
+export interface KnightsParleyRequest {
+  game?: 'knights';
   title: string;
   /** The foe's short name and the puzzle itself. */
   foe: string;

@@ -1,0 +1,243 @@
+/* The chess board of the parley (src/ui/chessParley.ts). Builds on parley.css and the puzzle panel. */
+.tf-ch .tf-pz-panel {
+  width: min(540px, calc(100vw - 16px));
+}
+.tf-ch-legend {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+}
+.tf-ch-side {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 3px 8px 3px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--tf-line);
+  background: rgba(255, 255, 255, 0.04);
+}
+.tf-ch-side.is-hero {
+  border-color: #d9b24c;
+}
+.tf-ch-side.is-foe {
+  border-color: #c4474d;
+}
+.tf-ch-sideimg {
+  grid-row: 1 / span 2;
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+.tf-ch-who {
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tf-ch-side.is-hero .tf-ch-who {
+  color: #efd391;
+}
+.tf-ch-side.is-foe .tf-ch-who {
+  color: #f1a3a6;
+}
+.tf-ch-set {
+  font-size: 11px;
+  color: var(--tf-dim);
+  line-height: 1.1;
+}
+.tf-ch-boardwrap {
+  position: relative;
+  width: min(100%, 460px, 46dvh);
+  margin: 0 auto;
+}
+.tf-ch-board {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  aspect-ratio: 1;
+  border: 2px solid #3a3022;
+  border-radius: 4px;
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tf-ch-sq {
+  position: relative;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+  background: #d6cbb0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.tf-ch-sq.is-dark {
+  background: #8a7d66;
+}
+.tf-ch-sq[data-rank]::before,
+.tf-ch-sq[data-file]::after {
+  position: absolute;
+  font-size: 9px;
+  line-height: 1;
+  font-weight: 700;
+  color: rgba(40, 32, 22, 0.7);
+  pointer-events: none;
+  z-index: 3;
+}
+.tf-ch-sq.is-dark[data-rank]::before,
+.tf-ch-sq.is-dark[data-file]::after {
+  color: rgba(240, 232, 214, 0.8);
+}
+.tf-ch-sq[data-rank]::before {
+  content: attr(data-rank);
+  top: 2px;
+  left: 3px;
+}
+.tf-ch-sq[data-file]::after {
+  content: attr(data-file);
+  bottom: 2px;
+  right: 3px;
+}
+.tf-ch-sq.is-last {
+  box-shadow: inset 0 0 0 100px rgba(235, 200, 70, 0.42);
+}
+.tf-ch-sq.is-selected {
+  box-shadow: inset 0 0 0 3px #3fa7a0, inset 0 0 0 100px rgba(63, 167, 160, 0.3);
+}
+.tf-ch-sq.is-hint {
+  box-shadow: inset 0 0 0 3px #e39a3d, inset 0 0 0 100px rgba(227, 154, 61, 0.35);
+}
+.tf-ch-sq.is-check {
+  box-shadow: inset 0 0 0 100px rgba(226, 74, 80, 0.55);
+}
+.tf-ch-sq.is-wrong {
+  box-shadow: inset 0 0 0 3px #e24a50, inset 0 0 0 100px rgba(226, 74, 80, 0.45);
+}
+.tf-ch-sq.is-refute {
+  box-shadow: inset 0 0 0 3px #e24a50;
+}
+/* legal-move dots */
+.tf-ch-sq.is-target {
+  background-image: radial-gradient(circle at center, rgba(25, 105, 100, 0.8) 0 13%, transparent 14%);
+}
+.tf-ch-sq.is-target.is-capture {
+  background-image: radial-gradient(circle at center, transparent 0 40%, rgba(25, 105, 100, 0.85) 42% 50%, transparent 52%);
+}
+.tf-ch-pc {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+}
+.tf-ch-pc::before {
+  /* the team ring under the piece: gold for the hero, red for the foe */
+  content: '';
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: 3%;
+  height: 18%;
+  border-radius: 50%;
+  border: 2px solid #f2c23c;
+  background: rgba(242, 194, 60, 0.25);
+}
+.tf-ch-pc.is-foe::before {
+  border-color: #e0383f;
+  background: rgba(224, 56, 63, 0.28);
+}
+.tf-ch-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: bottom;
+}
+.tf-ch-pc.is-hero .tf-ch-img {
+  filter: drop-shadow(0 0 1.5px rgba(255, 224, 120, 0.95)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+.tf-ch-pc.is-foe .tf-ch-img {
+  filter: drop-shadow(0 0 1.5px rgba(255, 90, 90, 0.9)) drop-shadow(0 1px 1px rgba(0, 0, 0, 0.5));
+}
+.tf-ch-letter {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  min-width: 11px;
+  padding: 0 2px;
+  border-radius: 3px;
+  font-size: 9px;
+  line-height: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: #1b1610;
+  background: #f2c23c;
+}
+.tf-ch-pc.is-foe .tf-ch-letter {
+  color: #fff;
+  background: #c4474d;
+}
+.tf-ch-promo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 10px;
+  background: rgba(14, 12, 20, 0.95);
+  border: 1px solid var(--tf-gold);
+  z-index: 10;
+}
+.tf-ch-promo[hidden] {
+  display: none;
+}
+.tf-ch-promo-btn {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--tf-line);
+  background: #cbbf9f;
+}
+.tf-ch-tries {
+  text-align: center;
+  font-size: 12px;
+  color: var(--tf-dim);
+  min-height: 1em;
+}
+.tf-ch-explain {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 14px;
+}
+.tf-ch-explain[hidden] {
+  display: none;
+}
+.tf-ch-ex-head {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--tf-dim);
+}
+.tf-ch-ex-line {
+  font-weight: 700;
+  color: var(--tf-gold-hi);
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}

@@ -405,6 +405,19 @@ own name generator (never the pack's names), their sentences rebuilt from the cl
 shows the worlds table (tap a row to cross it off) and, after a wrong answer, why. The pack's rating (470 to 2400) maps to a 1 to 10 level kept per kind
 and nudged up with depth.
 
+**Chess problems** (HOUSE RULE, the second game on the same plumbing; `src/puzzles/chess/`, ported from the owner's puzzle repo with chess.js, BSD-2-Clause,
+for the rules and move checks). The game is chosen per floor from the seed and the talker (`parleyGame`): a chess-minded talker (`CHESS_TALKERS`: mages,
+liches, vampires, wights, nagas, hags, knights and captains) offers chess `PARLEY_TUNING.chessChance` (0.75) of the time, every other talker plays knights
+and knaves. A curated pack of 92 puzzles (24 mate in 1, 24 mate in 2, 22 best move, 22 exact endgames, each checked with chess.js) is drawn by the chess
+rating, kept per kind (`RatedKind` 'chess') and nudged up with depth like knights: levels 1 to 3 mate in 1, 4 to 5 add best move, 6 to 7 best move and
+mate in 2, 8 to 10 add endgames. The board: tap a piece then a square (or drag), legal-move dots, last move lit, coordinates. **Two tries** (a wrong move is
+explained and taken back; the second loses and the answer is played out), a hint nudges (what to look for, then the piece, then the square; each press is
+a hint used) in the companion's own voice (`src/data/chessBarks.ts`), and after the game the solution line and a short why. "How pieces move" (the "?"
+button and the offer card) is a 14-lesson tutorial for people who have never played. The foe plays the floor's piece set (`src/puzzles/chess/sets.ts`:
+drowned, sewers, depths: Tide; forest, marsh, fungal, warrens: Grove; ice, library, peaks: Crystal; hell, lair: Ember; foundry, hold: Clockwork; crypt,
+necropolis, ruin: Grave), the hero a contrasting one (Crystal against the warm sets, Clockwork against the cool ones), and every piece wears a gold (hero)
+or red (foe) ring and a letter badge so who is who is never in doubt. The win and the loss are exactly the knights ones.
+
 - **Win:** the hero gets the key and the talker **joins the hero** as an AI ally for the rest of the floor. Its guards still fight.
 - **Lose:** the fight starts at once and the foes get a free surprise round (they all act before the hero's side in round one).
 - **Fight** or backing out: a plain fight, and the game is not offered again.

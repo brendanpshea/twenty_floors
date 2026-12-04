@@ -76,7 +76,7 @@ export function createUi(root: HTMLElement): GameUi {
     puzzleOpen = true;
     syncInert();
     try {
-      await parleyView.practice(info.companion);
+      await parleyView.practice(info.companion, info.game, info.theme);
     } finally {
       puzzleOpen = false;
       syncInert();

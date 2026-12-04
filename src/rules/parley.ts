@@ -18,6 +18,8 @@ export const PARLEY_TUNING = {
   enabled: true,
   /** The share of floors with a foe-carried key (from `minFloor`) that offer a parley. */
   chance: 0.3,
+  /** The share of chess-minded talkers (CHESS_TALKERS) that offer chess rather than knights and knaves. */
+  chessChance: 0.75,
   minFloor: 3,
   /** No parley on the last floor (the lair) or the floors the key never reaches. */
   maxFloor: 19,
@@ -52,6 +54,24 @@ export const PARLEY_TALKERS: readonly string[] = [
 
 /** Creature types a talker is never (a belt-and-braces check for the tests, and for any future entry added by hand). */
 export const NEVER_TALKERS: readonly string[] = ['beast', 'ooze', 'plant', 'construct', 'elemental'];
+
+/**
+ * Chess-minded talkers (HOUSE RULE): the ones that would rather play chess than knights and knaves. Wizards and liches, the old and
+ * learned undead, nagas and the sphinx, and the knights and captains who drill with a board. On a floor whose key is carried by one of
+ * these the game is chess `PARLEY_TUNING.chessChance` of the time; every other talker plays knights and knaves.
+ */
+export const CHESS_TALKERS: readonly string[] = [
+  'mage', 'archmage', 'battle_mage', 'lich', 'wight_lord', 'wight', 'vampire', 'vampire_spawn', 'banshee_queen', 'sphinx_of_lore', 'spirit_naga', 'guardian_naga',
+  'sea_hag', 'night_hag', 'knight', 'guard_captain', 'warlord', 'dragonsworn_knight', 'priest', 'rakshasa', 'oni', 'nightblade',
+];
+
+export type ParleyGame = 'knights' | 'chess';
+
+/** Which game this floor's talker offers, from the floor seed. Deterministic. */
+export function parleyGame(seed: number, defId: string): ParleyGame {
+  if (!CHESS_TALKERS.includes(defId)) return 'knights';
+  return new Rng(hashSeed(seed, 'parley:game')).chance(PARLEY_TUNING.chessChance) ? 'chess' : 'knights';
+}
 
 export const isTalkerDef = (defId: string): boolean => PARLEY_TALKERS.includes(defId);
 
@@ -134,6 +154,21 @@ const OFFER_LINES: Record<BossFamily, string[]> = {
   beast: ['A game, little one.', 'Play, or fight.', 'Try a riddle.'],
   dragon: ['A game, little thief. Win, and the key is yours.', 'Amuse me. A puzzle.', 'Wager your wits.'],
 };
+
+/** What a chess-minded talker says as it sets up the board, by family. */
+const CHESS_OFFER_LINES: Partial<Record<BossFamily, string[]>> = {
+  humanoid: ['A game of chess? Win and the key is yours.', 'I keep a board. One problem, then?', 'Chess. Solve my problem and pass.'],
+  fiend: ['A game of chess. Win, and the key is yours.', 'A problem on the board. Solve it.'],
+  hag: ['Chess, dearie? Solve my little problem.', 'Sit. The pieces are waiting.'],
+  undead: ['Chess. I have the time. You do not.', 'The board is set. Find the move.'],
+  giant: ['Small one, chess? Find the move.'],
+};
+const CHESS_OFFER_DEFAULT = ['A game of chess? Win and the key is yours.', 'The pieces are set. Find the move.'];
+
+/** A line for the chess offer card; stable for a floor seed. */
+export function chessParleyLine(seed: number, family: BossFamily): string {
+  return new Rng(hashSeed(seed, 'parleyline')).pick(CHESS_OFFER_LINES[family] ?? CHESS_OFFER_DEFAULT);
+}
 
 /** What it says as the hero wins, and as it loses. */
 const WIN_LINES = ['Well played. I follow you.', 'You are sharp. I am yours for the day.', 'A fair game. Lead on.'];

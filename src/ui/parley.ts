@@ -1,9 +1,12 @@
 import './puzzles/puzzles.css';
 import './parley.css';
-import type { ParleyOfferInfo, ParleyRequest, ParleyResult } from '../core/types';
+import './chessParley.css';
+import type { KnightsParleyRequest, ParleyOfferInfo, ParleyRequest, ParleyResult, ThemeId } from '../core/types';
 import { UNKNOWN, ROLES, explainWrong, look, nextHint, rowReason, solve, type Answer } from '../puzzles/knights';
 import { LESSON_PEOPLE, basicCourse, buildLessons, lessonFor, type KnightsLesson } from '../puzzles/knights/lessons';
 import { practiceNames } from '../rules/parley';
+import { CHESS_LESSONS, type ChessLesson } from '../puzzles/chess/lessons';
+import { mountChess } from './chessParley';
 import { h } from './dom';
 import { ensureMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
 import { buildCompanion } from './puzzles/companion';
@@ -39,7 +42,7 @@ export class ParleyOfferCard {
     const names = h('div', 'tf-bi-names');
     names.append(h('div', 'tf-bi-name', info.name));
     if (info.epithet) names.append(h('div', 'tf-bi-epithet', info.epithet));
-    names.append(h('div', 'tf-bi-type', `${info.typeLabel} · offers a game`));
+    names.append(h('div', 'tf-bi-type', `${info.typeLabel} · offers ${info.game === 'chess' ? 'chess' : 'a game'}`));
     head.append(port, names);
     card.append(head, h('div', 'tf-bi-line', `“${info.line}”`));
     const stakes = h('div', 'tf-pk-stakes');
@@ -52,7 +55,7 @@ export class ParleyOfferCard {
     play.type = 'button';
     btns.append(fight, play);
     if (this.onHowTo) {
-      const how = h('button', 'tf-btn tf-btn--small tf-pk-howto', 'How to play') as HTMLButtonElement;
+      const how = h('button', 'tf-btn tf-btn--small tf-pk-howto', info.game === 'chess' ? 'How pieces move' : 'How to play') as HTMLButtonElement;
       how.type = 'button';
       how.addEventListener('click', () => {
         how.disabled = true;
@@ -98,7 +101,7 @@ export interface ParleyView {
   /** The game. The practice a player has not had yet (the basic course, then the lesson for this puzzle's type) comes first. */
   play(req: ParleyRequest): Promise<ParleyResult>;
   /** The basic practice course, any time. Resolves when it is finished or closed. */
-  practice(companion?: { id: string; name: string }): Promise<void>;
+  practice(companion?: { id: string; name: string }, game?: 'knights' | 'chess', theme?: ThemeId): Promise<void>;
 }
 
 const SEEN_KEY = 'tf-pk-seen';
@@ -130,7 +133,7 @@ export function createParleyView(root: HTMLElement): ParleyView {
   async function run(list: readonly KnightsLesson[], companion?: { id: string; name: string }): Promise<boolean> {
     for (let i = 0; i < list.length; i++) {
       const lesson = list[i] as KnightsLesson;
-      const req: ParleyRequest = { title: lesson.title, foe: '', prompt: lesson.prompt, data: lesson.data, bossIndex: -1, difficulty: 0, type: 'lesson', ...(companion ? { companion } : {}) };
+      const req: KnightsParleyRequest = { title: lesson.title, foe: '', prompt: lesson.prompt, data: lesson.data, bossIndex: -1, difficulty: 0, type: 'lesson', ...(companion ? { companion } : {}) };
       const r = await new Promise<ParleyResult>((resolve) => mount(root, req, resolve, { lesson, index: i, total: list.length }, practiceHere));
       markSeen([lesson.id]);
       if (r.backedOut) return false;
@@ -143,8 +146,20 @@ export function createParleyView(root: HTMLElement): ParleyView {
     const one = lessonFor(all, type);
     await run(one ? [one] : basicCourse(all), companion);
   }
+  /** The chess tutorial: how the pieces move, check and mate. False when the player closed it early. */
+  async function runChess(companion?: { id: string; name: string }, theme?: ThemeId): Promise<boolean> {
+    for (let i = 0; i < CHESS_LESSONS.length; i++) {
+      const lesson = CHESS_LESSONS[i] as ChessLesson;
+      const r = await new Promise<ParleyResult>((resolve) =>
+        mountChess(root, { title: lesson.title, foe: '', prompt: lesson.prompt, type: 'lesson', chess: { fen: lesson.fen, solution: lesson.solution, type: 'm1' }, ...(theme ? { theme } : {}), ...(companion ? { companion } : {}) }, resolve, { lesson, index: i, total: CHESS_LESSONS.length }),
+      );
+      if (r.backedOut) return false;
+    }
+    return true;
+  }
   return {
     async play(req) {
+      if (req.game === 'chess') return new Promise<ParleyResult>((resolve) => mountChess(root, req, resolve, undefined, (c) => runChess(c, req.theme).then(() => undefined)));
       const all = lessons();
       const seen = seenLessons();
       const course = basicCourse(all);
@@ -156,7 +171,11 @@ export function createParleyView(root: HTMLElement): ParleyView {
       if (own && !seenLessons().has(own.id)) await run([own], req.companion);
       return new Promise<ParleyResult>((resolve) => mount(root, req, resolve, undefined, practiceHere));
     },
-    async practice(companion) {
+    async practice(companion, game, theme) {
+      if (game === 'chess') {
+        await runChess(companion, theme);
+        return;
+      }
       await run(basicCourse(lessons()), companion);
     },
   };
@@ -164,7 +183,7 @@ export function createParleyView(root: HTMLElement): ParleyView {
 
 function mount(
   root: HTMLElement,
-  req: ParleyRequest,
+  req: KnightsParleyRequest,
   resolve: (r: ParleyResult) => void,
   lessonRun?: LessonRun,
   practiceHere?: (type: string, companion?: { id: string; name: string }) => Promise<void>,

@@ -15,6 +15,8 @@ export interface CompanionView {
   skip(kind: PuzzleKind): void;
   /** A hint: the companion's lead-in line, then the hint's own words. Without a companion, just the words as a plain note. */
   hint(words: string): void;
+  /** A whole line in the companion's voice (the chess hints), or as a plain note without one. */
+  line(words: string): void;
   /** Whether a companion portrait is shown (false: plain hint note only). */
   readonly has: boolean;
   dispose(): void;
@@ -97,6 +99,10 @@ export function buildCompanion(companion: { id: string; name: string } | undefin
         // `counter` keeps the lead-in rotating: the sphinx does not say "Perhaps this." every time.
         show(`${puzzleBark(id, 'hint', 'runes', counter++)} ${words}`, { hold: 12000 });
       } else show(`Hint: ${words}`, { plain: true, hold: 12000 });
+    },
+    line(words) {
+      if (companion && base) show(words, { hold: 12000 });
+      else show(`Hint: ${words}`, { plain: true, hold: 12000 });
     },
     dispose() {
       window.clearTimeout(calmTimer);

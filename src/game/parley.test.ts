@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { newCompanionState } from '../rules';
-import { PARLEY_CONTROL, PARLEY_TUNING, isParleyAlly } from '../rules/parley';
+import { CHESS_TALKERS, PARLEY_CONTROL, PARLEY_TUNING, isParleyAlly } from '../rules/parley';
 import { FloorSession } from './floorSession';
 import type { CombatController } from './combatController';
 import { hasKey } from './lock';
@@ -10,6 +10,7 @@ import { parseResume, type FloorSnapshot } from './resume';
 import { makeHarness, type FakeUiScript } from './testing/fakes';
 
 afterEach(() => {
+  PARLEY_TUNING.chessChance = 0.75;
   PARLEY_CONTROL.mode = 'auto';
   PARLEY_TUNING.allyLeavesAt = 0;
 });
@@ -90,6 +91,29 @@ describe('parley flow', () => {
     for (const id of c.order.slice(0, heroAt)) expect(c.creature(id)?.faction).toBe('enemy');
     // The foes' side is the whole group.
     expect(c.creature(f.carrier.creature.id)?.faction).toBe('enemy');
+  });
+
+  it('a chess-minded talker offers chess: the offer says so, the game is a chess problem on the floor theme, a win joins it', async () => {
+    PARLEY_TUNING.chessChance = 1;
+    const script = { parley: { choice: ['play' as const], result: [{ solved: true, hintsUsed: 1, seconds: 30, backedOut: false }] } };
+    const f = await parleyFloor(script, false);
+    (CHESS_TALKERS as string[]).push(f.carrier.creature.defId);
+    try {
+      await f.combat.begin([f.carrier, ...f.others]);
+    } finally {
+      (CHESS_TALKERS as string[]).pop();
+    }
+    expect(f.h.ui.offers[0]?.game).toBe('chess');
+    expect(f.h.ui.offers[0]?.theme).toBe(f.st.plan.theme);
+    const req = f.h.ui.games[0];
+    expect(req?.game).toBe('chess');
+    if (req?.game === 'chess') {
+      expect(req.chess.solution.length).toBeGreaterThan(0);
+      expect(req.theme).toBe(f.st.plan.theme);
+    }
+    expect(f.st.parley?.phase).toBe('won');
+    expect(hasKey(f.st.pc)).toBe(true);
+    expect(f.run.slot).toBe(1);
   });
 
   it('backing out of the game is a plain fight, and the offer is not made twice', async () => {

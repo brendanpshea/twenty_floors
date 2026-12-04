@@ -1,6 +1,6 @@
 /**
  * Dev harness for the parley (offer card and knights and knaves puzzle). Open dev/parley-preview.html.
- * URL params: view (offer | puzzle), depth, seed, difficulty (1..10), def (talker's monster id), companion (a companion id: it gives the hints), fresh=1 (forget which lessons were seen, so practice comes first).
+ * URL params: view (offer | puzzle | chess | chessoffer | chesslessons), theme (floor theme for chess sets), difficulty, depth, seed, difficulty (1..10), def (talker's monster id), companion (a companion id: it gives the hints), fresh=1 (forget which lessons were seen, so practice comes first).
  */
 import './ui.css';
 import './screens.css';
@@ -10,8 +10,10 @@ import { hashSeed } from '../core/rng';
 import { familyOf, generateName } from '../rules/bossNames';
 import { Rng } from '../core/rng';
 import { makeKnights, promptFor } from '../puzzles/knights';
+import { makeChess, promptFor as chessPrompt } from '../puzzles/chess';
+import type { ThemeId } from '../core/types';
 import { ParleyOfferCard, createParleyView } from './parley';
-import { parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
+import { chessParleyLine, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
 import { h } from './dom';
 
 const q = new URLSearchParams(location.search);
@@ -24,13 +26,26 @@ const defId = q.get('def') ?? 'hag_night';
 const family = familyOf(defId, 'fey');
 const boss = generateName(family, new Rng(hashSeed(seed, 'pv:boss'))).split(' ')[0] as string;
 
-if ((q.get('view') ?? 'offer') === 'offer') {
+const view0 = q.get('view') ?? 'offer';
+if (view0 === 'chess' || view0 === 'chesslessons') {
+  const layer = h('div', 'tf-layer tf-layer--puzzle');
+  root.append(layer);
+  const theme = (q.get('theme') ?? 'crypt') as ThemeId;
+  const pv = createParleyView(layer);
+  if (view0 === 'chesslessons') void pv.practice(companion, 'chess', theme);
+  else {
+    const puzzle = makeChess(hashSeed(seed, 'pv:chess'), Number(q.get('difficulty') ?? 2));
+    (window as unknown as { __chess: unknown }).__chess = puzzle;
+    void pv.play({ game: 'chess', title: `Chess with ${boss}`, foe: boss, prompt: chessPrompt(puzzle), chess: puzzle.data, theme, difficulty: Number(q.get('difficulty') ?? 2), type: puzzle.type, ...(companion ? { companion } : {}) });
+  }
+} else if (view0 === 'offer' || view0 === 'chessoffer') {
   const layer = h('div', 'tf-layer tf-layer--bossintro');
   const puzzleLayer = h('div', 'tf-layer tf-layer--puzzle');
   root.append(layer, puzzleLayer);
   const view = createParleyView(puzzleLayer);
-  void new ParleyOfferCard(layer, (info) => view.practice(info.companion)).show({
-    defId, key: `pv_${seed}`, depth, name: boss, epithet: 'the Patient', typeLabel: 'Night Hag', line: parleyLine(seed, family),
+  const chess = view0 === 'chessoffer';
+  void new ParleyOfferCard(layer, (info) => view.practice(info.companion, info.game, info.theme)).show({
+    defId, key: `pv_${seed}`, depth, name: boss, epithet: 'the Patient', typeLabel: 'Night Hag', line: chess ? chessParleyLine(seed, family) : parleyLine(seed, family), ...(chess ? { game: 'chess' as const, theme: (q.get('theme') ?? 'crypt') as ThemeId } : {}),
     win: parleyWinLine(seed), lose: parleyLoseLine(seed), ...(companion ? { companion } : {}),
   });
 } else {

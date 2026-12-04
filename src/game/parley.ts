@@ -1,8 +1,9 @@
 import { Rng, hashSeed } from '../core/rng';
 import type { GridPos, ParleyOfferInfo, ParleyRequest, PuzzleResult } from '../core/types';
 import { MAX_ISLANDERS, makeKnights, promptFor, type KnightsPuzzle } from '../puzzles/knights';
+import { makeChess, promptFor as chessPrompt, TYPE_LABEL, type ChessPuzzle } from '../puzzles/chess';
 import { nextDifficulty, updateSkill } from '../puzzles/skill';
-import { PACK_NAMES, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
+import { PACK_NAMES, PARLEY_TUNING, allyLeaves, chessParleyLine, parleyGame, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine, type ParleyGame } from '../rules/parley';
 import { familyOf, generateName, shortName, type BossFamily } from '../rules/bossNames';
 import { cellDistance } from './fog';
 import { giveKey } from './lock';
@@ -47,6 +48,15 @@ export function parleyPuzzle(ctx: SessionCtx, carrier: MonsterState): { puzzle: 
   return { puzzle: makeKnights(seed, difficulty, boss, islanderNames(state.plan.seed, family, boss)), difficulty };
 }
 
+/** The game this floor's talker offers (chess or knights and knaves), from the floor seed and who it is. */
+export const gameOf = (ctx: SessionCtx, carrier: MonsterState): ParleyGame => parleyGame(ctx.state.plan.seed, carrier.creature.defId);
+
+/** The chess problem of a floor's parley, at the player's chess rating. Same floor, same rating: the same problem. */
+export function parleyChess(ctx: SessionCtx): { puzzle: ChessPuzzle; difficulty: number } {
+  const difficulty = nextDifficulty(ctx.puzzleSkill(), 'chess', ctx.state.depth);
+  return { puzzle: makeChess(hashSeed(ctx.state.plan.seed, 'parley:chess'), difficulty), difficulty };
+}
+
 /** The hostile talker among the foes a fight is about to start with, when its game has not been offered yet. */
 export function openCarrier(ctx: SessionCtx, monsters: MonsterState[]): MonsterState | undefined {
   const { state, deps } = ctx;
@@ -77,9 +87,10 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
   const c = carrier.creature;
   const family = familyOf(c.defId, carrier.def?.type);
   const seed = state.plan.seed;
+  const game = gameOf(ctx, carrier);
   let win: boolean;
   if (bot) {
-    const { difficulty } = parleyPuzzle(ctx, carrier);
+    const { difficulty } = game === 'chess' ? parleyChess(ctx) : parleyPuzzle(ctx, carrier);
     win = state.floorRng.fork('parley:bot').next() < botWinChance(difficulty);
   } else {
     ctx.barks?.parley('offer');
@@ -91,7 +102,9 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
       name: shortName(c),
       epithet: c.epithet ?? '',
       typeLabel: carrier.def?.name ?? c.name,
-      line: parleyLine(seed, family),
+      line: game === 'chess' ? chessParleyLine(seed, family) : parleyLine(seed, family),
+      game,
+      theme: state.plan.theme,
       win: 'the key, and it joins you for the floor.',
       lose: 'it strikes first.',
       ...companionFor(ctx),
@@ -106,8 +119,17 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
       parley.phase = 'declined';
       return { monsters };
     }
-    const { puzzle, difficulty } = parleyPuzzle(ctx, carrier);
-    const req: ParleyRequest = { title: `A game with ${shortName(c)}`, foe: shortName(c), prompt: promptFor(puzzle), data: puzzle.data, bossIndex: puzzle.bossIndex, difficulty, type: puzzle.type, ...companionFor(ctx) };
+    let req: ParleyRequest;
+    let difficulty: number;
+    if (game === 'chess') {
+      const made = parleyChess(ctx);
+      difficulty = made.difficulty;
+      req = { game: 'chess', title: `Chess with ${shortName(c)}`, foe: shortName(c), prompt: chessPrompt(made.puzzle), chess: made.puzzle.data, theme: state.plan.theme, difficulty, type: made.puzzle.type, ...companionFor(ctx) };
+    } else {
+      const made = parleyPuzzle(ctx, carrier);
+      difficulty = made.difficulty;
+      req = { title: `A game with ${shortName(c)}`, foe: shortName(c), prompt: promptFor(made.puzzle), data: made.puzzle.data, bossIndex: made.puzzle.bossIndex, difficulty, type: made.puzzle.type, ...companionFor(ctx) };
+    }
     parley.phase = 'declined'; // answered for good, whatever happens next (a closed tab is a forfeit)
     const r = await (deps.ui.playParley as NonNullable<typeof deps.ui.playParley>)(req);
     win = r.solved && !r.backedOut;
@@ -117,7 +139,7 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
     }
     const grade = r.solved ? (r.hintsUsed === 0 ? 'gold' : 'silver') : 'none';
     const result: PuzzleResult = { outcome: r.solved ? 'solved' : 'failed', grade, seconds: r.seconds, mistakes: r.solved ? 0 : 1, hintsUsed: r.hintsUsed, moves: 0, paceGrade: grade };
-    ctx.setPuzzleSkill(updateSkill(ctx.puzzleSkill(), 'knights', difficulty, result));
+    ctx.setPuzzleSkill(updateSkill(ctx.puzzleSkill(), game, difficulty, result));
   }
   if (win) {
     parley.phase = 'won';
