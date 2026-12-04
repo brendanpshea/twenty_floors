@@ -266,7 +266,7 @@ async function setup(): Promise<void> {
     const near = [{ x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }, { x: 1, y: 1 }]
       .map((d) => ({ x: heroCell.x + d.x, y: heroCell.y + d.y }))
       .find((c) => walkable(c.x, c.y) && !occupied(c.x, c.y)) ?? { ...heroCell };
-    renderer.spawnEntity('companion', { model: 'companion_sphinx', scale: 1.4 }, near, { faction: 'player', size: 'medium' });
+    renderer.spawnEntity('companion', { model: 'proc_sphinx', scale: 1.4 }, near, { faction: 'player', size: 'tiny' });
     const speaker = params.get('sayby') ?? 'companion';
     const text = params.get('say') || 'Trap ahead.';
     // Said again every 2 s so a shot can catch it (a new line replaces the old); the bubble itself lasts about 2.5 s.

@@ -439,8 +439,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
   // Incapacitated until the start of its next turn (rounds: 1). It does not need to see the targets. Legendary Resistance is
   // 3/Day (not the 4 in lair). Of its Legendary Actions only Arcane Prowl is kept, as a plain Claw attack (the 30-ft.
   // teleport is dropped); Weight of Years is left out (it inflicts an Exhaustion level, which the game has no condition for).
-  // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a winged lion (none shipped); wolf body, large and golden, as stand-in (the lamia, also a wolf
-  // body, is rose and smaller).
+  // Model: the procedural winged-lion body of the Sphinx of Wonder companion (src/render/sphinxBody.ts), tinted gold and shown at twice the size.
   {
     id: 'sphinx_of_lore',
     name: 'Sphinx of Lore',
@@ -498,7 +497,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         applies: { condition: 'incapacitated', rounds: 1 },
       },
     ],
-    visual: { model: 'companion_sphinx', tint: 0xffd860, scale: 2.1 },
+    visual: { model: 'proc_sphinx', tint: 0xffd860, scale: 2.1 },
     themes: ['library', 'ruin'],
     role: 'elite',
     description: 'A winged lion that tests wits before flesh.',

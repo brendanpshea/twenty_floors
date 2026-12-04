@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Sphinx of Wonder: body preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #2a2c3a; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <!-- ?yaw=<deg>&pitch=<deg>&zoom=<k>&anim=idle|move|attack|cast|hit|death&u=<0..1>&tint=<hex>&seed=<n>&t=<seconds> : one sphinx on a plain floor, for looking at the procedural body from any side -->
+    <script type="module" src="/src/render/sphinxPreview.ts"></script>
+  </body>
+</html>

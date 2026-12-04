@@ -57,7 +57,7 @@ export const COMPANIONS: CompanionDef[] = [
           ],
         },
       ],
-      visual: { model: 'companion_sphinx', scale: 1.4 },
+      visual: { model: 'proc_sphinx', scale: 1.4 },
       themes: [],
       role: 'standard',
       description: 'A tiny winged cat with a human face.',
@@ -80,9 +80,9 @@ export const COMPANIONS: CompanionDef[] = [
       { level: 18, name: 'Brilliant Burst', summary: 'Burst of Ingenuity adds 4, not 2.', effect: 'burstGreater' },
     ],
     visualTiers: [
-      { fromLevel: 1, visual: { model: 'companion_sphinx', scale: 1.4 } },
-      { fromLevel: 7, visual: { model: 'companion_sphinx', scale: 1.7 } },
-      { fromLevel: 13, visual: { model: 'companion_sphinx', scale: 2.0 } },
+      { fromLevel: 1, visual: { model: 'proc_sphinx', scale: 1.4 } },
+      { fromLevel: 7, visual: { model: 'proc_sphinx', scale: 1.7 } },
+      { fromLevel: 13, visual: { model: 'proc_sphinx', scale: 2.0 } },
     ],
   },
 

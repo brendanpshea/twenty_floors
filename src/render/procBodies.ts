@@ -22,6 +22,7 @@ import {
   TorusGeometry,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { buildSphinx } from './sphinxBody';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -55,6 +56,8 @@ export interface ProcBody {
   /** Lit materials the entity may flash / fade / darken. Self-lit parts are left out and handled by the body. */
   materials: Material[];
   height: number;
+  /** The body's own height already is what the visual's scale asks for: the creature's Size category does not scale it (a tiny companion shown at its model scale, like a glb model). */
+  fixedScale?: boolean;
   animate(s: BodyAnimState): void;
   dispose(): void;
 }
@@ -74,6 +77,7 @@ export const PROC_BODY_KEYS = [
   'proc_swarm_ravens',
   'proc_swarm_snakes',
   'proc_swarm_claws',
+  'proc_sphinx',
 ] as const;
 export type ProcBodyKey = (typeof PROC_BODY_KEYS)[number];
 
@@ -1091,6 +1095,8 @@ export function buildProcBody(key: ProcBodyKey, seed: number, tint?: number): Pr
       return buildFire(seed, tint);
     case 'proc_elemental_water':
       return buildWater(seed, tint);
+    case 'proc_sphinx':
+      return buildSphinx(seed, tint);
     default:
       return buildSwarm(key, seed, tint);
   }

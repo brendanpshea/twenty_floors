@@ -198,7 +198,7 @@ export class Entity {
   /** Scale policy: stand-ins by Size, models by manifest scale (already in the figure) times VisualSpec.scale. */
   applyFigureScale(): void {
     const vs = (this.spec.scale ?? 1) * this.varyScale;
-    this.scale = (this.figure.kind === 'model' || this.figure.kind === 'rest' ? 1 : SIZE_SCALE[this.size]) * vs * this.grow;
+    this.scale = (this.figure.kind === 'model' || this.figure.kind === 'rest' || this.figure.fixedScale ? 1 : SIZE_SCALE[this.size]) * vs * this.grow;
     this.height = this.figure.height * this.scale;
     const r = Math.min(2.4, Math.max(0.8, 0.28 * this.height + 0.35)); // capped so a dragon does not swallow clicks meant for neighbouring cells
     const h = Math.max(1.5, this.height + 0.3);

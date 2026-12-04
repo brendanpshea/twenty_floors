@@ -24,6 +24,8 @@ export interface Figure {
   materials: Material[];
   /** Nominal height at scale 1, in world units. */
   height: number;
+  /** Size category does not scale this figure (models and fixed-scale procedural bodies: the visual's scale alone does). */
+  fixedScale?: boolean;
   /** Opacity of the undamaged figure (ghosts are translucent). */
   baseOpacity?: number;
   kind: 'humanoid' | 'beast' | 'blob' | 'chest' | 'model' | 'rest';
@@ -331,7 +333,7 @@ let procSeed = 0;
 /** A procedural creature body (src/render/procBodies.ts): oozes, elementals, swarms. Tint overrides the body's own colours when given. */
 function buildProc(key: Parameters<typeof buildProcBody>[0], tint?: number, seed = ++procSeed): Figure {
   const b = buildProcBody(key, seed, tint);
-  return { root: b.root, parts: {}, materials: b.materials, height: b.height, kind: 'blob', animate: (s) => b.animate(s), dispose: () => b.dispose() };
+  return { root: b.root, parts: {}, materials: b.materials, height: b.height, kind: 'blob', fixedScale: b.fixedScale, animate: (s) => b.animate(s), dispose: () => b.dispose() };
 }
 
 /** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */
