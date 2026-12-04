@@ -256,6 +256,9 @@ export const OBJECT_SHARE = 0.12;
 /** ... but no more than this much per picture the kind has on that side, so a handful of them are not shown over and over. */
 export const SCENE_PER_PICTURE = 0.05;
 export const OBJECT_PER_PICTURE = 0.015;
+/** The colour icons are the main hand-picked content of the colour sizes 10 to 15, so they get a larger share there. */
+export const COLOUR_OBJECT_SHARE = 0.4;
+export const COLOUR_OBJECT_PER_PICTURE = 0.02;
 
 /** The weighted buckets for a side. Exported for the tests (they measure the mix). */
 export function pictureBuckets(side: number, colour: boolean, want: PoolWant): Bucket[] {
@@ -334,7 +337,7 @@ export function pictureBuckets(side: number, colour: boolean, want: PoolWant): B
     return [scn, obj].filter((b) => b.keys.length > 0 && b.weight > 0);
   }
   if (obj.keys.length > 0) {
-    const os = Math.min(OBJECT_SHARE, OBJECT_PER_PICTURE * obj.keys.length);
+    const os = colour ? Math.min(COLOUR_OBJECT_SHARE, COLOUR_OBJECT_PER_PICTURE * obj.keys.length) : Math.min(OBJECT_SHARE, OBJECT_PER_PICTURE * obj.keys.length);
     obj.weight = (restW * os) / (1 - os);
     others.push(obj);
   }

@@ -45,7 +45,7 @@ describe('picture pool', () => {
       const m = mix(side, colour, { theme: 'crypt', floor: 5 });
       expect(m.by['item'] ?? 0, `side ${side}${colour ? ' colour' : ''} items`).toBeLessThanOrEqual(ITEM_CAP + 0.02);
       expect(m.rare, `side ${side}${colour ? ' colour' : ''} potions and swords`).toBeLessThanOrEqual(RARE_CAP + 0.01);
-      expect(m.by['item'] ?? 0, `side ${side} items still appear`).toBeGreaterThan(0.05);
+      expect(m.by['item'] ?? 0, `side ${side} items still appear`).toBeGreaterThan(0.03);
     }
   });
 
