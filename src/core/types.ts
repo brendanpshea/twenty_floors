@@ -2090,6 +2090,8 @@ export interface HazardView {
   gone?: boolean;
   /** The hazard's name ("steam vent", "brimstone vent"), which tints the breath. */
   label?: string;
+  /** Slime and thin ice: the patch the cell belongs to, so the renderer draws one pool for the whole patch. */
+  patch?: number;
 }
 
 /** A mark of the dragon's lair as the renderer shows it. */

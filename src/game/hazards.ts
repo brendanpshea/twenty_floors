@@ -36,8 +36,8 @@ function viewOf(state: FloorState, hz: FloorHazards, h: PlacedHazard): HazardVie
   if (!isSeen(state, h.pos)) return null;
   const vis = state.hazardVis;
   if (h.kind === 'vent') return { kind: 'vent', element: h.element ?? 'fire', primed: vis.primed.has(h.id), label: h.label };
-  if (h.kind === 'slime') return { kind: 'slime', label: h.label };
-  if (vis.gone.has(h.id)) return { kind: h.kind, gone: true, label: h.label };
+  if (h.kind === 'slime') return { kind: 'slime', label: h.label, ...(h.patch !== undefined ? { patch: h.patch } : {}) };
+  if (vis.gone.has(h.id)) return { kind: h.kind, gone: true, label: h.label, ...(h.patch !== undefined ? { patch: h.patch } : {}) };
   return hz.spotted.has(h.id) ? { kind: h.kind, label: h.label } : null;
 }
 

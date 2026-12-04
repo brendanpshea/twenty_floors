@@ -298,7 +298,7 @@ async function setup(): Promise<void> {
       if (lair.colour === 'blue') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(-5 + dx, -2 + dy, 'strike', 'lightning', true);
       if (lair.colour === 'green' || lair.colour === 'black' || lair.colour === 'white') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(-5 + dx, -2 + dy, 'zone', el, false);
       if (lair.colour === 'green' || lair.colour === 'black' || lair.colour === 'white') for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) put(5 + dx, 3 + dy, 'zone', el, true);
-      for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
+      for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.patch !== undefined ? { patch: h.patch } : {}), ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
       heroCell = { x: c.x - 4, y: c.y + 4 };
       renderer.placeEntity('hero', heroCell);
     }
@@ -557,7 +557,7 @@ async function setup(): Promise<void> {
   }
   // `hazards=1`: the plan's floor hazards (green slime on the damp floors, vents, cracks, ice) drawn as the game shows them; the camera goes to the first slime cell.
   if (params.get('hazards') === '1') {
-    for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
+    for (const h of plan.hazards ?? []) renderer.setHazard?.(h.id, h.pos, { kind: h.kind, label: h.label, ...(h.patch !== undefined ? { patch: h.patch } : {}), ...(h.element ? { element: h.element } : {}), primed: h.kind === 'vent' && h.id.endsWith('0') });
     hazFocus = (plan.hazards ?? []).find((h) => h.kind === 'slime')?.pos;
   }
   if (params.get('hazard') === '1') {

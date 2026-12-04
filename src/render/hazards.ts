@@ -1,6 +1,8 @@
-import { AdditiveBlending, BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry } from 'three';
+import { AdditiveBlending, BoxGeometry, BufferGeometry as BufGeo, Float32BufferAttribute, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, PlaneGeometry, RingGeometry, Shape, ShapeGeometry, SphereGeometry } from 'three';
 import type { BufferGeometry, Material, Object3D } from 'three';
 import type { GridPos, HazardView } from '../core/types';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { buildPoolContour, contourRibbon, poolSpots } from './pool';
 import { CELL, hash2 } from './util';
 
 /**
@@ -18,6 +20,17 @@ interface Item {
   group: Group;
   view: HazardView;
   puffs: Puff[];
+  glow: MeshBasicMaterial[];
+  ripple: Mesh[];
+  disposables: { dispose(): void }[];
+}
+
+/** A patch of touching cells drawn as one pool (green slime, the open water of broken ice): one body, one highlight, one rim, one set of bubbles. */
+interface Pool {
+  kind: 'slime' | 'water';
+  seed: number;
+  cells: Map<string, { cell: GridPos; ground: number }>;
+  group: Group | null;
   glow: MeshBasicMaterial[];
   ripple: Mesh[];
   disposables: { dispose(): void }[];
@@ -45,6 +58,8 @@ function breath(view: HazardView): number {
 export class HazardMarkers {
   readonly group = new Group();
   private items = new Map<string, Item>();
+  private pools = new Map<string, Pool>();
+  private poolOf = new Map<string, string>();
   private fx: Fx[] = [];
   private last = 0;
   private speed = 1;
@@ -53,8 +68,114 @@ export class HazardMarkers {
     this.speed = k;
   }
 
+  /** The pool a hazard belongs to, when its view names a patch of the same kind (slime; broken ice). */
+  private poolKey(view: HazardView): { key: string; kind: Pool['kind'] } | null {
+    if (view.patch === undefined) return null;
+    if (view.kind === 'slime') return { key: `slime:${view.patch}`, kind: 'slime' };
+    if (view.kind === 'thinIce' && view.gone) return { key: `water:${view.patch}`, kind: 'water' };
+    return null;
+  }
+
+  private setPooled(id: string, cell: GridPos, ground: number, key: string, kind: Pool['kind'], patch: number): void {
+    let pool = this.pools.get(key);
+    if (!pool) {
+      pool = { kind, seed: patch * 101 + (kind === 'slime' ? 7 : 13), cells: new Map(), group: null, glow: [], ripple: [], disposables: [] };
+      this.pools.set(key, pool);
+    }
+    pool.cells.set(id, { cell, ground });
+    this.poolOf.set(id, key);
+    this.buildPool(pool);
+  }
+
+  private disposePool(pool: Pool): void {
+    if (pool.group) this.group.remove(pool.group);
+    for (const d of pool.disposables) d.dispose();
+    pool.group = null;
+    pool.glow = [];
+    pool.ripple = [];
+    pool.disposables = [];
+  }
+
+  /** (Re)build a pool from the cells it has now: the outline is one organic contour round all of them (src/render/pool.ts). */
+  private buildPool(pool: Pool): void {
+    this.disposePool(pool);
+    const cells = [...pool.cells.values()];
+    const pts = cells.map((c) => c.cell);
+    const contour = buildPoolContour(pts, pool.seed);
+    if (contour.length < 3) return;
+    const g = new Group();
+    g.position.y = cells.reduce((a, c) => a + c.ground, 0) / cells.length + 0.03;
+    const keep = <T extends BufferGeometry | Material>(o: T): T => {
+      pool.disposables.push(o);
+      return o;
+    };
+    const flat = (loop: { x: number; y: number }[]): BufferGeometry => {
+      const sh = new Shape();
+      loop.forEach((p, i) => (i === 0 ? sh.moveTo(p.x * CELL, -p.y * CELL) : sh.lineTo(p.x * CELL, -p.y * CELL)));
+      sh.closePath();
+      return new ShapeGeometry(sh).rotateX(-Math.PI / 2);
+    };
+    const mesh = (geo: BufferGeometry, mat: Material, y: number): Mesh => {
+      const m = new Mesh(keep(geo), keep(mat));
+      m.position.y = y;
+      m.renderOrder = 2;
+      g.add(m);
+      return m;
+    };
+    const decal = (color: number, opacity: number, blend = false): MeshBasicMaterial =>
+      new MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...(blend ? { blending: AdditiveBlending } : {}) });
+    const ribbon = (width: number): BufferGeometry => {
+      const r = contourRibbon(contour, width);
+      const geo = new BufGeo();
+      geo.setAttribute('position', new Float32BufferAttribute(r.points.flatMap((p) => [p.x * CELL, 0, p.y * CELL]), 3));
+      geo.setIndex(r.index);
+      return geo;
+    };
+    const spots = poolSpots(pts, pool.seed, Math.min(10, 2 + pts.length * 2));
+    if (pool.kind === 'slime') {
+      // A bright, glossy, wet pool (the opposite of the dull dried stains): a body, a raised highlight, a glowing rim and a few bubbles.
+      mesh(flat(contour), new MeshPhongMaterial({ color: 0x4fe01c, emissive: 0x145a06, specular: 0xe8ffd0, shininess: 120, side: DoubleSide, transparent: true, opacity: 0.93, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), 0);
+      const inner = buildPoolContour(pts, pool.seed, { inset: 0.2 });
+      if (inner.length >= 3) mesh(flat(inner), new MeshPhongMaterial({ color: 0x8cff3c, emissive: 0x1f7a0a, specular: 0xffffff, shininess: 160, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.015);
+      const rim = decal(0xc8ff4a, 0.5, true);
+      mesh(ribbon(0.08), rim, 0.025);
+      pool.glow.push(rim);
+      const bubbles = spots.map((s, i) => {
+        const b = new SphereGeometry(0.09 + hash2(pool.seed, i, 22) * 0.07, 8, 6);
+        b.scale(1, 0.6, 1);
+        b.translate(s.x * CELL, 0.03, s.y * CELL);
+        return b;
+      });
+      if (bubbles.length > 0) {
+        const merged = mergeGeometries(bubbles, false);
+        for (const b of bubbles) b.dispose();
+        if (merged) mesh(merged, new MeshPhongMaterial({ color: 0xb8ff70, specular: 0xffffff, shininess: 200 }), 0.03);
+      }
+    } else {
+      // Open, freezing water with ripples.
+      mesh(flat(contour), decal(0x0a2a48, 0.92), -0.01);
+      const rim = decal(0xbfe8ff, 0.4, true);
+      mesh(ribbon(0.06), rim, 0.02);
+      pool.glow.push(rim);
+      spots.slice(0, 3).forEach((s, i) => {
+        const r = mesh(new RingGeometry(0.4, 0.46, 20).rotateX(-Math.PI / 2), decal(0xbfe8ff, 0.5), 0.02);
+        r.position.x = s.x * CELL;
+        r.position.z = s.y * CELL;
+        r.userData['phase'] = i / 3;
+        pool.ripple.push(r);
+      });
+    }
+    pool.group = g;
+    this.group.add(g);
+  }
+
   set(id: string, cell: GridPos, view: HazardView, ground: number): void {
     this.remove(id);
+    const pk = this.poolKey(view);
+    if (pk) {
+      this.setPooled(id, cell, ground, pk.key, pk.kind, view.patch as number);
+      return;
+    }
     const g = new Group();
     g.position.set(cell.x * CELL + CELL / 2, ground + 0.03, cell.y * CELL + CELL / 2);
     const disposables: { dispose(): void }[] = [];
@@ -102,31 +223,6 @@ export class HazardMarkers {
         const mat = new MeshBasicMaterial({ color: view.primed ? tint : view.element === 'cold' ? 0xdcefff : 0xb8b0a8, transparent: true, opacity: 0, depthWrite: false });
         const m = add(new SphereGeometry(0.2, 6, 5), mat, 0.1);
         puffs.push({ mesh: m, phase: (i / n + hash2(seed, i, 3) * 0.2) % 1 });
-      }
-    } else if (view.kind === 'slime') {
-      // Green slime: a bright, glossy, wet puddle (the opposite of the dull dried stains), a bright rim as the hazard outline and a few bubbles.
-      const blob = new Shape();
-      const n = 16;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        const r = CELL * (0.52 + hash2(cell.x * 7 + i, cell.y * 5, 21) * 0.1);
-        const x = Math.cos(a) * r;
-        const y = Math.sin(a) * r;
-        if (i === 0) blob.moveTo(x, y);
-        else blob.lineTo(x, y);
-      }
-      blob.closePath();
-      const gloss = new MeshPhongMaterial({ color: 0x4fe01c, emissive: 0x145a06, specular: 0xe8ffd0, shininess: 120, side: DoubleSide, transparent: true, opacity: 0.93, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
-      add(new ShapeGeometry(blob).rotateX(-Math.PI / 2), gloss, 0.03);
-      add(new ShapeGeometry(blob).rotateX(-Math.PI / 2).scale(0.62, 1, 0.62), new MeshPhongMaterial({ color: 0x8cff3c, emissive: 0x1f7a0a, specular: 0xffffff, shininess: 160, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), 0.045);
-      const rim = decal(0xc8ff4a, 0.5, true);
-      add(new RingGeometry(CELL * 0.47, CELL * 0.54, 20).rotateX(-Math.PI / 2), rim, 0.055);
-      glow.push(rim);
-      for (let i = 0; i < 3; i++) {
-        const b = add(new SphereGeometry(0.09 + hash2(seed, i, 22) * 0.07, 8, 6), new MeshPhongMaterial({ color: 0xb8ff70, specular: 0xffffff, shininess: 200 }), 0.06);
-        b.scale.y = 0.6;
-        b.position.x = (hash2(seed, i, 23) - 0.5) * 1.1;
-        b.position.z = (hash2(seed, i, 24) - 0.5) * 1.1;
       }
     } else if (view.kind === 'mark') {
       // The dragon's lair (src/core/lair.ts): a strike announced for the next round, or a zone that lingers (fog, an acid pool).
@@ -213,6 +309,19 @@ export class HazardMarkers {
   }
 
   remove(id: string): void {
+    const pk = this.poolOf.get(id);
+    if (pk !== undefined) {
+      this.poolOf.delete(id);
+      const pool = this.pools.get(pk);
+      if (pool) {
+        pool.cells.delete(id);
+        if (pool.cells.size === 0) {
+          this.disposePool(pool);
+          this.pools.delete(pk);
+        } else this.buildPool(pool);
+      }
+      return;
+    }
     const it = this.items.get(id);
     if (!it) return;
     this.group.remove(it.group);
@@ -222,6 +331,9 @@ export class HazardMarkers {
 
   clear(): void {
     for (const id of [...this.items.keys()]) this.remove(id);
+    for (const pool of this.pools.values()) this.disposePool(pool);
+    this.pools.clear();
+    this.poolOf.clear();
     for (const f of this.fx) f.end();
     this.fx = [];
   }
@@ -396,6 +508,14 @@ export class HazardMarkers {
       if (hot) for (const [i, g] of it.glow.entries()) g.opacity = (i === 0 ? 0.2 : 0.8) * (0.7 + 0.3 * Math.sin(time * 9));
       else for (const g of it.glow) g.opacity = 0.3 + 0.12 * Math.sin(time * 2.4);
       for (const r of it.ripple) {
+        const u = (time * 0.5 + (r.userData['phase'] as number)) % 1;
+        r.scale.setScalar(0.6 + u * 1.8);
+        (r.material as MeshBasicMaterial).opacity = 0.5 * (1 - u);
+      }
+    }
+    for (const pool of this.pools.values()) {
+      for (const gm of pool.glow) gm.opacity = 0.3 + 0.12 * Math.sin(time * 2.4);
+      for (const r of pool.ripple) {
         const u = (time * 0.5 + (r.userData['phase'] as number)) % 1;
         r.scale.setScalar(0.6 + u * 1.8);
         (r.material as MeshBasicMaterial).opacity = 0.5 * (1 - u);
