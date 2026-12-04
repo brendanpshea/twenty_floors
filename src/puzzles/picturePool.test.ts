@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import { generatePuzzle } from './engine';
-import { PICTURE_COLORS, PICTURE_FLOORS, PICTURE_MASKS } from './pictureMasks';
+import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS } from './pictureMasks';
 import { pictureCaption } from './pictureNames';
 import { pixelIcon } from './pixelIcons';
 import { isSceneKey } from './scenes';
-import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes, readableAtSide } from './picturePool';
+import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes, readableAtSide, colourReadableAtSide, COLOUR_READABLE } from './picturePool';
 import type { ThemeId } from '../core/types';
 
 const N = 3000;
@@ -40,7 +40,8 @@ describe('picture pool', () => {
   });
 
   it('item icons stay within about 15 % of the picks, potions and swords within about 5 %, at every size and mode', () => {
-    for (const [side, colour] of [[7, false], [8, false], [9, false], [10, true], [12, true], [13, true], [15, true]] as const) {
+    // (the colour sizes 10 to 15 hold only items and spells now, so there is nothing else for the caps to be measured against)
+    for (const [side, colour] of [[7, false], [8, false], [9, false]] as const) {
       const m = mix(side, colour, { theme: 'crypt', floor: 5 });
       expect(m.by['item'] ?? 0, `side ${side}${colour ? ' colour' : ''} items`).toBeLessThanOrEqual(ITEM_CAP + 0.02);
       expect(m.rare, `side ${side}${colour ? ' colour' : ''} potions and swords`).toBeLessThanOrEqual(RARE_CAP + 0.01);
@@ -53,8 +54,8 @@ describe('picture pool', () => {
       const m = mix(side, colour, { theme: 'ruin', floor: 8 });
       const count = new Map<string, number>();
       for (const k of m.keys) count.set(k, (count.get(k) ?? 0) + 1);
-      expect(count.size, `side ${side}`).toBeGreaterThan(side === 5 ? 15 : 60);
-      expect(Math.max(...count.values()) / N, `side ${side} top share`).toBeLessThan(0.12);
+      expect(count.size, `side ${side}`).toBeGreaterThan(side === 5 ? 15 : colour ? 25 : 60);
+      expect(Math.max(...count.values()) / N, `side ${side} top share`).toBeLessThan(colour ? 0.3 : 0.12);
     }
   });
 
@@ -72,11 +73,36 @@ describe('picture pool', () => {
     expect(mix(12, true, {}).by['sil'] ?? 0).toBe(0);
   });
 
+  it('the colour pools hold only the photo-derived pictures reviewed as readable at that size, and every size keeps some variety', () => {
+    const sizes = [10, 12, 13, 15];
+    for (const side of sizes) {
+      const pool = picturePool(side, true).filter((k) => !isSceneKey(k));
+      expect(pool.every((k) => colourReadableAtSide(k, side)), `side ${side}`).toBe(true);
+      // every name in the reviewed set is a real picture with a colour map at that side (a typo would silently drop one)
+      const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
+      const have = new Set(Object.keys(PICTURE_COLORS).filter((k) => (PICTURE_COLORS[k]?.maps[at] ?? '') !== '').map((k) => k.split('/').pop() as string));
+      for (const n of COLOUR_READABLE[side] as ReadonlySet<string>) expect(have.has(n), `${n} at ${side}`).toBe(true);
+      expect(pool.length, `side ${side}`).toBe((COLOUR_READABLE[side] as ReadonlySet<string>).size);
+      expect(pool.length, `side ${side}`).toBeGreaterThanOrEqual(15);
+      // variety: portraits and items (potions, rings, shields) are both there
+      for (const part of ['potion_', 'ring_', 'shield_']) expect(pool.some((k) => k.startsWith(part)), `side ${side} ${part}`).toBe(true);
+    }
+    // the blobs are out: banners, rugs, decals and tapestries at every colour size, dark silhouettes of monsters at 10
+    for (const side of sizes) {
+      expect(picturePool(side, true).some((k) => ['hanging', 'rug', 'decal'].includes(pictureGroup(k)) && !/scroll_|plaque_|shield_boar|boss_|wood_/.test(k) && !isSceneKey(k)), `side ${side}`).toBe(false);
+    }
+    for (const side of sizes) expect(picturePool(side, true).some((k) => ['monster', 'hero'].includes(pictureGroup(k))), `side ${side} monsters and portraits`).toBe(false);
+    expect(colourReadableAtSide('monsters/aboleth', 15)).toBe(false);
+    expect(colourReadableAtSide('monsters/archmage', 15)).toBe(false);
+    expect(colourReadableAtSide('potion_healing', 10)).toBe(true);
+    expect(colourReadableAtSide('potion_healing', 11)).toBe(false);
+  });
+
   it('leans towards the floor theme: its monsters, decals and silhouettes beat other themes', () => {
     const own = (theme: ThemeId, on: ThemeId, group: string, side: number, colour: boolean): number =>
       mix(side, colour, { theme, floor: 12 }).keys.filter((k) => pictureGroup(k) === group && pictureThemes(k).includes(on)).length / N;
     for (const [theme, other] of [['ice', 'forest'], ['hell', 'marsh'], ['foundry', 'ice']] as const) {
-      expect(own(theme, theme, 'monster', 13, true), `${theme} monsters`).toBeGreaterThan(own(other, theme, 'monster', 13, true) * 1.5);
+      expect(own(theme, theme, 'monster', 9, false), `${theme} monsters`).toBeGreaterThan(own(other, theme, 'monster', 9, false) * 1.5);
     }
     // decals are fewer after the filter: over the three themes together
     let mine = 0;
@@ -94,23 +120,19 @@ describe('picture pool', () => {
   });
 
   it('prefers monsters that really appear on the floor', () => {
+    // No pool of 10 tiles and up offers monsters any more (they are blobs there), and the small ones have too few of a theme to
+    // measure a share, so this checks the floor table the weighting reads: a monster is on a floor when its bit is set.
     const floor = 12;
-    const themed = (k: string): boolean => pictureGroup(k) === 'monster' && pictureThemes(k).includes('ruin');
-    const picks = mix(15, true, { theme: 'ruin', floor }).keys.filter(themed);
-    const pool = picturePool(15, true).filter(themed);
-    const poolShare = pool.filter((k) => monsterOnFloor(k, floor)).length / pool.length;
-    const pickShare = picks.filter((k) => monsterOnFloor(k, floor)).length / picks.length;
-    expect(pool.length).toBeGreaterThan(2);
-    expect(pickShare).toBeGreaterThan(poolShare);
+    const onFloor = Object.keys(PICTURE_FLOORS).filter((k) => monsterOnFloor(k, floor));
+    expect(onFloor.length).toBeGreaterThan(5);
+    expect(onFloor.length).toBeLessThan(Object.keys(PICTURE_FLOORS).length);
+    expect(monsterOnFloor(onFloor[0] as string, 0)).toBe(false);
   });
 
-  it('pools hold only pictures the table has at that size; the colour mode adds the busts the one-colour filter rejects', () => {
+  it('pools hold only pictures the table has at that size; the colour pools hold items and spells only', () => {
     for (const side of [7, 8, 15]) for (const k of picturePool(side, false).filter((q) => !isSceneKey(q))) expect(PICTURE_MASKS[k]).toBeDefined();
     for (const side of [10, 15]) for (const k of picturePool(side, true).filter((q) => !isSceneKey(q))) expect(PICTURE_COLORS[k]).toBeDefined();
-    expect(picturePool(15, true).filter((k) => pictureGroup(k) === 'monster').length).toBeGreaterThan(picturePool(15, false).filter((k) => pictureGroup(k) === 'monster').length * 3);
-    expect(picturePool(15, true).some((k) => pictureGroup(k) === 'hero')).toBe(true);
     expect(mix(15, false, {}).by['hero'] ?? 0).toBe(0);
-    expect(mix(15, true, {}).by['hero'] ?? 0).toBeGreaterThan(0.05);
     expect(picturePool(11, false)).toEqual([]);
     expect(Object.keys(PICTURE_FLOORS).every((k) => k.startsWith('monsters/'))).toBe(true);
   });
@@ -146,7 +168,7 @@ describe('picture pool', () => {
   it('every source in every pool has a readable name for the reveal', () => {
     const keys = new Set<string>();
     for (const [side, colour] of [[5, false], [6, false], [7, false], [8, false], [9, false], [10, false], [10, true], [12, true], [13, true], [15, true]] as const) for (const k of picturePool(side, colour)) keys.add(k);
-    expect(keys.size).toBeGreaterThan(500);
+    expect(keys.size).toBeGreaterThan(200);
     for (const k of keys) {
       const cap = pictureCaption(k);
       expect(cap, k).toMatch(/^(A|An) [a-z][a-z' -]*[a-z]\.$/);

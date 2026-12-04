@@ -119,7 +119,8 @@ describe('scenes in the picture pool', () => {
     expect(obj).toBeGreaterThan(0.05);
     expect(obj).toBeLessThan(0.2);
     expect(share(12, false, 'sil')).toBeGreaterThan(0.4);
-    expect(share(12, true, 'monster') + share(12, true, 'hero')).toBeGreaterThan(0.2);
+    expect(share(12, true, 'item')).toBeGreaterThan(0.05);
+    expect(share(12, true, 'monster') + share(12, true, 'hero')).toBe(0);
     expect(scenesOfSide(15, true).length).toBe(0);
     expect(picturePool(15, true).some((k) => isSceneKey(k))).toBe(false);
   });
