@@ -151,3 +151,21 @@ describe('applyLife', () => {
     expect(r.chest.scale.y).toBeCloseTo(1);
   });
 });
+
+describe('head turn does not build up', () => {
+  it('a bone some other clip animates, with no mixer resetting it, holds the same pose frame after frame', () => {
+    const root = new Bone();
+    root.name = 'root';
+    const head = new Bone();
+    head.name = 'head';
+    root.add(head);
+    // Another clip animates the head, so the bone counts as tracked, but nothing plays it: the mixer never resets the bone.
+    const clip = new AnimationClip('wave', 1, [new QuaternionKeyframeTrack('head.quaternion', [0], [0, 0, 0, 1])]);
+    const rig = buildLifeRig(root, [clip], 0.3)!;
+    const s = { yaw: 0.5, pitch: 0.1, idle: 1, wound: 0 };
+    applyLife(rig, s, 0);
+    const first = head.quaternion.clone();
+    for (let i = 1; i < 200; i++) applyLife(rig, s, i / 60);
+    expect(head.quaternion.angleTo(first)).toBeLessThan(1e-6);
+  });
+});

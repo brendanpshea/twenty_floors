@@ -129,6 +129,11 @@ interface LifeBone {
   /** Rig-space up (yaw) and right (pitch) axes expressed in the bone's local frame. */
   yawAxis: Vector3;
   pitchAxis: Vector3;
+  /** The pose before our last change and the pose we wrote: if the bone still holds what we wrote, nothing reset it, so we undo first (no build-up). */
+  baseQ: Quaternion;
+  wroteQ: Quaternion;
+  baseS: Vector3;
+  wroteS: Vector3;
 }
 
 /** Cached bones for the life touches; built once per figure. */
@@ -160,6 +165,10 @@ function boneInfo(root: Object3D, bone: Object3D, clips: readonly AnimationClip[
     sTracked: tracked('scale'),
     yawAxis: new Vector3(0, 1, 0).applyQuaternion(inv),
     pitchAxis: new Vector3(1, 0, 0).applyQuaternion(inv),
+    baseQ: bone.quaternion.clone(),
+    wroteQ: new Quaternion(NaN, NaN, NaN, NaN),
+    baseS: bone.scale.clone(),
+    wroteS: new Vector3(NaN, NaN, NaN),
   };
 }
 
@@ -190,6 +199,17 @@ export interface LifeState {
   wound: number;
 }
 
+/**
+ * Puts the bone back to the pose our change was made on. An untracked bone returns to rest. A tracked one is normally rewritten by
+ * the mixer each frame, but the playing clip may not touch it (another clip does) or the mixer may not run this frame: then it
+ * still holds exactly what we wrote, and we undo our change instead of stacking a new one on top (a spinning head).
+ */
+function startQ(b: LifeBone): void {
+  if (!b.qTracked) b.bone.quaternion.copy(b.restQ);
+  else if (b.bone.quaternion.equals(b.wroteQ)) b.bone.quaternion.copy(b.baseQ);
+  b.baseQ.copy(b.bone.quaternion);
+}
+
 /** Applies the life touches to the cached bones, after the mixer update. No allocation. */
 export function applyLife(rig: LifeRig, s: LifeState, time: number, t: LifeTuning = LIFE_TUNING): void {
   const h = rig.head;
@@ -199,24 +219,29 @@ export function applyLife(rig: LifeRig, s: LifeState, time: number, t: LifeTunin
     const pitch = (t.look.enabled ? -s.pitch : 0) + slump;
     _q.setFromAxisAngle(h.yawAxis, t.look.enabled ? s.yaw : 0);
     _q2.setFromAxisAngle(h.pitchAxis, pitch);
-    if (!h.qTracked) h.bone.quaternion.copy(h.restQ);
+    startQ(h);
     h.bone.quaternion.multiply(_q).multiply(_q2);
+    h.wroteQ.copy(h.bone.quaternion);
   }
   const c = rig.chest;
   if (c) {
     const w = t.wound.enabled ? s.wound : 0;
     const wave = t.breath.enabled ? breathWave(time, rig.phase, w, t) * s.idle : 0;
     const slump = t.wound.slumpChest * w * s.idle;
-    if (!c.qTracked) c.bone.quaternion.copy(c.restQ);
+    startQ(c);
     if (slump !== 0 || wave !== 0) {
       _q.setFromAxisAngle(c.pitchAxis, slump + wave * t.breath.nod);
       c.bone.quaternion.multiply(_q);
     }
+    c.wroteQ.copy(c.bone.quaternion);
     if (!c.sTracked) c.bone.scale.copy(c.restS);
+    else if (c.bone.scale.equals(c.wroteS)) c.bone.scale.copy(c.baseS);
+    c.baseS.copy(c.bone.scale);
     if (wave !== 0) {
       const a = wave * t.breath.scale;
       _v.set(1 + a * 0.5, 1 + a, 1 + a * 0.5);
       c.bone.scale.multiply(_v);
     }
+    c.wroteS.copy(c.bone.scale);
   }
 }
