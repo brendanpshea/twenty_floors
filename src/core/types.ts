@@ -2857,6 +2857,8 @@ export interface ParleyOfferInfo {
   /** What winning gets and losing costs, in one short line each. */
   win: string;
   lose: string;
+  /** The travelling companion, who gives the hints in the practice lessons. Absent: none (or chatter is off). */
+  companion?: { id: string; name: string };
 }
 
 /** The parley puzzle, as plain data for the view (the logic is in src/puzzles/knights). */
@@ -2871,6 +2873,8 @@ export interface ParleyRequest {
   /** The 1..10 rating asked for and the puzzle's pack type, for the card. */
   difficulty: number;
   type: string;
+  /** The travelling companion, who gives the hints. Absent: no companion (or chatter is off): a plain hint line. */
+  companion?: { id: string; name: string };
 }
 
 export interface ParleyResult {

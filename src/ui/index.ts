@@ -71,7 +71,17 @@ export function createUi(root: HTMLElement): GameUi {
   let screenOpen = false;
 
   const bossIntroCard = new BossIntroCard(introLayer);
-  const parleyCard = new ParleyOfferCard(introLayer);
+  const parleyCard = new ParleyOfferCard(introLayer, async (info) => {
+    // "How to play" on the offer card: the practice course over it (the card's own choice stays to be made).
+    puzzleOpen = true;
+    syncInert();
+    try {
+      await parleyView.practice(info.companion);
+    } finally {
+      puzzleOpen = false;
+      syncInert();
+    }
+  });
   const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const actionToasts = new ActionToasts(toastLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const trackToast = new TrackToast(trackLayer, () => screenOpen || confirmOpen || puzzleOpen);

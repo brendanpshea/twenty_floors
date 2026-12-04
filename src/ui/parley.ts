@@ -1,8 +1,12 @@
+import './puzzles/puzzles.css';
 import './parley.css';
 import type { ParleyOfferInfo, ParleyRequest, ParleyResult } from '../core/types';
 import { UNKNOWN, ROLES, explainWrong, look, nextHint, rowReason, solve, type Answer } from '../puzzles/knights';
+import { LESSON_PEOPLE, basicCourse, buildLessons, lessonFor, type KnightsLesson } from '../puzzles/knights/lessons';
+import { practiceNames } from '../rules/parley';
 import { h } from './dom';
 import { ensureMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
+import { buildCompanion } from './puzzles/companion';
 
 /**
  * The parley (HOUSE RULE, docs/DESIGN.md "Parley"): the offer card as a foe that talks meets the hero (Fight or Play), and the knights and
@@ -17,7 +21,8 @@ export class ParleyOfferCard {
   private el: HTMLElement | null = null;
   private done: ((c: 'fight' | 'play') => void) | null = null;
 
-  constructor(private readonly layer: HTMLElement) {}
+  /** `onHowTo` plays the practice lessons over the card (the card stays up and the choice is still to make). */
+  constructor(private readonly layer: HTMLElement, private readonly onHowTo?: (info: ParleyOfferInfo) => Promise<void>) {}
 
   show(info: ParleyOfferInfo): Promise<'fight' | 'play'> {
     this.close();
@@ -46,6 +51,18 @@ export class ParleyOfferCard {
     const play = h('button', 'tf-btn tf-btn--small tf-btn--primary tf-pk-play', 'Play') as HTMLButtonElement;
     play.type = 'button';
     btns.append(fight, play);
+    if (this.onHowTo) {
+      const how = h('button', 'tf-btn tf-btn--small tf-pk-howto', 'How to play') as HTMLButtonElement;
+      how.type = 'button';
+      how.addEventListener('click', () => {
+        how.disabled = true;
+        void this.onHowTo?.(info).finally(() => {
+          how.disabled = false;
+          play.focus({ preventScroll: true });
+        });
+      });
+      btns.prepend(how);
+    }
     card.append(btns);
     el.append(card);
     this.layer.append(el);
@@ -77,21 +94,88 @@ export class ParleyOfferCard {
 }
 
 /** The puzzle modal. `play` resolves once, with how it ended. */
-export function createParleyView(root: HTMLElement): { play(req: ParleyRequest): Promise<ParleyResult> } {
+export interface ParleyView {
+  /** The game. The practice a player has not had yet (the basic course, then the lesson for this puzzle's type) comes first. */
+  play(req: ParleyRequest): Promise<ParleyResult>;
+  /** The basic practice course, any time. Resolves when it is finished or closed. */
+  practice(companion?: { id: string; name: string }): Promise<void>;
+}
+
+const SEEN_KEY = 'tf-pk-seen';
+
+function seenLessons(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function markSeen(ids: readonly string[]): void {
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...new Set([...seenLessons(), ...ids])]));
+  } catch {
+    /* ignore */
+  }
+}
+
+interface LessonRun {
+  lesson: KnightsLesson;
+  index: number;
+  total: number;
+}
+
+export function createParleyView(root: HTMLElement): ParleyView {
+  const lessons = (): KnightsLesson[] => buildLessons(practiceNames(LESSON_PEOPLE));
+  /** Play the lessons in order; false when the player closed it early. */
+  async function run(list: readonly KnightsLesson[], companion?: { id: string; name: string }): Promise<boolean> {
+    for (let i = 0; i < list.length; i++) {
+      const lesson = list[i] as KnightsLesson;
+      const req: ParleyRequest = { title: lesson.title, foe: '', prompt: lesson.prompt, data: lesson.data, bossIndex: -1, difficulty: 0, type: 'lesson', ...(companion ? { companion } : {}) };
+      const r = await new Promise<ParleyResult>((resolve) => mount(root, req, resolve, { lesson, index: i, total: list.length }, practiceHere));
+      markSeen([lesson.id]);
+      if (r.backedOut) return false;
+    }
+    return true;
+  }
+  /** Practice from inside a game: the lesson for this puzzle's type if it has one, else the basic course. */
+  async function practiceHere(type: string, companion?: { id: string; name: string }): Promise<void> {
+    const all = lessons();
+    const one = lessonFor(all, type);
+    await run(one ? [one] : basicCourse(all), companion);
+  }
   return {
-    play(req) {
-      return new Promise<ParleyResult>((resolve) => mount(root, req, resolve));
+    async play(req) {
+      const all = lessons();
+      const seen = seenLessons();
+      const course = basicCourse(all);
+      if (!course.every((l) => seen.has(l.id))) {
+        await run(course.filter((l) => !seen.has(l.id)), req.companion);
+        markSeen(course.map((l) => l.id)); // skipped is seen too: it is offered again from "How to play" and the "?" button
+      }
+      const own = lessonFor(all, req.type);
+      if (own && !seenLessons().has(own.id)) await run([own], req.companion);
+      return new Promise<ParleyResult>((resolve) => mount(root, req, resolve, undefined, practiceHere));
+    },
+    async practice(companion) {
+      await run(basicCourse(lessons()), companion);
     },
   };
 }
 
-function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult) => void): void {
+function mount(
+  root: HTMLElement,
+  req: ParleyRequest,
+  resolve: (r: ParleyResult) => void,
+  lessonRun?: LessonRun,
+  practiceHere?: (type: string, companion?: { id: string; name: string }) => Promise<void>,
+): void {
   const { data } = req;
+  const lesson = lessonRun?.lesson;
   const n = data.names.length;
   const analysis = look(data);
   const { rows, broken } = analysis;
   const truth = solve(n, data.statements, data) as Answer[];
-  const started = performance.now();
+  let started = performance.now();
   const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
 
   const roleChoices: [string, string][] = [...(data.roles ?? ROLES).map((r) => [r, capital(r)] as [string, string]), [UNKNOWN, "Can't tell"]];
@@ -117,8 +201,28 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
   const panel = h('div', 'tf-pz-panel');
   const head = h('div', 'tf-pz-head');
   const headText = h('div', 'tf-pz-headtext');
-  headText.append(h('div', 'tf-pz-kicker', 'Parley'), h('h2', 'tf-pz-title', req.title), h('p', 'tf-pz-instruction', req.prompt));
+  headText.append(
+    h('div', 'tf-pz-kicker', lessonRun ? `Practice ${lessonRun.index + 1} of ${lessonRun.total}` : 'Parley'),
+    h('h2', 'tf-pz-title', req.title),
+    h('p', 'tf-pz-instruction', lesson ? lesson.text : req.prompt),
+  );
   head.append(headText);
+  if (practiceHere && !lesson) {
+    const help = h('button', 'tf-pz-icon', '?') as HTMLButtonElement;
+    help.type = 'button';
+    help.setAttribute('aria-label', 'How to play');
+    help.addEventListener('click', () => {
+      if (locked || finished) return;
+      const t0 = performance.now();
+      el.inert = true;
+      void practiceHere(req.type, req.companion).finally(() => {
+        el.inert = false;
+        started += performance.now() - t0; // practice does not count against the time
+        help.focus({ preventScroll: true });
+      });
+    });
+    head.append(help);
+  }
   const main = h('div', 'tf-pk-main');
 
   // What the islanders say.
@@ -185,14 +289,17 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
   check.type = 'button';
   const hintBtn = h('button', 'tf-pz-btn', 'Hint') as HTMLButtonElement;
   hintBtn.type = 'button';
-  const back = h('button', 'tf-pz-btn tf-pz-btn--danger', 'Fight instead') as HTMLButtonElement;
+  const back = h('button', lesson ? 'tf-pz-btn' : 'tf-pz-btn tf-pz-btn--danger', lesson ? 'Skip practice' : 'Fight instead') as HTMLButtonElement;
   back.type = 'button';
   const go = h('button', 'tf-pz-btn tf-pz-btn--primary', 'Continue') as HTMLButtonElement;
   go.type = 'button';
   go.hidden = true;
   actions.append(back, hintBtn, check, go);
 
-  main.append(says, tableWrap, answers, note, actions);
+  // The companion's portrait and bubble: where the hints come from (a plain line when there is none).
+  const comp = buildCompanion(req.companion);
+  const ask = lesson ? h('p', 'tf-pk-prompt', lesson.prompt) : null;
+  main.append(says, tableWrap, ...(ask ? [ask] : []), answers, comp.el, note, actions);
   panel.append(head, main);
   el.append(panel);
   root.append(el);
@@ -235,6 +342,7 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
     if (finished) return;
     finished = true;
     window.removeEventListener('keydown', onKey, true);
+    comp.dispose();
     el.classList.remove('is-in');
     window.setTimeout(() => el.remove(), 200);
     previous?.focus({ preventScroll: true });
@@ -277,12 +385,43 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
     marked = [];
     hintRow = hint.row;
     hintStatement = hint.statement;
-    setNote(hint.text);
+    if (comp.has) {
+      setNote('');
+      comp.hint(hint.text);
+      comp.el.scrollIntoView({ block: 'nearest' });
+    } else setNote(hint.text);
     render();
   });
   check.addEventListener('click', () => {
     if (locked || answer.includes(null)) return;
     const why = explainWrong(data, answer, crossed);
+    if (lesson) {
+      // Practice: nothing is lost. A wrong answer says why and can be tried again.
+      if (why) {
+        marked = why.rows;
+        hintRow = -1;
+        hintStatement = -1;
+        setNote(why.text, 'bad');
+        if (comp.has) comp.mistake('runes');
+        render();
+        return;
+      }
+      const done = rows.every((_, i) => crossed.has(i) === ((broken[i] as number) >= 0));
+      if (lesson.requireTable && !done) {
+        clearMarks();
+        setNote('That answer is right. Now cross off every impossible row in the table.');
+        render();
+        return;
+      }
+      verdict = true;
+      reveal();
+      setNote(lesson.done, 'good');
+      if (comp.has) comp.solve('runes');
+      go.textContent = lessonRun && lessonRun.index + 1 === lessonRun.total ? 'Finish' : 'Next';
+      render();
+      go.focus({ preventScroll: true });
+      return;
+    }
     if (!why) {
       verdict = true;
       reveal();
@@ -297,6 +436,7 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
     reveal();
     marked = rowsMarked;
     setNote(`${why.text} ${req.foe} attacks.`, 'bad');
+    if (comp.has) comp.mistake('runes');
     go.textContent = 'Fight';
     render();
     go.focus({ preventScroll: true });
@@ -304,13 +444,13 @@ function mount(root: HTMLElement, req: ParleyRequest, resolve: (r: ParleyResult)
   back.addEventListener('click', () => finish(false, true));
   go.addEventListener('click', () => finish(verdict, false));
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape' && !locked) {
-      e.stopPropagation();
+    if (e.key === 'Escape' && !locked && !el.inert) {
+      e.stopImmediatePropagation();
       finish(false, true);
     }
   };
   window.addEventListener('keydown', onKey, true);
-  setNote('One try. A wrong answer ends the game.');
+  setNote(lesson ? (lesson.requireTable ? 'Cross off the impossible rows, then answer. A wrong answer costs nothing here.' : 'A wrong answer costs nothing here.') : 'One try. A wrong answer ends the game.');
   render();
   check.focus({ preventScroll: true });
 }

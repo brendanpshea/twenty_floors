@@ -160,3 +160,18 @@
   gap: 8px;
   justify-content: flex-end;
 }
+
+.tf-pk-howto {
+  margin-right: auto;
+}
+.tf-pk-prompt {
+  margin: 0;
+  font-weight: 600;
+  color: var(--tf-gold-hi);
+}
+.tf-pk-main .tf-pz-comp {
+  margin-top: 2px;
+}
+.tf-pk .tf-pz-bubble:has(.tf-pz-bubble-text:empty) {
+  display: none;
+}
