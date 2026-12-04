@@ -1,4 +1,4 @@
-import type { GearIntent, GearModel, ItemDef } from '../core/types';
+import type { GearIntent, GearModel, ItemDef, VisualSpec } from '../core/types';
 import { button, h, prettifyId } from './dom';
 import { termify } from './glossary';
 import { createIcon } from './icons';
@@ -70,8 +70,48 @@ export class GearView {
 
   constructor(private readonly o: GearViewOptions) {}
 
+  private figure: { canvas: HTMLCanvasElement; key: string; view?: { show(v: VisualSpec[]): Promise<void>; dispose(): void }; failed?: boolean } | null = null;
+
+  /** The hero figure canvas (shared across re-renders); (re)draws the look of this character's gear and frees the GL context once the view is gone. */
+  private figureCanvas(ch: GearModel['character']): HTMLCanvasElement {
+    const fig = (this.figure ??= { canvas: h('canvas', 'tf-char-figure') as HTMLCanvasElement, key: '' });
+    fig.canvas.setAttribute('aria-hidden', 'true');
+    void (async () => {
+      try {
+        const { heroVisual, heroVisualKey } = await import('../game/heroLook');
+        const state = { build: ch.build, equipped: ch.equipped };
+        const key = heroVisualKey(state);
+        if (fig.failed || key === fig.key || !fig.canvas.isConnected) return;
+        fig.key = key;
+        if (!fig.view) {
+          const { HeroPreview } = await import('../render/heroPreview');
+          const view = new HeroPreview(fig.canvas, { turntable: true, minDist: 3.6 });
+          fig.view = { show: (v) => view.show(v), dispose: () => view.dispose() };
+          // Free the GL context when the screen is gone (a re-render re-attaches the canvas within a moment).
+          const watch = new MutationObserver(() => {
+            if (fig.canvas.isConnected) return;
+            window.setTimeout(() => {
+              if (fig.canvas.isConnected || !fig.view) return;
+              watch.disconnect();
+              fig.view.dispose();
+              fig.view = undefined;
+              fig.key = '';
+              this.figure = null;
+            }, 1500);
+          });
+          watch.observe(document.body, { childList: true, subtree: true });
+        }
+        await fig.view.show([heroVisual(state)]);
+      } catch (err) {
+        console.warn('Hero figure unavailable', err);
+        fig.failed = true;
+      }
+    })();
+    return fig.canvas;
+  }
+
   /** Stats, equipment, worn items, quick slots and the pack, appended to `into`. */
-  character(into: HTMLElement, opts: { summary?: boolean } = {}): void {
+  character(into: HTMLElement, opts: { summary?: boolean; figure?: boolean } = {}): void {
     const model = this.o.model();
     const intent = this.o.intent;
     const ch = model.character;
@@ -136,7 +176,12 @@ export class GearView {
       slot('Ranged', ch.equipped.ranged),
       slot('Armor', ch.equipped.armor),
     );
-    into.append(eq);
+    if (opts.figure) {
+      // The hero drawn in what they wear: one canvas kept across re-renders, redrawn when the look changes.
+      const row = h('div', 'tf-equip-row');
+      row.append(this.figureCanvas(ch), eq);
+      into.append(row);
+    } else into.append(eq);
 
     // Worn magic items: shown once the game supplies item notes or worn data.
     if (notes || worn) {

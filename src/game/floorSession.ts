@@ -756,7 +756,7 @@ export class FloorSession {
         this.state.player.conditions.push(...trapEffects(prev));
         // Spell effects on the hero show on the figure: a new form (Polymorph), size, a see-through body, duplicates.
         const now = shownVisual(this.state.player);
-        if (now.visual.model !== shownVisual(prev).visual.model) {
+        if (JSON.stringify(now.visual) !== JSON.stringify(shownVisual(prev).visual)) {
           this.deps.renderer.removeEntity('player');
           this.deps.renderer.spawnEntity('player', now.visual, this.state.player.pos, { faction: 'player', size: now.size });
         }

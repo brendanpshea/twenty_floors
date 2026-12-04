@@ -494,8 +494,36 @@ function buildAxe(): Object3D {
   return g;
 }
 
+/** A broad two-handed blade with a crossguard and a wrapped grip, held point up like the rig's own sword. */
+function buildGreatsword(): Object3D {
+  const g = new Group();
+  const steel = lambert(0xd3d9e0, { glow: 0.1 });
+  const blade = mesh(new BoxGeometry(0.27, 1.3, 0.05), steel);
+  blade.position.y = 1.0;
+  g.add(blade);
+  const tip = mesh(new ConeGeometry(0.135, 0.24, 4), steel);
+  tip.rotation.y = Math.PI / 4;
+  tip.scale.set(1, 1, 0.25);
+  tip.position.y = 1.77;
+  g.add(tip);
+  const fuller = mesh(new BoxGeometry(0.06, 1.0, 0.06), lambert(0x9aa3ad));
+  fuller.position.y = 0.98;
+  g.add(fuller);
+  const brass = lambert(0xb8892e, { glow: 0.12 });
+  const guard = mesh(new BoxGeometry(0.62, 0.09, 0.1), brass);
+  guard.position.y = 0.33;
+  g.add(guard);
+  const grip = mesh(new CylinderGeometry(0.04, 0.04, 0.42, 5), lambert(0x4a3524));
+  grip.position.y = 0.08;
+  g.add(grip);
+  const pommel = mesh(new SphereGeometry(0.07, 6, 4), brass);
+  pommel.position.y = -0.14;
+  g.add(pommel);
+  return g;
+}
+
 /** Two heavy shoulder plates, each a dome with a rim and a short spike. On the chest bone. */
-function buildPauldrons(): Object3D {
+function buildPauldrons(fit = 1): Object3D {
   const g = new Group();
   const plate = lambert(0x6f747c, { side: true });
   const rim = lambert(0x3f4349);
@@ -515,11 +543,15 @@ function buildPauldrons(): Object3D {
     spike.rotation.z = -0.5 * s;
     g.add(spike);
   }
+  if (fit !== 1) {
+    g.scale.setScalar(fit);
+    g.position.set(0, 0.25 * (1 - fit) - 0.2, -0.02);
+  }
   return g;
 }
 
 /** A round wooden shield with an iron boss and rim, strapped to the left forearm, face outward. */
-function buildRoundShield(): Object3D {
+function buildRoundShield(faceAxis: 'x' | 'z' = 'x'): Object3D {
   const g = new Group();
   const disc = mesh(new CylinderGeometry(0.46, 0.46, 0.06, 14), lambert(0x7a5430));
   disc.rotation.x = Math.PI / 2;
@@ -531,8 +563,9 @@ function buildRoundShield(): Object3D {
   g.add(boss);
   const holder = new Group();
   holder.add(g);
-  g.position.set(0.0, 0.2, 0.28);
-  g.rotation.y = Math.PI / 2;
+  g.position.set(0.0, 0.2, faceAxis === 'x' ? 0.28 : 0.16);
+  if (faceAxis === 'z') g.scale.setScalar(0.82);
+  g.rotation.y = faceAxis === 'x' ? Math.PI / 2 : 0;
   return holder;
 }
 
@@ -595,8 +628,13 @@ export const ACCESSORIES = {
   staff: { bone: 'handR', build: buildStaff },
   spiked_club: { bone: 'handR', build: buildSpikedClub },
   axe: { bone: 'handR', build: buildAxe },
-  pauldrons: { bone: 'chest', build: buildPauldrons },
-  round_shield: { bone: 'handL', build: buildRoundShield },
+  greatsword: { bone: 'handR', build: buildGreatsword },
+  pauldrons: { bone: 'chest', build: () => buildPauldrons() },
+  /** Smaller plates, sitting on the shoulders of the hero rigs. */
+  hero_pauldrons: { bone: 'chest', build: () => buildPauldrons(0.72) },
+  round_shield: { bone: 'handL', build: () => buildRoundShield() },
+  /** The hero rigs' left hand: the same shield turned to face outward. */
+  hero_shield: { bone: 'handL', build: () => buildRoundShield('z') },
 } as const satisfies Record<string, AccessoryDef>;
 
 export type AccessoryId = keyof typeof ACCESSORIES;

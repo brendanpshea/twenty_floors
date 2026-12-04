@@ -1,7 +1,8 @@
-import type { PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
+import type { HeroDress, PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
 import { coatFor, furKindOf, FLOPPY_FACES, type FurSpec } from '../core/fur';
 import { CLASSES } from '../rules/classes';
 import { getItem } from '../rules/items';
+import { gearLook, heroBody, type HeroBody } from './heroGear';
 
 /** What the hero is drawn as: a body model chosen by build, proportions by species, small kit-bashed species parts. */
 export interface HeroLook {
@@ -13,23 +14,16 @@ export interface HeroLook {
   /** Skin colour for the head mesh, when the species has one. */
   headTint?: number;
   attachments: VisualPart[];
+  /** Armour colours, held-gear glow, hidden rig pieces and coded accessories from the equipped gear (src/game/heroGear.ts). */
+  dress?: HeroDress;
+  hide: string[];
+  accessories: string[];
   /** Fur, ears, muzzle and tail (Whiskerfolk, Hoplings). */
   fur?: FurSpec;
 }
 
-export type HeroBody = 'hero_knight' | 'hero_barbarian' | 'hero_rogue';
-
-/** Body by fighting kit, read from the gear so it follows equipment changes: two-handed melee -> barbarian; a bow in the ranged slot -> rogue (even with a shield: archers carry one); shield and no bow -> knight; two light weapons -> rogue. */
-export function heroBody(pc: Pick<PlayerCharacter, 'equipped'>): HeroBody {
-  const eq = pc.equipped;
-  const main = eq.mainHand ? getItem(eq.mainHand) : undefined;
-  const off = eq.offHand ? getItem(eq.offHand) : undefined;
-  if (main?.weapon?.properties.includes('twoHanded') && !off) return 'hero_barbarian';
-  if (eq.ranged && getItem(eq.ranged)?.weapon) return 'hero_rogue';
-  if (off?.kind === 'shield') return 'hero_knight';
-  if (off?.kind === 'weapon') return 'hero_rogue';
-  return 'hero_knight';
-}
+export { heroBody };
+export type { HeroBody };
 
 /** True when the ranged slot holds a bow (not a crossbow): the archer is drawn with a bow in the off hand (model hero_rogue_bow, same rig as hero_rogue). */
 export function hasBow(pc: Pick<PlayerCharacter, 'equipped'>): boolean {
@@ -112,13 +106,18 @@ export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroL
   const fur: FurSpec | undefined = kind
     ? { kind, coat: coatFor(kind, choices['fur']).id, ...(kind === 'rabbit' && face && FLOPPY_FACES.has(Number(face[1])) ? { flop: true } : {}) }
     : undefined;
+  const model = heroBody(pc);
+  const gear = gearLook(pc.equipped, model, pc.build.speciesId);
   return {
-    model: hasBow(pc) ? 'hero_rogue_bow' : heroBody(pc),
+    model,
+    hide: gear.hide,
+    accessories: gear.accessories,
+    ...(gear.dress ? { dress: gear.dress } : {}),
     scale: height,
     widthScale: (medium ? 0.95 : sp.width) / height,
     ...(fur ? { fur } : {}),
     ...(sp.headTint !== undefined ? { headTint: sp.headTint } : {}),
-    attachments: (sp.parts ?? []).map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
+    attachments: [...(sp.parts ?? []), ...gear.parts].map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
   };
 }
 
@@ -132,7 +131,15 @@ export function heroVisual(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): Vis
     ...(l.headTint !== undefined ? { headTint: l.headTint } : {}),
     ...(l.attachments.length ? { parts: l.attachments } : {}),
     ...(l.fur ? { fur: l.fur } : {}),
+    ...(l.hide.length ? { hide: l.hide } : {}),
+    ...(l.accessories.length ? { accessories: l.accessories } : {}),
+    ...(l.dress ? { dress: l.dress } : {}),
   };
+}
+
+/** A cache key for what the hero is drawn as: changes exactly when the figure must be rebuilt (a body swap, new armour, a shield). */
+export function heroVisualKey(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): string {
+  return JSON.stringify(heroVisual(pc));
 }
 
 /** The gear a class preset starts with (by its starting-kit choice), for previews before a character exists. */

@@ -549,7 +549,7 @@ export function buildHub(
 
   function gearSection(): HTMLElement {
     const s = section('Gear and pack');
-    gear.character(s.body, { summary: false });
+    gear.character(s.body, { summary: false, figure: true });
     return s.el;
   }
 

@@ -40,7 +40,7 @@ export interface ModelLook {
   defId?: string;
   unique?: boolean;
 }
-export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'> & { look?: ModelLook };
+export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
 
 interface Loaded {
   scene: Object3D;
@@ -73,6 +73,37 @@ function buildPart(part: VisualPart, mat: MeshLambertMaterial, side: number): Me
 }
 
 /** The bone a part rides on: hero rigs name them 'head', 'hips', 'chest' and 'handslot.r' (loader-sanitised to 'handslotr'); goblin rigs capitalise. */
+const DRESS_PART: [RegExp, 'body' | 'arms' | 'legs'][] = [
+  [/_body$/i, 'body'],
+  [/_arm(left|right)$/i, 'arms'],
+  [/_leg(left|right)$/i, 'legs'],
+];
+const DRESS_GLOW = 0.09;
+/** The rig's palette is mid-tone; a tint is lifted so a light colour (bronze, polished steel) still reads light. */
+const DRESS_LIFT = 1.3;
+/** Applies a HeroDress to a hero rig's (already private) body materials. */
+function applyHeroDress(root: Object3D, dress: NonNullable<ModelExtra['dress']>): void {
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const part = DRESS_PART.find(([re]) => re.test(mesh.name))?.[1];
+    const weapon = /(^1h_|^2h_|^knife|^bow_|^axe)/i.test(mesh.name);
+    const shield = /shield/i.test(mesh.name);
+    const tint = part ? dress[part] : undefined;
+    const glow = part === 'legs' ? undefined : part || shield ? dress.glow : weapon ? dress.weaponGlow : undefined;
+    if (tint === undefined && glow === undefined) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const std = m as Material & { color?: Color; emissive?: Color };
+      if (tint !== undefined && dress.flat) {
+        (std as Material & { map?: unknown }).map = null;
+        std.color?.set(tint);
+        std.needsUpdate = true;
+      } else if (tint !== undefined) std.color?.multiply(new Color(tint)).multiplyScalar(DRESS_LIFT);
+      if (glow !== undefined) std.emissive?.set(glow).multiplyScalar(DRESS_GLOW);
+    }
+  });
+}
+
 function boneFor(root: Object3D, bone: VisualPart['bone']): Object3D | undefined {
   const names = bone === 'handR' ? ['handslotr', 'handslot.r', 'Handslotr'] : bone === 'handL' ? ['handslotl', 'handslot.l', 'Handslotl'] : [bone, bone.charAt(0).toUpperCase() + bone.slice(1)];
   for (const n of names) {
@@ -204,7 +235,8 @@ export class ModelCache {
         const mesh = o as Mesh;
         if (!mesh.isMesh) return;
         const n = mesh.name.toLowerCase();
-        if (hide.some((h) => n.includes(h))) mesh.visible = false;
+        // '=name' hides that exact mesh only ('=knife' leaves 'Knife_Offhand').
+        if (hide.some((h) => (h.startsWith('=') ? n === h.slice(1) : n.includes(h)))) mesh.visible = false;
         else if (extra.headTint !== undefined && bare.some((h) => n.includes(h))) {
           for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
             const std = m as Material & { color?: Color; map?: unknown; emissive?: Color };
@@ -216,6 +248,8 @@ export class ModelCache {
         }
       });
     }
+    // Hero gear colours: armour tints on the torso, arms and legs, and a rarity glow on magic armour and weapon.
+    if (extra?.dress) applyHeroDress(inner, extra.dress);
     // Per-instance colour shift on the body's own materials (already private clones); skin and fur shift more than cloth.
     const vary = extra?.look?.variation ?? null;
     if (vary) {
