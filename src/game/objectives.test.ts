@@ -91,7 +91,7 @@ describe('fight objectives in the game', () => {
   it('an alarm fight names its runner; the neighbours stay in their room until the gong rings', async () => {
     let found: Awaited<ReturnType<typeof startFight>> | null = null;
     let roomId = -1;
-    for (let seed = 1; seed <= 60 && !found; seed++) {
+    for (let seed = 1; seed <= 300 && !found; seed++) {
       const probe = await enter(seed, 4);
       for (const [id, p] of probe.s.state.objectives) {
         if (p.kind !== 'alarm') continue;

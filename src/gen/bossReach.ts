@@ -3,7 +3,7 @@ import { isWalkKind } from './grid';
 import { buildCost } from './nav';
 import { lineOfSight } from './sight';
 
-/** How far the boss room lies from the entrance, along the shortest walk. */
+/** What lies between the entrance and the boss room, along the shortest walk. */
 export interface BossReach {
   /** Steps of the shortest walk from the entrance cell to the boss room's doorway (-1: unreachable). */
   walk: number;
@@ -15,27 +15,27 @@ export interface BossReach {
   seen: boolean;
   /** Graph distance (rooms) from the entrance room to the boss room. */
   graph: number;
-  /** Straight-line (Chebyshev) cells from the entrance to the nearest boss-room cell. */
+  /** Straight-line (Chebyshev) cells from the entrance to the nearest boss-room cell (information only). */
   line: number;
   /** Ids of the rooms entered on the walk. */
   path: number[];
+  /** Cells of the shortest walk (indices), entrance first. */
+  cells: number[];
 }
 
-/** The distance the boss room must keep from the entrance (see bossFarProblems). */
+/** What the way from the entrance to the boss must hold (see bossFarProblems). */
 export const BOSS_FAR = {
   /** Rooms (other than entrance and boss) the shortest walk passes through, and how many of them are fights; both are scaled down on small floors. */
   rooms: 3,
   combat: 2,
   /** Walk steps from the entrance cell to the boss doorway. */
   walk: 30,
-  /** Straight-line cells from the entrance to the nearest boss-room cell (the hero must not start next door through a wall, or across a chasm). */
-  line: 10,
+  /** Share of the floor's monsters (slots outside the entrance and boss rooms) that stand in rooms the shortest walk enters. */
+  share: 0.5,
+  /** Chest slots in a room the walk enters, or within `chestReach` cells of the walk. */
+  chests: 1,
+  chestReach: 8,
 };
-
-/** Smallest straight-line gap the entrance may leave to the boss room, in cells: scaled down for small grids. */
-export function bossLineNeed(width: number, height: number): number {
-  return Math.min(BOSS_FAR.line, Math.max(6, Math.floor(Math.max(width, height) * 0.34)));
-}
 
 /** Straight-line (Chebyshev) cells from `entrance` to the nearest walkable cell of the boss room, and whether any such cell is in view of it. */
 export function bossGap(kinds: Uint8Array, roomIds: Int16Array, w: number, entrance: { x: number; y: number }, bossId: number, b: { x0: number; y0: number; x1: number; y1: number }): { line: number; seen: boolean } {
@@ -92,7 +92,7 @@ export function bossReach(plan: FloorPlan): BossReach | null {
     }
   }
   const { line, seen } = bossGap(plan.kinds, plan.roomIds, w, plan.entrance, boss.id, boss.bounds);
-  const out: BossReach = { walk: -1, rooms: 0, combat: 0, seen, graph: boss.distanceFromEntrance, path: [], line };
+  const out: BossReach = { walk: -1, rooms: 0, combat: 0, seen, graph: boss.distanceFromEntrance, path: [], cells: [], line };
   const ent = plan.rooms.find((r) => r.role === 'entrance');
   if (hit < 0) return out;
   out.walk = dist[hit] as number;
@@ -103,6 +103,8 @@ export function bossReach(plan: FloorPlan): BossReach | null {
   }
   out.rooms = rooms.size;
   out.path = [...rooms];
+  for (let i = hit; i >= 0; i = par[i] as number) out.cells.push(i);
+  out.cells.reverse();
   for (const id of rooms) if (plan.rooms[id]?.role === 'combat') out.combat++;
   return out;
 }
@@ -113,18 +115,30 @@ export function bossFarNeeds(plan: FloorPlan): { rooms: number; combat: number; 
   return { rooms: Math.min(BOSS_FAR.rooms, Math.max(1, fights - 1)), combat: Math.min(BOSS_FAR.combat, Math.max(1, fights - 2)), walk: BOSS_FAR.walk };
 }
 
-/** Problems with the boss room being too close to (or in view of) the entrance; empty when it is far enough. */
+/** Problems with the way to the boss: too short, too empty, no chest near it, or the boss in view of the entrance. Empty when fair. */
 export function bossFarProblems(plan: FloorPlan): string[] {
   const r = bossReach(plan);
   if (!r || r.walk < 0) return [];
   const need = bossFarNeeds(plan);
   const errs: string[] = [];
-  const lineNeed = bossLineNeed(plan.width, plan.height);
   if (r.seen) errs.push('boss room is in view of the entrance');
-  if (r.line < lineNeed) errs.push(`boss room only ${r.line} cells from the entrance (need ${lineNeed})`);
   if (r.graph < 2) errs.push('boss room is next to the entrance room');
   if (r.rooms < need.rooms) errs.push(`only ${r.rooms} rooms between entrance and boss (need ${need.rooms})`);
   if (r.combat < need.combat) errs.push(`only ${r.combat} fights between entrance and boss (need ${need.combat})`);
   if (r.walk < need.walk) errs.push(`boss doorway only ${r.walk} steps from the entrance (need ${need.walk})`);
+  // A fair share of the floor lies on the way: most of its monsters, and a chest within reach of the walk.
+  const slots = new Map<number, number>();
+  for (const sp of plan.spawns) if (sp.role === 'monster') slots.set(sp.roomId, (slots.get(sp.roomId) ?? 0) + 1);
+  const ent = plan.rooms.find((x) => x.role === 'entrance')?.id;
+  let all = 0;
+  for (const [id, n] of slots) if (id !== ent && plan.rooms[id]?.role !== 'boss') all += n;
+  const on = r.path.reduce((a, id) => a + (slots.get(id) ?? 0), 0);
+  if (all > 0 && on < BOSS_FAR.share * all) errs.push(`only ${on} of ${all} monsters lie on the way to the boss (need ${BOSS_FAR.share * 100}%)`);
+  const w = plan.width;
+  const onWalk = new Set(r.path);
+  const near = plan.spawns.filter(
+    (sp) => sp.role === 'chest' && (onWalk.has(sp.roomId) || r.cells.some((i) => Math.max(Math.abs((i % w) - sp.pos.x), Math.abs(((i / w) | 0) - sp.pos.y)) <= BOSS_FAR.chestReach)),
+  ).length;
+  if (near < BOSS_FAR.chests) errs.push(`only ${near} chests on or near the way to the boss (need ${BOSS_FAR.chests})`);
   return errs;
 }

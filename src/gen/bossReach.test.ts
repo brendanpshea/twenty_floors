@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_THEMES } from './auditSweep';
-import { BOSS_FAR, bossFarNeeds, bossFarProblems, bossLineNeed, bossReach } from './bossReach';
+import { BOSS_FAR, bossFarNeeds, bossFarProblems, bossReach } from './bossReach';
 import { generateFloorReport } from './generate';
 import { validateFloor } from './index';
 
@@ -21,7 +21,6 @@ describe('the boss room keeps its distance from the entrance', () => {
           const need = bossFarNeeds(plan);
           expect(bossFarProblems(plan), tag).toEqual([]);
           expect(r.seen, `${tag} boss in view`).toBe(false);
-          expect(r.line, `${tag} straight line`).toBeGreaterThanOrEqual(bossLineNeed(plan.width, plan.height));
           expect(r.rooms, `${tag} rooms`).toBeGreaterThanOrEqual(need.rooms);
           expect(r.combat, `${tag} fights`).toBeGreaterThanOrEqual(need.combat);
           expect(r.walk, `${tag} walk`).toBeGreaterThanOrEqual(need.walk);
@@ -41,9 +40,22 @@ describe('the boss room keeps its distance from the entrance', () => {
     expect(bossFarProblems(moved).length).toBeGreaterThan(0);
   });
 
-  it('thresholds are tunable and scale down on small grids', () => {
-    expect(bossLineNeed(64, 64)).toBe(BOSS_FAR.line);
-    expect(bossLineNeed(20, 20)).toBeLessThan(BOSS_FAR.line);
-    expect(bossLineNeed(8, 8)).toBeGreaterThanOrEqual(6);
+  it('most of the floor lies on the way to the boss, with a chest near it', () => {
+    for (const theme of ALL_THEMES) {
+      for (const depth of [2, 7, 14]) {
+        for (let seed = 1; seed <= 6; seed++) {
+          const rep = generateFloorReport({ seed, depth, theme });
+          if (rep.fallback) continue;
+          const r = bossReach(rep.plan);
+          const tag = `${theme} d${depth} s${seed}`;
+          const slots = rep.plan.spawns.filter((s) => s.role === 'monster' && rep.plan.rooms[s.roomId]?.role === 'combat');
+          const on = slots.filter((s) => r?.path.includes(s.roomId)).length;
+          expect(on, `${tag} monsters on the way`).toBeGreaterThanOrEqual(BOSS_FAR.share * slots.length);
+          const w = rep.plan.width;
+          const chests = rep.plan.spawns.filter((s) => s.role === 'chest' && (r?.path.includes(s.roomId) || r?.cells.some((i) => Math.max(Math.abs((i % w) - s.pos.x), Math.abs(((i / w) | 0) - s.pos.y)) <= BOSS_FAR.chestReach)));
+          expect(chests.length, `${tag} chests near the way`).toBeGreaterThanOrEqual(BOSS_FAR.chests);
+        }
+      }
+    }
   });
 });

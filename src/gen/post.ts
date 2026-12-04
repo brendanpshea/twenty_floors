@@ -18,7 +18,7 @@ import { REST_LIGHT, dressNook, placeRestSpots, restSetProblems } from './rest';
 import { buildView, entranceFields, refreshReach, type StageEnv } from './roomview';
 import { chestCell, enrichRoom, seedHazards } from './stage';
 import { addWalls } from './walls';
-import { bossGap, bossLineNeed } from './bossReach';
+import { bossGap } from './bossReach';
 import { placeCaches } from './caches';
 import { placeLock } from './lock';
 import { parleyFloor } from '../rules/parley';
@@ -39,7 +39,7 @@ export interface FinalizeReport {
   restTiers: number[];
   setPiece?: string;
   dress?: DressReport;
-  /** Reject (GenFail) a layout whose boss room lies close to the entrance, before the costly steps. Set by generateFloorReport; the fixed fallback layout is exempt. */
+  /** Reject (GenFail) a layout whose boss room is in view of the entrance, before the costly steps. Set by generateFloorReport; the fixed fallback layout is exempt. */
   requireFar?: boolean;
 }
 
@@ -59,12 +59,11 @@ export function finalize(layout: Layout, req: FloorRequest, rng: Rng, report?: F
 
   const entranceRoom = infos.find((r) => r.role === 'entrance') as RoomInfo;
   const bossRoom = infos.find((r) => r.role === 'boss') as RoomInfo;
-  const entrance = farthestFromDoor(g, entranceRoom, doorDist, edge, rng, bossRoom);
+  const entrance = farthestFromDoor(g, entranceRoom, doorDist, edge, rng);
   const exit = farthestFromDoor(g, bossRoom, doorDist, edge, rng);
   if (report?.requireFar) {
     const gap = bossGap(g.kinds, g.room, w, entrance, bossRoom.id, bossRoom.bounds);
     if (gap.seen) throw new GenFail('boss room in view of the entrance');
-    if (gap.line < bossLineNeed(w, h)) throw new GenFail('boss room too close to the entrance');
   }
 
   // Reserve cells where blocking props are banned.
@@ -375,35 +374,20 @@ function doorDistance(g: Grid, infos: RoomInfo[]): Int16Array {
   return out;
 }
 
-/**
- * A quiet cell of the room, far from its doorways. With `away` (the entrance: the boss room), cells nearly as quiet as the best are
- * allowed and the one farthest in a straight line from that room wins, so the hero starts as far from the boss as the room allows.
- */
-function farthestFromDoor(g: Grid, room: RoomInfo, doorDist: Int16Array, edge: Uint8Array, rng: Rng, away?: RoomInfo): GridPos {
-  const cand: Array<{ i: number; score: number }> = [];
+function farthestFromDoor(g: Grid, room: RoomInfo, doorDist: Int16Array, edge: Uint8Array, rng: Rng): GridPos {
+  let best: number[] = [];
   let bs = -1;
   for (const i of room.cells) {
     if (g.kinds[i] !== K.Floor) continue;
     const d = doorDist[i] as number;
     if (d >= 99) continue;
     const score = d * 2 + ((edge[i] as number) <= 1 ? 1 : 0);
-    bs = Math.max(bs, score);
-    cand.push({ i, score });
+    if (score > bs) {
+      bs = score;
+      best = [i];
+    } else if (score === bs) best.push(i);
   }
-  const slack = away ? 6 : 0;
-  const pool = cand.filter((c) => c.score >= bs - slack);
-  if (pool.length === 0) throw new GenFail('no entrance/exit cell');
-  let best = pool.map((c) => c.i);
-  if (away) {
-    const gap = (i: number): number => {
-      let m = 999;
-      for (const j of away.cells) m = Math.min(m, Math.max(Math.abs((i % g.w) - (j % g.w)), Math.abs(((i / g.w) | 0) - ((j / g.w) | 0))));
-      return m;
-    };
-    const score = new Map(pool.map((c) => [c.i, gap(c.i) * 4 + c.score] as const));
-    const top = Math.max(...score.values());
-    best = pool.map((c) => c.i).filter((i) => score.get(i) === top);
-  }
+  if (best.length === 0) throw new GenFail('no entrance/exit cell');
   const i = rng.pick(best);
   return { x: i % g.w, y: (i / g.w) | 0 };
 }
