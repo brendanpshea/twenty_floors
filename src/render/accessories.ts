@@ -1,7 +1,9 @@
 import {
   BufferAttribute,
+  BoxGeometry,
   BufferGeometry,
   CatmullRomCurve3,
+  ConeGeometry,
   Color,
   CylinderGeometry,
   DoubleSide,
@@ -295,6 +297,245 @@ function buildCutlass(): Object3D {
   return g;
 }
 
+// ---- role gear (auto-assigned from the stat block, see monsterGear.ts) ------------------------------------------------
+
+
+/** Arrows standing in a bundle: shafts, steel heads, white fletching. */
+function arrowBundle(g: Group, n: number, spread: number): void {
+  const shaft = lambert(0xb89a62);
+  const feather = lambert(0xe9e3d2);
+  const head = lambert(0x9aa3ab);
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU;
+    const k = 0.4 + 0.6 * (((i * 7) % 3) / 2);
+    const rx = Math.cos(a) * spread * k;
+    const rz = Math.sin(a) * spread * k;
+    const top = 0.14 + ((i * 3) % 4) * 0.04;
+    const s = mesh(new CylinderGeometry(0.012, 0.012, 0.3, 3), shaft);
+    s.position.set(rx, top - 0.1, rz);
+    g.add(s);
+    const f = mesh(new ConeGeometry(0.035, 0.1, 3), feather);
+    f.position.set(rx, top, rz);
+    g.add(f);
+  }
+}
+
+/** A leather quiver slung across the back: a tapered tube tilted over the shoulder blade, arrows and fletching at the mouth. */
+function buildQuiver(): Object3D {
+  const g = new Group();
+  const leather = lambert(0x6b4a2c, { side: true });
+  g.add(mesh(new CylinderGeometry(0.115, 0.09, 0.72, 7, 1, true), leather));
+  const bottom = mesh(new ConeGeometry(0.09, 0.07, 7), leather);
+  bottom.position.y = -0.395;
+  bottom.rotation.x = Math.PI;
+  g.add(bottom);
+  const rim = mesh(new TorusGeometry(0.115, 0.016, 4, 8), lambert(0x3d2a18));
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.36;
+  g.add(rim);
+  const arrows = new Group();
+  arrows.position.y = 0.36;
+  arrowBundle(arrows, 6, 0.065);
+  g.add(arrows);
+  const holder = new Group();
+  holder.add(g);
+  g.position.set(0.08, 0.3, -0.6);
+  g.rotation.set(-0.12, 0, -0.45);
+  return holder;
+}
+
+/** A hood: a lathe dome over the crown that drapes down the back of the neck, open at the face. */
+function buildHood(): Object3D {
+  const g = new Group();
+  const cloth = lambert(0x4d4a3c, { side: true });
+  const prof = [new Vector2(0.001, 0.98), new Vector2(0.36, 0.94), new Vector2(0.56, 0.78), new Vector2(0.6, 0.5), new Vector2(0.56, 0.14), new Vector2(0.46, 0.0)];
+  // phi 0 is +z (the face): sweep from just past the right temple round the back to the left temple.
+  const dome = mesh(new LatheGeometry(prof, 14, 0.5 * Math.PI, TAU - Math.PI), cloth);
+  g.add(dome);
+  const point = mesh(new ConeGeometry(0.24, 0.5, 5), cloth);
+  point.position.set(0, 0.95, -0.4);
+  point.rotation.x = -1.1;
+  g.add(point);
+  return g;
+}
+
+/** A plain iron helm: a rounded cap with a brow band, a short nose guard and a low ridge. */
+function buildHelm(): Object3D {
+  const g = new Group();
+  const iron = lambert(0x8a919a, { side: true });
+  const dark = lambert(0x5d636b);
+  const cap = mesh(new SphereGeometry(0.62, 12, 6, 0, TAU, 0, Math.PI * 0.55), iron);
+  cap.scale.set(1, 0.95, 1.02);
+  cap.position.y = 0.42;
+  g.add(cap);
+  const band = mesh(new TorusGeometry(0.6, 0.045, 4, 16), dark);
+  band.rotation.x = Math.PI / 2;
+  band.position.y = 0.55;
+  g.add(band);
+  const nasal = mesh(new BoxGeometry(0.07, 0.3, 0.05), dark);
+  nasal.position.set(0, 0.42, 0.6);
+  g.add(nasal);
+  const ridge = mesh(new BoxGeometry(0.05, 0.05, 0.9), dark);
+  ridge.position.set(0, 1.03, 0);
+  g.add(ridge);
+  return g;
+}
+
+/** A thin gold circlet with small points and a gem at the brow. */
+function buildCirclet(): Object3D {
+  const g = new Group();
+  const gold = lambert(0xe2b13c, { glow: 0.22 });
+  const ring = mesh(new TorusGeometry(0.52, 0.035, 4, 20), gold);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.56;
+  g.add(ring);
+  for (let i = 0; i < 5; i++) {
+    const a = ((i - 2) / 5) * 2.4;
+    const spike = mesh(new ConeGeometry(0.035, 0.14, 4), gold);
+    spike.position.set(Math.sin(a) * 0.52, 0.64, Math.cos(a) * 0.52);
+    g.add(spike);
+  }
+  const gem = mesh(new SphereGeometry(0.07, 6, 4), lambert(0xd13a4a, { glow: 0.7 }));
+  gem.scale.set(1, 1.2, 0.8);
+  gem.position.set(0, 0.58, 0.53);
+  g.add(gem);
+  return g;
+}
+
+/** The iron cap with a long plume of horsehair arching over the crown to the back. */
+function buildPlumeHelm(): Object3D {
+  const g = new Group();
+  g.add(buildHelm());
+  const curve = new QuadraticBezierCurve3(new Vector3(0, 1.0, 0.35), new Vector3(0, 1.65, -0.05), new Vector3(0, 1.05, -0.8));
+  g.add(mesh(ribbon(curve, new Vector3(1, 0, 0), (t) => 0.3 * Math.pow(Math.sin(Math.PI * (0.05 + 0.9 * t)), 0.6) + 0.04, 10), lambert(0xb02a30, { side: true })));
+  const mount = mesh(new BoxGeometry(0.12, 0.1, 0.34), lambert(0x6d4a1c));
+  mount.position.set(0, 1.04, 0.3);
+  g.add(mount);
+  return g;
+}
+
+/** A staff with a glowing gem cradled in a claw at the top; held at the hand, shaft along +y. */
+function buildStaff(): Object3D {
+  const g = new Group();
+  const wood = lambert(0x5b4128);
+  const shaft = mesh(new CylinderGeometry(0.035, 0.045, 1.9, 5), wood);
+  shaft.position.y = 0.55;
+  g.add(shaft);
+  const crown = mesh(new CylinderGeometry(0.1, 0.045, 0.2, 5), lambert(0x3d2b19));
+  crown.position.y = 1.55;
+  g.add(crown);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU;
+    g.add(tube([new Vector3(Math.sin(a) * 0.1, 1.6, Math.cos(a) * 0.1), new Vector3(Math.sin(a) * 0.17, 1.78, Math.cos(a) * 0.17), new Vector3(Math.sin(a) * 0.06, 1.95, Math.cos(a) * 0.06)], 0.025, 0x3d2b19, false, 3));
+  }
+  const gem = mesh(new SphereGeometry(0.115, 8, 5), lambert(0x58c8ff, { glow: 0.9 }));
+  gem.scale.set(1, 1.25, 1);
+  gem.position.y = 1.78;
+  g.add(gem);
+  const halo = lambert(0x58c8ff, { glow: 1 });
+  halo.transparent = true;
+  halo.opacity = 0.22;
+  halo.depthWrite = false;
+  const light = mesh(new SphereGeometry(0.19, 8, 5), halo);
+  light.position.y = 1.78;
+  light.castShadow = false;
+  g.add(light);
+  return g;
+}
+
+/** A knobbed club studded with iron spikes: a tapered lathe with spike cones round its head. */
+function buildSpikedClub(): Object3D {
+  const g = new Group();
+  const prof = [new Vector2(0.001, -0.2), new Vector2(0.045, -0.18), new Vector2(0.05, 0.1), new Vector2(0.1, 0.5), new Vector2(0.17, 0.85), new Vector2(0.18, 1.0), new Vector2(0.001, 1.08)];
+  g.add(mesh(new LatheGeometry(prof, 8), lambert(0x6a4a2a)));
+  const iron = lambert(0x8c939b);
+  for (let r = 0; r < 2; r++) {
+    const y = 0.68 + r * 0.22;
+    const rad = 0.13 + r * 0.04;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * TAU + r * 0.5;
+      const sp = mesh(new ConeGeometry(0.035, 0.15, 4), iron);
+      sp.position.set(Math.sin(a) * rad, y, Math.cos(a) * rad);
+      sp.rotation.set(Math.cos(a) * Math.PI * 0.5, 0, -Math.sin(a) * Math.PI * 0.5);
+      g.add(sp);
+    }
+  }
+  const tip = mesh(new ConeGeometry(0.035, 0.14, 4), iron);
+  tip.position.y = 1.14;
+  g.add(tip);
+  const wrap = mesh(new CylinderGeometry(0.052, 0.052, 0.2, 6), lambert(0x2f2218));
+  g.add(wrap);
+  return g;
+}
+
+/** A heavy two-bladed axe on a long haft. */
+function buildAxe(): Object3D {
+  const g = new Group();
+  const haft = mesh(new CylinderGeometry(0.04, 0.045, 1.5, 5), lambert(0x5b4128));
+  haft.position.y = 0.4;
+  g.add(haft);
+  const steel = lambert(0xaeb6bf, { glow: 0.08, side: true });
+  for (const s of [1, -1]) {
+    const shape = new Shape();
+    shape.moveTo(0, -0.18);
+    shape.lineTo(0.18 * s, -0.34);
+    shape.quadraticCurveTo(0.42 * s, -0.04, 0.18 * s, 0.3);
+    shape.lineTo(0, 0.2);
+    shape.closePath();
+    const blade = new ExtrudeGeometry(shape, { depth: 0.05, bevelEnabled: false });
+    blade.translate(0, 0, -0.025);
+    const m = mesh(blade, steel);
+    m.position.y = 1.0;
+    g.add(m);
+  }
+  const spike = mesh(new ConeGeometry(0.04, 0.2, 4), lambert(0x8c939b));
+  spike.position.y = 1.25;
+  g.add(spike);
+  return g;
+}
+
+/** Two heavy shoulder plates, each a dome with a rim and a short spike. On the chest bone. */
+function buildPauldrons(): Object3D {
+  const g = new Group();
+  const plate = lambert(0x6f747c, { side: true });
+  const rim = lambert(0x3f4349);
+  for (const s of [1, -1]) {
+    const dome = mesh(new SphereGeometry(0.27, 8, 5, 0, TAU, 0, Math.PI * 0.55), plate);
+    dome.scale.set(1, 0.8, 1.1);
+    dome.position.set(0.5 * s, 0.25, 0);
+    dome.rotation.z = -0.35 * s;
+    g.add(dome);
+    const ring = mesh(new TorusGeometry(0.255, 0.03, 4, 10), rim);
+    ring.position.copy(dome.position);
+    ring.position.y -= 0.03;
+    ring.rotation.set(Math.PI / 2, 0, 0.35 * s);
+    g.add(ring);
+    const spike = mesh(new ConeGeometry(0.05, 0.22, 4), rim);
+    spike.position.set(0.58 * s, 0.5, 0);
+    spike.rotation.z = -0.5 * s;
+    g.add(spike);
+  }
+  return g;
+}
+
+/** A round wooden shield with an iron boss and rim, strapped to the left forearm, face outward. */
+function buildRoundShield(): Object3D {
+  const g = new Group();
+  const disc = mesh(new CylinderGeometry(0.46, 0.46, 0.06, 14), lambert(0x7a5430));
+  disc.rotation.x = Math.PI / 2;
+  g.add(disc);
+  g.add(mesh(new TorusGeometry(0.46, 0.035, 4, 16), lambert(0x6d737b)));
+  const boss = mesh(new SphereGeometry(0.12, 8, 4, 0, TAU, 0, Math.PI / 2), lambert(0xa0a7af));
+  boss.rotation.x = Math.PI / 2;
+  boss.position.z = 0.03;
+  g.add(boss);
+  const holder = new Group();
+  holder.add(g);
+  g.position.set(0.0, 0.2, 0.28);
+  g.rotation.y = Math.PI / 2;
+  return holder;
+}
+
 // ---- body -------------------------------------------------------------------
 
 function buildSash(): Object3D {
@@ -346,6 +587,16 @@ export const ACCESSORIES = {
   cutlass: { bone: 'handR', build: buildCutlass },
   sash: { bone: 'hips', build: buildSash },
   longcoat: { bone: 'hips', build: buildCoat },
+  quiver: { bone: 'chest', build: buildQuiver },
+  hood: { bone: 'head', build: buildHood },
+  helm: { bone: 'head', build: buildHelm },
+  circlet: { bone: 'head', build: buildCirclet },
+  plume_helm: { bone: 'head', build: buildPlumeHelm },
+  staff: { bone: 'handR', build: buildStaff },
+  spiked_club: { bone: 'handR', build: buildSpikedClub },
+  axe: { bone: 'handR', build: buildAxe },
+  pauldrons: { bone: 'chest', build: buildPauldrons },
+  round_shield: { bone: 'handL', build: buildRoundShield },
 } as const satisfies Record<string, AccessoryDef>;
 
 export type AccessoryId = keyof typeof ACCESSORIES;

@@ -516,7 +516,7 @@ class RendererImpl implements RendererWithDebug {
     }
   }
 
-  spawnEntity(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size }): void {
+  spawnEntity(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size; defId?: string; named?: boolean }): void {
     this.entities.spawn(id, visual, pos, opts);
   }
 

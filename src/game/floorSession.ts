@@ -380,7 +380,7 @@ export class FloorSession {
     }
     for (const m of state.monsters) {
       const c = m.creature;
-      this.spawn(c.id, c.visual, c.pos, { faction: c.faction, size: c.size });
+      this.spawn(c.id, c.visual, c.pos, { faction: c.faction, size: c.size, defId: c.defId, named: !!c.epithet });
       renderer.setEntityState(c.id, { visible: false, hpFraction: 1 });
       state.entityVisible.set(c.id, false);
     }

@@ -21,7 +21,9 @@ import {
 import type { AnimationAction, Material, MeshLambertMaterial, Object3D, Quaternion } from 'three';
 import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../core/types';
 import { hpBandOf } from '../core/hpBand';
-import type { ModelCache } from './modelCache';
+import type { ModelCache, ModelLook } from './modelCache';
+import { variationFor } from './variation';
+import { gearRoleOf, isUnique, monsterDef } from './monsterGear';
 import { coversTarget } from './occlusion';
 import { createStandIn } from './standins';
 import { buildObjectFigure, objectPack } from './objectModels';
@@ -153,6 +155,9 @@ export class Entity {
   activeShot: AnimationAction | null = null;
   swapToken = 0;
   height = 1.8;
+  /** Per-instance size offset from src/render/variation.ts (1, 1 = none). */
+  varyScale = 1;
+  varyWidth = 1;
 
   constructor(
     readonly id: string,
@@ -177,14 +182,14 @@ export class Entity {
 
   /** Scale policy: stand-ins by Size, models by manifest scale (already in the figure) times VisualSpec.scale. */
   applyFigureScale(): void {
-    const vs = this.spec.scale ?? 1;
+    const vs = (this.spec.scale ?? 1) * this.varyScale;
     this.scale = (this.figure.kind === 'model' || this.figure.kind === 'rest' ? 1 : SIZE_SCALE[this.size]) * vs * this.grow;
     this.height = this.figure.height * this.scale;
     const r = Math.min(2.4, Math.max(0.8, 0.28 * this.height + 0.35)); // capped so a dragon does not swallow clicks meant for neighbouring cells
     const h = Math.max(1.5, this.height + 0.3);
     this.proxy.scale.set(r, h, r);
     this.proxy.position.y = h / 2;
-    const w = this.spec.widthScale ?? 1;
+    const w = (this.spec.widthScale ?? 1) * this.varyWidth;
     this.body.scale.set(this.scale * w, this.scale, this.scale * w);
     if (this.bar) this.bar.position.y = this.height + 0.5;
   }
@@ -274,10 +279,25 @@ export class EntityManager {
 
   // ---- lifecycle ---------------------------------------------------------
 
-  spawn(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size }): void {
+  spawn(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size; defId?: string; named?: boolean }): void {
     if (this.entities.has(id)) this.remove(id);
     const fig = createStandIn(visual.model, visual.tint, opts.faction, this.host.theme());
     const e = new Entity(id, opts.faction, opts.size, visual, pos, fig, this.proxyGeo, this.proxyMat);
+    // Per-instance look (size, colour, animation phase, role gear) for ordinary enemies only: not the hero, companions, objects or summons.
+    const look: ModelLook = {};
+    const def = opts.faction === 'enemy' && opts.defId ? monsterDef(opts.defId) : undefined;
+    if (def) {
+      const unique = isUnique(def, opts.named ? 'named' : undefined);
+      const vary = variationFor(id, unique);
+      look.variation = vary;
+      look.seed = id;
+      look.gearRole = gearRoleOf(def);
+      if (vary) {
+        e.varyScale = vary.scale;
+        e.varyWidth = vary.width;
+        e.applyFigureScale();
+      }
+    }
     this.setCastShadow(e);
     if (opts.faction === 'enemy') {
       e.footRing = new Mesh(this.footGeo, this.footMat);
@@ -304,7 +324,7 @@ export class EntityManager {
       if (packsReady([pack])) swap();
       else void loadPropModels('', [pack]).then(swap);
     }
-    void this.host.models.create(visual.model, visual.tint, visual).then((model) => {
+    void this.host.models.create(visual.model, visual.tint, def ? { ...visual, look } : visual).then((model) => {
       if (!model) return;
       const cur = this.entities.get(id);
       if (cur !== e || e.swapToken !== token) {
@@ -600,6 +620,7 @@ export class EntityManager {
     e.baseAction = want;
     if (want) {
       want.reset();
+      if (e.figure.loopPhase !== undefined) want.time = e.figure.loopPhase * want.getClip().duration;
       if (fade) want.fadeIn(0.15);
       want.play();
     }

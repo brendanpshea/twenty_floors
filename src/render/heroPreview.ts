@@ -1,6 +1,7 @@
 import { AmbientLight, Color, DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import type { VisualSpec } from '../core/types';
 import { ModelCache } from './modelCache';
+import type { ModelLook } from './modelCache';
 import type { Figure } from './standins';
 
 /**
@@ -35,9 +36,9 @@ export class HeroPreview {
   }
 
   /** Show these looks side by side (a creation screen passes one). Replaces what was shown. */
-  async show(visuals: VisualSpec[]): Promise<void> {
+  async show(visuals: VisualSpec[], looks?: (ModelLook | undefined)[]): Promise<void> {
     const token = ++this.token;
-    const made = await Promise.all(visuals.map((v) => this.models.create(v.model, v.tint, v)));
+    const made = await Promise.all(visuals.map((v, i) => this.models.create(v.model, v.tint, looks?.[i] ? { ...v, look: looks[i] } : v)));
     if (token !== this.token) {
       for (const f of made) f?.dispose();
       return;
@@ -47,15 +48,18 @@ export class HeroPreview {
     made.forEach((fig, i) => {
       if (!fig) return;
       const v = visuals[i]!;
-      const s = v.scale ?? 1;
-      const w = s * (v.widthScale ?? 1);
+      const vary = looks?.[i]?.variation;
+      const s = (v.scale ?? 1) * (vary?.scale ?? 1);
+      const w = s * (v.widthScale ?? 1) * (vary?.width ?? 1);
       const holder = new Group();
       fig.root.scale.set(w, s, w);
       holder.add(fig.root);
       holder.position.x = (i - (visuals.length - 1) / 2) * spacing;
       this.rig.add(holder);
       this.figures.push(fig);
-      fig.actions?.idle?.play();
+      const idle = fig.actions?.idle;
+      idle?.play();
+      if (idle && fig.loopPhase !== undefined) idle.time = fig.loopPhase * idle.getClip().duration;
     });
     this.count = visuals.length;
     this.rig.rotation.y = 0;

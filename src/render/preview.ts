@@ -275,13 +275,13 @@ async function setup(): Promise<void> {
   cast.forEach((m, i) => {
     const cell = bestiary ? { x: 4 + (i % 6) * 3, y: 4 + Math.floor(i / 6) * 3 } : pick(3 + i, 0);
     monsters.set(m.id, { hp: 20, max: 20, cell: { ...cell } });
-    renderer.spawnEntity(m.id, m.visual, cell, { faction: 'enemy', size: m.size });
+    renderer.spawnEntity(m.id, m.visual, cell, { faction: 'enemy', size: m.size, defId: m.id });
   });
   if (params.get('enc') === '2') {
     const defs = new Map(MONSTERS.map((m) => [m.id, m]));
     for (const p of encPlaced) {
       const d = defs.get(p.creature.defId);
-      if (d) renderer.spawnEntity(p.creature.id, d.visual, p.creature.pos, { faction: 'enemy', size: d.size });
+      if (d) renderer.spawnEntity(p.creature.id, d.visual, p.creature.pos, { faction: 'enemy', size: d.size, defId: d.id });
     }
     // `marks=1`: the dragon's lair effects as the fight shows them: strikes announced and a lingering zone, round the dragon's room.
     const lair = plan.lair;

@@ -8,6 +8,19 @@ import type { AnimName, AssetManifest, ModelEntry, VisualPart, VisualSpec } from
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
 import { buildAccessory } from './accessories';
+import { jitterColor } from './variation';
+import type { Variation } from './variation';
+import { pickGear, rigGearOf, slotsFor } from './monsterGear';
+import type { GearRole } from './monsterGear';
+
+/** The per-instance part of a figure's look (src/render/variation.ts, monsterGear.ts); absent for the hero, companions, objects and summons. */
+export interface ModelLook {
+  variation?: Variation | null;
+  /** The role to draw auto gear for, with the id that seeds the draw. Ignored when the visual names its own accessories. */
+  gearRole?: GearRole;
+  seed?: string;
+}
+export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'> & { look?: ModelLook };
 
 interface Loaded {
   scene: Object3D;
@@ -68,7 +81,7 @@ export class ModelCache {
   }
 
   /** Resolves with a model figure for the key, or null if unavailable. */
-  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'>): Promise<Figure | null> {
+  async create(key: string, tint: number | undefined, extra?: ModelExtra): Promise<Figure | null> {
     await this.manifestReady;
     if (this.disposed) return null;
     const entry: ModelEntry | undefined = this.manifest.models[key];
@@ -108,7 +121,7 @@ export class ModelCache {
     await Promise.race([Promise.all(jobs), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
   }
 
-  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'>): Figure {
+  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: ModelExtra): Figure {
     const root = new Group();
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
@@ -167,6 +180,19 @@ export class ModelCache {
         }
       });
     }
+    // Per-instance colour shift on the body's own materials (already private clones); skin and fur shift more than cloth.
+    const vary = extra?.look?.variation ?? null;
+    if (vary) {
+      inner.traverse((o) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh) return;
+        const skin = /head|jaw|skull/i.test(mesh.name) || (extra?.bare ?? []).some((b) => mesh.name.toLowerCase().includes(b.toLowerCase()));
+        for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+          const c = (m as Material & { color?: Color }).color;
+          if (c) jitterColor(c, vary, skin);
+        }
+      });
+    }
     // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
     if (extra?.parts?.length) {
       for (const part of extra.parts) {
@@ -179,9 +205,32 @@ export class ModelCache {
         for (const sx of part.mirror ? [1, -1] : [1]) bone.add(buildPart(part, mat, sx));
       }
     }
+    let gearIds: string[] = [];
     // Coded gear (hats, patches, weapons) rides on the same bones; it is disposed with the figure.
     const gear: { dispose(): void }[] = [];
-    for (const id of extra?.accessories ?? []) {
+    const wear = [...(extra?.accessories ?? [])];
+    // Role gear: only without explicit accessories, only on a rig with the bones, only in slots the model leaves free.
+    if (!wear.length && extra?.look?.gearRole && extra.look.seed) {
+      const names: string[] = [];
+      inner.traverse((o) => {
+        if ((o as Mesh).isMesh) names.push(o.name);
+      });
+      const rig = rigGearOf(names);
+      const has = (b: VisualPart['bone']): boolean => !!boneFor(inner, b);
+      const slots = slotsFor({ head: has('head'), chest: has('chest'), hips: has('hips'), handR: has('handR'), handL: has('handL') }, rig);
+      const picked = pickGear(extra.look.gearRole, extra.look.seed, slots);
+      for (const id of picked) {
+        // A held weapon replaces the model's own.
+        if (id === 'staff' || id === 'spiked_club' || id === 'axe') {
+          inner.traverse((o) => {
+            if ((o as Mesh).isMesh && rig.weapons.includes(o.name)) o.visible = false;
+          });
+        }
+        wear.push(id);
+      }
+      gearIds = picked;
+    }
+    for (const id of wear) {
       const acc = buildAccessory(id);
       const bone = acc && boneFor(inner, acc.bone);
       if (!acc || !bone) {
@@ -192,7 +241,11 @@ export class ModelCache {
       mats.push(...acc.materials);
       gear.push(acc);
     }
-    if (extra?.fur) dressFur(inner, extra.fur, mats);
+    if (extra?.fur) {
+      const before = mats.length;
+      dressFur(inner, extra.fur, mats);
+      if (vary) for (const m of mats.slice(before)) if ((m as Material & { color?: Color }).color) jitterColor((m as Material & { color: Color }).color, vary, true);
+    }
     root.updateMatrixWorld(true);
     const height = Math.max(0.3, new Box3().setFromObject(root).max.y);
     const mixer = new AnimationMixer(inner);
@@ -203,7 +256,11 @@ export class ModelCache {
       const clip = AnimationClip.findByName(loaded.clips, name);
       if (!clip) continue;
       const act = mixer.clipAction(clip);
-      if (a === 'idle' || a === 'walk') act.setLoop(LoopRepeat, Infinity);
+      if (a === 'idle' || a === 'walk') {
+        act.setLoop(LoopRepeat, Infinity);
+        // Groups should not sway in step: loops of this figure run a touch faster or slower (attacks and deaths keep their speed).
+        if (vary) act.setEffectiveTimeScale(vary.rate);
+      }
       else {
         act.setLoop(LoopOnce, 1);
         act.clampWhenFinished = true;
@@ -217,6 +274,8 @@ export class ModelCache {
       height,
       baseOpacity,
       kind: 'model',
+      loopPhase: vary?.phase,
+      gearIds,
       mixer,
       actions,
       dispose() {

@@ -26,6 +26,10 @@ export interface Figure {
   kind: 'humanoid' | 'beast' | 'blob' | 'chest' | 'model' | 'rest';
   /** Self-animating figures (rest sites): called every frame. castU is the cast progress 0..1, or -1. */
   tick?(time: number, castU: number, spent: boolean): void;
+  /** Start phase (0..1 of the clip) of the looping idle and walk clips: set by per-instance variation. */
+  loopPhase?: number;
+  /** Auto gear worn (accessory ids), for tests and previews. */
+  gearIds?: string[];
   mixer?: AnimationMixer;
   actions?: Partial<Record<AnimName, AnimationAction>>;
   dispose(): void;

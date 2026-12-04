@@ -2135,7 +2135,7 @@ export interface Renderer3D {
    * Every creature occupies exactly one cell in this milestone, whatever its
    * Size: the entity is centred on `pos` and Size only affects how big it is drawn.
    */
-  spawnEntity(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size }): void;
+  spawnEntity(id: string, visual: VisualSpec, pos: GridPos, opts: { faction: Faction; size: Size; defId?: string; named?: boolean }): void;
   removeEntity(id: string): void;
   /** Animate an entity along a path; resolves when it arrives. */
   moveEntity(id: string, path: GridPos[]): Promise<void>;
