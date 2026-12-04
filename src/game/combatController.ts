@@ -43,7 +43,7 @@ import { buildObjective } from '../rules/objectives';
 import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
-import { afterFightAlly, parleyAlly, placeAlly, runParley } from './parley';
+import { afterFightAlly, openCarrier, parleyAlly, placeAlly, runParley } from './parley';
 import type { FightOp, FightRecord } from './resume';
 
 type Mode = 'move' | 'target' | 'point';
@@ -119,7 +119,8 @@ export class CombatController {
     this.busy = true;
     let monsters = foes;
     try {
-      monsters = (await runParley(this.ctx, foes)).monsters;
+      // Only a fight with an open parley waits here: any other fight starts in the same tick, as it always did.
+      if (openCarrier(this.ctx, foes)) monsters = (await runParley(this.ctx, foes)).monsters;
     } catch (err) {
       console.warn('The parley failed', err);
     }

@@ -1,14 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { GridPos } from '../core/types';
 import { newCompanionState } from '../rules';
 import type { ObjectivePlan } from '../rules/objectives';
 import type { RunState } from './deps';
+import { PARLEY_CONTROL } from '../rules/parley';
 import { FloorSession } from './floorSession';
 import { quickCharacter } from './quickBuild';
 import { fightFingerprint, parseResume } from './resume';
 import type { FloorSnapshot } from './resume';
 import { makeHarness, until } from './testing/fakes';
 import type { Harness } from './testing/fakes';
+
+// These tests search seeded floors for a particular fight; parley swaps a talker in as the key carrier on some floors and so changes which fights exist. Pinned off here.
+beforeAll(() => { PARLEY_CONTROL.mode = 'off'; });
+afterAll(() => { PARLEY_CONTROL.mode = 'auto'; });
 
 function run(runSeed: number, depth: number): RunState {
   return { slot: 1, runSeed, depth, pc: quickCharacter(depth), shortRestsLeft: 1, companion: newCompanionState('blink_dog', depth) };

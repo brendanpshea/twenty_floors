@@ -42,7 +42,7 @@ export function parleyPuzzle(ctx: SessionCtx, carrier: MonsterState): { puzzle: 
 }
 
 /** The hostile talker among the foes a fight is about to start with, when its game has not been offered yet. */
-function openCarrier(ctx: SessionCtx, monsters: MonsterState[]): MonsterState | undefined {
+export function openCarrier(ctx: SessionCtx, monsters: MonsterState[]): MonsterState | undefined {
   const { state, deps } = ctx;
   const p = state.parley;
   if (!p || p.phase !== 'open' || deps.options.peace) return undefined;
