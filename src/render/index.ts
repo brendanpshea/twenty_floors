@@ -21,6 +21,7 @@ import { CellKind } from '../core/types';
 import { CameraRig } from './camera';
 import { fitFrame } from './framing';
 import { commandFor, planActionFrame } from './actionFrame';
+import { CAMERA_TUNING, defaultDistance } from './cameraTuning';
 import { EntityManager } from './entities';
 import { Effects } from './effects';
 import { setChestDetail } from './standins';
@@ -317,6 +318,34 @@ class RendererImpl implements RendererWithDebug {
     this.gl.setPixelRatio(this.lite ? 0.7 : Math.min(dpr, PIXEL_RATIO[this.quality]));
     this.gl.setSize(w, h, false);
     this.rig.resize(w, h);
+    if (this.adaptiveZoom && !this.lite) this.refreshDefaultZoom(true);
+  }
+
+  /** The default zoom follows the viewport once a floor is on (the title backdrop and previews keep their own distance). */
+  private adaptiveZoom = false;
+
+  /** Camera moves cut instead of easing: reduced motion, or the animation speed is Skip. */
+  private get cutCamera(): boolean {
+    return this.effects.reducedMotion || this.animSpeed === 'skip';
+  }
+
+  /**
+   * Work out the default camera distance from the viewport (src/render/cameraTuning.ts): how much floor the clear part of the
+   * screen should show on this size of screen. The rig rests there unless the player has zoomed by hand.
+   */
+  refreshDefaultZoom(instant: boolean): void {
+    if (this.cssW < 2 || this.cssH < 2 || this.rig.overview) return;
+    const box = this.clearBox(0);
+    const d = defaultDistance({ width: this.cssW, height: this.cssH, yaw: this.rig.yaw, pitch: this.rig.pitch, fov: this.rig.camera.fov, ...(box ? { box } : {}) });
+    this.rig.setDefaultDist(d, instant);
+  }
+
+  /** The View entry of the menu (and Home): the default zoom again, and the camera back on the hero. */
+  resetView(): void {
+    this.refreshDefaultZoom(false);
+    this.rig.resetZoom(this.cutCamera);
+    this.actionZoom = null;
+    this.preFrame = null;
   }
 
   private applyQuality(): void {
@@ -411,6 +440,7 @@ class RendererImpl implements RendererWithDebug {
     occScale.v = look.wallStyle === 'foliage' ? 1.7 : 1;
     this.lighting.setLights(plan.lights, (x, y) => this.groundAt(x, y));
     this.rig.setBounds(plan.width, plan.height, CELL);
+    this.adaptiveZoom = true;
     this.picker.setFloor(plan.width, plan.height, floor.topH, floor.wallBase);
     this.gl.toneMappingExposure = 1.0;
     this.applyQuality();
@@ -629,8 +659,8 @@ class RendererImpl implements RendererWithDebug {
     const rig = this.rig;
     const v = new Vector3();
     const at = this.followId && this.entities.position(this.followId, v) ? { x: v.x, z: v.z } : { x: rig.target.x, z: rig.target.z };
-    const box = this.clearBox(0.05);
-    const edge = this.clearBox(0) ?? { left: -1, right: 1, top: 1, bottom: -1 };
+    const box = this.clearBox(CAMERA_TUNING.frameMargin);
+    const edge = this.clearBox(CAMERA_TUNING.onScreenMargin) ?? { left: -1, right: 1, top: 1, bottom: -1 };
     const plan = planActionFrame(input, {
       x: at.x,
       z: at.z,
@@ -643,7 +673,7 @@ class RendererImpl implements RendererWithDebug {
       ...(box ? { box } : {}),
       edge,
     });
-    const cmd = commandFor(plan, this.effects.reducedMotion);
+    const cmd = commandFor(plan, this.cutCamera);
     const out = { moved: cmd.kind !== 'stay', followed: cmd.kind === 'follow', heroKept: plan.heroKept, fits: plan.fits };
     if (cmd.kind === 'stay') return out;
     if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
@@ -666,7 +696,7 @@ class RendererImpl implements RendererWithDebug {
     return new Promise((resolve) => {
       const tick = (): void => {
         const near = Math.hypot(rig.focus.x - rig.target.x, rig.focus.z - rig.target.z) < 0.35 && Math.abs(rig.viewDist - rig.wantDist) < 0.4;
-        if (near || this.effects.reducedMotion || performance.now() - t0 >= maxMs || document.hidden) {
+        if (near || this.cutCamera || performance.now() - t0 >= maxMs || document.hidden) {
           this.settling = false;
           resolve();
         } else requestAnimationFrame(tick);
@@ -677,7 +707,7 @@ class RendererImpl implements RendererWithDebug {
 
   frameCombat(ids: string[]): void {
     const v = new Vector3();
-    const at = (id: string): { x: number; z: number; y: number } | null => (this.entities.position(id, v) ? { x: v.x, z: v.z, y: 1.4 } : null);
+    const at = (id: string): { x: number; z: number; y: number } | null => (this.entities.position(id, v) ? { x: v.x, z: v.z, y: CAMERA_TUNING.figureHeight } : null);
     const hero = at('player');
     if (!hero) return;
     const comp = ids.includes('companion') ? at('companion') : null;
@@ -688,9 +718,12 @@ class RendererImpl implements RendererWithDebug {
       .filter((p): p is { x: number; z: number; y: number } => p !== null)
       .sort((a, b) => Math.hypot(a.x - hero.x, a.z - hero.z) - Math.hypot(b.x - hero.x, b.z - hero.z));
     const rig = this.rig;
+    if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
+    // The combat HUD is up: the default distance for this layout (the camera only ever backs off from the distance it has now).
+    if (this.adaptiveZoom) this.refreshDefaultZoom(false);
     // Fit inside the part of the view the HUD leaves clear (on a phone the panels take much of the lower half).
     const safe = this.marks?.safeRect(this.cssW, this.cssH);
-    const pad = 0.05;
+    const pad = CAMERA_TUNING.frameMargin;
     const box = safe
       ? {
           left: (safe.left / this.cssW) * 2 - 1 + pad,
@@ -715,7 +748,7 @@ class RendererImpl implements RendererWithDebug {
     if (!res.fits) res = fitFrame(req(foes.length)); // nothing fits: the middle of the hero and the nearest hostile, as far out as allowed
     if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
     this.followId = null;
-    rig.frameTo(res.x, res.z, res.dist, this.effects.reducedMotion);
+    rig.frameTo(res.x, res.z, res.dist, this.cutCamera);
     this.preFrame.moves = rig.userMoves;
   }
 
@@ -723,7 +756,20 @@ class RendererImpl implements RendererWithDebug {
     const p = this.preFrame;
     this.preFrame = null;
     if (!p || this.rig.userMoves !== p.moves) return;
-    this.rig.setView({ dist: p.dist }, this.effects.reducedMotion);
+    this.rig.setView({ dist: this.rig.restDist }, this.cutCamera);
+  }
+
+  returnToHero(): void {
+    const z = this.actionZoom;
+    this.actionZoom = null;
+    let recentre = false;
+    // An action backed the camera off: the distance the player had returns, unless they have zoomed or panned since.
+    if (z && this.rig.userMoves === z.moves) {
+      this.rig.setView({ dist: z.dist }, this.cutCamera);
+      recentre = true;
+    }
+    const hero = this.entityCell('player');
+    if (hero && (recentre || !this.isOnScreen('player'))) this.focusCamera(hero, { instant: this.cutCamera });
   }
 
   private followId: string | null = null;
@@ -732,7 +778,7 @@ class RendererImpl implements RendererWithDebug {
     if (id === 'player' && this.actionZoom) {
       const z = this.actionZoom;
       this.actionZoom = null;
-      if (this.rig.userMoves === z.moves) this.rig.setView({ dist: z.dist }, this.effects.reducedMotion);
+      if (this.rig.userMoves === z.moves) this.rig.setView({ dist: z.dist }, this.cutCamera);
     }
     this.followId = id;
     if (id === null) {

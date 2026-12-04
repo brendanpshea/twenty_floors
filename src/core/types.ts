@@ -2241,6 +2241,13 @@ export interface Renderer3D {
   cameraSettled?(maxMs: number): Promise<void>;
   /** How many times the player has moved the camera by hand (drag, pinch, wheel, keys). */
   cameraMoves?(): number;
+  /**
+   * The hero's turn in a fight: undo an action zoom-out and come back to the hero when the camera was sent away, or recentre when the
+   * hero is off screen; does nothing when the hero is in view and the camera has not been moved for the enemy. Keeps the player's zoom.
+   */
+  returnToHero?(): void;
+  /** The View entry of the menu: the default zoom for this screen and the camera on the hero again. */
+  resetView?(): void;
   /** After a fight: undo the zoom-out of the opening frame, unless the player has zoomed or panned since. */
   releaseCombatFrame?(): void;
   start(): void;
@@ -2927,5 +2934,7 @@ export type MenuResult =
   | { type: 'chatter'; mode: ChatterMode }
   | { type: 'blood'; on: boolean }
   | { type: 'followEnemyTurns'; on: boolean }
+  /** Back to the default zoom for this screen, camera on the hero. */
+  | { type: 'resetView' }
   | { type: 'howToPlay' }
   | { type: 'abandon' };
