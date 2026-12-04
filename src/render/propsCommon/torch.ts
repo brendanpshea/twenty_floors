@@ -5,9 +5,7 @@ import { palette } from './shared';
 import type { CommonGeo } from './shared';
 
 const flameParts = (g: GeoBuilder, x: number, y: number, z: number, s: number): void => {
-  g.cone(0.13 * s, 0.42 * s, 6, 0xffffff, { x, y: y + 0.2 * s, z, shade: 1.0 });
-  g.cone(0.08 * s, 0.3 * s, 5, 0xffffff, { x: x + 0.02 * s, y: y + 0.17 * s, z, rz: 0.2, shade: 1.9 });
-  g.cone(0.07 * s, 0.26 * s, 5, 0xffffff, { x: x - 0.05 * s, y: y + 0.13 * s, z: z + 0.03, rz: -0.35, shade: 1.3 });
+  g.flame(x, y, z, s);
 };
 
 /**

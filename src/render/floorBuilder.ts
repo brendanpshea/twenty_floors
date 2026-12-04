@@ -26,6 +26,7 @@ import type { LiquidKind } from './liquid';
 import type { ThemeLook } from './themeLooks';
 import { CELL, STEP, clamp, hash2, propScatter } from './util';
 import type { MacroFeature, SlabLayout } from './floorWear';
+import { applyLightPools, computeLightMap } from './lightPools';
 import { createSurfaces } from './surfaces';
 import type { SurfaceStats } from './surfaces';
 import { chordOf, computeWearFields, crackMultiplier, pickLayouts, planMacros, resolveWear, sampleField, splitPoly, tileCuts } from './floorWear';
@@ -1524,6 +1525,7 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
     surf.apply(floorMat);
     disposables.push(surf);
   }
+  disposables.push(applyLightPools(floorMat, computeLightMap(plan), plan));
   const solids: Mesh[] = [];
   for (const b of chunks.values()) {
     if (b.pos.length === 0) continue;

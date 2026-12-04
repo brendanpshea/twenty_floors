@@ -8,8 +8,7 @@ import type { CommonGeo } from './shared';
 const build = (g: GeoBuilder): BufferGeometry | null => g.build();
 
 const flame = (g: GeoBuilder, x: number, y: number, z: number, s: number): void => {
-  g.cone(0.13 * s, 0.42 * s, 6, 0xffffff, { x, y: y + 0.2 * s, z, shade: 1.0 });
-  g.cone(0.08 * s, 0.3 * s, 5, 0xffffff, { x: x + 0.02 * s, y: y + 0.17 * s, z, rz: 0.2, shade: 1.9 });
+  g.flame(x, y, z, s);
 };
 
 /** Candles: 3-5 wax candles of different heights with melted lips and drips on a small pewter dish in a wax puddle; each has a flame. */

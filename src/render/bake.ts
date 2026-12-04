@@ -3,6 +3,7 @@ import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import type { ThemeLook } from './themeLooks';
 import { CELL, ENTITY_LIGHT, STEP } from './util';
+import { BAKE_LIGHT_SCALE } from './lightPools';
 import { SURFACE_TUNING, surfaceSetFor } from './surfaceGen';
 
 const WHITE = new Color(1, 1, 1);
@@ -90,7 +91,7 @@ export class Bake {
           }
           if (!vis) continue;
           const t = 1 - d / r;
-          const f0 = t * t * L.intensity * (look.lightGain / ENTITY_LIGHT) * 0.55;
+          const f0 = t * t * L.intensity * (look.lightGain / ENTITY_LIGHT) * 0.55 * BAKE_LIGHT_SCALE;
           const f = f0 / (1 + 0.55 * f0);
           const o = (j * lw + i) * 3;
           lat[o] = lat[o]! + c.r * f;

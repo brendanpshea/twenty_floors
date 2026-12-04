@@ -5,6 +5,7 @@ import { CellKind } from '../core/types';
 import type { FloorPlan, PropPlacement, QualityLevel } from '../core/types';
 import type { Bake } from './bake';
 import type { Fow } from './fow';
+import { makeFlameMaterial } from './fire';
 import { GeoBuilder } from './gb';
 import type { ThemeLook } from './themeLooks';
 import { BANNER_COLORS, MODEL_PROPS, activeVariants, packTexture, tintRgb, variantGeometry } from './propModels';
@@ -30,9 +31,7 @@ interface PropGeo {
 type Builder = (look: ThemeLook) => PropGeo;
 
 const flameParts = (g: GeoBuilder, x: number, y: number, z: number, s = 1): void => {
-  g.cone(0.13 * s, 0.42 * s, 6, 0xffffff, { x, y: y + 0.2 * s, z, shade: 1.0 });
-  g.cone(0.08 * s, 0.3 * s, 5, 0xffffff, { x: x + 0.02 * s, y: y + 0.17 * s, z, rz: 0.2, shade: 1.9 });
-  g.cone(0.07 * s, 0.26 * s, 5, 0xffffff, { x: x - 0.05 * s, y: y + 0.13 * s, z: z + 0.03, rz: -0.35, shade: 1.3 });
+  g.flame(x, y, z, s);
 };
 
 /** Tall double-sided bookcase (long axis along X, ~1.9 x 0.7 x 2.4): panelled frame, 4 shelves; with `spines` baked rows of book spines, without them the empty frame (the low tier fills it with propsTheme/bookshelfBooks.ts). */
@@ -1353,6 +1352,8 @@ export function buildProps(
   fow.patch(litMat, { instanced: true, occludeProps: true });
   const flameMat = new MeshBasicMaterial({ vertexColors: true });
   fow.patch(flameMat, { instanced: true, flicker: 0.16, occludeProps: true });
+  // Geometry with flame quads (GeoBuilder.flame) gets the flame shader; other 'flame' glow parts (forge slag, lantern glass) keep the plain flicker.
+  const fireMat = makeFlameMaterial(fow, look);
   const steadyMat = new MeshBasicMaterial({ vertexColors: true });
   fow.patch(steadyMat, { instanced: true, flicker: 0.07, occludeProps: true });
 
@@ -1449,7 +1450,7 @@ export function buildProps(
     const litGeo = grp.cry ?? (isModel ? grp.model! : grp.built.lit);
     const glowGeo = grp.cry || (isModel && !mp?.keepGlow) ? null : grp.built.glow;
     const lit = litGeo ? new InstancedMesh(litGeo, grp.cry ? cryKit!.material : isModel ? modelMat(grp.pack!) : litMat, n) : null;
-    const glow = glowGeo ? new InstancedMesh(glowGeo, grp.built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
+    const glow = glowGeo ? new InstancedMesh(glowGeo, glowGeo.getAttribute('flm') ? fireMat : grp.built.glowKind === 'flame' ? flameMat : steadyMat, n) : null;
     const accent = isModel && grp.built.accent ? new InstancedMesh(grp.built.accent, litMat, n) : null;
     if (grp.built.accent) geos.push(grp.built.accent);
     if (grp.built.lit) geos.push(grp.built.lit);
@@ -1548,6 +1549,7 @@ export function buildProps(
       for (const g of geos) g.dispose();
       litMat.dispose();
       flameMat.dispose();
+      fireMat.dispose();
       steadyMat.dispose();
       for (const m of texMats.values()) m.dispose();
       cryKit?.dispose();

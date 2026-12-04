@@ -4,10 +4,7 @@ import type { PG } from '../procgeoTheme';
 import type { ThemeLook } from '../themeLooks';
 
 const flameParts = (g: GeoBuilder, y: number, s: number): void => {
-  g.cone(0.13 * s, 0.42 * s, 6, 0xffffff, { y: y + 0.2 * s, shade: 1.0 });
-  g.cone(0.08 * s, 0.3 * s, 5, 0xffffff, { x: 0.03 * s, y: y + 0.17 * s, rz: 0.2, shade: 1.9 });
-  g.cone(0.07 * s, 0.26 * s, 5, 0xffffff, { x: -0.06 * s, y: y + 0.13 * s, z: 0.03, rz: -0.35, shade: 1.3 });
-  g.cone(0.06 * s, 0.22 * s, 5, 0xffffff, { z: -0.06 * s, y: y + 0.12 * s, rx: 0.35, shade: 1.5 });
+  g.flame(0, y, 0, s);
 };
 
 interface BrazierCfg { lit: boolean; bent: boolean; spill: boolean }

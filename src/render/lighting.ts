@@ -3,6 +3,8 @@ import type { LightPlacement, QualityLevel } from '../core/types';
 import { ACCENT, type ThemeLook } from './themeLooks';
 import { heroUniforms } from './occlusion';
 import { CELL, ENTITY_LIGHT } from './util';
+import { fireNoise, firePhase } from './fire';
+import { poolUniforms } from './lightPools';
 
 const WHITEC = new Color(1, 1, 1);
 const HERO_RADIUS = heroUniforms.uHeroR.value;
@@ -17,6 +19,10 @@ interface Slot {
   cur: number;
   base: number;
   phase: number;
+  /** Home position of the assigned placement (the jitter moves the light around it). */
+  hx: number;
+  hy: number;
+  hz: number;
 }
 
 /** A 2x64 vertical gradient, `top` at the top of the screen fading to `horizon` at the bottom (drawn once per floor). */
@@ -52,6 +58,8 @@ export class Lighting {
   private lastTarget = new Vector3(1e9, 0, 0);
   private poolSize = 4;
   private shadows = false;
+  private jitter = false;
+  private flicker = true;
   private dirty = true;
   private fog = new FogExp2(0, 0.02);
   private tmpColor = new Color();
@@ -81,7 +89,7 @@ export class Lighting {
       const light = new PointLight(0xffffff, 0, 16, 2);
       light.visible = false;
       scene.add(light);
-      this.slots.push({ light, assigned: -1, cur: 0, base: 0, phase: i * 1.7 });
+      this.slots.push({ light, assigned: -1, cur: 0, base: 0, phase: i * 1.7, hx: 0, hy: 0, hz: 0 });
     }
     scene.fog = this.fog;
   }
@@ -134,6 +142,9 @@ export class Lighting {
   setQuality(q: QualityLevel): void {
     this.poolSize = POOL_BY_QUALITY[q];
     this.shadows = q === 'high';
+    this.jitter = q === 'high';
+    this.flicker = q !== 'low';
+    poolUniforms.uPoolFlick.value = q === 'low' ? 0 : q === 'medium' ? 0.14 : 0.2;
     this.key.castShadow = this.shadows;
     this.dirty = true;
   }
@@ -165,13 +176,18 @@ export class Lighting {
       const active = i < this.poolSize && s.assigned >= 0;
       const want = active ? s.base : 0;
       s.cur += (want - s.cur) * k;
+      const pr = poolUniforms.uPoolReal.value[i]!;
       if (s.cur < 0.01 && !active) {
         s.light.visible = false;
+        pr.w = 0;
         continue;
       }
       s.light.visible = true;
-      const f = 1 + 0.09 * Math.sin(time * 9 + s.phase) + 0.06 * Math.sin(time * 15.7 + s.phase * 2.3);
-      s.light.intensity = s.cur * f;
+      // The same function and phase as this placement's flame and painted pool (fire.ts); only the tiers with flicker move it.
+      const fn = this.flicker ? fireNoise(time, s.phase) : 0;
+      s.light.intensity = s.cur * (1 + 0.2 * fn);
+      if (this.jitter) s.light.position.set(s.hx + 0.07 * fireNoise(time * 0.9, s.phase + 1.7), s.hy + 0.05 * fn, s.hz + 0.07 * fireNoise(time * 0.8, s.phase + 3.1));
+      pr.set(s.hx, s.hz, Math.max(2, s.light.distance * 0.5), s.base > 0 ? Math.min(1, s.cur / s.base) : 0);
     }
   }
 
@@ -206,7 +222,11 @@ export class Lighting {
     for (const s of this.slots) {
       if (s.assigned < 0) continue;
       const p = this.placements[s.assigned]!;
-      s.light.position.set(p.pos.x * CELL + CELL / 2, this.placementY[s.assigned]!, p.pos.y * CELL + CELL / 2);
+      s.hx = p.pos.x * CELL + CELL / 2;
+      s.hy = this.placementY[s.assigned]!;
+      s.hz = p.pos.y * CELL + CELL / 2;
+      s.phase = firePhase(p.pos.x, p.pos.y);
+      s.light.position.set(s.hx, s.hy, s.hz);
       s.light.color.setHex(p.color).lerp(WHITEC, 0.35);
       s.light.distance = Math.max(6, p.radius * CELL * 1.3);
       s.base = 3.2 * p.intensity * look.pointGain * (p.radius / 5 + 0.4) * 4;
