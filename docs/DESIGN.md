@@ -558,6 +558,19 @@ Goal: runs well on a standard 2 GB tablet, better on a 16 GB desktop. Logic in `
 - Rules content uses only material in SRD 5.2 (CC-BY-4.0). No non-SRD monsters, spells or names.
 - Every third-party asset is listed in `CREDITS.md` with its license and source.
 
+## Camera: zoom and framing
+
+All numbers live in `CAMERA_TUNING` (`src/render/cameraTuning.ts`). The default zoom comes from the screen: it is the
+distance at which a square of floor (about 5.5 cells on a phone, 9 on a large tablet or desktop, interpolated by
+short side 500 to 700 CSS px) fits in the part of the view the HUD leaves clear, kept inside min/max distances and a
+minimum pixel size so models stay readable. The player's own zoom is kept for the session as a multiple of that default.
+In a fight, every attack, spell, shove or shot (the hero's, the companion's, the enemies') frames the actor and every
+target or area: nothing moves if they are already on screen, else the view slides the least it must, and backs off only
+when sliding is not enough (`minimalPan`, `planActionFrame`). The camera does not trail the hero in a fight: a walk is
+framed once. On the hero's turn the backed-off zoom returns, and the camera recentres only if the hero is off screen. A
+view the player has moved by hand is left alone during enemy turns. Skip speed and reduced motion cut instead of easing.
+Pause menu: "Reset camera view" restores the default zoom and recentres.
+
 ## Controls: touch, mouse and keyboard
 
 One game, three ways to play. Touch is unchanged. The keyboard map lives in

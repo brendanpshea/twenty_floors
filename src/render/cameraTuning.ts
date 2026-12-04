@@ -1,0 +1,100 @@
+/**
+ * Every camera number in one place (pure: no three.js scene, no DOM). Tune here; the rest of the camera code reads this table.
+ * Distances are the orbit camera's distance from its target in world units (one grid cell is CELL = 2 units).
+ */
+import { MathUtils } from 'three';
+import { fitFrame } from './framing';
+import type { FramePoint } from './framing';
+import { CELL } from './util';
+
+export const CAMERA_TUNING = {
+  // ---- viewport classes (CSS px of the short side of the screen) ----
+  /** At or below this the screen is a phone: the closest default. */
+  phoneShortSide: 500,
+  /** At or above this it is a large tablet or a desktop window: the widest default. In between the two are interpolated. */
+  tabletShortSide: 700,
+
+  // ---- default zoom: how much ground the clear part of the screen should show ----
+  /** Side, in grid cells, of the square of floor kept inside the clear part of the screen (the part the HUD leaves free). Phones. */
+  coverageCellsPhone: 5.5,
+  /** Same, large tablet / desktop: the hero's room and its neighbours. */
+  coverageCellsLarge: 9,
+  /** The default distance never goes below this (closer is only for the player's own zoom) or above `defaultMaxDist`. */
+  defaultMinDist: 13,
+  defaultMaxDist: 36,
+  /** Readability floor: never let a world unit be drawn smaller than this many CSS px at the target (models stay readable on a small screen). */
+  minPxPerUnit: 21,
+
+  // ---- the player's own zoom (wheel, pinch, keys) ----
+  /** Closest and farthest the player can zoom (the rig's hard clamps; the overview may go farther). */
+  zoomMinDist: 8,
+  zoomMaxDist: 44,
+
+  // ---- framing an action ----
+  /** Clear border kept around framed points, as a fraction of the half view (0.05 = 5 percent), on top of the HUD insets. */
+  frameMargin: 0.06,
+  /** Margin used to decide "already on screen" (0 = the very edge of the clear area). */
+  onScreenMargin: 0,
+  /** Height above the ground (world units) of the point kept in view for a standing figure. */
+  figureHeight: 1.4,
+  /** A walk longer than this many cells that leaves the frame is followed instead of framed. */
+  longPathCells: 5,
+
+  // ---- timing ----
+  /** The camera arrives in roughly this many milliseconds (the rig eases with an exponential; about 90 percent after this long). */
+  settleMs: 300,
+  /** The game waits at most this long (ms, before animation-speed scaling) for the camera before an attack plays. */
+  waitMaxMs: 400,
+} as const;
+
+/** 0 at or below the phone line, 1 at or above the tablet line, linear between. */
+export function sizeClass(shortSide: number, t = CAMERA_TUNING): number {
+  const span = Math.max(1, t.tabletShortSide - t.phoneShortSide);
+  return MathUtils.clamp((shortSide - t.phoneShortSide) / span, 0, 1);
+}
+
+/** The side, in cells, of the floor square the default view shows. */
+export function coverageCells(shortSide: number, t = CAMERA_TUNING): number {
+  return MathUtils.lerp(t.coverageCellsPhone, t.coverageCellsLarge, sizeClass(shortSide, t));
+}
+
+export interface DefaultZoomInput {
+  /** Canvas size in CSS px. */
+  width: number;
+  height: number;
+  yaw: number;
+  pitch: number;
+  fov: number;
+  /** The clear part of the view in NDC (the HUD leaves the rest covered). Default: the whole view. */
+  box?: { left: number; right: number; top: number; bottom: number };
+}
+
+/**
+ * The default camera distance for a viewport: the smallest distance at which a square of `coverageCells` floor cells (side along the view's axes), centred
+ * on the target, fits inside the clear box, held between the tuning's default limits and the readability floor. Pure.
+ */
+export function defaultDistance(v: DefaultZoomInput, t = CAMERA_TUNING): number {
+  const short = Math.min(v.width, v.height);
+  const half = (coverageCells(short, t) * CELL) / 2;
+  // The square is square in the view's own axes (right and away), so a turned camera shows the same amount of floor.
+  const rx = Math.cos(v.yaw);
+  const rz = -Math.sin(v.yaw);
+  const fx = -Math.sin(v.yaw);
+  const fz = -Math.cos(v.yaw);
+  const corner = (a: number, b: number): FramePoint => ({ x: (a * rx + b * fx) * half, z: (a * rz + b * fz) * half, y: 0 });
+  const corners: FramePoint[] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+  const aspect = v.width / Math.max(1, v.height);
+  const res = fitFrame({
+    points: corners,
+    yaw: v.yaw,
+    pitch: v.pitch,
+    fov: v.fov,
+    aspect,
+    minDist: t.defaultMinDist,
+    maxDist: t.defaultMaxDist,
+    box: v.box ?? { left: -1, right: 1, top: 1, bottom: -1 },
+  });
+  // Readability: at distance d a world unit is height / (2 d tan(fov/2)) px tall at the target.
+  const readableMax = v.height / (2 * Math.tan(MathUtils.degToRad(v.fov) / 2) * t.minPxPerUnit);
+  return MathUtils.clamp(res.dist, t.defaultMinDist, Math.max(t.defaultMinDist, Math.min(t.defaultMaxDist, readableMax)));
+}

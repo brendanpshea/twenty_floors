@@ -9,7 +9,8 @@
  * The actor's start is dropped first; it is not asked for at all after a long walk (the actor comes in from the edge) or when
  * the actor ends beside a hero who is in view (a small adjustment at most).
  */
-import { fitFrame, fitsAt } from './framing';
+import { fitFrame, fitsAt, minimalPan } from './framing';
+import { CAMERA_TUNING } from './cameraTuning';
 import type { FramePoint, FrameRequest } from './framing';
 import { CELL } from './util';
 
@@ -67,14 +68,14 @@ export interface ActionFramePlan {
 }
 
 /** A walk longer than this many cells that leaves the frame is followed. */
-export const LONG_PATH = 5;
+export const LONG_PATH = CAMERA_TUNING.longPathCells;
 
 export function chebyshev(a: Cell, b: Cell): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 }
 
 export function cellWorld(c: Cell): FramePoint {
-  return { x: c.x * CELL + CELL / 2, z: c.y * CELL + CELL / 2, y: 1.4 };
+  return { x: c.x * CELL + CELL / 2, z: c.y * CELL + CELL / 2, y: CAMERA_TUNING.figureHeight };
 }
 
 function dedupe(cells: readonly Cell[]): Cell[] {
@@ -135,6 +136,9 @@ export function planActionFrame(input: ActionFrameInput, view: ActionView): Acti
   for (const c of cands) {
     const pts = c.cells.map(cellWorld);
     if (shown(pts)) return result(c, false, view.x, view.z, view.dist, true);
+    // Least motion: slide the view just far enough (no zoom change) when that shows everything; back off only when it cannot.
+    const pan = minimalPan(base(pts, view.dist), view.x, view.z, view.dist);
+    if (pan) return result(c, pan.moved, pan.x, pan.z, view.dist, true);
     const r = fitFrame(base(pts, view.dist));
     if (r.fits) return result(c, true, r.x, r.z, r.dist, true);
   }

@@ -147,3 +147,55 @@ export function fitFrame(req: FrameRequest): FrameResult {
   }
   return { x: best.x, z: best.z, dist: hi, fits: true };
 }
+
+/**
+ * The smallest shift of the camera target (at a fixed distance) that brings every point inside the box, or null when the points
+ * cannot all fit at this distance (the caller then backs off). `moved` is false when they already fit: no move at all. Pure.
+ */
+export function minimalPan(req: FrameRequest, tx: number, tz: number, dist: number): { x: number; z: number; moved: boolean } | null {
+  if (req.points.length === 0 || fitsAt(req, tx, tz, dist)) return { x: tx, z: tz, moved: false };
+  const b = boxOf(req);
+  const t = Math.tan(MathUtils.degToRad(req.fov) / 2);
+  const rx = Math.cos(req.yaw);
+  const rz = -Math.sin(req.yaw);
+  const fx = -Math.sin(req.yaw);
+  const fz = -Math.cos(req.yaw);
+  const sinP = Math.max(0.3, Math.sin(req.pitch));
+  let x = tx;
+  let z = tz;
+  for (let i = 0; i < 6; i++) {
+    setProbe(req, x, z, dist);
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    for (const p of req.points) {
+      v.set(p.x, p.y ?? 1, p.z).project(probe);
+      if (v.z > 1) return null;
+      minX = Math.min(minX, v.x);
+      maxX = Math.max(maxX, v.x);
+      minY = Math.min(minY, v.y);
+      maxY = Math.max(maxY, v.y);
+    }
+    if (maxX - minX > b.right - b.left + 1e-6 || maxY - minY > b.top - b.bottom + 1e-6) return null;
+    // Screen shift (NDC) the points need: the least that puts the spread inside the box.
+    const sx = minX < b.left ? b.left - minX : maxX > b.right ? b.right - maxX : 0;
+    const sy = minY < b.bottom ? b.bottom - minY : maxY > b.top ? b.top - maxY : 0;
+    if (Math.abs(sx) < 1e-4 && Math.abs(sy) < 1e-4) break;
+    // The points move by (sx, sy) on screen: the camera target moves the opposite way on the ground.
+    const dx = -sx * dist * t * req.aspect;
+    const dz = (-sy * dist * t) / sinP;
+    x += rx * dx + fx * dz;
+    z += rz * dx + fz * dz;
+  }
+  if (!fitsAt(req, x, z, dist)) return null;
+  // The linear step can overshoot a little under perspective: shorten it along the same line while everything still fits.
+  let lo = 0;
+  let hi = 1;
+  for (let i = 0; i < 12; i++) {
+    const mid = (lo + hi) / 2;
+    if (fitsAt(req, tx + (x - tx) * mid, tz + (z - tz) * mid, dist)) hi = mid;
+    else lo = mid;
+  }
+  return { x: tx + (x - tx) * hi, z: tz + (z - tz) * hi, moved: true };
+}

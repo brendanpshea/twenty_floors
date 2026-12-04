@@ -13,6 +13,7 @@ import { readTurn, turnSlice } from './cameraPlan';
 import type { ActionFrameRequest } from '../core/types';
 import { showTrap } from './traps';
 import { syncHazards } from './hazards';
+import { CAMERA_TUNING } from '../render/cameraTuning';
 import { CONDITION_STATUS, monsterSpellFx, spellFxOf, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
@@ -177,12 +178,49 @@ export class Playback {
     if (id && c && !c.dead && isEntityVisible(this.ctx.state, id)) this.planCamera(id, c.pos);
   }
 
+  /**
+   * The hero's own attack, spell, shove or shot: the hero and every target (and the area's footprint) should be on screen before
+   * it plays. Nothing moves when they already are; else the view slides the least it must, and backs off only if it has to.
+   */
+  private planHeroAction(e: Extract<GameEvent, { type: 'actionUsed' }>, ahead: readonly GameEvent[]): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    if (typeof r.frameAction !== 'function' || state.mode !== 'combat') return;
+    const turn: GameEvent[] = [e];
+    for (const x of ahead) {
+      if (x.type === 'actionUsed' || x.type === 'turnStart' || x.type === 'turnEnd' || x.type === 'roundStart') break;
+      turn.push(x);
+    }
+    const action = readTurn('player', turn, {
+      posOf: (who) => creatureById(state, who)?.pos,
+      ...(this.ctx.areaCells ? { areaCells: this.ctx.areaCells } : {}),
+    });
+    if (action.targets.length === 0) return;
+    const here = state.player.pos;
+    const res = r.frameAction({ actorId: 'player', hero: here, start: here, end: here, targets: action.targets, heroInvolved: false, path: [] });
+    if (res.moved) {
+      this.camAway = true;
+      this.camMoving = true;
+    }
+  }
+
+  /** The hero walks in a fight: keep the end of the walk on screen with the least motion (no camera move per step). */
+  private frameHeroMove(path: readonly GridPos[]): void {
+    const { state, deps } = this.ctx;
+    const r = deps.renderer;
+    const end = path[path.length - 1];
+    if (!end || state.mode !== 'combat' || typeof r.frameAction !== 'function') return;
+    const start = r.entityCell?.('player') ?? path[0] ?? end;
+    const res = r.frameAction({ actorId: 'player', hero: end, start, end, targets: [], heroInvolved: false, path });
+    if (res.moved) this.camAway = true;
+  }
+
   /** Before an attack or a spell: let the camera arrive (about 0.3 s at most). Nothing to wait for when it did not move. */
   private async settleCamera(): Promise<void> {
     if (!this.camMoving) return;
     this.camMoving = false;
     const r = this.ctx.deps.renderer;
-    if (typeof r.cameraSettled === 'function') await this.ctx.guard(r.cameraSettled(300 * this.scale()), 500);
+    if (typeof r.cameraSettled === 'function') await this.ctx.guard(r.cameraSettled(CAMERA_TUNING.settleMs * this.scale()), CAMERA_TUNING.waitMaxMs + 100);
   }
 
   /** The walk that the camera tracked is over: settle on the actor and its targets. */
@@ -820,7 +858,8 @@ export class Playback {
       case 'actionUsed': {
         if (e.actionId === 'dash') audio.play('dash');
         else if (e.actionId.startsWith('drink_')) audio.play('potion');
-        if (this.camMoving && e.creatureId !== 'player' && (e.targetId || e.point)) await this.settleCamera();
+        if (e.creatureId === 'player' && (e.targetId || e.point)) this.planHeroAction(e, ahead);
+        if (this.camMoving && (e.targetId || e.point)) await this.settleCamera();
         const caster = creatureById(state, e.creatureId);
         const act = caster?.actions.find((a) => a.id === e.actionId);
         if (act && isSpellAction(act)) this.ctx.say(`${this.nameOf(e.creatureId)} casts ${e.name}.`);
@@ -955,7 +994,10 @@ export class Playback {
           r.setEntityState(e.creatureId, { selected: true });
           if (e.creatureId === 'player') {
             // The first hero turn of a fight keeps the opening frame (every combatant in view) unless the camera has been sent away.
-            if (!this.openingFrame || this.camAway) r.followEntity('player');
+            if (state.mode === 'combat' && typeof r.returnToHero === 'function') {
+              // In a fight the camera does not trail the hero: it comes back only when it was sent away or the hero is off screen.
+              if (!this.openingFrame || this.camAway) r.returnToHero();
+            } else if (!this.openingFrame || this.camAway) r.followEntity('player');
             this.openingFrame = false;
             this.camAway = false;
           } else if (typeof r.frameAction !== 'function') {
@@ -1003,6 +1045,7 @@ export class Playback {
         }
         if (e.creatureId === 'player' || startVisible || isSeen(state, end)) {
           setEntityVisible(this.ctx, e.creatureId, true);
+          if (e.creatureId === 'player') this.frameHeroMove(e.path);
           await this.ctx.guard(r.moveEntity(e.creatureId, e.path), this.wait(600 + e.path.length * 250));
           this.settleOnAction(e.creatureId, end);
         } else {

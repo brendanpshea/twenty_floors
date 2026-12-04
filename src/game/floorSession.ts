@@ -1314,6 +1314,9 @@ export class FloorSession {
         } else if (result.type === 'followEnemyTurns') {
           this.prefs.setFollowEnemyTurns(result.on);
           continue;
+        } else if (result.type === 'resetView') {
+          this.deps.renderer.resetView?.();
+          this.recenterCamera();
         } else if (result.type === 'howToPlay') {
           await this.deps.ui.showHowToPlay();
           continue;

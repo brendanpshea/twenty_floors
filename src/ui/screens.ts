@@ -268,6 +268,8 @@ export function buildMenu(
             (k) => ({ type: 'followEnemyTurns', on: k === 'on' }),
           )
         : null;
+    const resetView = button('tf-btn', 'Reset camera view', () => done({ type: 'resetView' }));
+    resetView.dataset['key'] = 'resetview';
     const how = button('tf-btn', 'How to play', () => openHowTo(false));
     how.dataset['key'] = 'howto';
     const controls = button('tf-btn', 'Controls', () => openHowTo(true));
@@ -285,7 +287,7 @@ export function buildMenu(
       ? button('tf-btn', 'Music', () => openMusic(state.music!))
       : null;
     if (music) music.dataset['key'] = 'music';
-    box.append(...(music ? [music] : []), how, controls, abandon);
+    box.append(...(music ? [music] : []), resetView, how, controls, abandon);
     resume.focus({ preventScroll: true });
   };
 

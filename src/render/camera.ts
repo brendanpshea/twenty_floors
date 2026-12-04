@@ -1,12 +1,13 @@
 import { MathUtils, PerspectiveCamera, Vector3 } from 'three';
 import { CAMERA_HOLD, actionFor, isTypingTarget } from '../input/keymap';
 import type { KeyAction } from '../input/keymap';
+import { CAMERA_TUNING } from './cameraTuning';
 import { angleDiff, clamp } from './util';
 
 const PITCH_MIN = MathUtils.degToRad(35);
 const PITCH_MAX = MathUtils.degToRad(80);
-const DIST_MIN = 8;
-const DIST_MAX = 40;
+const DIST_MIN = CAMERA_TUNING.zoomMinDist;
+const DIST_MAX = CAMERA_TUNING.zoomMaxDist;
 const TAP_SLOP = 8;
 /** Overview looks almost straight down; a hair off vertical keeps lookAt's up vector stable. */
 const OVERVIEW_PITCH = MathUtils.degToRad(88);
@@ -50,7 +51,7 @@ export class CameraRig {
   private cYaw = this.yaw;
   private cPitch = this.pitch;
   private cDist = this.dist;
-  private distMax = DIST_MAX;
+  private distMax: number = DIST_MAX;
   private pitchMax = PITCH_MAX;
   /** The view to return to when the overview is switched off; null while it is off. */
   private beforeOverview: { yaw: number; pitch: number; dist: number; x: number; z: number; follow: CameraRig['follow'] } | null = null;
@@ -81,6 +82,41 @@ export class CameraRig {
   private snapNext = true;
   /** Counts the player's own camera moves (drag, pinch, wheel, keys): lets the game see that the view was changed by hand. */
   userMoves = 0;
+
+  /** The default distance for this viewport (see cameraTuning.defaultDistance); the renderer sets it. */
+  private baseDist = 22;
+  /** The player's own zoom as a multiple of the default distance, kept for the session (null: never zoomed by hand or reset). */
+  private zoomPref: number | null = null;
+
+  /** The distance the camera rests at: the viewport default, scaled by the player's own zoom when they have set one. */
+  get restDist(): number {
+    return clamp(this.baseDist * (this.zoomPref ?? 1), DIST_MIN, this.distMax);
+  }
+
+  /**
+   * A new default distance (viewport changed, floor entered). The camera follows it only when it was resting at the old one: a
+   * framed action keeps its own distance and returns to the new rest later.
+   */
+  setDefaultDist(d: number, instant: boolean): void {
+    if (this.overview) return;
+    const resting = Math.abs(this.dist - this.restDist) < 0.05;
+    this.baseDist = d;
+    if (resting) {
+      this.dist = this.restDist;
+      if (instant) this.snapNext = true;
+    }
+  }
+
+  /** Back to the default view: the default distance (the player's zoom preference is dropped). The caller re-centres. */
+  resetZoom(instant: boolean): void {
+    this.zoomPref = null;
+    this.dist = this.restDist;
+    if (instant) this.snapNext = true;
+  }
+
+  private noteUserZoom(): void {
+    this.zoomPref = this.dist / this.baseDist;
+  }
 
   /** The farthest the camera may back off (grows in overview). */
   get maxDist(): number {
@@ -289,6 +325,7 @@ export class CameraRig {
       const my = (a.y + b.y) / 2;
       this.userMoves++;
       this.dist = clamp(this.dist * (this.pinchDist / d), DIST_MIN, this.distMax);
+      this.noteUserZoom();
       this.yaw += angleDiff(this.pinchAng, ang);
       this.panPixels(mx - this.pinchX, my - this.pinchY);
       this.pinchDist = d;
@@ -363,6 +400,7 @@ export class CameraRig {
     this.userMoves++;
     const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? 400 : 1;
     this.dist = clamp(this.dist * Math.exp(e.deltaY * unit * 0.0012), DIST_MIN, this.distMax);
+    this.noteUserZoom();
   };
 
   private onKeyDown = (e: KeyboardEvent): void => {
@@ -421,6 +459,7 @@ export class CameraRig {
       if (held.has('camRight')) this.yaw -= 1.7 * dt;
       if (held.has('camZoomIn')) this.dist = clamp(this.dist * Math.exp(-1.3 * dt), DIST_MIN, this.distMax);
       if (held.has('camZoomOut')) this.dist = clamp(this.dist * Math.exp(1.3 * dt), DIST_MIN, this.distMax);
+      if (held.has('camZoomIn') || held.has('camZoomOut')) this.noteUserZoom();
     }
     if (this.follow && this.follow(this.tmp)) {
       this.target.x = this.tmp.x;
