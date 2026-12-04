@@ -484,7 +484,31 @@ function createConduitsBoard(inst: ConduitsInstance, host: BoardHost): Board {
   const grid = makeGrid(w, rowsN, 'tf-pz-grid--conduits');
   grid.setAttribute('aria-label', wrap ? 'Pipe grid, edges wrap around' : 'Pipe grid');
   if (wrap) grid.classList.add('is-wrap');
-  el.appendChild(grid);
+  // A wrapping board shows a faded strip beyond each edge: the far edge's tiles, as they would sit just past this one.
+  const frame = h('div', wrap ? 'tf-pz-wrapframe' : 'tf-pz-wrapframe is-plain');
+  const ghostAt = (cls: string, count: number, from: (k: number) => number): { cells: HTMLElement[]; of: (k: number) => number } => {
+    const strip = h('div', `tf-pz-ghosts tf-pz-ghosts--${cls}`);
+    strip.setAttribute('aria-hidden', 'true');
+    strip.style.setProperty('--pz-n', String(count));
+    const list: HTMLElement[] = [];
+    for (let k = 0; k < count; k++) {
+      const g = h('div', 'tf-pz-ghost');
+      list.push(g);
+      strip.appendChild(g);
+    }
+    frame.appendChild(strip);
+    return { cells: list, of: from };
+  };
+  const ghostSets: Array<{ cells: HTMLElement[]; of: (k: number) => number }> = [];
+  if (wrap) {
+    ghostSets.push(ghostAt('n', w, (c) => (rowsN - 1) * w + c));
+    ghostSets.push(ghostAt('s', w, (c) => c));
+    ghostSets.push(ghostAt('w', rowsN, (r) => r * w + w - 1));
+    ghostSets.push(ghostAt('e', rowsN, (r) => r * w));
+  }
+  frame.appendChild(grid);
+  el.appendChild(frame);
+  const ghostShown = new Map<HTMLElement, string>();
   const cells: HTMLButtonElement[] = [];
   const shown: string[] = new Array<string>(w * rowsN).fill('');
   const lastMask: number[] = inst.data.tiles.slice();
@@ -529,8 +553,8 @@ function createConduitsBoard(inst: ConduitsInstance, host: BoardHost): Board {
   return {
     el,
     tools: null,
-    cols: w,
-    rows: rowsN,
+    cols: wrap ? w + 0.7 : w,
+    rows: wrap ? rowsN + 0.7 : rowsN,
     toolRows: 0,
     setCell(px) {
       el.style.setProperty('--pz-cell', `${px}px`);
@@ -539,6 +563,17 @@ function createConduitsBoard(inst: ConduitsInstance, host: BoardHost): Board {
       if (state.kind !== 'conduits') return;
       const powered = conduitsPowered(inst, state.tiles);
       const loose = conduitsLoose(inst, state.tiles);
+      for (const set of ghostSets) {
+        set.cells.forEach((g, k) => {
+          const i = set.of(k);
+          const m = state.tiles[i] as number;
+          const key = `${m}|${powered[i] ? 1 : 0}|${loose[i]}`;
+          if (ghostShown.get(g) === key) return;
+          ghostShown.set(g, key);
+          clearNode(g);
+          g.appendChild(pipeTile(m, { powered: powered[i] === true, loose: loose[i] as number, source: false, locked: false }));
+        });
+      }
       state.tiles.forEach((m, i) => {
         const key = `${m}|${powered[i] ? 1 : 0}|${loose[i]}`;
         const b = cells[i] as HTMLButtonElement;

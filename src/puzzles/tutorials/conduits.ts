@@ -85,7 +85,7 @@ export const CONDUITS_TUTORIAL: Tutorial = {
       nudge: 'Turn the top-left corner tile so it meets the pipe beside it.',
       goal: (s) => s.kind === 'conduits' && s.solved,
       show: [tap(0)],
-      done: 'Open! Every tile is joined and no end is loose. In a chest lock the clock runs and every tap counts: the fewer taps, the better the loot.',
+      done: 'Open! Every tile is joined and no end is loose. Some locks wrap: with a dashed border, a pipe leaving one side comes in on the other, and faded strips show that far side. In a chest lock the clock runs and every tap counts: the fewer taps, the better the loot.',
     },
   ],
 };
