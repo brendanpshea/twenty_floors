@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PlayerCharacter } from '../core/types';
-import { heroBody, heroLook, heroVisual, presetEquipment, previewVisual } from './heroLook';
+import { defaultSkin, skinPaletteOf } from '../core/skin';
+import { heroBody, heroLook, heroVisual, heroVisualKey, presetEquipment, previewVisual } from './heroLook';
 
 const pc = (speciesId: string, equipped: PlayerCharacter['equipped']) => ({ build: { speciesId } as PlayerCharacter['build'], equipped });
 const DEFENDER = { armor: 'chain_mail', mainHand: 'longsword', offHand: 'shield' };
@@ -67,5 +68,35 @@ describe('hero look by species', () => {
     const a = heroVisual(pc('orc', GREAT));
     a.parts![0]!.pos[0] = 99;
     expect(heroVisual(pc('orc', GREAT)).parts![0]!.pos[0]).not.toBe(99);
+  });
+});
+
+describe('hero skin tone', () => {
+  const withSkin = (speciesId: string, skin?: string) => ({ build: { speciesId, choices: skin ? { skin } : {} } as unknown as PlayerCharacter['build'], equipped: DEFENDER });
+  it('the look carries the chosen tone, and the species default for an old save without one', () => {
+    for (const t of skinPaletteOf('human')!) expect(heroVisual(withSkin('human', t.id)).skin).toBe(t.color);
+    expect(heroVisual(withSkin('human')).skin).toBe(defaultSkin('human')!.color);
+    expect(heroVisual(withSkin('human', 'moss')).skin).toBe(defaultSkin('human')!.color);
+    expect(heroVisual(withSkin('orc', 'forest')).skin).toBe(skinPaletteOf('orc')!.find((t) => t.id === 'forest')!.color);
+  });
+  it('the fur folk carry no skin', () => {
+    expect(heroVisual(withSkin('whiskerfolk', 'tan')).skin).toBeUndefined();
+    expect(heroVisual(withSkin('hopling')).skin).toBeUndefined();
+  });
+  it('the visual cache key changes with the tone, and not when the tone is the default one', () => {
+    expect(heroVisualKey(withSkin('human', 'pale'))).not.toBe(heroVisualKey(withSkin('human', 'deep')));
+    expect(heroVisualKey(withSkin('human', 'fair'))).toBe(heroVisualKey(withSkin('human')));
+  });
+  it('previews take the tone from the choices', () => {
+    expect(previewVisual('elf', 'fighter', 'archer', { skin: 'umber' }).skin).toBe(skinPaletteOf('elf')!.find((t) => t.id === 'umber')!.color);
+  });
+  it('scaled and skin-coloured parts follow the tone; dragonborn hair is the scale crest', () => {
+    const blue = heroLook(withSkin('dragonborn', 'blue'));
+    const gold = heroLook(withSkin('dragonborn', 'gold'));
+    expect(blue.attachments[0]!.color).not.toBe(gold.attachments[0]!.color);
+    expect(blue.hair).toBeDefined();
+    const ear = (id: string) => heroLook(withSkin('elf', id)).attachments.find((p) => p.shape === 'cone')!.color;
+    expect(ear('deep')).toBe(skinPaletteOf('elf')!.find((t) => t.id === 'deep')!.color);
+    expect(heroLook(withSkin('human', 'tan')).hair).toBeUndefined();
   });
 });

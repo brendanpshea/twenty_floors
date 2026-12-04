@@ -48,6 +48,8 @@ export interface GameOptions {
   /** Species, fur coat and painted face of a dev-start hero (?species=hopling&fur=white&face=hero_hopling_4). */
   species?: string;
   fur?: string;
+  /** Skin tone id of the species (src/core/skin.ts). */
+  skin?: string;
   face?: string;
   /** Magic Initiate level-1 spell for a dev-start hero (?spell=). */
   spell?: string;

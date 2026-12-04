@@ -48,6 +48,13 @@ describe('creation options and validation', () => {
     expect(validateBuild(makeBuild())).toEqual([]);
   });
 
+  it('skin tone: optional, a tone of the species palette when present', () => {
+    const b = makeBuild();
+    expect(validateBuild({ ...makeBuild({ speciesId: 'human' }), choices: { ...b.choices, skin: 'tan' } })).toEqual([]);
+    expect(validateBuild({ ...makeBuild({ speciesId: 'human' }), choices: { ...b.choices, skin: 'moss' } }).join(' ')).toMatch(/skin tone/i);
+    expect(validateBuild({ ...makeBuild({ speciesId: 'whiskerfolk' }), choices: { ...b.choices, skin: 'tan' } }).join(' ')).toMatch(/skin tone/i);
+  });
+
   it('accepts a legal point buy and rejects an illegal one', () => {
     const ok = makeBuild({ baseAbilities: { str: 15, dex: 15, con: 15, int: 8, wis: 8, cha: 8 } });
     expect(validateBuild(ok)).toEqual([]);

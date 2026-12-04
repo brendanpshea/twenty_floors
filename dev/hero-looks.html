@@ -18,7 +18,7 @@
       const looks = (q.get('looks') ?? 'human:defender,dwarf:defender,halfling:archer,orc:great_weapon,dragonborn:defender,tiefling:archer,elf:archer').split(',');
       const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35) });
       window.__p = p;
-      p.show(looks.map((l) => { const [s, pr, fur, face] = l.split(':'); return previewVisual(s, 'fighter', pr, fur ? { fur } : {}, face); })).then(() => { document.title = 'ready'; });
+      p.show(looks.map((l) => { const [s, pr, fur, face, skin, cls] = l.split(':'); return previewVisual(s, cls || 'fighter', pr, { ...(fur ? { fur } : {}), ...(skin ? { skin } : {}) }, face); })).then(() => { document.title = 'ready'; });
     </script>
   </body>
 </html>

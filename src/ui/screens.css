@@ -2700,7 +2700,8 @@
   height: auto !important;
   aspect-ratio: 1;
 }
-.tf-faces-panel {
+.tf-faces-panel,
+.tf-skin-panel {
   grid-column: 1 / -1;
 }
 

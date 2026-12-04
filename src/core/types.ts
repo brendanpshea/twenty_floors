@@ -626,6 +626,10 @@ export interface VisualSpec {
   widthScale?: number;
   /** 0xRRGGBB skin colour multiplied into the head mesh only (models whose head is a separate mesh). */
   headTint?: number;
+  /** Hero skin tone (0xRRGGBB): the rig's skin swatch is repainted in it, so the head, hands and any bare skin follow (src/render/heroSkin.ts). */
+  skin?: number;
+  /** Hero hair colour (0xRRGGBB) for species whose hair is not the rig's own: scale crest, dark horned hair. */
+  hair?: number;
   /** Small primitives kit-bashed onto the figure (horns, tusks, a tail). */
   parts?: VisualPart[];
   /** Rig pieces to hide, by (case-insensitive) substring of the mesh name: 'Shield', 'Hat', '_Head', 'Cape'... */

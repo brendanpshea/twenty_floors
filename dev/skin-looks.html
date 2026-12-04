@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: skin tones</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a2a38; }
+      canvas { width: 100vw; height: 100vh; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // ?species=orc  -> every tone of the species' palette on the same hero (preset, class and face as given).
+      // ?rigs=hero_knight,hero_mage&tone=ff00ff -> the bare rigs in one tone (which swatches are skin).
+      import { HeroPreview } from '/src/render/heroPreview.ts';
+      import { previewVisual } from '/src/game/heroLook.ts';
+      import { skinPaletteOf } from '/src/core/skin.ts';
+      const q = new URLSearchParams(location.search);
+      const p = new HeroPreview(document.getElementById('c'), { turntable: false, spacing: Number(q.get('spacing') ?? 1.4), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35) });
+      window.__p = p;
+      let visuals;
+      if (q.get('rigs')) {
+        visuals = q.get('rigs').split(',').map((model) => ({ model, skin: parseInt(q.get('tone') ?? 'ff00ff', 16) }));
+      } else {
+        const sp = q.get('species') ?? 'human';
+        visuals = (skinPaletteOf(sp) ?? []).map((t) => previewVisual(sp, q.get('cls') ?? 'fighter', q.get('preset') ?? 'archer', { skin: t.id }, q.get('face') ?? undefined));
+      }
+      p.show(visuals).then(() => { document.title = 'ready'; });
+    </script>
+  </body>
+</html>

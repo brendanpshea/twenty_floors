@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ClassInfo } from '../core/types';
 import { getCreationOptions } from '../rules';
-import { classCards, kitIdsForStyle, kitsOf, planFor, stylesOf } from './creationModel';
+import { classCards, kitIdsForStyle, kitsOf, planFor, skinChoiceFor, stylesOf } from './creationModel';
 
 const fighter = (): ClassInfo => getCreationOptions().classes.find((c) => c.id === 'fighter') as ClassInfo;
 
@@ -74,5 +74,19 @@ describe('style and kit model', () => {
     expect(planFor(paladin(), 'devotion', 'greatWeaponFighting').abilities).toMatchObject({ cha: 13 });
     expect(planFor(fighter(), 'champion', 'archery').increases).toEqual({ dex: 1, con: 2 });
     expect(planFor(fighter(), 'champion', 'twoWeaponFighting').increases).toEqual({ dex: 1, con: 2 });
+  });
+});
+
+describe('skin choice in creation', () => {
+  it('follows the face until the player picks a tone, then keeps their pick', () => {
+    expect(skinChoiceFor('human', 'hero_human_2', undefined, false)).toBe('pale');
+    expect(skinChoiceFor('human', 'hero_human_10', 'pale', false)).toBe('brown');
+    expect(skinChoiceFor('human', 'hero_human_10', 'olive', true)).toBe('olive');
+  });
+  it('drops a picked tone that does not belong to the species, and has none for the fur folk', () => {
+    expect(skinChoiceFor('orc', 'hero_orc_1', 'olive', true)).toBe('olive');
+    expect(skinChoiceFor('orc', 'hero_orc_1', 'tan', true)).toBe('grass');
+    expect(skinChoiceFor('whiskerfolk', 'hero_whiskerfolk_1', 'tan', true)).toBeUndefined();
+    expect(skinChoiceFor('human', 'unknown', undefined, false)).toBe('fair');
   });
 });

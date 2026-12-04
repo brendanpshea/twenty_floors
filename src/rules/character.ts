@@ -1,4 +1,5 @@
 import { ATTUNEMENT_LIMIT, QUICK_SLOTS } from '../core/types';
+import { isSkinId, SKIN_KEY } from '../core/skin';
 import { Rng, hashSeed } from '../core/rng';
 import type {
   Ability,
@@ -239,7 +240,7 @@ export function validateBuild(build: CharacterBuild): string[] {
     const subs = cls.subclasses ?? [];
     if (choices['subclass'] !== undefined && !subs.some((x) => x.id === choices['subclass'])) errors.push(`Invalid subclass: ${choices['subclass']}.`);
     for (const key of Object.keys(choices)) {
-      if (key !== 'masteries' && key !== 'subclass' && key !== ORIGIN_FEAT_KEY && !isLevelPickKey(key, build) && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
+      if (key !== 'masteries' && key !== 'subclass' && key !== SKIN_KEY && key !== ORIGIN_FEAT_KEY && !isLevelPickKey(key, build) && !cls.choices.some((s) => s.key === key) && !featSlots.some((s) => s.key === key) && !(species && speciesSlots(species).some((s) => s.key === key))) {
         errors.push(`Unknown choice: ${key}.`);
       }
     }
@@ -253,6 +254,8 @@ export function validateBuild(build: CharacterBuild): string[] {
       if (picked !== undefined && !slot.options.some((o) => o.id === picked)) errors.push(`Invalid ${slot.name}: ${picked}.`);
     }
   }
+  // Skin tone: optional (an old save has none), but a tone of the species' palette when present.
+  if (species && build.choices?.[SKIN_KEY] !== undefined && !isSkinId(build.speciesId, build.choices[SKIN_KEY])) errors.push(`Invalid skin tone: ${build.choices[SKIN_KEY]}.`);
   // Origin feat choices (Magic Initiate: two distinct cantrips, a level 1 spell and a casting ability).
   const pickedFeat = build.choices?.[ORIGIN_FEAT_KEY];
   if (pickedFeat !== undefined && !getOriginFeat(pickedFeat)) errors.push(`Unknown origin feat: ${pickedFeat}.`);

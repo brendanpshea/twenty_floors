@@ -7,6 +7,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { AnimName, AssetManifest, CreatureType, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
+import { applyHeroSkin, heroRigOf } from './heroSkin';
 import { buildAccessory } from './accessories';
 import { addOutline, creatureLookFor, outlineWanted, patchBody } from './creatureLook';
 import { stripModel } from './stripComponents';
@@ -40,7 +41,7 @@ export interface ModelLook {
   defId?: string;
   unique?: boolean;
 }
-export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
+export type ModelExtra = Pick<VisualSpec, 'headTint' | 'skin' | 'hair' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
 
 interface Loaded {
   scene: Object3D;
@@ -248,6 +249,9 @@ export class ModelCache {
         }
       });
     }
+    // Hero skin tone: the rig's skin swatches repainted on a private texture (before the gear colours, which never touch them).
+    const rigKey = extra?.skin !== undefined ? heroRigOf(entry.url) : undefined;
+    const skinPaint = rigKey && extra?.skin !== undefined ? applyHeroSkin(inner, rigKey, extra.skin, extra.hair) : null;
     // Hero gear colours: armour tints on the torso, arms and legs, and a rarity glow on magic armour and weapon.
     if (extra?.dress) applyHeroDress(inner, extra.dress);
     // Per-instance colour shift on the body's own materials (already private clones); skin and fur shift more than cloth.
@@ -432,6 +436,7 @@ export class ModelCache {
         mixer.uncacheRoot(inner);
         outline?.release();
         for (const m of mats) m.dispose();
+        skinPaint?.dispose();
         for (const a of gear) a.dispose();
         dressed?.dispose();
         undeadBuilt?.dispose();

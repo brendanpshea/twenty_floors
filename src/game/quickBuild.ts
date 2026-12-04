@@ -1,3 +1,4 @@
+import { isSkinId, SKIN_KEY, skinForFace } from '../core/skin';
 import type { CharacterBuild, PlayerCharacter } from '../core/types';
 import {
   applyLevelUp,
@@ -29,6 +30,8 @@ export interface QuickOptions {
   /** A species id (default: the first), its fur coat and the painted face (hero_<species>_<n>). */
   species?: string;
   fur?: string;
+  /** A skin tone id of the species' palette (src/core/skin.ts). */
+  skin?: string;
   face?: string;
   name?: string;
 }
@@ -76,6 +79,9 @@ export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterB
   const build = buildFromPreset(preset, bg.id, { name: opts.name ?? name, speciesId: species.id, classId: cls.id, featChoices, ...(subclass ? { subclass } : {}) });
   if (opts.fur && species.choices?.some((c) => c.key === 'fur' && c.options.some((o) => o.id === opts.fur))) build.choices['fur'] = opts.fur;
   if (opts.face) build.portrait = opts.face;
+  // No explicit tone: the one nearest to the face, like the creation screen. An unknown id is ignored.
+  const tone = isSkinId(species.id, opts.skin) ? opts.skin : build.portrait ? skinForFace(build.portrait) : undefined;
+  if (isSkinId(species.id, tone)) build.choices[SKIN_KEY] = tone;
   const errors = validateBuild(build);
   if (errors.length > 0) throw new Error(`quickBuild is invalid: ${errors.join(' ')}`);
   return build;

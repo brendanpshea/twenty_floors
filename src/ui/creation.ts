@@ -23,8 +23,9 @@ import {
   prettifyId,
   rebuildPreserving,
 } from './dom';
-import { faceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
+import { faceFor, skinChoiceFor, KIT_KEY, STYLE_KEY, SUBCLASS_KEY, classCards, kitIdsForStyle, kitsOf, planFor, stylesOf, type ClassCard } from './creationModel';
 import { coatForFace, coatFor, furKindOf } from '../core/fur';
+import { SKIN_KEY, skinPaletteOf } from '../core/skin';
 import { createIcon } from './icons';
 import { FUR_KEY } from '../rules/species';
 import { isSpellChoice, spellIconEl } from './spellIcons';
@@ -121,6 +122,8 @@ export function buildCreation(
   /** Class skill picks only (never the background's granted skills). */
   const skills = new Set<Skill>();
   const choices: Record<string, string> = {};
+  /** True once the player picks a skin tone by hand: then a new face no longer changes it. */
+  let skinPicked = false;
   let name = '';
 
   const species = (): SpeciesInfo | undefined => options.species.find((s) => s.id === speciesId);
@@ -221,15 +224,27 @@ export function buildCreation(
   // ---------------------------------------------------------------------
   /** Pick a species: drop the previous species' choices and preselect the new one's defaults. */
   function pickSpecies(id: string): void {
-    if (speciesId !== id) for (const slot of species()?.choices ?? []) delete choices[slot.key];
+    if (speciesId !== id) {
+      for (const slot of species()?.choices ?? []) delete choices[slot.key];
+      delete choices[SKIN_KEY];
+      skinPicked = false;
+    }
     speciesId = id;
     portrait = faceFor(id, portrait);
+    syncSkin();
     for (const slot of species()?.choices ?? []) {
       const def = species()?.defaultChoices?.[slot.key] ?? slot.options[0]?.id;
       if (def && !slot.options.some((o) => o.id === choices[slot.key])) choices[slot.key] = def;
     }
     const hint = coatForFace(portrait);
     if (hint && species()?.choices?.some((c) => c.key === FUR_KEY)) choices[FUR_KEY] = hint;
+  }
+
+  /** The skin tone follows the face (the tone nearest to the painting) until the player picks one; species without skin (the fur folk) have none. */
+  function syncSkin(): void {
+    const tone = skinChoiceFor(speciesId, portrait, choices[SKIN_KEY], skinPicked);
+    if (tone) choices[SKIN_KEY] = tone;
+    else delete choices[SKIN_KEY];
   }
 
   /** Default abilities for the class, subclass and style: the standard array and 16/16 in the main ability and Constitution. */
@@ -534,7 +549,7 @@ export function buildCreation(
     );
     // The faces sit right under the chosen species, so they are in view without scrolling past the other cards.
     const at = options.species.findIndex((x) => x.id === speciesId);
-    if (at >= 0) cards.splice(at + 1, 0, facePanel());
+    if (at >= 0) cards.splice(at + 1, 0, facePanel(), ...skinPanel());
     const out = [heading('Choose your species', 'Your hero\'s origin.'), cardGrid('Species', cards)];
     for (const slot of species()?.choices ?? []) out.push(speciesChoicePanel(slot));
     return out;
@@ -560,12 +575,43 @@ export function buildCreation(
         // A painted face of the fur folk suggests its coat as the default swatch (still changeable below).
         const hint = coatForFace(id);
         if (hint) choices[FUR_KEY] = hint;
+        syncSkin();
         refresh();
       });
       row.append(b);
     });
     panel.append(row);
     return panel;
+  }
+
+  /** The skin tones of the chosen species as round swatches (none for the fur folk, whose coat is picked below), right under the faces. */
+  function skinPanel(): HTMLElement[] {
+    const palette = skinPaletteOf(speciesId);
+    if (!palette) return [];
+    const panel = h('section', 'tf-panel tf-faces-panel tf-skin-panel');
+    panel.append(h('h3', 'tf-panel-title', 'Skin'));
+    const row = h('div', 'tf-swatches');
+    row.setAttribute('role', 'radiogroup');
+    row.setAttribute('aria-label', 'Skin');
+    for (const t of palette) {
+      const on = choices[SKIN_KEY] === t.id;
+      const b = h('button', `tf-swatch${on ? ' is-selected' : ''}`);
+      b.type = 'button';
+      b.dataset['key'] = `skin-${t.id}`;
+      b.title = t.name;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(on));
+      b.setAttribute('aria-label', t.name);
+      b.style.background = `#${t.color.toString(16).padStart(6, '0')}`;
+      b.addEventListener('click', () => {
+        choices[SKIN_KEY] = t.id;
+        skinPicked = true;
+        refresh();
+      });
+      row.append(b);
+    }
+    panel.append(row);
+    return [panel];
   }
 
   /** A species sub-choice (ancestry, legacy) as a row of compact chips, the default preselected. */
@@ -1078,7 +1124,7 @@ export function buildCreation(
   let lookKey = '';
   function updateLook(): void {
     const sp = speciesId || options.species[0]?.id || '';
-    const key = `${sp}|${classId}|${choices[KIT_KEY] ?? ''}|${choices[FUR_KEY] ?? ''}|${choices['hoplingSize'] ?? ''}|${portrait}`;
+    const key = `${sp}|${classId}|${choices[KIT_KEY] ?? ''}|${choices[FUR_KEY] ?? ''}|${choices[SKIN_KEY] ?? ''}|${choices['hoplingSize'] ?? ''}|${portrait}`;
     if (lookFailed || key === lookKey || !sp || !classId || !root.isConnected || getComputedStyle(lookCanvas).display === 'none') return;
     lookKey = key;
     void (async () => {

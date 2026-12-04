@@ -69,6 +69,8 @@ function parseOptions(search: string): GameOptions {
   if (species) opts.species = species;
   const fur = q.get('fur');
   if (fur) opts.fur = fur;
+  const skin = q.get('skin');
+  if (skin) opts.skin = skin;
   const face = q.get('face');
   if (face) opts.face = face;
   const spell = q.get('spell');

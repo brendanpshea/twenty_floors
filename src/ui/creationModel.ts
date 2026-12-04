@@ -1,6 +1,7 @@
 /** Pure creation logic, driven only by `CreationOptions` (so classes added to the rules show up without UI changes). */
 import { defaultAbilityPlan, type AbilityPlan } from '../core/abilityPlan';
 import type { ChoiceOption, ClassInfo } from '../core/types';
+import { defaultSkin, isSkinId, skinForFace, skinPaletteOf } from '../core/skin';
 import { defaultFace, heroFaces } from './portraits';
 
 export const STYLE_KEY = 'fightingStyle';
@@ -60,4 +61,14 @@ export function planFor(cls: ClassInfo, subclassId: string | undefined, styleId:
 /** The face to keep when the species is (re)picked: the current one if it belongs to the species, else the species' first face. */
 export function faceFor(speciesId: string, current: string): string {
   return heroFaces(speciesId).includes(current) ? current : defaultFace(speciesId);
+}
+
+/**
+ * The skin tone to hold for a species, a face and what is picked now: the tone the player picked by hand while it is still a tone
+ * of the species, else the one nearest to the face's painting, else the species' default. Undefined for the fur folk (no skin).
+ */
+export function skinChoiceFor(speciesId: string, face: string, current: string | undefined, picked: boolean): string | undefined {
+  if (!skinPaletteOf(speciesId)) return undefined;
+  if (picked && isSkinId(speciesId, current)) return current;
+  return skinForFace(face) ?? defaultSkin(speciesId)?.id;
 }

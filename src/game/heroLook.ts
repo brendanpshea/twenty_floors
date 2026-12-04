@@ -1,5 +1,6 @@
 import type { HeroDress, PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
 import { coatFor, furKindOf, FLOPPY_FACES, type FurSpec } from '../core/fur';
+import { skinFor, SKIN_KEY } from '../core/skin';
 import { CLASSES } from '../rules/classes';
 import { getItem } from '../rules/items';
 import { gearLook, heroBody, type HeroBody } from './heroGear';
@@ -11,8 +12,10 @@ export interface HeroLook {
   scale: number;
   /** Width relative to height (the body is drawn scale * widthScale wide): above 1 stocky, below 1 slim. */
   widthScale: number;
-  /** Skin colour for the head mesh, when the species has one. */
-  headTint?: number;
+  /** Skin tone (0xRRGGBB) painted on the head, hands and any bare skin, from the build's skin choice (species default when unset); absent for the fur folk. */
+  skin?: number;
+  /** Hair colour where the species' hair is not the rig's own (dragonborn crest, tiefling and orc dark hair). */
+  hair?: number;
   attachments: VisualPart[];
   /** Armour colours, held-gear glow, hidden rig pieces and coded accessories from the equipped gear (src/game/heroGear.ts). */
   dress?: HeroDress;
@@ -36,14 +39,23 @@ const HORN = 0x2a1a22;
 const BONE = 0xe8dcc0;
 const SCALE_RED = 0xb4562e;
 const SCALE_DARK = 0x7c3a22;
+/** The elf's ear cones are skin-coloured: this stand-in colour is replaced by the hero's tone. */
+const EAR = 0xf0c0a0;
+
+/** A colour scaled by `k` (0..1 darkens). */
+export function shade(color: number, k: number): number {
+  const ch = (shift: number): number => Math.min(255, Math.round(((color >> shift) & 255) * k));
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
 
 interface SpeciesLook {
   /** Height multiplier. */
   height: number;
   /** Absolute width multiplier (human = 1). */
   width: number;
-  headTint?: number;
   parts?: VisualPart[];
+  /** Hair colour as a function of the skin tone, for species whose hair is not the rig's own. */
+  hair?: (skin: number) => number;
 }
 
 // Part coordinates are in the model's bone space: head bone origin at the neck, +y up, +z forward (head about 0.5 wide).
@@ -60,7 +72,7 @@ const SPECIES_LOOK: Record<string, SpeciesLook> = {
   elf: {
     height: 1.03,
     width: 0.95,
-    parts: [{ shape: 'cone', bone: 'head', pos: [0.55, 0.62, 0], size: [0.1, 0.5, 0.1], rot: [0, 0, -1.2], color: 0xf0c0a0, mirror: true }],
+    parts: [{ shape: 'cone', bone: 'head', pos: [0.55, 0.62, 0], size: [0.1, 0.5, 0.1], rot: [0, 0, -1.2], color: EAR, mirror: true }],
   },
   halfling: { height: 0.75, width: 0.75 },
   whiskerfolk: { height: 0.97, width: 0.93 },
@@ -68,13 +80,13 @@ const SPECIES_LOOK: Record<string, SpeciesLook> = {
   orc: {
     height: 1.08,
     width: 1.1,
-    headTint: 0x9fbf8a,
+    hair: () => 0x26261f,
     parts: [{ shape: 'cone', bone: 'head', pos: [0.2, 0.2, 0.55], size: [0.08, 0.3, 0.08], rot: [0.2, 0, 0], color: BONE, mirror: true }],
   },
   dragonborn: {
     height: 1.08,
     width: 1.04,
-    headTint: 0xd7955d,
+    hair: (skin) => shade(skin, 0.7),
     parts: [
       { shape: 'box', bone: 'head', pos: [0, 0.2, 0.7], size: [0.26, 0.16, 0.2], color: SCALE_RED },
       { shape: 'cone', bone: 'head', pos: [0.5, 0.35, -0.05], size: [0.1, 0.45, 0.1], rot: [0, 0, -1.9], color: SCALE_DARK, mirror: true },
@@ -84,7 +96,7 @@ const SPECIES_LOOK: Record<string, SpeciesLook> = {
   tiefling: {
     height: 1,
     width: 1,
-    headTint: 0xc4a0c8,
+    hair: () => 0x2b2030,
     parts: [
       { shape: 'cone', bone: 'head', pos: [0.3, 1.12, 0.05], size: [0.09, 0.55, 0.09], rot: [0.15, 0, -0.3], color: HORN, mirror: true },
       { shape: 'cone', bone: 'hips', pos: [0, 0.05, -0.55], size: [0.07, 1.1, 0.07], rot: [-1.95, 0, 0.35], color: HORN },
@@ -93,6 +105,11 @@ const SPECIES_LOOK: Record<string, SpeciesLook> = {
 };
 
 const FALLBACK: SpeciesLook = { height: 1, width: 1 };
+
+/** Skin-coloured parts follow the tone: a dragonborn's snout, horns and spines are its scales (lighter snout, darker horns); an elf's ears are its skin. */
+function bodyColor(color: number, skin: number): number {
+  return color === SCALE_RED ? shade(skin, 0.9) : color === SCALE_DARK ? shade(skin, 0.55) : color === EAR ? skin : color;
+}
 
 /** The hero's look: a pure function of the character (species id + gear). Unknown species get human proportions. */
 export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroLook {
@@ -106,6 +123,7 @@ export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroL
   const fur: FurSpec | undefined = kind
     ? { kind, coat: coatFor(kind, choices['fur']).id, ...(kind === 'rabbit' && face && FLOPPY_FACES.has(Number(face[1])) ? { flop: true } : {}) }
     : undefined;
+  const skin = skinFor(pc.build.speciesId, choices[SKIN_KEY]);
   const model = heroBody(pc);
   const gear = gearLook(pc.equipped, model, pc.build.speciesId);
   return {
@@ -116,8 +134,9 @@ export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroL
     scale: height,
     widthScale: (medium ? 0.95 : sp.width) / height,
     ...(fur ? { fur } : {}),
-    ...(sp.headTint !== undefined ? { headTint: sp.headTint } : {}),
-    attachments: [...(sp.parts ?? []), ...gear.parts].map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
+    ...(skin ? { skin: skin.color } : {}),
+    ...(skin && sp.hair ? { hair: sp.hair(skin.color) } : {}),
+    attachments: [...(sp.parts ?? []), ...gear.parts].map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}), ...(skin ? { color: bodyColor(p.color, skin.color) } : {}) }) as VisualPart),
   };
 }
 
@@ -128,7 +147,8 @@ export function heroVisual(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): Vis
     model: l.model,
     scale: l.scale,
     widthScale: l.widthScale,
-    ...(l.headTint !== undefined ? { headTint: l.headTint } : {}),
+    ...(l.skin !== undefined ? { skin: l.skin } : {}),
+    ...(l.hair !== undefined ? { hair: l.hair } : {}),
     ...(l.attachments.length ? { parts: l.attachments } : {}),
     ...(l.fur ? { fur: l.fur } : {}),
     ...(l.hide.length ? { hide: l.hide } : {}),

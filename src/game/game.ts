@@ -48,6 +48,7 @@ function devHero(o: GameDeps['options']): QuickOptions {
   if (o.style) out.style = o.style;
   if (o.species) out.species = o.species;
   if (o.fur) out.fur = o.fur;
+  if (o.skin) out.skin = o.skin;
   if (o.face) out.face = o.face;
   return out;
 }
