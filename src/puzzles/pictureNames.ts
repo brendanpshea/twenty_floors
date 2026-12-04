@@ -1,5 +1,6 @@
 /** Readable names for every Picture Lock source, shown with the reveal ("A bell."). Pure. */
 import { pictureGroup } from './picturePool';
+import { abstractPicture } from './abstractGen';
 import { pixelIcon } from './pixelIcons';
 import { scene } from './scenes';
 
@@ -29,6 +30,8 @@ export function pictureName(key: string): string {
   const slash = key.indexOf('/');
   const id = key.slice(slash + 1);
   switch (pictureGroup(key)) {
+    case 'abstract':
+      return abstractPicture(key)?.title.toLowerCase() ?? 'abstract composition';
     case 'pixel':
       return pixelIcon(key)?.name ?? words(id);
     case 'scene':
@@ -64,6 +67,8 @@ export function pictureNameWithArticle(key: string): string {
 
 /** The reveal's caption: "A bell." */
 export function pictureCaption(key: string): string {
+  // an abstract composition is a titled work, not a thing: "Composition in black, no. 7."
+  if (pictureGroup(key) === 'abstract') return `${abstractPicture(key)?.title ?? 'Composition'}.`;
   const t = pictureNameWithArticle(key);
   return `${t.charAt(0).toUpperCase()}${t.slice(1)}.`;
 }

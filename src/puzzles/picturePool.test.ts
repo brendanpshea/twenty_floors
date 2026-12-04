@@ -5,6 +5,7 @@ import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_FLOORS, PICTURE_MASKS } fr
 import { pictureCaption } from './pictureNames';
 import { pixelIcon } from './pixelIcons';
 import { isSceneKey } from './scenes';
+import { isAbstractKey } from './abstractGen';
 import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes, readableAtSide, colourReadableAtSide, COLOUR_READABLE } from './picturePool';
 import type { ThemeId } from '../core/types';
 
@@ -76,7 +77,7 @@ describe('picture pool', () => {
   it('the colour pools hold only the photo-derived pictures reviewed as readable at that size, and every size keeps some variety', () => {
     const sizes = [10, 12, 13, 15];
     for (const side of sizes) {
-      const pool = picturePool(side, true).filter((k) => !isSceneKey(k));
+      const pool = picturePool(side, true).filter((k) => !isSceneKey(k) && !isAbstractKey(k));
       expect(pool.every((k) => colourReadableAtSide(k, side)), `side ${side}`).toBe(true);
       // every name in the reviewed set is a real picture with a colour map at that side (a typo would silently drop one)
       const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
@@ -89,7 +90,7 @@ describe('picture pool', () => {
     }
     // the blobs are out: banners, rugs, decals and tapestries at every colour size, dark silhouettes of monsters at 10
     for (const side of sizes) {
-      expect(picturePool(side, true).some((k) => ['hanging', 'rug', 'decal'].includes(pictureGroup(k)) && !/scroll_|plaque_|shield_boar|boss_|wood_/.test(k) && !isSceneKey(k)), `side ${side}`).toBe(false);
+      expect(picturePool(side, true).some((k) => ['hanging', 'rug', 'decal'].includes(pictureGroup(k)) && !/scroll_|plaque_|shield_boar|boss_|wood_/.test(k) && !isSceneKey(k) && !isAbstractKey(k)), `side ${side}`).toBe(false);
     }
     for (const side of sizes) expect(picturePool(side, true).some((k) => ['monster', 'hero'].includes(pictureGroup(k))), `side ${side} monsters and portraits`).toBe(false);
     expect(colourReadableAtSide('monsters/aboleth', 15)).toBe(false);
@@ -130,8 +131,8 @@ describe('picture pool', () => {
   });
 
   it('pools hold only pictures the table has at that size; the colour pools hold items and spells only', () => {
-    for (const side of [7, 8, 15]) for (const k of picturePool(side, false).filter((q) => !isSceneKey(q))) expect(PICTURE_MASKS[k]).toBeDefined();
-    for (const side of [10, 15]) for (const k of picturePool(side, true).filter((q) => !isSceneKey(q))) expect(PICTURE_COLORS[k]).toBeDefined();
+    for (const side of [7, 8, 15]) for (const k of picturePool(side, false).filter((q) => !isSceneKey(q) && !isAbstractKey(q))) expect(PICTURE_MASKS[k]).toBeDefined();
+    for (const side of [10, 15]) for (const k of picturePool(side, true).filter((q) => !isSceneKey(q) && !isAbstractKey(q))) expect(PICTURE_COLORS[k]).toBeDefined();
     expect(mix(15, false, {}).by['hero'] ?? 0).toBe(0);
     expect(picturePool(11, false)).toEqual([]);
     expect(Object.keys(PICTURE_FLOORS).every((k) => k.startsWith('monsters/'))).toBe(true);
@@ -148,11 +149,13 @@ describe('picture pool', () => {
     expect(pic(3, 5, 'crypt')).toBe(pic(3, 5, 'crypt'));
   });
 
-  it('5 x 5 and 6 x 6 boards use only the hand-drawn icons of that size, with their theme weighting', () => {
+  it('5 x 5 and 6 x 6 boards use the hand-drawn icons of that size (with their theme weighting) and the procedural abstracts', () => {
     for (const side of [5, 6]) {
       const pool = picturePool(side, false);
-      expect(pool.length).toBe(side === 5 ? 50 : 40);
-      expect(pool.every((k) => pictureGroup(k) === 'pixel' && pixelIcon(k)?.side === side)).toBe(true);
+      const icons = pool.filter((k) => pictureGroup(k) === 'pixel');
+      expect(icons.length).toBe(side === 5 ? 50 : 40);
+      expect(icons.every((k) => pixelIcon(k)?.side === side)).toBe(true);
+      expect(pool.filter((k) => pictureGroup(k) !== 'pixel').every((k) => isAbstractKey(k) && k.includes(`_${side}b_`))).toBe(true);
       for (const colour of [false]) {
         for (const theme of ['crypt', 'forest', undefined] as const) {
           const m = mix(side, colour, theme ? { theme } : {});
@@ -171,6 +174,11 @@ describe('picture pool', () => {
     expect(keys.size).toBeGreaterThan(200);
     for (const k of keys) {
       const cap = pictureCaption(k);
+      if (isAbstractKey(k)) {
+        // a titled work: "Composition in black, no. 7."
+        expect(cap, k).toMatch(/^[A-Z][A-Za-z,:' -]*(, no\. \d+)?\.$/);
+        continue;
+      }
       expect(cap, k).toMatch(/^(A|An) [a-z][a-z' -]*[a-z]\.$/);
       expect(cap, k).not.toMatch(/_|\bsil\b|\d/);
     }

@@ -7,6 +7,7 @@ import type { CClues, CRun } from './colornonogram';
 import { BIG_MIN_SIDE, BIG_SIDE, isSceneKey, scene } from './scenes';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 import { pickPicture } from './picturePool';
+import { abstractPicture, isAbstractKey } from './abstractGen';
 import { isPixelKey, pixelIcon } from './pixelIcons';
 import { PC_CROSS, PC_FILL, PC_UNKNOWN, pcColorOf, pcFillValue } from './types';
 import type { PictureCrossInstance, PictureCrossMove, PictureCrossState } from './types';
@@ -36,6 +37,10 @@ export function pictureSide(difficulty: number, maxSide?: number): number {
 
 /** The stored silhouette of an icon at a board side, or null when the table has none. */
 export function pictureMask(name: string, side: number): boolean[] | null {
+  if (isAbstractKey(name)) {
+    const p = abstractPicture(name);
+    return p && p.side === side ? p.cells.map((v) => v > 0) : null;
+  }
   if (isSceneKey(name)) {
     const sc = scene(name);
     return sc && sc.side === side ? sc.mask.slice() : null;
@@ -58,6 +63,10 @@ export function pictureMask(name: string, side: number): boolean[] | null {
 
 /** The colour map of a picture at a board side (colour mode): the palette and a colour per tile (0 empty). Null when there is none. */
 export function pictureColorMap(name: string, side: number): { palette: string[]; colors: number[] } | null {
+  if (isAbstractKey(name)) {
+    const p = abstractPicture(name);
+    return p && p.colour && p.side === side ? { palette: p.inks.map((i) => i.hex), colors: [...p.cells] } : null;
+  }
   if (isSceneKey(name)) {
     const sc = scene(name);
     return sc?.colors && sc.palette && sc.side === side ? { palette: [...sc.palette], colors: [...sc.colors] } : null;
@@ -259,13 +268,13 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
   if (spec.picture !== undefined) picture = spec.picture;
   else picture = (colourMode ? pickPicture(rng.fork('pick'), side, true, want) : null) ?? pickPicture(rng.fork('pick1'), side, false, want);
   // A scene named outright (the dev harness, a test) is drawn on its own side.
-  const named = spec.picture !== undefined ? scene(spec.picture)?.side : undefined;
+  const named = spec.picture !== undefined ? (isAbstractKey(spec.picture) ? abstractPicture(spec.picture)?.side : scene(spec.picture)?.side) : undefined;
   if (named !== undefined) side = named;
   // The big boards: from the upper difficulties, on a screen that shows them, a scene drawn on 16 to 20 tiles a side replaces the pick.
   if (spec.picture === undefined && difficulty >= BIG_FROM_DIFFICULTY && (spec.maxSide ?? 0) >= BIG_MIN_SIDE && rng.fork('big').chance(BIG_CHANCE[Math.min(difficulty, 10) - BIG_FROM_DIFFICULTY] as number)) {
     const bigWant = { ...want, maxSide: spec.maxSide as number };
     const big = (colourMode ? pickPicture(rng.fork('pickbig'), BIG_SIDE, true, bigWant) : null) ?? pickPicture(rng.fork('pickbig1'), BIG_SIDE, false, bigWant);
-    const bs = big !== null ? scene(big)?.side : undefined;
+    const bs = big !== null ? (isAbstractKey(big) ? abstractPicture(big)?.side : scene(big)?.side) : undefined;
     if (big !== null && bs !== undefined) {
       picture = big;
       side = bs;
@@ -278,7 +287,7 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
     if (cm) {
       const k = cm.palette.length;
       // A hand-composed colour scene is used exactly as drawn (unique by construction; the tests check every one).
-      const col = isSceneKey(picture) ? cm.colors.slice() : repairColor(cm.colors, side, k, rng.fork('picture'), 30);
+      const col = isSceneKey(picture) || isAbstractKey(picture) ? cm.colors.slice() : repairColor(cm.colors, side, k, rng.fork('picture'), 30);
       if (col) {
         const cl = colorClues(col, side);
         const level = solvesByLines(cl, k) ? 2 : 3;
@@ -312,7 +321,7 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
   const stored = picture !== null ? pictureMask(picture, side) : null;
   if (stored && picture !== null) {
     const pr = rng.fork('picture');
-    if (isPixelKey(picture) || isSceneKey(picture)) {
+    if (isPixelKey(picture) || isSceneKey(picture) || isAbstractKey(picture)) {
       // A hand-drawn icon is used exactly as drawn (it is unique by construction; the tests check every one).
       const cl = cluesFor(stored, side);
       const r = rate(cl);

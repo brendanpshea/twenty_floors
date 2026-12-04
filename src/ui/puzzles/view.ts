@@ -25,6 +25,8 @@ import {
   isPixelKey,
   isSceneKey,
   sceneUrl,
+  abstractUrl,
+  isAbstractKey,
   pixelIconUrl,
   withLockBonus,
 } from '../../puzzles';
@@ -221,7 +223,11 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (inst.kind === 'wards') skin.wardDecal = wardDecal(opts.dressing.theme);
   }
   if (inst.kind === 'picturecross' && inst.data.picture) {
-    if (isPixelKey(inst.data.picture)) {
+    if (isAbstractKey(inst.data.picture)) {
+      // A procedural abstract composition: crisp squares; the colour ones in their own inks, the rest gilded.
+      skin.pictureUrl = abstractUrl(inst.data.picture);
+      if (!inst.data.palette) skin.pictureGilded = true;
+    } else if (isPixelKey(inst.data.picture)) {
       // A hand-drawn pixel icon: drawn crisp (an SVG of squares), gilded like the silhouettes.
       skin.pictureUrl = pixelIconUrl(inst.data.picture);
       skin.pictureGilded = true;

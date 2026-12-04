@@ -8,6 +8,7 @@ import { pictureCaption } from './pictureNames';
 import { pickPicture, pictureGroup, picturePool, pictureThemes } from './picturePool';
 import { pictureColorMap, pictureMask } from './picturecross';
 import { BIG_MIN_SIDE, BIG_SIDE, SCENES, SCENE_DENSITY, SCENE_SIDES, isIconKey, isSceneKey, scene, sceneUrl, scenesOfSide } from './scenes';
+import { abstractPicture, isAbstractKey } from './abstractGen';
 
 describe('hand-composed scenes and sheet icons', () => {
   it('there are some of each kind, with unique keys, names and grids, on the supported sides', () => {
@@ -146,11 +147,12 @@ describe('scenes in the picture pool', () => {
     for (const colour of [false, true]) {
       const pool = picturePool(BIG_SIDE, colour);
       expect(pool.length).toBeGreaterThan(10);
-      expect(pool.every((k) => isSceneKey(k) && (scene(k)?.side ?? 0) >= BIG_MIN_SIDE)).toBe(true);
+      const sideOf = (k: string): number => (isAbstractKey(k) ? (abstractPicture(k)?.side ?? 0) : (scene(k)?.side ?? 0));
+      expect(pool.every((k) => (isSceneKey(k) || isAbstractKey(k)) && sideOf(k) >= BIG_MIN_SIDE)).toBe(true);
       for (let i = 0; i < 300; i++) {
         const k = pickPicture(new Rng(900 + i), BIG_SIDE, colour, { maxSide: 17 }) as string;
-        expect(scene(k)?.side, k).toBeLessThanOrEqual(17);
-        expect(scene(k)?.side, k).toBeGreaterThanOrEqual(BIG_MIN_SIDE);
+        expect(sideOf(k), k).toBeLessThanOrEqual(17);
+        expect(sideOf(k), k).toBeGreaterThanOrEqual(BIG_MIN_SIDE);
       }
     }
     expect(share(BIG_SIDE, false, 'object')).toBeGreaterThan(0.2);
