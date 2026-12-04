@@ -50,7 +50,7 @@ import { PRAYER_ID } from './hudModel';
 import { describeLoot, gradeWords, lootFor, rewardPreview, rewardWords, type TomeRoll } from './puzzle';
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
-import { adjacentRestSite, canLongRest, shortRestBlock } from './hudModel';
+import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
 import { clearTrapEffects, liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
@@ -67,6 +67,8 @@ import {
 
 /** Combat starts when a living monster is this close by walking, with line of sight. */
 export const AGGRO_RANGE = 7;
+/** A hostile the hero can currently see (not fogged) pulls a fight from this far by walking, with line of sight. Tunable. */
+export const SPOTTED_AGGRO_RANGE = 9;
 
 interface Goal {
   cell: GridPos;
@@ -135,6 +137,17 @@ export class Explore {
     this.prayers = n(c.prayers);
   }
 
+  /** After a fight: begin another at once if spotted hostiles remain in reach. */
+  async recheckAggro(): Promise<void> {
+    const { state } = this.ctx;
+    if (state.mode !== 'explore' || state.finished || this.walking) return;
+    const trigger = this.combatTrigger();
+    if (trigger) {
+      this.goal = null;
+      await this.hooks.beginCombat(trigger);
+    }
+  }
+
   /** Monsters that join a fight if one starts at the player's current cell, else null. */
   combatTrigger(at?: GridPos): MonsterState[] | null {
     const { state, deps } = this.ctx;
@@ -150,9 +163,11 @@ export class Explore {
       if (here >= 0 && m.roomId === here) rooms.add(m.roomId);
       else if (
         !inEntrance &&
-        cellDistance(p, mp) <= AGGRO_RANGE &&
         state.nav.hasLineOfSight(p, mp) &&
-        state.nav.findPath(p, mp, { maxCost: AGGRO_RANGE }) !== null
+        ((cellDistance(p, mp) <= AGGRO_RANGE && state.nav.findPath(p, mp, { maxCost: AGGRO_RANGE }) !== null) ||
+          (cellDistance(p, mp) <= SPOTTED_AGGRO_RANGE &&
+            isEntityVisible(state, m.creature.id) &&
+            state.nav.findPath(p, mp, { maxCost: SPOTTED_AGGRO_RANGE }) !== null))
       ) {
         rooms.add(m.roomId);
       }
@@ -955,6 +970,11 @@ export class Explore {
     const site = state.restSites.find((r) => r.id === siteId);
     if (!site || state.mode !== 'explore' || state.finished || this.resting) return;
     if (cellDistance(state.player.pos, site.pos) > 1) return;
+    if (enemyInView(state)) {
+      deps.audio.play('uiError');
+      this.ctx.prompt('Enemies nearby.', 2500);
+      return;
+    }
     if (site.used) {
       deps.audio.play('uiError');
       this.ctx.prompt('Already used.', 2500);

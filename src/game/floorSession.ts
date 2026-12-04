@@ -330,7 +330,10 @@ export class FloorSession {
     );
     const playback = (this.playback = new Playback(this.ctx));
     this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events) });
-    this.combat = new CombatController(this.ctx, playback, this.attempt, () => this.requestResume());
+    this.combat = new CombatController(this.ctx, playback, this.attempt, () => {
+      this.requestResume();
+      void this.deps.delay(700).then(() => (this.disposed ? undefined : this.explore.recheckAggro())).catch(() => undefined);
+    });
     this.combat.beforeBegin = () => {
       this.ctx.barks?.newFight();
       this.fightBase = this.captureBase();

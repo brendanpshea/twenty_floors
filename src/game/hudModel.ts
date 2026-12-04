@@ -574,6 +574,6 @@ export function canShortRest(state: FloorState, busy: boolean): boolean {
 
 /** Exploring, adjacent to an unused site, and a long rest would restore something. */
 export function canLongRest(state: FloorState, busy: boolean): boolean {
-  if (state.mode !== 'explore' || busy || state.finished || !adjacentRestSite(state)) return false;
+  if (state.mode !== 'explore' || busy || state.finished || !adjacentRestSite(state) || enemyInView(state)) return false;
   return longRestGain(syncFromCreature(state.pc, state.player)) || companionWantsLongRest(state);
 }
