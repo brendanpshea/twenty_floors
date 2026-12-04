@@ -10,10 +10,10 @@ import { CHEST_RULE, STARTING_GOLD, bestPotion, floorReward, shopCost, shopStock
  * Two healing potions a floor (the best the apothecary sells) come out of it first (`potionSpend`).
  *
  * WHAT THE SCHEDULE COSTS (heavy armor, sword and shield; prices in SMITH):
- *   armor   splint 125 + plate 1300 (list differences)  +1 1500  +2 4000  +3 8000      = 14925 by level 16
- *   weapon  +1 900  +2 3000  +3 7000                                                   = 10900 by level 15
+ *   armor   splint 125 + plate 1300 (list differences)  +1 1900  +2 5000  +3 10000     = 18325 by level 16
+ *   weapon  +1 1100  +2 3800  +3 8800                                                  = 13700 by level 15
  *   shield  +1 700  +2 2200                                                            =  2900 by level 13
- * Everything: 28725 against 25995 minus potions (~22000 spendable): spending all gold buys about two of the three slots at their gates, the
+ * Everything: 35725 against 25995 minus potions (~19500 spendable, about 1.8x): spending all gold buys about two of the three slots at their gates, the
  * hero a step behind on the third (the shield, bought last), and chest finds (a found +1 shield, runed gear...) cover the rest.
  */
 

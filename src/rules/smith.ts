@@ -38,9 +38,9 @@ export const SMITH = {
    * to this game's gold (the arithmetic is in src/balance/smithEconomy.ts).
    */
   price: {
-    weapon: [900, 3000, 7000],
-    armor: [1500, 4000, 8000],
-    shield: [700, 2200, 5500],
+    weapon: [1100, 3800, 8800],
+    armor: [1900, 5000, 10000],
+    shield: [900, 2800, 6800],
   } as Record<'weapon' | 'armor' | 'shield', number[]>,
   /** Gold per list gold of an item it buys: half its value. */
   sellShare: 0.5,
