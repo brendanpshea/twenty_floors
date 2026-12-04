@@ -292,6 +292,7 @@ export class EntityManager {
       look.variation = vary;
       look.seed = id;
       look.gearRole = gearRoleOf(def);
+      look.creatureType = def.type;
       if (vary) {
         e.varyScale = vary.scale;
         e.varyWidth = vary.width;

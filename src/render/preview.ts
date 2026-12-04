@@ -16,6 +16,7 @@ import { hash2 } from './util';
 import { MODEL_PROPS, setPropModelsEnabled } from './propModels';
 import { createRenderer } from './index';
 import { SPELL_FX } from './spellFx';
+import { LOOK_TUNING } from './creatureLook';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -30,6 +31,7 @@ let theme: ThemeId = (THEMES.includes(params.get('theme') as ThemeId) ? params.g
 let quality: QualityLevel = (QUALITIES.includes(params.get('quality') as QualityLevel) ? params.get('quality') : 'medium') as QualityLevel;
 
 if (params.get('propmodels') === '0') setPropModelsEnabled(false);
+if (params.get('look') === '0') LOOK_TUNING.enabled = false;
 const renderer = createRenderer(canvas, { quality });
 (window as unknown as { __renderer: unknown }).__renderer = renderer;
 (window as unknown as { __renderer: unknown; __dbg: () => unknown }).__renderer = renderer;

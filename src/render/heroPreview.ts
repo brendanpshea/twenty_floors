@@ -3,6 +3,7 @@ import type { VisualSpec } from '../core/types';
 import { ModelCache } from './modelCache';
 import type { ModelLook } from './modelCache';
 import type { Figure } from './standins';
+import { setCreatureLookTime, setCreatureLookViewport } from './creatureLook';
 
 /**
  * A tiny standalone 3D view of one or more heroes (creation screen, dev contact sheet): its own renderer,
@@ -87,7 +88,9 @@ export class HeroPreview {
       this.renderer.setSize(w, h, false);
       this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
+      setCreatureLookViewport(w, h);
     }
+    setCreatureLookTime(now);
     // Fit the lineup: distance from the width of the row and the height of a hero.
     const rowW = (this.count - 1) * (this.opts.spacing ?? 1.8) + 1.8;
     const dist = Math.max(this.opts.minDist ?? 5.2, (rowW / 2 / Math.tan((this.camera.fov * Math.PI) / 360) / this.camera.aspect) * 1.0);

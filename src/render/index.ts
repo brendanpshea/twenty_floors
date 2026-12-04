@@ -38,6 +38,7 @@ import { SearchMarkers } from './searchMarks';
 import { LockedGate } from './gate';
 import { HazardMarkers } from './hazards';
 import { ModelCache } from './modelCache';
+import { setCreatureLookQuality, setCreatureLookTime, setCreatureLookTouch, setCreatureLookViewport } from './creatureLook';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
 import { Picker } from './picking';
 import type { PickOut } from './picking';
@@ -176,6 +177,11 @@ class RendererImpl implements RendererWithDebug {
     this.lighting = new Lighting(this.scene);
     this.offPropModels = onPropModelsReady(() => this.rebuildProps());
     this.models = new ModelCache(opts.manifestUrl ?? 'assets/manifest.json');
+    try {
+      setCreatureLookTouch(window.matchMedia('(pointer: coarse)').matches);
+    } catch {
+      /* keep the touch default */
+    }
     this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.searchMarkers.group, this.gate.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
@@ -318,6 +324,7 @@ class RendererImpl implements RendererWithDebug {
     this.gl.setPixelRatio(this.lite ? 0.7 : Math.min(dpr, PIXEL_RATIO[this.quality]));
     this.gl.setSize(w, h, false);
     this.rig.resize(w, h);
+    setCreatureLookViewport(w, h);
     if (this.adaptiveZoom && !this.lite) this.refreshDefaultZoom(true);
   }
 
@@ -353,6 +360,7 @@ class RendererImpl implements RendererWithDebug {
     this.lighting.setQuality(this.quality);
     this.effects.setQuality(this.quality);
     setChestDetail(this.quality !== 'low');
+    setCreatureLookQuality(this.quality);
     this.searchMarkers.animated = this.quality !== 'low';
     this.gl.shadowMap.enabled = high && !this.lite;
     if (this.floor) {
@@ -1059,6 +1067,7 @@ class RendererImpl implements RendererWithDebug {
     else updateOcclusion(this.rig.focus.x, this.rig.focus.z, this.rig.viewYaw, this.rig.viewDist, this.rig.viewPitch);
     this.lighting.update(dt, this.time, this.rig.focus);
     this.fow?.update(dt);
+    setCreatureLookTime(this.time);
     this.entities.update(dt, this.time, this.rig.camera.quaternion);
     this.floats.update(dt * this.floatSpeed);
     this.effects.update(dt);

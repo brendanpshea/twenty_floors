@@ -26,9 +26,9 @@
       const looks = q.get('vary') === '1' ? defs.map((d, i) => {
         const id = `${q.get('seed') ?? 'e'}${i}`;
         const unique = d.role === 'boss';
-        return { variation: variationFor(id, unique), seed: id, gearRole: gearRoleOf(d) };
+        return { variation: variationFor(id, unique), seed: id, gearRole: gearRoleOf(d), creatureType: q.get('look') === '0' ? undefined : d.type };
       }) : undefined;
-      p.show(defs.map((d) => d.visual), looks).then(() => { window.__gear = p.figures.map((f) => f.gearIds); document.title = 'ready'; });
+      p.show(defs.map((d) => d.visual), looks ?? (q.get('look') === '0' ? undefined : defs.map((d) => ({ creatureType: d.type })))).then(() => { window.__gear = p.figures.map((f) => f.gearIds); document.title = 'ready'; });
     </script>
   </body>
 </html>

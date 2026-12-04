@@ -4,10 +4,12 @@ import type { Material, Object3D } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import type { AnimName, AssetManifest, ModelEntry, VisualPart, VisualSpec } from '../core/types';
+import type { AnimName, AssetManifest, CreatureType, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
 import { buildAccessory } from './accessories';
+import { addOutline, creatureLookFor, outlineWanted, patchBody } from './creatureLook';
+import type { Outline } from './creatureLook';
 import { jitterColor } from './variation';
 import type { Variation } from './variation';
 import { pickGear, rigGearOf, slotsFor } from './monsterGear';
@@ -19,6 +21,8 @@ export interface ModelLook {
   /** The role to draw auto gear for, with the id that seeds the draw. Ignored when the visual names its own accessories. */
   gearRole?: GearRole;
   seed?: string;
+  /** The monster's creature type: picks the shading look (src/render/creatureLook.ts) and the outline. */
+  creatureType?: CreatureType;
 }
 export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'> & { look?: ModelLook };
 
@@ -132,7 +136,9 @@ export class ModelCache {
     // Real models keep their own colours: only 35% of the tint is multiplied in (ghosts take more, to read as a dark wraith).
     const ghost = entry.url.includes('ghost');
     const tintColor = tint !== undefined ? new Color(1, 1, 1).lerp(new Color(tint), ghost ? 0.85 : 0.35) : null;
-    const baseOpacity = ghost ? 0.72 : 1;
+    const spec = creatureLookFor(extra?.look?.creatureType);
+    const baseOpacity = ghost ? 0.72 : (spec?.opacity ?? 1);
+    const seeThrough = baseOpacity < 1;
     inner.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh) return;
@@ -141,7 +147,7 @@ export class ModelCache {
         const c = m.clone();
         const cc = c as Material & { color?: Color };
         if (tintColor && cc.color) cc.color.multiply(tintColor);
-        if (ghost) {
+        if (seeThrough) {
           c.transparent = true;
           c.opacity = baseOpacity;
           c.depthWrite = false;
@@ -192,6 +198,15 @@ export class ModelCache {
           if (c) jitterColor(c, vary, skin);
         }
       });
+    }
+    // Type shading (rim, drain, glow, shimmer) on the body materials, then the dark hull outline beside each body mesh; both before gear and parts are added.
+    let outline: Outline | null = null;
+    if (spec) {
+      patchBody(inner, spec);
+      if (outlineWanted(spec, 'high') && !seeThrough) {
+        outline = addOutline(inner);
+        if (outline) mats.push(outline.material);
+      }
     }
     // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
     if (extra?.parts?.length) {
@@ -281,6 +296,7 @@ export class ModelCache {
       dispose() {
         mixer.stopAllAction();
         mixer.uncacheRoot(inner);
+        outline?.release();
         for (const m of mats) m.dispose();
         for (const a of gear) a.dispose();
       },
