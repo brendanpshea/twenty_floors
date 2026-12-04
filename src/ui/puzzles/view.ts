@@ -23,6 +23,8 @@ import {
   pictureCaption,
   pictureGroup,
   isPixelKey,
+  isSceneKey,
+  sceneUrl,
   pixelIconUrl,
   withLockBonus,
 } from '../../puzzles';
@@ -223,6 +225,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       // A hand-drawn pixel icon: drawn crisp (an SVG of squares), gilded like the silhouettes.
       skin.pictureUrl = pixelIconUrl(inst.data.picture);
       skin.pictureGilded = true;
+    } else if (isSceneKey(inst.data.picture)) {
+      // A hand-composed scene or sheet icon: crisp squares; the colour ones in their own inks, the rest gilded.
+      skin.pictureUrl = sceneUrl(inst.data.picture);
+      if (!inst.data.palette) skin.pictureGilded = true;
     } else {
       skin.pictureUrl = pictureUrl(pictureAssetPath(inst.data.picture));
       if (pictureGroup(inst.data.picture) === 'sil') skin.pictureGilded = true;
@@ -649,9 +655,16 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const cs = getComputedStyle(main);
     const pad = parseFloat(cs.paddingLeft) || 12;
     const gap = parseFloat(cs.columnGap) || parseFloat(cs.rowGap) || 12;
+    // A big board (16 or more tiles a side) on a wide screen: the panel grows past its usual width, up to the screen's, so the tiles keep a playable size.
+    panel.style.width = '';
+    const sideW = side.offsetWidth;
+    const sideRoom = dressing && wide && !compact ? 2 * 64 : 0;
+    if (wide && !compact && board.cols > 20) {
+      const need = Math.ceil(board.cols * (board.minCell ?? 28) + board.cols * 2 + 8) + sideW + gap + pad * 2 + sideRoom;
+      if (need > panel.clientWidth) panel.style.width = `${Math.min(vw - 16, need)}px`;
+    }
     const pw = panel.clientWidth;
     // The banners beside the board (wide layout) and the band above it (tall) take room from the board.
-    const sideRoom = dressing && wide && !compact ? 2 * 64 : 0;
     const bandRoom = (dressing && !wide ? dressing.band.offsetHeight + 12 : 0) + (!wide && !comp.el.hidden ? comp.el.offsetHeight : 0);
     let sw: number;
     let sh: number;
@@ -662,7 +675,8 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       rows = board.rows;
     } else if (wide) {
       sw = pw - side.offsetWidth - gap - pad * 2 - sideRoom;
-      sh = maxH - head.offsetHeight - pad * 2;
+      // (a tall board also leaves room for the hint line under its tools)
+      sh = maxH - head.offsetHeight - pad * 2 - (rows > 22 ? 36 : 0);
     } else {
       sw = pw - pad * 2;
       sh = maxH - head.offsetHeight - side.offsetHeight - gap - pad * 2 - bandRoom;

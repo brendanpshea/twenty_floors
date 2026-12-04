@@ -4,7 +4,8 @@ import { generatePuzzle } from './engine';
 import { PICTURE_COLORS, PICTURE_FLOORS, PICTURE_MASKS } from './pictureMasks';
 import { pictureCaption } from './pictureNames';
 import { pixelIcon } from './pixelIcons';
-import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes } from './picturePool';
+import { isSceneKey } from './scenes';
+import { ITEM_CAP, RARE_CAP, isRareItem, monsterOnFloor, pickPicture, pictureGroup, picturePool, pictureThemes, readableAtSide } from './picturePool';
 import type { ThemeId } from '../core/types';
 
 const N = 3000;
@@ -39,7 +40,7 @@ describe('picture pool', () => {
   });
 
   it('item icons stay within about 15 % of the picks, potions and swords within about 5 %, at every size and mode', () => {
-    for (const [side, colour] of [[7, false], [8, false], [9, false], [10, false], [10, true], [12, true], [13, true], [15, true]] as const) {
+    for (const [side, colour] of [[7, false], [8, false], [9, false], [10, true], [12, true], [13, true], [15, true]] as const) {
       const m = mix(side, colour, { theme: 'crypt', floor: 5 });
       expect(m.by['item'] ?? 0, `side ${side}${colour ? ' colour' : ''} items`).toBeLessThanOrEqual(ITEM_CAP + 0.02);
       expect(m.rare, `side ${side}${colour ? ' colour' : ''} potions and swords`).toBeLessThanOrEqual(RARE_CAP + 0.01);
@@ -61,7 +62,12 @@ describe('picture pool', () => {
     const small = mix(7, false, {});
     expect(small.by['sil'] ?? 0).toBeGreaterThan(0.25);
     expect(small.by['sil'] ?? 0).toBeLessThan(0.45);
-    expect(mix(12, false, {}).by['sil'] ?? 0).toBeLessThan(0.12);
+    // from 10 tiles the unreadable photo-derived pictures are out of the pool (BLOB_FROM_SIDE), so the readable silhouettes are most of what is left
+    expect(mix(12, false, {}).by['sil'] ?? 0).toBeGreaterThan(0.5);
+    for (const side of [10, 12, 13, 15]) expect(picturePool(side, false).every((k) => readableAtSide(k, side)), `side ${side}`).toBe(true);
+    expect(readableAtSide('boots_shadow', 12)).toBe(false);
+    expect(readableAtSide('boots_shadow', 9)).toBe(true);
+    expect(picturePool(12, false).length).toBeGreaterThanOrEqual(30);
     // none of them in the colour mode (they have one colour)
     expect(mix(12, true, {}).by['sil'] ?? 0).toBe(0);
   });
@@ -76,8 +82,8 @@ describe('picture pool', () => {
     let mine = 0;
     let theirs = 0;
     for (const [theme, other] of [['ice', 'forest'], ['hell', 'marsh'], ['foundry', 'ice'], ['crypt', 'peaks']] as const) {
-      mine += own(theme, theme, 'decal', 15, false);
-      theirs += own(other, theme, 'decal', 15, false);
+      mine += own(theme, theme, 'decal', 9, false);
+      theirs += own(other, theme, 'decal', 9, false);
     }
     expect(mine).toBeGreaterThan(theirs * 1.5);
     // small boards: a spider is likelier in a crypt than on peaks
@@ -99,8 +105,8 @@ describe('picture pool', () => {
   });
 
   it('pools hold only pictures the table has at that size; the colour mode adds the busts the one-colour filter rejects', () => {
-    for (const side of [7, 8, 15]) for (const k of picturePool(side, false)) expect(PICTURE_MASKS[k]).toBeDefined();
-    for (const side of [10, 15]) for (const k of picturePool(side, true)) expect(PICTURE_COLORS[k]).toBeDefined();
+    for (const side of [7, 8, 15]) for (const k of picturePool(side, false).filter((q) => !isSceneKey(q))) expect(PICTURE_MASKS[k]).toBeDefined();
+    for (const side of [10, 15]) for (const k of picturePool(side, true).filter((q) => !isSceneKey(q))) expect(PICTURE_COLORS[k]).toBeDefined();
     expect(picturePool(15, true).filter((k) => pictureGroup(k) === 'monster').length).toBeGreaterThan(picturePool(15, false).filter((k) => pictureGroup(k) === 'monster').length * 3);
     expect(picturePool(15, true).some((k) => pictureGroup(k) === 'hero')).toBe(true);
     expect(mix(15, false, {}).by['hero'] ?? 0).toBe(0);

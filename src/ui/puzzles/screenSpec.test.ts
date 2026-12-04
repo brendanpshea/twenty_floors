@@ -14,7 +14,11 @@ describe('Picture Lock on a screen', () => {
   it('a phone gets a small board, a desktop the full one, a landscape phone one that fits its height', () => {
     expect(pictureMaxSide(400, 800)).toBeLessThanOrEqual(9);
     expect(pictureMaxSide(400, 800)).toBeGreaterThanOrEqual(8);
-    expect(pictureMaxSide(1280, 800)).toBe(15);
+    expect(pictureMaxSide(1440, 900)).toBe(20);
+    expect(pictureMaxSide(1280, 800)).toBeGreaterThanOrEqual(16);
+    expect(pictureMaxSide(1280, 700)).toBe(15);
+    expect(pictureMaxSide(768, 1024)).toBe(15);
+    expect(pictureMaxSide(1024, 600)).toBeLessThanOrEqual(15);
     expect(pictureMaxSide(800, 390)).toBeLessThanOrEqual(8);
     expect(pictureMaxSide(200, 300)).toBe(5);
   });

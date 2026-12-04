@@ -10,6 +10,7 @@ import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } fro
 import { countColorSolutions } from './colornonogram';
 import type { CClues, CRun } from './colornonogram';
 import { pictureAssetPath } from './picturePool';
+import { SCENE_DENSITY, isSceneKey } from './scenes';
 import { newSkill, pickKind, updateSkill } from './skill';
 import { TUTORIALS } from './tutorials';
 import { PUZZLE_KINDS } from './types';
@@ -209,7 +210,7 @@ describe('generation', () => {
           expect(rate(clues(inst)).level === 0 ? 3 : rate(clues(inst)).level, `${where} level`).toBeLessThanOrEqual(inst.data.level);
         }
         const dn = density(inst);
-        const win = inst.data.w <= 6 ? PIXEL_DENSITY : DENSITY;
+        const win = inst.data.w <= 6 ? PIXEL_DENSITY : isSceneKey(inst.data.picture ?? '') ? SCENE_DENSITY : DENSITY;
         expect(dn, `${where} density ${dn}`).toBeGreaterThanOrEqual(Math.ceil(inst.solution.length * win.min) / inst.solution.length);
         expect(dn, `${where} density ${dn}`).toBeLessThanOrEqual(Math.floor(inst.solution.length * win.max) / inst.solution.length);
         expect(inst.parSeconds, where).toBeGreaterThanOrEqual(90);

@@ -14,11 +14,14 @@ export function withScreen(spec: PuzzleSpec, opts: { preview?: PuzzlePreview; dr
   return out;
 }
 
-/** The longest side a screen shows with tiles of at least 30 px, clue numbers beside them included (about four tiles' worth). */
+/**
+ * The longest side a screen shows with tiles of at least 30 px, clue numbers beside them included (about four tiles' worth).
+ * Up to 15 on any screen that fits it; 16 to 20 (the big scenes) only on a wide, tall screen (a desktop or a big tablet).
+ */
 export function pictureMaxSide(vw: number, vh: number): number {
   const wide = vw / vh >= 1.2;
-  const room = wide ? Math.min(vw * 0.55, 560) : Math.min(vw - 28, 560);
+  const room = wide ? Math.min(vw * 0.55, 720) : Math.min(vw - 28, 560);
   const byWidth = Math.floor(room / 30) - 3;
-  const byHeight = wide && vh <= 520 ? Math.floor((vh - 40) / 30) - 3 : 15;
-  return Math.max(5, Math.min(15, byWidth, byHeight));
+  const byHeight = wide && vh <= 520 ? Math.floor((vh - 40) / 30) - 3 : wide ? Math.max(15, Math.floor((vh - 150) / 27 - 4.7)) : 15;
+  return Math.max(5, Math.min(20, byWidth, byHeight));
 }

@@ -4,6 +4,7 @@ import { F, U, cluesOfMask, countSolutions, l1Line, l1Spans, l2Line, probe, prop
 import type { Clues } from './nonogram';
 import { colorCluesOf, countColorSolutions, fullDomain, propagateColor, single, solveColorLine, solvesByLines } from './colornonogram';
 import type { CClues, CRun } from './colornonogram';
+import { BIG_MIN_SIDE, BIG_SIDE, isSceneKey, scene } from './scenes';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 import { pickPicture } from './picturePool';
 import { isPixelKey, pixelIcon } from './pixelIcons';
@@ -35,6 +36,10 @@ export function pictureSide(difficulty: number, maxSide?: number): number {
 
 /** The stored silhouette of an icon at a board side, or null when the table has none. */
 export function pictureMask(name: string, side: number): boolean[] | null {
+  if (isSceneKey(name)) {
+    const sc = scene(name);
+    return sc && sc.side === side ? sc.mask.slice() : null;
+  }
   if (isPixelKey(name)) {
     const icon = pixelIcon(name);
     return icon && icon.side === side ? icon.mask.slice() : null;
@@ -53,6 +58,10 @@ export function pictureMask(name: string, side: number): boolean[] | null {
 
 /** The colour map of a picture at a board side (colour mode): the palette and a colour per tile (0 empty). Null when there is none. */
 export function pictureColorMap(name: string, side: number): { palette: string[]; colors: number[] } | null {
+  if (isSceneKey(name)) {
+    const sc = scene(name);
+    return sc?.colors && sc.palette && sc.side === side ? { palette: [...sc.palette], colors: [...sc.colors] } : null;
+  }
   const row = PICTURE_COLORS[name];
   const at = (PICTURE_COLOR_SIZES as readonly number[]).indexOf(side);
   const hex = row?.maps[at];
@@ -72,6 +81,9 @@ export function pictureColorMap(name: string, side: number): { palette: string[]
 export const COLOR_FROM_DIFFICULTY = 8;
 export const COLOR_MIN_SIDE = 10;
 export const COLOR_PHONE_CAP = 9;
+/** Big boards (16 to 20 tiles a side, the scenes and icons drawn at their native size): from this difficulty, with this chance by difficulty 8, 9, 10. */
+export const BIG_FROM_DIFFICULTY = 8;
+export const BIG_CHANCE = [0.3, 0.5, 0.7] as const;
 
 const countOn = (m: readonly boolean[]): number => m.reduce((n, v) => n + (v ? 1 : 0), 0);
 const densityRange = (n: number): { lo: number; hi: number } => ({ lo: Math.ceil(n * DENSITY.min), hi: Math.floor(n * DENSITY.max) });
@@ -241,18 +253,32 @@ export function pictureCrossPar(side: number, level: number): number {
 export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: Rng): PictureCrossInstance {
   // The colour mode needs at least 10 x 10: a phone that can show 9 gets 10 x 10 at these difficulties (the tiles are a bit smaller).
   const colourMode = difficulty >= COLOR_FROM_DIFFICULTY && (spec.maxSide ?? COLOR_MIN_SIDE) >= COLOR_PHONE_CAP;
-  const side = colourMode ? Math.max(COLOR_MIN_SIDE, pictureSide(difficulty, spec.maxSide)) : pictureSide(difficulty, spec.maxSide);
+  let side = colourMode ? Math.max(COLOR_MIN_SIDE, pictureSide(difficulty, spec.maxSide)) : pictureSide(difficulty, spec.maxSide);
   const want = { ...(spec.theme !== undefined ? { theme: spec.theme } : {}), ...(spec.floor !== undefined ? { floor: spec.floor } : {}) };
   let picture: string | null;
   if (spec.picture !== undefined) picture = spec.picture;
   else picture = (colourMode ? pickPicture(rng.fork('pick'), side, true, want) : null) ?? pickPicture(rng.fork('pick1'), side, false, want);
+  // A scene named outright (the dev harness, a test) is drawn on its own side.
+  const named = spec.picture !== undefined ? scene(spec.picture)?.side : undefined;
+  if (named !== undefined) side = named;
+  // The big boards: from the upper difficulties, on a screen that shows them, a scene drawn on 16 to 20 tiles a side replaces the pick.
+  if (spec.picture === undefined && difficulty >= BIG_FROM_DIFFICULTY && (spec.maxSide ?? 0) >= BIG_MIN_SIDE && rng.fork('big').chance(BIG_CHANCE[Math.min(difficulty, 10) - BIG_FROM_DIFFICULTY] as number)) {
+    const bigWant = { ...want, maxSide: spec.maxSide as number };
+    const big = (colourMode ? pickPicture(rng.fork('pickbig'), BIG_SIDE, true, bigWant) : null) ?? pickPicture(rng.fork('pickbig1'), BIG_SIDE, false, bigWant);
+    const bs = big !== null ? scene(big)?.side : undefined;
+    if (big !== null && bs !== undefined) {
+      picture = big;
+      side = bs;
+    }
+  }
   // The depth of logic a board should need: easy ones read off the overlaps, hard ones need exact lines and what-ifs.
   const wantLevel = difficulty <= 3 ? 1 : difficulty <= 7 ? 2 : 3;
   if (colourMode && picture !== null) {
     const cm = pictureColorMap(picture, side);
     if (cm) {
       const k = cm.palette.length;
-      const col = repairColor(cm.colors, side, k, rng.fork('picture'), 30);
+      // A hand-composed colour scene is used exactly as drawn (unique by construction; the tests check every one).
+      const col = isSceneKey(picture) ? cm.colors.slice() : repairColor(cm.colors, side, k, rng.fork('picture'), 30);
       if (col) {
         const cl = colorClues(col, side);
         const level = solvesByLines(cl, k) ? 2 : 3;
@@ -286,7 +312,7 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
   const stored = picture !== null ? pictureMask(picture, side) : null;
   if (stored && picture !== null) {
     const pr = rng.fork('picture');
-    if (isPixelKey(picture)) {
+    if (isPixelKey(picture) || isSceneKey(picture)) {
       // A hand-drawn icon is used exactly as drawn (it is unique by construction; the tests check every one).
       const cl = cluesFor(stored, side);
       const r = rate(cl);
