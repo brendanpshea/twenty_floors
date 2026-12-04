@@ -118,12 +118,10 @@ describe('scenes in the picture pool', () => {
     const obj = share(12, false, 'object');
     expect(obj).toBeGreaterThan(0.05);
     expect(obj).toBeLessThan(0.2);
-    expect(share(12, false, 'monster') + share(12, false, 'decal')).toBeGreaterThan(0.2);
-    expect(scenesOfSide(15, true).length).toBeGreaterThan(5);
-    const sc = share(15, true, 'scene');
-    expect(sc).toBeGreaterThan(0.2);
-    expect(sc).toBeLessThan(0.45);
-    expect(share(15, true, 'monster') + share(15, true, 'decal')).toBeGreaterThan(0.15);
+    expect(share(12, false, 'sil')).toBeGreaterThan(0.4);
+    expect(share(12, true, 'monster') + share(12, true, 'hero')).toBeGreaterThan(0.2);
+    expect(scenesOfSide(15, true).length).toBe(0);
+    expect(picturePool(15, true).some((k) => isSceneKey(k))).toBe(false);
   });
 
   it('the big boards (a scene of 16 to 20 tiles a side) offer only scenes that fit the screen, with no photo-derived picture', () => {
