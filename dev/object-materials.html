@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: object materials</title>
+    <style>html,body{margin:0;height:100%;background:#15121c;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // Pack-model breakables (cage, sarcophagus, urn, frost urn) with the material library on, or off with ?recipe=0.
+      import { AmbientLight, Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+      import { loadPropModels } from '/src/render/propModels.ts';
+      import { buildObjectFigure } from '/src/render/objectModels.ts';
+      import { MATERIAL_TUNING } from '/src/render/materials.ts';
+      const q = new URLSearchParams(location.search);
+      if (q.get('recipe') === '0') MATERIAL_TUNING.enabled = false;
+      const gl = new WebGLRenderer({ canvas: document.getElementById('c'), antialias: true });
+      gl.setPixelRatio(2);
+      gl.setSize(innerWidth, innerHeight, false);
+      const scene = new Scene();
+      scene.background = new Color(0x15121c);
+      scene.add(new HemisphereLight(0xdfe6ff, 0x4a3f36, 1.5), new AmbientLight(0xffffff, 0.4));
+      const key = new DirectionalLight(0xfff0d8, 2.2);
+      key.position.set(-4, 8, 6);
+      scene.add(key);
+      await loadPropModels('');
+      const keys = ['obj_cage', 'obj_sarcophagus', 'obj_urn', 'obj_frost_urn'];
+      keys.forEach((k, i) => {
+        const f = buildObjectFigure(k, undefined);
+        if (!f) { console.log('missing', k); return; }
+        f.root.position.set((i - 1.5) * 1.6, 0, 0);
+        f.root.rotation.y = 0.5;
+        scene.add(f.root);
+      });
+      const cam = new PerspectiveCamera(35, innerWidth / innerHeight, 0.1, 100);
+      cam.position.set(0, 1.6, 6.5);
+      cam.lookAt(0, 0.4, 0);
+      gl.render(scene, cam);
+      document.title = 'ready';
+    </script>
+  </body>
+</html>

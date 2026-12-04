@@ -1,5 +1,6 @@
 import { Box3, Color, Group, Mesh, MeshLambertMaterial } from 'three';
 import type { Figure } from './standins';
+import { applyMaterialRecipe, MATERIAL_TUNING, OBJECT_MATERIAL } from './materials';
 import { packTexture, variantGeometry, type ModelVariant, type PackId } from './propModels';
 
 /**
@@ -43,6 +44,8 @@ export function buildObjectFigure(key: string, tint: number | undefined): Figure
   const root = new Group();
   const body = new Mesh(geo, mat);
   root.add(body);
+  const wear = MATERIAL_TUNING.enabled ? OBJECT_MATERIAL[key] : undefined;
+  if (wear) applyMaterialRecipe(root, wear.recipe, { seed: key, mix: wear.mix });
   const height = Math.max(0.4, new Box3().setFromObject(root).max.y);
   // The geometry is shared and cached by the prop pack code: only the material is ours to dispose.
   return { root, parts: { body }, materials: [mat], height, kind: 'blob', dispose() { mat.dispose(); } };

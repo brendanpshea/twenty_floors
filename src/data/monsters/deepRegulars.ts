@@ -953,7 +953,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         damage: [{ dice: '10d10', type: 'poison' }],
       },
     ],
-    visual: { model: 'knight_dark', tint: 0xb0c8e8, scale: 2.1 },
+    visual: { model: 'golem_stone', scale: 1.15 },
     themes: ['foundry'],
     role: 'boss',
     description: 'A giant iron guardian that never tires.',

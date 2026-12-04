@@ -11,6 +11,8 @@ import { buildAccessory } from './accessories';
 import { addOutline, creatureLookFor, outlineWanted, patchBody } from './creatureLook';
 import type { Outline } from './creatureLook';
 import { jitterColor } from './variation';
+import { applyMaterialRecipe, recipeForMonster } from './materials';
+import { buildConstructParts } from './constructParts';
 import type { Variation } from './variation';
 import { monsterDef, pickGear, rigGearOf, slotsFor } from './monsterGear';
 import type { GearRole } from './monsterGear';
@@ -215,6 +217,11 @@ export class ModelCache {
         if (outline) mats.push(outline.material);
       }
     }
+    // Constructs: a material recipe over the body (rust, stone cracks, patchwork flesh...) and coded parts (runes, stitches, rivets, a hollow helm).
+    const recipeId = recipeForMonster(extra?.look?.defId);
+    if (recipeId) applyMaterialRecipe(inner, recipeId, { seed: extra?.look?.seed ?? extra?.look?.defId });
+    const cparts = buildConstructParts(extra?.look?.defId, inner);
+    if (cparts) mats.push(...cparts.materials);
     // Kit-bashed parts ride on bones so they follow the animation; they flash and fade with the body.
     if (extra?.parts?.length) {
       for (const part of extra.parts) {
@@ -229,7 +236,7 @@ export class ModelCache {
     }
     let gearIds: string[] = [];
     // Coded gear (hats, patches, weapons) rides on the same bones; it is disposed with the figure.
-    const gear: { dispose(): void }[] = [];
+    const gear: { dispose(): void }[] = cparts ? [cparts] : [];
     const wear = [...(extra?.accessories ?? [])];
     // Role gear: only without explicit accessories, only on a rig with the bones, only in slots the model leaves free.
     if (!wear.length && extra?.look?.gearRole && extra.look.seed) {
