@@ -1508,9 +1508,62 @@ export interface SaveSlotView {
 
 /** What the player picked on the title. */
 export interface TitleChoice {
-  action: 'continue' | 'new' | 'delete';
+  action: 'continue' | 'new' | 'delete' | 'inn';
+  /** The save slot the action is about (the first slot for 'inn', which is about no slot). */
   slot: SaveSlot;
 }
+
+/** One game on the inn's board: a chest puzzle kind, or one of the parley games. */
+export interface InnGameCard {
+  id: RatedKind;
+  name: string;
+  blurb: string;
+  /** The player's level for it, 1..10 (from the puzzle rating). */
+  level: number;
+  group: 'puzzle' | 'parley';
+}
+
+/** What the inn screen shows. */
+export interface InnModel {
+  name: string;
+  line: string;
+  games: InnGameCard[];
+}
+
+/** Picture Lock's pictures at the inn: left to the level, black and white only, or in colour. */
+export type InnPictures = 'auto' | 'bw' | 'colour';
+
+/** What the player picked at the inn: a game with its practice settings, or back to the title. */
+export type InnChoice =
+  | { action: 'title' }
+  | {
+      action: 'play';
+      game: RatedKind;
+      /** Easier (-2) to harder (+2) than the adaptive level. */
+      offset: number;
+      /** Picture Lock only. */
+      pictures?: InnPictures;
+      /** Chess only: the foe's piece set (a key of CHESS_SETS in src/puzzles/chess/sets.ts). Absent: random. */
+      chessSet?: string;
+    };
+
+/** How a game at the inn ended, for the card between games. */
+export interface InnResultView {
+  game: string;
+  /** "Solved", "Not this time" ... */
+  headline: string;
+  won: boolean;
+  /** One short plain line: the time, the hints used. */
+  detail: string;
+  /** The level before and after the game (1..10). */
+  levelBefore: number;
+  levelAfter: number;
+  /** The level the game was played at. */
+  played: number;
+}
+
+/** What the player picked after a game. */
+export type InnAfter = 'again' | 'inn' | 'title';
 
 /** A save taken in the hub: the floor just cleared, and whether its level-up was already taken there. */
 export interface HubSave {
@@ -2853,6 +2906,10 @@ export interface GameUi {
   parleyOfferEnd?(): void;
   /** The knights and knaves puzzle of a parley, as a modal over the paused floor. Always resolves. */
   playParley?(req: ParleyRequest): Promise<ParleyResult>;
+  /** The inn (a hub of the games on their own, from the title). Optional: headless fakes have none. */
+  showInn?(model: InnModel): Promise<InnChoice>;
+  /** The card after a game at the inn. */
+  showInnResult?(view: InnResultView): Promise<InnAfter>;
 }
 
 /** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */
@@ -2883,6 +2940,8 @@ export type ParleyRequest = KnightsParleyRequest | ChessParleyRequest;
 /** A chess problem for the view (the logic is in src/puzzles/chess): the foe plays the floor's piece set, the hero a contrasting one. */
 export interface ChessParleyRequest {
   game: 'chess';
+  /** A game at the inn: no key, no fight; the words say so. */
+  inn?: boolean;
   title: string;
   foe: string;
   prompt: string;
@@ -2895,6 +2954,8 @@ export interface ChessParleyRequest {
 
 export interface KnightsParleyRequest {
   game?: 'knights';
+  /** A game at the inn: no key, no fight; the words say so. */
+  inn?: boolean;
   title: string;
   /** The foe's short name and the puzzle itself. */
   foe: string;
@@ -2991,6 +3052,8 @@ export interface PuzzleRequest {
   dressing?: PuzzleDressing;
   /** The travelling companion, who greets, reacts and gives the hints. Absent: no companion (or chatter is off). */
   companion?: { id: string; name: string };
+  /** A puzzle played at the inn: no rewards, no forcing the lock (leaving is free). */
+  inn?: boolean;
 }
 
 /** One previewed reward: an item (shown by its painted icon) or the chest's gold. */

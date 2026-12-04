@@ -251,6 +251,20 @@
 .tf-btn--quiet:hover:not(:disabled) {
   color: var(--tf-gold-hi);
 }
+/* The two quiet buttons share a row under the big one: the inn, and how to play. */
+.tf-title-more {
+  display: flex;
+  gap: 10px;
+}
+.tf-title-more .tf-btn {
+  flex: 1 1 0;
+  padding-inline: 0.6em;
+  white-space: nowrap;
+}
+.tf-btn--inn {
+  color: var(--tf-gold);
+  border-color: var(--tf-line);
+}
 .tf-slots-label {
   margin: clamp(2px, 1vmin, 10px) 0 -4px;
   font-size: 0.78rem;

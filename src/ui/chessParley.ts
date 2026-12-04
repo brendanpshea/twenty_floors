@@ -35,7 +35,7 @@ const LETTER: Record<string, string> = { p: '', n: 'N', b: 'B', r: 'R', q: 'Q', 
 
 export function mountChess(
   root: HTMLElement,
-  req: Pick<ChessParleyRequest, 'title' | 'foe' | 'prompt' | 'type'> & { chess: ChessData; theme?: ThemeId; companion?: { id: string; name: string } },
+  req: Pick<ChessParleyRequest, 'title' | 'foe' | 'prompt' | 'type'> & { inn?: boolean } & { chess: ChessData; theme?: ThemeId; companion?: { id: string; name: string } },
   resolve: (r: ParleyResult) => void,
   lessonRun?: ChessLessonRun,
   practiceHere?: (companion?: { id: string; name: string }) => Promise<void>,
@@ -69,7 +69,7 @@ export function mountChess(
   const head = h('div', 'tf-pz-head');
   const headText = h('div', 'tf-pz-headtext');
   headText.append(
-    h('div', 'tf-pz-kicker', lessonRun ? `Practice ${lessonRun.index + 1} of ${lessonRun.total}` : 'Parley · Chess'),
+    h('div', 'tf-pz-kicker', lessonRun ? `Practice ${lessonRun.index + 1} of ${lessonRun.total}` : req.inn ? 'Inn · Chess' : 'Parley · Chess'),
     h('h2', 'tf-pz-title', lesson ? lesson.title : req.title),
     h('p', 'tf-pz-instruction', lesson ? lesson.text : req.prompt),
   );
@@ -103,7 +103,7 @@ export function mountChess(
     d.append(img, h('span', 'tf-ch-who', `${who}`), h('span', 'tf-ch-set', `${SET_LABEL[set]} set`));
     return d;
   };
-  legend.append(side(hero, 'You', 'is-hero'), side(foe, lesson ? 'Foe' : req.foe, 'is-foe'));
+  legend.append(side(hero, 'You', 'is-hero'), side(foe, lesson || req.inn ? 'Opponent' : req.foe, 'is-foe'));
 
   // The board.
   const boardWrap = h('div', 'tf-ch-boardwrap');
@@ -137,7 +137,7 @@ export function mountChess(
   const actions = h('div', 'tf-pk-actions');
   const hintBtn = h('button', 'tf-pz-btn', 'Hint') as HTMLButtonElement;
   hintBtn.type = 'button';
-  const back = h('button', lesson ? 'tf-pz-btn' : 'tf-pz-btn tf-pz-btn--danger', lesson ? 'Skip practice' : 'Fight instead') as HTMLButtonElement;
+  const back = h('button', lesson ? 'tf-pz-btn' : 'tf-pz-btn tf-pz-btn--danger', lesson ? 'Skip practice' : req.inn ? 'Leave' : 'Fight instead') as HTMLButtonElement;
   back.type = 'button';
   const go = h('button', 'tf-pz-btn tf-pz-btn--primary', 'Continue') as HTMLButtonElement;
   go.type = 'button';
@@ -253,9 +253,9 @@ export function mountChess(
         busy = false;
         if (lost) {
           verdict = false;
-          setNote(`${text} ${req.foe} attacks.`, 'bad');
+          setNote(req.inn ? text : `${text} ${req.foe} attacks.`, 'bad');
           showExplanation('The answer');
-          go.textContent = 'Fight';
+          go.textContent = req.inn ? 'Continue' : 'Fight';
           playOut();
         } else {
           session.lastMove = req.chess.lastMove ? [req.chess.lastMove.slice(0, 2), req.chess.lastMove.slice(2, 4)] : [];
@@ -291,7 +291,7 @@ export function mountChess(
         setNote(lesson.done, 'good');
         go.textContent = lessonRun && lessonRun.index + 1 === lessonRun.total ? 'Finish' : 'Next';
       } else {
-        setNote(`${req.foe} yields. You get the key, and ${req.foe} joins you for this floor.`, 'good');
+        setNote(req.inn ? 'Well played.' : `${req.foe} yields. You get the key, and ${req.foe} joins you for this floor.`, 'good');
         showExplanation('Solved');
         go.textContent = 'Continue';
       }

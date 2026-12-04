@@ -221,7 +221,7 @@ function mount(
   const head = h('div', 'tf-pz-head');
   const headText = h('div', 'tf-pz-headtext');
   headText.append(
-    h('div', 'tf-pz-kicker', lessonRun ? `Practice ${lessonRun.index + 1} of ${lessonRun.total}` : 'Parley'),
+    h('div', 'tf-pz-kicker', lessonRun ? `Practice ${lessonRun.index + 1} of ${lessonRun.total}` : req.inn ? 'Inn game' : 'Parley'),
     h('h2', 'tf-pz-title', req.title),
     h('p', 'tf-pz-instruction', lesson ? lesson.text : req.prompt),
   );
@@ -308,7 +308,7 @@ function mount(
   check.type = 'button';
   const hintBtn = h('button', 'tf-pz-btn', 'Hint') as HTMLButtonElement;
   hintBtn.type = 'button';
-  const back = h('button', lesson ? 'tf-pz-btn' : 'tf-pz-btn tf-pz-btn--danger', lesson ? 'Skip practice' : 'Fight instead') as HTMLButtonElement;
+  const back = h('button', lesson ? 'tf-pz-btn' : 'tf-pz-btn tf-pz-btn--danger', lesson ? 'Skip practice' : req.inn ? 'Leave' : 'Fight instead') as HTMLButtonElement;
   back.type = 'button';
   const go = h('button', 'tf-pz-btn tf-pz-btn--primary', 'Continue') as HTMLButtonElement;
   go.type = 'button';
@@ -444,7 +444,7 @@ function mount(
     if (!why) {
       verdict = true;
       reveal();
-      setNote(`${req.foe} yields. You get the key, and ${req.foe} joins you for this floor.`, 'good');
+      setNote(req.inn ? 'Right. Well played.' : `${req.foe} yields. You get the key, and ${req.foe} joins you for this floor.`, 'good');
       go.textContent = 'Continue';
       render();
       go.focus({ preventScroll: true });
@@ -454,9 +454,9 @@ function mount(
     const rowsMarked = why.rows;
     reveal();
     marked = rowsMarked;
-    setNote(`${why.text} ${req.foe} attacks.`, 'bad');
+    setNote(req.inn ? `${why.text} The full table is shown.` : `${why.text} ${req.foe} attacks.`, 'bad');
     if (comp.has) comp.mistake('runes');
-    go.textContent = 'Fight';
+    go.textContent = req.inn ? 'Continue' : 'Fight';
     render();
     go.focus({ preventScroll: true });
   });
@@ -469,7 +469,7 @@ function mount(
     }
   };
   window.addEventListener('keydown', onKey, true);
-  setNote(lesson ? (lesson.requireTable ? 'Cross off the impossible rows, then answer. A wrong answer costs nothing here.' : 'A wrong answer costs nothing here.') : 'One try. A wrong answer ends the game.');
+  setNote(lesson ? (lesson.requireTable ? 'Cross off the impossible rows, then answer. A wrong answer costs nothing here.' : 'A wrong answer costs nothing here.') : req.inn ? 'One try. A wrong answer shows you why.' : 'One try. A wrong answer ends the game.');
   render();
   check.focus({ preventScroll: true });
 }

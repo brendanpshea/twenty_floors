@@ -12,6 +12,7 @@ import type { BotResult } from './autoplay';
 import type { GameDeps, RunState } from './deps';
 import { SAVE_SLOTS, SHORT_RESTS_PER_FLOOR } from './deps';
 import { FloorSession } from './floorSession';
+import { visitInn } from './inn';
 import { runHub } from './hubFlow';
 import type { HubFlow } from './hubFlow';
 
@@ -210,6 +211,11 @@ export class Game {
       again = null;
       if (this.stopped) return;
       const slot = choice.slot;
+      if (choice.action === 'inn') {
+        // The inn: the games on their own. Back to the title when the player leaves.
+        await visitInn({ ui: this.deps.ui, storage, newSeed: () => this.deps.newSeed() }, () => this.stopped);
+        continue;
+      }
       if (choice.action === 'delete') {
         // Already confirmed on the title.
         deleteSave(storage, slot);

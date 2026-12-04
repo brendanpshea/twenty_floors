@@ -162,13 +162,24 @@ describe('title screen', () => {
     expect(root.byClass('tf-ruler-notch')[11]!.classList.contains('is-here')).toBe(true);
   });
 
-  it('lists focusable controls in reading order: the big button, How to play, then each slot', () => {
+  it('lists focusable controls in reading order: the big button, the inn, How to play, then each slot', () => {
     const root = build([hero(1, 'A', 2, '2026-01-01T00:00:00Z'), empty(2), empty(3)]);
     const keys = root
       .all()
       .filter((e) => e.tag === 'button')
       .map((e) => e.dataset['key']);
-    expect(keys).toEqual(['cta', 'how', 'continue-1', 'new-1', 'delete-1', 'new-2', 'new-3']);
+    expect(keys).toEqual(['cta', 'inn', 'how', 'continue-1', 'new-1', 'delete-1', 'new-2', 'new-3']);
+  });
+
+  it('has a Visit the inn button that goes to the inn, with no slot to confirm', () => {
+    const picks: TitleChoice[] = [];
+    const asked: TitleChoice[] = [];
+    const root = build([empty(1), empty(2), empty(3)], (c) => picks.push(c), async (c) => (asked.push(c), true));
+    const inn = root.all().find((e) => e.dataset['key'] === 'inn')!;
+    expect(inn.text()).toBe('Visit the inn');
+    inn.click();
+    expect(picks).toEqual([{ action: 'inn', slot: 1 }]);
+    expect(asked).toEqual([]);
   });
 
   it('has a damaged slot that can only be deleted', () => {

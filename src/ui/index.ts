@@ -10,6 +10,8 @@ import type {
   HubModel,
   HudModel,
   MenuResult,
+  InnAfter,
+  InnChoice,
   TitleChoice,
   UiIntent,
 } from '../core/types';
@@ -26,6 +28,7 @@ import { buildHub } from './hub';
 import { buildInventory } from './inventory';
 import { BossIntroCard } from './bossIntro';
 import { ParleyOfferCard, createParleyView } from './parley';
+import { buildInn, buildInnResult } from './inn';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
 import { LootToast } from './lootToast';
 import { TrackToast } from './trackToast';
@@ -265,6 +268,7 @@ export function createUi(root: HTMLElement): GameUi {
           ...(req.preview ? { preview: req.preview } : {}),
           ...(req.dressing ? { dressing: req.dressing } : {}),
           ...(req.companion ? { companion: req.companion } : {}),
+          ...(req.inn ? { inn: true, allowSkip: true } : {}),
           seenKinds: [...seenKinds],
           onExplainerShown: (k) => {
             seenKinds.add(k);
@@ -293,6 +297,11 @@ export function createUi(root: HTMLElement): GameUi {
         syncInert();
       }
     },
+
+    /** The inn: a board of the games, then the card after each. */
+    showInn: (model) => modal<InnChoice>((done) => buildInn(model, done)),
+
+    showInnResult: (view) => modal<InnAfter>((done) => buildInnResult(view, done)),
 
     parleyOffer: (info) => parleyCard.show(info),
 

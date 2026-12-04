@@ -1,6 +1,7 @@
 /** Dev harness for the UI. Open dev/ui-preview.html; see the `?screen=` values in SCREENS. */
 import type { GearModel, HubIntent, HubModel, HudModel, ItemDef, SaveSlotView, UiIntent } from '../core/types';
 import { createUi } from './index';
+import { visitInn } from '../game/inn';
 import { getCreationOptions } from '../rules';
 import { casterHud, combatHud, crowdedInitiative, levelUpFor, refreshPack, withComparisons, withPack, exploreHud, rangerHud, makeCompanionHubModel, makeHubModel, makeSmithHubModel, withCompanion } from './mocks';
 import { inputText } from '../input/device';
@@ -295,6 +296,20 @@ const SCREENS: Record<string, Runner> = {
         confirmAction: async () => true,
       })
       .then((r) => say(`title -> ${JSON.stringify(r)}`));
+  },
+  // The inn, with the real flow over the real puzzle and parley screens (ratings kept in memory only): ?screen=inn
+  inn: () => {
+    ui.hideHud();
+    const store = new Map<string, string>();
+    void visitInn({
+      ui,
+      storage: { get: (k) => store.get(k) ?? null, set: (k, v) => void store.set(k, v), remove: (k) => void store.delete(k) },
+      newSeed: () => Math.floor(Math.random() * 2_000_000_000),
+    }).then(() => say('inn -> back to the title'));
+  },
+  'inn-result': () => {
+    ui.hideHud();
+    void ui.showInnResult?.({ game: 'Rune Lock', headline: 'Solved', won: true, detail: '1:12, 1 hint', levelBefore: 3, levelAfter: 4, played: 3 }).then((r) => say(`inn result -> ${r}`));
   },
   creation: () => {
     ui.hideHud();

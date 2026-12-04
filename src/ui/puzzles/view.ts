@@ -85,6 +85,8 @@ export interface PlayOptions {
   companion?: { id: string; name: string };
   /** Plain rune glyphs instead of the painted spell icons. */
   plainRunes?: boolean;
+  /** Played at the inn: no loot rows, and leaving is free ("Leave" instead of "Force the lock"). */
+  inn?: boolean;
   /** Dev: keep the solved screen this long (ms) before resolving (screenshots). */
   lingerMs?: number;
 }
@@ -307,7 +309,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   gradeRow('gold', 'Gold', `under ${fmtTime(th.gold)}`, rewards?.gold);
   gradeRow('silver', 'Silver', `under ${fmtTime(th.silver)}`, rewards?.silver);
   gradeRow('bronze', 'Bronze', 'any time', rewards?.bronze);
-  if (allowSkip) gradeRow('skip', 'Forced', 'skip the puzzle', rewards?.skip);
+  if (allowSkip && !opts.inn) gradeRow('skip', 'Forced', 'skip the puzzle', rewards?.skip);
 
   const meters = h('div', 'tf-pz-meters');
 
@@ -319,7 +321,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   resetBtn.type = 'button';
   resetBtn.addEventListener('click', () => reset());
   actions.append(hintBtn, resetBtn);
-  const forceBtn = btn('tf-pz-btn tf-pz-btn--danger', 'Force the lock', () => openSkip());
+  const forceBtn = btn('tf-pz-btn tf-pz-btn--danger', opts.inn ? 'Leave' : 'Force the lock', () => openSkip());
   if (allowSkip) actions.appendChild(forceBtn);
   if (prize) side.append(prize.el);
   side.append(timer, gradesBox, meters, actions, comp.el);
@@ -542,15 +544,16 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     if (finished || overlay || !allowSkip) return;
     const card = h('div', 'tf-pz-card tf-pz-card--confirm');
     card.setAttribute('role', 'alertdialog');
-    card.setAttribute('aria-label', 'Force the lock?');
-    card.appendChild(h('h3', 'tf-pz-card-title', 'Force the lock?'));
+    const heading = opts.inn ? 'Leave this puzzle?' : 'Force the lock?';
+    card.setAttribute('aria-label', heading);
+    card.appendChild(h('h3', 'tf-pz-card-title', heading));
     card.appendChild(
-      h('p', 'tf-pz-card-text', rewards?.skip ? `You get: ${rewards.skip}.` : 'Reduced reward.'),
+      h('p', 'tf-pz-card-text', opts.inn ? 'No harm done. Your level stays as it is.' : rewards?.skip ? `You get: ${rewards.skip}.` : 'Reduced reward.'),
     );
     const row = h('div', 'tf-pz-card-actions');
     const keep = btn('tf-pz-btn tf-pz-btn--primary', 'Keep trying', () => hideOverlay());
     keep.dataset.autofocus = '1';
-    const force = btn('tf-pz-btn tf-pz-btn--danger', 'Force it', () => {
+    const force = btn('tf-pz-btn tf-pz-btn--danger', opts.inn ? 'Leave' : 'Force it', () => {
       hideOverlay();
       finish('skipped');
     });

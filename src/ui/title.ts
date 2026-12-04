@@ -208,7 +208,14 @@ export function buildTitle(
     );
   });
   how.dataset['key'] = 'how';
-  menu.append(how);
+  // The inn: the games on their own, outside a run (src/game/inn.ts).
+  const inn = button('tf-btn tf-btn--quiet tf-btn--inn', 'Visit the inn', () => {
+    if (!busy) done({ action: 'inn', slot: 1 });
+  });
+  inn.dataset['key'] = 'inn';
+  const more = h('div', 'tf-title-more');
+  more.append(inn, how);
+  menu.append(more);
 
   const row = h('div', 'tf-slots');
   let fallback: HTMLButtonElement | null = null;
