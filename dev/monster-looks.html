@@ -19,10 +19,12 @@
       import { gearRoleOf } from '/src/render/monsterGear.ts';
       const q = new URLSearchParams(location.search);
       const ids = (q.get('ids') ?? 'pirate,pirate_captain').split(',');
+      // &models=slime_gray:0xffffff:1.2,...: show raw model keys (key[:tint[:scale]]) instead of monsters, e.g. for before/after shots.
+      const raw = q.get('models') ? q.get('models').split(',').map((x) => { const [model, t, sc] = x.split(':'); return { model, tint: t ? Number(t) : undefined, scale: sc ? Number(sc) : undefined }; }) : null;
       const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35), elev: Number(q.get('elev') ?? 0.18) });
       window.__p = p;
       // &vary=1: per-instance variation and role gear as in the game (creature ids are 'e0', 'e1'... unless &seed=x gives a prefix).
-      const defs = ids.map((id) => MONSTERS.find((m) => m.id === id));
+      const defs = raw ? raw.map((v) => ({ visual: v, role: 'standard' })) : ids.map((id) => MONSTERS.find((m) => m.id === id));
       const looks = q.get('vary') === '1' ? defs.map((d, i) => {
         const id = `${q.get('seed') ?? 'e'}${i}`;
         const unique = d.role === 'boss';

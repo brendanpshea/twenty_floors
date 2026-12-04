@@ -743,7 +743,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
         damage: [{ dice: '2d4', type: 'piercing' }],
       },
     ],
-    visual: { model: 'bat', scale: 2, tint: 0x8a7a90 },
+    visual: { model: 'proc_swarm_bats', scale: 1.2 },
     themes: ['crypt', 'depths', 'ruin'],
     role: 'standard',
     tactic: 'skirmisher',

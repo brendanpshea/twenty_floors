@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { AssetManifest } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import { hasProcBody } from './procBodies';
 import { standInKind } from './standins';
 
 const manifest = JSON.parse(readFileSync('public/assets/manifest.json', 'utf8')) as AssetManifest;
@@ -26,6 +27,7 @@ const HUMAN_BODY_EXCEPTIONS: Record<string, string> = {
 describe('monster models', () => {
   it('every monster model key is an authored model in the manifest, and its file exists', () => {
     for (const m of MONSTERS) {
+      if (hasProcBody(m.visual.model)) continue; // built in code, not loaded
       const entry = manifest.models[m.visual.model];
       expect(entry, `${m.id}: model "${m.visual.model}" is not in public/assets/manifest.json (it would fall back to a stand-in)`).toBeDefined();
       expect(existsSync(`public/${entry!.url}`), `${m.id}: ${entry!.url} is missing`).toBe(true);

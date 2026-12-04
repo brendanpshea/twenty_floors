@@ -184,7 +184,7 @@ export const TOUGH_CRYPT: MonsterDef[] = [
         applies: { condition: 'prone', rounds: 1 },
       },
     ],
-    visual: { model: 'zombie', tint: 0xe8c8a0, scale: 0.7 },
+    visual: { model: 'proc_swarm_claws', scale: 1.2 },
     themes: ['crypt', 'library'],
     role: 'elite',
     description: 'A skittering mass of severed hands.',
