@@ -9,6 +9,9 @@ import type { Figure } from './standins';
 import { dressFur } from './furFolk';
 import { buildAccessory } from './accessories';
 import { addOutline, creatureLookFor, outlineWanted, patchBody } from './creatureLook';
+import { stripModel } from './stripComponents';
+import { undeadPlanFor } from './undeadPlan';
+import { applyMissing, attachUndead, isRigEye, lookSpecFor, tintRigEyes } from './undeadWear';
 import type { Outline } from './creatureLook';
 import { jitterColor } from './variation';
 import { applyMaterialRecipe, recipeForMonster } from './materials';
@@ -111,7 +114,11 @@ export class ModelCache {
     if (!p) {
       p = this.loader
         .loadAsync(url)
-        .then((gltf): Loaded => ({ scene: gltf.scene, clips: gltf.animations }))
+        .then((gltf): Loaded => {
+          // Baked-in pieces the model should not show (the imp's halo), dropped once per model key (src/render/stripComponents.ts).
+          stripModel(gltf.scene, key);
+          return { scene: gltf.scene, clips: gltf.animations };
+        })
         .catch((err: unknown) => {
           console.warn(`[render] model "${key}" failed to load (${url}); using stand-in`, err);
           return null;
@@ -139,14 +146,19 @@ export class ModelCache {
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
     const s = entry.scale ?? 1;
-    inner.scale.setScalar(s);
+    // Undead variety (src/render/undeadPlan.ts): eye glow, wear, missing parts, and a silhouette per monster on the shared ghost model.
+    const lookDef = extra?.look?.defId ? monsterDef(extra.look.defId) : undefined;
+    const plan = lookDef ? undeadPlanFor(lookDef, extra?.look?.seed ?? lookDef.id, !!extra?.look?.unique) : null;
+    const sil = plan?.silhouette;
+    inner.scale.set(s * (sil?.width ?? 1), s * (sil?.height ?? 1), s * (sil?.width ?? 1));
     root.add(inner);
     const mats: Material[] = [];
     // Real models keep their own colours: only 35% of the tint is multiplied in (ghosts take more, to read as a dark wraith).
     const ghost = entry.url.includes('ghost');
     const tintColor = tint !== undefined ? new Color(1, 1, 1).lerp(new Color(tint), ghost ? 0.85 : 0.35) : null;
-    const spec = creatureLookFor(extra?.look?.creatureType);
-    const baseOpacity = ghost ? 0.72 : (spec?.opacity ?? 1);
+    let spec = creatureLookFor(extra?.look?.creatureType);
+    if (spec && sil?.shimmer) spec = { ...spec, shimmer: { color: 0xc8ffd8, speed: 5, scale: 4, alpha: 0.45, glow: 0.5 } };
+    const baseOpacity = sil?.opacity ?? (ghost ? 0.72 : (spec?.opacity ?? 1));
     const seeThrough = baseOpacity < 1;
     inner.traverse((o) => {
       const mesh = o as Mesh;
@@ -211,7 +223,8 @@ export class ModelCache {
     // Type shading (rim, drain, glow, shimmer) on the body materials, then the dark hull outline beside each body mesh; both before gear and parts are added.
     let outline: Outline | null = null;
     if (spec) {
-      patchBody(inner, spec);
+      if (plan?.eye) tintRigEyes(inner, plan.eye.color);
+      patchBody(inner, plan ? (lookSpecFor(spec, plan, inner) ?? spec) : spec, isRigEye);
       if (outlineWanted(spec, 'high') && !seeThrough) {
         outline = addOutline(inner);
         if (outline) mats.push(outline.material);
@@ -278,6 +291,12 @@ export class ModelCache {
       dressed = dressHead({ url: entry.url, inner, id: extra.look.seed, def: faceDef, visual: extra, unique: !!extra.look.unique, headGear: headSlot });
       mats.push(...dressed.materials);
     }
+    // Undead extras: a hidden jaw or arm, wear pieces, eye spheres, cowl and trailing wisps.
+    let undeadBuilt: ReturnType<typeof attachUndead> | undefined;
+    let strip: string | undefined;
+    if (plan && spec) {
+      strip = applyMissing(inner, plan).bone?.name;
+    }
     if (extra?.fur) {
       const before = mats.length;
       dressFur(inner, extra.fur, mats);
@@ -290,8 +309,14 @@ export class ModelCache {
     for (const a of ANIMS) {
       const name = entry.animations?.[a];
       if (!name) continue;
-      const clip = AnimationClip.findByName(loaded.clips, name);
+      let clip = AnimationClip.findByName(loaded.clips, name);
       if (!clip) continue;
+      // A forearm scaled away for a missing limb must not be scaled back by the clip.
+      if (strip) {
+        const stripName = strip;
+        clip = clip.clone();
+        clip.tracks = clip.tracks.filter((t) => !(t.name.startsWith(`${stripName}.`) && t.name.endsWith('.scale')));
+      }
       const act = mixer.clipAction(clip);
       if (a === 'idle' || a === 'walk') {
         act.setLoop(LoopRepeat, Infinity);
@@ -303,6 +328,15 @@ export class ModelCache {
         act.clampWhenFinished = true;
       }
       actions[a] = act;
+    }
+    // Wear and trails are placed against the idle pose (the rest pose of some rigs has the hips on the floor), then the clips are released.
+    if (plan && spec) {
+      actions.idle?.play();
+      mixer.update(0);
+      inner.updateMatrixWorld(true);
+      undeadBuilt = attachUndead(inner, plan, extra?.look?.seed ?? lookDef!.id, lookDef!.id);
+      mats.push(...undeadBuilt.materials);
+      mixer.stopAllAction();
     }
     return {
       root,
@@ -324,6 +358,7 @@ export class ModelCache {
         for (const m of mats) m.dispose();
         for (const a of gear) a.dispose();
         dressed?.dispose();
+        undeadBuilt?.dispose();
       },
     };
   }

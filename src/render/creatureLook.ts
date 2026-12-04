@@ -31,6 +31,8 @@ export interface CreatureLookSpec {
   eyes?: { color: number; strength: number };
   /** Slow animated shimmer: alpha ripple plus a coloured fresnel flicker. */
   shimmer?: { color: number; speed: number; scale: number; alpha: number; glow: number };
+  /** Grave dirt: the body colour is pulled towards `color` below the height `y1` (full at `y0`), in the meshes' own bind-pose units. */
+  dirt?: { color: number; strength: number; y0: number; y1: number };
   /** Opacity of the undamaged figure (the figure's `baseOpacity`). */
   opacity?: number;
   /** Draw the dark outline (default true). */
@@ -80,6 +82,8 @@ export function outlineWanted(spec: CreatureLookSpec | null, quality: QualityLev
 // ---- shared uniforms ------------------------------------------------------------------------------------------------
 
 const TIME = { value: 0 };
+/** The shared animation clock uniform, for other vertex-shader animations (src/render/undeadWear.ts). */
+export const LOOK_TIME = TIME;
 const SHIMMER_ON = { value: 1 };
 const OUTLINE_PX = { value: new Vector2(0.004, 0.004) };
 let quality: QualityLevel = 'medium';
@@ -131,7 +135,7 @@ const col = (c: number): Color => new Color(c);
 
 /** Keys the patched program. Uniform values differ per type, so the key only needs the structure. */
 export function lookProgramKey(spec: CreatureLookSpec, eye: boolean): string {
-  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}`;
+  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}`;
 }
 
 /** Patches one material in place. A material the spec leaves untouched (no terms) is skipped. Safe to call once per private clone. */
@@ -181,6 +185,16 @@ export function injectLook(shader: ShaderLike, spec: CreatureLookSpec, eye: bool
   }
   let vertHead = '';
   let vertTail = '';
+  if (spec.dirt) {
+    const d = spec.dirt;
+    u.uClDirt = { value: new Vector2(d.y0, d.y1) };
+    u.uClDirtCol = { value: col(d.color) };
+    u.uClDirtAmt = { value: d.strength };
+    vertHead += 'varying float vClH;\n';
+    vertTail += 'vClH = position.y;\n';
+    fragHead += 'varying float vClH; uniform vec2 uClDirt; uniform vec3 uClDirtCol; uniform float uClDirtAmt;\n';
+    afterColor += 'diffuseColor.rgb = mix(diffuseColor.rgb, uClDirtCol, uClDirtAmt * (1.0 - smoothstep(uClDirt.x, uClDirt.y, vClH)));\n';
+  }
   if (spec.shimmer) {
     const s = spec.shimmer;
     u.uClTime = TIME;
@@ -188,8 +202,8 @@ export function injectLook(shader: ShaderLike, spec: CreatureLookSpec, eye: bool
     u.uClShim = { value: new Vector2(s.speed, s.scale) };
     u.uClShimAmt = { value: new Vector2(s.alpha, s.glow) };
     u.uClShimCol = { value: col(s.color) };
-    vertHead = 'varying vec3 vClPos;\n';
-    vertTail = 'vClPos = position;\n';
+    vertHead += 'varying vec3 vClPos;\n';
+    vertTail += 'vClPos = position;\n';
     fragHead += 'varying vec3 vClPos; uniform float uClTime; uniform float uClShimOn; uniform vec2 uClShim; uniform vec2 uClShimAmt; uniform vec3 uClShimCol;\n';
     afterColor += `float clN = 0.5 + 0.5 * sin(vClPos.y * uClShim.y * 3.0 + uClTime * uClShim.x + sin(vClPos.x * uClShim.y * 2.0 - uClTime * uClShim.x * 0.6) * 1.7);
 diffuseColor.a *= 1.0 - uClShimAmt.x * (1.0 - clN) * uClShimOn;\n`;
@@ -332,13 +346,13 @@ export function addOutline(root: Object3D, tuning = LOOK_TUNING): Outline | null
 }
 
 /** Applies the body shading to every mesh material under `root` (eye meshes get the eye glow). Returns how many materials were patched. */
-export function patchBody(root: Object3D, spec: CreatureLookSpec): number {
+export function patchBody(root: Object3D, spec: CreatureLookSpec, eyeTest?: (mesh: Mesh, mat: Material) => boolean): number {
   let n = 0;
   root.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     const eye = /eye/i.test(mesh.name);
-    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (patchMaterial(m, spec, eye)) n++;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) if (patchMaterial(m, spec, eye || !!eyeTest?.(mesh, m))) n++;
   });
   return n;
 }
