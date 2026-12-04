@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <base href="/" />
+    <title>Twenty Floors: monster looks</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a2a38; }
+      canvas { width: 100vw; height: 100vh; display: block; }
+    </style>
+  </head>
+  <body>
+    <canvas id="c"></canvas>
+    <script type="module">
+      // ?ids=pirate,pirate_captain&dist=5&elev=0.18&yaw=0.35&spin=1: monsters by id, side by side, with their visuals (accessories included).
+      import { HeroPreview } from '/src/render/heroPreview.ts';
+      import { MONSTERS } from '/src/data/monsters.ts';
+      const q = new URLSearchParams(location.search);
+      const ids = (q.get('ids') ?? 'pirate,pirate_captain').split(',');
+      const p = new HeroPreview(document.getElementById('c'), { turntable: q.get('spin') === '1', spacing: Number(q.get('spacing') ?? 1.8), minDist: Number(q.get('dist') ?? 5.2), yaw: Number(q.get('yaw') ?? 0.35), elev: Number(q.get('elev') ?? 0.18) });
+      window.__p = p;
+      p.show(ids.map((id) => MONSTERS.find((m) => m.id === id).visual)).then(() => { document.title = 'ready'; });
+    </script>
+  </body>
+</html>

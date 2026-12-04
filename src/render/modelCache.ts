@@ -7,6 +7,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { AnimName, AssetManifest, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
+import { buildAccessory } from './accessories';
 
 interface Loaded {
   scene: Object3D;
@@ -67,7 +68,7 @@ export class ModelCache {
   }
 
   /** Resolves with a model figure for the key, or null if unavailable. */
-  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare'>): Promise<Figure | null> {
+  async create(key: string, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'>): Promise<Figure | null> {
     await this.manifestReady;
     if (this.disposed) return null;
     const entry: ModelEntry | undefined = this.manifest.models[key];
@@ -107,7 +108,7 @@ export class ModelCache {
     await Promise.race([Promise.all(jobs), new Promise<void>((r) => setTimeout(r, timeoutMs))]);
   }
 
-  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare'>): Figure {
+  private instantiate(loaded: Loaded, entry: ModelEntry, tint: number | undefined, extra?: Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'>): Figure {
     const root = new Group();
     const inner = cloneSkinned(loaded.scene);
     inner.rotation.y = entry.rotationY ?? 0;
@@ -178,6 +179,19 @@ export class ModelCache {
         for (const sx of part.mirror ? [1, -1] : [1]) bone.add(buildPart(part, mat, sx));
       }
     }
+    // Coded gear (hats, patches, weapons) rides on the same bones; it is disposed with the figure.
+    const gear: { dispose(): void }[] = [];
+    for (const id of extra?.accessories ?? []) {
+      const acc = buildAccessory(id);
+      const bone = acc && boneFor(inner, acc.bone);
+      if (!acc || !bone) {
+        acc?.dispose();
+        continue;
+      }
+      bone.add(acc.object);
+      mats.push(...acc.materials);
+      gear.push(acc);
+    }
     if (extra?.fur) dressFur(inner, extra.fur, mats);
     root.updateMatrixWorld(true);
     const height = Math.max(0.3, new Box3().setFromObject(root).max.y);
@@ -209,6 +223,7 @@ export class ModelCache {
         mixer.stopAllAction();
         mixer.uncacheRoot(inner);
         for (const m of mats) m.dispose();
+        for (const a of gear) a.dispose();
       },
     };
   }
