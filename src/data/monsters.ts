@@ -3246,7 +3246,7 @@ const BASE_MONSTERS: MonsterDef[] = [
         applies: { condition: 'burning', saveEnds: { ability: 'dex', dc: 10 }, ongoing: { damage: [{ dice: '1d4', type: 'fire' }] } },
       },
     ],
-    visual: { model: 'proc_elemental_fire' },
+    visual: { model: 'proc_elemental_fire', scale: 1.25 },
     themes: ['foundry'],
     role: 'elite',
     description: 'A roaring pillar of flame.',

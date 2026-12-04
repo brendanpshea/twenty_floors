@@ -192,6 +192,7 @@ class RendererImpl implements RendererWithDebug {
       lavaY: () => this.lavaSurfaceY,
       onStep: (from, to) => this.onEntityStep(from, to),
       objectModels: () => this.quality !== 'low',
+      woundTint: () => this.quality !== 'low',
     });
     this.rig = new CameraRig(canvas);
     this.picker = new Picker(this.rig.camera, canvas, this.entities, this.searchMarkers);

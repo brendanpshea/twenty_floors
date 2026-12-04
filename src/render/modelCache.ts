@@ -15,6 +15,7 @@ import type { Variation } from './variation';
 import { monsterDef, pickGear, rigGearOf, slotsFor } from './monsterGear';
 import type { GearRole } from './monsterGear';
 import { dressHead } from './faceRig';
+import { buildLifeRig } from './lifeLook';
 import type { Dressed } from './faceRig';
 
 
@@ -304,6 +305,7 @@ export class ModelCache {
       baseOpacity,
       kind: 'model',
       loopPhase: vary?.phase,
+      life: buildLifeRig(inner, loaded.clips, vary?.phase ?? 0) ?? undefined,
       gearIds,
       face: dressed?.face,
       mixer,

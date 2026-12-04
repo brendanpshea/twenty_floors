@@ -205,7 +205,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         damage: [{ dice: '4d6+3', type: 'acid' }],
       },
     ],
-    visual: { model: 'proc_ooze_black', scale: 1.2 },
+    visual: { model: 'proc_ooze_black', scale: 0.95 },
     themes: ['sewers', 'fungal', 'marsh'],
     role: 'elite',
     description: 'A churning heap of black slime.',

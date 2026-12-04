@@ -2,6 +2,7 @@
 import type { AnimationAction, AnimationMixer, Material } from 'three';
 import type { AnimName, Faction, ThemeId } from '../core/types';
 import { buildRestSite } from './restSite';
+import type { LifeRig } from './lifeLook';
 import { GeoBuilder } from './gb';
 import { buildProcBody, hasProcBody } from './procBodies';
 import type { BodyAnimState } from './procBodies';
@@ -36,6 +37,8 @@ export interface Figure {
   gearIds?: string[];
   /** Painted face (src/render/faceRig.ts): set the expression from the animation state. */
   face?: { set(expr: 'neutral' | 'attack' | 'hurt' | 'dead' | 'smug'): void; readonly expression: string };
+  /** Cached head and chest bones for look-at, breathing and slump (src/render/lifeLook.ts); rigged models only. */
+  life?: LifeRig;
   mixer?: AnimationMixer;
   actions?: Partial<Record<AnimName, AnimationAction>>;
   dispose(): void;

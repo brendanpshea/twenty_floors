@@ -22,7 +22,8 @@ import type { AnimationAction, Material, MeshLambertMaterial, Object3D, Quaterni
 import type { AnimName, Faction, GridPos, Size, ThemeId, VisualSpec } from '../core/types';
 import { hpBandOf } from '../core/hpBand';
 import type { ModelCache, ModelLook } from './modelCache';
-import { variationFor } from './variation';
+import { variationFor, hashString } from './variation';
+import { LIFE_TUNING, applyLife, lookAngles, smoothToward, woundAmount, woundTint, type LifeState } from './lifeLook';
 import { expressionFor } from './faces';
 import { gearRoleOf, isUnique, monsterDef } from './monsterGear';
 import { coversTarget } from './occlusion';
@@ -70,6 +71,7 @@ interface OneShot {
 
 /** How much brighter a living enemy is drawn (its material colour times this; see setFlashOpacity). */
 const ENEMY_LIFT = 1.45;
+const tintScratch = { r: 0, g: 0, b: 0 };
 
 export class Entity {
   readonly root = new Group();
@@ -160,6 +162,17 @@ export class Entity {
   /** Per-instance size offset from src/render/variation.ts (1, 1 = none). */
   varyScale = 1;
   varyWidth = 1;
+  /** Life touches (src/render/lifeLook.ts): smoothed head angles, idle and wear amounts. */
+  life: LifeState = { yaw: 0, pitch: 0, idle: 0, wound: 0 };
+  lastWound = 0;
+  /** What the head follows: a creature id (or a fixed cell centre) for `lookT` more seconds after a strike; else `autoId`, the nearest opponent. */
+  lookId: string | null = null;
+  lookX = 0;
+  lookZ = 0;
+  lookT = 0;
+  autoId: string | null = null;
+  /** Wanted head angles (scratch, reused every frame). */
+  readonly want = { yaw: 0, pitch: 0 };
 
   constructor(
     readonly id: string,
@@ -209,6 +222,8 @@ export interface EntityHost {
   onStep?(from: GridPos, to: GridPos): void;
   /** False on the low tier: attackable objects keep their procedural stand-ins instead of the prop-pack models. */
   objectModels?(): boolean;
+  /** False on the low tier: no wound tint (look-at, breathing and slump stay). */
+  woundTint?(): boolean;
 }
 
 /** Owns all entities: spawning, movement, procedural and clip animation, overlays. */
@@ -344,6 +359,7 @@ export class EntityManager {
     e.body.remove(e.figure.root);
     e.figure.dispose();
     e.figure = model;
+    if (model.life) model.life.phase = (hashString(`breath:${e.id}`) % 1000) / 1000;
     e.body.add(model.root);
     e.baseAction = null;
     e.activeShot = null;
@@ -554,12 +570,35 @@ export class EntityManager {
     if (dx * dx + dz * dz > 1e-4) e.targetYaw = Math.atan2(dx, dz);
   }
 
+  /** A strike from `e` at `cell`: both heads turn to each other for a moment (the target found by its cell; else the cell itself). */
+  private noteCombat(e: Entity, cell: GridPos): void {
+    if (e.faction === 'object') return;
+    let tgt: Entity | null = null;
+    for (const o of this.entities.values()) {
+      if (o !== e && !o.dead && o.faction !== 'object' && o.cell.x === cell.x && o.cell.y === cell.y) {
+        tgt = o;
+        break;
+      }
+    }
+    e.lookT = LIFE_TUNING.look.hold;
+    e.lookId = tgt ? tgt.id : null;
+    e.lookX = this.worldX(e, cell.x);
+    e.lookZ = this.worldZ(e, cell.y);
+    if (tgt && tgt.faction !== e.faction) {
+      tgt.lookT = LIFE_TUNING.look.hold;
+      tgt.lookId = e.id;
+    }
+  }
+
   // ---- animation ---------------------------------------------------------
 
   playAnim(id: string, anim: AnimName, facing?: GridPos): Promise<void> {
     const e = this.entities.get(id);
     if (!e) return Promise.resolve();
-    if (facing) this.faceCell(e, facing);
+    if (facing) {
+      this.faceCell(e, facing);
+      if (anim === 'attack' || anim === 'shoot' || anim === 'cast') this.noteCombat(e, facing);
+    }
     if (anim === 'idle' || anim === 'walk') {
       this.finishOneShot(e);
       return Promise.resolve();
@@ -863,6 +902,11 @@ export class EntityManager {
       mdt = 0;
       pdt = sdt * 0.04;
     }
+    this.lifeScanT -= dt;
+    if (this.lifeScanT <= 0) {
+      this.lifeScanT = 0.3;
+      this.scanOpponents();
+    }
     for (const e of this.entities.values()) {
       if (e.veil !== e.veilTarget) {
         const d = e.veilTarget - e.veil;
@@ -927,6 +971,7 @@ export class EntityManager {
       const fadeTo = hides ? 0.3 : 1;
       if (e.occFade !== fadeTo) e.occFade += Math.sign(fadeTo - e.occFade) * Math.min(Math.abs(fadeTo - e.occFade), dt * 5);
       if (e.figure.mixer) e.figure.mixer.update(mdt);
+      this.updateLife(e, pdt, time);
       this.updatePose(e, pdt, time);
       if (e.bar) e.bar.quaternion.copy(camQuat);
     }
@@ -1021,6 +1066,63 @@ export class EntityManager {
       }
       job.resolve();
     }
+  }
+
+  private lifeScanT = 0;
+
+  /** Every ~0.3 s: each creature notes its nearest living opponent in sight (out-of-combat head turns). No allocation. */
+  private scanOpponents(): void {
+    const sight2 = LIFE_TUNING.look.sight * LIFE_TUNING.look.sight;
+    for (const e of this.entities.values()) {
+      e.autoId = null;
+      if (e.faction === 'object' || e.dead || !e.visible || !e.figure.life) continue;
+      let best = sight2;
+      for (const o of this.entities.values()) {
+        if (o === e || o.dead || o.faction === 'object' || !o.visible || (o.faction === 'enemy') === (e.faction === 'enemy')) continue;
+        const dx = o.root.position.x - e.root.position.x;
+        const dz = o.root.position.z - e.root.position.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < best) {
+          best = d2;
+          e.autoId = o.id;
+        }
+      }
+    }
+  }
+
+  /** Head look-at, breathing and wear on the cached bones, after the mixer update (so clips still play underneath). */
+  private updateLife(e: Entity, dt: number, time: number): void {
+    if (e.faction === 'object') return;
+    const T = LIFE_TUNING;
+    const L = e.life;
+    const wearOn = T.enabled && T.wound.enabled && this.host.woundTint?.() !== false;
+    L.wound = smoothToward(L.wound, wearOn ? woundAmount(e.hp, e.dead, T.wound) : 0, T.wound.rate, dt);
+    if (L.wound < 0.004) L.wound = 0;
+    const rig = e.figure.life;
+    if (!T.enabled || !rig || e.dead || !e.visible || e.fx) return;
+    L.idle = smoothToward(L.idle, e.moving || e.oneShot ? 0 : 1, 5, dt);
+    const w = e.want;
+    w.yaw = 0;
+    w.pitch = 0;
+    if (T.look.enabled) {
+      let tgt: Entity | undefined;
+      let fixed = false;
+      if (e.lookT > 0) {
+        e.lookT -= dt;
+        tgt = e.lookId ? this.entities.get(e.lookId) : undefined;
+        if (tgt?.dead) tgt = undefined;
+        fixed = !tgt && !e.lookId;
+      } else if (e.autoId) tgt = this.entities.get(e.autoId);
+      if (tgt || fixed) {
+        const tx = tgt ? tgt.root.position.x : e.lookX;
+        const tz = tgt ? tgt.root.position.z : e.lookZ;
+        const dy = tgt ? tgt.root.position.y + tgt.height * 0.85 - (e.root.position.y + e.height * 0.85) : 0;
+        lookAngles(e.yaw, tx - e.root.position.x, tz - e.root.position.z, dy, w, T.look);
+      }
+    }
+    L.yaw = smoothToward(L.yaw, w.yaw, T.look.rate, dt);
+    L.pitch = smoothToward(L.pitch, w.pitch, T.look.rate, dt);
+    applyLife(rig, L, time, T);
   }
 
   private updatePose(e: Entity, dt: number, time: number): void {
@@ -1657,8 +1759,10 @@ export class EntityManager {
         if (em) em.setRGB(flash + glow * 0.3, flash * 0.18 + glow * 0.55, flash * 0.12 + glow * 0.9);
       }
     }
-    if (force || Math.abs(shade - e.lastShade) > 0.005) {
+    const wound = e.life.wound;
+    if (force || Math.abs(shade - e.lastShade) > 0.005 || Math.abs(wound - e.lastWound) > 0.01 || (wound === 0 && e.lastWound !== 0)) {
       e.lastShade = shade;
+      e.lastWound = wound;
       // A living enemy is drawn a little brighter in its own colours, so a dark creature in a dark theme does not sink into the floor.
       const lit = shade * (e.faction === 'enemy' && !e.dead ? ENEMY_LIFT : 1);
       for (const m of e.figure.materials) {
@@ -1666,7 +1770,8 @@ export class EntityManager {
         if (!c) continue;
         const ud = m.userData as { baseColor?: { r: number; g: number; b: number } };
         if (!ud.baseColor) ud.baseColor = { r: c.r, g: c.g, b: c.b };
-        c.setRGB(ud.baseColor.r * lit, ud.baseColor.g * lit, ud.baseColor.b * lit);
+        woundTint(ud.baseColor.r * lit, ud.baseColor.g * lit, ud.baseColor.b * lit, wound, tintScratch);
+        c.setRGB(tintScratch.r, tintScratch.g, tintScratch.b);
       }
     }
     if (force || Math.abs(opacity - e.lastOpacity) > 0.005) {
