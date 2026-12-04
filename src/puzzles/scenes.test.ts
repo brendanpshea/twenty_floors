@@ -120,8 +120,24 @@ describe('scenes in the picture pool', () => {
     expect(obj).toBeLessThan(0.2);
     expect(share(12, false, 'sil')).toBeGreaterThan(0.4);
     expect(share(12, true, 'monster') + share(12, true, 'hero')).toBeGreaterThan(0.2);
-    expect(scenesOfSide(15, true).length).toBe(0);
-    expect(picturePool(15, true).some((k) => isSceneKey(k))).toBe(false);
+    // the colour sizes 10 to 15 have hand-picked colour pictures (colour icons, and funny scenes at 15)
+    for (const side of [10, 12, 13, 15]) {
+      const icons = picturePool(side, true).filter((k) => isIconKey(k));
+      expect(icons.length, `colour icons at ${side}`).toBeGreaterThanOrEqual(12);
+      expect(share(side, true, 'object'), `colour icon share at ${side}`).toBeGreaterThan(0.15);
+      expect(share(side, true, 'object'), `colour icon share at ${side}`).toBeLessThan(0.5);
+    }
+    expect(scenesOfSide(15, true).filter((s) => !isIconKey(s.key)).length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('the colour icons are colour objects of 10 to 15 tiles, with no cross-like, rune, star or occult subject', () => {
+    const icons = SCENES.filter((s) => s.colors && isIconKey(s.key));
+    expect(icons.length).toBeGreaterThanOrEqual(60);
+    for (const s of icons) {
+      expect(s.side, s.key).toBeGreaterThanOrEqual(10);
+      expect(s.side, s.key).toBeLessThanOrEqual(15);
+      expect(s.name, s.key).not.toMatch(/cross|star|rune|letter|psi|trident|beholder|eye|grave|coffin|pentagram|sigil|cult/);
+    }
   });
 
   it('the big boards (a scene of 16 to 20 tiles a side) offer only scenes that fit the screen, with no photo-derived picture', () => {
