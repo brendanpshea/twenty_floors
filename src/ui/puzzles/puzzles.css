@@ -512,10 +512,74 @@
 }
 .tf-pz-grid--conduits.is-wrap {
   border: 2px dashed var(--tf-gold);
-  box-shadow:
-    0 0 0 3px var(--tf-ink),
-    0 0 0 4px var(--tf-line-soft);
 }
+/* Wrapping conduit board: faded strips beyond each edge show the far edge's tiles, so a pipe is seen to carry on across. */
+.tf-pz-wrapframe {
+  --pz-ghost: calc(var(--pz-cell) * 0.3);
+  display: grid;
+  grid-template-columns: var(--pz-ghost) auto var(--pz-ghost);
+  grid-template-rows: var(--pz-ghost) auto var(--pz-ghost);
+  width: max-content;
+  margin: 0 auto;
+}
+.tf-pz-wrapframe.is-plain {
+  display: block;
+  width: auto;
+}
+.tf-pz-wrapframe > .tf-pz-grid {
+  grid-column: 2;
+  grid-row: 2;
+}
+.tf-pz-ghosts {
+  display: grid;
+  gap: 2px;
+  pointer-events: none;
+}
+.tf-pz-ghosts--n,
+.tf-pz-ghosts--s {
+  grid-column: 2;
+  grid-template-columns: repeat(var(--pz-n, 1), var(--pz-cell));
+  padding: 0 5px;
+  justify-self: center;
+}
+.tf-pz-ghosts--n { grid-row: 1; }
+.tf-pz-ghosts--s { grid-row: 3; }
+.tf-pz-ghosts--w,
+.tf-pz-ghosts--e {
+  grid-row: 2;
+  grid-auto-rows: var(--pz-cell);
+  padding: 5px 0;
+  align-self: center;
+}
+.tf-pz-ghosts--w { grid-column: 1; }
+.tf-pz-ghosts--e { grid-column: 3; }
+.tf-pz-ghost {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: rgba(11, 10, 16, 0.88);
+}
+.tf-pz-ghosts--n .tf-pz-ghost,
+.tf-pz-ghosts--s .tf-pz-ghost {
+  width: var(--pz-cell);
+  height: var(--pz-ghost);
+}
+.tf-pz-ghosts--w .tf-pz-ghost,
+.tf-pz-ghosts--e .tf-pz-ghost {
+  width: var(--pz-ghost);
+  height: var(--pz-cell);
+}
+.tf-pz-ghost > .tf-pz-pipe {
+  opacity: 0.45;
+  filter: saturate(0.55);
+  position: absolute;
+  width: var(--pz-cell);
+  height: var(--pz-cell);
+}
+.tf-pz-ghosts--n .tf-pz-pipe { bottom: 0; left: 0; }
+.tf-pz-ghosts--s .tf-pz-pipe { top: 0; left: 0; }
+.tf-pz-ghosts--w .tf-pz-pipe { right: 0; top: 0; }
+.tf-pz-ghosts--e .tf-pz-pipe { left: 0; top: 0; }
 .tf-pz-cell {
   position: relative;
   width: var(--pz-cell);

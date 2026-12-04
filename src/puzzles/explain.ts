@@ -28,7 +28,7 @@ export const EXPLAINERS: Record<PuzzleKind, Explainer> = {
     lines: [
       'Tap a tile to turn it a quarter. Pinned tiles cannot be turned.',
       'Join every pipe into one network that reaches back to the source.',
-      'No pipe may be left open at the end, and edges may wrap if marked.',
+      'No pipe may be left open at the end. If the border is dashed, the edges wrap: a pipe leaving one side comes in on the other. Faded strips show that far side.',
     ],
   },
   wards: {
