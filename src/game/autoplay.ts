@@ -135,8 +135,9 @@ export async function runBot(
       continue;
     }
     // Chests first (nearest), then the nearest room with living monsters.
+    // (A vault's chest waits for the door to open: walking at it through the wall would only get it ignored for good.)
     const chests = state.chests
-      .filter((c) => !c.opened && !ignoredChests.has(c.id))
+      .filter((c) => !c.opened && !ignoredChests.has(c.id) && !(c.vault && gateShut(state)))
       .sort((a, b) => cellDistance(before, a.pos) - cellDistance(before, b.pos));
     const chest = chests[0];
     if (chest) {

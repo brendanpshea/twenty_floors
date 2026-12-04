@@ -122,7 +122,7 @@ export function generateFloorReport(opts: GenerateOptions): GenerateReport {
           layout = genNecropolis(graph, layoutRng);
           break;
       }
-      const info: FinalizeReport = { restTiers: [] };
+      const info: FinalizeReport = { restTiers: [], requireFar: true };
       const plan = finalize(layout, req, rng.fork('post'), info);
       const errs = validateFloor(plan);
       if (errs.length === 0) return { plan, attempts: attempt + 1, fallback: false, failures, restTiers: info.restTiers, setPiece: info.setPiece, dress: info.dress, features: (id) => roomFeatures(plan, id) };

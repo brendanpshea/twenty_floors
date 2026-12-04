@@ -7,6 +7,7 @@ import { MAX_GRID, NEI4, NEI8, isWalkKind } from './grid';
 import { LIGHT_TYPES } from './layout';
 import { stillConnected } from './hazards';
 import { buildCost, createNavGrid, floodReach } from './nav';
+import { bossFarProblems } from './bossReach';
 import { restSetProblems } from './rest';
 import { entryDoorways, roomThresholds } from './roomview';
 
@@ -313,6 +314,9 @@ export function validateFloor(plan: FloorPlan): string[] {
       if (sealed[bossRoom.center.y * w + bossRoom.center.x] === 1) fail('boss room reachable without crossing a combat room');
     }
   }
+
+  // The boss room is far from the entrance: by walk, rooms, fights, straight line, and out of sight (src/gen/bossReach.ts).
+  for (const e of bossFarProblems(plan)) fail(e);
 
   // Spawn slots.
   const seen = new Set<number>();
