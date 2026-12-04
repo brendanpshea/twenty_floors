@@ -3,6 +3,7 @@ import type { FloorPlan } from '../core/types';
 import { CellKind } from '../core/types';
 import type { ThemeLook } from './themeLooks';
 import { CELL, ENTITY_LIGHT, STEP } from './util';
+import { SURFACE_TUNING, surfaceSetFor } from './surfaceGen';
 
 const WHITE = new Color(1, 1, 1);
 
@@ -33,6 +34,8 @@ export class Bake {
     };
     // Ambient + AO per corner, and mean standing height for distance falloff.
     const cornerY = new Float32Array(lw * this.lh);
+    // Cavity (surface themes): extra darkening where the floor meets a wall, deepest in inside corners.
+    const cavity = SURFACE_TUNING.enabled ? (surfaceSetFor(look.id)?.cavity ?? 0) : 0;
     for (let j = 0; j <= H; j++) {
       for (let i = 0; i <= W; i++) {
         let open = 0;
@@ -47,7 +50,8 @@ export class Bake {
             ycount++;
           }
         }
-        const ao = open === 4 ? 1 : open === 0 ? 0.45 : 0.45 + open * 0.14;
+        let ao = open === 4 ? 1 : open === 0 ? 0.45 : 0.45 + open * 0.14;
+        if (cavity > 0 && open > 0 && open < 4) ao *= 1 - cavity * (open === 1 ? 1 : open === 2 ? 0.8 : 0.45);
         const o = (j * lw + i) * 3;
         const v = (look.baseLight / ENTITY_LIGHT) * ao;
         lat[o] = v;

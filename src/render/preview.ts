@@ -17,6 +17,7 @@ import { MODEL_PROPS, setPropModelsEnabled } from './propModels';
 import { createRenderer } from './index';
 import { SPELL_FX } from './spellFx';
 import { LOOK_TUNING } from './creatureLook';
+import { SURFACE_TUNING } from './surfaceGen';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('c') as HTMLCanvasElement;
@@ -32,6 +33,8 @@ let quality: QualityLevel = (QUALITIES.includes(params.get('quality') as Quality
 
 if (params.get('propmodels') === '0') setPropModelsEnabled(false);
 if (params.get('look') === '0') LOOK_TUNING.enabled = false;
+if (params.get('surfaces') === '0') SURFACE_TUNING.enabled = false;
+if (params.get('grade') === '0') SURFACE_TUNING.grade = false;
 const renderer = createRenderer(canvas, { quality });
 (window as unknown as { __renderer: unknown }).__renderer = renderer;
 (window as unknown as { __renderer: unknown; __dbg: () => unknown }).__renderer = renderer;

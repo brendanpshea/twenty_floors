@@ -27,6 +27,7 @@ import { Effects } from './effects';
 import { setChestDetail } from './standins';
 import { FloatText } from './floatText';
 import { buildFloor } from './floorBuilder';
+import { applyGrade } from './surfaces';
 import type { DecalId } from '../core/decals';
 import type { FloorBuild } from './floorBuilder';
 import { Fow, timeUniform } from './fow';
@@ -451,7 +452,7 @@ class RendererImpl implements RendererWithDebug {
     this.rig.setBounds(plan.width, plan.height, CELL);
     this.adaptiveZoom = true;
     this.picker.setFloor(plan.width, plan.height, floor.topH, floor.wallBase);
-    this.gl.toneMappingExposure = 1.0;
+    applyGrade(this.gl, look.id);
     this.applyQuality();
     this.entities.refreshGround();
     this.highlights.setPalette(look.highlight ?? 'default');

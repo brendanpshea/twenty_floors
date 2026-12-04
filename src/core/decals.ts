@@ -105,6 +105,8 @@ export const DECAL_TUNING = {
   enabled: true,
   /** Most static decals on one floor (the encounter dressing's included). */
   maxStatic: 44,
+  /** Crypt (generated surfaces, src/render/surfaces.ts): the mask now carries dust and grime, so the random dust and bone scatter is thinner. Set-piece decals are untouched. */
+  cryptScatter: 0.4,
   /** Chance that an eligible room gets moss, frost, an arcane circle or a coin spill. */
   roomChance: 0.45,
   /** Death and spell decals kept per floor; the oldest is removed first. */
