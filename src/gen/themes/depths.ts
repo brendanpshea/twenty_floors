@@ -565,16 +565,25 @@ function decorate(ctx: DecorCtx, accent: number): void {
     rng.shuffle(rim);
     for (let k = 0; k < Math.min(rim.length, rng.int(2, 4)); k++) props.place('chain', ...at(rim[k] as number), rng.int(0, 3), false);
     // Rubble and bones lie in a heap against a wall, not strewn about: a hero heap with smaller bits round it.
-    const wallSpots = cells.filter((i) => props.free(...at(i)) && wallAdj(...at(i)));
-    if (wallSpots.length) {
-      const [hx, hy] = at(rng.pick(wallSpots));
-      const offs: Array<[number, number]> = [[0, 0], ...satelliteOffsets(rng, 3)];
-      offs.forEach((o, k) => {
+    // Two heaps per room, apart from each other (some of what lies there is searchable: bones, sacks).
+    const heaps: number[] = [];
+    for (let h = 0; h < 2; h++) {
+      const wallSpots = cells.filter((i) => props.free(...at(i)) && (wallAdj(...at(i)) || nearChasm(...at(i))) && heaps.every((o) => Math.hypot((o % w) - (i % w), ((o / w) | 0) - ((i / w) | 0)) >= 4));
+      if (!wallSpots.length) break;
+      const hero = rng.pick(wallSpots);
+      const [hx, hy] = at(hero);
+      let k = 0;
+      for (const o of [[0, 0] as [number, number], ...satelliteOffsets(rng, 7)]) {
+        if (k >= 3) break;
         const x = hx + Math.round(o[0]);
         const y = hy + Math.round(o[1]);
-        if (!g.inb(x, y) || (k > 0 && !wallAdj(x, y))) return;
-        if (props.place(k === 1 && rng.chance(0.5) ? 'bones' : 'rubble', x, y, rng.int(0, 3), false)) (props.list[props.list.length - 1] as { scale?: number }).scale = k === 0 ? 1.15 : 0.75;
-      });
+        if (!g.inb(x, y) || (k > 0 && !(wallAdj(x, y) || nearChasm(x, y)))) continue;
+        if (props.place(k === 0 ? (h === 0 ? 'bones' : rng.chance(0.5) ? 'sack' : 'rubble') : rng.pick(['bones', 'sack', 'sack', 'rubble']), x, y, rng.int(0, 3), false)) {
+          (props.list[props.list.length - 1] as { scale?: number }).scale = k === 0 ? 1.15 : 0.75;
+          k++;
+        }
+      }
+      if (k > 0) heaps.push(hero);
     }
   }
   // Chains and rubble on the bridges.

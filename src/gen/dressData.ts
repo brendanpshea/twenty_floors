@@ -333,7 +333,7 @@ export const THEME_DRESS: Record<ThemeId, ThemeDress> = {
   },
   depths: {
     purposes: [P.collapsed(1.1), { id: 'grotto', w: 1, v: ['crystals', 'collapse'], density: 1.0, light: L(0x70d0ff, 1.1) }, { id: 'prison', w: 0.9, v: ['chains', 'bonepile'], density: 1.0, light: L(0xb06050, 0.8) }, P.camp(0.7)],
-    touch: ['rubble', 'chain'],
+    touch: ['rubble', 'bones', 'sack', 'chain'],
     mirror: false,
   },
   sewers: {

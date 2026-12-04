@@ -100,7 +100,7 @@ export function stripLitter(env: DressEnv, original: Set<PropPlacement>): number
   let n = 0;
   for (let k = props.list.length - 1; k >= 0; k--) {
     const p = props.list[k] as PropPlacement;
-    if (p.blocking || !original.has(p) || !LITTER.has(p.type)) continue;
+    if (p.blocking || p.scale !== undefined || !original.has(p) || !LITTER.has(p.type)) continue;
     if (p.type === 'mushrooms' && KEEP_MUSHROOMS.has(theme)) continue;
     const i = p.pos.y * w + p.pos.x;
     if ((g.room[i] as number) < 0) continue;
