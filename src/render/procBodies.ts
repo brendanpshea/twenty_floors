@@ -425,11 +425,11 @@ function buildCube(seed: number, tint?: number): ProcBody {
 function buildAir(seed: number, tint?: number): ProcBody {
   const rnd = rngOf(seed * 13 + 5);
   const col = tint ?? 0xc8e8ff;
-  const lightMat = mkLambert(0.34, DoubleSide);
-  lightMat.color.setHex(col);
+  const lightMat = mkLambert(0.62, DoubleSide);
+  lightMat.color.setHex(mix(col, 0xffffff, 0.45));
   lightMat.depthWrite = false;
-  const darkMat = mkLambert(0.3, DoubleSide);
-  darkMat.color.setHex(mix(col, 0x607890, 0.55));
+  const darkMat = mkLambert(0.5, DoubleSide);
+  darkMat.color.setHex(mix(col, 0x7090b0, 0.4));
   darkMat.depthWrite = false;
   const root = new Group();
   const bands: { m: Mesh; sp: number; y: number; ph: number }[] = [];
@@ -457,7 +457,7 @@ function buildAir(seed: number, tint?: number): ProcBody {
   const dph = Array.from({ length: D }, () => [rnd(), rnd() * TAU, 0.3 + rnd() * 0.5]);
   const dgeo = new BufferGeometry();
   dgeo.setAttribute('position', new BufferAttribute(dp, 3));
-  const dmat = new PointsMaterial({ color: 0xd8d0b8, size: 0.05, transparent: true, opacity: 0.8, depthWrite: false });
+  const dmat = new PointsMaterial({ color: 0xf4f8ff, size: 0.1, transparent: true, opacity: 1, depthWrite: false });
   const dust = new Points(dgeo, dmat);
   dust.frustumCulled = false;
   root.add(dust);
@@ -490,7 +490,7 @@ function buildAir(seed: number, tint?: number): ProcBody {
       dp[i * 3 + 2] = Math.sin(ang) * r + dr.atk * 0.3 * u;
     }
     dgeo.attributes['position']!.needsUpdate = true;
-    dmat.opacity = 0.8 * (1 - die);
+    dmat.opacity = 1 * (1 - die);
   };
   animate({ time: 0, dt: 0.016, moving: false, anim: null, u: 0, hp: 1, dead: false, deathU: 0, flash: 0 });
   return { root, materials: [lightMat, darkMat], height: H, animate, dispose: () => disposeTree(root, [dmat]) };
