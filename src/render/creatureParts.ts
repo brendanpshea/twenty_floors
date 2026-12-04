@@ -56,6 +56,8 @@ export interface WingSpec {
   scallop: number;
   bone: number;
   membrane: number;
+  /** Colour of the torn or scalloped edge of the membrane (default: the membrane). */
+  edge?: number;
   /** Flap angle (radians), fold amount 0..1 (0 spread, 1 half folded) and speed (rad/s) of the idle motion. */
   flap: number;
   fold: number;
@@ -93,6 +95,10 @@ class Buf {
   }
   tri(a: number, b: number, c: number): void {
     this.idx.push(a, b, c);
+  }
+  /** A flat triangle with a colour per corner. */
+  flat3(p: V3, q: V3, r: V3, cp: Color, cq: Color, cr: Color, wp: number, wq: number, wr: number): void {
+    this.tri(this.vert(p, cp, wp), this.vert(q, cq, wq), this.vert(r, cr, wr));
   }
   /** A flat triangle with its own vertices (flat shading). */
   flat(p: V3, q: V3, r: V3, c: Color, wp: number, wq: number, wr: number): void {
@@ -222,7 +228,7 @@ export function buildHorns(spec: HornSpec, seed: string): PartGeometry {
       const j = jag ? () => (r() - 0.5) * 2 : () => 0;
       const length = spec.length * slot.k * (jag ? 0.8 + r() * 0.4 : 1);
       const curl = spec.curl * (1 + 0.35 * j());
-      const sweep = Math.max(0, spec.sweep + 0.2 * j());
+      const sweep = Math.max(-1, spec.sweep + 0.2 * j());
       const splay = spec.spread * (1 + 0.3 * j());
       const side = slot.mirror ? sx : 1;
       // Start direction: up, leaning outward by the splay and back by the sweep.
@@ -269,6 +275,7 @@ export function buildWings(spec: WingSpec, seed: string): PartGeometry {
   const bone = hex(spec.bone);
   const mem = hex(spec.membrane);
   const memEdge = mem.clone().multiplyScalar(0.72);
+  const edgeC = spec.edge !== undefined ? hex(spec.edge) : mem;
   const S = spec.span;
   const nF = spec.fingers;
   for (const sx of [1, -1]) {
@@ -301,8 +308,8 @@ export function buildWings(spec: WingSpec, seed: string): PartGeometry {
         const m = lerp3(a, b, 0.5);
         const pull = spec.scallop * (ragged ? 0.55 + r() * 0.7 : 0.3);
         const mid: V3 = lerp3(m, wrist, pull);
-        buf.flat(X(wrist), X(a), X(mid), mem, wOf(wrist), wOf(a), wOf(mid));
-        buf.flat(X(wrist), X(mid), X(b), mem, wOf(wrist), wOf(mid), wOf(b));
+        buf.flat3(X(wrist), X(a), X(mid), mem, edgeC, edgeC, wOf(wrist), wOf(a), wOf(mid));
+        buf.flat3(X(wrist), X(mid), X(b), mem, edgeC, edgeC, wOf(wrist), wOf(mid), wOf(b));
         void p;
         void q;
         void k;
@@ -338,6 +345,83 @@ export function buildWings(spec: WingSpec, seed: string): PartGeometry {
       }
       void rows;
     }
+  }
+  return buf.build();
+}
+
+
+// ---- beard and spines ----------------------------------------------------------------------------------------------------
+
+export interface BeardSpec {
+  /** Thin tapered strands hanging from the chin. */
+  strands: number;
+  length: number;
+  thickness: number;
+  /** Fan width and forward curl, 0..1. */
+  spread: number;
+  curl: number;
+  color: number;
+  tipColor: number;
+  sway: number;
+  speed: number;
+}
+
+/** A cluster of thin tapered tubes hanging from the origin (the chin), curling forward at the tips; `aW` grows to the tips for sway. */
+export function buildBeard(spec: BeardSpec, seed: string): PartGeometry {
+  const r = seededRandom(hashString(`beard:${seed}`));
+  const buf = new Buf();
+  const c0 = hex(spec.color);
+  const c1 = hex(spec.tipColor);
+  for (let i = 0; i < spec.strands; i++) {
+    const f = spec.strands === 1 ? 0 : i / (spec.strands - 1) - 0.5;
+    const len = spec.length * (0.6 + 0.4 * (1 - Math.abs(f) * 1.2)) * (0.85 + 0.3 * r());
+    let d: V3 = norm([f * spec.spread * 1.2, -1, 0.35 + (r() - 0.5) * 0.3]);
+    let p: V3 = [f * spec.spread * 0.07, (r() - 0.5) * 0.01, Math.abs(f) * 0.02 * -1];
+    const pts: V3[] = [p];
+    const N = 5;
+    for (let k = 0; k < N; k++) {
+      d = rot(d, [1, 0, 0], spec.curl * 0.3 * (k / N));
+      d = rot(d, [0, 0, 1], f * 0.15);
+      p = add(p, mul(d, len / N));
+      pts.push(p);
+    }
+    tube(buf, pts, spec.thickness * (0.8 + 0.4 * r()), { sides: 3, radius: (s) => 1 - 0.85 * s, c0, c1, w0: 0.1, w1: 1, point: true });
+  }
+  return buf.build();
+}
+
+export interface SpineSpec {
+  /** Spines in the row, their length and base radius (figure heights). */
+  count: number;
+  length: number;
+  thickness: number;
+  /** Row length (figure heights) and lean: the spines point along `dir` (x, y, z, normalised). */
+  rowLength: number;
+  dir: [number, number, number];
+  color: number;
+  tipColor: number;
+}
+
+/** A row of short cone spines along a line running down from the origin (a back or an arm); the caller mirrors an arm by flipping `dir.x`. */
+export function buildSpines(spec: SpineSpec, seed: string): PartGeometry {
+  const r = seededRandom(hashString(`spines:${seed}`));
+  const buf = new Buf();
+  const c0 = hex(spec.color);
+  const c1 = hex(spec.tipColor);
+  const dir = norm(spec.dir);
+  const ref: V3 = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const a = norm(cross(dir, ref));
+  const b = cross(dir, a);
+  for (let i = 0; i < spec.count; i++) {
+    const t = spec.count === 1 ? 0 : i / (spec.count - 1);
+    const base: V3 = [dir[0] * 0.004, -t * spec.rowLength, dir[2] * 0.004];
+    const k = 0.65 + 0.35 * Math.sin(t * Math.PI) + (r() - 0.5) * 0.25;
+    const L = spec.length * k;
+    const jitter: V3 = norm([dir[0] + (r() - 0.5) * 0.25, dir[1] + (r() - 0.5) * 0.25, dir[2] + (r() - 0.5) * 0.25]);
+    const tip = add(base, mul(jitter, L));
+    const R = spec.thickness * k;
+    const ring = [0, 1, 2].map((q) => add(base, add(mul(a, Math.cos((q * Math.PI * 2) / 3) * R), mul(b, Math.sin((q * Math.PI * 2) / 3) * R))));
+    for (let q = 0; q < 3; q++) buf.flat3(ring[q]!, tip, ring[(q + 1) % 3]!, c0, c1, c0, 0, 1, 0);
   }
   return buf.build();
 }

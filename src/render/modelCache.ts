@@ -354,7 +354,7 @@ export class ModelCache {
         undeadBuilt = attachUndead(inner, plan, extra?.look?.seed ?? lookDef!.id, lookDef!.id);
         mats.push(...undeadBuilt.materials);
       }
-      if (fplan && (fplan.horns || fplan.wings || fplan.tail)) {
+      if (fplan && (fplan.horns || fplan.wings || fplan.tail || fplan.beard || fplan.spines)) {
         fiendBuilt = attachFiend(inner, fplan, extra?.look?.seed ?? lookDef!.id, fiendBaked);
         mats.push(...fiendBuilt.materials);
       }

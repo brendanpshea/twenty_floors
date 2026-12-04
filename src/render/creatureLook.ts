@@ -44,6 +44,8 @@ export interface CreatureLookSpec {
     amount: number;
     /** Mottle: noise scale in figure heights and a seed offset. */
     mottle?: { scale: number; seed: number };
+    /** Glowing veins: thin bands of a noise field, pulsing (ember cracks). */
+    cracks?: { color: number; strength: number; scale: number };
   };
   /** A glowing brand: line segments in a -1..1 cell on the chest, optionally echoed on both sides at `armX` (figure heights), pulsing slowly. */
   brand?: { color: number; strength: number; speed: number; phase: number; segs: number[]; cx: number; cy: number; size: number; width: number; armX?: number };
@@ -149,7 +151,7 @@ const col = (c: number): Color => new Color(c);
 
 /** Keys the patched program. Uniform values differ per type, so the key only needs the structure. */
 export function lookProgramKey(spec: CreatureLookSpec, eye: boolean): string {
-  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}`;
+  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}${spec.skin.cracks ? 'c' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}`;
 }
 
 /** Patches one material in place. A material the spec leaves untouched (no terms) is skipped. Safe to call once per private clone. */
@@ -226,7 +228,15 @@ float clShade = clamp(clLum / uClSk.y, 0.4, 1.8);
 vec3 clTone = uClSkA;
 ${k.b ? 'float clM = clNoise(vFg * uClMot.x + uClMot.y) * 0.65 + clNoise(vFg * uClMot.x * 2.3 + uClMot.y + 7.0) * 0.35; clTone = mix(uClSkA, uClSkB, smoothstep(0.4, 0.6, clM));' : ''}
 ${k.under ? 'clTone = mix(clTone, uClSkU, clamp(-vFn.y * 0.9 + vFn.z * 0.35 - smoothstep(0.3, 0.75, vFg.y) * 0.6, 0.0, 1.0) * uClSk.z);' : ''}
-diffuseColor.rgb = mix(diffuseColor.rgb, clTone * clShade, uClSk.x);\n`;
+diffuseColor.rgb = mix(diffuseColor.rgb, clTone * clShade, uClSk.x);
+${k.cracks ? 'float clCk = 1.0 - smoothstep(0.0, 0.022, abs(clNoise(vFg * uClCk.x + 11.0) - 0.5)); clCk *= smoothstep(0.35, 0.65, clNoise(vFg * uClCk.x * 0.5 + 3.0));' : ''}\n`;
+    if (k.cracks) {
+      u.uClCk = { value: new Vector2(k.cracks.scale, 0) };
+      u.uClCkCol = { value: col(k.cracks.color).multiplyScalar(k.cracks.strength) };
+      u.uClCkT = TIME;
+      fragHead += 'uniform vec2 uClCk; uniform vec3 uClCkCol; uniform float uClCkT;\n';
+      beforeOut += 'outgoingLight += uClCkCol * clCk * (0.7 + 0.3 * sin(uClCkT * 1.3 + vFg.y * 9.0));\n';
+    }
   }
   if (spec.brand) {
     const b = spec.brand;

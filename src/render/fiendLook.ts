@@ -2,7 +2,7 @@ import { BufferAttribute, Color, Matrix3, Vector3 } from 'three';
 import type { BufferGeometry, Material, Mesh, Object3D, SkinnedMesh } from 'three';
 import { currentLookQuality } from './creatureLook';
 import type { CreatureLookSpec } from './creatureLook';
-import { buildHorns, buildTail, buildWings, partMesh } from './creatureParts';
+import { buildBeard, buildHorns, buildSpines, buildTail, buildWings, partMesh } from './creatureParts';
 import type { PartGeometry, PartMotion } from './creatureParts';
 import { FIEND_TUNING, partColours } from './fiendPlan';
 import type { FiendPlan } from './fiendPlan';
@@ -101,7 +101,10 @@ export function fiendLookSpec(base: CreatureLookSpec, plan: FiendPlan): Creature
   }
   if (plan.eye !== undefined && spec.eyes) spec.eyes = { ...spec.eyes, color: plan.eye };
   // The family tone replaces the red rim of the generic fiend look only where the plan has its own brand colour.
-  if (plan.brand && plan.family === 'demon' && spec.rim) spec.rim = { ...spec.rim, color: new Color(plan.brand.color).lerp(new Color(0x8040a0), 0.4).getHex() };
+  if (plan.entry.rim !== undefined && spec.rim) {
+    spec.rim = { ...spec.rim, color: plan.entry.rim };
+    spec.ember = undefined;
+  } else if (plan.brand && plan.family === 'demon' && spec.rim) spec.rim = { ...spec.rim, color: new Color(plan.brand.color).lerp(new Color(0x8040a0), 0.4).getHex() };
   return spec;
 }
 
@@ -136,7 +139,7 @@ export function applyHeadScale(inner: Object3D, plan: FiendPlan): string | undef
 
 export interface FiendBuilt {
   materials: Material[];
-  parts: { kind: 'horns' | 'wings' | 'tail'; triangles: number }[];
+  parts: { kind: 'horns' | 'wings' | 'tail' | 'beard' | 'spines'; triangles: number }[];
   dispose(): void;
 }
 
@@ -154,7 +157,7 @@ export function attachFiend(inner: Object3D, plan: FiendPlan, seed: string, bake
   const geos: BufferGeometry[] = [];
   const e = plan.entry;
   const at = (bone: Object3D, x: number, y: number, z: number): Vector3 => bone.getWorldPosition(new Vector3()).add(new Vector3(x * h, y * h, z * h));
-  const put = (kind: 'horns' | 'wings' | 'tail', bone: Object3D | undefined, where: Vector3 | null, part: PartGeometry, motion: PartMotion, double: boolean): void => {
+  const put = (kind: 'horns' | 'wings' | 'tail' | 'beard' | 'spines', bone: Object3D | undefined, where: Vector3 | null, part: PartGeometry, motion: PartMotion, double: boolean): void => {
     if (!bone || !where) {
       part.geometry.dispose();
       return;
@@ -168,16 +171,30 @@ export function attachFiend(inner: Object3D, plan: FiendPlan, seed: string, bake
   };
   const phase = (Math.abs(seed.length * 7.3) % 6.28) + 1;
   if (plan.horns && head) {
-    const spec = { ...plan.horns, color: cols.horn, tipColor: cols.tip };
+    const hc = e.hornColor ?? cols.horn;
+    const spec = { ...plan.horns, color: hc, tipColor: e.hornColor !== undefined ? new Color(hc).lerp(new Color(0xfff0c8), 0.5).getHex() : cols.tip };
     put('horns', head, at(head, 0, e.hornAt?.y ?? 0.06, e.hornAt?.z ?? 0), buildHorns(spec, seed), { kind: 'none', amp: 0, fold: 0, speed: 0, phase: 0 }, false);
   }
   if (plan.wings && chest) {
-    const spec = { ...plan.wings, bone: cols.bone, membrane: cols.membrane };
+    const spec = { ...plan.wings, bone: e.wings?.bone ?? cols.bone, membrane: e.wings?.membrane ?? cols.membrane };
     put('wings', chest, at(chest, 0, e.wingAt?.y ?? 0.04, e.wingAt?.z ?? -0.04), buildWings(spec, seed), { kind: 'wing', amp: spec.flap, fold: spec.fold, speed: spec.speed, phase }, true);
   }
   if (plan.tail && hips) {
     const spec = { ...plan.tail, color: cols.tail, tipColor: cols.horn };
     put('tail', hips, at(hips, 0, e.tailAt?.y ?? 0, e.tailAt?.z ?? -0.03), buildTail(spec, seed), { kind: 'tail', amp: spec.sway, fold: 0, speed: spec.speed, phase }, true);
+  }
+  const tmpRel = (bone: Object3D, x: number, y: number, z: number): Vector3 => at(bone, x, y, z);
+  if (plan.beard && head) {
+    put('beard', head, tmpRel(head, 0, e.beardAt?.y ?? 0.035, e.beardAt?.z ?? 0.075), buildBeard(plan.beard, seed), { kind: 'tail', amp: plan.beard.sway, fold: 0, speed: plan.beard.speed, phase }, true);
+  }
+  if (plan.spines?.back && chest) put('spines', chest, tmpRel(chest, 0, 0.09, -0.04), buildSpines(plan.spines.back, seed), { kind: 'none', amp: 0, fold: 0, speed: 0, phase: 0 }, true);
+  if (plan.spines?.arms) {
+    for (const [re, sx] of [[/^upperarm.?l$/i, -1], [/^upperarm.?r$/i, 1]] as const) {
+      const arm = findBone(inner, re);
+      if (!arm) continue;
+      const spec = { ...plan.spines.arms, dir: [sx * plan.spines.arms.dir[0], plan.spines.arms.dir[1], plan.spines.arms.dir[2]] as [number, number, number] };
+      put('spines', arm, tmpRel(arm, sx * 0.07, 0, 0), buildSpines(spec, `${seed}${sx}`), { kind: 'none', amp: 0, fold: 0, speed: 0, phase: 0 }, true);
+    }
   }
   out.dispose = () => {
     for (const g of geos) g.dispose();

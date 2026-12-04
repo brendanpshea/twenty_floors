@@ -1,7 +1,7 @@
 import { Color, SRGBColorSpace } from 'three';
 import type { MonsterDef } from '../core/types';
 import type { CreatureLookSpec } from './creatureLook';
-import type { HornSpec, TailSpec, WingSpec } from './creatureParts';
+import type { BeardSpec, HornSpec, SpineSpec, TailSpec, WingSpec } from './creatureParts';
 import { hashString, seededRandom } from './variation';
 
 /**
@@ -82,37 +82,47 @@ const segCount = (s: Stroke): number => (s.kind === 'arc' ? 3 : s.kind === 'chev
  * nested arcs and scattered dots with a loose line. 'sparse': a few of each. The family shares the style; the draw changes the numbers.
  */
 export function composeBrand(style: BrandStyle, seed: string): { strokes: Stroke[]; segs: number[] } {
+  // Rejection: a draw whose strokes cross each other (which reads as a letter or a loop) is thrown away and redrawn.
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const out = drawBrand(style, attempt === 0 ? seed : `${seed}#${attempt}`);
+    if (!crosses(out.strokes)) return out;
+  }
+  return drawBrand(style, `${seed}#fallback`);
+}
+
+function drawBrand(style: BrandStyle, seed: string): { strokes: Stroke[]; segs: number[] } {
   const r = seededRandom(hashString(`brand:${seed}`));
   const rr = (a: number, b: number): number => a + (b - a) * r();
   const strokes: Stroke[] = [];
   if (style === 'ruled') {
-    const top = rr(0.55, 0.85);
-    strokes.push({ kind: 'line', ax: 0, ay: top, bx: 0, by: -rr(0.5, 0.85) });
-    const bars = 1 + Math.floor(r() * 2);
-    for (let i = 0; i < bars; i++) {
-      const y = rr(-0.3, 0.45) + i * 0.1;
-      const l = rr(0.3, 0.75);
-      strokes.push({ kind: 'line', ax: -l, ay: y, bx: l * rr(0.6, 1), by: y + rr(-0.15, 0.15) });
+    // Short upright ruled marks in a column, stacked chevrons below, an odd dot.
+    const marks = 2 + Math.floor(r() * 2);
+    let y = rr(0.6, 0.85);
+    for (let i = 0; i < marks; i++) {
+      const l = rr(0.2, 0.4);
+      const x = rr(-0.25, 0.25);
+      strokes.push({ kind: 'line', ax: x, ay: y, bx: x + rr(-0.05, 0.05), by: y - l });
+      y -= l + rr(0.12, 0.2);
     }
     const chev = 1 + Math.floor(r() * 2);
-    for (let i = 0; i < chev; i++) strokes.push({ kind: 'chevron', ax: rr(-0.1, 0.1), ay: -0.15 - i * 0.28 - rr(0, 0.1), dir: -Math.PI / 2, size: rr(0.25, 0.45) });
-    if (r() < 0.6) strokes.push({ kind: 'dot', ax: rr(0.3, 0.6) * (r() < 0.5 ? -1 : 1), ay: rr(-0.6, 0.6) });
+    for (let i = 0; i < chev; i++) {
+      strokes.push({ kind: 'chevron', ax: rr(-0.1, 0.1), ay: y - 0.1 - i * 0.3, dir: Math.PI / 2, size: rr(0.25, 0.4) });
+    }
+    if (r() < 0.5) strokes.push({ kind: 'dot', ax: rr(0.45, 0.7) * (r() < 0.5 ? -1 : 1), ay: rr(-0.3, 0.6) });
   } else if (style === 'flowing') {
+    // Open arcs (never a full circle) side by side and scattered dots.
     const arcs = 1 + Math.floor(r() * 2);
     for (let i = 0; i < arcs; i++) {
       const a0 = rr(0, Math.PI * 2);
-      strokes.push({ kind: 'arc', ax: rr(-0.15, 0.15), ay: rr(-0.15, 0.15), r: 0.75 - i * 0.3, a0, a1: a0 + rr(2.6, 4.2) });
+      strokes.push({ kind: 'arc', ax: (i === 0 ? -1 : 1) * rr(0.2, 0.35), ay: rr(-0.4, 0.4), r: rr(0.3, 0.5), a0, a1: a0 + rr(1.5, 3.0) });
     }
-    const dots = 2 + Math.floor(r() * 3);
-    for (let i = 0; i < dots; i++) strokes.push({ kind: 'dot', ax: rr(-0.7, 0.7), ay: rr(-0.7, 0.7) });
-    if (r() < 0.7) strokes.push({ kind: 'line', ax: rr(-0.6, -0.2), ay: rr(-0.6, 0.6), bx: rr(0.2, 0.6), by: rr(-0.6, 0.6) });
+    const dots = 3 + Math.floor(r() * 3);
+    for (let i = 0; i < dots; i++) strokes.push({ kind: 'dot', ax: rr(-0.8, 0.8), ay: rr(-0.8, 0.8) });
   } else {
-    strokes.push({ kind: 'arc', ax: 0, ay: 0, r: rr(0.45, 0.7), a0: rr(0, 6), a1: rr(7, 9) });
-    strokes.push({ kind: 'line', ax: rr(-0.6, 0), ay: rr(-0.6, 0), bx: rr(0, 0.6), by: rr(0, 0.6) });
-    strokes.push({ kind: 'chevron', ax: rr(-0.3, 0.3), ay: rr(-0.5, 0), dir: rr(0, 6.28), size: rr(0.25, 0.4) });
-    strokes.push({ kind: 'dot', ax: rr(-0.5, 0.5), ay: rr(-0.5, 0.5) });
+    strokes.push({ kind: 'arc', ax: 0, ay: rr(-0.2, 0.2), r: rr(0.4, 0.6), a0: rr(0, 6), a1: rr(7, 8.5) });
+    strokes.push({ kind: 'chevron', ax: rr(-0.3, 0.3), ay: rr(-0.8, -0.5), dir: rr(0, 6.28), size: rr(0.25, 0.4) });
+    strokes.push({ kind: 'dot', ax: rr(-0.5, 0.5), ay: rr(-0.9, -0.6) });
   }
-  // Keep within the shader's segment budget.
   const kept: Stroke[] = [];
   let used = 0;
   for (const s of strokes) {
@@ -121,6 +131,39 @@ export function composeBrand(style: BrandStyle, seed: string): { strokes: Stroke
     used += segCount(s);
   }
   return { strokes: kept, segs: kept.flatMap(strokeSegments) };
+}
+
+type Seg = [number, number, number, number];
+const segsOf = (s: Stroke): Seg[] => {
+  const f = strokeSegments(s);
+  const out: Seg[] = [];
+  for (let i = 0; i < f.length; i += 4) out.push([f[i]!, f[i + 1]!, f[i + 2]!, f[i + 3]!]);
+  return out;
+};
+const side = (ax: number, ay: number, bx: number, by: number, px: number, py: number): number => (bx - ax) * (py - ay) - (by - ay) * (px - ax);
+/** Whether two segments properly cross, or come within `gap` of each other (a stroke close to another reads as one shape). */
+export function segmentsTouch(p: Seg, q: Seg, gap = 0.12): boolean {
+  const d1 = side(p[0], p[1], p[2], p[3], q[0], q[1]);
+  const d2 = side(p[0], p[1], p[2], p[3], q[2], q[3]);
+  const d3 = side(q[0], q[1], q[2], q[3], p[0], p[1]);
+  const d4 = side(q[0], q[1], q[2], q[3], p[2], p[3]);
+  if (d1 * d2 < 0 && d3 * d4 < 0) return true;
+  const dist = (s: Seg, x: number, y: number): number => {
+    const dx = s[2] - s[0];
+    const dy = s[3] - s[1];
+    const t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (y - s[1]) * dy) / (dx * dx + dy * dy || 1)));
+    return Math.hypot(x - (s[0] + dx * t), y - (s[1] + dy * t));
+  };
+  return Math.min(dist(p, q[0], q[1]), dist(p, q[2], q[3]), dist(q, p[0], p[1]), dist(q, p[2], p[3])) < gap * 0.5;
+}
+/** Whether any two different strokes cross or touch (a chevron's two legs share a tip by design). */
+export function crosses(strokes: Stroke[]): boolean {
+  for (let i = 0; i < strokes.length; i++) {
+    for (let j = i + 1; j < strokes.length; j++) {
+      for (const p of segsOf(strokes[i]!)) for (const q of segsOf(strokes[j]!)) if (segmentsTouch(p, q)) return true;
+    }
+  }
+  return false;
 }
 
 // ---- families, palettes ------------------------------------------------------------------------------------------------
@@ -142,6 +185,9 @@ export const DEVIL_TONES: Record<string, TonePool> = {
   crimson: { h: [0.985, 1.01], s: [0.6, 0.8], l: [0.13, 0.2] },
   blackRed: { h: [0.97, 1.0], s: [0.45, 0.6], l: [0.05, 0.09] },
   brick: { h: [0.04, 0.06], s: [0.6, 0.75], l: [0.22, 0.29] },
+  umber: { h: [0.06, 0.09], s: [0.3, 0.4], l: [0.07, 0.1] },
+  slate: { h: [0.58, 0.62], s: [0.08, 0.13], l: [0.26, 0.33] },
+  blackCrimson: { h: [0.985, 1.0], s: [0.65, 0.8], l: [0.05, 0.08] },
   wine: { h: [0.93, 0.96], s: [0.45, 0.6], l: [0.11, 0.16] },
 };
 
@@ -155,6 +201,9 @@ export const DEMON_PAIRS: { a: TonePool; b: TonePool }[] = [
 ];
 
 /** Yugoloths and other neutral fiends: greys and dull greens. */
+/** Balor: charcoal mottled with a dark brown-black. */
+export const CHARCOAL_PAIR: { a: TonePool; b: TonePool } = { a: { h: [0.04, 0.07], s: [0.08, 0.14], l: [0.05, 0.08] }, b: { h: [0.02, 0.05], s: [0.3, 0.4], l: [0.08, 0.12] } };
+
 export const NEUTRAL_TONES: TonePool[] = [
   { h: [0.3, 0.38], s: [0.12, 0.22], l: [0.24, 0.32] },
   { h: [0.55, 0.62], s: [0.05, 0.12], l: [0.26, 0.34] },
@@ -189,6 +238,16 @@ export interface FiendEntry {
   family: FiendFamily;
   /** Devil tone pools to draw from (names in DEVIL_TONES); default all. */
   tones?: string[];
+  /** Draw the skin from these pools instead of the family's (a: primary, b: second tone for the mottle). */
+  pool?: { a: TonePool; b?: TonePool };
+  /** Glowing ember veins in the skin. */
+  cracks?: { color: number; strength: number; scale: number };
+  /** Rim light colour (replaces the generic red fiend rim). */
+  rim?: number;
+  /** Horn colour override (gold, bone), a beard, and spines on the back and arms. */
+  hornColor?: number;
+  beard?: Partial<BeardSpec>;
+  spines?: { back?: Partial<SpineSpec>; arms?: Partial<SpineSpec> };
   /** Keep the model's own colours (an ice devil's blue, an incubus' skin). */
   keepSkin?: boolean;
   /** Brand style and colour override; `none` draws no brand. */
@@ -206,6 +265,7 @@ export interface FiendEntry {
   hide?: ('horns' | 'wings')[];
   /** Attachment offsets (figure heights): horns above the head bone, wings behind the chest bone, tail behind the hips bone. */
   hornAt?: { y?: number; z?: number };
+  beardAt?: { y?: number; z?: number };
   wingAt?: { y?: number; z?: number };
   tailAt?: { y?: number; z?: number };
   /** Proportions on top of the visual's own scale: width and height of the whole figure, the head bone's scale. */
@@ -225,11 +285,15 @@ const M = 'demon' as const;
  */
 export const FIEND_TABLE: Record<string, FiendEntry> = {
   // --- the imp model: baked horns and small wings stay; the plan adds a tail, crown horns, bigger wings and proportions.
-  imp: { family: D, tones: ['brick'], tail: { tip: 'spade', length: 0.3, thickness: 0.016 }, width: [0.92, 1.0], height: [0.96, 1.06], head: [1.12, 1.28], brandY: 0.56, brandSize: 0.13 },
-  bearded_devil: { family: D, tones: ['wine'], tail: { tip: 'plain', length: 0.42, thickness: 0.016, curl: 0.2 }, horns: { count: 1, length: 0.2, curl: 0.2, ridges: 0.5, thickness: 0.018 }, hornAt: { y: 0.15, z: 0.01 }, width: [1.08, 1.18], height: [0.9, 0.97], head: [0.9, 1.0], brandY: 0.55, brandSize: 0.17 },
-  barbed_devil: { family: D, tones: ['blackRed'], tail: { tip: 'barb', length: 0.4, thickness: 0.017, curl: 0.5 }, horns: { count: 2, length: 0.17, curl: 0.2, ridges: 0.8, spread: 0.5, thickness: 0.016 }, hornAt: { y: 0.14, z: 0.01 }, wings: { span: 0.3, fingers: 4, style: 'bat', scallop: 0.5 }, wingAt: { y: 0.07, z: -0.05 }, width: [0.98, 1.06], height: [1.05, 1.15], head: [0.95, 1.05], brandY: 0.55, brandSize: 0.17 },
-  horned_devil: { family: D, tones: ['crimson'], tail: { tip: 'barb', length: 0.38, thickness: 0.02, curl: 0.35 }, horns: { count: 4, length: 0.24, curl: 0.7, ridges: 0.9, sweep: 0.4, spread: 0.5, thickness: 0.018 }, hornAt: { y: 0.15, z: 0.01 }, wings: { span: 0.38, fingers: 5, style: 'bat', scallop: 0.35 }, wingAt: { y: 0.08, z: -0.05 }, width: [1.1, 1.2], height: [0.88, 0.95], head: [0.85, 0.95], brandY: 0.55, brandSize: 0.17, armX: 0.2 },
-  balor: { family: M, tail: { tip: 'fork', length: 0.4, thickness: 0.02, curl: 0.6, wiggle: 1 }, horns: { count: 3, length: 0.3, curl: 0.5, style: 'demon', chip: 0.45, spread: 0.7, thickness: 0.02 }, hornAt: { y: 0.15, z: 0.01 }, wings: { span: 0.32, fingers: 5, style: 'ragged', scallop: 0.9, lift: 0.8 }, wingAt: { y: 0.08, z: -0.06 }, width: [0.9, 0.98], height: [1.12, 1.25], head: [0.8, 0.9], brandY: 0.55, brandSize: 0.18, armX: 0.2 },
+  imp: { family: D, tones: ['brick'], tail: { tip: 'spade', length: 0.3, thickness: 0.016 }, width: [0.9, 0.96], height: [0.92, 1.0], head: [1.15, 1.3], brandY: 0.56, brandSize: 0.17 },
+  // Bearded: stocky and wide, dark umber, a beard of tendrils, a plain whip tail.
+  bearded_devil: { family: D, pool: { a: DEVIL_TONES.umber! }, rim: 0xffb060, beard: { strands: 9, length: 0.3, thickness: 0.035, color: 0x3a2412, tipColor: 0x9a7a48 }, beardAt: { y: 0.02, z: 0.19 }, tail: { tip: 'plain', length: 0.42, thickness: 0.016, curl: 0.2 }, brandColor: 0xffc860, width: [1.3, 1.4], height: [0.8, 0.86], head: [0.85, 0.95], brandY: 0.55, brandSize: 0.17 },
+  // Barbed: lean and tall, ash-grey slate, spines down the back and arms, a barbed tail.
+  barbed_devil: { family: D, pool: { a: DEVIL_TONES.slate! }, rim: 0xb8d8ff, brandColor: 0xa0e4ff, spines: { back: { count: 6, length: 0.16, thickness: 0.03, rowLength: 0.32 }, arms: { count: 5, length: 0.12, thickness: 0.024, rowLength: 0.2 } }, tail: { tip: 'barb', length: 0.4, thickness: 0.017, curl: 0.5 }, width: [0.8, 0.86], height: [1.22, 1.32], head: [0.85, 0.95], brandY: 0.55, brandSize: 0.16 },
+  // Horned: black-crimson, tall and broad, big forward gold horns, wide bat wings.
+  horned_devil: { family: D, pool: { a: DEVIL_TONES.blackCrimson! }, rim: 0xff4020, hornColor: 0xb08838, brandColor: 0xffc030, tail: { tip: 'barb', length: 0.38, thickness: 0.02, curl: 0.35 }, horns: { count: 2, length: 0.3, curl: 0.35, ridges: 0.9, sweep: -0.45, spread: 0.55, thickness: 0.02 }, hornAt: { y: 0.15, z: 0.03 }, wings: { span: 0.52, fingers: 5, style: 'bat', scallop: 0.3, lift: 0.7, membrane: 0x6a1018, bone: 0x1a0a0c }, wingAt: { y: 0.08, z: -0.05 }, width: [1.08, 1.16], height: [1.12, 1.2], head: [0.8, 0.9], brandSize: 0.17, brandY: 0.55, armX: 0.2 },
+  // Balor: huge charcoal-black with ember cracks, a fiery rim, dark ragged wings edged in ember.
+  balor: { family: M, pool: CHARCOAL_PAIR, cracks: { color: 0xff6a18, strength: 1.2, scale: 6 }, rim: 0xff5a10, brandColor: 0xff7a20, tail: { tip: 'fork', length: 0.4, thickness: 0.02, curl: 0.6, wiggle: 1 }, horns: { count: 3, length: 0.3, curl: 0.5, style: 'demon', chip: 0.45, spread: 0.7, thickness: 0.02 }, hornAt: { y: 0.15, z: 0.01 }, hornColor: 0x2a2220, wings: { span: 0.34, fingers: 5, style: 'ragged', scallop: 0.9, lift: 0.8, membrane: 0x1c1210, bone: 0x120c0a, edge: 0xff5a14 }, wingAt: { y: 0.08, z: -0.06 }, width: [1.2, 1.3], height: [1.35, 1.5], head: [0.75, 0.85], brandY: 0.55, brandSize: 0.18, armX: 0.2 },
   // --- devils on their own models.
   chain_devil: { family: D, hide: ['horns'], horns: { count: 4, length: 0.12, curl: 0.5, ridges: 0.7 }, tail: { tip: 'barb', length: 0.35 }, brandY: 0.5 },
   bone_devil: { family: D, hide: ['horns', 'wings'], horns: { count: 2, length: 0.15, curl: 0.15, ridges: 1, sweep: 0.55, style: 'devil' }, wings: { span: 0.32, fingers: 4, style: 'ragged', scallop: 0.7 }, tail: { tip: 'barb', length: 0.5, thickness: 0.018 }, brandY: 0.5 },
@@ -270,6 +334,8 @@ export interface FiendPlan {
   horns?: HornSpec;
   wings?: WingSpec;
   tail?: TailSpec;
+  beard?: BeardSpec;
+  spines?: { back?: SpineSpec; arms?: SpineSpec };
   /** Baked pieces to hide because a generated part replaces them. */
   hide: ('horns' | 'wings')[];
   /** Proportions: figure width and height multipliers and the head bone scale. */
@@ -290,7 +356,12 @@ export function fiendPlanFor(def: Pick<MonsterDef, 'id' | 'type'> | undefined, i
 
   // Skin.
   if (tuning.skin && !entry.keepSkin && entry.family !== 'own' && entry.family !== 'hound') {
-    if (entry.family === 'devil') {
+    if (entry.pool) {
+      const a = pick(entry.pool.a, r);
+      const b = entry.pool.b ? pick(entry.pool.b, r) : undefined;
+      plan.skin = { a: a.getHex(), b: b?.getHex(), under: !b && entry.family === 'devil' ? lighter(a, 0.1).getHex() : undefined, amount: Math.min(1, tuning.skinAmount + 0.1), mottle: b ? { scale: 3 + r() * 3, seed: r() * 40 } : undefined, cracks: entry.cracks };
+      plan.tone = { a: plan.skin.a, b: plan.skin.b, under: plan.skin.under };
+    } else if (entry.family === 'devil') {
       const names = entry.tones ?? Object.keys(DEVIL_TONES);
       // Bosses and named devils lean to the deep crimson; the rest draw from all four.
       const pool = DEVIL_TONES[unique ? 'crimson' : names[Math.floor(r() * names.length)]!]!;
@@ -340,6 +411,9 @@ export function fiendPlanFor(def: Pick<MonsterDef, 'id' | 'type'> | undefined, i
       spec.speed = jit(spec.speed, 0.3);
       plan.tail = spec;
     }
+    if (entry.beard) plan.beard = { strands: 8, length: 0.1, thickness: 0.006, spread: 0.7, curl: 0.6, color: 0x1a1008, tipColor: 0x4a3018, sway: 0.012, speed: 1.4, ...entry.beard };
+    const sp = (o: Partial<SpineSpec> | undefined, dir: [number, number, number]): SpineSpec | undefined => (o ? { count: 5, length: 0.06, thickness: 0.01, rowLength: 0.15, dir, color: 0x2a2a30, tipColor: 0x9a9aa4, ...o } : undefined);
+    if (entry.spines) plan.spines = { back: sp(entry.spines.back, [0, 0.5, -1]), arms: sp(entry.spines.arms, [1, 0.25, -0.2]) };
     plan.hide = entry.hide ?? [];
   }
   if (tuning.proportions) plan.proportion = { width: range(entry.width, r), height: range(entry.height, r), head: range(entry.head, r) };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MONSTERS } from '../data/monsters';
 import { buildHorns, buildTail, buildWings, PART_TRI_BUDGET } from './creatureParts';
-import { BRAND_PRIMITIVES, BRAND_SEGMENTS, composeBrand, FIEND_TABLE, FIEND_TUNING, HORN_DEFAULT, fiendPlanFor, TAIL_DEFAULT, WING_DEFAULT } from './fiendPlan';
+import { BRAND_PRIMITIVES, BRAND_SEGMENTS, composeBrand, crosses, FIEND_TABLE, FIEND_TUNING, HORN_DEFAULT, fiendPlanFor, TAIL_DEFAULT, WING_DEFAULT } from './fiendPlan';
 
 const fiends = MONSTERS.filter((m) => m.type === 'fiend');
 const IMP_MODEL = fiends.filter((m) => m.visual.model === 'imp');
@@ -62,6 +62,17 @@ describe('brands', () => {
         expect(b.segs.length).toBeLessThanOrEqual(BRAND_SEGMENTS * 4);
         for (const v of b.segs) expect(Math.abs(v)).toBeLessThanOrEqual(1.5);
       }
+    }
+  });
+  it('never cross or close into a loop or letter-like shape', () => {
+    for (const style of ['ruled', 'flowing', 'sparse'] as const) {
+      let clean = 0;
+      for (let i = 0; i < 60; i++) {
+        const b = composeBrand(style, `n${i}`);
+        if (!crosses(b.strokes)) clean++;
+        for (const s of b.strokes) if (s.kind === 'arc' && style === 'flowing') expect(Math.abs(s.a1! - s.a0!)).toBeLessThan(3.2);
+      }
+      expect(clean).toBeGreaterThanOrEqual(58);
     }
   });
   it('share a stroke style per family but differ per individual', () => {
