@@ -11,6 +11,8 @@ import { MONSTERS } from '../data/monsters';
 import { createNavGrid, dressEncounters, dressObjectives, generateFloor } from '../gen';
 import { planObjectives } from '../rules/objectives';
 import { applyEscapeBits, escapeBits, planKeyholder, planVampire } from './escape';
+import { applyParleyBits, parleyBits } from './parley';
+import { planParleyCarrier } from '../rules/parley';
 import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
@@ -225,6 +227,8 @@ export class FloorSession {
     const nav = createNavGrid(plan);
     const floorRng = new Rng(seed);
     const placed = buildEncounters(plan, MONSTERS, floorRng.fork('encounters'));
+    // Parley (src/rules/parley.ts): on a parley floor the key-carrier is a talker (the strongest foe of the key's room, swapped for one if need be).
+    const parleyCarrier = planParleyCarrier(plan, placed, MONSTERS);
     // Dress rooms after their monsters (webs, slime, scorch, gnawed bones); flat props only, so nothing else changes.
     dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: monsterDef(p.creature.defId), pos: p.creature.pos })));
     // Fight objectives (src/rules/objectives.ts): fixed by the floor's seed; their places get a mark on the floor.
@@ -259,6 +263,7 @@ export class FloorSession {
       noticed: new Set<string>(),
       objectives,
       escape,
+      parley: parleyCarrier ? { carrierId: parleyCarrier, phase: 'open', surprise: false } : null,
       objects: makeObjects(plan, placed.find((p) => p.creature.resources['_boss'] !== undefined)?.creature.defId),
       monsters: placed.map((p) => ({
         creature: p.creature,
@@ -303,8 +308,9 @@ export class FloorSession {
     };
     const state = this.state;
     state.stairsOpen = !state.monsters.some((m) => m.boss);
-    if (state.lock) state.lock.carrierId = pickCarrier(state);
-    state.escape ??= planKeyholder(state);
+    if (state.lock) state.lock.carrierId = state.parley?.carrierId ?? pickCarrier(state);
+    // A parley floor's key-carrier talks instead of fleeing.
+    if (!state.parley) state.escape ??= planKeyholder(state);
     if (state.escape) state.escape.lastRoom = state.plan.roomIds[state.plan.entrance.y * state.plan.width + state.plan.entrance.x] ?? -1;
     state.companion = makeCompanionRuntime(state, snap?.base.companion?.state ?? run.companion);
     if (state.revealAll) state.seen.fill(1);
@@ -443,6 +449,7 @@ export class FloorSession {
       caches: st.caches.filter((c) => c.kind === 'cache').map((c) => cacheBits(c, trapBits)),
       ...(st.lock ? { lock: lockBits(st.lock) } : {}),
       ...(st.escape ? { escape: escapeBits(st.escape) } : {}),
+      ...(st.parley ? { parley: parleyBits(st.parley) } : {}),
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       objects: st.objects.map((o) => (o.creature.dead ? 0 : Math.max(1, o.creature.hp))),
@@ -504,6 +511,7 @@ export class FloorSession {
     if (base.keyChest && st.plan.lock?.key.in === 'guard') st.chests.push({ id: KEY_CHEST_ID, pos: { x: base.keyChest.x, y: base.keyChest.y }, opened: false, key: true });
     if (st.lock) applyLockBits(st.lock, base.lock);
     applyEscapeBits(st, base.escape);
+    if (st.parley) applyParleyBits(st.parley, base.parley);
     for (const id of base.opened) {
       const c = st.chests.find((x) => x.id === id);
       if (!c) throw new Error(`The snapshot has a chest ${id} the floor does not`);

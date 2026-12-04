@@ -43,6 +43,7 @@ import { buildObjective } from '../rules/objectives';
 import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
+import { afterFightAlly, parleyAlly, placeAlly, runParley } from './parley';
 import type { FightOp, FightRecord } from './resume';
 
 type Mode = 'move' | 'target' | 'point';
@@ -112,8 +113,22 @@ export class CombatController {
   // ----------------------------------------------------------- lifecycle
 
   /** Start a fight. Resolves when it is the player's first turn (or the fight is already over). */
-  async begin(monsters: MonsterState[]): Promise<void> {
+  async begin(foes: MonsterState[]): Promise<void> {
     const { deps } = this.ctx;
+    // Parley (src/game/parley.ts): a foe that talks may offer a game first. Won: it joins the hero, and only its guards are left to fight.
+    this.busy = true;
+    let monsters = foes;
+    try {
+      monsters = (await runParley(this.ctx, foes)).monsters;
+    } catch (err) {
+      console.warn('The parley failed', err);
+    }
+    if (monsters.length === 0) {
+      this.busy = false;
+      this.ctx.prompt(undefined);
+      this.ctx.hud();
+      return;
+    }
     this.beforeBegin?.(monsters.map((m) => m.creature.id));
     this.record = { monsters: monsters.map((m) => m.creature.id), ops: [] };
     this.busy = true;
@@ -206,7 +221,10 @@ export class CombatController {
     if (comp) this.placeCompanion();
     // Attackable objects of the rooms the monsters stand in join the fight (they take no turn: src/core/objects.ts).
     const objs = objectsInRooms(state.objects, new Set(monsters.map((m) => m.roomId))).map((o) => o.creature);
-    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...monsters.map((m) => m.creature), ...objs];
+    // The talker that won the hero's game fights beside it for the rest of the floor (src/game/parley.ts).
+    placeAlly(this.ctx);
+    const ally = parleyAlly(state);
+    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...(ally ? [ally.creature] : []), ...monsters.map((m) => m.creature), ...objs];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
     const rng = state.floorRng.fork(`combat:${this.attempt}:${this.fightNo++}`);
     // Stealth and surprise, rolled once as the encounter starts (src/rules/stealth.ts), from its own fork of the floor's rng.
@@ -232,12 +250,14 @@ export class CombatController {
     }
     state.shownActive = null;
     const boss = monsters.find((m) => m.creature.resources['_boss'] !== undefined);
+    // HOUSE RULE (parley lost): the hero's party is Surprised and every foe acts before it in the first round.
+    const lostGame = state.parley?.surprise === true;
     const beginOptions: CombatBeginOptions = {
-      surprised: contest.surprised,
-      heroUnseen: contest.heroUnseen,
-      ...(contest.heroUnseen ? { ambush: true } : {}),
-      ...(contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
-      notes: contest.lines,
+      surprised: lostGame ? [...contest.surprised, 'player', ...(comp ? [comp.creature.id] : [])] : contest.surprised,
+      heroUnseen: lostGame ? false : contest.heroUnseen,
+      ...(contest.heroUnseen && !lostGame ? { ambush: true } : {}),
+      ...(lostGame ? { ambushBy: state.parley?.carrierId as string, foesFirst: true } : contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
+      notes: lostGame ? [] : contest.lines,
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
       ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
     };
@@ -498,6 +518,8 @@ export class CombatController {
       this.ctx.say(`${state.pc.build.name} regenerates ${regen.healed} hit point${regen.healed === 1 ? '' : 's'}.`);
     }
     if (comp) this.syncCompanionAfterFight();
+    if (state.parley) state.parley.surprise = false;
+    afterFightAlly(this.ctx);
     this.dropBossChest();
     settleEscape(this.ctx);
     markBodies(this.ctx, fought);

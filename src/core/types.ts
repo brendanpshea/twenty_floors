@@ -228,6 +228,11 @@ export interface FloorPlan {
   difficult?: number[];
   /** The locked side room and where its key is (src/gen/lock.ts). Absent on a floor with none. */
   lock?: LockedRoom;
+  /**
+   * HOUSE RULE (parley, src/gen/parley.ts): the key-carrier of this floor offers a game of knights and knaves instead of a fight, and the
+   * boss's bane is not placed. Decided from the seed (and only on a floor whose key is carried by a foe). Absent: an ordinary floor.
+   */
+  parley?: boolean;
 }
 
 /**
@@ -1850,6 +1855,8 @@ export interface CombatBeginOptions {
   ambush?: boolean;
   /** The monster whose ambush surprised the hero (it gets the "Ambush!" callout). */
   ambushBy?: string;
+  /** HOUSE RULE (parley lost): the foes get a free surprise round: every enemy acts before the hero's side in the first round. */
+  foesFirst?: boolean;
   /** Log lines that explain the contest, written before the Initiative line. */
   notes?: readonly string[];
   /**
@@ -2814,11 +2821,63 @@ export interface GameUi {
    * and grade 'none'.
    */
   playPuzzle(req: PuzzleRequest): Promise<PuzzleResult>;
+  /**
+   * The parley offer (HOUSE RULE): a foe that offers a game instead of a fight, before combat begins. Resolves with the choice.
+   * Optional: headless fakes and the bot skip it (the bot always plays, see src/game/parley.ts).
+   */
+  parleyOffer?(info: ParleyOfferInfo): Promise<'fight' | 'play'>;
+  /** Take the offer card down (it also ends when a choice is made). */
+  parleyOfferEnd?(): void;
+  /** The knights and knaves puzzle of a parley, as a modal over the paused floor. Always resolves. */
+  playParley?(req: ParleyRequest): Promise<ParleyResult>;
+}
+
+/** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */
+export interface ParleyOfferInfo {
+  defId: string;
+  /** The foe's creature id (picks its portrait variant). */
+  key: string;
+  depth: number;
+  name: string;
+  epithet: string;
+  typeLabel: string;
+  /** What it says, in its voice. */
+  line: string;
+  /** What winning gets and losing costs, in one short line each. */
+  win: string;
+  lose: string;
+}
+
+/** The parley puzzle, as plain data for the view (the logic is in src/puzzles/knights). */
+export interface ParleyRequest {
+  title: string;
+  /** The foe's short name and the puzzle itself. */
+  foe: string;
+  prompt: string;
+  data: import('../puzzles/knights/logic').KnightsData;
+  /** Which islander is the foe (marked in the list). */
+  bossIndex: number;
+  /** The 1..10 rating asked for and the puzzle's pack type, for the card. */
+  difficulty: number;
+  type: string;
+}
+
+export interface ParleyResult {
+  /** The answer was right. */
+  solved: boolean;
+  /** Hints taken. */
+  hintsUsed: number;
+  seconds: number;
+  /** The player left without checking (chose to fight instead). */
+  backedOut: boolean;
 }
 
 // ---------------------------------------------------------------------------
 // Chest lock puzzles (logic in src/puzzles, view in src/ui/puzzles)
 // ---------------------------------------------------------------------------
+
+/** The kinds the player's puzzle rating is kept for: the chest lock kinds, and the parley's knights and knaves. */
+export type RatedKind = PuzzleKind | 'knights';
 
 export type PuzzleKind = 'runes' | 'tumblers' | 'conduits' | 'wards' | 'picturecross' | 'potiondrop' | 'strongbox';
 
@@ -2861,9 +2920,9 @@ export interface PuzzleResult {
 /** The player's puzzle rating, kept in the save. Ratings are on the 1..10 difficulty scale. */
 export interface PlayerSkill {
   overall: number;
-  byKind: Partial<Record<PuzzleKind, number>>;
+  byKind: Partial<Record<RatedKind, number>>;
   played: number;
-  playedByKind: Partial<Record<PuzzleKind, number>>;
+  playedByKind: Partial<Record<RatedKind, number>>;
 }
 
 export interface PuzzleRequest {

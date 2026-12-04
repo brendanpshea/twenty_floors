@@ -16,6 +16,9 @@ const NARRATED: Partial<Record<BarkKind, string>> = {
   keyholderFlees: 'points at the opened door',
   vampireMist: 'sniffs for the coffin',
   coffinArrive: 'growls at the coffin',
+  parleyOffer: 'growls at the talker',
+  parleyWin: 'wags its tail',
+  parleyLose: 'bares its teeth',
   objKeg: 'sniffs at the keg',
   objHatch: 'snaps at the sac',
   objSealed: 'whines at the seal',
@@ -185,6 +188,12 @@ export class BarkDirector {
   /** An escape (src/rules/escape.ts): the key-holder flees to guard the door, the vampire turns to mist, the hero reaches the coffin. Once each per fight. */
   escape(kind: 'keyholderFlees' | 'vampireMist' | 'coffinArrive'): void {
     this.once(`escape:${kind}`, kind, this.narrated(kind));
+  }
+
+  /** A parley (src/game/parley.ts): the talker offers a game, the hero wins it, the hero loses it. */
+  parley(kind: 'offer' | 'win' | 'lose'): void {
+    const k: BarkKind = kind === 'offer' ? 'parleyOffer' : kind === 'win' ? 'parleyWin' : 'parleyLose';
+    this.say(k, this.narrated(k));
   }
 
   /** The companion took damage (hit points after). Fires at half and at a quarter, once each per fight. */

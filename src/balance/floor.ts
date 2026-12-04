@@ -1,4 +1,6 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
+import { PARLEY_CONTROL, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, planParleyCarrier } from '../rules/parley';
+import { newSkill, nextDifficulty } from '../puzzles/skill';
 import { setQuickSlot } from '../rules/character';
 import { placeObjects } from '../gen/objects';
 import { instantiateObject } from '../rules/objects';
@@ -119,6 +121,8 @@ export interface FloorOptions {
 
 export interface FloorResult {
   cleared: boolean;
+  /** The parley with the floor's talker, when the floor had one (the bot's roll). */
+  parley?: 'won' | 'lost';
   /** Character after the floor (hp/resources/potions carried); unchanged-from-entry semantics are the caller's job on a failure. */
   pc: PlayerCharacter;
   death?: { roomId: number; role: Room['role']; killer: string };
@@ -231,6 +235,7 @@ function fight(
   depth = 1,
   objective?: ObjectiveSpec,
   objects: Creature[] = [],
+  parley?: { allies: Creature[]; foesFirst: boolean },
 ): FightOutcome {
   // HOUSE RULE (Prepared Hunter): the group is treated as scouted; the hero prepares its spells before the fight (the same rule the bot uses).
   const prep = autoPrepare(pc, [], monsters);
@@ -240,11 +245,15 @@ function fight(
   const companion = party && !isDispersed(party.state)
     ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos)]), companionFeats(pc).battleBond)
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters, ...objects] : [hero, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
+  const allies = (parley?.allies ?? []).filter((a) => !a.dead && a.hp > 0);
+  for (const a of allies) a.pos = cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos), ...(companion ? [companion.pos] : [])]);
+  const combat = createCombat(companion ? [hero, companion, ...allies, ...monsters, ...objects] : [hero, ...allies, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
+  const contest = contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []);
   const events: GameEvent[] = [
     ...combat.begin({
-      ...contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []),
+      ...contest,
+      ...(parley?.foesFirst ? { surprised: [...(contest.surprised ?? []), 'player', ...(companion ? [companion.id] : [])], foesFirst: true } : {}),
       ...(prep.prepared.length > 0 ? { precast: preparedPlanner(prep.prepared) } : {}),
     }),
   ];
@@ -350,6 +359,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     : undefined;
   if (party) result.companionDowns = 0;
   const careless = opts.careless === true;
+  const parleyCarrier = plan.parley ? planParleyCarrier(plan, placed, MONSTERS) : null;
+  let parleyDone = false;
+  let allyCreature: Creature | undefined;
   // The floor's traps for this attempt: the same roll as the game's (floor rng forked with the attempt number).
   const traps: TrapInstance[] = placeTraps(plan, new Rng(floorSeed(runSeed, depth)).fork(`traps:${opts.attempt ?? 0}:place`)).map((s, i) => createTrap(`trap_${i}`, s.kind, s.pos, depth, plan.theme));
   const crossed = new Set<string>();
@@ -541,7 +553,24 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       for (const m of group) fought.add(m.creature.id);
       const rooms = new Set(group.map((m) => m.roomId));
       const fightObjects = floorObjects.filter((o) => rooms.has(o.roomId) && !o.creature.dead && o.creature.hp > 0).map((o) => o.creature);
-      const out = fight(cur, group.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects);
+      // Parley (src/rules/parley.ts): the first fight with the talker is a game when the floor offers one. The bot wins it by the puzzle's rating: the key and an ally
+      // (the talker leaves the foes and fights for the hero until the floor ends); a loss is a fight with the foes' free surprise round.
+      let foesFirst = false;
+      let foes = group;
+      if (parleyCarrier && !parleyDone && group.some((m) => m.creature.id === parleyCarrier)) {
+        parleyDone = true;
+        const win = new Rng(hashSeed(floorSeed(runSeed, depth), `parley:${opts.attempt ?? 0}`)).next() < botWinChance(nextDifficulty(newSkill(), 'knights', depth));
+        result.parley = win ? 'won' : 'lost';
+        if (win) {
+          const m = group.find((x) => x.creature.id === parleyCarrier) as PlacedMonster;
+          allyCreature = makeParleyAlly(m.creature);
+          foes = group.filter((x) => x !== m);
+        } else foesFirst = true;
+      }
+      const out = foes.length === 0 && !foesFirst
+        ? ({ pc: cur, won: true, heroPos: at } as FightOutcome)
+        : fight(cur, foes.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects, { allies: allyCreature ? [allyCreature] : [], foesFirst });
+      if (allyCreature && allyLeaves(allyCreature)) allyCreature = undefined;
       result.log.push({ roomId: group[0]?.roomId ?? -1, role, monsters: group.map((m) => m.creature.defId), hpBefore, won: out.won });
       cur = out.pc;
       if (party && out.companion) party.state = out.companion;
@@ -649,7 +678,7 @@ function finishWith(result: FloorResult, cur: PlayerCharacter, startPotions: num
 
 const floorCache = new Map<string, { plan: FloorPlan; nav: NavGrid }>();
 function floorFor(runSeed: number, depth: number, theme?: ThemeId): { plan: FloorPlan; nav: NavGrid } {
-  const key = `${runSeed}:${depth}:${theme ?? ''}:${KIT_CONTROL.mode}:${KIT_TUNING.chance}:${HAZARD_TUNING.enabled ? 'h' : ''}${DIFFICULT.enabled ? 'd' : ''}`;
+  const key = `${runSeed}:${depth}:${theme ?? ''}:${KIT_CONTROL.mode}:${KIT_TUNING.chance}:${PARLEY_CONTROL.mode}:${PARLEY_TUNING.enabled ? PARLEY_TUNING.chance : 0}:${HAZARD_TUNING.enabled ? 'h' : ''}${DIFFICULT.enabled ? 'd' : ''}`;
   let hit = floorCache.get(key);
   if (!hit) {
     if (floorCache.size > 400) floorCache.clear();
