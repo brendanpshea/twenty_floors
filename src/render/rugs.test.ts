@@ -117,6 +117,7 @@ describe('rug mesh', () => {
 
   it('has no rug mesh on a floor without rugs', () => {
     const plan = generateFloor({ seed: 1, depth: 18, theme: 'hell' });
+    delete plan.rugs; // whether a given seed rolls rugs changes whenever the dressing does; the test is about the renderer
     const fb = buildFloor(plan, LOOKS.hell, new Fow(plan.width, plan.height), { rich: true });
     expect(fb.rugs).toBeNull();
     fb.dispose();

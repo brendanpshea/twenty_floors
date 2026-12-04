@@ -105,7 +105,7 @@ export function composePlan(plan: FloorPlan, rng: Rng): void {
     const i = p.pos.y * W + p.pos.x;
     const room = plan.roomIds[i] as number;
     if (room < 0) continue;
-    const keep = p.blocking || KEEP_TYPES.has(p.type) || lightAt.has(i) || cacheAt.has(i) || special.some((s) => cheb(s, i, W) <= 1);
+    const keep = p.blocking || p.scale !== undefined || KEEP_TYPES.has(p.type) || lightAt.has(i) || cacheAt.has(i) || special.some((s) => cheb(s, i, W) <= 1);
     push(room, { kind: 'prop', ref: p, type: p.type, i, x: p.pos.x + 0.5, y: p.pos.y + 0.5, r: 0.5, tex: false, aff: 1, keep });
   }
   for (const d of plan.decals ?? []) {
