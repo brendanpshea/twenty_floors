@@ -10,8 +10,11 @@ import { dressFur } from './furFolk';
 import { buildAccessory } from './accessories';
 import { jitterColor } from './variation';
 import type { Variation } from './variation';
-import { pickGear, rigGearOf, slotsFor } from './monsterGear';
+import { monsterDef, pickGear, rigGearOf, slotsFor } from './monsterGear';
 import type { GearRole } from './monsterGear';
+import { dressHead } from './faceRig';
+import type { Dressed } from './faceRig';
+
 
 /** The per-instance part of a figure's look (src/render/variation.ts, monsterGear.ts); absent for the hero, companions, objects and summons. */
 export interface ModelLook {
@@ -19,6 +22,9 @@ export interface ModelLook {
   /** The role to draw auto gear for, with the id that seeds the draw. Ignored when the visual names its own accessories. */
   gearRole?: GearRole;
   seed?: string;
+  /** The monster definition id and whether it is a boss or named creature: painted face, skin tone and hair draw from them. */
+  defId?: string;
+  unique?: boolean;
 }
 export type ModelExtra = Pick<VisualSpec, 'headTint' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories'> & { look?: ModelLook };
 
@@ -241,6 +247,14 @@ export class ModelCache {
       mats.push(...acc.materials);
       gear.push(acc);
     }
+    // Painted face, natural skin tone and coded hair (humanoid heads only; src/render/faceRig.ts).
+    let dressed: Dressed | undefined;
+    const faceDef = extra?.look?.defId ? monsterDef(extra.look.defId) : undefined;
+    if (faceDef && extra?.look?.seed) {
+      const headSlot = wear.some((w) => /^(hood|helm|plume_helm|circlet|tricorne|tricorne_captain|bandana)$/.test(w));
+      dressed = dressHead({ url: entry.url, inner, id: extra.look.seed, def: faceDef, visual: extra, unique: !!extra.look.unique, headGear: headSlot });
+      mats.push(...dressed.materials);
+    }
     if (extra?.fur) {
       const before = mats.length;
       dressFur(inner, extra.fur, mats);
@@ -276,6 +290,7 @@ export class ModelCache {
       kind: 'model',
       loopPhase: vary?.phase,
       gearIds,
+      face: dressed?.face,
       mixer,
       actions,
       dispose() {
@@ -283,6 +298,7 @@ export class ModelCache {
         mixer.uncacheRoot(inner);
         for (const m of mats) m.dispose();
         for (const a of gear) a.dispose();
+        dressed?.dispose();
       },
     };
   }

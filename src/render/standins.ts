@@ -30,6 +30,8 @@ export interface Figure {
   loopPhase?: number;
   /** Auto gear worn (accessory ids), for tests and previews. */
   gearIds?: string[];
+  /** Painted face (src/render/faceRig.ts): set the expression from the animation state. */
+  face?: { set(expr: 'neutral' | 'attack' | 'hurt' | 'dead' | 'smug'): void; readonly expression: string };
   mixer?: AnimationMixer;
   actions?: Partial<Record<AnimName, AnimationAction>>;
   dispose(): void;
