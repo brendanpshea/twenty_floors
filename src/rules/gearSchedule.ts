@@ -1,5 +1,5 @@
 import { ATTUNEMENT_LIMIT, type CompanionState, type PlayerCharacter } from '../core/types';
-import { collarId, glovesId, rodId } from '../data/magicItems';
+import { collarId, glovesId, ringProtectionId, rodId } from '../data/magicItems';
 import { getItem } from './items';
 
 /**
@@ -45,6 +45,16 @@ export const GEAR_SCHEDULE = {
    */
   bracersFrom: 5,
   speedFrom: 16,
+  /**
+   * The casters (Cleric, Warlock) wear no +N armor beyond what their armor allows and no +N weapon, so they get the Ring of
+   * Protection in its +1/+2/+3 tiers on the weapon-bonus steps (HOUSE RULE for +2 and +3) and the Amulet of Health from 8 (Con 19).
+   * With the Cloak (5) and the Luckstone (7) that is more than three: `casterDropFirst`.
+   */
+  casterRing: [[4, 1], [9, 2], [15, 3]] as [number, number][],
+  amuletFrom: 8,
+  casterWorn: [[5, ['cloak_of_protection']], [7, ['cloak_of_protection', 'stone_of_good_luck']]] as [number, string[]][],
+  /** Caster drop order (id prefixes): Luckstone, Cloak; the Amulet, the Ring (and the Warlock's Rod) stay. */
+  casterDropFirst: ['stone_of_good_luck', 'cloak_of_protection'],
   /** An attunement is dropped in this order when the list asks for more than ATTUNEMENT_LIMIT: the weakest first. */
   dropFirst: ['stone_of_good_luck', 'ring_of_protection', 'cloak_of_protection'],
   /**
@@ -74,6 +84,8 @@ export interface GearBuild {
   style: 'none' | 'bow' | 'twoWeapon';
   /** A Warlock: the Rod of the Pact Keeper (+1 from 4, +2 from 9, +3 from 15, the weapon bonus steps) is worn in the place of a +N weapon. */
   rod?: boolean;
+  /** A Cleric or Warlock: the caster list (Ring of Protection +1..+3 and the Amulet of Health) in place of the martial one. */
+  caster?: boolean;
 }
 
 /**
@@ -90,6 +102,7 @@ export interface GearBuild {
  * rest are shot at 0.6 times. Averaged over a run it is worse than the +3 bow, so the schedule keeps the +3 bow.
  */
 export function scheduledWorn(level: number, build: GearBuild = { dex: false, style: 'none' }): string[] {
+  if (build.caster) return casterWorn(level, build);
   const table = build.dex ? GEAR_SCHEDULE.wornDex : GEAR_SCHEDULE.worn;
   const out = [...table.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), [])];
   if (build.style === 'bow' && level >= GEAR_SCHEDULE.bracersFrom) out.push('bracers_of_archery');
@@ -98,6 +111,22 @@ export function scheduledWorn(level: number, build: GearBuild = { dex: false, st
   if (rod > 0) out.push(rodId(rod as 1 | 2 | 3));
   const attuned = (): string[] => out.filter((id) => getItem(id)?.attunement);
   for (const drop of GEAR_SCHEDULE.dropFirst) {
+    if (attuned().length <= ATTUNEMENT_LIMIT) break;
+    const i = out.indexOf(drop);
+    if (i >= 0) out.splice(i, 1);
+  }
+  return out;
+}
+
+function casterWorn(level: number, build: GearBuild): string[] {
+  const out = [...GEAR_SCHEDULE.casterWorn.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), [])];
+  const ring = at(level, GEAR_SCHEDULE.casterRing);
+  if (ring > 0) out.push(ringProtectionId(ring as 1 | 2 | 3));
+  if (level >= GEAR_SCHEDULE.amuletFrom) out.push('amulet_of_health');
+  const rod = build.rod ? at(level, GEAR_SCHEDULE.weaponBonus) : 0;
+  if (rod > 0) out.push(rodId(rod as 1 | 2 | 3));
+  const attuned = (): string[] => out.filter((id) => getItem(id)?.attunement);
+  for (const drop of GEAR_SCHEDULE.casterDropFirst) {
     if (attuned().length <= ATTUNEMENT_LIMIT) break;
     const i = out.indexOf(drop);
     if (i >= 0) out.splice(i, 1);

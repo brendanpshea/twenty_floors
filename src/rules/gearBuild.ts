@@ -19,7 +19,8 @@ export function gearBuildOf(pc: PlayerCharacter): GearBuild {
   const dex = archer || ab.dex >= ab.str || finesse || (!main && !!pc.equipped.ranged);
   const light = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && i.weapon.properties.includes('light');
   const style = archer ? 'bow' : light(main) && light(off) ? 'twoWeapon' : 'none';
-  return { dex, style, ...(pc.build.classId === 'warlock' ? { rod: true } : {}) };
+  const caster = pc.build.classId === 'warlock' || pc.build.classId === 'cleric';
+  return { dex, style, ...(pc.build.classId === 'warlock' ? { rod: true } : {}), ...(caster ? { caster: true } : {}) };
 }
 
 /** The worn magic items the schedule gives this hero: the build-aware `scheduledWorn`. */
