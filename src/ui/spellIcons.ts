@@ -14,6 +14,7 @@ export const SPELL_ICON_ALIASES: Readonly<Record<string, string>> = {
   mass_healing_word: 'healing_word',
   eldritch_blast: 'chill_touch',
   hold_monster: 'hold_person',
+  fear: 'bane',
   resistance: 'protection_from_energy',
   blade_ward: 'shield',
   protection_from_evil_and_good: 'shield_of_faith',
