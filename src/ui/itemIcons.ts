@@ -104,6 +104,7 @@ function wondrous(id: string, slot: ItemDef['slot'] | undefined): ItemIconName |
   if (id === 'wand_of_magic_missiles') return 'wand_arcane';
   if (id === 'wand_of_fireballs') return 'wand_fire';
   if (id === 'wand_of_lightning_bolts') return 'wand_lightning';
+  if (id.startsWith('rod_of_the_pact_keeper')) return 'wand_arcane';
   if (id.startsWith('wand_')) return 'wand_web';
   if (id === 'staff_of_fire') return 'staff_fire';
   if (id === 'staff_of_frost') return 'staff_frost';

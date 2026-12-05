@@ -7,12 +7,14 @@ import type { BodyAnimState, ProcBody } from './procBodies';
  * forward when it moves, and swings through a short arc when it strikes; it fades out when the spell ends. A generic weapon shape: no
  * symbol of any faith. Nominal length about 0.9.
  */
-export function buildSpiritWeapon(_seed: number, tint?: number): ProcBody {
+export function buildSpiritWeapon(seed: number, tint?: number): ProcBody {
+  // Each casting's blade differs a little (width, and its phase in the idle bob and turn), from the seed.
+  const phase = (((seed * 2654435761) >>> 0) % 1000) / 1000 * Math.PI * 2;
   const color = tint ?? 0xbfe3ff;
   const mat = new MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: DoubleSide, depthWrite: false });
   const core = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthWrite: false });
   const haloMat = new MeshBasicMaterial({ color, transparent: true, opacity: 0.18, depthWrite: false });
-  const geos = [new BoxGeometry(0.1, 0.55, 0.03), new ConeGeometry(0.05, 0.16, 4), new BoxGeometry(0.3, 0.05, 0.06), new CylinderGeometry(0.03, 0.03, 0.2, 6), new SphereGeometry(0.05, 8, 6), new SphereGeometry(0.2, 10, 8)];
+  const geos = [new BoxGeometry(0.1 + 0.02 * (phase / (Math.PI * 2)), 0.55, 0.03), new ConeGeometry(0.05, 0.16, 4), new BoxGeometry(0.3, 0.05, 0.06), new CylinderGeometry(0.03, 0.03, 0.2, 6), new SphereGeometry(0.05, 8, 6), new SphereGeometry(0.2, 10, 8)];
   const root = new Group();
   const hover = new Group();
   root.add(hover);
@@ -37,7 +39,7 @@ export function buildSpiritWeapon(_seed: number, tint?: number): ProcBody {
   pivot.add(blade, tip, guard, grip, pommel, halo);
 
   const animate = (s: BodyAnimState): void => {
-    const t = s.time;
+    const t = s.time + phase;
     hover.position.y = 0.25 + Math.sin(t * 2.2) * 0.06;
     pivot.rotation.y = t * 0.8;
     let lean = s.moving ? 0.5 : 0.1;
