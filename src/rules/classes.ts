@@ -54,6 +54,10 @@ export interface PreparedSpell {
    * fight starts (src/rules/prepare.ts). The explore bar lists these, concentration spells first, then by spell level.
    */
   prep?: true;
+  /**
+   * Mystic Arcanum (Warlock): the spell takes no slot; it is cast once per long rest from the pool named here (a `resourcesAt` pool, which holds one use).
+   */
+  arcanum?: string;
 }
 
 export interface StartingKit {

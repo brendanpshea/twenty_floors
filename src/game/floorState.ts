@@ -1,6 +1,7 @@
 import type { Rng } from '../core/rng';
 import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, CompanionState, Creature, FloorPlan, GridPos, MonsterDef, NavGrid, PlayerCharacter } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import { formDef } from '../data/shapeForms';
 import type { PrepEntry, TrapInstance } from '../rules';
 import type { ObjectivePlan } from '../rules/objectives';
 import type { EscapePlan } from '../rules/escape';
@@ -249,7 +250,7 @@ export const UNSEEN_VEIL = 0.35;
 
 /** The model a creature is shown with: its own, or the form it is polymorphed into (the rules keep the true look on a hero between fights). */
 export function shownVisual(c: Creature): { visual: Creature['visual']; size: Creature['size'] } {
-  const form = c.resources['_polymorph'] ? MONSTERS.find((m) => m.id === c.resources['_polymorph']?.name) : undefined;
+  const form = c.resources['_polymorph'] ? formDef(c.resources['_polymorph'].name) : undefined;
   return form ? { visual: { ...form.visual }, size: form.size } : { visual: c.visual, size: c.size };
 }
 

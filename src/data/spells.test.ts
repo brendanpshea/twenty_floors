@@ -124,6 +124,11 @@ const EXPECTED_IDS = [
   'power_word_stun',
   'power_word_kill',
   'power_word_heal',
+  // HOUSE RULE form spells (src/data/shapeForms.ts)
+  'shapechange_death_knight',
+  'shapechange_balor',
+  'shapechange_pit_fiend',
+  'dawn_wyrm_form',
 ];
 
 /** Level 2 to 5 additions that heal or support the caster's side. */

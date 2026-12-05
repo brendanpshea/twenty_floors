@@ -63,7 +63,7 @@ describe('Cleric class data', () => {
     expect(at(7)).toEqual(['Blessed Strikes']);
     expect(at(14)).toEqual(['Improved Blessed Strikes']);
     const domain = classFor({ classId: 'cleric', choices: { subclass: 'dawnfire' } })!.features.filter((f) => f.subclass === 'dawnfire');
-    expect(domain.map((f) => `${f.level} ${f.name}`)).toEqual(['3 Dawnfire Domain', '3 Warding Flare', '3 Dawnfire Burst', '6 Improved Warding Flare', '17 Corona of Light']);
+    expect(domain.map((f) => `${f.level} ${f.name}`)).toEqual(['3 Dawnfire Domain', '3 Warding Flare', '3 Dawnfire Burst', '6 Improved Warding Flare', '17 Dawn Wyrm Form', '17 Corona of Light']);
     expect(ridersAt(CLERIC, 20)).toEqual([]);
   });
 

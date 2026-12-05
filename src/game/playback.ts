@@ -517,7 +517,7 @@ export class Playback {
         void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
         deps.renderer.removeEntity(e.creatureId);
         const shown = e.id === 'polymorph' ? shownVisual(c) : { visual: c.visual, size: c.size };
-        deps.renderer.spawnEntity(e.creatureId, shown.visual, c.pos, { faction: c.faction, size: shown.size });
+        deps.renderer.spawnEntity(e.creatureId, shown.visual, c.pos, { faction: c.faction, size: shown.size, ...(e.id === 'polymorph' && c.faction === 'player' && c.resources['_polymorph'] ? { defId: c.resources['_polymorph'].name } : {}) });
         deps.renderer.setEntityState(e.creatureId, { ...lookOf(c), hpFraction: c.maxHp > 0 ? c.hp / c.maxHp : 1 });
       }
     }

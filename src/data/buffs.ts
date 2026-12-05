@@ -76,6 +76,16 @@ export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
     // and its hit points sit on top of yours as temporary hit points; the form ends when they are gone. You keep your own
     // hit points. Not kept: the target's saving throw (it is only ever cast on the willing here).
     b({ id: 'polymorph', name: 'Polymorph', level: 4, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'giant_ape' }], summary: 'Become a Giant Ape: its attacks and extra hit points, until they are beaten down.', potion: { rarity: 'veryRare' } }),
+    // HOUSE RULE (Shapechange, SRD 9th level, concentration up to 1 hour = 3 fights): a transformation with a form of its own per spell (src/data/shapeForms.ts).
+    // The hero takes the form's Armor Class, Strength, Dexterity, Constitution, speed, size, attacks and other actions, resistances and immunities, and the form's hit
+    // points as temporary hit points; it keeps its own hit points, Intelligence, Wisdom, Charisma, proficiency bonus (the higher) and save proficiencies. It cannot cast
+    // spells in the form (simpler than the SRD, which lets a Shapechanger keep casting). The form ends when its temporary hit points are gone, when concentration
+    // ends (a failed Constitution save: advantage in the form) or after 3 fights. Not kept: Legendary Actions and Resistance, flight.
+    b({ id: 'shapechange_death_knight', name: 'Death Knight Form', level: 9, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'death_knight', keepMind: true }], summary: 'Become a Death Knight: its blade, dread and extra hit points. No spells in the form.' }),
+    b({ id: 'shapechange_balor', name: 'Balor Form', level: 9, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'balor', keepMind: true }], summary: 'Become a Balor: whip, lightning blade, fire aura and extra hit points. No spells in the form.' }),
+    b({ id: 'shapechange_pit_fiend', name: 'Pit Fiend Form', level: 9, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'pit_fiend', keepMind: true }], summary: 'Become a Pit Fiend: four attacks, hellfire, fear aura and extra hit points. No spells in the form.' }),
+    // HOUSE RULE (Dawnfire Domain): the gold dragon form.
+    b({ id: 'dawn_wyrm_form', name: 'Dawn Wyrm Form', level: 9, concentration: true, fights: 3, passives: [{ type: 'polymorph', monsterId: 'adult_gold_dragon', keepMind: true }], summary: 'Become an adult gold dragon: claws, fire breath and extra hit points. No spells in the form.' }),
     b({ id: 'stoneskin', name: 'Stoneskin', level: 4, concentration: true, fights: 3, passives: [{ type: 'resistance', damageType: 'bludgeoning' }, { type: 'resistance', damageType: 'piercing' }, { type: 'resistance', damageType: 'slashing' }], summary: 'Half damage from bludgeoning, piercing and slashing.', potion: { rarity: 'rare' } }),
     // The 30-foot aura is applied to the caster and the allies near it when cast (action token `buffAllies`). Not kept: a fallen ally regaining 1 hit point.
     b({ id: 'aura_of_life', name: 'Aura of Life', level: 4, concentration: true, fights: 1, passives: [{ type: 'resistance', damageType: 'necrotic' }], summary: 'Resistance to necrotic damage for you and allies near you.' }),

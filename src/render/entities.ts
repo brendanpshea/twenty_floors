@@ -302,13 +302,15 @@ export class EntityManager {
     const e = new Entity(id, opts.faction, opts.size, visual, pos, fig, this.proxyGeo, this.proxyMat);
     // Per-instance look (size, colour, animation phase, role gear) for ordinary enemies only: not the hero, companions, objects or summons.
     const look: ModelLook = {};
-    const def = opts.faction === 'enemy' && opts.defId ? monsterDef(opts.defId) : undefined;
+    // A hero in a Shapechange form (defId = the form) gets the form's own look too (a gold dragon's palette), but no per-instance variation or gear.
+    const formed = opts.faction === 'player' && !!opts.defId;
+    const def = (opts.faction === 'enemy' || formed) && opts.defId ? monsterDef(opts.defId) : undefined;
     if (def) {
-      const unique = isUnique(def, opts.named ? 'named' : undefined);
-      const vary = variationFor(id, unique);
+      const unique = formed || isUnique(def, opts.named ? 'named' : undefined);
+      const vary = formed ? undefined : variationFor(id, unique);
       look.variation = vary;
       look.seed = id;
-      look.gearRole = gearRoleOf(def);
+      if (!formed) look.gearRole = gearRoleOf(def);
       look.creatureType = def.type;
       look.defId = def.id;
       look.unique = unique;

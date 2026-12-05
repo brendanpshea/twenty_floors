@@ -4,6 +4,7 @@ import { toCreature } from './character';
 import { classFor, hasClassFeature, preparedAt } from './classes';
 import { MONSTERS } from '../data/monsters';
 import { slotReserve } from './partyHeal';
+import { FORM_SPELL_IDS, formsOff } from '../data/shapeForms';
 import { isBigTarget, isHardFight, conjurePoint } from './spellPolicy';
 import { summonSpellOrder } from './castPolicy';
 import { highestSlot, lowestSlot, slotsLeft, spendSlot } from './slots';
@@ -35,7 +36,17 @@ export const parsePrepId = (id: string): string | null => (id.startsWith(PREP_PR
 /** Whether the hero's class has the precast feature (Prepared Hunter, Vigil) at its level. */
 export function canPrepare(pc: PlayerCharacter): boolean {
   const cls = classFor(pc.build);
-  return !!cls && hasClassFeature(cls, pc.level, 'precast');
+  // A hero already wearing a Shapechange form (it lasts 3 fights) casts no spells.
+  return !!cls && hasClassFeature(cls, pc.level, 'precast') && !wearsForm(pc);
+}
+
+/** True while a Shapechange form carries over from an earlier fight. */
+export const wearsForm = (pc: PlayerCharacter): boolean => (pc.timed ?? []).some((t) => FORM_SPELL_IDS.has(t.id));
+
+/** The pool of the class's Mystic Arcanum that casts this spell (no slot), if it is one. */
+function arcanumPool(pc: PlayerCharacter, spellId: string): string | undefined {
+  const cls = classFor(pc.build);
+  return cls ? preparedAt(cls, pc.level).find((p) => p.spellId === spellId)?.arcanum : undefined;
 }
 
 const isConcentration = (spellId: string): boolean => getSpell(spellId)?.concentration === true;
@@ -71,7 +82,8 @@ export function prepOptions(pc: PlayerCharacter, prepared: readonly PrepEntry[])
   if (!canPrepare(pc)) return [];
   return known(pc).map((spellId) => {
     const spell = getSpell(spellId);
-    const level = lowestSlot(pc.resources, spell?.level ?? 1);
+    const pool = arcanumPool(pc, spellId);
+    const level = pool ? ((pc.resources[pool]?.current ?? 0) > 0 ? (spell?.level ?? 9) : null) : lowestSlot(pc.resources, spell?.level ?? 1);
     const already = prepared.some((p) => p.spellId === spellId);
     const out: PrepOption = {
       spellId,
@@ -79,12 +91,12 @@ export function prepOptions(pc: PlayerCharacter, prepared: readonly PrepEntry[])
       name: nameOf(spellId),
       description: `${spell?.description ?? nameOf(spellId)} Cast now, it takes effect when the next fight starts. A rest drops it.`,
       concentration: isConcentration(spellId),
-      cost: level === null ? 'no slot left' : `level ${level} slot`,
+      cost: level === null ? (pool ? 'Arcanum used' : 'no slot left') : pool ? 'Mystic Arcanum' : `level ${level} slot`,
       enabled: level !== null && !already,
       prepared: already,
     };
     if (already) out.reason = 'Already prepared';
-    else if (level === null) out.reason = 'No spell slots left';
+    else if (level === null) out.reason = pool ? 'Already used since the last long rest' : 'No spell slots left';
     return out;
   });
 }
@@ -101,12 +113,14 @@ export function prepareSpell(pc: PlayerCharacter, prepared: readonly PrepEntry[]
   if (prepared.some((p) => p.spellId === spellId)) return { error: 'Already prepared' };
   const spell = getSpell(spellId);
   if (!spell) return { error: 'Unknown spell' };
-  const level = lowestSlot(pc.resources, spell.level);
-  if (level === null) return { error: 'No spell slots left' };
+  const pool = arcanumPool(pc, spellId);
+  const level = pool ? ((pc.resources[pool]?.current ?? 0) > 0 ? spell.level : null) : lowestSlot(pc.resources, spell.level);
+  if (level === null) return { error: pool ? 'Already used since the last long rest' : 'No spell slots left' };
   const other = isConcentration(spellId) ? prepared.find((p) => isConcentration(p.spellId)) : undefined;
   if (other && !opts.replace) return { confirm: nameOf(other.spellId) };
   const next = clone(pc);
-  spendSlot(next.resources, level);
+  if (pool) (next.resources[pool] as ResourcePool).current -= 1;
+  else spendSlot(next.resources, level);
   const list = prepared.filter((p) => p !== other);
   list.push({ spellId, slotLevel: level });
   return {
@@ -128,7 +142,8 @@ export function preparedNames(prepared: readonly PrepEntry[]): string {
  * as the spell reaches); a buff goes on the hero (Aid reaches the companion too). A spell with no legal place is skipped.
  */
 export function preparedPlanner(prepared: readonly PrepEntry[]): NonNullable<CombatBeginOptions['precast']> {
-  const queue = [...prepared].sort((a, b) => Number(isConcentration(b.spellId)) - Number(isConcentration(a.spellId)));
+  // A Shapechange form goes last: in the form the hero has no spell actions left for the others.
+  const queue = [...prepared].sort((a, b) => Number(FORM_SPELL_IDS.has(a.spellId)) - Number(FORM_SPELL_IDS.has(b.spellId)) || Number(isConcentration(b.spellId)) - Number(isConcentration(a.spellId)));
   return (combat, nav) => {
     const hero = combat.creature('player');
     if (!hero) return null;
@@ -266,7 +281,9 @@ export function smartPrepCleric(pc: PlayerCharacter, foes: readonly Creature[]):
     out.push(id);
     return true;
   };
-  if (!(living.length >= 2 && cast('spirit_guardians'))) cast('bless');
+  // HOUSE RULE: at level 17 a boss or hard fight opens with the dragon form (concentration, so no Spirit Guardians or Bless: the form ends spells anyway).
+  const formed = !formsOff() && (boss || hard) && cast('dawn_wyrm_form');
+  if (!formed && !(living.length >= 2 && cast('spirit_guardians'))) cast('bless');
   if (slotsLeft(res) >= 2) cast('aid');
   if (boss) cast('death_ward');
   if (hard && pc.level >= 7) cast('freedom_of_movement');
@@ -288,6 +305,20 @@ function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): strin
   // first (no Hex while it holds the concentration); otherwise the Hex goes on with the first blast. (WL_SPIRIT=0 turns the spirits off, for measuring.)
   const standing = (pc.summons ?? []).some((s) => !s.dead && s.hp > 0);
   const callSpirit = !standing && (isHardFight([...living]) || boss) && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_SPIRIT'] !== '0';
+  // HOUSE RULE (Mystic Arcanum, level 17): a hard or boss fight opens with the best Shapechange form that is on offer. In the form no spells are cast, so the Pact slots go
+  // into the wards first (Armor of Agathys, Mirror Image) and no spirit is called (it needs the concentration the form uses).
+  const form = !formsOff() && (isHardFight([...living]) || boss) && (pc.resources['arcanum9']?.current ?? 0) > 0 ? [...have].find((id) => FORM_SPELL_IDS.has(id)) : undefined;
+  if (form) {
+    for (const id of ['armor_of_agathys', 'mirror_image']) {
+      if (!have.has(id)) continue;
+      const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
+      if (lvl === null) continue;
+      spendSlot(res, lvl);
+      out.push(id);
+    }
+    out.push(form);
+    return out;
+  }
   const spirits = callSpirit ? summonIds(toCreature(pc, { x: 0, y: 0 })).filter((id) => have.has(id)) : [];
   for (const id of [...spirits.slice(0, 1), ...(isHardFight([...living]) || boss ? ['armor_of_agathys', 'mirror_image'] : [])]) {
     if (!have.has(id)) continue;

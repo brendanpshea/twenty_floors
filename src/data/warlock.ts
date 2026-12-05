@@ -13,13 +13,17 @@
  *  - Fiendish Resilience: one damage type chosen at level 10 for good (the SRD changes it after each rest).
  *  - Hex: the Hex spell is a rider (like Hunter's Mark): the first attack of a fight casts it, as a bonus action, with the lowest Pact slot,
  *    unless the fight is easy; it moves to a new target when its target dies (bonus action). No ability-check disadvantage.
- *  - Not played: Magical Cunning, Mystic Arcanum (6th to 9th level spells), Dark One's Own Luck, Hurl Through Hell, Eldritch Master, the Pact
+ *  - Mystic Arcanum: only the 9th-level spell (Shapechange, with a list of fiendish forms) is played, from level 17; the 6th to 8th-level ones are not.
+ *  - Not played: Magical Cunning, Dark One's Own Luck, Hurl Through Hell, Eldritch Master, the Pact
  *    boons (Blade, Chain, Tome), and most invocations.
  */
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
+import { WARLOCK_FORMS } from './shapeForms';
 
 export const WARLOCK_MAX_LEVEL = 20;
+/** The pool of the 9th-level Mystic Arcanum (one use per long rest). */
+export const ARCANUM_9 = 'arcanum9';
 const ASI_LEVELS_WARLOCK: readonly number[] = [4, 8, 12, 16];
 
 /** Pact Magic by level: [slot level, number of slots] (SRD 5.2.1 Warlock Features). */
@@ -129,6 +133,9 @@ export const WARLOCK_PREPARED: PreparedSpell[] = [
   { level: 7, spellId: 'call_aberrant_spirit', prep: true },
   // Level 5 slots (9).
   { level: 9, spellId: 'hold_monster' },
+  // Mystic Arcanum, 9th level (class level 17): Shapechange, once per long rest, no slot. HOUSE RULE: one spell per form, the fiendish forms,
+  // challenge rating at most the Warlock level (src/data/shapeForms.ts). The best form on offer stands on the bar, the others are under "More".
+  ...WARLOCK_FORMS.map((f): PreparedSpell => ({ level: f.level, spellId: f.id, bar: true, barGroup: { id: 'shapechange', keep: 1 }, prep: true, arcanum: ARCANUM_9 })),
 ];
 
 // ------------------------------------------------------------------ features
@@ -154,6 +161,8 @@ const FEATURES: ClassFeature[] = [
   { level: 12, ...ASI_FEATURE },
   { level: 16, ...ASI_FEATURE },
   { level: 17, name: 'Fourth Beam', summary: 'Eldritch Blast fires four beams.' },
+  // HOUSE RULE: of the Mystic Arcanum only the 9th-level spell is played, and it is Shapechange with a short list of fiendish forms (SRD: any creature of CR up to your level).
+  { level: 17, name: 'Mystic Arcanum', summary: 'HOUSE RULE: once per long rest, with no slot, Shapechange: take the form of a Death Knight (level 17), a Balor (19) or a Pit Fiend (20). Its body and attacks, its hit points as temporary hit points, your own mind; no spells in the form.' },
   { level: 19, name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' },
 ];
 
@@ -251,7 +260,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
     kits: KITS,
     levelChoices,
     features: FEATURES,
-    resourcesAt: (): Record<string, ResourcePool> => ({}),
+    resourcesAt: (level): Record<string, ResourcePool> => (level >= 17 ? { [ARCANUM_9]: { name: 'Mystic Arcanum (9th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
     shortRestRecovery: {},
     flagsAt: (level) => (level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
     weaponMasteriesAt: () => 0,

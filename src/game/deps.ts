@@ -51,6 +51,8 @@ export interface GameOptions {
   /** Skin tone id of the species (src/core/skin.ts). */
   skin?: string;
   face?: string;
+  /** Dev start: the hero already wears a Shapechange form (?form=shapechange_death_knight|shapechange_balor|shapechange_pit_fiend|dawn_wyrm_form). */
+  form?: string;
   /** Magic Initiate level-1 spell for a dev-start hero (?spell=). */
   spell?: string;
   /** Help level of a dev start (?help=guided|standard); autoplay always plays without hints. */
