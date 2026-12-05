@@ -8,6 +8,7 @@ import { applyLevelUp, createCharacter, getCreationOptions, previewLevelUp, sugg
 import { CLERIC, CLASSES, HIDDEN_CLASS_IDS, classFor, preparedAt, ridersAt } from './classes';
 import { createCombat } from './combat';
 import { attackAbility } from './lootFit';
+import { canPrepare, smartPrep } from './prepare';
 import { clericCommand } from './clericPolicy';
 import { instantiateMonster } from './monster';
 import { createPartyDriver } from './party';
@@ -56,7 +57,7 @@ describe('Cleric class data', () => {
 
   it('gains its features at the SRD levels', () => {
     const at = (level: number): string[] => CLERIC.features.filter((f) => f.level === level && f.subclass === undefined).map((f) => f.name);
-    expect(at(1)).toEqual(['Spellcasting', 'True Strike', 'Divine Order']);
+    expect(at(1)).toEqual(['Spellcasting', 'Rite of Readiness', 'True Strike', 'Divine Order']);
     expect(at(2)).toEqual(['Channel Divinity', 'Divine Spark', 'Turn Undead']);
     expect(at(5)).toEqual(['Sear Undead']);
     expect(at(7)).toEqual(['Blessed Strikes']);
@@ -236,6 +237,38 @@ describe('Dawnfire features in a fight', () => {
       }
     }
     expect(fire).toBeGreaterThan(0);
+  });
+});
+
+describe('Rite of Readiness: pre-fight casting with the cleric\'s own slots', () => {
+  const foes = (n: number, boss = false): Creature[] =>
+    Array.from({ length: n }, (_, i) => {
+      const c = dummy(60, `f${i}`, 12, 5 + i);
+      if (boss && i === 0) c.resources['_boss'] = { name: 'Boss', current: 1, max: 1, refresh: 'longRest' };
+      return c;
+    });
+  it('every cleric can prepare; a trivial lone foe is not worth a slot below level 9', () => {
+    expect(canPrepare(cleric(1))).toBe(true);
+    expect(smartPrep(cleric(3), [dummy(5, 'a')])).toEqual([]);
+  });
+  it('a boss draws Bless at level 1, Aid and Bless at 3', () => {
+    expect(smartPrep(cleric(1), foes(1, true))).toEqual(['bless']);
+    const p3 = smartPrep(cleric(3), foes(1, true));
+    expect(p3).toContain('bless');
+    expect(p3).toContain('aid');
+  });
+  it('a group at 5+ opens with Spirit Guardians, and Freedom of Movement and Death Ward come at 7 against a boss', () => {
+    expect(smartPrep(cleric(5), foes(3, true))[0]).toBe('spirit_guardians');
+    expect(smartPrep(cleric(7), foes(3, true))).toContain('death_ward');
+    expect(smartPrep(cleric(9), foes(3, true))).toContain('freedom_of_movement');
+    expect(smartPrep(cleric(5), foes(3, true))).not.toContain('death_ward');
+  });
+  it('from level 9 any group of two casts at least one buff; never all the slots', () => {
+    const p = smartPrep(cleric(9), foes(2).map((f) => ((f.maxHp = f.hp = 5), f)));
+    expect(p.length).toBeGreaterThan(0);
+    const c = cleric(9);
+    const total = Object.entries(c.resources).filter(([k]) => /^slot\d/.test(k)).reduce((n, [, v]) => n + v.current, 0);
+    expect(p.length).toBeLessThan(total);
   });
 });
 

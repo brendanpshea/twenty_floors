@@ -163,6 +163,7 @@ const isBoss = (c: Creature): boolean => c.resources['_boss'] !== undefined;
 export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
   if (!canPrepare(pc)) return [];
   if (pc.build.classId === 'paladin') return smartPrepPaladin(pc, foes);
+  if (pc.build.classId === 'cleric') return smartPrepCleric(pc, foes);
   const living = foes.filter((f) => isAlive(f));
   const boss = living.some(isBoss);
   if (!isHardFight([...living]) && !boss) return [];
@@ -237,6 +238,37 @@ function smartPrepPaladin(pc: PlayerCharacter, foes: readonly Creature[]): strin
   } else cast('bless');
   if (slotsLeft(res) >= 2) cast('aid');
   if (boss && (res['slot4']?.current ?? 0) > 0) cast('death_ward');
+  return out;
+}
+
+/**
+ * The Cleric's pre-fight casting (its own slots): in a hard fight, a boss, or from level 9 any fight with two or more foes, ONE
+ * concentration spell (Spirit Guardians against a group from level 5, else Bless), then Aid (level 3+, with two slots to spare),
+ * Death Ward before a boss (7+) and Freedom of Movement (7+, against a boss or a hard group: webs, grapples and holds are what kill a cleric).
+ * The healing reserve (`slotReserve`) stays unspent, except against the boss where one slot stays.
+ */
+export function smartPrepCleric(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
+  const living = foes.filter((f) => isAlive(f));
+  const boss = living.some(isBoss);
+  const hard = isHardFight([...living]) || boss;
+  // Below level 5 the few slots are worth more as Guiding Bolt and Healing Word: only a boss draws a precast.
+  if (pc.level < 5 ? !boss : !hard && !(pc.level >= 9 && living.length >= 2)) return [];
+  const have = new Set(known(pc));
+  const res: Record<string, ResourcePool> = clone(pc.resources);
+  const reserve = boss ? 1 : slotReserve(pc);
+  const out: string[] = [];
+  const cast = (id: string): boolean => {
+    if (!have.has(id)) return false;
+    const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
+    if (lvl === null || slotsLeft(res) - 1 < reserve) return false;
+    spendSlot(res, lvl);
+    out.push(id);
+    return true;
+  };
+  if (!(living.length >= 2 && cast('spirit_guardians'))) cast('bless');
+  if (slotsLeft(res) >= 2) cast('aid');
+  if (boss) cast('death_ward');
+  if (hard && pc.level >= 7) cast('freedom_of_movement');
   return out;
 }
 

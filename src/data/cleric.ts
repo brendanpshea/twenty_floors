@@ -33,27 +33,27 @@ export const CLERIC_BASE: PreparedSpell[] = [
   { level: 1, spellId: 'guiding_bolt', bar: true },
   { level: 1, spellId: 'healing_word', bar: true },
   { level: 1, spellId: 'cure_wounds', bar: true },
-  { level: 1, spellId: 'bless' },
-  { level: 1, spellId: 'shield_of_faith' },
+  { level: 1, spellId: 'bless', prep: true },
+  { level: 1, spellId: 'shield_of_faith', prep: true },
   { level: 1, spellId: 'command' },
   { level: 1, spellId: 'bane' },
   { level: 1, spellId: 'inflict_wounds' },
-  { level: 1, spellId: 'protection_from_evil_and_good' },
+  { level: 1, spellId: 'protection_from_evil_and_good', prep: true },
   // Level 2 slots (class level 3).
-  { level: 3, spellId: 'spiritual_weapon', bar: true },
-  { level: 3, spellId: 'aid' },
+  { level: 3, spellId: 'spiritual_weapon', bar: true, prep: true },
+  { level: 3, spellId: 'aid', prep: true },
   { level: 3, spellId: 'lesser_restoration' },
   { level: 3, spellId: 'hold_person' },
   { level: 3, spellId: 'blindness_deafness' },
   { level: 3, spellId: 'prayer_of_healing' },
   // Level 3 slots (5).
-  { level: 5, spellId: 'spirit_guardians', bar: true },
+  { level: 5, spellId: 'spirit_guardians', bar: true, prep: true },
   { level: 5, spellId: 'mass_healing_word' },
   { level: 5, spellId: 'bestow_curse' },
   // Level 4 slots (7).
-  { level: 7, spellId: 'death_ward' },
-  { level: 7, spellId: 'aura_of_life' },
-  { level: 7, spellId: 'freedom_of_movement' },
+  { level: 7, spellId: 'death_ward', prep: true },
+  { level: 7, spellId: 'aura_of_life', prep: true },
+  { level: 7, spellId: 'freedom_of_movement', prep: true },
   // Level 5 slots (9).
   { level: 9, spellId: 'mass_cure_wounds' },
   { level: 9, spellId: 'greater_restoration' },
@@ -88,6 +88,8 @@ const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one abi
 const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Spellcasting', summary: 'Wisdom spells with spell slots: Sacred Flame, Guiding Bolt, Healing Word, Cure Wounds, Bless and more as you grow. HOUSE RULE: you also know Fire Bolt, and your Wisdom modifier is added to cantrip damage.' },
   // HOUSE RULE: True Strike (SRD cantrip) is built in and costs no action.
+  // HOUSE RULE: the same pre-fight casting the Paladin's Vigil and the Ranger's Prepared Hunter have, for the cleric's own slots.
+  { level: 1, name: 'Rite of Readiness', summary: 'HOUSE RULE: cast your protective spells (Bless, Aid, Spirit Guardians, Death Ward and more) before a fight; they take effect as it starts. They use your spell slots.', precast: true },
   { level: 1, name: 'True Strike', summary: 'HOUSE RULE: your weapon attacks use Wisdom for the attack and damage rolls, and deal radiant damage.' },
   // HOUSE RULE: both Divine Orders are offered; they are the creation choice that also picks the kit.
   { level: 1, name: 'Divine Order', summary: 'Protector: heavy armor and a martial weapon. Thaumaturge: one extra cantrip (Ray of Frost).' },
