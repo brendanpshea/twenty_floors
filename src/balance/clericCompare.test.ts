@@ -19,6 +19,8 @@ describe('cleric comparison', () => {
     const lines: string[] = [];
     for (const cls of classes) {
       env['FIT_CLASS'] = cls === 'fighter' ? '' : cls;
+      if (cls === 'cleric' && env['CMP_KIT']) env['FIT_KIT'] = kit;
+      else delete env['FIT_KIT'];
       const cells = floors.map((d) => {
         const r = measureFloor(d, 1, runs, seed0, 'expert', kit);
         return `${String(Math.round((r.clears / r.runs) * 100)).padStart(3)}%(b${r.bossDeaths}/r${r.roomDeaths})`;
@@ -26,6 +28,7 @@ describe('cleric comparison', () => {
       lines.push(`${cls.padEnd(9)} ${cells.join(' ')}`);
     }
     delete env['FIT_CLASS'];
+    delete env['FIT_KIT'];
     console.log(`floors  ${floors.map((f) => String(f).padStart(3) + '          ').join(' ')}\n${lines.join('\n')}`);
   }, 3_000_000);
 });

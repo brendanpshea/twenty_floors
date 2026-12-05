@@ -55,7 +55,7 @@ describe('Cleric class data', () => {
 
   it('gains its features at the SRD levels', () => {
     const at = (level: number): string[] => CLERIC.features.filter((f) => f.level === level && f.subclass === undefined).map((f) => f.name);
-    expect(at(1)).toEqual(['Spellcasting', 'Divine Order']);
+    expect(at(1)).toEqual(['Spellcasting', 'True Strike', 'Divine Order']);
     expect(at(2)).toEqual(['Channel Divinity', 'Divine Spark', 'Turn Undead']);
     expect(at(5)).toEqual(['Sear Undead']);
     expect(at(7)).toEqual(['Blessed Strikes']);
@@ -103,8 +103,8 @@ describe('Cleric class data', () => {
   });
 
   it('Divine Order: the Thaumaturge has the extra cantrip, the Protector the heavier kit', () => {
-    expect(actionIds(cleric(1, 'b'))).toContain('spell_fire_bolt');
-    expect(actionIds(cleric(1, 'a'))).not.toContain('spell_fire_bolt');
+    expect(actionIds(cleric(1, 'b'))).toContain('spell_ray_of_frost');
+    expect(actionIds(cleric(1, 'a'))).not.toContain('spell_ray_of_frost');
     expect(toCreature(cleric(1, 'a'), { x: 0, y: 0 }).ac).toBeGreaterThan(toCreature(cleric(1, 'b'), { x: 0, y: 0 }).ac);
     expect(CLERIC.choices.find((c) => c.key === 'fightingStyle')?.options.map((o) => o.id)).toEqual(['protector', 'thaumaturge']);
   });
@@ -193,10 +193,28 @@ describe('Dawnfire features in a fight', () => {
     expect(actionIds(cleric(2))).toContain('divine_spark_heal');
   });
 
-  it('Blessed Strikes (7): cantrips gain the Wisdom modifier, weapon hits add fire damage', () => {
-    const flame = (pc: PlayerCharacter): string => toCreature(pc, { x: 0, y: 0 }).actions.find((a) => a.id === 'spell_sacred_flame')!.damage![0]!.dice;
-    expect(flame(cleric(6))).toBe('2d8');
-    expect(flame(cleric(7))).toMatch(/^2d8\+\d$/);
+  it('HOUSE RULE: every cleric knows Fire Bolt at level 1, and cantrip damage gains Wisdom from level 1 (scaling 5/11/17)', () => {
+    const dice = (lvl: number, id: string): string => toCreature(cleric(lvl), { x: 0, y: 0 }).actions.find((a) => a.id === id)!.damage![0]!.dice;
+    expect(dice(1, 'spell_fire_bolt')).toMatch(/^1d10\+\d$/);
+    expect(dice(1, 'spell_sacred_flame')).toMatch(/^1d8\+\d$/);
+    expect(dice(5, 'spell_fire_bolt')).toMatch(/^2d10\+\d$/);
+    expect(dice(11, 'spell_fire_bolt')).toMatch(/^3d10\+\d$/);
+    expect(dice(17, 'spell_fire_bolt')).toMatch(/^4d10\+\d$/);
+  });
+
+  it('HOUSE RULE: True Strike is automatic: weapon attack and damage use Wisdom, radiant', () => {
+    const pc = cleric(1);
+    const c = toCreature(pc, { x: 0, y: 0 });
+    const wisMod = Math.floor((c.abilities.wis - 10) / 2);
+    const strMod = Math.floor((c.abilities.str - 10) / 2);
+    expect(wisMod).toBeGreaterThan(strMod);
+    const atk = c.actions.find((a) => a.id === 'atk_warhammer')!;
+    expect(atk.attack!.bonus).toBe(wisMod + 2);
+    expect(atk.damage![0]!.dice).toBe(`1d8+${wisMod}`);
+    expect(atk.damage![0]!.type).toBe('radiant');
+  });
+
+  it('Blessed Strikes (7): weapon hits add fire damage', () => {
     const { combat } = heroFight(cleric(7), [dummy(500, 'a', 4, 5)]);
     let fire = 0;
     for (let i = 0; i < 12 && fire === 0; i++) {

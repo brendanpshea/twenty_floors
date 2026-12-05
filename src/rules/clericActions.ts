@@ -15,16 +15,20 @@ export function addClericActions(pc: PlayerCharacter, abilities: AbilityScores, 
   if (!flags.includes('cleric')) return;
   const wis = Math.max(1, abilityMod(abilities.wis));
   const caster = casterFor('wis' as Ability, abilities, pc.level);
-  // Divine Order: Thaumaturge. HOUSE RULE: the extra cantrip is Fire Bolt (the Cleric list the engine plays has only two cantrips).
+  // HOUSE RULE: every Cleric knows Fire Bolt from level 1 (it is not on the SRD Cleric list), cast with Wisdom.
+  const fire = getSpell('fire_bolt');
+  if (fire && !actions.some((x) => x.id === 'spell_fire_bolt')) actions.push(spellToAction(fire, caster));
+  // Divine Order: Thaumaturge. HOUSE RULE: the extra cantrip is Ray of Frost (Fire Bolt now comes with the class).
   if (pc.build.choices['fightingStyle'] === 'thaumaturge') {
-    const fire = getSpell('fire_bolt');
-    if (fire && !actions.some((x) => x.id === 'spell_fire_bolt')) actions.push(spellToAction(fire, caster));
+    const frost = getSpell('ray_of_frost');
+    if (frost && !actions.some((x) => x.id === 'spell_ray_of_frost')) actions.push(spellToAction(frost, caster));
   }
+  // HOUSE RULE: Wisdom modifier added to the damage of every Cleric cantrip from level 1 (the SRD gives this at level 7, Potent Spellcasting).
   if (flags.includes('potentCantrips')) {
     for (const a of actions) {
       if (!isSpellAction(a) || !a.damage || a.damage.length === 0 || a.uses !== undefined || a.slot !== undefined) continue;
       a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, wis) } : d));
-      a.description += ` Blessed Strikes: +${wis} damage.`;
+      a.description += ` HOUSE RULE: +${wis} damage from your Wisdom.`;
     }
   }
   if (!resources['channelDivinity']) return;

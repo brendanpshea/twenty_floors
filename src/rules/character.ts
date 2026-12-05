@@ -587,8 +587,16 @@ export function stepUpDie(dice: string): string {
 }
 
 /** Weapon attack actions: main-hand melee, the ranged slot, the off-hand attack, and thrown weapons. */
-function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: number): ActionDef[] {
+function weaponActions(pcRaw: PlayerCharacter, abilitiesRaw: AbilityScores, pb: number): ActionDef[] {
   const pc = migrateEquipment(pcRaw);
+  // HOUSE RULE (True Strike built in): a Cleric's weapon attacks use Wisdom for the attack and damage rolls and deal radiant damage.
+  const trueStrike = classOf(pc.build).flagsAt(pc.level).includes('cleric');
+  const abilities: AbilityScores = trueStrike ? { ...abilitiesRaw, str: abilitiesRaw.wis, dex: abilitiesRaw.wis } : abilitiesRaw;
+  const result = weaponActionsInner(pc, abilities, pb);
+  if (!trueStrike) return result;
+  return result.map((a) => (a.id.startsWith('throw_') || !a.damage?.[0] ? a : { ...a, damage: [{ ...a.damage[0], type: 'radiant' as const }, ...a.damage.slice(1)], description: `${a.description} HOUSE RULE: True Strike, Wisdom and radiant.` }));
+}
+function weaponActionsInner(pc: PlayerCharacter, abilities: AbilityScores, pb: number): ActionDef[] {
   const styles = fightingStyles(pc);
   const tactical = classOf(pc.build).flagsAt(pc.level).includes('tacticalMaster');
   const kinds = masteredKinds(pc);

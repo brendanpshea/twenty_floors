@@ -86,9 +86,11 @@ const DAWNFIRE_CASTING: SubclassCasting = {
 const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one ability score by 2 or two by 1 (max 20).' };
 
 const FEATURES: ClassFeature[] = [
-  { level: 1, name: 'Spellcasting', summary: 'Wisdom spells with spell slots: Sacred Flame, Guiding Bolt, Healing Word, Cure Wounds, Bless and more as you grow.' },
+  { level: 1, name: 'Spellcasting', summary: 'Wisdom spells with spell slots: Sacred Flame, Guiding Bolt, Healing Word, Cure Wounds, Bless and more as you grow. HOUSE RULE: you also know Fire Bolt, and your Wisdom modifier is added to cantrip damage.' },
+  // HOUSE RULE: True Strike (SRD cantrip) is built in and costs no action.
+  { level: 1, name: 'True Strike', summary: 'HOUSE RULE: your weapon attacks use Wisdom for the attack and damage rolls, and deal radiant damage.' },
   // HOUSE RULE: both Divine Orders are offered; they are the creation choice that also picks the kit.
-  { level: 1, name: 'Divine Order', summary: 'Protector: heavy armor and a martial weapon. Thaumaturge: one extra cantrip (Fire Bolt).' },
+  { level: 1, name: 'Divine Order', summary: 'Protector: heavy armor and a martial weapon. Thaumaturge: one extra cantrip (Ray of Frost).' },
   { level: 2, name: 'Channel Divinity', summary: 'Two uses (three at 6, four at 18). One returns on a short rest, all on a long rest.' },
   { level: 2, name: 'Divine Spark', summary: 'Channel Divinity: heal an ally within 30 ft for 1d8 + Wisdom modifier, or burn a foe (Constitution save, radiant, half on a save). More dice at 7, 13 and 18.' },
   { level: 2, name: 'Turn Undead', summary: 'Channel Divinity, action: undead and fiends within 30 ft make a Wisdom save or are Frightened for a minute.' },
@@ -99,7 +101,7 @@ const FEATURES: ClassFeature[] = [
   { level: 5, name: 'Sear Undead', summary: 'When you Turn Undead, the undead that fail also take radiant damage (Wisdom modifier d8s).' },
   { level: 6, name: 'Improved Warding Flare', summary: 'Warding Flare also gives you temporary hit points (2d6 + Wisdom modifier).', subclass: DAWNFIRE },
   // HOUSE RULE: the SRD makes Blessed Strikes a choice (Divine Strike or Potent Spellcasting); the Dawnfire cleric gets both, with fire.
-  { level: 7, name: 'Blessed Strikes', summary: 'Cantrip damage gains your Wisdom modifier, and weapon hits deal an extra 1d8 fire damage.' },
+  { level: 7, name: 'Blessed Strikes', summary: 'Weapon hits deal an extra 1d8 fire damage (your cantrips already add Wisdom, a HOUSE RULE from level 1).' },
   { level: 8, ...ASI_FEATURE },
   { level: 10, name: 'Divine Intervention', summary: 'Not yet in play: the SRD feature (cast any Cleric spell of level 5 or lower for free) is not automated.' },
   { level: 12, ...ASI_FEATURE },
@@ -115,7 +117,7 @@ const FLAGS: Array<[level: number, flag: string, subclass?: string]> = [
   [3, 'dawnfire', DAWNFIRE],
   [5, 'searUndead'],
   [6, 'improvedFlare', DAWNFIRE],
-  [7, 'potentCantrips'],
+  [1, 'potentCantrips'],
   [7, 'dawnStrike'],
   [14, 'dawnStrike2'],
   [17, 'corona', DAWNFIRE],
@@ -187,7 +189,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
       {
         id: 'cleric_thaumaturge',
         name: 'Thaumaturge',
-        description: 'Chain shirt, shield and mace, one more cantrip (Fire Bolt).',
+        description: 'Chain shirt, shield and mace, one more cantrip (Ray of Frost).',
         abilities: abilities({ wis: 15, con: 14, dex: 13, str: 12, cha: 10, int: 8 }),
         choices: { fightingStyle: 'thaumaturge', startingKit: 'b' },
         abilityPriority: ['con', 'wis', 'dex'],
@@ -203,7 +205,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
         group: 'fightingStyle',
         options: [
           { id: 'protector', name: 'Protector', description: 'Heavy armor and a martial weapon: chain mail and a warhammer.' },
-          { id: 'thaumaturge', name: 'Thaumaturge', description: 'One extra cantrip: Fire Bolt.' },
+          { id: 'thaumaturge', name: 'Thaumaturge', description: 'One extra cantrip: Ray of Frost.' },
         ],
       },
       { key: 'startingKit', name: 'Starting Kit', options: KITS.map((k) => ({ id: k.id, name: k.name, description: k.description })) },
