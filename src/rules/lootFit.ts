@@ -95,7 +95,9 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
       return !pc.equipped.armor && getItem(pc.equipped.offHand ?? '')?.kind !== 'shield' ? 1.2 : 0;
     case 'spellBonus':
       return pc.build.classId === 'warlock' ? 1.5 : 0;
+    // Casters (Cleric, Warlock) have no +N armor or weapon to chase: Rings of Protection (HOUSE RULE +2/+3) and the Cloak weigh more for them.
     case 'acBonus':
+      return pc.build.classId === 'cleric' || pc.build.classId === 'warlock' ? 1 + 0.5 * p.amount : 1;
     case 'saveBonus':
     case 'displacement':
     case 'maxHpBonus':

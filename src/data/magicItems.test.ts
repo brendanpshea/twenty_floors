@@ -34,7 +34,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   belt_of_dwarvenkind: 1,
   ioun_stone: 8,
   periapt_of_proof_against_poison: 1,
-  ring_of_protection: 1,
+  ring_of_protection: 3,
   collar_of_protection: 21,
   cloak_of_protection: 1,
   bracers_of_defense: 1,

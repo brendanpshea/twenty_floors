@@ -338,6 +338,11 @@ function fightingStyles(pc: PlayerCharacter): string[] {
   return [pc.build.choices['fightingStyle'], pc.build.choices['fightingStyle2'], ...featStyles(pc.build)].filter((s): s is string => typeof s === 'string');
 }
 
+/** Hit points a Constitution item adds in play (Amulet of Health: Con 19): the change in modifier times the level, as when a score is raised. */
+function itemConHp(pc: PlayerCharacter): number {
+  return (abilityMod(effectiveAbilities(pc).con) - abilityMod(finalAbilities(pc.build).con)) * pc.level;
+}
+
 /** Ability scores with the worn and equipped item passives applied (Gauntlets of Ogre Power, Headband of Intellect...). */
 export function effectiveAbilities(pc: PlayerCharacter): AbilityScores {
   return applyAbilityPassives(finalAbilities(pc.build), creaturePassives(pc));
@@ -1280,9 +1285,9 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     proficiencyBonus: pb,
     saveProficiencies: [...new Set([...cls.saves, ...featSaves(pc.build)])],
     ac: computeAc(pc),
-    maxHp: pc.maxHp + passiveMaxHp(pc),
+    maxHp: pc.maxHp + passiveMaxHp(pc) + itemConHp(pc),
     // Full health stays full when an item raises the maximum.
-    hp: pc.hp >= pc.maxHp ? pc.maxHp + passiveMaxHp(pc) : pc.hp,
+    hp: pc.hp >= pc.maxHp ? pc.maxHp + passiveMaxHp(pc) + itemConHp(pc) : pc.hp,
     // Temporary hit points from False Life cast between fights last until the next long rest.
     // Fiendish Vigor (Warlock invocation): False Life at will, so every fight starts with the maximum temporary hit points.
     tempHp: Math.max(pc.resources['_tempHp']?.current ?? 0, hasInvocation(pc.build.choices, 'fiendish_vigor') ? FIENDISH_VIGOR_TEMP : 0),

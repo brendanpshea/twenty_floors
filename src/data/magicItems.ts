@@ -282,6 +282,8 @@ export const COLLAR_DAMAGE_TYPES: readonly DamageType[] = DAMAGE_TYPES_RESISTABL
 /** The collar tiers and their rarities: +1 uncommon, +2 rare, +3 very rare. */
 /** The id of the Rod of the Pact Keeper of a tier (+1 is the plain id). */
 export const rodId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'rod_of_the_pact_keeper' : `rod_of_the_pact_keeper_${tier}`);
+/** The id of the Ring of Protection of a tier (+1 is the SRD ring and the plain id; +2 and +3 are HOUSE RULE). */
+export const ringProtectionId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'ring_of_protection' : `ring_of_protection_${tier}`);
 
 export const COLLAR_RARITY: Readonly<Record<1 | 2 | 3, ItemRarity>> = { 1: 'uncommon', 2: 'rare', 3: 'veryRare' };
 
@@ -1299,21 +1301,26 @@ function build(): MagicFamily[] {
 
   families.push(fam('collar_of_protection', null, collarsOfProtection()));
   families.push(
-    fam('ring_of_protection', 'Ring of Protection', [
-      wondrous({
-        id: 'ring_of_protection',
-        name: 'Ring of Protection',
-        family: 'ring_of_protection',
-        slot: 'ring',
-        rarity: 'rare',
-        attunement: true,
-        passives: [
-          { type: 'acBonus', amount: 1 },
-          { type: 'saveBonus', amount: 1 },
-        ],
-        description: '+1 Armor Class and saving throws.',
-      }),
-    ]),
+    fam(
+      'ring_of_protection',
+      'Ring of Protection',
+      ([1, 2, 3] as const).map((tier) =>
+        wondrous({
+          id: ringProtectionId(tier),
+          name: tier === 1 ? 'Ring of Protection' : `Ring of Protection +${tier}`,
+          family: 'ring_of_protection',
+          slot: 'ring',
+          // HOUSE RULE: the SRD has only the +1 ring (rare); the +2 (rare) and +3 (very rare) are ours.
+          rarity: tier === 3 ? 'veryRare' : 'rare',
+          attunement: true,
+          passives: [
+            { type: 'acBonus', amount: tier },
+            { type: 'saveBonus', amount: tier },
+          ],
+          description: tier === 1 ? '+1 Armor Class and saving throws.' : `HOUSE RULE: +${tier} Armor Class and saving throws.`,
+        }),
+      ),
+    ),
   );
   // Rod of the Pact Keeper (SRD): +1, +2 or +3 to the Warlock's spell attack rolls and spell save DCs. (The daily regain-a-slot feature is not played.)
   families.push(
