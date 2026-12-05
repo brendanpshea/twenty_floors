@@ -111,17 +111,9 @@ describe('Cleric class data', () => {
     expect(CLERIC.choices.find((c) => c.key === 'fightingStyle')?.options.map((o) => o.id)).toEqual(['protector', 'thaumaturge']);
   });
 
-  it('is hidden from the creation screen unless the dev flag is on', () => {
-    expect(HIDDEN_CLASS_IDS).toContain('cleric');
-    expect(CLASSES.some((c) => c.id === 'cleric')).toBe(true);
-    expect(getCreationOptions().classes.map((c) => c.id)).not.toContain('cleric');
-    const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
-    env['ALL_CLASSES'] = '1';
-    try {
-      expect(getCreationOptions().classes.map((c) => c.id)).toContain('cleric');
-    } finally {
-      delete env['ALL_CLASSES'];
-    }
+  it('is offered on the creation screen (live)', () => {
+    expect(HIDDEN_CLASS_IDS).not.toContain('cleric');
+    expect(getCreationOptions().classes.map((c) => c.id)).toContain('cleric');
   });
 
   it('has no paladin actions', () => {

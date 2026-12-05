@@ -5,7 +5,7 @@ import { MONSTERS } from '../data/monsters';
 import { eldritchBlastBeams, hasInvocation, invocationsKnown, lessonId, pactSlots } from '../data/warlock';
 import { warlockBuild } from '../balance/builds';
 import { applyLevelUp, createCharacter, finalAbilities, previewLevelUp, suggestedLevelChoices, takeShortRest, toCreature, validateBuild } from './character';
-import { CLASSES, WARLOCK, classOffered, classResources, preparedAt, showAllClasses } from './classes';
+import { CLASSES, WARLOCK, classOffered, classResources, preparedAt } from './classes';
 import { createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { slotCounts } from './slots';
@@ -59,13 +59,9 @@ describe('warlock class data', () => {
     for (const kit of ['a', 'b']) expect(validateBuild(warlockBuild(kit))).toEqual([]);
   });
 
-  it('is hidden from the creation screen unless all classes are shown', () => {
-    expect(classOffered('warlock')).toBe(false);
-    expect(classOffered('fighter')).toBe(true);
-    showAllClasses(true);
+  it('is offered on the creation screen (live)', () => {
     expect(classOffered('warlock')).toBe(true);
-    showAllClasses(false);
-    expect(classOffered('warlock')).toBe(false);
+    expect(classOffered('fighter')).toBe(true);
   });
 
   it('Pact Magic: slots all at the highest level, back on a short rest', () => {

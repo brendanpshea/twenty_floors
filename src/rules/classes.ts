@@ -520,7 +520,7 @@ export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER, CLERIC, WARLOCK];
  * Classes still in test: playable in code, tests and the balance harness, but not offered on the creation screen. Show them all with
  * the page address `?classes=all` (or `ALL_CLASSES=1` in the environment) or by removing an id here when the class goes live.
  */
-export const HIDDEN_CLASS_IDS: readonly string[] = ['cleric', 'warlock'];
+export const HIDDEN_CLASS_IDS: readonly string[] = [];
 
 let showHiddenClasses = false;
 /** Show the hidden classes on the creation screen (set by `?classes=all` in src/main.ts). */

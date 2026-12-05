@@ -175,7 +175,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
   return {
     id: 'cleric',
     name: 'Cleric',
-    description: 'A spellcaster in medium armor and shield: healing, blessings, a floating weapon, and (our Dawnfire Domain) fire and light.',
+    description: 'A spellcaster in medium armor and shield: healing, blessings, a floating weapon, and fire and light.',
     subclasses: [{ id: DAWNFIRE, name: 'Dawnfire Domain', summary: 'HOUSE RULE: light and fire. Fire spells, Warding Flare, Dawnfire Burst.', castingAbility: 'wis' }],
     subclassCasting: { [DAWNFIRE]: DAWNFIRE_CASTING },
     hitDie: 8,

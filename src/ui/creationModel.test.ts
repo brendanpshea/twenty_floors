@@ -21,10 +21,10 @@ const paladin = (): ClassInfo => ({
 });
 
 describe('class cards', () => {
-  it('the real data: the four Stage 1 cards', () => {
+  it('the real data: the seven class cards', () => {
     const cards = classCards(getCreationOptions().classes);
-    expect(cards.map((c) => c.title)).toEqual(['Fighter · Champion', 'Fighter · Wizard Knight', 'Paladin', 'Ranger']);
-    expect(cards.map((c) => c.subclassId)).toEqual(['champion', 'wizard_knight', 'devotion', 'hunter']);
+    expect(cards.map((c) => c.title)).toEqual(['Fighter · Champion', 'Fighter · Wizard Knight', 'Paladin', 'Ranger', 'Cleric', 'Warlock · Fiend Patron', 'Warlock · The Bound Blade']);
+    expect(cards.map((c) => c.subclassId).slice(0, 4)).toEqual(['champion', 'wizard_knight', 'devotion', 'hunter']);
   });
 
   it('a class with two subclasses gets one card per pair, titled "Class · Subclass"', () => {

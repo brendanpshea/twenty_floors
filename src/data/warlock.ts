@@ -324,11 +324,11 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
   return {
     id: 'warlock',
     name: 'Warlock',
-    description: 'A caster bound to a dark patron: Eldritch Blast, a hex on the toughest foe, a few strong spells that return on a short rest.',
+    description: 'A Charisma caster bound to a dark patron: Eldritch Blast, a hex on the toughest foe, and a few strong spells that return on a short rest.',
     subclasses: [
       { id: 'fiend', name: 'Fiend Patron', summary: 'Fire spells, and strength drawn from every foe that falls.', castingAbility: 'cha', kitIds: ['a', 'b'] },
       // HOUSE RULE patron (src/data/boundBlade.ts): a melee Charisma fighter in medium armor with a shield and a bound blade.
-      { id: BOUND_BLADE, name: 'The Bound Blade', summary: 'HOUSE RULE: a sword-bound melee Warlock in medium armor. Brand a foe, strike with Charisma.', castingAbility: 'cha', mainAbility: 'cha', kitIds: ['c'], defaultChoices: { invocation1: PACT_BLADE } },
+      { id: BOUND_BLADE, name: 'The Bound Blade', summary: 'Sword and armor. Brand a foe and strike with Charisma.', castingAbility: 'cha', mainAbility: 'cha', kitIds: ['c'], defaultChoices: { invocation1: PACT_BLADE } },
     ],
     hitDie: 8,
     primaryAbilities: ['cha', 'con'],
