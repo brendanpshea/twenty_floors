@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import type { Creature, PlayerCharacter } from '../core/types';
+import { Rng } from '../core/rng';
+import { INVOCATIONS } from '../data/warlock';
+import { MONSTERS } from '../data/monsters';
+import { applyLevelUp, createCharacter, suggestedLevelChoices } from '../rules';
+import { warlockBuild } from '../balance/builds';
+import { quickCharacter } from '../game/quickBuild';
+import { instantiateMonster } from './monster';
+import {
+  DISGUISE_CONTROL, DISGUISE_TUNING, TALKED_FLAG, askChance, botAsk, botTalk, canDisguise, checkChance, disguiseSaveDc, groupTalkable, nearestOtherGroup, noTalkReason, rollTalk, talkDc, wakesFor,
+} from './disguise';
+
+const mk = (id: string, int?: number): Creature => {
+  const def = MONSTERS.find((d) => d.id === id) ?? (MONSTERS[0] as (typeof MONSTERS)[number]);
+  const c = instantiateMonster(def, `t_${id}`, { x: 1, y: 1 });
+  if (int !== undefined) c.abilities.int = int;
+  return c;
+};
+const def = (id: string) => MONSTERS.find((d) => d.id === id);
+const warlock = (mask = true): PlayerCharacter => {
+  let pc = createCharacter(warlockBuild('a'));
+  while (pc.level < 5) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
+  if (mask) pc = { ...pc, build: { ...pc.build, choices: { ...pc.build.choices, invocation2: 'mask_of_many_faces' } } };
+  return pc;
+};
+/** A rng whose d20 gives these numbers in turn. */
+const stub = (...rolls: number[]): Rng => ({ die: () => rolls.shift() ?? 10, fork: () => stub(...rolls) }) as unknown as Rng;
+
+describe('disguise parley rules', () => {
+  it('Mask of Many Faces is a last-listed Warlock invocation (default picks are unchanged)', () => {
+    expect(INVOCATIONS[INVOCATIONS.length - 1]?.id).toBe('mask_of_many_faces');
+    expect(INVOCATIONS.find((i) => i.id === 'mask_of_many_faces')?.minLevel).toBe(2);
+  });
+
+  it('only a Warlock with the invocation can disguise; the switch turns it off', () => {
+    expect(canDisguise(warlock())).toBe(true);
+    expect(canDisguise(warlock(false))).toBe(false);
+    expect(canDisguise(quickCharacter(5))).toBe(false);
+    DISGUISE_CONTROL.mode = 'off';
+    expect(canDisguise(warlock())).toBe(false);
+    DISGUISE_CONTROL.mode = 'auto';
+  });
+
+  it('DC: 15 or the best Intelligence, plus 0 / 5 / 10 by ask, plus 5 a failure', () => {
+    const dim = [mk('goblin', 8)];
+    expect(talkDc(dim, 'ignore', 0)).toBe(15);
+    expect(talkDc(dim, 'leave', 0)).toBe(20);
+    expect(talkDc(dim, 'attack', 0)).toBe(25);
+    expect(talkDc(dim, 'ignore', 1)).toBe(20);
+    expect(talkDc([mk('goblin', 8), mk('goblin', 18)], 'ignore', 0)).toBe(18);
+    expect(talkDc([mk('goblin', 18)], 'attack', 1)).toBe(33);
+  });
+
+  it('who cannot be talked to: mindless, oozes, constructs, beasts, silent undead, Truesight, bosses', () => {
+    expect(noTalkReason(mk('goblin', 10), def('goblin'))).toBeNull();
+    expect(noTalkReason(mk('goblin', 3), def('goblin'))).toBe('mindless');
+    const types = new Set(['ooze', 'construct', 'beast', 'plant', 'elemental']);
+    const seen = new Set<string>();
+    for (const d of MONSTERS) {
+      if (!types.has(d.type)) continue;
+      seen.add(d.type);
+      expect(noTalkReason(mk(d.id, 12), d)).toBe('mindless');
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(3);
+    const zombie = MONSTERS.find((d) => d.type === 'undead' && !['vampire', 'vampire_spawn', 'wight', 'wight_lord', 'banshee_queen', 'lich'].includes(d.id)) as (typeof MONSTERS)[number];
+    expect(noTalkReason(mk(zombie.id, 12), zombie)).toBe('mindless');
+    const seer = MONSTERS.find((d) => d.id === 'erinyes') ?? MONSTERS.find((d) => d.id === 'glabrezu');
+    if (seer) expect(noTalkReason(mk(seer.id, 12), seer)).toBe('truesight');
+    const boss = mk('goblin', 10);
+    boss.resources['_boss'] = { name: 'boss', current: 0, max: 0, refresh: 'longRest' };
+    expect(noTalkReason(boss, def('goblin'))).toBe('boss');
+  });
+
+  it('a group is talkable only when every member is, none has fought the hero, and none was talked to', () => {
+    const g = [mk('goblin', 10), mk('goblin', 10)].map((creature) => ({ creature, def: def('goblin') }));
+    expect(groupTalkable(g, () => false)).toBe(true);
+    expect(groupTalkable(g, (c) => c === g[0]?.creature)).toBe(false);
+    (g[1] as { creature: Creature }).creature.resources[TALKED_FLAG] = { name: 't', current: 0, max: 0, refresh: 'longRest' };
+    expect(groupTalkable(g, () => false)).toBe(false);
+    expect(groupTalkable([], () => false)).toBe(false);
+  });
+
+  it('odds fall as the ask gets harder; a plain check has no automatic hit', () => {
+    const pc = warlock();
+    const g = [mk('goblin', 10)];
+    const p = (['ignore', 'leave', 'attack'] as const).map((a) => askChance(pc, g, a, 0));
+    expect(p[0]).toBeGreaterThanOrEqual(p[1] as number);
+    expect(p[1]).toBeGreaterThanOrEqual(p[2] as number);
+    expect(askChance(pc, g, 'ignore', 1)).toBeLessThanOrEqual(p[0] as number);
+    expect(checkChance(0, 25)).toBe(0);
+    expect(checkChance(10, 5)).toBe(1);
+    expect(checkChance(0, 11)).toBeCloseTo(0.5);
+  });
+
+  it('a failed ask is answered by an Investigation check against the spell save DC', () => {
+    const pc = warlock();
+    const g = [mk('goblin', 14)]; // +2
+    const dc = disguiseSaveDc(pc);
+    const fail = rollTalk(stub(1, dc - 2), pc, g, 'ignore', 0);
+    expect(fail.success).toBe(false);
+    expect(fail.seen).toMatchObject({ found: true, dc });
+    const safe = rollTalk(stub(1, dc - 3), pc, g, 'ignore', 0);
+    expect(safe.seen?.found).toBe(false);
+    expect(rollTalk(stub(20), pc, g, 'ignore', 0).seen).toBeUndefined();
+  });
+
+  it('one more try only: the bot stops after two failures, and when found out', () => {
+    const pc = warlock();
+    const g = [mk('goblin', 10)];
+    const t = botTalk(stub(1, 1, 1, 1), pc, g, true);
+    expect(t.rolls.length).toBeLessThanOrEqual(2);
+    expect(['fight', 'found']).toContain(t.outcome);
+  });
+
+  it('the bot declines when the odds are hopeless', () => {
+    const pc = warlock();
+    expect(botAsk(pc, [mk('goblin', 30)], true, 1)).toBeNull();
+  });
+
+  it('nearest group and noise range', () => {
+    expect(nearestOtherGroup({ x: 0, y: 0 }, [{ key: 'far', centre: { x: 9, y: 9 } }, { key: 'near', centre: { x: 2, y: 3 } }])).toBe('near');
+    expect(nearestOtherGroup({ x: 0, y: 0 }, [])).toBeNull();
+    expect(wakesFor({ x: 0, y: 0 }, { x: DISGUISE_TUNING.noiseCells, y: 0 })).toBe(true);
+    expect(wakesFor({ x: 0, y: 0 }, { x: DISGUISE_TUNING.noiseCells + 1, y: 0 })).toBe(false);
+  });
+});

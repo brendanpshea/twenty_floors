@@ -13,6 +13,7 @@ import { makeKnights, promptFor } from '../puzzles/knights';
 import { makeChess, promptFor as chessPrompt } from '../puzzles/chess';
 import type { ThemeId } from '../core/types';
 import { ParleyOfferCard, createParleyView } from './parley';
+import { TalkOfferCard } from './talk';
 import { chessParleyLine, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
 import { h } from './dom';
 
@@ -27,7 +28,21 @@ const family = familyOf(defId, 'fey');
 const boss = generateName(family, new Rng(hashSeed(seed, 'pv:boss'))).split(' ')[0] as string;
 
 const view0 = q.get('view') ?? 'offer';
-if (view0 === 'chess' || view0 === 'chesslessons') {
+if (view0 === 'talk') {
+  // The disguise talk card (view=talk; fails=1 for the second try).
+  const layer = h('div', 'tf-layer tf-layer--bossintro');
+  root.append(layer);
+  const fails = Number(q.get('fails') ?? 0);
+  const odds = [0.55, 0.3, 0.05].map((p) => Math.max(0, p - fails * 0.25));
+  void new TalkOfferCard(layer).show({
+    defId: q.get('def') ?? 'goblin', key: `pv_${seed}`, depth, name: '3 goblins', typeLabel: 'Goblin', line: 'Talk to them? You look like one of them.', fails, risk: 0.3,
+    asks: [
+      { ask: 'ignore', label: 'Ignore me', hint: 'They let you pass. They may turn on you later.', chance: odds[0] as number, dc: 15 + fails * 5 },
+      { ask: 'leave', label: 'Leave the level', hint: 'They leave this floor.', chance: odds[1] as number, dc: 20 + fails * 5 },
+      { ask: 'attack', label: 'Attack the other group', hint: 'They go and fight the other group.', chance: odds[2] as number, dc: 25 + fails * 5 },
+    ],
+  });
+} else if (view0 === 'chess' || view0 === 'chesslessons') {
   const layer = h('div', 'tf-layer tf-layer--puzzle');
   root.append(layer);
   const theme = (q.get('theme') ?? 'crypt') as ThemeId;

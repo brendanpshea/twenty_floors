@@ -356,6 +356,7 @@ export class FloorSession {
       this.requestResume();
       void this.deps.delay(700).then(() => (this.disposed ? undefined : this.explore.recheckAggro())).catch(() => undefined);
     });
+    this.combat.retreat = (ids) => this.explore.retreatFrom(ids);
     this.combat.beforeBegin = () => {
       this.ctx.barks?.newFight();
       this.fightBase = this.captureBase();

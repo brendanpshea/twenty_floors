@@ -1,6 +1,7 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
 import { PARLEY_CONTROL, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, planParleyCarrier } from '../rules/parley';
 import { newSkill, nextDifficulty } from '../puzzles/skill';
+import { BRAWL_FLAG, IGNORED_FLAG, botTalk, canDisguise, groupTalkable, nearestOtherGroup, wakesFor } from '../rules/disguise';
 import { setQuickSlot } from '../rules/character';
 import { placeObjects } from '../gen/objects';
 import { instantiateObject } from '../rules/objects';
@@ -151,6 +152,9 @@ export interface FloorResult {
 
 
 const MAX_ROUNDS = 40;
+/** What the disguise talk did over the floors simulated (the balance scripts read it). */
+export const TALK_STATS: Record<string, number> = { talks: 0, woke: 0 };
+let talkNo = 0;
 /** The hero notices and steps over to a rest site within this many cells of its path (sites are alcoves 1-3 cells off the route). */
 const SITE_NOTICE = 4;
 /** The game wakes monsters within this many walking cells with line of sight. */
@@ -236,7 +240,7 @@ function fight(
   depth = 1,
   objective?: ObjectiveSpec,
   objects: Creature[] = [],
-  parley?: { allies: Creature[]; foesFirst: boolean },
+  parley?: { allies: Creature[]; foesFirst: boolean; /** The allies start where they stand (a brawl far from the hero). */ keepPos?: boolean },
 ): FightOutcome {
   // HOUSE RULE (Prepared Hunter): the group is treated as scouted; the hero prepares its spells before the fight (the same rule the bot uses).
   const prep = autoPrepare(pc, [], monsters);
@@ -247,7 +251,7 @@ function fight(
     ? createCompanion(requireCompanion(party.id), bondHeroLevel(pc), party.state, cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos)]), companionFeats(pc).battleBond)
     : undefined;
   const allies = (parley?.allies ?? []).filter((a) => !a.dead && a.hp > 0);
-  for (const a of allies) a.pos = cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos), ...(companion ? [companion.pos] : [])]);
+  if (!parley?.keepPos) for (const a of allies) a.pos = cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos), ...(companion ? [companion.pos] : [])]);
   const combat = createCombat(companion ? [hero, companion, ...allies, ...monsters, ...objects] : [hero, ...allies, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const contest = contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []);
@@ -394,14 +398,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const triggered = (p: GridPos): PlacedMonster[] => {
     const rooms = new Set<number>();
     const here = plan.roomIds[p.y * plan.width + p.x] as number;
-    if (here >= 0 && byRoom(here).some(alive)) rooms.add(here);
+    if (here >= 0 && byRoom(here).some((m) => alive(m) && m.creature.resources[IGNORED_FLAG] === undefined)) rooms.add(here);
     for (const m of placed) {
-      if (!alive(m) || rooms.has(m.roomId) || cheb(p, m.creature.pos) > TRIGGER_CELLS) continue;
+      if (!alive(m) || m.creature.resources[IGNORED_FLAG] !== undefined || rooms.has(m.roomId) || cheb(p, m.creature.pos) > TRIGGER_CELLS) continue;
       if (!nav.hasLineOfSight(p, m.creature.pos)) continue;
       const path = nav.findPath(p, m.creature.pos, { maxCost: TRIGGER_CELLS });
       if (path && path.length <= TRIGGER_CELLS) rooms.add(m.roomId);
     }
-    return placed.filter((m) => rooms.has(m.roomId) && alive(m));
+    return placed.filter((m) => rooms.has(m.roomId) && alive(m) && m.creature.resources[IGNORED_FLAG] === undefined);
   };
 
   const freeCell = (p: GridPos, group: PlacedMonster[]): GridPos => {
@@ -529,6 +533,16 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     });
   };
 
+  /** What the hero does once an encounter is settled (won, or talked round): a short rest, the rest site of the room, a potion. */
+  const upkeep = (roomId: number | undefined): void => {
+    maybeShortRest();
+    sites.forEach((site, i) => {
+      if (site.roomId !== undefined && site.roomId === roomId && !site.passed) reachSite(i);
+      if (site.pos && !site.passed && cheb(pos, site.pos) <= SITE_NOTICE + 2) reachSite(i);
+    });
+    maybePotion();
+  };
+
   /** Walk toward `target`, fighting whatever the trigger wakes on the way. Returns false if the hero died. */
   const walkTo = (target: GridPos, roleOfTarget: Room['role']): boolean => {
     for (let guard = 0; guard < 40; guard++) {
@@ -553,6 +567,69 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         return true;
       }
       at = freeCell(at, group);
+      // Disguise talk (src/rules/disguise.ts; Warlock with Mask of Many Faces): a group that has not noticed the hero may be talked round before the fight.
+      let brawl: PlacedMonster[] | undefined;
+      let found = false;
+      if (canDisguise(cur) && group.every((m) => !fought.has(m.creature.id)) && groupTalkable(group.map((m) => ({ creature: m.creature, def: MONSTERS.find((d) => d.id === m.creature.defId) })), (c) => fought.has(c.id))) {
+        const mine = new Set(group.map((m) => m.creature.id));
+        const others = new Map<number, PlacedMonster[]>();
+        for (const m of placed) {
+          if (!alive(m) || mine.has(m.creature.id) || m.creature.faction !== 'enemy') continue;
+          others.set(m.roomId, [...(others.get(m.roomId) ?? []), m]);
+        }
+        const cand = [...others.entries()]
+          .filter(([, ms]) => !ms.some((m) => m.creature.resources['_boss'] !== undefined) && nav.findPath((group[0] as PlacedMonster).creature.pos, (ms[0] as PlacedMonster).creature.pos) !== null)
+          .map(([key, ms]) => ({ key, ms, centre: { x: Math.round(ms.reduce((a, m) => a + m.creature.pos.x, 0) / ms.length), y: Math.round(ms.reduce((a, m) => a + m.creature.pos.y, 0) / ms.length) } }));
+        const gc = { x: Math.round(group.reduce((a, m) => a + m.creature.pos.x, 0) / group.length), y: Math.round(group.reduce((a, m) => a + m.creature.pos.y, 0) / group.length) };
+        const tkey = nearestOtherGroup(gc, cand);
+        const target = cand.find((c) => c.key === tkey);
+        const talk = botTalk(rng.fork(`disguise:${talkNo++}`), cur, group.map((m) => m.creature), target !== undefined);
+        TALK_STATS['talks'] = (TALK_STATS['talks'] ?? 0) + 1;
+        TALK_STATS[talk.outcome] = (TALK_STATS[talk.outcome] ?? 0) + 1;
+        for (const m of group) m.creature.resources['_talked'] = { name: 'talked', current: 0, max: 0, refresh: 'longRest' };
+        if (talk.outcome === 'ignore') {
+          for (const m of group) m.creature.resources[IGNORED_FLAG] = { name: 'ignored', current: 0, max: 0, refresh: 'longRest' };
+          upkeep(group[0]?.roomId);
+          continue;
+        }
+        if (talk.outcome === 'leave') {
+          for (const m of group) {
+            m.creature.hp = 0;
+            m.creature.dead = true;
+          }
+          upkeep(group[0]?.roomId);
+          continue;
+        }
+        if (talk.outcome === 'attack' && target) {
+          // The group walks to the other one and fights on the hero's side; the hero stays where it stood.
+          const taken = placed.filter(alive).map((m) => m.creature.pos);
+          for (const m of group) {
+            m.creature.faction = 'ally';
+            m.creature.resources[BRAWL_FLAG] = { name: 'brawl', current: 0, max: 0, refresh: 'longRest' };
+            m.creature.pos = cellBeside((target.ms[0] as PlacedMonster).creature.pos, nav, taken);
+            taken.push(m.creature.pos);
+          }
+          brawl = group;
+          group = target.ms;
+        }
+        if (talk.outcome === 'found') found = true;
+      }
+      // Groups told to ignore the hero wake for a fight near them (noise) and join it, alerted.
+      {
+        const fightAt = brawl ? ((group[0] as PlacedMonster).creature.pos) : at;
+        const rooms2 = new Set(placed.filter((m) => alive(m) && m.creature.resources[IGNORED_FLAG] !== undefined && wakesFor(m.creature.pos, fightAt)).map((m) => m.roomId));
+        const woke = placed.filter((m) => alive(m) && m.creature.resources[IGNORED_FLAG] !== undefined && rooms2.has(m.roomId));
+        for (const m of woke) {
+          delete m.creature.resources[IGNORED_FLAG];
+          fought.add(m.creature.id);
+        }
+        if (woke.length > 0) {
+          group = [...group, ...woke];
+          TALK_STATS['woke'] = (TALK_STATS['woke'] ?? 0) + woke.length;
+        }
+        for (const m of group) delete m.creature.resources[IGNORED_FLAG];
+      }
+      if (brawl) for (const m of group) fought.add(m.creature.id);
       const role = group.some((m) => plan.rooms.find((r) => r.id === m.roomId)?.role === 'boss') ? 'boss' : roleOfTarget === 'boss' ? 'combat' : (plan.rooms.find((r) => r.id === group[0]?.roomId)?.role ?? 'combat');
       const hpBefore = cur.hp / cur.maxHp;
       const objective = buildObjective(plan, nav, objectives, group, placed, (c) => fought.has(c.id)) ?? undefined;
@@ -573,9 +650,16 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
           foes = group.filter((x) => x !== m);
         } else foesFirst = true;
       }
+      if (found) foesFirst = true;
       const out = foes.length === 0 && !foesFirst
         ? ({ pc: cur, won: true, heroPos: at } as FightOutcome)
-        : fight(cur, foes.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects, { allies: allyCreature ? [allyCreature] : [], foesFirst });
+        : fight(cur, foes.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects, { allies: [...(allyCreature ? [allyCreature] : []), ...(brawl ?? []).map((m) => m.creature)], foesFirst, ...(brawl ? { keepPos: true } : {}) });
+      // The brawlers that lived are foes again (they fought the hero's fight: alerted).
+      for (const m of placed) {
+        if (m.creature.resources[BRAWL_FLAG] === undefined) continue;
+        delete m.creature.resources[BRAWL_FLAG];
+        if (alive(m)) m.creature.faction = 'enemy';
+      }
       if (allyCreature && allyLeaves(allyCreature)) allyCreature = undefined;
       result.log.push({ roomId: group[0]?.roomId ?? -1, role, monsters: group.map((m) => m.creature.defId), hpBefore, won: out.won });
       cur = out.pc;
@@ -587,12 +671,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         return false;
       }
       result.fightsWon++;
-      maybeShortRest();
-      sites.forEach((site, i) => {
-        if (site.roomId !== undefined && site.roomId === group[0]?.roomId && !site.passed) reachSite(i);
-        if (site.pos && !site.passed && cheb(pos, site.pos) <= SITE_NOTICE + 2) reachSite(i);
-      });
-      maybePotion();
+      upkeep(group[0]?.roomId);
     }
     return true;
   };

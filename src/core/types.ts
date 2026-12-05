@@ -2946,6 +2946,9 @@ export interface GameUi {
   parleyOffer?(info: ParleyOfferInfo): Promise<'fight' | 'play'>;
   /** Take the offer card down (it also ends when a choice is made). */
   parleyOfferEnd?(): void;
+  /** The disguise talk (HOUSE RULE, Warlock only, src/game/disguiseTalk.ts): a group that has not noticed the disguised hero, with the asks and their odds. Optional: headless fakes skip it (the bot picks by odds). */
+  talkOffer?(info: TalkOfferInfo): Promise<TalkChoice>;
+  talkOfferEnd?(): void;
   /** The knights and knaves puzzle of a parley, as a modal over the paused floor. Always resolves. */
   playParley?(req: ParleyRequest): Promise<ParleyResult>;
   /** The inn (a hub of the games on their own, from the title). Optional: headless fakes have none. */
@@ -2953,6 +2956,25 @@ export interface GameUi {
   /** The card after a game at the inn. */
   showInnResult?(view: InnResultView): Promise<InnAfter>;
 }
+
+/** What the disguise talk card shows (src/game/disguiseTalk.ts builds it, src/ui/talk.ts draws it). */
+export interface TalkOfferInfo {
+  /** The lead creature of the group (its portrait). */
+  defId: string;
+  key: string;
+  depth: number;
+  /** "3 goblins". */
+  name: string;
+  typeLabel: string;
+  line: string;
+  asks: { ask: 'ignore' | 'leave' | 'attack'; label: string; /** What it does, one short line. */ hint: string; /** Chance of success, 0..1. */ chance: number; dc: number }[];
+  /** Chance a failed ask is seen through, 0..1. */
+  risk: number;
+  /** Failed asks so far on this group. */
+  fails: number;
+  companion?: { id: string; name: string };
+}
+export type TalkChoice = { kind: 'ask'; ask: 'ignore' | 'leave' | 'attack' } | { kind: 'fight' } | { kind: 'back' };
 
 /** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */
 export interface ParleyOfferInfo {

@@ -85,6 +85,8 @@ export const INVOCATIONS: readonly InvocationDef[] = [
   { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
   { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
   { id: lessonId('savage_attacker'), name: 'Lessons of the First Ones (Savage Attacker)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[2]?.summary}` },
+  // Last in the list so the default picks (autoplay, the balance heroes) are unchanged.
+  { id: 'mask_of_many_faces', name: 'Mask of Many Faces', minLevel: 2, summary: 'Disguise Self at will, no slot. HOUSE RULE: wearing a face, you can talk to a group that has not noticed you instead of fighting it: ask it to ignore you, leave the level, or attack the other group (Charisma (Deception); harder asks need higher rolls). Fail and it may see through you.' },
 ];
 
 export const invocationKey = (n: number): string => `invocation${n}`;

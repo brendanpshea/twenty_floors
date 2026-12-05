@@ -24,7 +24,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
-import type { ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
+import type { TalkChoice, TalkOfferInfo, ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -209,6 +209,8 @@ export interface FakeUiScript {
   help?: HelpMode;
   /** Parley: the choices on the offer card and the results of the games, in order. Setting it makes the fake offer parleys (absent: it never does, the fight begins as before). */
   parley?: { choice?: ('fight' | 'play')[]; result?: ParleyResult[] };
+  /** Disguise talk: the choices on the talk card, in order (absent: the fake never offers it). */
+  talk?: { choice?: TalkChoice[] };
 }
 
 export class FakeUi implements GameUi {
@@ -231,12 +233,21 @@ export class FakeUi implements GameUi {
   offers: ParleyOfferInfo[] = [];
   games: ParleyRequest[] = [];
   parleyOffer?: GameUi['parleyOffer'];
+  /** Every disguise talk card put to the player (set only when the script has `talk`). */
+  talkOffers: TalkOfferInfo[] = [];
+  talkOffer?: GameUi['talkOffer'];
   playParley?: GameUi['playParley'];
 
   constructor(
     public script: FakeUiScript = {},
     private build: () => CharacterBuild = quickBuild,
   ) {
+    if (script.talk) {
+      this.talkOffer = async (info) => {
+        this.talkOffers.push(info);
+        return this.script.talk?.choice?.shift() ?? { kind: 'fight' };
+      };
+    }
     if (script.parley) {
       this.parleyOffer = async (info) => {
         this.offers.push(info);

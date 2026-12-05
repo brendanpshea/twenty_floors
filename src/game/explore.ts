@@ -54,6 +54,7 @@ import { allyFollows } from './parley';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
+import { IGNORED_FLAG } from '../rules/disguise';
 import { clearTrapEffects, liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
 import { hazardInfoAt, iceUnderfoot } from './hazards';
 import type { ChestState, MonsterState, SessionCtx } from './floorState';
@@ -117,6 +118,8 @@ export class Explore {
   /** Spotted traps the player agreed to walk over, for the walk in progress. */
   private readonly crossOk = new Set<string>();
   private trapPrompt = false;
+  /** Monsters that pull no fight while the hero backs away from them (disguise talk). */
+  private quiet = new Set<string>();
   private disarms = 0;
 
   constructor(
@@ -157,7 +160,8 @@ export class Explore {
     const p = at ?? state.player.pos;
     const here = state.plan.roomIds[p.y * state.plan.width + p.x] ?? -1;
     const inEntrance = here >= 0 && state.plan.rooms.find((r) => r.id === here)?.role === 'entrance';
-    const alive = livingMonsters(state);
+    // Groups the hero talked round ("Ignore me", src/game/disguiseTalk.ts) pull no fight; nor do the ones it is backing away from.
+    const alive = livingMonsters(state).filter((m) => m.creature.resources[IGNORED_FLAG] === undefined && !this.quiet.has(m.creature.id));
     const rooms = new Set<number>();
     for (const m of alive) {
       const mp = m.creature.pos;
@@ -175,6 +179,37 @@ export class Explore {
     }
     if (rooms.size === 0) return null;
     return alive.filter((m) => rooms.has(m.roomId));
+  }
+
+  /**
+   * "Back off" (disguise talk): walk the hero to the nearest cell where none of these monsters would pull a fight, and stay there. False when there is none close.
+   */
+  async retreatFrom(ids: string[]): Promise<boolean> {
+    const { state } = this.ctx;
+    const mine = new Set(ids);
+    const from = state.player.pos;
+    let best: GridPos | null = null;
+    for (let r = 1; r <= 14 && !best; r++) {
+      for (let dy = -r; dy <= r && !best; dy++) {
+        for (let dx = -r; dx <= r && !best; dx++) {
+          if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+          const p = { x: from.x + dx, y: from.y + dy };
+          if (!state.nav.inBounds(p) || !state.nav.isWalkable(p) || blockedAt(state)(p)) continue;
+          const t = this.combatTrigger(p);
+          if (t && t.some((m) => mine.has(m.creature.id))) continue;
+          const path = state.nav.findPath(from, p, { blocked: this.blockedFn() });
+          if (path && path.length <= 18) best = p;
+        }
+      }
+    }
+    if (!best) return false;
+    this.quiet = mine;
+    try {
+      await this.walk({ cell: best });
+    } finally {
+      this.quiet = new Set();
+    }
+    return true;
   }
 
   // ---------------------------------------------------------------- input

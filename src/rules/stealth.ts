@@ -247,7 +247,7 @@ export function scoutLine(names: readonly string[], boss: boolean): string {
   return `You hear ${total} ${plural(lower)} ahead.`;
 }
 
-function plural(n: string): string {
+export function plural(n: string): string {
   if (/(s|x|z|ch|sh)$/.test(n)) return `${n}es`;
   if (/[^aeiou]y$/.test(n)) return `${n.slice(0, -1)}ies`;
   if (/(wolf)$/.test(n)) return n.replace(/wolf$/, 'wolves');

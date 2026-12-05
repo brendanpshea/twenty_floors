@@ -45,6 +45,8 @@ import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
 import { afterFightAlly, openCarrier, parleyAlly, placeAlly, runParley } from './parley';
+import { brawlers, runDisguiseTalk, settleBrawl, talkEligible, wakeIgnored } from './disguiseTalk';
+import { FOUND_FLAG } from '../rules/disguise';
 import type { FightOp, FightRecord } from './resume';
 
 type Mode = 'move' | 'target' | 'point';
@@ -71,6 +73,9 @@ export class CombatController {
   private hoverEnt: string | null = null;
   /** Monsters that have already been in a fight with the hero on this floor: they know where it is (no new Stealth contest). */
   private readonly alerted = new Set<string>();
+  /** Walks the hero away from a group it talked to and backed off from (set by the session: Explore.retreatFrom). */
+  retreat: ((ids: string[]) => Promise<boolean>) | null = null;
+  private talkNo = 0;
   /** Plays the companion's and the monsters' turns (the stance can change mid-fight). */
   private driver: PartyDriver | null = null;
   /**
@@ -119,11 +124,31 @@ export class CombatController {
     // Parley (src/game/parley.ts): a foe that talks may offer a game first. Won: it joins the hero, and only its guards are left to fight.
     this.busy = true;
     let monsters = foes;
+    let at = this.ctx.state.player.pos;
     try {
+      // Disguise talk (Warlock only, src/game/disguiseTalk.ts): a group that has not noticed the hero may be talked round before the fight.
+      if (talkEligible(this.ctx, foes, (id) => this.alerted.has(id))) {
+        const talk = await runDisguiseTalk(this.ctx, foes, { rng: this.ctx.state.floorRng.fork(`talk:${this.attempt}:${this.talkNo++}`), ...(this.retreat ? { retreat: this.retreat } : {}) });
+        monsters = talk.monsters;
+        if (talk.kind === 'brawl') {
+          // The talked-to group fights the other one on the hero's side of the engine; nobody there is surprised (the fight is not about the hero).
+          for (const m of monsters) this.alerted.add(m.creature.id);
+          at = monsters[0]?.creature.pos ?? at;
+        }
+      }
       // Only a fight with an open parley waits here: any other fight starts in the same tick, as it always did.
-      if (openCarrier(this.ctx, foes)) monsters = (await runParley(this.ctx, foes)).monsters;
+      if (monsters.length > 0 && openCarrier(this.ctx, monsters)) monsters = (await runParley(this.ctx, monsters)).monsters;
     } catch (err) {
       console.warn('The parley failed', err);
+    }
+    // Groups told to ignore the hero wake for a fight near them (noise) and join it, alerted.
+    if (monsters.length > 0) {
+      const w = wakeIgnored(this.ctx, monsters, at);
+      if (w.woke.length > 0) {
+        monsters = w.monsters;
+        for (const m of w.woke) this.alerted.add(m.creature.id);
+        this.ctx.say('The ones you talked to wake and join in.');
+      }
     }
     if (monsters.length === 0) {
       this.busy = false;
@@ -226,7 +251,7 @@ export class CombatController {
     // The talker that won the hero's game fights beside it for the rest of the floor (src/game/parley.ts).
     placeAlly(this.ctx);
     const ally = parleyAlly(state);
-    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...(ally ? [ally.creature] : []), ...monsters.map((m) => m.creature), ...objs];
+    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...(ally ? [ally.creature] : []), ...brawlers(this.ctx).map((m) => m.creature), ...monsters.map((m) => m.creature), ...objs];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
     const rng = state.floorRng.fork(`combat:${this.attempt}:${this.fightNo++}`);
     // Stealth and surprise, rolled once as the encounter starts (src/rules/stealth.ts), from its own fork of the floor's rng.
@@ -253,12 +278,14 @@ export class CombatController {
     state.shownActive = null;
     const boss = monsters.find((m) => m.creature.resources['_boss'] !== undefined);
     // HOUSE RULE (parley lost): the hero's party is Surprised and every foe acts before it in the first round.
-    const lostGame = state.parley?.surprise === true;
+    const foundOut = monsters.find((m) => m.creature.resources[FOUND_FLAG] !== undefined);
+    const lostGame = state.parley?.surprise === true || foundOut !== undefined;
+    const surpriseBy = state.parley?.surprise === true ? (state.parley.carrierId as string) : (foundOut?.creature.id as string);
     const beginOptions: CombatBeginOptions = {
       surprised: lostGame ? [...contest.surprised, 'player', ...(comp ? [comp.creature.id] : [])] : contest.surprised,
       heroUnseen: lostGame ? false : contest.heroUnseen,
       ...(contest.heroUnseen && !lostGame ? { ambush: true } : {}),
-      ...(lostGame ? { ambushBy: state.parley?.carrierId as string, foesFirst: true } : contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
+      ...(lostGame ? { ambushBy: surpriseBy, foesFirst: true } : contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
       notes: lostGame ? [] : contest.lines,
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
       ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
@@ -527,6 +554,8 @@ export class CombatController {
     if (comp) this.syncCompanionAfterFight();
     if (state.parley) state.parley.surprise = false;
     afterFightAlly(this.ctx);
+    // Disguise talk: the brawlers that lived are foes again, in the room of the group they fought.
+    settleBrawl(this.ctx, state.monsters.find((m) => m.creature.id === fought[0])?.roomId);
     this.dropBossChest();
     settleEscape(this.ctx);
     markBodies(this.ctx, fought);

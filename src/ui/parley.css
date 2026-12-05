@@ -175,3 +175,45 @@
 .tf-pk .tf-pz-bubble:has(.tf-pz-bubble-text:empty) {
   display: none;
 }
+
+/* The disguise talk card (src/ui/talk.ts). */
+.tf-talk-asks {
+  margin-top: 10px;
+  display: grid;
+  gap: 6px;
+}
+.tf-talk-ask {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+}
+.tf-talk-label {
+  font-weight: 600;
+}
+.tf-talk-odds {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.tf-talk-odds.is-good {
+  color: var(--tf-teal-hi);
+}
+.tf-talk-odds.is-mid {
+  color: var(--tf-amber);
+}
+.tf-talk-odds.is-bad {
+  color: #f1a3a6;
+}
+.tf-talk-hint {
+  grid-column: 1 / -1;
+  font-size: 0.78rem;
+  color: var(--tf-dim);
+}
+.tf-talk-risk {
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--tf-amber);
+}

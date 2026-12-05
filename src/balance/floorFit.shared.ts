@@ -9,6 +9,7 @@ import { withSmithGear } from './smithEconomy';
 import { ATTUNEMENT_LIMIT } from '../core/types';
 import { GEAR_SCHEDULE } from '../rules/gearSchedule';
 import { getItem } from '../rules/items';
+import { DISGUISE_CONTROL, DISGUISE_TUNING } from '../rules/disguise';
 
 /** Kit a (and the hammer variant h) keeps the Defense style; every other kit takes its own natural style (b great weapon, c archery, d two-weapon fighting). */
 function ownStyle(kit: string): string | undefined {
@@ -48,6 +49,17 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_WL_AC=B|C|D (experiment, Warlock only): B a shield; C scheduled medium armor and shield (+N on the martial schedule); D is C plus +2 hit points a level.
   const wlAc = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_WL_AC'];
   if (wlAc && pc.build.classId === 'warlock') pc = withWarlockAc(pc, wlAc);
+  // FIT_WL_MASK=1 (Warlock only): Mask of Many Faces takes the place of Eldritch Mind (or the last pick), so the bot can talk to unaware groups (src/rules/disguise.ts).
+  // FIT_NO_DISGUISE=1 turns the talk off even then (the comparison). Off or unset: the harness is as it was.
+  const env0 = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
+  DISGUISE_CONTROL.mode = env0['FIT_NO_DISGUISE'] ? 'off' : 'auto';
+  // FIT_TALK_TIERS=0,3,6 and FIT_TALK_NOISE=8 (experiments): the ask tiers (ignore, leave, attack) and the wake-up range of an ignored group.
+  if (env0['FIT_TALK_TIERS']) {
+    const [i, l, at] = env0['FIT_TALK_TIERS'].split(',').map(Number);
+    Object.assign(DISGUISE_TUNING.tier, { ignore: i, leave: l, attack: at });
+  }
+  if (env0['FIT_TALK_NOISE']) DISGUISE_TUNING.noiseCells = Number(env0['FIT_TALK_NOISE']);
+  if (env0['FIT_WL_MASK'] && pc.build.classId === 'warlock' && pc.level >= 2) pc = withMask(pc);
   // FIT_AC=n (experiment): a flat Armor Class bonus on the harness hero.
   const fitAc = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_AC'] ?? 0);
   if (fitAc) pc = addTimedEffect(pc, { id: 'fit_ac', name: 'Fit AC', passives: [{ type: 'acBonus', amount: fitAc }], fightsLeft: 9999 });
@@ -167,6 +179,16 @@ export function withWarlockAc(pc: PlayerCharacter, variant: string): PlayerChara
   let out: PlayerCharacter = { ...pc, inventory: inv, equipped };
   if (variant === 'D') out = { ...out, maxHp: out.maxHp + 2 * out.level, hp: out.hp + 2 * out.level };
   return out;
+}
+
+/** FIT_WL_MASK: Mask of Many Faces in the place of Eldritch Mind, or of the last invocation pick when that is not known. */
+export function withMask(pc: PlayerCharacter): PlayerCharacter {
+  const choices = { ...pc.build.choices };
+  const keys = Object.keys(choices).filter((k) => /^invocation\d+$/.test(k)).sort((x, y) => Number(x.slice(10)) - Number(y.slice(10)));
+  const key = keys.find((k) => choices[k] === 'eldritch_mind') ?? keys[keys.length - 1];
+  if (!key) return pc;
+  choices[key] = 'mask_of_many_faces';
+  return { ...pc, build: { ...pc.build, choices } };
 }
 
 export function appendRow(row: FitRow, file: string): void {
