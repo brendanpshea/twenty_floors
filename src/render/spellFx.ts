@@ -110,6 +110,12 @@ export const SPELL_FX: Readonly<Record<string, SpellFx>> = {
   moonbeam: { travel: 'sky', impact: 'column', element: 'radiant', tint: MOON },
   call_lightning: { travel: 'sky', impact: 'zap', element: 'lightning' },
   // ---- levels 4 and 5
+  suggestion: { travel: 'none', impact: 'rise', element: 'psychic', tint: WHITE },
+  mass_suggestion: { travel: 'none', impact: 'rise', element: 'psychic', tint: WHITE, big: true },
+  banishment: { travel: 'none', impact: 'ring', element: 'force', tint: WHITE, big: true },
+  dominate_beast: { travel: 'none', impact: 'swirl', element: 'psychic', tint: GOLD },
+  dominate_person: { travel: 'none', impact: 'swirl', element: 'psychic', tint: GOLD },
+  dominate_monster: { travel: 'none', impact: 'swirl', element: 'psychic', tint: GOLD, big: true },
   hold_monster: { travel: 'none', impact: 'chains', element: 'psychic', tint: GOLD, big: true, mark: 'held' },
   blight: { travel: 'ray', impact: 'implode', element: 'necrotic', big: true },
   confusion: { travel: 'none', impact: 'swirl', element: 'psychic', rainbow: true, mark: 'confused' },

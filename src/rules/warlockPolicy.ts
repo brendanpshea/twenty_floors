@@ -81,7 +81,9 @@ function burst(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | 
  * Hex move on), the nearest on a tie.
  */
 function blastTarget(combat: CombatApi, c: Creature, eb: ActionDef): Creature | undefined {
-  const targets = combat.validTargets(eb.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t));
+  const all = combat.validTargets(eb.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t));
+  // A suggested foe walks away and hurting it would end the spell: only when nothing else is left.
+  const targets = all.some((t) => t.resources['_suggested'] === undefined) ? all.filter((t) => t.resources['_suggested'] === undefined) : all;
   if (targets.length === 0) return undefined;
   // HOUSE RULE Binding Blast: a foe still walking up (not yet next to the Warlock, near enough to arrive) is worth a beam, its speed drops 10 ft
   // so it reaches the Warlock a turn later; a foe already adjacent gains nothing from the slow (it stays and hits).

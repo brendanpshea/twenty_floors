@@ -242,7 +242,7 @@ export class CombatController {
     const preparedNow = state.prepared;
     state.prepared = []; // used up by this fight
     const escape = escapeSpec(state, monsters);
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}), ...(escape ? { escape } : {}) });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, exit: state.plan.entrance, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}), ...(escape ? { escape } : {}) });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();

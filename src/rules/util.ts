@@ -68,4 +68,7 @@ export function isHiddenResource(key: string): boolean {
 
 /** The hidden flag a parley ally carries (src/rules/parley.ts): a talker that won over by the hero's game and fights for it for the rest of the floor. Not a summon. */
 export const PARLEY_FLAG = '_parley';
+/** The hidden flag of a creature dominated mid-fight (Dominate Beast / Person / Monster, src/rules/combat.ts): it fights on the caster's side until the spell ends. */
+export const DOMINATED_FLAG = '_dominated';
+export const isDominated = (c: { resources: Record<string, unknown> }): boolean => c.resources[DOMINATED_FLAG] !== undefined;
 export const isParleyAlly = (c: { resources: Record<string, unknown> }): boolean => c.resources[PARLEY_FLAG] !== undefined;

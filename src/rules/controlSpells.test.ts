@@ -211,7 +211,10 @@ describe('the casters open with control', () => {
     ogre.abilities = { ...ogre.abilities, wis: 1 };
     ogre.actions = ogre.actions.map((x) => (x.damage ? { ...x, damage: [{ dice: '6d10', type: x.damage[0]?.type ?? 'bludgeoning' }] } : x));
     const f = fight(h, [ogre]);
-    expect(warlockCommand(f.combat, h, arena)).toMatchObject({ type: 'action', actionId: 'spell_command', targetId: 'ogre' });
+    // Command, or Suggestion (a 2nd-level spell that sends it for the way out: worth more, and it ends the fight).
+    const cmd = warlockCommand(f.combat, h, arena);
+    expect(cmd).toMatchObject({ type: 'action', targetId: 'ogre' });
+    expect(['spell_command', 'spell_suggestion']).toContain((cmd as { actionId: string }).actionId);
   });
 
   it('the Warlock does not spend its slots on a lone weakling', () => {

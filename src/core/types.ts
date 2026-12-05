@@ -1913,7 +1913,7 @@ export type GameEvent =
    */
   | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight' | 'broken' | 'hatched'; at: GridPos }
   /** A creature leaves the fight alive: 'door' (Dimension Door or Teleport) or 'mist' (a vampire's Misty Escape). The game layer sets it down elsewhere when the fight ends. */
-  | { type: 'escape'; creatureId: string; kind: 'door' | 'mist'; at: GridPos }
+  | { type: 'escape'; creatureId: string; kind: 'door' | 'mist' | 'banish'; at: GridPos }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
   | {
       type: 'deathBurst';

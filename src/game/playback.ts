@@ -419,6 +419,8 @@ export class Playback {
   private placeJoin(e: Extract<GameEvent, { type: 'join' }>): void {
     const { state, deps } = this.ctx;
     deps.renderer.placeEntity(e.creatureId, e.at);
+    // A banished creature comes back (src/rules/combat.ts, Banishment): it was hidden by an `escape` event.
+    state.shownDead.delete(e.creatureId);
     state.shownHp.set(e.creatureId, e.creature.hp);
     setEntityVisible(this.ctx, e.creatureId, isSeen(state, e.at));
   }
@@ -1295,12 +1297,12 @@ export class Playback {
         state.shownHp.set(e.creatureId, 0);
         if (isEntityVisible(state, e.creatureId)) {
           void this.fx({ kind: 'aura', on: e.creatureId, style: 'teleport' });
-          r.floatText(e.creatureId, e.kind === 'mist' ? 'Mist!' : 'Gone!', 'info');
+          r.floatText(e.creatureId, e.kind === 'mist' ? 'Mist!' : e.kind === 'banish' ? 'Banished!' : 'Gone!', 'info');
           await deps.delay(this.wait(500, 0.3));
         }
         r.setEntityState(e.creatureId, { visible: false, selected: false, targetable: false });
         state.entityVisible.set(e.creatureId, false);
-        this.ctx.barks?.escape(e.kind === 'mist' ? 'vampireMist' : 'keyholderFlees');
+        if (e.kind !== 'banish') this.ctx.barks?.escape(e.kind === 'mist' ? 'vampireMist' : 'keyholderFlees');
         this.ctx.hud();
         break;
       }

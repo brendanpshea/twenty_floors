@@ -49,6 +49,8 @@ export function threatOf(h: Creature): number {
   return best * (roleOf(h) === 'boss' ? 1.15 : 1);
 }
 
+const NEW_HOLDS: ReadonlySet<string> = new Set(['suggestion', 'mass_suggestion', 'banishment', 'dominate_beast', 'dominate_person', 'dominate_monster']);
+
 const casts = new WeakMap<CombatApi, number>();
 
 const OUT: ReadonlySet<string> = new Set(['paralyzed', 'incapacitated', 'stunned', 'unconscious', 'petrified']);
@@ -99,10 +101,12 @@ export function bestControl(combat: CombatApi, c: Creature, hostiles: Creature[]
   };
   const allowed = (id: string): ActionDef | undefined => {
     if (opts.allowed && !opts.allowed.includes(id)) return undefined;
+    // WL_NOHOLD=1 (measuring only): the removal spells are left out, as before they existed.
+    if (NEW_HOLDS.has(id) && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_NOHOLD']) return undefined;
     const a = c.actions.find((x) => x.id === `spell_${id}`);
     return a && combat.canUse(a.id).ok ? a : undefined;
   };
-  const open = (h: Creature): boolean => !h.conditions.some((x) => OUT.has(x.condition));
+  const open = (h: Creature): boolean => !h.conditions.some((x) => OUT.has(x.condition)) && h.resources['_suggested'] === undefined && h.resources['_dominated'] === undefined;
 
   /** Single-target spells: the best creatures in reach, by the damage denied. */
   const single = (id: string, value: (h: Creature, p: number) => number, keep: (h: Creature) => boolean = () => true): void => {
@@ -125,25 +129,39 @@ export function bestControl(combat: CombatApi, c: Creature, hostiles: Creature[]
   single('hold_person', (h, p) => threatOf(h) * p * turnsOut(p) * 1.15, (h) => isHumanoid(h));
   single('hold_monster', (h, p) => threatOf(h) * p * turnsOut(p) * 1.15);
   single('blindness_deafness', (h, p) => threatOf(h) * 0.45 * p * turnsOut(p));
+  // Taking a foe out of the fight (HOUSE RULE, src/rules/combat.ts castHold): the damage it would deal over the turns it is gone. Never on a foe the caster's own
+  // action can finish this turn. Banishment lasts the concentration; a suggestion ends when the party hurts it; a dominated foe also fights for the caster.
+  const unkillable = (h: Creature): boolean => h.hp > ownDamage;
+  const mind = (h: Creature): boolean => !h.conditionImmunities.includes('charmed');
+  const keepDays = CONTROL_TUNING.maxTurns;
+  single('banishment', (h, p) => (unkillable(h) ? threatOf(h) * p * keepDays : 0));
+  single('suggestion', (h, p) => (unkillable(h) && mind(h) ? threatOf(h) * p * 2 : 0));
+  // Dominate: the save has advantage (the foe is being fought), and repeats whenever it takes damage; it loses some of its turns that way.
+  const dom = (h: Creature, p: number): number => (unkillable(h) && mind(h) ? threatOf(h) * (1 + 0.9) * p * p * keepDays * 0.7 : 0);
+  single('dominate_beast', dom, (h) => typeOf(h) === 'beast');
+  single('dominate_person', dom, (h) => isHumanoid(h));
+  single('dominate_monster', dom);
   single('bane', (h, p) => threatOf(h) * 0.2 * p * 3);
 
   /** Area spells: the center (a foe's cell, or the cone aimed at it) that catches the most. */
-  const area = (id: string, value: (h: Creature, p: number) => number): void => {
+  const area = (id: string, value: (h: Creature, p: number) => number, concentrates = true): void => {
     const a = allowed(id);
     if (!a || a.targeting.kind !== 'point') return;
-    if (!free && !hexHeld) return;
+    if (concentrates && !free && !hexHeld) return;
     for (const t of live) {
       const p: GridPos = t.pos;
       if (a.targeting.range > 0 && chebyshev(c.pos, p) > a.targeting.range) continue;
       const cells = combat.areaCells(a.id, p);
       const inside = live.filter((h) => open(h) && cells.some((q) => q.x === h.pos.x && q.y === h.pos.y));
       if (inside.length < 2) continue;
-      if (cells.some((q) => q.x === c.pos.x && q.y === c.pos.y)) continue;
+      if (concentrates && cells.some((q) => q.x === c.pos.x && q.y === c.pos.y)) continue;
       const gain = inside.reduce((s, h) => s + value(h, failChance(combat, a, h)), 0);
-      consider({ a, gain, point: p, concentrates: true });
+      consider({ a, gain, point: p, concentrates });
     }
   };
   area('hypnotic_pattern', (h, p) => threatOf(h) * p * 2.5 * (h.conditionImmunities.includes('charmed') ? 0 : 1));
+  // Mass Suggestion: no concentration, up to twelve foes, each sent for the way out (it ends on a foe the party hurts, so it is worth about two turns).
+  area('mass_suggestion', (h, p) => (h.hp > ownDamage && !h.conditionImmunities.includes('charmed') ? threatOf(h) * p * 2 : 0), false);
   area('fear', (h, p) => threatOf(h) * 0.5 * p * turnsOut(p) * (h.conditionImmunities.includes('frightened') ? 0 : 1));
 
   return best;
