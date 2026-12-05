@@ -61,11 +61,13 @@ describe('epitaph pick', () => {
   it('formats the attribution, with or without an author', () => {
     expect(attribution({ text: 'x', author: 'Milton', work: 'Paradise Lost' })).toBe('Milton, Paradise Lost');
     expect(attribution({ text: 'x', work: 'Beowulf' })).toBe('Beowulf');
+    expect(attribution({ text: 'x', author: 'Aeschylus', work: 'Eumenides', translator: 'ours' })).toBe('Aeschylus, Eumenides (trans. ours)');
+    expect(attribution({ text: 'x', author: 'Homer', work: 'Odyssey', translator: 'Samuel Butler' })).toBe('Homer, Odyssey');
   });
 
   it('keeps the original wording for the inspect panel only', () => {
     const q = { text: 'Hail', work: 'W', author: 'A', translator: 'ours', original: 'Ave', lang: 'la' };
-    expect(epitaphInfo(q)).toEqual({ text: 'Hail', attribution: 'A, W', original: 'Ave', lang: 'la' });
+    expect(epitaphInfo(q)).toEqual({ text: 'Hail', attribution: 'A, W (trans. ours)', original: 'Ave', lang: 'la' });
     expect(epitaphInfo(undefined)).toBeUndefined();
   });
 });
