@@ -2966,8 +2966,34 @@
   }
 }
 @media (max-width: 500px) {
+  /* Narrow: Got it and a two-word "Tips off" side by side, text takes the rest. */
+  .tf-hintbox.is-toast {
+    gap: 4px;
+    padding: 2px 2px 2px 10px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-text,
+  .tf-hintbox.is-toast {
+    font-size: 13px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-row {
+    gap: 2px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-got {
+    min-width: 56px;
+    padding: 0 8px;
+  }
   .tf-hintbox.is-toast .tf-hintbox-off {
+    min-width: 52px;
+    padding: 0 4px;
+    font-size: 12px;
+    line-height: 1.15;
+    text-align: center;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-off-long {
     display: none;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-off-short {
+    display: inline;
   }
 }
 
@@ -3063,5 +3089,89 @@
   .tf-act,
   .tf-act.tf-act--more {
     height: 66px;
+  }
+}
+
+/* ---------- Phone pass 2: pinned More, floating Boss line, narrower End Turn ---------- */
+
+/* More stays at the end of the action row while the actions scroll under it. */
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  .tf-actions {
+    -webkit-mask-image: none !important;
+    mask-image: none !important;
+  }
+  .tf-act.tf-act--more {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    box-shadow: -10px 0 8px -2px rgba(14, 12, 19, 0.95);
+  }
+}
+
+/* Portrait: the Boss line floats over the play area above the bottom bar, as in landscape. */
+@media (max-width: 500px) {
+  .tf-hud-bottom {
+    position: relative;
+  }
+  .tf-bc > .tf-prompt.is-open {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-bottom: 4px;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
+/* Landscape: End Turn is a compact column so the action row gets the room. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tf-hud-bottom {
+    grid-template-columns: var(--tf-side) minmax(0, 1fr) 116px;
+  }
+  .tf-endturn {
+    padding: 0.3em 0.4em;
+  }
+  .tf-endturn-label {
+    font-size: 16px;
+    letter-spacing: 0.04em;
+    text-align: center;
+    line-height: 1.1;
+  }
+}
+
+/* ---------- Phone camera buttons: Zoom in, Zoom out, Centre on hero (44 px) ---------- */
+@media (max-width: 500px) {
+  /* Portrait: a row at the right end of the top line, beside Floor. */
+  .tf-hud .tf-cam {
+    display: flex;
+    flex-direction: row;
+    gap: 2px;
+    top: max(var(--tf-pad), env(safe-area-inset-top, 0px));
+    right: max(var(--tf-pad), env(safe-area-inset-right, 0px));
+    transform: none;
+  }
+  /* Room for the camera row: the top-left buttons sit a little closer. */
+  .tf-hud .tf-tl {
+    gap: 4px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Landscape: a column on the left edge, under the menu row. */
+  .tf-hud .tf-cam {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    left: max(var(--tf-pad), env(safe-area-inset-left, 0px));
+    right: auto;
+    top: 64px;
+    transform: none;
+  }
+}
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  .tf-cam .tf-cam-btn {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
   }
 }

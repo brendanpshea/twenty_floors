@@ -2955,3 +2955,111 @@
     animation: none;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Phone pass 2.
+   Portrait (width 500px or less, tall layout): the header folds to one line, the board uses the full width,
+   and the tools plus Hint / Reset / Force sit in a dock at the bottom of the panel.
+   Landscape (compact): the buttons stay in view at the bottom of the side column.
+   --------------------------------------------------------------------------- */
+@media (max-width: 500px) {
+  .tf-pz-panel[data-phone='1'] {
+    width: calc(100vw - 8px);
+    overflow: hidden;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-head {
+    align-items: center;
+    padding: 4px 6px 4px 10px;
+    gap: 8px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-chest {
+    width: 36px;
+    height: 36px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-headtext {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 8px;
+    min-height: 44px;
+    align-content: center;
+    cursor: pointer;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-boss,
+  .tf-pz-panel[data-phone='1'] .tf-pz-kicker {
+    font-size: 12px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-title {
+    font-size: 17px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-title::after {
+    content: ' \25BE';
+    color: var(--tf-dim);
+    font-size: 14px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-head.is-open .tf-pz-title::after {
+    content: ' \25B4';
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-instruction {
+    flex: 1 1 100%;
+    font-size: 14px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-head.is-fold .tf-pz-instruction,
+  .tf-pz-panel[data-phone='1'] .tf-pz-head.is-fold .tf-pz-flavor,
+  .tf-pz-panel[data-phone='1'] .tf-pz-head.is-fold .tf-pz-perk {
+    display: none;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-main {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 4px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pd-wrap {
+    gap: 6px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pd-queue {
+    width: calc(var(--pz-cell) * 2);
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--tf-line);
+    background: var(--tf-panel-solid);
+    box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.35);
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pz-pc-tip,
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pd-tip {
+    display: none;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pz-actions .tf-pz-btn {
+    min-height: 44px;
+    padding: 4px 6px;
+    font-size: 14px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-bs,
+  .tf-pz-panel[data-phone='1'] .tf-pz-barlabel,
+  .tf-pz-panel[data-phone='1'] .tf-pz-timehint {
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) {
+  .tf-pz-panel[data-compact='1'] .tf-pz-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    padding-top: 4px;
+    background: var(--tf-panel-solid);
+  }
+  .tf-pz-panel[data-compact='1'] .tf-pz-actions .tf-pz-btn--danger {
+    grid-column: auto;
+  }
+  .tf-pz-panel[data-compact='1'] .tf-pz-actions .tf-pz-btn {
+    padding: 4px 4px;
+    font-size: 13px;
+  }
+}

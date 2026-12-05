@@ -25,6 +25,9 @@ interface Ptr {
   moved: boolean;
 }
 
+/** Radians (about 25 degrees) of finger twist ignored before a two-finger gesture also turns the camera. */
+const TWIST_LOCK = 0.45;
+
 type Gesture = 'none' | 'pan' | 'rotate' | 'multi';
 
 /**
@@ -119,6 +122,9 @@ export class CameraRig {
   private tapCandidate = false;
   private pinchDist = 0;
   private pinchAng = 0;
+  /** Twist since the two fingers landed, and whether it has passed TWIST_LOCK (until then a pinch only zooms and pans). */
+  private twistAcc = 0;
+  private twistOn = false;
   private pinchX = 0;
   private pinchY = 0;
   /** Camera keys held right now, by physical key (so Shift can be let go first). */
@@ -347,6 +353,8 @@ export class CameraRig {
     if (!a || !b) return;
     this.pinchDist = Math.hypot(b.x - a.x, b.y - a.y) || 1;
     this.pinchAng = Math.atan2(b.y - a.y, b.x - a.x);
+    this.twistAcc = 0;
+    this.twistOn = false;
     this.pinchX = (a.x + b.x) / 2;
     this.pinchY = (a.y + b.y) / 2;
     a.moved = b.moved = true;
@@ -385,7 +393,14 @@ export class CameraRig {
       this.userMoves++;
       this.dist = clamp(this.dist * (this.pinchDist / d), DIST_MIN, this.distMax);
       this.noteUserZoom();
-      this.yaw += angleDiff(this.pinchAng, ang);
+      // Pinching never turns the view by accident: the fingers must twist past TWIST_LOCK first.
+      const dAng = angleDiff(this.pinchAng, ang);
+      if (!this.twistOn) {
+        this.twistAcc += dAng;
+        if (Math.abs(this.twistAcc) > TWIST_LOCK) this.twistOn = true;
+      } else {
+        this.yaw += dAng;
+      }
       this.panPixels(mx - this.pinchX, my - this.pinchY);
       this.pinchDist = d;
       this.pinchAng = ang;
