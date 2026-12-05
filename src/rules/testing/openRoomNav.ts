@@ -22,6 +22,8 @@ export interface OpenRoomOptions {
   props?: GridPos[];
   /** Overrides the computed cover entirely (props and this are the only sources of cover in the arena). */
   cover?: (attacker: GridPos, target: GridPos) => 0 | 2 | 5;
+  /** Cells where the ceiling is too low to be aloft (HOUSE RULE flight). */
+  lowCeiling?: (p: GridPos) => boolean;
 }
 
 /** A tiny rectangular NavGrid for tests and the balance simulation. The real one lives in src/gen. */
@@ -132,6 +134,7 @@ export function createOpenRoomNav(width: number, height: number, opts: OpenRoomO
       if (water.has(k)) return 'water';
       return 'none';
     },
+    ...(opts.lowCeiling ? { lowCeilingAt: opts.lowCeiling } : {}),
     obstacleAt: (p) => (inBounds(p) ? (fire.has(key(p)) ? 'fire' : spikes.has(key(p)) ? 'spikes' : 'none') : 'none'),
     coverBetween: (a, b) => {
       if (opts.cover) return opts.cover(a, b);

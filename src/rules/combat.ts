@@ -50,6 +50,7 @@ import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
 import { DOMINATED_FLAG, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
+import { FLIGHT, atHeight, isAloft, meleeBlocked } from './flight';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
@@ -199,6 +200,9 @@ export function elevationAttackBonus(nav: NavGrid, attacker: GridPos, target: Gr
 /** HOUSE RULE: escaping an indefinite restraint is an action: STR check against this DC. */
 export const BREAK_FREE_DC = 12;
 export const BREAK_FREE_ID = 'break_free';
+/** HOUSE RULE (flight, src/rules/flight.ts): Take Off and Land, free actions of a creature that can fly. */
+export const TAKE_OFF_ID = 'take_off';
+export const LAND_ID = 'land';
 
 /** Four or more enemies of one kind share a single Initiative roll (SRD 5.2.1 "Group Initiative"-style grouping), so a swarm acts as one block. */
 export const GROUP_INITIATIVE_MIN = 4;
@@ -235,6 +239,14 @@ function ringAction(): ActionDef {
   return { id: RING_ID, name: 'Ring the Gong', description: 'Use your action to ring the alarm gong.', icon: 'special', cost: 'action', targeting: { kind: 'self' }, effects: ['ringGong'] };
 }
 
+function takeOffAction(): ActionDef {
+  return { id: TAKE_OFF_ID, name: 'Take Off', description: 'Rise about 15 feet: melee foes without reach or wings cannot hit you, and you cannot melee them. Free, once a turn. Not under a low ceiling.', icon: 'special', cost: 'free', targeting: { kind: 'self' }, effects: ['takeOff'] };
+}
+
+function landAction(): ActionDef {
+  return { id: LAND_ID, name: 'Land', description: 'Come down to the ground. Free, once a turn.', icon: 'special', cost: 'free', targeting: { kind: 'self' }, effects: ['land'] };
+}
+
 function canBreakFree(c: Creature): boolean {
   return c.conditions.some((x) => x.condition === 'restrained' && x.rounds === null);
 }
@@ -250,6 +262,8 @@ export function findAction(c: Creature, id: string): ActionDef | undefined {
   if (own) return own;
   if (id === BREAK_FREE_ID && canBreakFree(c)) return breakFreeAction();
   if (id === PULL_OUT_ID) return pullOutAction();
+  if (id === TAKE_OFF_ID) return takeOffAction();
+  if (id === LAND_ID) return landAction();
   if (id === TOPPLE_ID) return toppleAction();
   if (id === RING_ID) return ringAction();
   if (id === SHOVE_PUSH_ID) return shoveFor(c, shovePushAction());
@@ -666,6 +680,73 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** Creatures in the freezing water of broken thin ice -> the cell that broke. */
   const icy = new Map<string, GridPos>();
   const airborne = (c: Creature): boolean => hasFlag(c, 'flying') || hasFlag(c, 'hover');
+
+  // ------------------------------------------------------------------ flight (src/rules/flight.ts): aloft creatures
+
+  /** HOUSE RULE: a flier (hover: the flight passive; flying: the Sphinx and the Pseudodragon) may be ALOFT, about 15 feet up (src/rules/flight.ts). */
+  const canFly = (c: Creature): boolean => hasFlag(c, 'hover') && c.faction !== 'object';
+  const lowCeilingHere = (p: GridPos): boolean => nav.lowCeilingAt?.(p) === true;
+  /** Take Off and Land, once each turn (a free action). */
+  const flightMoved = new Set<string>();
+  const cantReachSaid = new Set<string>();
+  const wingsLeft = (c: Creature): number => c.resources['_wings']?.current ?? 1;
+
+  function land(c: Creature, why: 'chosen' | 'ceiling'): void {
+    delete c.resources['_aloft'];
+    feature(c, 'land', 'Lands', {});
+    log(why === 'ceiling' ? `${c.name} ducks under the low ceiling and lands.` : `${c.name} lands.`);
+  }
+
+  /** Flight is gone while aloft (spell ended, knocked down, helpless): a fall of 1d6, Prone. A creature already down just lands. */
+  function fall(c: Creature): void {
+    delete c.resources['_aloft'];
+    if (!isAlive(c)) return;
+    FLIGHT.stats.falls += 1;
+    feature(c, 'fall', 'Falls', {});
+    log(`${c.name} falls out of the air.`);
+    if (!c.downed) dealDamage(c, rollDice(rng, FLIGHT.fallDice).total, 'bludgeoning', undefined, false);
+    if (isAlive(c) && !hasCondition(c, 'prone')) {
+      c.conditions.push(makeCondition('prone', null));
+      emit({ type: 'conditionAdded', creatureId: c.id, condition: 'prone' });
+    }
+  }
+
+  /** Called after every command and at each turn start: anyone aloft who can no longer stay up comes down. */
+  function settleAloft(): void {
+    for (const c of all) {
+      if (!isAloft(c)) continue;
+      if (!isAlive(c)) delete c.resources['_aloft'];
+      else if (c.downed || !canFly(c) || hasCondition(c, 'prone') || isIncapacitated(c) || effectiveSpeed(c) <= 0) fall(c);
+    }
+  }
+
+  function takeOffCheck(c: Creature): { ok: boolean; reason?: string } {
+    if (!FLIGHT.enabled) return { ok: false, reason: 'Flight is off' };
+    if (!canFly(c)) return { ok: false, reason: 'You cannot fly' };
+    if (isAloft(c)) return { ok: false, reason: 'Already aloft' };
+    if (flightMoved.has(turnKey())) return { ok: false, reason: 'One take-off or landing a turn' };
+    if (hasCondition(c, 'prone') || isIncapacitated(c) || effectiveSpeed(c) <= 0) return { ok: false, reason: 'You cannot rise' };
+    if (lowCeilingHere(c.pos)) return { ok: false, reason: 'The ceiling is too low' };
+    if (c.resources['_wings'] !== undefined && !flightFlagFromSpell(c) && !wingsSpent.has(c.id) && wingsLeft(c) <= 0) return { ok: false, reason: 'The boots are spent until a long rest' };
+    return { ok: true };
+  }
+  /** Winged Boots charge: the first Take Off of a fight spends one (not when a spell or potion gives the flight too). */
+  const wingsSpent = new Set<string>();
+  const flightFlagFromSpell = (c: Creature): boolean => c.resources['_flySpell'] !== undefined;
+
+  function takeOff(c: Creature): void {
+    c.resources['_aloft'] = { name: 'Aloft', current: 1, max: 0, refresh: 'longRest' };
+    flightMoved.add(turnKey());
+    const w = c.resources['_wings'];
+    if (w && !flightFlagFromSpell(c) && !wingsSpent.has(c.id)) {
+      wingsSpent.add(c.id);
+      w.current -= 1;
+    }
+    FLIGHT.stats.takeOffs += 1;
+    feature(c, 'takeOff', 'Rises', {});
+    log(`${c.name} rises into the air.`);
+  }
+
   const sameCell = (a: GridPos, b: GridPos): boolean => a.x === b.x && a.y === b.y;
 
   /** A vent erupts: everything on it and next to it makes a Dexterity save, half damage on a success (fire or cold by the vent). */
@@ -1956,6 +2037,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function dealDamageInner(target: Creature, raw: number, type: DamageType, sourceId: string | undefined, crit: boolean): void {
     if (!isAlive(target)) return;
+    if (target.id === 'player' && raw > 0 && target.resources['_hover'] !== undefined) {
+      const src = sourceId !== undefined ? byId.get(sourceId)?.defId ?? sourceId : 'other';
+      const key = isAloft(target) ? 'aloft' : `ground_r${Math.min(round, 5)}${lowCeilingHere(target.pos) ? 'low' : ''}`;
+      FLIGHT.stats.heroDamage[key] = (FLIGHT.stats.heroDamage[key] ?? 0) + raw;
+      if (key === 'aloft') FLIGHT.stats.aloftBy[src] = (FLIGHT.stats.aloftBy[src] ?? 0) + raw;
+      else if (round >= 3) FLIGHT.stats.groundBy[src] = (FLIGHT.stats.groundBy[src] ?? 0) + raw;
+    }
     let amount = raw;
     // Resistance cantrip: once per turn, reduce damage of the chosen type by 1d4.
     const rs = resistSpell.get(target.id);
@@ -3426,6 +3514,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         : all.filter((o) => isAlive(o) && areAllies(o, att) && (chebyshev(o.pos, att.pos) <= parseInt(reach, 10) || (att.id === 'player' && o.id === 'companion')));
     const offs = group.map((o) => applyLive(o, def.passives));
     const off = (): void => offs.forEach((f) => f());
+    // Fly (HOUSE RULE flight): the spell's flight is not Winged Boots' charge.
+    if (buffId === 'fly') for (const o of group) {
+      o.resources['_flySpell'] = { name: 'Fly', current: 1, max: 0, refresh: 'longRest' };
+      offs.push(() => delete o.resources['_flySpell']);
+    }
     // A Shapechange form is held up to an hour (3 fights): its round counter is long, like a summon's.
     const longForm = def.passives.some((p) => p.type === 'polymorph' && p.keepMind === true);
     if (def.concentration) beginConcentration(att, a, def.name, off, longForm ? 600 : undefined);
@@ -4659,6 +4752,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const d = chebyshev(att.pos, tgt.pos);
     const max = t.melee ? t.range : (t.longRange ?? t.range);
     if (d > max) return false;
+    if (t.melee && meleeBlocked(att, tgt, t.range)) return false;
     return d <= 1 || nav.hasLineOfSight(att.pos, tgt.pos);
   }
 
@@ -4781,6 +4875,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (a.recharge !== undefined && spentRecharge.get(c.id)?.has(a.id)) return { ok: false, reason: 'Recharging' };
     // Boss kits: a trick usable only once the boss is Bloodied (half hit points or less).
     if (a.effects?.includes('whenBloodied') && c.hp * 2 > c.maxHp) return { ok: false, reason: 'Not bloodied yet' };
+    if (a.effects?.includes('takeOff')) return takeOffCheck(c);
+    if (a.effects?.includes('land')) return isAloft(c) ? (flightMoved.has(turnKey()) ? { ok: false, reason: 'One take-off or landing a turn' } : { ok: true }) : { ok: false, reason: 'Not aloft' };
     // Dash and Disengage mean nothing for a creature that cannot move (grappled, restrained, speed 0).
     if ((a.effects?.includes('dash') || a.effects?.includes('disengage') || a.effects?.includes('aggressive')) && speedOf(c) <= 0) return { ok: false, reason: 'You cannot move' };
     // Extra Attack: weapon attacks after the first use the same Attack action while attacks are left.
@@ -5031,6 +5127,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     ringOk = objSpec?.kind === 'alarm' && c.id === objSpec.runnerId && chebyshev(c.pos, objSpec.gong) <= 1;
     for (const cond of c.conditions.filter((x) => x.condition === 'dodging')) removeCondition(c, cond);
     emit({ type: 'turnStart', creatureId: c.id });
+    settleAloft();
+    // HOUSE RULE (flight): a grounded melee foe beside an aloft hero says so, once.
+    if (c.faction === 'enemy' && isAlive(c) && !cantReachSaid.has(c.id)) {
+      const up = all.find((o) => isAlive(o) && areHostile(c, o) && isAloft(o) && chebyshev(c.pos, o.pos) <= 3);
+      const offense = c.actions.filter((a) => (a.attack || a.multiattack || a.damage?.length) && a.targeting.kind !== 'self').map((a) => (a.multiattack ? findAction(c, a.multiattack[0] as string) ?? a : a));
+      if (up && offense.length > 0 && offense.every((a) => a.targeting.kind === 'creature' && a.targeting.melee) && meleeBlocked(c, up, 1)) {
+        cantReachSaid.add(c.id);
+        FLIGHT.stats.blocked += 1;
+        log(`${c.name} can't reach ${up.name}.`);
+      }
+    }
     noOpportunity.delete(c.id);
     fleetAttacked.delete(c.id);
     lightMain.delete(c.id);
@@ -5559,6 +5666,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           if (!oa || oa.targeting.kind !== 'creature') continue;
           const reach = oa.targeting.range;
           if (chebyshev(c.pos, h.pos) > reach || chebyshev(next, h.pos) <= reach) continue;
+          // HOUSE RULE (flight): a mover out of the reach of a grounded melee foe (aloft, or the foe aloft) provokes nothing from it.
+          if (meleeBlocked(h, c, reach)) continue;
           flush();
           reactionUsed.add(h.id);
           const act = opportunityChoice(h, oa, c);
@@ -5583,11 +5692,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (!hasFlag(h, 'longReach') || !isAlive(h) || !areHostile(c, h) || noReaction(h) || isIncapacitated(h) || noOpportunity.has(h.id)) continue;
         const oa = opportunityAction(h);
         if (!oa || oa.targeting.kind !== 'creature' || !oa.effects?.includes('reachMain')) continue;
+        if (meleeBlocked(h, c, oa.targeting.range)) continue;
         if (chebyshev(c.pos, h.pos) > oa.targeting.range && chebyshev(next, h.pos) <= oa.targeting.range) entering.push({ h, oa });
       }
       const sc = stepFor(c, c.pos, next);
       const from = c.pos;
       c.pos = { x: next.x, y: next.y };
+      if (isAloft(c) && lowCeilingHere(c.pos)) land(c, 'ceiling');
       turn.movementLeft -= sc;
       segment.push({ x: next.x, y: next.y });
       for (const { h, oa } of entering) {
@@ -5662,6 +5773,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (opener.has(c.id) && isSpellAction(a) && !a.attack) revealOpener(c);
     // Vanish: a hostile spell or effect that is not an attack roll also gives the hero away.
     if (c.id === 'player' && !a.attack && !a.multiattack && (a.save || a.damage?.length) && !(a.targeting.kind === 'creature' && a.targeting.friendly) && a.targeting.kind !== 'self') revealHero(c);
+    if (a.effects?.includes('takeOff')) return takeOff(c);
+    if (a.effects?.includes('land')) {
+      flightMoved.add(turnKey());
+      return land(c, 'chosen');
+    }
     const cost = actionCost(c, a);
     if (cost === 'action') {
       const weight = poolWeight(c, a);
@@ -6295,6 +6411,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       const out = [...c.actions];
       if (canBreakFree(c) && !out.some((a) => a.id === BREAK_FREE_ID)) out.push(breakFreeAction());
       if (canTopple(c)) out.push(toppleAction());
+      if (isAloft(c)) out.push(landAction());
+      else if (canFly(c) && FLIGHT.enabled) out.push(takeOffAction());
       if (canRing(c)) out.push(ringAction());
       // A friend next to someone in the freezing water of broken ice can pull it out.
       if (icy.size > 0 && all.some((o) => o !== c && icy.has(o.id) && isAlive(o) && areAllies(o, c) && chebyshev(o.pos, c.pos) <= 1)) out.push(pullOutAction());
@@ -6398,6 +6516,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (command.type === 'move') {
         doMove(c, command.path);
       } else doAction(c, findAction(c, command.actionId) as ActionDef, command.targetId, command.point);
+      settleAloft();
       if (!checkOver() && (!isAlive(c) || (c.downed && c.id === turn.creatureId))) advance();
       return events;
     },

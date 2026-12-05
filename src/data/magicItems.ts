@@ -1709,6 +1709,22 @@ function build(): MagicFamily[] {
       }),
     ]),
   );
+  // Winged Boots (SRD 5.2, uncommon, attunement): a fly speed equal to the walking speed for up to 4 hours a day. HOUSE RULE: 3 fights of
+  // flight a long rest (see FLIGHT.bootsFights); in a fight the wearer may be aloft (src/rules/flight.ts).
+  families.push(
+    fam('winged_boots', 'Winged Boots', [
+      wondrous({
+        id: 'winged_boots',
+        name: 'Winged Boots',
+        family: 'winged_boots',
+        slot: 'feet',
+        rarity: 'uncommon',
+        attunement: true,
+        passives: [{ type: 'flight', fights: 3 }],
+        description: 'Fly for 3 fights between long rests: rise out of the reach of melee foes.',
+      }),
+    ]),
+  );
   // The SRD ring stops Paralyzed/Restrained only from magic; here it blocks both conditions from every source.
   families.push(
     fam('ring_of_free_action', 'Ring of Free Action', [

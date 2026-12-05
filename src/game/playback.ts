@@ -500,6 +500,8 @@ export class Playback {
   private feature(e: Extract<GameEvent, { type: 'feature' }>, ahead: readonly GameEvent[] = []): void {
     const { state, deps } = this.ctx;
     const audio = deps.audio;
+    // HOUSE RULE (flight): the model rises with Take Off and settles on Land or a fall.
+    if (e.id === 'takeOff' || e.id === 'land' || e.id === 'fall') deps.renderer.setEntityState(e.creatureId, { aloft: e.id === 'takeOff' });
     let sound = FEATURE_SOUND[e.id];
     if (e.id === 'slam') {
       // A pushed creature hit fire or spikes: the sound follows the damage that comes next.
@@ -875,6 +877,7 @@ export class Playback {
         // Any Hunter's Mark reticle left (the hero fled or fell) goes with the fight, and so do the Death Throe's embers, ice and haze.
         this.marked.clear();
         this.expireThroe(Infinity);
+        r.setEntityState(state.player.id, { aloft: false });
         for (const m of state.monsters) r.setEntityState(m.creature.id, { marked: false, lost: false });
         // Armor auras last the fight; so do shackles and veils.
         this.clearStatuses();

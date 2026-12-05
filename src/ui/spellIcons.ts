@@ -25,6 +25,7 @@ export const SPELL_ICON_ALIASES: Readonly<Record<string, string>> = {
   blade_ward: 'shield',
   protection_from_evil_and_good: 'shield_of_faith',
   freedom_of_movement: 'longstrider',
+  fly: 'longstrider',
   false_life: 'armor_of_agathys',
   // Summon spells and Power Words borrow a painting until they get their own.
   call_wild_spirit: 'conjure_animals',

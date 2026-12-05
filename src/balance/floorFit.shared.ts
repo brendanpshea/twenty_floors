@@ -1,3 +1,4 @@
+import { FLIGHT } from '../rules/flight';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
@@ -30,6 +31,15 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
   pc = applyRally(pc);
+  // FIT_FLY=off|spell|boots (experiment, HOUSE RULE flight): off, the Warlock bot never goes aloft (the baseline); spell, it casts Fly (class level 5) and takes off;
+  // boots, it wears Winged Boots from floor 3 (a third attunement: the last one worn is given up) and takes off, with no Fly spell.
+  const fitFly = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_FLY'];
+  FLIGHT.lowCeilings = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_FLY_CEIL'] !== 'none';
+  FLIGHT.bootsFights = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_FLY_CHARGES'] ?? 3);
+  if (fitFly) {
+    FLIGHT.bot = fitFly !== 'off';
+    FLIGHT.castFly = fitFly === 'spell';
+  }
   // FIT_POLICY=always: the harness hero uses its riders (Smite, Hunter's Mark) at every chance.
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_POLICY'] === 'always') pc = { ...pc, riderPolicy: { smite: 'always', mark: 'always' } };
   // FIT_MARK=off|smart|always (experiment): the Ranger's Hunter's Mark policy (it costs the bonus action, so a two-blade Ranger gives up its off-hand attack for it).
@@ -38,6 +48,11 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_SMITH=1: the plain gear is what the smith's gold bought on the way (withSmithGear); the schedule gives only its treasure.
   if (fitSmith()) pc = withSmithGear(pc, depth);
   pc = scheduleGear(pc);
+  if (fitFly === 'boots' && depth >= 3 && pc.build.classId === 'warlock') {
+    // The boots take the feet slot and the third attunement (the last one the schedule worn is given up: `dropped` is printed by the report).
+    const attuned = (pc.attuned ?? []).slice(0, 2);
+    pc = { ...pc, worn: { ...pc.worn, feet: 'winged_boots' }, attuned: [...attuned, 'winged_boots'] };
+  }
   // FIT_NO_SHIELD=1 (experiment): the harness hero carries no shield (an archer by the SRD two-handed bow rule).
   if ((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_SHIELD'] && pc.equipped.offHand && getItem(pc.equipped.offHand)?.kind === 'shield') pc = { ...pc, equipped: { ...pc.equipped, offHand: undefined } };
   // FIT_RUNES=1 (experiment): runed weapons in the place of the scheduled +N ones (see withRunes).

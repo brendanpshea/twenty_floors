@@ -84,6 +84,7 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'blur',
   'misty_step',
   'haste',
+  'fly',
   'greater_invisibility',
   'conjure_woodland_beings',
   'conjure_animals',

@@ -66,6 +66,8 @@ export const BUFFS: Record<string, BuffDef> = Object.fromEntries(
     // Warm shield: resistance to cold; a creature that hits you with a melee attack takes 2d8 fire. (The chill shield is the mirror image and is not offered.)
     b({ id: 'fire_shield', name: 'Fire Shield', level: 4, concentration: false, fights: 1, passives: [{ type: 'resistance', damageType: 'cold' }, { type: 'retaliate', dice: '2d8', damageType: 'fire' }], summary: 'Cold resistance. Creatures that hit you in melee take 2d8 fire damage.', potion: { rarity: 'rare' } }),
     // Three duplicates; a hit is turned onto one of them on a d6 roll of 3 or higher for any duplicate left.
+    // Fly: the flight passive (narrow flight, and the hero may be aloft: src/rules/flight.ts). Concentration; the spell's flight is not the Winged Boots' charge.
+    b({ id: 'fly', name: 'Fly', level: 3, concentration: true, fights: 1, passives: [{ type: 'flight' }], summary: 'Fly: rise out of the reach of melee foes (free Take Off). Concentration.' }),
     b({ id: 'mirror_image', name: 'Mirror Image', level: 2, concentration: false, fights: 1, passives: [{ type: 'mirrorImage', images: 3 }], summary: 'Three illusory duplicates can take hits meant for you.', potion: { rarity: 'uncommon' } }),
     // The first time you would drop to 0 hit points you drop to 1 instead, and the spell ends.
     b({ id: 'death_ward', name: 'Death Ward', level: 4, concentration: false, fights: 3, passives: [{ type: 'deathWard' }], summary: 'The first time you would drop to 0 hit points, you drop to 1 instead.', potion: { rarity: 'rare' } }),

@@ -7,6 +7,7 @@ import { slotReserve } from './partyHeal';
 import { FORM_SPELL_IDS, formsOff } from '../data/shapeForms';
 import { isBigTarget, isHardFight, conjurePoint } from './spellPolicy';
 import { summonSpellOrder } from './castPolicy';
+import { FLIGHT, meleeDominant } from './flight';
 import { highestSlot, lowestSlot, slotsLeft, spendSlot } from './slots';
 import { getSpell } from './spells';
 import { areHostile, clone, isAlive } from './util';
@@ -319,7 +320,16 @@ function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): strin
     out.push(form);
     return out;
   }
-  const spirits = callSpirit ? summonIds(toCreature(pc, { x: 0, y: 0 })).filter((id) => have.has(id)) : [];
+  // HOUSE RULE (flight): against mostly melee-only foes the Fly spell takes the place of the spirit (the same concentration); the hero rises when the fight starts.
+  const flyFirst = FLIGHT.enabled && FLIGHT.bot && FLIGHT.castFly && have.has('fly') && meleeDominant(living) && !standing;
+  if (flyFirst) {
+    const lvl = lowestSlot(res, 3);
+    if (lvl !== null && slotsLeft(res) - 1 >= reserve) {
+      spendSlot(res, lvl);
+      out.push('fly');
+    }
+  }
+  const spirits = callSpirit && !out.includes('fly') ? summonIds(toCreature(pc, { x: 0, y: 0 })).filter((id) => have.has(id)) : [];
   for (const id of [...spirits.slice(0, 1), ...(isHardFight([...living]) || boss ? ['armor_of_agathys', 'mirror_image'] : [])]) {
     if (!have.has(id)) continue;
     const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);

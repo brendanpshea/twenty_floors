@@ -1,6 +1,7 @@
 import { describe, it } from 'vitest';
 import { measureFloor } from './floorFit.shared';
 import { TALK_STATS } from './floor';
+import { FLIGHT } from '../rules/flight';
 
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
 
@@ -32,6 +33,7 @@ describe('cleric comparison', () => {
     delete env['FIT_CLASS'];
     delete env['FIT_KIT'];
     if (classes.includes('warlock')) lines.push(`disguise talk (${env['FIT_NO_DISGUISE'] ? 'talk off' : 'talk on'}): ${JSON.stringify(TALK_STATS)}`);
+    if (env['FIT_FLY']) lines.push(`flight (FIT_FLY=${env['FIT_FLY']}): ${JSON.stringify(FLIGHT.stats)}`);
     console.log(`floors  ${floors.map((f) => String(f).padStart(3) + '          ').join(' ')}\n${lines.join('\n')}`);
   }, 3_000_000);
 });

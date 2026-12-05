@@ -551,7 +551,7 @@ class RendererImpl implements RendererWithDebug {
 
   setEntityState(
     id: string,
-    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; silhouette?: number; searchable?: boolean; keyed?: boolean; breath?: boolean; badge?: string | null },
+    state: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; silhouette?: number; searchable?: boolean; keyed?: boolean; breath?: boolean; badge?: string | null; aloft?: boolean },
   ): void {
     this.entities.setState(id, state);
   }

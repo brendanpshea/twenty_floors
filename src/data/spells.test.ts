@@ -83,6 +83,7 @@ const EXPECTED_IDS = [
   'fireball',
   'lightning_bolt',
   'haste',
+  'fly',
   'slow',
   'hypnotic_pattern',
   'fear',

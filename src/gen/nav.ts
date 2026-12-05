@@ -4,6 +4,7 @@ import { lineOfSight } from './sight';
 import { PROP_OBSTACLE } from './obstacles';
 import { FloorHazards } from '../core/hazards';
 import { LairFx } from '../core/lair';
+import { ceilingLow } from '../rules/flight';
 
 /** 0 = blocked, 1 = normal, 2 = water or difficult terrain (plan.difficult). Blocking props make a cell blocked. */
 export function buildCost(plan: FloorPlan): Uint8Array {
@@ -427,6 +428,7 @@ export function createNavGrid(plan: FloorPlan): NavGrid {
         sight[i] = closed ? CellKind.Wall : (kinds[i] as number);
       }
     },
+    lowCeilingAt: (p) => ceilingLow(plan, p),
     get bossRoomCells(): readonly GridPos[] {
       if (bossCells === null) {
         bossCells = [];

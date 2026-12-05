@@ -980,6 +980,22 @@ export const SPELLS: SpellDef[] = [
     damage: [{ dice: '8d6', type: 'lightning' }],
   },
   {
+    id: 'fly',
+    name: 'Fly',
+    level: 3,
+    school: 'transmutation',
+    lists: ['warlock', 'wizard'],
+    castingTime: 'action',
+    concentration: true,
+    durationRounds: 100,
+    description:
+      'You gain a flying speed for up to 10 minutes (a whole fight), concentration. HOUSE RULE: you may rise about 15 feet (a free Take Off): melee foes without reach or wings cannot hit you and you cannot melee them. Not under a low ceiling; if the spell ends aloft you fall (1d6, Prone).',
+    icon: 'spell',
+    targeting: { kind: 'self' },
+    resolution: 'buff',
+    effects: ['buff:fly'],
+  },
+  {
     id: 'haste',
     name: 'Haste',
     level: 3,

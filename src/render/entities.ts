@@ -153,6 +153,10 @@ export class Entity {
   targetRing: Mesh | null = null;
   /** A faint red ring at an enemy's feet, so a dark creature in a dark room can still be found (hidden once it dies). */
   footRing: Mesh | null = null;
+  /** HOUSE RULE (flight): how high the model floats now and where it is headed (world units), and the soft shadow left on the ground. */
+  lift = 0;
+  liftTarget = 0;
+  liftShadow: Mesh | null = null;
   bar: Group | null = null;
   barFill: Sprite | null = null;
   baseAction: AnimationAction | null = null;
@@ -687,10 +691,11 @@ export class EntityManager {
 
   setState(
     id: string,
-    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean; breath?: boolean; badge?: string | null },
+    st: { selected?: boolean; targetable?: boolean; hpFraction?: number; dead?: boolean; visible?: boolean; scale?: number; veil?: number; silhouette?: number; images?: number; marked?: boolean; lost?: boolean; statuses?: string[]; searchable?: boolean; keyed?: boolean; breath?: boolean; badge?: string | null; aloft?: boolean },
   ): void {
     const e = this.entities.get(id);
     if (!e) return;
+    if (st.aloft !== undefined) e.liftTarget = st.aloft ? CELL * 0.75 : 0;
     if (st.searchable !== undefined && st.searchable !== e.searchable) {
       e.searchable = st.searchable;
       this.pickDirty = true;
@@ -912,6 +917,11 @@ export class EntityManager {
       this.scanOpponents();
     }
     for (const e of this.entities.values()) {
+      if (e.lift !== e.liftTarget) {
+        const d = e.liftTarget - e.lift;
+        e.lift = Math.abs(d) < 0.01 ? e.liftTarget : e.lift + d * Math.min(1, sdt * 6);
+      }
+      if (e.lift > 0 || e.liftShadow) this.updateLiftShadow(e);
       if (e.veil !== e.veilTarget) {
         const d = e.veilTarget - e.veil;
         e.veil = Math.abs(d) < 0.01 ? e.veilTarget : e.veil + d * Math.min(1, sdt * 5);
@@ -1421,7 +1431,7 @@ export class EntityManager {
     // apply
     const b = e.body;
     const base = e.scale;
-    b.position.set(0, bobY, 0);
+    b.position.set(0, bobY + e.lift + (e.lift > 0 ? 0.05 * Math.sin(this.time * 2.4) : 0), 0);
     b.rotation.x = rotX;
     b.rotation.z = rotZ;
     const wk = e.spec.widthScale ?? 1;
@@ -1697,6 +1707,29 @@ export class EntityManager {
     this.setMarked(e, false);
     this.setKeyed(e, false);
     this.setBadge(e, null);
+  }
+
+  private liftShadowGeo = new CircleGeometry(0.55, 24);
+  private liftShadowMat = new MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false });
+
+  /** A soft dark disc on the ground under a creature that floats; it fades as the creature settles. */
+  private updateLiftShadow(e: Entity): void {
+    if (e.lift <= 0.01 && e.liftTarget === 0) {
+      if (e.liftShadow) {
+        e.root.remove(e.liftShadow);
+        e.liftShadow = null;
+      }
+      return;
+    }
+    if (!e.liftShadow) {
+      e.liftShadow = new Mesh(this.liftShadowGeo, this.liftShadowMat);
+      e.liftShadow.rotation.x = -Math.PI / 2;
+      e.liftShadow.position.y = 0.07;
+      e.liftShadow.renderOrder = 1;
+      e.root.add(e.liftShadow);
+    }
+    e.liftShadow.scale.setScalar(Math.max(0.5, e.height * 0.7) * (1 - 0.25 * Math.min(1, e.lift / CELL)));
+    e.liftShadow.visible = !e.dead;
   }
 
   private setStatuses(e: Entity, ids: string[]): void {

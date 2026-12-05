@@ -297,6 +297,8 @@ export class Hud {
   private readonly timedEl = h('div', 'tf-chips tf-timed');
   /** Vanish: "Hidden" while every enemy has lost track of the hero. */
   private readonly hiddenChip = h('span', 'tf-chip tf-chip--hidden');
+  /** HOUSE RULE (flight): "Flying" while the hero is aloft. */
+  private readonly flyChip = h('span', 'tf-chip tf-chip--hidden');
   /** HOUSE RULE (Downed, not dead): "Down" with the death save pips, or "Stable". */
   private readonly downChip = h('div', 'tf-down');
   private readonly downLabel = h('span', 'tf-down-label');
@@ -530,13 +532,19 @@ export class Hud {
       title: 'Hidden',
       body: 'Hidden: end your turn out of sight to hide. Attacking reveals you.',
     }));
+    this.flyChip.append(createIcon('eye-off'), document.createTextNode(' Flying'));
+    this.flyChip.hidden = true;
+    this.tip.attach(this.flyChip, () => ({
+      title: 'Flying',
+      body: 'About 15 feet up: melee foes without reach or wings cannot hit you, and you cannot melee them. Spells and arrows work as ever. Land from the action bar; under a low ceiling you come down.',
+    }));
     this.downChip.append(this.downLabel, this.downPips);
     this.downChip.hidden = true;
     this.tip.attach(this.downChip, () => ({
       title: 'Down',
       body: 'You are unconscious at 0 HP. At the start of your turn roll a death save: 10 or more is a success, less a failure. Three successes: stable. Three failures: you die. Healing gets you up.',
     }));
-    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.timedEl, this.pipRow, this.detailEl);
+    pMain.append(pHead, this.playerBar.el, this.playerTemp, this.concEl, this.playerConds, this.downChip, this.hiddenChip, this.flyChip, this.timedEl, this.pipRow, this.detailEl);
     pTop.append(this.playerFace, acBadge, pMain);
     player.append(pTop);
     this.playerCondList = chipList(this.playerConds);
@@ -1076,6 +1084,7 @@ export class Hud {
     this.playerCondList.sync(p.conditions);
     this.playerConds.hidden = p.conditions.length === 0;
     this.hiddenChip.hidden = !p.hidden;
+    this.flyChip.hidden = !p.aloft;
     this.syncDown(p.down);
     const timed = p.timed ?? [];
     const prepared = p.prepared ?? [];

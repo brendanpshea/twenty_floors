@@ -13,6 +13,7 @@ import { trimMove } from './hazardView';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
 import { OBJECTIVES, RING_ID, TOPPLE_ID } from './objectives';
 import { ESCAPES } from './escape';
+import { isAloft, meleeBlocked } from './flight';
 
 /** Hard cap on commands per AI turn; reaching it forces endTurn. (A level 20 hero: four attacks, two surges, moves, bonus actions.) */
 export const MAX_AI_STEPS = 24;
@@ -389,6 +390,16 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
         }
       }
       return searchMove(combat, nav, c, known, occupiedByOther) ?? closestApproach(combat, nav, c, known, occupiedByOther) ?? end;
+    }
+  }
+  // HOUSE RULE (flight, src/rules/flight.ts): a grounded melee-only creature cannot touch an aloft foe: it turns on the foes it can reach (the companion,
+  // a summon, a hero on the ground), and when only aloft ones are left it closes in and waits (the hero's spells and arrows are the fight).
+  if (c.faction === 'enemy' && hostiles.some((h) => isAloft(h))) {
+    const melee = c.actions.filter((a) => isOffense(a));
+    if (melee.length > 0 && melee.every((a) => isMeleeOption(c, a))) {
+      const reach = Math.max(1, ...melee.map((a) => reachOf(c, a)));
+      const can = hostiles.filter((h) => !meleeBlocked(c, h, reach));
+      if (can.length > 0) hostiles = can;
     }
   }
   if (hostiles.length === 0) return end;

@@ -336,6 +336,8 @@ export interface NavGrid {
    * Only grids made by `createNavGrid` have it.
    */
   convertCell?(p: GridPos, to: 'chasm' | 'water' | 'plain'): void;
+  /** HOUSE RULE (flight): whether the ceiling over this cell is too low to be aloft (src/rules/flight.ts). Absent on hand-made grids: never low. */
+  lowCeilingAt?(p: GridPos): boolean;
   /** The walkable cells of the floor's boss room (for lair actions), when the plan has one. */
   readonly bossRoomCells?: readonly GridPos[];
   /** Make these cells difficult terrain (cost 2) or ordinary again, on THIS grid only (lair actions: slick ice, roots, slime). */
@@ -1123,7 +1125,7 @@ export type PassiveEffect =
   /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). `extra`: the most extra charges one cast may spend to cast at a higher level (SRD wands: +1 spell level per extra charge); each is its own action. */
   | { type: 'castSpell'; spellId: string; charges: number; saveDc?: number; attackBonus?: number; extra?: number }
   /** Narrow flight: crosses pits, lava and water freely, cannot end a move over a pit or lava, cannot be pushed into one. */
-  | { type: 'flight' }
+  | { type: 'flight'; /** Winged Boots (HOUSE RULE): the fights of flight a long rest gives; absent: unlimited. */ fights?: number }
   /**
    * Freedom of Movement (the rest of it; a potion adds the conditionImmunity passives for paralyzed, restrained, grappled and slowed):
    * grapples and restraints already on the bearer fall away, difficult terrain costs no extra movement, and nothing slows it.
@@ -2259,6 +2261,8 @@ export interface Renderer3D {
       statuses?: string[];
       /** A small "?" hovers above an enemy that lost track of the hero (Vanish). */
       lost?: boolean;
+      /** HOUSE RULE (flight): floats about 15 feet up with a shadow below. */
+      aloft?: boolean;
       /** A fallen body that can be searched: it stays pickable (a tap walks the hero to it). */
       searchable?: boolean;
       /** A small gold key glints over the entity: the floor's key-carrier, or the hero holding the key up for a moment. */
@@ -2449,6 +2453,8 @@ export interface HudModel {
     prepared?: { name: string; hint: string }[];
     /** Vanish: every enemy has lost track of the hero (the "Hidden" chip). */
     hidden?: boolean;
+    /** HOUSE RULE (flight): the hero is aloft (the "Flying" chip). */
+    aloft?: boolean;
     /** HOUSE RULE (Downed, not dead): the hero is down at 0 HP, with its death save counts ("Down" chip with pips; "Stable" when stable). */
     down?: { successes: number; failures: number; stable: boolean };
     /** Passing effects from potions and the like: "Flying, 1 fight left". */

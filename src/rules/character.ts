@@ -60,6 +60,7 @@ import { SUMMON_SPECS } from './summon';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { ARROW_RULE, usesBow } from './arrows';
 import { plainGearOf } from './plainGear';
+import { FLIGHT } from './flight';
 import { PASSIVE_FLAGS, canAttuneTo, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
 import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesHasFlag, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, speciesSize, POUNCE_CELLS, POUNCE_KEY, type SpeciesDef } from './species';
 import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
@@ -869,6 +870,8 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
     resources['_hover'] = flagPool('hover');
     for (const h of ['fall', 'lava'] as const) resources[PASSIVE_FLAGS.ignorePrefix + h] = flagPool('ignore_' + h);
   }
+  // Winged Boots (HOUSE RULE): a few fights of flight between long rests; the first Take Off of a fight spends one.
+  for (const p of ps) if (p.type === 'flight' && p.fights !== undefined) resources['_wings'] = { name: 'Winged Boots', current: pc.resources['_wings']?.current ?? FLIGHT.bootsFights, max: FLIGHT.bootsFights, refresh: 'longRest' };
   for (const p of ps) if (p.type === 'ignoreHazard') resources[PASSIVE_FLAGS.ignorePrefix + p.hazard] = flagPool('ignore_' + p.hazard);
   // Spell effects (see src/data/buffs.ts).
   if (hasPassive(pc, 'deathWard')) resources[PASSIVE_FLAGS.deathWard] = { name: 'Death Ward', current: 1, max: 0, refresh: 'longRest' };
@@ -1384,6 +1387,9 @@ export function syncFromCreature(pc: PlayerCharacter, creature: Creature): Playe
   // and Mirror Image keeps only the duplicates that are left.
   const spent = (type: string): boolean => creature.resources[PASSIVE_FLAGS.spentPrefix + type] !== undefined;
   if (next.timed) next.timed = next.timed.filter((t) => !t.passives.some((p) => spent(p.type)));
+  // Winged Boots: the fights of flight left until the next long rest (HOUSE RULE, src/rules/flight.ts).
+  const wings = creature.resources['_wings'];
+  if (wings) next.resources['_wings'] = { ...wings };
   const images = creature.resources[PASSIVE_FLAGS.mirror];
   if (images && images.current > 0) next.resources[PASSIVE_FLAGS.mirror] = { ...images };
   else delete next.resources[PASSIVE_FLAGS.mirror];

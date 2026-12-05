@@ -8,7 +8,8 @@ import { controlCommand } from './controlPolicy';
 import { concentratingOn, fxVal } from './spells';
 import { averageDice } from './dice';
 import { abilityMod } from './util';
-import { areAllies, areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, hasFlag, isAlive } from './util';
+import { FLIGHT, isAloft, meleeDominant, meleeOnlyThreat } from './flight';
 
 /**
  * The scripted Warlock (the autoplay bot and the balance harness; called from `spellCommand`). Eldritch Blast every turn at the foe that matters
@@ -114,12 +115,50 @@ function stepToSight(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Cre
   return path && path.length > 0 ? { type: 'move', path } : null;
 }
 
+/**
+ * HOUSE RULE (flight, src/rules/flight.ts): with melee-only foes in the room the Warlock goes aloft (a free Take Off) and stays out of their reach, casting
+ * Fly first in the early rounds of a fight with several of them when it holds nothing better in concentration (the Hex is dropped for it, a spirit is not).
+ * It lands only when it has to (a low ceiling does that by itself). Null: nothing to do about flight this turn.
+ */
+function flightCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav?: NavGrid): Command | null {
+  if (!FLIGHT.enabled || !FLIGHT.bot) return null;
+  if (isAloft(c)) return null;
+  // Only a hero that can rise: it flies already (boots, a potion, a spell still on) or has the Fly spell, a Pact slot and the concentration to cast it.
+  const flies = hasFlag(c, 'hover');
+  const fly0 = c.actions.find((a) => a.id === 'spell_fly');
+  if (!flies && (!FLIGHT.castFly || !fly0 || slotsLeft(c.resources) < 1 || combat.round > 2 || !combat.canUse(fly0.id).ok)) return null;
+  if (!flies && concentratingOn(c) !== null && !/hex/i.test(String(concentratingOn(c)))) return null;
+  const here = nav?.lowCeilingAt?.(c.pos) === true;
+  const melee = hostiles.filter(meleeOnlyThreat);
+  if (!meleeDominant(hostiles)) return null;
+  // Under a low ceiling (a doorway, a corridor): step into the room first, to the nearest cell with air above it.
+  if (here && nav) {
+    if (combat.turn.movementLeft <= 0) return null;
+    const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
+    const open = combat.reachable().filter((r) => r.cost > 0 && !occupied(r.pos) && !nav.lowCeilingAt?.(r.pos)).sort((a, b) => a.cost - b.cost)[0];
+    if (!open) return null;
+    const path = nav.findPath(c.pos, open.pos, { blocked: occupied, maxCost: combat.turn.movementLeft });
+    return path && path.length > 0 ? { type: 'move', path } : null;
+  }
+  if (combat.canUse('take_off').ok) return { type: 'action', actionId: 'take_off' };
+  // Not flying yet: the Fly spell (an action and a Pact slot, the concentration), early, against a group or a big melee foe.
+  const fly = c.actions.find((a) => a.id === 'spell_fly');
+  if (!FLIGHT.castFly || !fly || hasFlag(c, 'hover') || combat.turn.actionUsed || combat.round > 2 || !combat.canUse(fly.id).ok) return null;
+  const held = concentratingOn(c);
+  if (held !== null && !/hex/i.test(String(held))) return null;
+  if (melee.length < (held !== null ? 3 : 2) && !melee.some(isBig)) return null;
+  if (slotsLeft(c.resources) < 1) return null;
+  return { type: 'action', actionId: fly.id };
+}
+
 export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
   const eb = c.actions.find((a) => a.id === 'spell_eldritch_blast');
   if (!eb) return null;
   const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
   if (hostiles.length === 0) return null;
   const turn = combat.turn;
+  const up = flightCommand(combat, c, hostiles, nav);
+  if (up) return up;
   if (turn.actionUsed) {
     // The turn's action is spent. HOUSE RULE Point-Blank Pact: a foe next to the Warlock costs its spells nothing, so there is no reason to
     // keep away from them (it used to back off for the disadvantage); it stays put. (WL_KITE=1 brings the old retreat back, for measuring.)
