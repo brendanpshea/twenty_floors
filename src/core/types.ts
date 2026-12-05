@@ -544,12 +544,14 @@ export interface RiderDef {
   spell?: string;
   /** 'onHit': after a hit (not on the hero's reactions). 'onAttackTarget': before the attack roll against a creature. */
   trigger: 'onHit' | 'onAttackTarget';
-  /** It takes the bonus action. */
-  cost: 'bonus';
+  /** 'bonus': it takes the bonus action. 'free': it takes no action (Eldritch Smite, once per turn). */
+  cost: 'bonus' | 'free';
   /** Slot choice: 'lowest' slot that fits; 'highestOnCritBoss' also takes the highest slot on a critical hit against a boss. Omitted: no slot. */
   slot?: 'lowest' | 'highestOnCritBoss';
   /** Lowest slot level it can use (default 1). */
   slotLevel?: number;
+  /** Auto policy of a smite: this many slots (of its level or higher) are kept unless the hit is a critical hit or against a boss (default 1: the last one). */
+  keep?: number;
   /** Resource pool (class resourcesAt) whose uses are spent before any slot. */
   freeUses?: string;
   effect:
@@ -1316,7 +1318,7 @@ export interface ClassInfo {
   /** Suggested standard-array assignment for the class's default play style. */
   recommendedAbilities: AbilityScores;
   /** The subclasses to pick from on the class card (one entry: no choice). Absent: none. */
-  subclasses?: { id: string; name: string; summary: string; castingAbility?: Ability }[];
+  subclasses?: SubclassInfo[];
   /** Spellcasting ability of the class (a subclass may override it), if it casts. */
   castingAbility?: Ability;
   /** Level-1 fighting styles the class offers (the options of its `fightingStyle` choice), empty when it has none. */
@@ -1331,8 +1333,24 @@ export interface ClassInfo {
   presets?: BuildPreset[];
 }
 
+/** A subclass on a class card (creation screen). */
+export interface SubclassInfo {
+  id: string;
+  name: string;
+  summary: string;
+  castingAbility?: Ability;
+  /** The ability the default score plan puts first (default: Strength, or Dexterity for an archer): the Bound Blade warlock fights with Charisma. */
+  mainAbility?: Ability;
+  /** The starting kits that fit this subclass (default: every kit of the class), the first being the default. */
+  kitIds?: string[];
+  /** Level-1 choices a card of this subclass starts with (ChoiceSlot.key -> option id), e.g. the invocation of a patron. */
+  defaultChoices?: Record<string, string>;
+}
+
 /** A coherent starting build for a class: abilities and class choices that fit together. */
 export interface BuildPreset {
+  /** Only for heroes of this subclass of the class (absent: the class's first subclass). */
+  subclass?: string;
   id: string;
   name: string;
   /** One sentence on how it plays. */

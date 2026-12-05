@@ -3,7 +3,7 @@ import type { Ability, AbilityScores } from './types';
 /** The parts of a class (ClassDef or ClassInfo) the ability plan reads. */
 export interface CastingSource {
   castingAbility?: Ability;
-  subclasses?: { id: string; castingAbility?: Ability }[];
+  subclasses?: { id: string; castingAbility?: Ability; mainAbility?: Ability }[];
 }
 
 /** Spellcasting ability of a class and subclass (the subclass wins), or undefined for a martial one. */
@@ -29,7 +29,8 @@ const STANDARD_ARRAY = [15, 14, 13, 12, 10, 8];
  */
 export function defaultAbilityPlan(cls: CastingSource, subclassId: string | undefined, styleId: string | undefined, array: readonly number[] = STANDARD_ARRAY): AbilityPlan {
   const sorted = [...array].sort((a, b) => b - a);
-  const main: Ability = styleId === 'archery' || styleId === 'twoWeaponFighting' ? 'dex' : 'str';
+  // A subclass may name its main ability (the Bound Blade Warlock fights with Charisma).
+  const main: Ability = (cls.subclasses ?? []).find((s) => s.id === subclassId)?.mainAbility ?? (styleId === 'archery' || styleId === 'twoWeaponFighting' ? 'dex' : 'str');
   const cast = castingAbilityFor(cls, subclassId);
   const order: Ability[] = [main, 'con'];
   if (cast && !order.includes(cast)) order.push(cast);

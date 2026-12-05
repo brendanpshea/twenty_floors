@@ -98,7 +98,7 @@ export function clericBuild(kit: 'a' | 'b' | string = 'a', species = 'human', ba
 }
 
 /**
- * A Warlock (Fiend Patron) hero: kit 'a' Shadow Caster (no armor, Armor of Shadows; preset warlock_shadow) or 'b' Leather Warlock (studded leather,
+ * A Warlock hero: kit 'c' is the Bound Blade patron (preset warlock_blade: scale mail, shield, longsword, Pact of the Blade); otherwise the Fiend Patron, kit 'a' Shadow Caster (no armor, Armor of Shadows; preset warlock_shadow) or 'b' Leather Warlock (studded leather,
  * Eldritch Mind; preset warlock_leathers). Background defaults to criminal (Alert); the level-ups add Agonizing Blast and the other invocations
  * through `suggestedLevelChoices`. The Warlock is hidden from the creation screen, so this is how the harness gets one.
  */
@@ -106,6 +106,6 @@ export function warlockBuild(kit: 'a' | 'b' | string = 'a', species = 'human', b
   const preset = WARLOCK.presets.find((p) => p.choices['startingKit'] === kit) ?? (WARLOCK.presets[0] as (typeof WARLOCK.presets)[number]);
   const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'warlock' });
   build.choices['startingKit'] = preset.choices['startingKit'] as string;
-  build.choices['subclass'] = 'fiend';
+  build.choices['subclass'] = preset.subclass ?? 'fiend';
   return build;
 }

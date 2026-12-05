@@ -60,6 +60,8 @@ const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
 export function attackAbility(pc: PlayerCharacter): Ability {
   // HOUSE RULE (True Strike built in): a Cleric attacks, with weapons and spells, with Wisdom.
   if (pc.build.classId === 'cleric') return 'wis';
+  // HOUSE RULE (Bound Blade patron, Blade-Bound): the Bound Blade Warlock attacks with weapons with Charisma.
+  if (pc.build.classId === 'warlock' && pc.build.choices['subclass'] === 'bound_blade') return 'cha';
   const creature = toCreature(pc, { x: 0, y: 0 });
   if (isArcher(creature)) return 'dex';
   const { str, dex } = creature.abilities;

@@ -54,8 +54,8 @@ describe('warlock class data', () => {
     expect(WARLOCK.hitDie).toBe(8);
     expect(WARLOCK.saves).toEqual(['wis', 'cha']);
     expect(WARLOCK.castingAbility).toBe('cha');
-    expect(WARLOCK.subclasses?.map((s) => s.id)).toEqual(['fiend']);
-    expect(WARLOCK.presets.length).toBe(2);
+    expect(WARLOCK.subclasses?.map((s) => s.id)).toEqual(['fiend', 'bound_blade']);
+    expect(WARLOCK.presets.length).toBe(3);
     for (const kit of ['a', 'b']) expect(validateBuild(warlockBuild(kit))).toEqual([]);
   });
 

@@ -19,6 +19,8 @@ export function gearBuildOf(pc: PlayerCharacter): GearBuild {
   const dex = archer || ab.dex >= ab.str || finesse || (!main && !!pc.equipped.ranged);
   const light = (i: ItemDef | undefined): boolean => !!i?.weapon?.melee && i.weapon.properties.includes('light');
   const style = archer ? 'bow' : light(main) && light(off) ? 'twoWeapon' : 'none';
+  // The Bound Blade Warlock (HOUSE RULE patron) is a Charisma melee fighter on the martial armor, weapon and shield path: no Dexterity gloves, no Rod, no caster list.
+  if (pc.build.classId === 'warlock' && pc.build.choices['subclass'] === 'bound_blade') return { dex: false, style: 'none', blade: true };
   const caster = pc.build.classId === 'warlock' || pc.build.classId === 'cleric';
   return { dex, style, ...(pc.build.classId === 'warlock' ? { rod: true } : {}), ...(caster ? { caster: true } : {}) };
 }
@@ -42,6 +44,6 @@ export function scheduledGearFor(pc: PlayerCharacter): ScheduledGear {
 
 /** The charged items the schedule gives this hero beyond `scheduledWornFor` (Warlock only; see GEAR_SCHEDULE.casterCharged). */
 export function scheduledChargedFor(pc: PlayerCharacter): { pack: string[]; wand?: { id: string; replaces: string[] } } {
-  if (pc.build.classId !== 'warlock') return { pack: [] };
+  if (pc.build.classId !== 'warlock' || pc.build.choices['subclass'] === 'bound_blade') return { pack: [] };
   return scheduledCharged(pc.level);
 }

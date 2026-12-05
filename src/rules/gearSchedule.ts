@@ -39,6 +39,16 @@ export const GEAR_SCHEDULE = {
     [16, ['cloak_of_protection', 'ring_of_protection', glovesId(23)]],
   ] as [number, string[]][],
   /**
+   * The Bound Blade Warlock (HOUSE RULE patron, src/data/boundBlade.ts) walks the martial medium-armor and shield path (`medium`, `armorBonus`, `weaponBonus`, `shieldBonus` above:
+   * its scale mail, longsword and shield climb with the Ranger's and the Paladin's) and wears the Cloak (5), the Amulet of Health (8: no giant belt helps a Charisma fighter, and
+   * the Amulet is the Warlock's own item) and the Ring of Protection (10). The Luckstone and the Rod of the Pact Keeper (a spell bonus, no use to a blade) are left out.
+   */
+  bladeWorn: [
+    [5, ['cloak_of_protection']],
+    [8, ['cloak_of_protection', 'amulet_of_health']],
+    [10, ['cloak_of_protection', 'amulet_of_health', 'ring_of_protection']],
+  ] as [number, string[]][],
+  /**
    * What a hero with no shield gets in the place of the +N shield (+1 from 8, +2 from 13): a bow hero Bracers of Archery from 5
    * (+2 damage on every arrow); a two-weapon hero the Scimitar of Speed from 16, in the off hand (+2, Nick, and a bonus attack with
    * the full modifier). The Oathbow is NOT scheduled: next to the +3 longbow it is worse on average (see the note on scheduledWorn).
@@ -112,6 +122,8 @@ export interface GearBuild {
   style: 'none' | 'bow' | 'twoWeapon';
   /** A Warlock: the Rod of the Pact Keeper (+1 from 4, +2 from 9, +3 from 15, the weapon bonus steps) is worn in the place of a +N weapon. */
   rod?: boolean;
+  /** A Bound Blade Warlock: the blade list (`GEAR_SCHEDULE.bladeWorn`), the martial armor, weapon and shield path. */
+  blade?: boolean;
   /** A Cleric or Warlock: the caster list (Ring of Protection +1..+3 and the Amulet of Health) in place of the martial one. */
   caster?: boolean;
 }
@@ -130,6 +142,7 @@ export interface GearBuild {
  * rest are shot at 0.6 times. Averaged over a run it is worse than the +3 bow, so the schedule keeps the +3 bow.
  */
 export function scheduledWorn(level: number, build: GearBuild = { dex: false, style: 'none' }): string[] {
+  if (build.blade) return GEAR_SCHEDULE.bladeWorn.reduce<string[]>((v, [from, ids]) => (level >= from ? [...ids] : v), []);
   if (build.caster) return casterWorn(level, build);
   const table = build.dex ? GEAR_SCHEDULE.wornDex : GEAR_SCHEDULE.worn;
   const out = [...table.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), [])];

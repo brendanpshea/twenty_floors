@@ -305,7 +305,9 @@ function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): strin
   // A summon spell lasts up to 3 fights but needs concentration, which the Hex needs too: before a hard fight, with no spirit standing and a slot to spare, the best spirit is called
   // first (no Hex while it holds the concentration); otherwise the Hex goes on with the first blast. (WL_SPIRIT=0 turns the spirits off, for measuring.)
   const standing = (pc.summons ?? []).some((s) => !s.dead && s.hp > 0);
-  const callSpirit = !standing && (isHardFight([...living]) || boss) && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_SPIRIT'] !== '0';
+  // The Bound Blade (HOUSE RULE patron) fights in melee and keeps its Pact slots for the Hex and Eldritch Smite: no spirit and no flight (concentration), only the wards, with slots to spare.
+  const blade = pc.build.choices['subclass'] === 'bound_blade';
+  const callSpirit = !blade && !standing && (isHardFight([...living]) || boss) && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_SPIRIT'] !== '0';
   // HOUSE RULE (Mystic Arcanum, level 17): a hard or boss fight opens with the best Shapechange form that is on offer. In the form no spells are cast, so the Pact slots go
   // into the wards first (Armor of Agathys, Mirror Image) and no spirit is called (it needs the concentration the form uses).
   const form = !formsOff() && (isHardFight([...living]) || boss) && (pc.resources['arcanum9']?.current ?? 0) > 0 ? [...have].find((id) => FORM_SPELL_IDS.has(id)) : undefined;
@@ -321,7 +323,7 @@ function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): strin
     return out;
   }
   // HOUSE RULE (flight): against mostly melee-only foes the Fly spell takes the place of the spirit (the same concentration); the hero rises when the fight starts.
-  const flyFirst = FLIGHT.enabled && FLIGHT.bot && FLIGHT.castFly && have.has('fly') && meleeDominant(living) && !standing;
+  const flyFirst = !blade && FLIGHT.enabled && FLIGHT.bot && FLIGHT.castFly && have.has('fly') && meleeDominant(living) && !standing;
   if (flyFirst) {
     const lvl = lowestSlot(res, 3);
     if (lvl !== null && slotsLeft(res) - 1 >= reserve) {

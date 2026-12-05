@@ -151,11 +151,56 @@ function flightCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav
   return { type: 'action', actionId: fly.id };
 }
 
+/** Experiment knobs of the Bound Blade bot (the harness sets them from the environment; see src/balance/floorFit.shared.ts). */
+export const BLADE_BOT = {
+  /** 'brand': the Brand is the first bonus action of a fight (the Hex follows on the next turn); 'hex': the Hex rides on the first attack, the Brand follows. */
+  first: 'brand' as 'brand' | 'hex',
+  /** Brand only fights that are worth a use: a boss, an elite, a leveled foe, three or more foes, or this many hit points in the room. */
+  minRoomHp: 40,
+  /** Eldritch Blast when nothing can be reached in melee this turn (off: the shared logic always walks up). */
+  blast: true,
+};
+
+/**
+ * The Bound Blade Warlock (HOUSE RULE patron, src/data/boundBlade.ts): a melee fighter. Round one the Brand (a bonus action, a short-rest power) goes on the biggest threat
+ * worth it; the Hex rides on the first attack with the bonus action when it is free (the Brand comes first in the default order), the shared logic closes in and strikes with the pact weapon (Extra Attack
+ * from 5, Eldritch Smite by its rider policy: the engine spends the Pact slots on bosses, elites, crits and finishing blows). Eldritch Blast only when no foe can be reached in melee this turn.
+ * Null: the shared melee logic plays the turn.
+ */
+function bladeCommand(combat: CombatApi, c: Creature, hostiles: Creature[], nav?: NavGrid): Command | null {
+  const turn = combat.turn;
+  if (turn.actionUsed) return null;
+  const form = formOpener(combat, c);
+  if (form) return form;
+  const brand = c.actions.find((a) => a.id === 'brand');
+  const worth = isHardFight(hostiles) || hostiles.reduce((n, h) => n + h.hp, 0) >= BLADE_BOT.minRoomHp;
+  const hexFirst = BLADE_BOT.first === 'hex' && combat.round <= 1 && c.level >= 2;
+  if (brand && !turn.bonusUsed && !hexFirst && c.resources['_brandOn'] === undefined && worth && combat.canUse(brand.id).ok) {
+    const targets = combat.validTargets(brand.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t) && areHostile(c, t));
+    const pick = [...targets].sort((x, y) => (isBig(y) ? 1000 : 0) + y.hp - ((isBig(x) ? 1000 : 0) + x.hp))[0];
+    if (pick) return { type: 'action', actionId: brand.id, targetId: pick.id };
+  }
+  // Out of reach this turn (nothing to hit with the pact weapon now, and no way to close the gap): Eldritch Blast, then the shared logic walks.
+  const melee = c.actions.find((a) => a.id.startsWith('atk_') && a.targeting.kind === 'creature' && a.targeting.melee);
+  const eb = c.actions.find((a) => a.id === 'spell_eldritch_blast');
+  if (BLADE_BOT.blast && melee && eb && combat.validTargets(melee.id).length === 0 && combat.canUse(eb.id).ok) {
+    const reach = melee.targeting.kind === 'creature' ? melee.targeting.range : 1;
+    const nearest = Math.min(...hostiles.map((h) => chebyshev(c.pos, h.pos)));
+    if (nearest - reach > turn.movementLeft || hostiles.every((h) => isAloft(h))) {
+      const target = blastTarget(combat, c, eb);
+      if (target) return { type: 'action', actionId: eb.id, targetId: target.id };
+    }
+  }
+  void nav;
+  return null;
+}
+
 export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
   const eb = c.actions.find((a) => a.id === 'spell_eldritch_blast');
   if (!eb) return null;
   const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
   if (hostiles.length === 0) return null;
+  if (hasFlag(c, 'boundBlade')) return bladeCommand(combat, c, hostiles, nav);
   const turn = combat.turn;
   const up = flightCommand(combat, c, hostiles, nav);
   if (up) return up;

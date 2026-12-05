@@ -1,5 +1,6 @@
 import type { MonsterRole, PlayerCharacter, ResourcePool, RiderDef, RiderPolicy, RiderState } from '../core/types';
 import { getClass, ridersAt } from './classes';
+import { invocationRiders } from '../data/warlock';
 import { averageDice, parseDice } from './dice';
 import { highestSlot, lowestSlot, slotsLeft } from './slots';
 
@@ -26,13 +27,13 @@ export function withRiderPolicy(pc: PlayerCharacter, riderId: string, policy: Ri
 export function heroRiders(pc: PlayerCharacter): RiderState[] {
   const cls = getClass(pc.build.classId);
   if (!cls) return [];
-  return ridersAt(cls, pc.level).map((def) => ({ def, policy: riderPolicyOf(pc, def.id) }));
+  return [...ridersAt(cls, pc.level), ...invocationRiders(pc.build.choices, pc.level)].map((def) => ({ def, policy: riderPolicyOf(pc, def.id) }));
 }
 
 /** One short line for the chip's tooltip: what the rider does and what the current policy means. */
 export function riderHint(def: RiderDef, policy: RiderPolicy): string {
   const mark = def.effect.kind === 'mark';
-  const what = mark ? `${def.name}: marks a foe for extra ${def.effect.dice} damage.` : `${def.name}: extra radiant damage on a melee hit.`;
+  const what = mark ? `${def.name}: marks a foe for extra ${def.effect.dice} damage.` : `${def.name}: extra ${def.effect.damageType} damage on a melee hit.`;
   const how =
     policy === 'smart'
       ? mark
@@ -92,7 +93,7 @@ export function smiteCast(def: RiderDef, policy: RiderPolicy, ctx: SmiteContext)
     const expected = averageDice(smiteDice(def.effect, level, minLevel, ctx.targetType));
     const finishes = ctx.targetRole !== 'minion' && expected >= ctx.targetHp;
     if (!(ctx.crit || boss || ctx.targetRole === 'elite' || versus || finishes)) return null;
-    if (!free && !(ctx.crit || boss) && slotsLeft(ctx.resources, minLevel) <= 1) return null;
+    if (!free && !(ctx.crit || boss) && slotsLeft(ctx.resources, minLevel) <= (def.keep ?? 1)) return null;
   }
   const high = def.slot === 'highestOnCritBoss' && ctx.crit && boss ? highestSlot(ctx.resources, minLevel) : null;
   if (high !== null) return { slotLevel: high, free: false };

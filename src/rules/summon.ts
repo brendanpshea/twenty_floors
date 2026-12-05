@@ -86,14 +86,14 @@ export function summonCrCap(depth: number): number {
 
 export type TemplateId =
   | 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water'
-  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow' | 'spirit_weapon'
+  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow' | 'spirit_weapon' | 'shade'
   | 'fiend_demon' | 'fiend_devil' | 'fiend_yugoloth' | 'celestial_avenger' | 'celestial_defender';
 
 /** The one special ability of a template. */
 export type SpecialId =
   | 'packTactics' | 'frighteningTouch' | 'feyStep' | 'ironBody' | 'elementAura'
   | 'fiendDemon' | 'fiendDevil' | 'fiendYugoloth' | 'celestialAvenger' | 'celestialDefender'
-  | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep' | 'spiritWeapon';
+  | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep' | 'spiritWeapon' | 'shadeGuard';
 
 export interface Template {
   id: TemplateId;
@@ -138,6 +138,13 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     abilities: { str: 12, dex: 16, con: 15, int: 4, wis: 10, cha: 9 }, acBase: 11, hpBase: 30, hpPerLevel: 10,
     attack: { name: 'Grave Touch', text: 'A cold touch that chills the mind.', dice: '1d8', type: 'necrotic' },
     special: 'frighteningTouch', visual: { model: 'skeleton', scale: 1 }, description: 'A restless dead thing. A hit frightens the target until the end of its next turn.',
+  },
+  // HOUSE RULE (Shade of the Fallen, the Bound Blade Warlock, level 6): a slain foe's shade rises as the Warlock's ally for the rest of the fight. A Guardian that draws the blows.
+  shade: {
+    id: 'shade', name: 'Shade', spell: 'Shade of the Fallen', baseLevel: 3, size: 'medium', type: 'undead', speedFt: 30,
+    abilities: { str: 12, dex: 14, con: 16, int: 4, wis: 10, cha: 6 }, acBase: 11, hpBase: 30, hpPerLevel: 10,
+    attack: { name: 'Grave Touch', text: 'A cold touch from beyond.', dice: '1d8', type: 'necrotic' },
+    special: 'shadeGuard', visual: { model: 'skeleton', scale: 1 }, description: 'The shade of a slain foe, bound to the Warlock for the fight. Resists necrotic damage. Guardian (HOUSE RULE): foes of low cunning next to it favour it as a target.',
   },
   glimmer: {
     id: 'glimmer', name: 'Glimmer Spirit', spell: 'Call Glimmer Spirit', baseLevel: 3, size: 'small', type: 'fey', speedFt: 40,
@@ -515,6 +522,11 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
         id: 'healing_touch', name: 'Healing Touch', description: `Heal a friend you touch for 2d8+${2 + lv}. Once.`, icon: 'heal', cost: 'action',
         targeting: { kind: 'creature', melee: true, range: 1, friendly: true }, heal: `2d8+${2 + lv}`, uses: { resource: 'Healing Touch', amount: 1 }, effects: ['spiritHeal'],
       });
+      break;
+    case 'shadeGuard':
+      resistances.push('necrotic');
+      immunities.push('poison');
+      traits.push('guardian');
       break;
     case 'ironBody':
       resistances.push('bludgeoning', 'piercing', 'slashing');

@@ -1,4 +1,4 @@
-import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill } from '../core/types';
+import type { Ability, AbilityScores, BuildPreset, ChoiceOption, ChoiceSlot, ClassInfo, ItemStack, ResourcePool, RiderDef, Skill, SubclassInfo } from '../core/types';
 import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel, type FighterSubclass } from '../data/fighter';
 import { THIRD_CASTER_SLOTS } from '../data/spellSlots';
 import { makeRanger } from './rangerClass';
@@ -76,7 +76,7 @@ export interface ClassDef {
    * Subclasses offered on the class card at creation (features still start at their SRD level, usually 3). The pick is
    * stored in `build.choices['subclass']`; when absent, the first entry is used (old saves: Champion).
    */
-  subclasses?: { id: string; name: string; summary: string; /** Spellcasting ability of this subclass (Wizard Knight: Intelligence), if it casts. Creation gives it the array's third value. */ castingAbility?: Ability }[];
+  subclasses?: SubclassInfo[];
   /**
    * Which starting kit each level-1 fighting style gets (style id -> kit id). Styles missing here fall back to the kit
    * whose equipment fits the style (see `styleKitCandidates`), so a class needs no mapping if its kits are coherent.
@@ -110,6 +110,8 @@ export interface ClassDef {
    * `castingAbility`, `spellSlots` and `preparedSpells`. Read it through `classFor(build)` / `classCasting`, not directly.
    */
   subclassCasting?: Record<string, SubclassCasting>;
+  /** Resource pools a subclass adds at a level (the Bound Blade's Brand): merged over `resourcesAt` when the class is resolved for it. */
+  subclassResources?: Record<string, (level: number) => Record<string, ResourcePool>>;
   /** Attacks made with one Attack action (Extra Attack). */
   attacksAt?(level: number): number;
   /** Weapon kinds whose mastery property can be used at a level. */
@@ -149,6 +151,7 @@ export function resolveClass(def: ClassDef, subclass: string | undefined): Class
   const cached = byId.get(subclass);
   if (cached) return cached;
   const cast = def.subclassCasting?.[subclass];
+  const extraPools = def.subclassResources?.[subclass];
   const levelChoices: Record<number, ChoiceSlot[]> = {};
   for (const [lvl, slots] of Object.entries(def.levelChoices)) levelChoices[Number(lvl)] = slots.filter((s) => s.subclass === undefined || s.subclass === subclass);
   const out: ClassDef = {
@@ -156,6 +159,7 @@ export function resolveClass(def: ClassDef, subclass: string | undefined): Class
     features: def.features.filter((f) => f.subclass === undefined || f.subclass === subclass),
     levelChoices,
     flagsAt: (level) => def.flagsAt(level, subclass),
+    ...(extraPools ? { resourcesAt: (level: number) => ({ ...def.resourcesAt(level), ...extraPools(level) }) } : {}),
     ...(cast ? { castingAbility: cast.castingAbility, spellSlots: cast.spellSlots, preparedSpells: cast.preparedSpells } : {}),
   };
   byId.set(subclass, out);

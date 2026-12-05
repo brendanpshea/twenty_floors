@@ -52,7 +52,8 @@ import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
 import { runeArmorPoolKey } from '../data/runedArmor';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice, withModifier } from './dice';
-import { FIENDISH_VIGOR_TEMP, eldritchBlastBeams, fiendResistance, hasInvocation, hasLessonTough, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
+import { FIENDISH_VIGOR_TEMP, PACT_BLADE, eldritchBlastBeams, fiendResistance, hasInvocation, hasLessonTough, invocationAvailable, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
+import { BRAND_POOL, BLADE_TUNING } from '../data/boundBlade';
 import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
@@ -471,6 +472,8 @@ function weaponAction(
     heavyHitter?: boolean;
     /** Extra damage on ranged attacks with a Longbow or Shortbow (Bracers of Archery). */
     bowDamage?: number;
+    /** The weapon is the Warlock's pact weapon (Pact of the Blade): its attacks carry the 'pactBlade' tag (combat.ts picks the damage type; Eldritch Smite and Lifedrinker ride on it). */
+    pact?: boolean;
   },
 ): ActionDef {
   const w = item.weapon as NonNullable<ItemDef['weapon']>;
@@ -533,7 +536,7 @@ function weaponAction(
   // Tactical Master (HOUSE RULE: the replacement is chosen by the engine, see combat.ts): the weapon's own property travels with the action.
   const tmFx = opts.tactical && opts.mastered && w.mastery ? [`tmOwn:${w.mastery}:${Math.max(0, mod)}`] : [];
   // Heavy Hitter reads the 'heavyWeapon' tag; Long Reach the 'reachMain' tag (the attack action of a reach weapon).
-  const featFx = [...(opts.heavyHitter && w.properties.includes('heavy') ? ['heavyWeapon'] : []), ...(opts.reachMain ? ['reachMain'] : [])];
+  const featFx = [...(opts.heavyHitter && w.properties.includes('heavy') ? ['heavyWeapon'] : []), ...(opts.reachMain ? ['reachMain'] : []), ...(opts.pact ? ['pactBlade'] : [])];
   const fx = [...(gwf ? ['greatWeaponFighting'] : []), ...masteryFx, ...tmFx, ...passiveFx, ...heavyFx, ...loadingFx, ...featFx, ...(opts.lightPair ? ['lightAttack'] : [])];
   if (opts.bonusAttack) {
     // Scimitar of Speed: its own attack as a Bonus Action, no prior attack needed, with the full modifier (the SRD wording has no Light-property limit).
@@ -565,7 +568,7 @@ function weaponAction(
     ...base,
     id: `atk_${item.id}`,
     name: item.name,
-    description: `${fmtMod(bonus)} to hit, ${dmgDice} ${w.damage.type}.`,
+    description: `${fmtMod(bonus)} to hit, ${dmgDice} ${w.damage.type}.${opts.pact ? ' Pact weapon: Charisma, magic, best of necrotic, psychic or radiant.' : ''}`,
     ...(fx.length > 0 ? { effects: fx } : {}),
   };
   if (ranged) {
@@ -607,8 +610,13 @@ function weaponActions(pcRaw: PlayerCharacter, abilitiesRaw: AbilityScores, pb: 
   const pc = migrateEquipment(pcRaw);
   // HOUSE RULE (True Strike built in): a Cleric's weapon attacks use Wisdom for the attack and damage rolls and deal radiant damage.
   const trueStrike = classOf(pc.build).flagsAt(pc.level).includes('cleric');
-  const abilities: AbilityScores = trueStrike ? { ...abilitiesRaw, str: abilitiesRaw.wis, dex: abilitiesRaw.wis } : abilitiesRaw;
-  const result = weaponActionsInner(pc, abilities, pb);
+  // HOUSE RULE (Bound Blade, Blade-Bound): a Bound Blade Warlock attacks and deals damage with Charisma with every weapon. Pact of the Blade (SRD): the pact weapon, the main-hand
+  // melee weapon, does so for any Warlock.
+  const chaAbilities: AbilityScores = { ...abilitiesRaw, str: abilitiesRaw.cha, dex: abilitiesRaw.cha };
+  const boundBlade = classOf(pc.build).flagsAt(pc.level).includes('boundBlade');
+  const abilities: AbilityScores = trueStrike ? { ...abilitiesRaw, str: abilitiesRaw.wis, dex: abilitiesRaw.wis } : boundBlade ? chaAbilities : abilitiesRaw;
+  const pact = hasInvocation(pc.build.choices, PACT_BLADE);
+  const result = weaponActionsInner(pc, abilities, pb, pact ? chaAbilities : abilities, pact);
   if (!trueStrike) return result;
   // True Strike (SRD cantrip): extra radiant damage of 1d6 at level 5, 2d6 at 11 and 3d6 at 17.
   const extra = pc.level >= 17 ? '3d6' : pc.level >= 11 ? '2d6' : pc.level >= 5 ? '1d6' : undefined;
@@ -622,7 +630,7 @@ function weaponActions(pcRaw: PlayerCharacter, abilitiesRaw: AbilityScores, pb: 
         },
   );
 }
-function weaponActionsInner(pc: PlayerCharacter, abilities: AbilityScores, pb: number): ActionDef[] {
+function weaponActionsInner(pc: PlayerCharacter, abilities: AbilityScores, pb: number, mainAbilities: AbilityScores = abilities, pact = false): ActionDef[] {
   const styles = fightingStyles(pc);
   const tactical = classOf(pc.build).flagsAt(pc.level).includes('tacticalMaster');
   const kinds = masteredKinds(pc);
@@ -647,10 +655,10 @@ function weaponActionsInner(pc: PlayerCharacter, abilities: AbilityScores, pb: n
     const offItem = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
     const dueling = styles.includes('dueling') && w.melee && !twoHands && !offItem?.weapon && partner === undefined;
     const reachMain = hasFeat(pc.build, 'long_reach') && w.melee && LONG_REACH_KINDS.includes(main.baseId ?? main.id);
-    out.push(weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main), reachMain, heavyHitter: hasFeat(pc.build, 'heavy_hitter') }));
+    out.push(weaponAction(main, 'attack', { abilities: mainAbilities, pb, styles, tactical, twoHands, dueling, mastered: mastered(main), lightPair: partner !== undefined, passives: weaponPassives(pc, main), reachMain, heavyHitter: hasFeat(pc.build, 'heavy_hitter'), pact: pact && w.melee }));
     // Heavy Hitter: after a critical hit or a kill with a melee weapon, one more attack as a Bonus Action (usable only then).
     if (hasFeat(pc.build, 'heavy_hitter') && w.melee) {
-      const follow = weaponAction(main, 'attack', { abilities, pb, styles, tactical, twoHands, mastered: mastered(main), bonusAttack: true, passives: weaponPassives(pc, main), heavyHitter: true });
+      const follow = weaponAction(main, 'attack', { abilities: mainAbilities, pb, styles, tactical, twoHands, mastered: mastered(main), bonusAttack: true, passives: weaponPassives(pc, main), heavyHitter: true });
       out.push({
         ...follow,
         id: `heavy_${main.id}`,
@@ -1031,7 +1039,9 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   for (const [key, pool] of Object.entries(featPools(pc.build))) if (!resources[key]) resources[key] = { ...pool };
   if (pc.build.choices['epicBoon'] === 'combatProwess') resources['_combatProwess'] = flagPool('combatProwess');
   // Extra Attack: attacks per Attack action, and how many of each thrown weapon are carried (one throw per weapon per attack).
-  const attacks = cls.attacksAt?.(pc.level) ?? 1;
+  // Thirsting Blade (SRD invocation, level 5, needs Pact of the Blade): two attacks with the Attack action.
+  const thirsting = pc.level >= 5 && hasInvocation(pc.build.choices, 'thirsting_blade') && hasInvocation(pc.build.choices, PACT_BLADE);
+  const attacks = Math.max(cls.attacksAt?.(pc.level) ?? 1, thirsting ? 2 : 1);
   if (attacks > 1) resources['_attacks'] = { name: 'Attacks', current: attacks, max: 0, refresh: 'longRest' };
   for (const stack of pc.inventory) {
     const item = getItem(stack.itemId);
@@ -1053,6 +1063,19 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       heal: `1d10+${pc.level}`,
       uses: { resource: 'secondWind', amount: 1 },
       effects: ['secondWind'],
+    });
+  }
+  // Brand (Bound Blade Warlock, HOUSE RULE): a bonus action marks a foe within 30 ft until the fight ends (src/data/boundBlade.ts; combat.ts plays `brand`).
+  if (resources[BRAND_POOL]) {
+    actions.push({
+      id: 'brand',
+      name: 'Brand',
+      description: `HOUSE RULE. Bonus action: mark a creature within 30 ft until the fight ends. Your weapon hits against it add +${pb * BLADE_TUNING.damageFactor} damage, you score a critical hit on a ${BLADE_TUNING.critFrom}-20, and when it dies you regain ${pc.level + Math.max(0, abilityMod(abilities.cha))} hit points.`,
+      icon: 'spell',
+      cost: 'bonus',
+      targeting: { kind: 'creature', melee: false, range: 6 },
+      uses: { resource: BRAND_POOL, amount: 1 },
+      effects: ['brand'],
     });
   }
   // Tireless (Ranger 10): a Magic action for temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
@@ -1439,7 +1462,7 @@ function levelSlots(pc: PlayerCharacter, to: number): ChoiceSlot[] {
     if (isAsi) options = options.filter((o) => asiUseful(abilities, o.id));
     if (slot.key === 'fightingStyle2') options = options.filter((o) => !fightingStyles(pc).includes(o.id));
     // Eldritch Invocations: the ones already known are not offered again.
-    if (slot.group === 'invocation') options = options.filter((o) => !invocationsKnown(pc.build.choices).includes(o.id));
+    if (slot.group === 'invocation') options = options.filter((o) => !invocationsKnown(pc.build.choices).includes(o.id) && invocationAvailable(pc.build.choices, o.id, to));
     if (isAsi) {
       // An ASI level is "ability scores or a feat": the ability scores are the options, the feats come with their prerequisites checked.
       const offers = featOffers(pc.build, slot.key);

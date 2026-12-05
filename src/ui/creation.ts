@@ -265,6 +265,9 @@ export function buildCreation(
       for (const slot of klass()?.choices ?? []) delete choices[slot.key];
       classId = cd.classId;
       skills.clear();
+    } else if (subclassId !== (cd.subclassId ?? '')) {
+      // Another subclass of the same class (a Warlock's other patron): its own starting choices.
+      for (const slot of otherSlots()) delete choices[slot.key];
     }
     subclassId = cd.subclassId ?? '';
     if (subclassId) choices[SUBCLASS_KEY] = subclassId;
@@ -276,12 +279,15 @@ export function buildCreation(
       const first = styles[0];
       if (first) choices[STYLE_KEY] = first.id;
     }
-    const kits = kitIdsForStyle(c, choices[STYLE_KEY]);
+    const kits = kitIdsForStyle(c, choices[STYLE_KEY], subclassId || undefined);
     if (!kits.includes(choices[KIT_KEY] ?? '')) {
       const kit = kits[0];
       if (kit) choices[KIT_KEY] = kit;
     }
     fillSlots(otherSlots());
+    // A subclass may start with choices of its own (the Bound Blade Warlock's Pact of the Blade).
+    const own = c.subclasses?.find((x) => x.id === subclassId)?.defaultChoices;
+    if (own) for (const [key, id] of Object.entries(own)) if (c.choices.find((sl) => sl.key === key)?.options.some((o) => o.id === id)) choices[key] = id;
     applyPlan();
   }
 
@@ -290,7 +296,7 @@ export function buildCreation(
     const c = klass();
     if (!c) return;
     choices[STYLE_KEY] = id;
-    const kit = kitIdsForStyle(c, id)[0];
+    const kit = kitIdsForStyle(c, id, subclassId || undefined)[0];
     if (kit) choices[KIT_KEY] = kit;
     applyPlan();
   }
@@ -678,7 +684,7 @@ export function buildCreation(
     ];
     if (styles.length) {
       const cards = styles.map((s) => {
-        const kit = kits.find((k) => k.id === kitIdsForStyle(c, s.id)[0]);
+        const kit = kits.find((k) => k.id === kitIdsForStyle(c, s.id, subclassId || undefined)[0]);
         return card({
           key: `style-${s.id}`,
           title: s.name,
@@ -695,7 +701,7 @@ export function buildCreation(
       styleGrid.classList.add('tf-cards--styles');
       out.push(styleGrid);
     }
-    const ids = kitIdsForStyle(c, choices[STYLE_KEY]);
+    const ids = kitIdsForStyle(c, choices[STYLE_KEY], subclassId || undefined);
     const panel = h('section', 'tf-panel');
     panel.append(h('h3', 'tf-panel-title', 'Starting kit'));
     if (ids.length > 1) panel.append(h('p', 'tf-hint', 'More than one kit fits. Pick one.'));

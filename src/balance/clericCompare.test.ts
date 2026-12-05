@@ -8,7 +8,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
 /**
  * Cleric against Fighter, Paladin and Ranger on the same seeds (opt-in: CLERIC_CMP=1). First-attempt clear rate of independent floors
  * (the floor fit harness, expert policy, design gear schedule, companion from floor 4), per floor.
- *   CLERIC_CMP=1 [CMP_FLOORS=1,2,3,4,5,6,7,8,12,16] [CMP_RUNS=20] [CMP_CLASSES=fighter,paladin,ranger,cleric] [CMP_SEED0=30000]
+ *   CLERIC_CMP=1 [CMP_FLOORS=1,2,3,4,5,6,7,8,12,16] [CMP_RUNS=20] [CMP_CLASSES=fighter,paladin,ranger,cleric,warlock,warlock_blade] [CMP_SEED0=30000]
  *   npx vitest run src/balance/clericCompare.test.ts --disableConsoleIntercept
  * Warlock disguise talk: the Warlock has Mask of Many Faces for free (from level 2); FIT_NO_DISGUISE=1 turns the talk off (the control).
  */

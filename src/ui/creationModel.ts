@@ -46,8 +46,10 @@ export function kitsOf(cls: ClassInfo): ChoiceOption[] {
 }
 
 /** Kit ids that fit a style, default first. Without styles (or an unmapped one) every kit of the class. */
-export function kitIdsForStyle(cls: ClassInfo, styleId: string | undefined): string[] {
-  const all = kitsOf(cls).map((k) => k.id);
+export function kitIdsForStyle(cls: ClassInfo, styleId: string | undefined, subclassId?: string): string[] {
+  // A subclass that names its kits (the Warlock's patrons) offers only those.
+  const own = subclassId ? cls.subclasses?.find((s) => s.id === subclassId)?.kitIds : undefined;
+  const all = kitsOf(cls).map((k) => k.id).filter((id) => !own || own.includes(id));
   const mapped = styleId ? cls.styleKits?.[styleId] : undefined;
   const ids = (mapped ?? []).filter((id) => all.includes(id));
   return ids.length > 0 ? ids : all;

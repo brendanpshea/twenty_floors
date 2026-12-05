@@ -11,22 +11,45 @@ import { ATTUNEMENT_LIMIT } from '../core/types';
 import { GEAR_SCHEDULE } from '../rules/gearSchedule';
 import { getItem } from '../rules/items';
 import { DISGUISE_CONTROL, DISGUISE_TUNING } from '../rules/disguise';
+import { BLADE_TUNING } from '../data/boundBlade';
+import { BLADE_BOT } from '../rules/warlockPolicy';
 
 /** Kit a (and the hammer variant h) keeps the Defense style; every other kit takes its own natural style (b great weapon, c archery, d two-weapon fighting). */
 function ownStyle(kit: string): string | undefined {
   return kit === 'a' || kit === 'h' ? 'defense' : undefined;
 }
 
+/**
+ * Experiment knobs of the Bound Blade patron (HOUSE RULE, src/data/boundBlade.ts BLADE_TUNING and the bot BLADE_BOT), set from the environment:
+ * FIT_BRAND_USES="1:1,5:2,11:3,17:4" (from level:uses, a short rest), FIT_BRAND_CRIT=19, FIT_BRAND_DMG=1 (times the proficiency bonus), FIT_SHADE="6:1,14:2" or 0 (a long rest),
+ * FIT_CURSES=1 (uses a short rest, 0 off), FIT_CURSES_ON=4, FIT_SMITE_KEEP=0 (slots kept in Auto), FIT_BLADE_FIRST=brand|hex, FIT_BLADE_MIN_HP=40.
+ */
+function applyBladeKnobs(env: Record<string, string | undefined>): void {
+  const steps = (v: string): [number, number][] => (v === '0' ? [] : v.split(',').map((p) => p.split(':').map(Number) as [number, number]));
+  if (env['FIT_BRAND_USES']) BLADE_TUNING.brandUses = steps(env['FIT_BRAND_USES']);
+  if (env['FIT_SHADE']) BLADE_TUNING.shadeUses = steps(env['FIT_SHADE']);
+  if (env['FIT_BRAND_CRIT']) BLADE_TUNING.critFrom = Number(env['FIT_BRAND_CRIT']);
+  if (env['FIT_BLADE_FLAT']) BLADE_TUNING.weaponBonus = Number(env['FIT_BLADE_FLAT']);
+  if (env['FIT_BRAND_DMG']) BLADE_TUNING.damageFactor = Number(env['FIT_BRAND_DMG']);
+  if (env['FIT_CURSES']) BLADE_TUNING.cursesUses = Number(env['FIT_CURSES']);
+  if (env['FIT_CURSES_ON']) BLADE_TUNING.cursesOn = Number(env['FIT_CURSES_ON']);
+  if (env['FIT_SMITE_KEEP']) BLADE_TUNING.smiteKeep = Number(env['FIT_SMITE_KEEP']);
+  if (env['FIT_BLADE_FIRST']) BLADE_BOT.first = env['FIT_BLADE_FIRST'] === 'hex' ? 'hex' : 'brand';
+  if (env['FIT_BLADE_EB']) BLADE_BOT.blast = env['FIT_BLADE_EB'] !== '0';
+  if (env['FIT_BLADE_MIN_HP']) BLADE_BOT.minRoomHp = Number(env['FIT_BLADE_MIN_HP']);
+}
+
 /** A hero at the floor's level in the design gear schedule, rested, with a Blink Dog of the right level from floor 4. */
 export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): { pc: PlayerCharacter; companion?: CompanionState } {
   // Kit 'h' (experiment): the Defender with a warhammer (Push mastery, 1d8 versatile like the longsword) and its mastery.
-  // FIT_CLASS=paladin|ranger|warlock|wizard_knight measures another class with the same harness (its kit a).
+  // FIT_CLASS=paladin|ranger|warlock|warlock_blade (the Bound Blade patron)|wizard_knight measures another class with the same harness (its kit a).
   const fitClass = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_CLASS'];
+  applyBladeKnobs((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {});
   const fitKit = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_KIT'];
   // FIT_SPECIES=hopling|whiskerfolk|... measures another species with the same harness (default human).
   const fitSpecies = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SPECIES'] ?? 'human';
   let pc = createCharacter(
-    fitClass === 'warlock' ? warlockBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'cleric' ? clericBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
+    fitClass === 'warlock' ? warlockBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'warlock_blade' ? warlockBuild('c', fitSpecies) : fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'cleric' ? clericBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));

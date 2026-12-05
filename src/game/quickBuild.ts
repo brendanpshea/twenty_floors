@@ -59,15 +59,19 @@ export function quickBuild(name = 'Aldric', opts: QuickOptions = {}): CharacterB
   if (!cls || !bg || !species) throw new Error('No creation options available');
   const def = getClass(cls.id);
   if (!def) throw new Error(`Unknown class: ${cls.id}`);
-  const subclass = (cls.subclasses ?? []).find((s) => loose(s.id) === loose(opts.subclass ?? ''))?.id ?? cls.subclasses?.[0]?.id;
-  const styleId = cls.styles.find((s) => loose(s.id) === loose(opts.style ?? '') || loose(s.name) === loose(opts.style ?? ''))?.id;
   const presets = cls.presets ?? [];
   const named = presets.find((p) => loose(p.id) === loose(opts.preset ?? '') || loose(p.name) === loose(opts.preset ?? ''));
-  const base = named ?? presets[0];
+  // A preset that belongs to a subclass (the Warlock's Bound Blade) brings it along unless one was asked for.
+  const subclass = (cls.subclasses ?? []).find((s) => loose(s.id) === loose(opts.subclass ?? '') || (!opts.subclass && s.id === named?.subclass))?.id ?? cls.subclasses?.[0]?.id;
+  const styleId = cls.styles.find((s) => loose(s.id) === loose(opts.style ?? '') || loose(s.name) === loose(opts.style ?? ''))?.id;
+  // The default preset is the first one of the subclass (a preset with no subclass is the class's first subclass's).
+  const own = presets.filter((p) => (p.subclass ?? cls.subclasses?.[0]?.id) === subclass);
+  const base = named ?? own[0] ?? presets[0];
   // A non-default subclass (the Wizard Knight) takes the style's preset, so its casting ability gets the third score.
   const otherSubclass = subclass !== undefined && subclass !== cls.subclasses?.[0]?.id;
   const preset =
     styleId ? stylePreset(def, subclass, styleId)
+    : own.length > 0 ? (base as NonNullable<typeof base>)
     : otherSubclass ? stylePreset(def, subclass, base?.choices['fightingStyle'] ?? cls.styles[0]?.id)
     : (base ?? stylePreset(def, subclass, cls.styles[0]?.id));
   const defaults = bg.id === 'acolyte' ? ACOLYTE_DEFAULTS : FEAT_DEFAULTS;

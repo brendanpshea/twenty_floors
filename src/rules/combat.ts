@@ -55,6 +55,7 @@ import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from '
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
 import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
+import { BLADE_TUNING, CURSES_POOL, SHADE_POOL } from '../data/boundBlade';
 import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
@@ -455,6 +456,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   let summonSeq = 0;
   /** Hunter's Mark (an automatic rider): hero id -> its quarry; `dead` once the quarry fell (the mark can move). Present only while the concentration holds. */
   const marks = new Map<string, { targetId: string; dead: boolean }>();
+  /** Bound Blade Warlock (HOUSE RULE, src/data/boundBlade.ts): hero id -> the creature it Branded; `dead` once it fell. Eldritch Smite: the turn it was last used. Shades waiting to rise (hero ids). */
+  const brands = new Map<string, { targetId: string; dead: boolean }>();
+  const eldritchSmiteUsed = new Map<string, string>();
+  const pendingShades: string[] = [];
   const lastDamageType = new Map<string, DamageType>();
   /** Damage types a creature took since the start of its previous turn (for regeneration's stoppedBy). */
   const takenSinceTurn = new Map<string, Set<DamageType>>();
@@ -1662,6 +1667,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Item passive critRange on the weapon (a Vicious or Keen weapon): crits on `from` or higher.
     const cr = a.effects?.find((e) => e.startsWith('crit:'));
     if (cr) critMin = Math.min(critMin, parseInt(cr.slice(5), 10));
+    // Brand (Bound Blade Warlock, HOUSE RULE): a weapon attack against the Branded creature is a critical hit on a 19 or 20.
+    if (!spellOnly && brandOn(att, tgt)) critMin = Math.min(critMin, BLADE_TUNING.critFrom);
     // Cloak of Displacement: attack rolls against the wearer have disadvantage until it is hit.
     if (displaced.has(tgt.id) && !isIncapacitated(tgt)) dis = true;
     // Potions of Blur and of Protection: attack rolls against the drinker have disadvantage (for Protection, by the warded creature types).
@@ -1835,6 +1842,18 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         feature(tgt, 'mirrorImage', images.current > 0 ? 'A duplicate is destroyed' : 'The last duplicate is destroyed', { amount: images.current });
         log(`${att.name} strikes one of ${tgt.name}'s duplicates (${images.current} left).`);
       }
+    }
+    // Armour of Curses (Bound Blade Warlock 10, HOUSE RULE): reaction, when the Branded foe hits the Warlock roll a d6; on the set number or higher the hit is a miss.
+    const curses = tgt.resources[CURSES_POOL];
+    if ((outcome === 'hit' || outcome === 'crit') && curses && curses.current > 0 && brandOn(tgt, att) && isAlive(tgt) && !isIncapacitated(tgt) && !noReaction(tgt)) {
+      curses.current -= 1;
+      reactionUsed.add(tgt.id);
+      const d = rng.die(6);
+      if (d >= BLADE_TUNING.cursesOn) {
+        outcome = 'miss';
+        feature(tgt, 'armourOfCurses', 'Armour of Curses', { targetId: att.id, amount: d });
+        log(`${tgt.name}'s Armour of Curses turns ${att.name}'s blow (d6: ${d}).`);
+      } else log(`${tgt.name}'s Armour of Curses fails (d6: ${d}).`);
     }
     // HOUSE RULE: Shield is cast automatically as a reaction when its +5 AC would turn a hit into a miss.
     if (outcome === 'hit' && shieldReady(tgt) && r.d20 + bonus < ac + 5) {
@@ -2400,6 +2419,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       m.dead = true;
       emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
     }
+    brandFell(target);
     if (target.faction === 'ally' && !isSummon(target)) log(isParleyAlly(target) || isDominated(target) ? `${target.name} falls.` : `${target.name} is dispersed.`);
     endConcentration(target, 'dead');
     dismissSummonsOf(target.id, 'summoner');
@@ -2796,7 +2816,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function payRider(c: Creature, rs: RiderState, cast: { slotLevel: number; free: boolean }): void {
     if (cast.free && rs.def.freeUses) (c.resources[rs.def.freeUses] as { current: number }).current -= 1;
     else spendSlot(c.resources, cast.slotLevel);
-    turn.bonusUsed = true;
+    if (rs.def.cost !== 'free') turn.bonusUsed = true;
   }
 
   /**
@@ -2862,19 +2882,93 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return { type: rs.def.effect.damageType, amount };
   }
 
+  // ------------------------------------------------------------ Bound Blade Warlock (HOUSE RULE, src/data/boundBlade.ts)
+
+  /** The creature `att` has Branded is `tgt` and still stands. */
+  const brandOn = (att: Creature, tgt: Creature): boolean => {
+    const b = brands.get(att.id);
+    return !!b && !b.dead && b.targetId === tgt.id;
+  };
+
+  /** Pact of the Blade: the best of psychic, radiant and necrotic against the target (a vulnerability beats nothing, resistance and immunity lose); the weapon's own type only when it beats all three. */
+  function pactDamageType(tgt: Creature, own: DamageType | undefined): DamageType {
+    const score = (t: DamageType): number => (tgt.immunities.includes(t) ? -3 : tgt.resistances.includes(t) ? -1 : tgt.vulnerabilities.includes(t) ? 2 : 0);
+    let best: DamageType = 'psychic';
+    for (const t of ['radiant', 'necrotic'] as DamageType[]) if (score(t) > score(best)) best = t;
+    return own !== undefined && score(own) > score(best) ? own : best;
+  }
+
+  /** Brand: the creature is marked until the fight ends (a new Brand replaces the old one). */
+  function castBrand(c: Creature, tgt: Creature): void {
+    brands.set(c.id, { targetId: tgt.id, dead: false });
+    // A hidden pool the bot reads (the pool's name is the Branded creature's id); it goes when that creature falls.
+    c.resources['_brandOn'] = { name: tgt.id, current: 1, max: 0, refresh: 'longRest' };
+    feature(c, 'brand', 'Brand', { targetId: tgt.id });
+    log(`${c.name} brands ${tgt.name}.`);
+  }
+
+  /** The Branded creature fell: the hero heals (level + Charisma modifier, at least 1); Master of the Brand moves the Brand on; Shade of the Fallen is queued (it rises after the action). */
+  function brandFell(target: Creature): void {
+    for (const [hid, b] of brands) {
+      if (b.targetId !== target.id || b.dead) continue;
+      b.dead = true;
+      const hero = byId.get(hid);
+      if (hero) delete hero.resources['_brandOn'];
+      if (!hero || !isAlive(hero)) continue;
+      const amount = Math.max(1, (hero.level ?? 1) + abilityMod(hero.abilities.cha));
+      if (hero.hp < hero.maxHp) {
+        heal(hero, String(amount));
+        log(`${hero.name} drinks in the Branded foe's fall (+${amount}).`);
+      }
+      const others = all.filter((o) => o !== target && isAlive(o) && areHostile(hero, o) && !isObject(o));
+      if (hasFlag(hero, 'masterOfTheBrand')) {
+        const next = others.filter((o) => chebyshev(hero.pos, o.pos) <= 6 && (chebyshev(hero.pos, o.pos) <= 1 || nav.hasLineOfSight(hero.pos, o.pos))).sort((x, y) => chebyshev(hero.pos, x.pos) - chebyshev(hero.pos, y.pos))[0];
+        if (next) {
+          b.targetId = next.id;
+          b.dead = false;
+          hero.resources['_brandOn'] = { name: next.id, current: 1, max: 0, refresh: 'longRest' };
+          feature(hero, 'brand', 'Master of the Brand', { targetId: next.id });
+          log(`${hero.name}'s Brand passes to ${next.name}.`);
+        }
+      }
+      if (hasFlag(hero, 'shadeOfTheFallen') && (hero.resources[SHADE_POOL]?.current ?? 0) > 0 && others.length > 0) pendingShades.push(hero.id);
+    }
+  }
+
+  /** Shade of the Fallen: the shades queued by a Branded foe's fall rise now, as allies for the rest of the fight (a scaled spirit of the summon engine, a Guardian). */
+  function flushShades(): void {
+    while (pendingShades.length > 0) {
+      const hero = byId.get(pendingShades.shift() as string);
+      const pool = hero?.resources[SHADE_POOL];
+      if (!hero || !pool || pool.current <= 0 || !isAlive(hero) || !all.some((o) => isAlive(o) && areHostile(hero, o) && !isObject(o))) continue;
+      pool.current -= 1;
+      const fake: ActionDef = { id: 'shade_rises', name: 'Shade of the Fallen', description: 'A shade rises.', icon: 'special', cost: 'free', targeting: { kind: 'self' } };
+      castSummon(hero, fake, `aid:shade:${Math.max(1, Math.min(9, Math.floor((hero.level ?? 6) / 2)))}:0:Shade`);
+    }
+  }
+
   /** Divine Smite, right after a melee weapon hit: the policy decides; the slot (or free use) and the bonus action are spent. */
-  function smiteTrigger(att: Creature, tgt: Creature, crit: boolean, halved: boolean): void {
+  function smiteTrigger(att: Creature, tgt: Creature, crit: boolean, halved: boolean, a?: ActionDef): void {
     const rs = riderOf(att, 'smiteDice');
-    if (!rs || rs.def.effect.kind !== 'smiteDice' || !bonusFree(att) || !isAlive(tgt) || !isAlive(att)) return;
+    if (!rs || rs.def.effect.kind !== 'smiteDice' || !isAlive(tgt) || !isAlive(att)) return;
+    // Eldritch Smite (Warlock invocation, SRD): no action, once per turn, only on a hit with the pact weapon.
+    const eldritch = rs.def.cost === 'free';
+    if (eldritch ? !a?.effects?.includes('pactBlade') || eldritchSmiteUsed.get(att.id) === turnKey() : !bonusFree(att)) return;
     const type = MONSTERS.find((m) => m.id === tgt.defId)?.type;
     const cast = smiteCast(rs.def, rs.policy, { resources: att.resources, crit, targetRole: roleOf(tgt), targetType: type, targetHp: tgt.hp });
     if (!cast) return;
     payRider(att, rs, cast);
+    if (eldritch) eldritchSmiteUsed.set(att.id, turnKey());
     const dice = smiteDice(rs.def.effect, cast.slotLevel, rs.def.slotLevel ?? 1, type);
     const amount = rollDice(rng, dice, { crit }).total;
-    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount, slotLevel: cast.slotLevel, crit });
+    emit({ type: 'smite', creatureId: att.id, targetId: tgt.id, amount, slotLevel: cast.slotLevel, crit, ...(eldritch ? { label: 'Eldritch Smite!', element: 'force' as const } : {}) });
     log(`${att.name} smites ${tgt.name}${cast.free ? '' : ` (level ${cast.slotLevel} slot)`}.`);
     dealDamage(tgt, halved ? Math.floor(amount / 2) : amount, rs.def.effect.damageType, att.id, crit);
+    // Eldritch Smite: a Huge or smaller target falls Prone (the game has no creature bigger than Huge).
+    if (eldritch && isAlive(tgt) && !hasCondition(tgt, 'prone') && !immuneTo(tgt, 'prone', att)) {
+      addCondition(tgt, { condition: 'prone' }, att);
+      log(`${tgt.name} is knocked prone.`);
+    }
     // Smite of Protection (Paladin 15): the paladin and allies in the aura have half cover (+2 AC) until the paladin's next turn.
     if (hasFlag(att, 'smiteProtection') && !coverUntil.has(att.id)) {
       const covered = all.filter((o) => isAlive(o) && areAllies(o, att) && inAura(att, o));
@@ -4416,7 +4510,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         log(`${tgt.name} uses ${dodgeName} and halves the damage.`);
       }
       if (hasFlag(tgt, 'multiattackDefense')) multiDef.set(`${att.id}>${tgt.id}`, turnKey());
-      const parts = rollParts(a, crit, att, orb);
+      // Pact of the Blade: the pact weapon deals the best of necrotic, psychic and radiant damage against this target (or its own type).
+      const pactT = fx.includes('pactBlade') ? pactDamageType(tgt, a.damage?.[0]?.type ?? 'slashing') : undefined;
+      const parts = rollParts(a, crit, att, orb ?? pactT);
       // Rage: extra damage on a melee weapon hit.
       if (isRaging(att) && parts[0] && isWeaponLike(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts[0].amount += parseInt((att.resources['_rageDmg'] as { name: string }).name, 10) || 0;
       // Deflect Missiles (reaction): a ranged weapon hit loses 1d10 + bonus damage.
@@ -4538,6 +4634,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = markRides(att, a) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
+      // Brand (Bound Blade Warlock, HOUSE RULE): weapon hits against the Branded creature add the proficiency bonus.
+      if (isWeaponAttack(a) && brandOn(att, tgt) && parts[0]) parts.push({ type: parts[0].type, amount: Math.max(1, Math.floor(att.proficiencyBonus * BLADE_TUNING.damageFactor)) });
+      // Blade-Bound (HOUSE RULE): a flat bonus on every weapon hit (stands in for a fighting style).
+      if (BLADE_TUNING.weaponBonus && hasFlag(att, 'boundBlade') && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: BLADE_TUNING.weaponBonus });
+      // Lifedrinker (SRD invocation): a pact weapon hit deals extra damage equal to the Charisma modifier (minimum 1) of the best of necrotic, psychic and radiant.
+      if (fx.includes('pactBlade') && hasFlag(att, 'lifedrinker')) parts.push({ type: pactDamageType(tgt, undefined), amount: Math.max(1, abilityMod(att.abilities.cha)) });
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
         colossusUsed.set(att.id, turnKey());
@@ -4591,7 +4693,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         dealDamage(att, rollDice(rng, dice as string).total, type as DamageType, tgt.id, false);
       }
       // Divine Smite: a melee weapon hit, the bonus action right after it (never on a reaction).
-      if (!reaction && att.riders && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) smiteTrigger(att, tgt, crit, dodge);
+      if (!reaction && att.riders && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) smiteTrigger(att, tgt, crit, dodge, a);
       // Runed weapon: its stored spell, on the first hit of the fight (melee or ranged).
       if (!reaction && fx.some((e) => e.startsWith('rune:'))) runeTrigger(att, tgt, a);
       // Sneak Attack (Blink Dog, rogue rule): once per turn, extra d6s when the attack has advantage, or when an ally of the
@@ -5758,6 +5860,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     } finally {
       actor = prev;
     }
+    if (pendingShades.length > 0) flushShades();
   }
 
   function doActionInner(c: Creature, a: ActionDef, targetId: string | undefined, point: GridPos | undefined): void {
@@ -5841,6 +5944,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'recharge', creatureId: c.id, actionId: a.id, ready: false });
     }
     const fx = a.effects ?? [];
+    if (fx.includes('brand')) {
+      const t = byId.get(targetId as string);
+      if (t && isAlive(t)) castBrand(c, t);
+      return;
+    }
     const summonId = fxVal(a, 'summon');
     if (summonId !== undefined) {
       castSummon(c, a, summonId);

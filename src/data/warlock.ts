@@ -21,8 +21,11 @@
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
 import { WARLOCK_FORMS } from './shapeForms';
+import { BLADE_TUNING, BLADE_ABILITIES, BLADE_FEATURES, BLADE_KIT, BOUND_BLADE, bladeFlags, bladeOrder, bladePrepared, bladeResources } from './boundBlade';
 
 export const WARLOCK_MAX_LEVEL = 20;
+/** The Pact of the Blade invocation (SRD 5.2). */
+export const PACT_BLADE = 'pact_of_the_blade';
 /** The pool of the 9th-level Mystic Arcanum (one use per long rest). */
 export const ARCANUM_9 = 'arcanum9';
 /** The pool of the 8th-level Mystic Arcanum (Dominate Monster; one use per long rest, class level 15). */
@@ -57,6 +60,8 @@ export interface InvocationDef {
   summary: string;
   /** Warlock level needed (the SRD's prerequisite). */
   minLevel: number;
+  /** Another invocation that must be known first (the SRD's "Pact of the Blade" prerequisite). */
+  requires?: string;
 }
 
 /**
@@ -85,7 +90,23 @@ export const INVOCATIONS: readonly InvocationDef[] = [
   { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
   { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
   { id: lessonId('savage_attacker'), name: 'Lessons of the First Ones (Savage Attacker)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[2]?.summary}` },
+  // SRD 5.2 Pact of the Blade and the invocations that need it (available to any Warlock; the Bound Blade patron takes them by default).
+  // HOUSE RULE (simplified): no action to conjure the weapon: the pact weapon is the melee weapon in your main hand, and it counts as magic (the engine has no resistance to
+  // nonmagical weapons). Each hit uses the best of necrotic, psychic and radiant damage against the target (or the weapon's own type), chosen for you.
+  { id: PACT_BLADE, name: 'Pact of the Blade', minLevel: 1, summary: 'Your main-hand weapon is your pact weapon: you attack and deal damage with it using Charisma, and it can deal necrotic, psychic or radiant damage (the best against the target is chosen for you) instead of its own type. It counts as magic. HOUSE RULE: no action to conjure it.' },
+  { id: 'thirsting_blade', name: 'Thirsting Blade', minLevel: 5, requires: PACT_BLADE, summary: 'You attack twice, instead of once, when you take the Attack action with your pact weapon.' },
+  { id: 'eldritch_smite', name: 'Eldritch Smite', minLevel: 5, requires: PACT_BLADE, summary: 'Once per turn, when you hit with your pact weapon, you may spend a Pact slot: +1d8 force damage plus 1d8 per level of the slot, and a Huge or smaller target falls Prone. No action. Choose how freely with the Eldritch Smite chip (Auto, Always, Off).' },
+  { id: 'lifedrinker', name: 'Lifedrinker', minLevel: 9, requires: PACT_BLADE, summary: 'When you hit with your pact weapon, the creature takes extra necrotic, psychic or radiant damage (the best against it) equal to your Charisma modifier (minimum 1).' },
 ];
+
+/** The ids of the invocations of the Pact of the Blade family. */
+export const BLADE_INVOCATIONS: readonly string[] = [PACT_BLADE, 'thirsting_blade', 'eldritch_smite', 'lifedrinker'];
+
+/** Whether a build can take an invocation now: its level, and the one it needs (Pact of the Blade) known already. */
+export function invocationAvailable(choices: Record<string, string> | undefined, id: string, level: number): boolean {
+  const def = INVOCATIONS.find((i) => i.id === id);
+  return !!def && def.minLevel <= level && (def.requires === undefined || hasInvocation(choices, def.requires));
+}
 
 /**
  * Mask of Many Faces (SRD 5.2). HOUSE RULE: it is a FREE extra invocation for every Warlock from level 2: it does not use an invocation pick, so it is not in the
@@ -122,7 +143,7 @@ const optionOf = (i: InvocationDef): ChoiceOption => ({ id: i.id, name: i.name, 
 
 /** Combat flags a warlock's choices give (Eldritch Mind: the engine's `steadyFocus`, advantage on concentration saves). */
 export function warlockChoiceFlags(choices: Record<string, string> | undefined): string[] {
-  return [...(hasInvocation(choices, 'eldritch_mind') ? ['steadyFocus'] : []), ...lessonFeats(choices).flatMap((f) => (LESSON_FLAGS[f] ? [LESSON_FLAGS[f] as string] : []))];
+  return [...(hasInvocation(choices, 'eldritch_mind') ? ['steadyFocus'] : []), ...(hasInvocation(choices, 'lifedrinker') && hasInvocation(choices, PACT_BLADE) ? ['lifedrinker'] : []), ...lessonFeats(choices).flatMap((f) => (LESSON_FLAGS[f] ? [LESSON_FLAGS[f] as string] : []))];
 }
 
 /** Temporary hit points Fiendish Vigor gives at the start of a fight (False Life at its maximum, 2d4 + 4). */
@@ -146,6 +167,25 @@ export const HEX: RiderDef = {
   slot: 'lowest',
   effect: { kind: 'mark', dice: '1d6', damageType: 'necrotic', spells: true },
 };
+
+/**
+ * Eldritch Smite (SRD 5.2 invocation, level 5, needs Pact of the Blade): once per turn, on a pact weapon hit, a Pact slot gives +1d8 force plus 1d8 per slot level, and a Huge or
+ * smaller target falls Prone. It takes no action ('free'); the policy chip (Auto, Always, Off) decides when. The engine plays it (combat.ts smiteTrigger).
+ */
+export const ELDRITCH_SMITE: RiderDef = {
+  id: 'eldritchSmite',
+  name: 'Eldritch Smite',
+  spell: 'Eldritch Smite',
+  trigger: 'onHit',
+  cost: 'free',
+  slot: 'lowest',
+  effect: { kind: 'smiteDice', dice: '2d8', perSlotLevel: '1d8', damageType: 'force' },
+};
+
+/** The riders the Warlock's invocations give (Eldritch Smite from level 5). */
+export function invocationRiders(choices: Record<string, string> | undefined, level: number): RiderDef[] {
+  return level >= 5 && hasInvocation(choices, 'eldritch_smite') && hasInvocation(choices, PACT_BLADE) ? [{ ...ELDRITCH_SMITE, keep: BLADE_TUNING.smiteKeep }] : [];
+}
 
 // ------------------------------------------------------------------ spells
 
@@ -218,6 +258,8 @@ const FEATURES: ClassFeature[] = [
   // HOUSE RULE: of the Mystic Arcanum only the 9th-level spell is played, and it is Shapechange with a short list of fiendish forms (SRD: any creature of CR up to your level).
   { level: 17, name: 'Mystic Arcanum', summary: 'HOUSE RULE: once per long rest, with no slot, Shapechange: take the form of a Death Knight (level 17), a Balor (19) or a Pit Fiend (20). Its body and attacks, its hit points as temporary hit points, your own mind; no spells in the form.' },
   { level: 19, name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' },
+  // The Bound Blade patron (src/data/boundBlade.ts).
+  ...BLADE_FEATURES,
 ];
 
 // ------------------------------------------------------------------ kits
@@ -269,18 +311,25 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
   for (const level of ASI_LEVELS_WARLOCK) levelChoices[level] = [{ key: h.asiKey(level), name: 'Ability Score Improvement', options: h.asiOptions() }];
   INVOCATION_LEVELS.forEach((level, i) => {
     if (level === 1) return;
-    // The picks already known are taken out of the options when the slot is offered (character.ts levelSlots).
-    const slot: ChoiceSlot = { key: invocationKey(i + 1), name: 'Eldritch Invocation', group: 'invocation', options: INVOCATIONS.filter((x) => x.minLevel <= level).map(optionOf) };
-    levelChoices[level] = [...(levelChoices[level] ?? []), slot];
+    // The picks already known are taken out of the options when the slot is offered, and so are those whose prerequisite is not known (character.ts levelSlots).
+    // The Fiend takes the list in its order; the Bound Blade has its own slot with the pact invocations first (a default pick takes the first one offered).
+    const opts = INVOCATIONS.filter((x) => x.minLevel <= level).map(optionOf);
+    const slot: ChoiceSlot = { key: invocationKey(i + 1), name: 'Eldritch Invocation', group: 'invocation', subclass: 'fiend', options: opts };
+    const blade: ChoiceSlot = { ...slot, subclass: BOUND_BLADE, options: bladeOrder(opts) };
+    levelChoices[level] = [...(levelChoices[level] ?? []), slot, blade];
   });
-  levelChoices[10] = [{ key: 'fiendResist', name: 'Fiendish Resilience', options: RESIST_TYPES }];
+  levelChoices[10] = [{ key: 'fiendResist', name: 'Fiendish Resilience', subclass: 'fiend', options: RESIST_TYPES }];
   levelChoices[19] = [h.epicBoon];
   const abilities = (a: Partial<AbilityScores>): AbilityScores => ({ str: 8, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...a });
   return {
     id: 'warlock',
     name: 'Warlock',
     description: 'A caster bound to a dark patron: Eldritch Blast, a hex on the toughest foe, a few strong spells that return on a short rest.',
-    subclasses: [{ id: 'fiend', name: 'Fiend Patron', summary: 'Fire spells, and strength drawn from every foe that falls.', castingAbility: 'cha' }],
+    subclasses: [
+      { id: 'fiend', name: 'Fiend Patron', summary: 'Fire spells, and strength drawn from every foe that falls.', castingAbility: 'cha', kitIds: ['a', 'b'] },
+      // HOUSE RULE patron (src/data/boundBlade.ts): a melee Charisma fighter in medium armor with a shield and a bound blade.
+      { id: BOUND_BLADE, name: 'The Bound Blade', summary: 'HOUSE RULE: a sword-bound melee Warlock in medium armor. Brand a foe, strike with Charisma.', castingAbility: 'cha', mainAbility: 'cha', kitIds: ['c'], defaultChoices: { invocation1: PACT_BLADE } },
+    ],
     hitDie: 8,
     primaryAbilities: ['cha', 'con'],
     saves: ['wis', 'cha'],
@@ -305,13 +354,23 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
         abilityPriority: ['cha', 'dex', 'con'],
         skills: ['arcana', 'intimidation'],
       },
+      {
+        id: 'warlock_blade',
+        subclass: BOUND_BLADE,
+        name: 'Bound Blade',
+        description: 'HOUSE RULE patron. Scale mail, shield and a bound longsword. Brand the biggest foe, hex it, strike with Charisma, smite with Pact slots.',
+        abilities: BLADE_ABILITIES({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
+        choices: { startingKit: 'c', invocation1: PACT_BLADE, subclass: BOUND_BLADE },
+        abilityPriority: ['cha', 'con', 'dex'],
+        skills: ['intimidation', 'arcana'],
+      },
     ],
     maxLevel: WARLOCK_MAX_LEVEL,
     choices: [
       { key: 'invocation1', name: 'Eldritch Invocation', group: 'invocation', options: INVOCATIONS.filter((i) => i.minLevel <= 1).map(optionOf) },
-      { key: 'startingKit', name: 'Starting Kit', options: KITS.map((k) => ({ id: k.id, name: k.name, description: k.description })) },
+      { key: 'startingKit', name: 'Starting Kit', options: [...KITS, BLADE_KIT].map((k) => ({ id: k.id, name: k.name, description: k.description })) },
     ],
-    kits: KITS,
+    kits: [...KITS, BLADE_KIT],
     levelChoices,
     features: FEATURES,
     resourcesAt: (level): Record<string, ResourcePool> => ({
@@ -320,7 +379,9 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       ...(level >= 17 ? { [ARCANUM_9]: { name: 'Mystic Arcanum (9th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
     }),
     shortRestRecovery: {},
-    flagsAt: (level) => (level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
+    subclassResources: { [BOUND_BLADE]: bladeResources },
+    subclassCasting: { [BOUND_BLADE]: { castingAbility: 'cha', spellSlots: PACT_SLOTS, preparedSpells: bladePrepared(WARLOCK_PREPARED) } },
+    flagsAt: (level, subclass = 'fiend') => (subclass === BOUND_BLADE ? bladeFlags(level) : level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
     weaponMasteriesAt: () => 0,
     pactMagic: true,
     spellSlots: PACT_SLOTS,
