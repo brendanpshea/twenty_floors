@@ -71,7 +71,11 @@ function burst(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | 
 function blastTarget(combat: CombatApi, c: Creature, eb: ActionDef): Creature | undefined {
   const targets = combat.validTargets(eb.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t));
   if (targets.length === 0) return undefined;
-  const rank = (t: Creature): number => (isBig(t) ? 1000 : 0) - t.hp - chebyshev(c.pos, t.pos) * 0.01;
+  // HOUSE RULE Binding Blast: a foe still walking up (not yet next to the Warlock, near enough to arrive) is worth a beam, its speed drops 10 ft
+  // so it reaches the Warlock a turn later; a foe already adjacent gains nothing from the slow (it stays and hits).
+  const binding = eb.effects?.includes('bindingBlastSlow') ?? false;
+  const approaching = (t: Creature): number => (binding && chebyshev(c.pos, t.pos) > 1 && chebyshev(c.pos, t.pos) <= 8 ? 25 : 0);
+  const rank = (t: Creature): number => (isBig(t) ? 1000 : 0) - t.hp - chebyshev(c.pos, t.pos) * 0.01 + approaching(t);
   return [...targets].sort((x, y) => rank(y) - rank(x))[0];
 }
 

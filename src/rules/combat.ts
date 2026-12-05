@@ -4388,7 +4388,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (dealt > 0 && isAlive(tgt) && a.targeting.kind === 'creature' && a.targeting.melee) springAway(tgt, att);
       if (isAlive(tgt) && hasFlag(att, 'bulwark') && meleeWeapon && !reaction && att.id === turn.creatureId && bulwarkUsed.get(att.id) !== turnKey()) bulwarkShove(att, tgt);
       // Weapon Mastery: Slow (and Ray of Frost) reduce the target's speed by 10 ft until the start of the attacker's next turn.
-      if (dealt > 0 && isAlive(tgt) && (mfx.includes('mastery:slow') || fx.includes('rayOfFrostSlow'))) {
+      if (dealt > 0 && isAlive(tgt) && (mfx.includes('mastery:slow') || fx.includes('rayOfFrostSlow') || fx.includes('bindingBlastSlow'))) {
         slowed.set(tgt.id, { by: att.id, cells: Math.max(slowed.get(tgt.id)?.cells ?? 0, SLOW_CELLS) });
         log(`${tgt.name} is slowed.`);
       }

@@ -51,7 +51,7 @@ import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
 import { runeArmorPoolKey } from '../data/runedArmor';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice, withModifier } from './dice';
-import { FIENDISH_VIGOR_TEMP, eldritchBlastBeams, fiendResistance, hasInvocation, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
+import { FIENDISH_VIGOR_TEMP, eldritchBlastBeams, fiendResistance, hasInvocation, hasLessonTough, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
 import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
@@ -286,7 +286,7 @@ function hpPerLevel(build: CharacterBuild): number {
   const cls = classOf(build);
   const sp = speciesOf(build);
   // Enduring: +2 hit points every level.
-  return Math.max(1, cls.hitDie + abilityMod(finalAbilities(build).con) + sp.hpPerLevel + (hasFeat(build, 'enduring') ? 2 : 0));
+  return Math.max(1, cls.hitDie + abilityMod(finalAbilities(build).con) + sp.hpPerLevel + (hasFeat(build, 'enduring') ? 2 : 0) + (hasLessonTough(build.choices) ? 2 : 0));
 }
 
 /** Resource pools the feats add (Guarded Mind: one use per short or long rest). */
@@ -719,7 +719,7 @@ function eldritchBlastAction(a: ActionDef, pc: PlayerCharacter, caster: Caster):
   const agonizing = hasInvocation(pc.build.choices, 'agonizing_blast') && caster.mod > 0;
   if (agonizing && a.damage) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, caster.mod) } : d));
   if (hasInvocation(pc.build.choices, 'eldritch_spear') && a.targeting.kind === 'creature') a.targeting = { ...a.targeting, range: 60 };
-  a.effects = [...(a.effects ?? []).filter((e) => !e.startsWith('beams:')), `beams:${beams}`, ...(hasInvocation(pc.build.choices, 'repelling_blast') ? ['mastery:push'] : [])];
+  a.effects = [...(a.effects ?? []).filter((e) => !e.startsWith('beams:')), `beams:${beams}`, ...(hasInvocation(pc.build.choices, 'repelling_blast') ? ['mastery:push'] : []), ...(hasInvocation(pc.build.choices, 'binding_blast') ? ['bindingBlastSlow'] : [])];
   const first = a.damage?.[0];
   a.description = `${beams > 1 ? `${beams} beams, each` : 'Ranged spell attack'} ${a.attack ? `${caster.attack >= 0 ? '+' : ''}${caster.attack} to hit` : ''}${first ? `, ${first.dice} ${first.type}` : ''}. ${beams > 1 ? 'Split the beams among targets. ' : ''}${agonizing ? 'Agonizing Blast adds your Charisma modifier to each beam. ' : ''}At will.`.replace(/\s+/g, ' ');
 }
@@ -1570,7 +1570,9 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   const retro = (abilityMod(finalAbilities(next.build).con) - conBefore) * pc.level;
   // Enduring is retroactive too: +2 for each level already taken.
   const enduring = hasFeat(next.build, 'enduring') && !hasFeat(pc.build, 'enduring') ? 2 * pc.level : 0;
-  const gain = hpPerLevel(next.build) + Math.max(0, retro) + enduring;
+  // Tough (Lessons of the First Ones) is retroactive too.
+  const tough = hasLessonTough(next.build.choices) && !hasLessonTough(pc.build.choices) ? 2 * pc.level : 0;
+  const gain = hpPerLevel(next.build) + Math.max(0, retro) + enduring + tough;
   next.maxHp += gain;
   next.hp += gain;
   next.hitDiceLeft += 1;

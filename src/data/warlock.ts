@@ -8,7 +8,8 @@
  *
  * HOUSE RULES / simplifications (all marked where they act):
  *  - Prepared spells are a fixed list (no picking), like every caster here; the Fiend's expanded spells are always on it.
- *  - Eldritch Invocations: only the five the engine can play, so the SRD counts (1 at level 1, 3 at 2, 5 at 5) stop there: the Warlock knows all five from level 5.
+ *  - Eldritch Invocations: only the ones the engine can play (the SRD counts are kept: 1 at level 1 up to 10 at level 18). HOUSE RULE: Binding Blast
+ *    (original, replaces Repelling Blast in the default picks). Lessons of the First Ones offers Tough, Alert and Savage Attacker.
  *  - Fiendish Vigor casts False Life at will: the game gives the maximum (12) temporary hit points at the start of every fight.
  *  - Fiendish Resilience: one damage type chosen at level 10 for good (the SRD changes it after each rest).
  *  - Hex: the Hex spell is a rider (like Hunter's Mark): the first attack of a fight casts it, as a bonus action, with the lowest Pact slot,
@@ -54,14 +55,31 @@ export interface InvocationDef {
   minLevel: number;
 }
 
+/**
+ * Lessons of the First Ones (SRD 5.2): an origin feat, and it can be taken again with a different feat. Here each feat is its own option
+ * (`lessons_<feat id>`), so a pick is one id like every other invocation and the usual "not twice" rule gives the "different feat each time".
+ * Offered: the origin feats the engine can play for a Warlock (Magic Initiate needs spell picks and is not offered).
+ */
+export const LESSON_FEATS: readonly { id: string; name: string; summary: string }[] = [
+  { id: 'tough', name: 'Tough', summary: 'Your hit point maximum goes up by 2 for every level you have, and by 2 more at each level gained.' },
+  { id: 'alert', name: 'Alert', summary: 'Add your proficiency bonus to initiative.' },
+  { id: 'savage_attacker', name: 'Savage Attacker', summary: "Once per turn, roll a weapon's damage dice twice on a hit and use the higher roll." },
+];
+export const lessonId = (feat: string): string => `lessons_${feat}`;
+const LESSON_FLAGS: Record<string, string> = { alert: 'alert', savage_attacker: 'savageAttacker' };
+
 /** In the order a default pick takes them (the autoplay and the balance heroes take the first not yet known). */
 export const INVOCATIONS: readonly InvocationDef[] = [
+  { id: lessonId('tough'), name: 'Lessons of the First Ones (Tough)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[0]?.summary}` },
   { id: 'agonizing_blast', name: 'Agonizing Blast', minLevel: 2, summary: 'Add your Charisma modifier to the damage of each Eldritch Blast beam.' },
-  { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
-  { id: 'fiendish_vigor', name: 'Fiendish Vigor', minLevel: 2, summary: 'False Life at will: you start every fight with 12 temporary hit points.' },
   { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
+  { id: 'binding_blast', name: 'Binding Blast', minLevel: 2, summary: 'HOUSE RULE: once per turn, when Eldritch Blast hits a creature, its speed drops by 10 feet until the start of your next turn (it does not stack).' },
   { id: 'eldritch_mind', name: 'Eldritch Mind', minLevel: 1, summary: 'Advantage on the Constitution saves that keep your concentration (Hex).' },
+  { id: 'fiendish_vigor', name: 'Fiendish Vigor', minLevel: 2, summary: 'False Life at will: you start every fight with 12 temporary hit points.' },
+  { id: lessonId('alert'), name: 'Lessons of the First Ones (Alert)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[1]?.summary}` },
   { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
+  { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
+  { id: lessonId('savage_attacker'), name: 'Lessons of the First Ones (Savage Attacker)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[2]?.summary}` },
 ];
 
 export const invocationKey = (n: number): string => `invocation${n}`;
@@ -72,15 +90,21 @@ export function invocationsKnown(choices: Record<string, string> | undefined): s
   return Object.entries(choices ?? {}).filter(([k, v]) => INVOCATION_KEY.test(k) && INVOCATIONS.some((i) => i.id === v)).map(([, v]) => v);
 }
 export const hasInvocation = (choices: Record<string, string> | undefined, id: string): boolean => invocationsKnown(choices).includes(id);
+/** The feat ids a build took through Lessons of the First Ones. */
+export const lessonFeats = (choices: Record<string, string> | undefined): string[] =>
+  invocationsKnown(choices).flatMap((i) => (i.startsWith('lessons_') ? [i.slice('lessons_'.length)] : []));
+/** Tough (through Lessons of the First Ones): +2 hit points for every level. */
+export const hasLessonTough = (choices: Record<string, string> | undefined): boolean => lessonFeats(choices).includes('tough');
 
 /** Level at which each invocation pick (`invocation1`, `invocation2`...) is made; the first is the creation choice. */
-const INVOCATION_LEVELS: readonly number[] = [1, 2, 2, 5, 5];
+// SRD 5.2 counts: 1, 3 at level 2, 5 at 5, 6 at 7, 7 at 9, 8 at 12, 9 at 15, 10 at 18.
+const INVOCATION_LEVELS: readonly number[] = [1, 2, 2, 5, 5, 7, 9, 12, 15, 18];
 
 const optionOf = (i: InvocationDef): ChoiceOption => ({ id: i.id, name: i.name, description: i.summary });
 
 /** Combat flags a warlock's choices give (Eldritch Mind: the engine's `steadyFocus`, advantage on concentration saves). */
 export function warlockChoiceFlags(choices: Record<string, string> | undefined): string[] {
-  return hasInvocation(choices, 'eldritch_mind') ? ['steadyFocus'] : [];
+  return [...(hasInvocation(choices, 'eldritch_mind') ? ['steadyFocus'] : []), ...lessonFeats(choices).flatMap((f) => (LESSON_FLAGS[f] ? [LESSON_FLAGS[f] as string] : []))];
 }
 
 /** Temporary hit points Fiendish Vigor gives at the start of a fight (False Life at its maximum, 2d4 + 4). */
@@ -150,7 +174,7 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Point-Blank Pact', summary: 'HOUSE RULE: your ranged spell attacks (Eldritch Blast...) have no disadvantage from a hostile creature within 5 feet of you.' },
   { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
-  { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast, Fiendish Vigor...) and two at level 5.' },
+  { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Lessons of the First Ones, Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast...), two at level 5, then one at levels 7, 9, 12, 15 and 18.' },
   { level: 3, name: 'Fiend Patron', summary: 'A bargain with a creature of fire and shadow. Burning Hands, Command and Scorching Ray are always ready, Fireball from level 5.', subclass: 'fiend' },
   { level: 3, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
   { level: 4, ...ASI_FEATURE },
@@ -236,18 +260,18 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       {
         id: 'warlock_shadow',
         name: 'Shadow Caster',
-        description: 'No armor, Armor of Shadows. Eldritch Blast from afar, Hex on the toughest foe.',
+        description: 'No armor, Tough, Armor of Shadows from level 2. Eldritch Blast from afar, Hex on the toughest foe.',
         abilities: abilities({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
-        choices: { startingKit: 'a', invocation1: 'armor_of_shadows' },
+        choices: { startingKit: 'a', invocation1: lessonId('tough') },
         abilityPriority: ['cha', 'con', 'dex'],
         skills: ['arcana', 'intimidation'],
       },
       {
         id: 'warlock_leathers',
         name: 'Leather Warlock',
-        description: 'Studded leather and a steady mind. More Dexterity, a little less health.',
+        description: 'Studded leather and Tough. More Dexterity, a little less health.',
         abilities: abilities({ cha: 15, dex: 14, con: 13, wis: 12, int: 10, str: 8 }),
-        choices: { startingKit: 'b', invocation1: 'eldritch_mind' },
+        choices: { startingKit: 'b', invocation1: lessonId('tough') },
         abilityPriority: ['cha', 'dex', 'con'],
         skills: ['arcana', 'intimidation'],
       },

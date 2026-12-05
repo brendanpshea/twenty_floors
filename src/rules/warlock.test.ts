@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { CombatApi, Creature, GameEvent, GridPos, PlayerCharacter } from '../core/types';
 import { Rng } from '../core/rng';
 import { MONSTERS } from '../data/monsters';
-import { eldritchBlastBeams, hasInvocation, invocationsKnown, pactSlots } from '../data/warlock';
+import { eldritchBlastBeams, hasInvocation, invocationsKnown, lessonId, pactSlots } from '../data/warlock';
 import { warlockBuild } from '../balance/builds';
-import { applyLevelUp, createCharacter, previewLevelUp, suggestedLevelChoices, takeShortRest, toCreature, validateBuild } from './character';
+import { applyLevelUp, createCharacter, finalAbilities, previewLevelUp, suggestedLevelChoices, takeShortRest, toCreature, validateBuild } from './character';
 import { CLASSES, WARLOCK, classOffered, classResources, preparedAt, showAllClasses } from './classes';
 import { createCombat } from './combat';
 import { instantiateMonster } from './monster';
@@ -126,7 +126,7 @@ describe('invocations', () => {
   });
 
   it('Armor of Shadows gives an unarmored warlock 13 + Dexterity, with no cast', () => {
-    const pc = warlock(1, 'a');
+    const pc = warlock(2, 'a');
     expect(hasInvocation(pc.build.choices, 'armor_of_shadows')).toBe(true);
     const h = toCreature(pc, HERO_AT);
     const dex = Math.floor((h.abilities.dex - 10) / 2);
@@ -134,7 +134,7 @@ describe('invocations', () => {
   });
 
   it('Eldritch Mind gives advantage on concentration saves (steadyFocus)', () => {
-    const pc = warlock(1, 'b');
+    const pc = warlock(5, 'b');
     expect(hasInvocation(pc.build.choices, 'eldritch_mind')).toBe(true);
     expect(hasFlag(toCreature(pc, HERO_AT), 'steadyFocus')).toBe(true);
   });
@@ -152,9 +152,12 @@ describe('invocations', () => {
 });
 
 describe('Repelling Blast', () => {
-  it('is taken at level 2 and pushes the target 10 ft away on a hit', () => {
-    const pc = warlock(2, 'a');
+  it('still works when taken (an old save) and pushes the target 10 ft away on a hit', () => {
+    const pc = warlock(2, 'a', (p) => {
+      p.build.choices['invocation3'] = 'repelling_blast';
+    });
     expect(hasInvocation(pc.build.choices, 'repelling_blast')).toBe(true);
+    expect(validateBuild(pc.build)).toEqual([]);
     const h = toCreature(pc, HERO_AT);
     h.maxHp = h.hp = 100;
     const f = fight(h, [foe({ x: 4, y: 4 })]);
@@ -238,5 +241,77 @@ describe('Fiend Patron', () => {
     const ev = f.combat.execute({ type: 'action', actionId: 'spell_fireball', point: { x: 9, y: 4 } });
     expect(ev.filter((e) => e.type === 'damage').length).toBeGreaterThanOrEqual(2);
     expect(h.resources['slot3']?.current).toBe(1);
+  });
+});
+
+describe('default invocation picks', () => {
+  it('Lessons (Tough) at 1, Agonizing Blast + Armor of Shadows at 2, Binding Blast + Eldritch Mind at 5, never Repelling Blast early', () => {
+    for (const kit of ['a', 'b']) {
+      expect(invocationsKnown(warlock(1, kit).build.choices)).toEqual([lessonId('tough')]);
+      expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual([lessonId('tough'), 'agonizing_blast', 'armor_of_shadows']);
+      const l5 = invocationsKnown(warlock(5, kit).build.choices);
+      expect(l5).toEqual([lessonId('tough'), 'agonizing_blast', 'armor_of_shadows', 'binding_blast', 'eldritch_mind']);
+      expect(l5).not.toContain('repelling_blast');
+      expect(invocationsKnown(warlock(18, kit).build.choices)).toHaveLength(10);
+      expect(validateBuild(warlock(18, kit).build)).toEqual([]);
+    }
+  });
+});
+
+describe('Lessons of the First Ones (Tough)', () => {
+  it('adds 2 hit points at every level', () => {
+    for (const level of [1, 2, 5, 8]) {
+      const pc = warlock(level, 'a');
+      const con = Math.floor((finalAbilities(pc.build).con - 10) / 2);
+      const sp = createCharacter(warlockBuild('a')).maxHp - (8 + con + 2);
+      expect(pc.maxHp).toBe(level * (8 + con + 2) + sp * level);
+    }
+  });
+  it('level 1 hit points include +2', () => {
+    const noTough = createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } });
+    expect(createCharacter(warlockBuild('a')).maxHp - noTough.maxHp).toBe(2);
+  });
+  it('taking it later adds 2 for every level already taken', () => {
+    let pc = createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } });
+    pc = applyLevelUp(pc, { invocation2: 'agonizing_blast', invocation3: lessonId('tough') });
+    const plain = applyLevelUp(createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } }), { invocation2: 'agonizing_blast', invocation3: 'eldritch_spear' });
+    expect(pc.maxHp - plain.maxHp).toBe(2 * 2);
+  });
+});
+
+describe('Binding Blast (HOUSE RULE)', () => {
+  const blast = (f: ReturnType<typeof fight>, target: string): GameEvent[] => {
+    (f.rng as ScriptedRng).queue = [15, 5, 4, 4, 4, 15, 5, 4, 4, 4];
+    return f.combat.execute({ type: 'action', actionId: 'spell_eldritch_blast', targetId: target });
+  };
+  const slowedLog = (ev: GameEvent[]): number => ev.filter((e) => JSON.stringify(e).includes('is slowed')).length;
+  it('a hit slows the target by 10 ft until the start of the warlock next turn, without stacking', () => {
+    const pc = warlock(5, 'a');
+    expect(hasInvocation(pc.build.choices, 'binding_blast')).toBe(true);
+    const h = toCreature(pc, HERO_AT);
+    h.maxHp = h.hp = 200;
+    const f = fight(h, [foe({ x: 9, y: 4 })]);
+    const ev = blast(f, 'f_9_4');
+    expect(slowedLog(ev)).toBeGreaterThan(0);
+    const full = f.combat.creature('f_9_4')?.speed ?? 0;
+    f.combat.execute({ type: 'endTurn' });
+    expect(f.combat.activeId).toBe('f_9_4');
+    // Two beams hit, still only 10 ft off (2 cells): no stacking.
+    expect(f.combat.turn.movementLeft).toBe(full - 2);
+    f.combat.execute({ type: 'endTurn' });
+    expect(f.combat.activeId).toBe('player');
+    f.combat.execute({ type: 'endTurn' });
+    // The slow ended at the start of the warlock's turn: the foe moves at full speed again.
+    expect(f.combat.activeId).toBe('f_9_4');
+    expect(f.combat.turn.movementLeft).toBe(full);
+  });
+  it('is not given without the invocation', () => {
+    const pc = warlock(5, 'a', (p) => {
+      for (const k of Object.keys(p.build.choices)) if (p.build.choices[k] === 'binding_blast') p.build.choices[k] = 'eldritch_spear';
+    });
+    const h = toCreature(pc, HERO_AT);
+    h.maxHp = h.hp = 200;
+    const f = fight(h, [foe({ x: 9, y: 4 })]);
+    expect(slowedLog(blast(f, 'f_9_4'))).toBe(0);
   });
 });
