@@ -42,7 +42,7 @@ export const HINTS: HintDef[] = [
   {
     id: 'move',
     kind: 'control',
-    text: () => (usesPointer() ? 'Click a tile or press W A S D to walk. Drag to look, scroll to zoom.' : 'Tap a tile to walk. Drag to look, pinch to zoom.'),
+    text: () => (usesPointer() ? 'Click a tile or press W A S D to walk. Drag to look, scroll to zoom.' : 'Tap a tile to walk. Drag to look. Pinch to zoom.'),
     anchor: 'center',
     when: (c) => exploring(c) && samePos(c.state.player.pos, c.state.plan.entrance),
     done: (c) => !samePos(c.state.player.pos, c.state.plan.entrance),

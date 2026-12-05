@@ -425,6 +425,7 @@ export class HintManager {
     c.rectKey = r ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : 'none';
     el.style.width = phone ? `${vw - 2 * pad}px` : `${Math.min(compact ? 380 : 320, vw - 2 * pad)}px`;
     el.classList.toggle('is-dock', compact);
+    el.classList.toggle('is-toast', compact);
     const w = el.offsetWidth;
     const hgt = el.offsetHeight;
     let left = (vw - w) / 2;

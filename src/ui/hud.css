@@ -2309,3 +2309,759 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   Phones. Big screens are untouched: everything below sits behind phone-only queries.
+   - portrait phone: max-width 500px
+   - landscape phone: max-height 500px and landscape
+   Shared rules use the combined query; layout rules use the single ones.
+   ========================================================================== */
+
+/* The log's small icon: only phones show it (the full "Log  last line  ^" bar stays on big screens). */
+.tf-log-icon {
+  display: none;
+}
+
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  .tf-hud {
+    --tf-act: 52px;
+    --tf-side: 224px;
+    gap: 6px;
+    font-size: 15px;
+  }
+
+  /* ----- Initiative: one scrolling row of 44 px tiles ----- */
+  .tf-init {
+    padding: 4px 10px;
+    gap: 8px;
+    border-radius: 8px;
+  }
+  .tf-init-round {
+    font-size: 12px;
+  }
+  .tf-init-list,
+  .tf-init-list.is-dense {
+    gap: 8px;
+    padding: 7px 8px;
+    margin: -7px -8px;
+    flex-wrap: nowrap;
+  }
+  .tf-tile,
+  .tf-init-list.is-dense .tf-tile {
+    width: 44px;
+    height: 44px;
+  }
+  .tf-tile--wide {
+    width: auto;
+    min-width: 44px;
+  }
+  .tf-tile-letter,
+  .tf-tile-letter[data-len='3'],
+  .tf-tile-letter[data-len='4'],
+  .tf-init-list.is-dense .tf-tile-letter,
+  .tf-init-list.is-dense .tf-tile-letter[data-len='4'] {
+    font-size: 15px;
+  }
+  .tf-tile-letter[data-len='4'],
+  .tf-init-list.is-dense .tf-tile-letter[data-len='4'] {
+    font-size: 12px;
+  }
+  .tf-tile--lair .tf-tile-letter {
+    font-size: 12px;
+  }
+  .tf-tile-count {
+    font-size: 12px;
+    min-width: 20px;
+    line-height: 20px;
+  }
+  .tf-tile.is-surprised::before {
+    font-size: 12px;
+  }
+
+  /* ----- Target: a one-line chip; tap it for the details ----- */
+  .tf-hud .tf-target.is-open {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 10px;
+    width: auto;
+    min-height: 44px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  .tf-target-main {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+  .tf-target-col {
+    gap: 3px;
+  }
+  .tf-target .tf-mport--target,
+  .tf-target-main > .tf-mport {
+    display: none;
+  }
+  .tf-target-head {
+    gap: 8px;
+    justify-content: flex-start;
+  }
+  .tf-target-name {
+    flex: 0 1 auto;
+    font-size: 15px;
+  }
+  .tf-target-name::after {
+    font-size: 12px;
+  }
+  .tf-target-key {
+    font-size: 12px;
+  }
+  /* AC as plain text in the chip, not the big shield */
+  .tf-target .tf-ac {
+    width: auto;
+    height: auto;
+    padding: 0;
+    margin-left: auto;
+    flex: none;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+    background: none;
+    clip-path: none;
+  }
+  .tf-target .tf-ac::before {
+    display: none;
+  }
+  .tf-target .tf-ac-label {
+    margin: 0;
+    font-size: 12px;
+  }
+  .tf-target .tf-ac-num {
+    font-size: 15px;
+  }
+  .tf-target .tf-bar {
+    height: 14px;
+  }
+  .tf-target .tf-target-hp,
+  .tf-target .tf-bar-text {
+    font-size: 12px;
+  }
+  .tf-hud .tf-target .tf-target-hit {
+    order: 2;
+    flex: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 13px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .tf-hud .tf-target .tf-conc,
+  .tf-hud .tf-target > .tf-chips,
+  .tf-hud .tf-target-tags,
+  .tf-hud .tf-target-push,
+  .tf-hud .tf-target-desc {
+    display: none;
+  }
+  .tf-hud .tf-target.is-expanded {
+    flex-direction: row;
+  }
+  .tf-hud .tf-target.is-expanded .tf-mport--target:not([hidden]) {
+    display: block;
+  }
+  .tf-hud .tf-target.is-expanded > .tf-chips:not([hidden]),
+  .tf-hud .tf-target.is-expanded .tf-target-tags,
+  .tf-hud .tf-target.is-expanded .tf-target-push:not([hidden]) {
+    display: flex;
+    order: 3;
+    flex: 1 0 100%;
+  }
+  .tf-hud .tf-target.is-expanded .tf-target-desc:not([hidden]) {
+    display: block;
+    order: 4;
+    flex: 1 0 100%;
+    font-size: 14px;
+  }
+  .tf-tag-chip,
+  .tf-target-push {
+    font-size: 13px;
+  }
+
+  /* ----- Hero: a slim chip; the details open as a bottom sheet ----- */
+  .tf-player {
+    padding: 4px 8px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  .tf-player-top {
+    align-items: center;
+    gap: 8px;
+  }
+  .tf-ac {
+    width: 42px;
+    height: 48px;
+  }
+  .tf-ac-label {
+    font-size: 12px;
+    margin-bottom: -3px;
+  }
+  .tf-ac-num {
+    font-size: 18px;
+  }
+  .tf-player-main {
+    gap: 3px;
+  }
+  .tf-player-head {
+    align-items: center;
+    gap: 6px;
+  }
+  .tf-player-name,
+  .tf-player-name.is-long {
+    font-size: 16px;
+  }
+  .tf-player-name.is-long {
+    font-size: 14px;
+  }
+  .tf-player-sub {
+    font-size: 13px;
+  }
+  .tf-player-chev {
+    font-size: 15px;
+  }
+  .tf-player .tf-bar {
+    height: 18px;
+  }
+  .tf-bar-text,
+  .tf-target-hp {
+    font-size: 12px;
+  }
+  .tf-hp-tag,
+  .tf-conc,
+  .tf-comp-lv,
+  .tf-comp-downed,
+  .tf-res,
+  .tf-tres-label,
+  .tf-feat-head,
+  .tf-menu-head {
+    font-size: 12px;
+  }
+  /* Resource dots live in the sheet, not on the chip. */
+  .tf-player:not(.is-open) .tf-pips {
+    display: none;
+  }
+  .tf-player.is-open .tf-player-detail {
+    position: fixed;
+    z-index: 6;
+    left: max(var(--tf-pad), env(safe-area-inset-left, 0px));
+    right: max(var(--tf-pad), env(safe-area-inset-right, 0px));
+    bottom: max(var(--tf-pad), env(safe-area-inset-bottom, 0px));
+    max-height: min(60vh, 420px);
+    overflow-y: auto;
+    gap: 8px;
+    padding: 14px 14px 12px;
+    border: 1px solid var(--tf-gold);
+    border-radius: 12px;
+    background: var(--tf-panel-solid, #17131f);
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.6);
+    font-size: 15px;
+  }
+  .tf-player.is-open .tf-player-detail::after {
+    content: 'Tap to close';
+    align-self: center;
+    font-size: 12px;
+    color: var(--tf-faint);
+  }
+  .tf-player-class {
+    font-size: 15px;
+  }
+  .tf-player-detail .tf-res {
+    font-size: 14px;
+  }
+  .tf-pip,
+  .tf-pips .tf-pip {
+    width: 11px;
+    height: 11px;
+  }
+  .tf-res-pips,
+  .tf-pips .tf-res-pips {
+    font-size: 14px;
+  }
+
+  /* Companion strip: stance chip is a real tap target */
+  .tf-stance-chip {
+    min-height: 44px;
+    padding: 2px 12px;
+    font-size: 14px;
+  }
+  .tf-stance-chip::after {
+    inset: 0;
+  }
+  .tf-comp-name {
+    font-size: 15px;
+  }
+  .tf-rider,
+  .tf-comp-recall {
+    min-height: 44px;
+    padding: 2px 14px;
+    font-size: 14px;
+  }
+
+  /* ----- Log: an icon; the full log opens as a sheet ----- */
+  .tf-log.is-collapsed {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+  }
+  .tf-log.is-collapsed .tf-log-toggle {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .tf-log.is-collapsed .tf-log-head {
+    display: contents;
+  }
+  .tf-log.is-collapsed .tf-log-title,
+  .tf-log.is-collapsed .tf-log-ticker,
+  .tf-log.is-collapsed .tf-log-chev {
+    display: none;
+  }
+  .tf-log.is-collapsed .tf-log-icon {
+    display: block;
+    width: 24px;
+    height: 24px;
+    color: var(--tf-gold);
+  }
+  .tf-log:not(.is-collapsed) {
+    position: fixed;
+    z-index: 6;
+    left: max(var(--tf-pad), env(safe-area-inset-left, 0px));
+    right: max(var(--tf-pad), env(safe-area-inset-right, 0px));
+    bottom: max(var(--tf-pad), env(safe-area-inset-bottom, 0px));
+    border-color: var(--tf-gold);
+    background: var(--tf-panel-solid, #17131f);
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.6);
+  }
+  .tf-log:not(.is-collapsed) .tf-log-toggle {
+    min-height: 44px;
+    padding: 0 14px;
+  }
+  .tf-log:not(.is-collapsed) .tf-log-head {
+    font-size: 14px;
+  }
+  .tf-log:not(.is-collapsed) .tf-log-chev {
+    width: 20px;
+    height: 20px;
+  }
+  .tf-log:not(.is-collapsed) .tf-log-list {
+    height: min(40vh, 240px);
+    font-size: 14px;
+    padding: 8px 14px;
+  }
+  .tf-log-line {
+    white-space: normal;
+  }
+
+  /* ----- Turn pill: one slim line ----- */
+  .tf-turnres {
+    gap: 12px;
+    padding: 3px 12px;
+  }
+  .tf-tres--move {
+    min-width: 96px;
+  }
+  .tf-move-text {
+    font-size: 13px;
+  }
+  .tf-prompt {
+    font-size: 14px;
+    padding: 0.25em 0.9em;
+  }
+  .tf-suggest {
+    font-size: 13px;
+  }
+
+  /* ----- Action bar: icon buttons with a short label, one scrolling row ----- */
+  .tf-actions {
+    flex-wrap: nowrap;
+    justify-content: safe center;
+    overflow-x: auto;
+    overflow-y: hidden;
+    gap: 4px;
+    padding: 8px 8px 6px;
+    scrollbar-width: none;
+    touch-action: pan-x;
+  }
+  .tf-act,
+  .tf-act.tf-act--more {
+    width: 64px;
+    height: 60px;
+    padding: 3px 2px;
+    gap: 1px;
+  }
+  .tf-act:hover,
+  .tf-act.is-selected {
+    transform: none;
+  }
+  .tf-act-icon .tf-icon {
+    width: 24px;
+    height: 24px;
+  }
+  .tf-act-icon .tf-item-img {
+    width: 28px;
+    height: 28px;
+  }
+  .tf-act-icon .tf-spell-icon {
+    --tf-spell-sz: 28px;
+  }
+  .tf-act-icon--text {
+    font-size: 24px;
+  }
+  .tf-act-name {
+    font-size: 12px;
+    line-height: 1.05;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
+    letter-spacing: 0;
+  }
+  .tf-act-uses {
+    right: auto;
+    bottom: auto;
+    left: 2px;
+    top: 2px;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+  .tf-act-cost {
+    right: 3px;
+    top: 3px;
+  }
+  .tf-endturn {
+    min-height: 56px;
+  }
+  .tf-endturn-label {
+    font-size: 1.15rem;
+  }
+  .tf-shortrest,
+  .tf-rest {
+    min-height: 48px;
+    font-size: 15px;
+    padding: 0.3em 0.8em;
+  }
+  .tf-rest-badge {
+    font-size: 13px;
+  }
+  .tf-sites {
+    font-size: 15px;
+  }
+  .tf-floor {
+    font-size: 15px;
+  }
+  .tf-floor-theme {
+    font-size: 13px;
+  }
+
+  /* ----- Menus: sheets with 48 px rows, never clipped at an edge ----- */
+  .tf-more-pop,
+  .tf-comp-menu {
+    left: max(var(--tf-pad), env(safe-area-inset-left, 0px)) !important;
+    right: max(var(--tf-pad), env(safe-area-inset-right, 0px)) !important;
+    bottom: max(var(--tf-pad), env(safe-area-inset-bottom, 0px)) !important;
+    width: auto;
+    min-width: 0;
+    max-height: 70vh;
+    overflow-y: auto;
+    z-index: 7;
+    padding: 8px;
+    font-size: 16px;
+    box-shadow: 0 -6px 28px rgba(0, 0, 0, 0.6);
+  }
+  .tf-more-item,
+  .tf-comp-menu .tf-menu-item,
+  .tf-stance .tf-menu-item {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .tf-more-cost {
+    font-size: 14px;
+  }
+  .tf-menu-item .tf-icon {
+    width: 22px;
+    height: 22px;
+  }
+  .tf-menu-item {
+    grid-template-columns: 26px minmax(0, 1fr);
+  }
+  .tf-more-key,
+  .tf-act-key {
+    display: none;
+  }
+
+  /* Big camera buttons are for mouse screens; leave the edge free (a phone zoom control can use .tf-cam later). */
+  .tf-cam {
+    display: none;
+  }
+}
+
+/* Touch screens: no keyboard hints. */
+@media (hover: none) and (pointer: coarse) {
+  .tf-more-key,
+  .tf-act-key,
+  .tf-endturn-hint,
+  .tf-tip-key {
+    display: none !important;
+  }
+}
+
+/* ---------- Phone portrait ---------- */
+@media (max-width: 500px) {
+  .tf-hud-top {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'tl'
+      'init'
+      'tr';
+    row-gap: 4px;
+  }
+  .tf-hud-top .tf-target {
+    justify-self: stretch;
+    width: auto;
+  }
+  .tf-hud-bottom {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'bl br'
+      'bc bc';
+    row-gap: 6px;
+  }
+  .tf-bl {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .tf-bl .tf-player {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tf-br {
+    width: 112px;
+    align-self: end;
+  }
+  .tf-bc {
+    align-items: stretch;
+    gap: 6px;
+  }
+  .tf-actions {
+    align-self: center;
+    max-width: 100%;
+  }
+  .tf-turnres {
+    align-self: center;
+  }
+}
+
+/* ---------- Phone landscape: left column (hero, log), centre (actions), right column (End Turn, target) ---------- */
+@media (max-height: 500px) and (orientation: landscape) {
+  .tf-hud {
+    gap: 4px;
+  }
+  .tf-hud-top {
+    grid-template-columns: var(--tf-side) minmax(0, 1fr) var(--tf-side);
+    grid-template-areas: 'tl init tr';
+    column-gap: 6px;
+  }
+  .tf-hud .tf-target.is-open {
+    position: absolute;
+    top: max(var(--tf-pad), env(safe-area-inset-top, 0px));
+    right: max(var(--tf-pad), env(safe-area-inset-right, 0px));
+    width: var(--tf-side);
+    z-index: 2;
+  }
+  .tf-hud-bottom {
+    grid-template-columns: var(--tf-side) minmax(0, 1fr) var(--tf-side);
+    grid-template-areas: 'bl bc br';
+    column-gap: 6px;
+    align-items: end;
+  }
+  .tf-bl {
+    flex-direction: row;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .tf-bl .tf-player {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tf-player-face {
+    display: none;
+  }
+  .tf-br {
+    width: 100%;
+    justify-self: end;
+    align-self: end;
+  }
+  .tf-bc {
+    gap: 4px;
+    align-items: center;
+    min-width: 0;
+  }
+  .tf-actions {
+    max-width: 100%;
+    padding: 6px 8px 4px;
+  }
+  .tf-act,
+  .tf-act.tf-act--more {
+    height: 54px;
+  }
+  .tf-turnres {
+    padding: 2px 10px;
+  }
+  .tf-endturn {
+    min-height: 54px;
+  }
+  .tf-init {
+    padding: 3px 10px;
+  }
+}
+
+/* ---------- Tips on phones: a slim toast with one button, not a card ---------- */
+@media (max-width: 640px), (max-height: 520px) {
+  .tf-hintbox.is-toast {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px 4px 12px;
+    border-radius: 10px;
+    font-size: 14px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-title {
+    display: none;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 14px;
+    line-height: 1.25;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-row {
+    flex: none;
+    margin: 0;
+    gap: 6px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-got {
+    min-width: 64px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-off {
+    font-size: 12px;
+  }
+  .tf-hintbox.is-toast .tf-hintbox-arrow {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .tf-hintbox.is-toast .tf-hintbox-off {
+    display: none;
+  }
+}
+
+/* Phone fixes: header stays on one line; the action label has room for a word like "Longsword". */
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  .tf-player-head {
+    flex-wrap: nowrap;
+  }
+  .tf-player-name,
+  .tf-player-name.is-long {
+    flex: 1 1 auto;
+    flex-basis: auto;
+  }
+  .tf-player-sub {
+    margin-left: 0;
+  }
+  .tf-act,
+  .tf-act.tf-act--more {
+    width: 68px;
+    padding: 3px 0;
+  }
+  .tf-act-name {
+    line-height: 1.15;
+    max-height: 2.3em;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .tf-hud {
+    --tf-side: 244px;
+  }
+  .tf-act,
+  .tf-act.tf-act--more {
+    height: 58px;
+  }
+  /* Short-lived lines float over the action bar instead of adding to the stack's height. */
+  .tf-bc {
+    position: relative;
+  }
+  .tf-bc > .tf-prompt.is-open,
+  .tf-bc > .tf-suggest:not([hidden]),
+  .tf-bc > .tf-riders:not([hidden]) {
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin-bottom: 4px;
+    width: max-content;
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .tf-bl .tf-player .tf-player-sub {
+    display: none;
+  }
+  .tf-act-icon .tf-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .tf-act-icon .tf-item-img {
+    width: 24px;
+    height: 24px;
+  }
+  .tf-act-icon .tf-spell-icon {
+    --tf-spell-sz: 24px;
+  }
+  .tf-actions {
+    padding: 4px 6px 3px;
+  }
+  .tf-init {
+    padding: 2px 10px;
+  }
+  .tf-turnres {
+    padding: 1px 10px;
+  }
+}
+
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  .tf-more-pop,
+  .tf-comp-menu {
+    background: #17131f;
+  }
+}
+
+@media (max-width: 500px), (max-height: 500px) and (orientation: landscape) {
+  /* The level is in the details sheet; the chip keeps room for the name. */
+  .tf-bl .tf-player .tf-player-sub {
+    display: none;
+  }
+}
+@media (max-width: 500px) {
+  .tf-act,
+  .tf-act.tf-act--more {
+    height: 66px;
+  }
+}
