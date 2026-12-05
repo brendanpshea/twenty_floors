@@ -146,6 +146,11 @@ const STANCES: { id: CompanionStance; label: string; tip: string }[] = [
 ];
 
 /** "Young White Dragon A" -> "YW\u00b7A", "Goblin Boss" -> "GB", "Wyvern A" -> "W\u00b7A". */
+/** Phone HUD: a narrow portrait screen, or a short landscape one. The same queries as the phone block in hud.css. */
+function phoneHud(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 500px), (max-height: 500px) and (orientation: landscape)').matches;
+}
+
 export function tileLabel(name: string, faction: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return '?';
@@ -484,7 +489,7 @@ export class Hud {
     this.logToggle.dataset['key'] = 'log';
     this.logToggle.setAttribute('aria-label', 'Message log');
     const logHead = h('div', 'tf-log-head');
-    logHead.append(h('span', 'tf-log-title', 'Log'), this.logTicker, createIcon('chevron', 'tf-icon tf-log-chev'));
+    logHead.append(createIcon('log', 'tf-icon tf-log-icon'), h('span', 'tf-log-title', 'Log'), this.logTicker, createIcon('chevron', 'tf-icon tf-log-chev'));
     this.logToggle.append(logHead);
     this.logToggle.addEventListener('click', () => this.toggleLog());
     this.tip.attach(this.logToggle, () => ({ title: 'Message log', key: keyLabel('log'), body: this.logEl.classList.contains('is-collapsed') ? 'Tap to read more.' : 'Tap to shrink it to one line.' }));
@@ -495,7 +500,7 @@ export class Hud {
       this.logStick = l.scrollHeight - l.scrollTop - l.clientHeight < 10;
     });
     this.logEl.append(this.logToggle, this.logList);
-    this.setLogCollapsed(readPref(LOG_PREF) !== true, false);
+    this.setLogCollapsed(readPref(LOG_PREF) !== true || phoneHud(), false);
 
     const player = h('section', 'tf-player');
     this.playerEl = player;
@@ -556,7 +561,22 @@ export class Hud {
       e.stopPropagation();
       this.setHeroOpen(!this.heroOpen);
     });
-    this.setHeroOpen(readPref(HERO_PANEL_PREF) === true, false);
+    this.setHeroOpen(readPref(HERO_PANEL_PREF) === true && !phoneHud(), false);
+    // Phones: the hero details and the log are sheets; a tap outside puts them away.
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        const t = e.target;
+        if (!phoneHud() || !(t instanceof Node)) return;
+        if (this.heroOpen && !this.playerEl.contains(t)) this.setHeroOpen(false);
+        if (!this.logEl.classList.contains('is-collapsed') && !this.logEl.contains(t)) this.setLogCollapsed(true);
+      },
+      true,
+    );
+    // Phones: the target is a one-line chip; a tap shows or hides the rest.
+    this.targetEl.addEventListener('click', () => {
+      if (phoneHud()) this.targetEl.classList.toggle('is-expanded');
+    });
     bl.append(this.logEl, player);
 
     const bc = h('div', 'tf-bc');
@@ -1089,7 +1109,7 @@ export class Hud {
     this.playerEl.classList.toggle('is-open', open);
     this.playerEl.setAttribute('aria-expanded', String(open));
     this.playerEl.setAttribute('aria-label', open ? 'Hero details, open. Tap to close' : 'Hero details, closed. Tap to open');
-    if (persist) writePref(HERO_PANEL_PREF, open);
+    if (persist && !phoneHud()) writePref(HERO_PANEL_PREF, open);
   }
 
   /**
@@ -1244,7 +1264,10 @@ export class Hud {
   private syncTarget(m: HudModel): void {
     const t = m.target;
     this.targetEl.classList.toggle('is-open', !!t);
-    if (!t) return;
+    if (!t) {
+      this.targetEl.classList.remove('is-expanded');
+      return;
+    }
     const friendly = t.faction !== undefined ? t.faction === 'ally' || t.faction === 'player' : !!m.companion && m.companion.name === t.name;
     this.targetEl.classList.toggle('is-friendly', friendly);
     setText(this.targetName, t.name);
@@ -1307,7 +1330,7 @@ export class Hud {
   private setLogCollapsed(collapsed: boolean, persist = true): void {
     this.logEl.classList.toggle('is-collapsed', collapsed);
     this.logToggle.setAttribute('aria-expanded', String(!collapsed));
-    if (persist) writePref(LOG_PREF, !collapsed);
+    if (persist && !phoneHud()) writePref(LOG_PREF, !collapsed);
     this.scrollLogToEnd(true);
   }
 
