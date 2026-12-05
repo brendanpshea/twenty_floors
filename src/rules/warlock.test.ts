@@ -211,7 +211,8 @@ describe('Hex', () => {
   it('is concentration: taking another concentration spell drops it', () => {
     const h = toCreature(warlock(3), HERO_AT);
     h.maxHp = h.hp = 100;
-    const f = fight(h, [foe({ x: 6, y: 4 })]);
+    // Hold Person needs a Humanoid.
+    const f = fight(h, [foe({ x: 6, y: 4 }, 100, 'bandit_captain')]);
     cast(f, 'f_6_4', [15, 5, 4, 4, 4]);
     expect(h.resources['_concentration']?.name).toBe('Hex');
     endTurn(f);

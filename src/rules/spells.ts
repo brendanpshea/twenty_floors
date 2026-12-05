@@ -95,6 +95,8 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   // Cast by the single-target runed weapons (src/data/runedWeapons.ts); not offered to the hero as spells.
   'hold_person',
   'hold_monster',
+  'hypnotic_pattern',
+  'fear',
   'blindness_deafness',
   'bestow_curse',
   'blight',
@@ -262,6 +264,7 @@ export function upcastAction(a: ActionDef, extra: number): ActionDef {
   if (u.darts) fx.push(`extraDarts:${u.darts * extra}`);
   if (u.rays) fx.push(`extraRays:${u.rays * extra}`);
   if (u.aid) fx.push(`aidBonus:${u.aid * extra}`);
+  if (u.targets) fx.push(`extraTargets:${u.targets * extra}`);
   if (u.summon) {
     // A summon spell: the spirit is built at the level of the slot (`summon:cast:<template>:<level>`).
     const i = fx.findIndex((e) => e.startsWith('summon:cast:'));
@@ -320,6 +323,8 @@ export function spellToAction(spell: SpellDef, caster: Caster, viaSlot = false):
   if (spell.applies && spell.id !== 'sleep') {
     a.applies = { condition: spell.applies.condition };
     if (spell.applies.rounds !== undefined) a.applies.rounds = spell.applies.rounds;
+    // Hold Person and its kin: the target repeats the save at the end of each of its turns (SRD).
+    if (spell.applies.saveEnds && a.save) a.applies.saveEnds = { ability: spell.applies.saveEnds, dc: caster.dc };
   }
   if (spell.upcast) a.upcast = { ...spell.upcast };
   if (spell.id === 'ice_knife') effects.push(`burstDc:${caster.dc}`, 'burstDice:2d6');

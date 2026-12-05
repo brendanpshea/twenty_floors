@@ -2951,9 +2951,24 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
   }
 
+  /**
+   * The creatures a single-target control spell reaches besides its chosen one (`extraTargets:N`, from the slot level above the spell's own). The
+   * hero's side picks the most dangerous in reach (what hits hardest per turn), a monster the nearest.
+   */
+  function extraTargets(att: Creature, a: ActionDef, tgt: Creature, base = 0): Creature[] {
+    const n = base + parseInt(fxVal(a, 'extraTargets') ?? '0', 10);
+    if (n <= 0) return [];
+    const pool = targetsFor(att, a)
+      .map((id) => byId.get(id) as Creature)
+      .filter((o) => o !== tgt && !(a.effects?.includes('humanoidOnly') && !isHumanoid(o)));
+    if (att.faction === 'enemy') return pool.sort((x, y) => chebyshev(att.pos, x.pos) - chebyshev(att.pos, y.pos)).slice(0, n);
+    const threat = (o: Creature): number => Math.max(0, ...o.actions.map((x) => (x.damage ?? []).reduce((t, p) => t + averageDice(p.dice), 0) * (x.multiattack ? x.multiattack.length : 1)));
+    return pool.sort((x, y) => threat(y) - threat(x) || chebyshev(att.pos, x.pos) - chebyshev(att.pos, y.pos)).slice(0, n);
+  }
+
   function castBane(att: Creature, a: ActionDef, tgt: Creature): void {
     const save = a.save as NonNullable<ActionDef['save']>;
-    const targets = [tgt, ...nearestHostiles(att, a, [tgt], 2)];
+    const targets = [tgt, ...extraTargets(att, a, tgt, 2)];
     const hit: Creature[] = [];
     beginConcentration(att, a, a.name, () => {
       for (const t of hit) {
@@ -2973,9 +2988,33 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   function castCommand(att: Creature, a: ActionDef, tgt: Creature): void {
     const save = a.save as NonNullable<ActionDef['save']>;
-    if (rollSave(tgt, save.ability, save.dc)) return;
-    commanded.add(tgt.id);
-    log(`${tgt.name} is commanded: Grovel!`);
+    // Cast at a higher slot level it reaches one more creature per level (an undead one never obeys).
+    for (const t of [tgt, ...extraTargets(att, a, tgt)]) {
+      if (MONSTERS.find((m) => m.id === t.defId)?.type === 'undead' && t !== tgt) continue;
+      if (rollSave(t, save.ability, save.dc)) continue;
+      commanded.add(t.id);
+      log(`${t.name} is commanded: Grovel!`);
+    }
+  }
+
+  /**
+   * Hypnotic Pattern: every hostile creature in the area that fails a Wisdom save is Incapacitated (and cannot move) for up to a minute, until it takes
+   * damage (it wakes like a sleeper). Creatures immune to being charmed are not caught. Concentration.
+   */
+  function castHypnotic(att: Creature, a: ActionDef, targets: Creature[]): void {
+    const save = a.save as NonNullable<ActionDef['save']>;
+    const caught: Creature[] = [];
+    beginConcentration(att, a, a.name, () => {
+      for (const t of caught) if (sleepers.get(t.id)?.by === att.id) wakeSleeper(t);
+    });
+    for (const t of targets) {
+      if (t.conditionImmunities.includes('charmed') || t.conditionImmunities.includes('incapacitated')) continue;
+      if (rollSave(t, save.ability, save.dc, 'charmed', { magical: true })) continue;
+      addCondition(t, { condition: 'incapacitated', rounds: a.applies?.rounds ?? 10 }, att);
+      sleepers.set(t.id, { by: att.id, dc: save.dc, stage: 2 });
+      caught.push(t);
+      log(`${t.name} is lost in the pattern.`);
+    }
   }
 
   /**
@@ -4406,12 +4445,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return;
     }
     if (a.save) {
-      const ok = rollSave(tgt, a.save.ability, a.save.dc, a.applies?.condition, saveOpts(a, att.pos));
-      for (const part of rollParts(a, false)) {
-        const amount = saveDamage(tgt, a, ok, part.amount);
-        if (amount > 0 || !ok) dealDamage(tgt, amount, part.type, att.id, false);
+      // Cast at a higher slot level, Hold Person and Hold Monster reach more creatures (each makes its own save).
+      for (const t of [tgt, ...(a.applies && !a.damage ? extraTargets(att, a, tgt) : [])]) {
+        const ok = rollSave(t, a.save.ability, a.save.dc, a.applies?.condition, saveOpts(a, att.pos));
+        for (const part of rollParts(a, false)) {
+          const amount = saveDamage(t, a, ok, part.amount);
+          if (amount > 0 || !ok) dealDamage(t, amount, part.type, att.id, false);
+        }
+        if (!ok && isAlive(t) && a.applies) applyConditions(t, a, att);
       }
-      if (!ok && isAlive(tgt) && a.applies) applyConditions(tgt, a, att);
       return;
     }
     for (const part of rollParts(a, false)) dealDamage(tgt, part.amount, part.type, att.id, false);
@@ -4427,6 +4469,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       (o) => isAlive(o) && !(centeredOnSelf && o === att) && !(isObject(o) && att.faction === 'enemy') && !(att.faction === 'enemy' && o.resources['_spiritWeapon'] !== undefined) && !(fx.includes('hostileOnly') && !areHostile(att, o)) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
+    if (fx.includes('hypnoticPattern')) return castHypnotic(att, a, targets);
     holdSpell(att, a);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);

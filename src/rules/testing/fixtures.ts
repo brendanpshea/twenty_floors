@@ -153,7 +153,7 @@ export function makeBuild(over: Partial<CharacterBuild> = {}): CharacterBuild {
   };
 }
 
-const melee = (id: string, bonus: number, dice: string, extra: Partial<ActionDef> = {}): ActionDef => ({
+export const melee = (id: string, bonus: number, dice: string, extra: Partial<ActionDef> = {}): ActionDef => ({
   id,
   name: id,
   description: id,
