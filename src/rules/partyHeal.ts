@@ -189,6 +189,7 @@ export function castHeal(pc: PlayerCharacter, companion: PartyCompanion | undefi
 export function slotReserve(pc: PlayerCharacter, restAhead = false): number {
   if (restAhead) return 0;
   if (pc.build.classId === 'paladin') return pc.level >= 9 ? 2 : 1;
+  if (pc.build.classId === 'cleric') return pc.level >= 5 ? 2 : 1; // HOUSE RULE bot: keeps slots for Guiding Bolt / Spiritual Weapon
   if (pc.build.classId === 'ranger') return (pc.resources['favoredEnemy']?.current ?? 0) > 0 ? 0 : 1;
   return 0;
 }

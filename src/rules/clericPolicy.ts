@@ -53,6 +53,16 @@ export function clericCommand(combat: CombatApi, c: Creature): Command | null {
     if (weapon && (near(12).length >= 1 || big)) return cmd(weapon);
   }
 
+  // Guiding Bolt (4d6 radiant) opens a worthwhile fight: it is the cleric's best use of a first-level slot, and a slot kept for
+  // Healing Word on itself is worth less than the damage that ends the fight sooner.
+  if (worth && combat.round <= 2 && !turn.actionUsed && !near(1).length) {
+    const bolt = get('spell_guiding_bolt');
+    if (bolt) {
+      const t = combat.validTargets(bolt.id).map((id) => combat.creature(id) as Creature).sort((x, y) => y.level - x.level || y.hp - x.hp)[0];
+      if (t) return cmd(bolt, { targetId: t.id });
+    }
+  }
+
   // Channel Divinity.
   if (channel >= 1 && !turn.actionUsed) {
     const burst = get('dawn_burst');
