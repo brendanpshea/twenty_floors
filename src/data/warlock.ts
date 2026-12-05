@@ -96,7 +96,7 @@ export const INVOCATIONS: readonly InvocationDef[] = [
   { id: PACT_BLADE, name: 'Pact of the Blade', minLevel: 1, summary: 'Your main-hand weapon is your pact weapon: you attack and deal damage with it using Charisma, and it can deal necrotic, psychic or radiant damage (the best against the target is chosen for you) instead of its own type. It counts as magic. HOUSE RULE: no action to conjure it.' },
   { id: 'thirsting_blade', name: 'Thirsting Blade', minLevel: 5, requires: PACT_BLADE, summary: 'You attack twice, instead of once, when you take the Attack action with your pact weapon.' },
   { id: 'eldritch_smite', name: 'Eldritch Smite', minLevel: 5, requires: PACT_BLADE, summary: 'Once per turn, when you hit with your pact weapon, you may spend a Pact slot: +1d8 force damage plus 1d8 per level of the slot, and a Huge or smaller target falls Prone. No action. Choose how freely with the Eldritch Smite chip (Auto, Always, Off).' },
-  { id: 'lifedrinker', name: 'Lifedrinker', minLevel: 9, requires: PACT_BLADE, summary: 'When you hit with your pact weapon, the creature takes extra necrotic, psychic or radiant damage (the best against it) equal to your Charisma modifier (minimum 1).' },
+  { id: 'lifedrinker', name: 'Lifedrinker', minLevel: 9, requires: PACT_BLADE, summary: 'Once per turn, when you hit with your pact weapon, add 1d6 necrotic, psychic or radiant damage (the best against it). You may spend a Hit Point Die to roll it and heal that roll plus your Constitution modifier (minimum 1). Auto spends it below half hit points.' },
 ];
 
 /** The ids of the invocations of the Pact of the Blade family. */

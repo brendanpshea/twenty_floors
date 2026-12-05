@@ -1042,6 +1042,8 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   // Thirsting Blade (SRD invocation, level 5, needs Pact of the Blade): two attacks with the Attack action.
   const thirsting = pc.level >= 5 && hasInvocation(pc.build.choices, 'thirsting_blade') && hasInvocation(pc.build.choices, PACT_BLADE);
   const attacks = Math.max(cls.attacksAt?.(pc.level) ?? 1, thirsting ? 2 : 1);
+  // Lifedrinker spends a Hit Point Die in a fight (the pool is written back by syncFromCreature).
+  if (pc.build.choices['subclass'] === 'bound_blade' && hasInvocation(pc.build.choices, 'lifedrinker') && pc.level >= 9) resources['_hitDice'] = { name: 'Hit Point Dice', current: pc.hitDiceLeft, max: 0, refresh: 'longRest' };
   if (attacks > 1) resources['_attacks'] = { name: 'Attacks', current: attacks, max: 0, refresh: 'longRest' };
   for (const stack of pc.inventory) {
     const item = getItem(stack.itemId);
@@ -1369,6 +1371,8 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
 export function syncFromCreature(pc: PlayerCharacter, creature: Creature): PlayerCharacter {
   const next = clone(pc);
   next.hp = Math.max(0, Math.min(next.maxHp, creature.hp));
+  const hd = creature.resources['_hitDice'];
+  if (hd) next.hitDiceLeft = Math.max(0, Math.min(next.level, hd.current));
   for (const [key, pool] of Object.entries(next.resources)) {
     const c = creature.resources[key];
     if (c) pool.current = Math.max(0, Math.min(pool.max, c.current));

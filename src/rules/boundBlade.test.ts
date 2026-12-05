@@ -144,7 +144,20 @@ describe('the pact invocations', () => {
     expect(invocationRiders(warlockBuild('a').choices, 5).find((x) => x.id === 'eldritchSmite')).toBeUndefined();
   });
 
-  it('the pact weapon scores with Charisma and Lifedrinker adds the Charisma modifier', () => {
+  it('Lifedrinker: once per turn 1d6 extra and a Hit Point Die heal below half hit points', () => {
+    const h = toCreature(hero(9), HERO_AT);
+    const dice0 = h.resources['_hitDice']?.current ?? 0;
+    expect(dice0).toBeGreaterThan(0);
+    h.hp = Math.floor(h.maxHp * 0.3);
+    const hp0 = h.hp;
+    const w = foe({ x: 4, y: 4 }, 500);
+    const f = fight(h, [w]);
+    f.events.push(...f.combat.execute({ type: 'action', actionId: h.actions.find((x) => x.id.startsWith('atk_'))?.id as string, targetId: w.id }));
+    expect(h.resources['_hitDice']?.current).toBe(dice0 - 1);
+    expect(h.hp).toBeGreaterThan(hp0);
+  });
+
+  it('the pact weapon scores with Charisma and Lifedrinker is on', () => {
     const pc = hero(9);
     const c = toCreature(pc, HERO_AT);
     expect(hasFlag(c, 'lifedrinker')).toBe(true);

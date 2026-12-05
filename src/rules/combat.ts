@@ -510,6 +510,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const cleaveUsed = new Map<string, string>();
   /** Ranger: Colossus Slayer and Superior Hunter's Prey (turn key of the last use), Multiattack Defense (attacker>target -> turn key of the hit), Nature's Veil (turn ends left, flags it added). */
   const colossusUsed = new Map<string, string>();
+  const lifedrinkerUsed = new Map<string, string>();
   const preyUsed = new Map<string, string>();
   /**
    * Feats (stage 2). Heavy Hitter: turn key of the last damage bonus, and the creatures whose follow-up attack is open this turn.
@@ -4638,8 +4639,18 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (isWeaponAttack(a) && brandOn(att, tgt) && parts[0]) parts.push({ type: parts[0].type, amount: Math.max(1, Math.floor(att.proficiencyBonus * BLADE_TUNING.damageFactor)) });
       // Blade-Bound (HOUSE RULE): a flat bonus on every weapon hit (stands in for a fighting style).
       if (BLADE_TUNING.weaponBonus && hasFlag(att, 'boundBlade') && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: BLADE_TUNING.weaponBonus });
-      // Lifedrinker (SRD invocation): a pact weapon hit deals extra damage equal to the Charisma modifier (minimum 1) of the best of necrotic, psychic and radiant.
-      if (fx.includes('pactBlade') && hasFlag(att, 'lifedrinker')) parts.push({ type: pactDamageType(tgt, undefined), amount: Math.max(1, abilityMod(att.abilities.cha)) });
+      // Lifedrinker (SRD 5.2 invocation): once per turn, a pact weapon hit deals an extra 1d6 (the best of necrotic, psychic and radiant), and one Hit Point Die may be spent
+      // to roll it and regain that roll + Constitution (minimum 1). The hero spends it when below half hit points (the player has no choice yet: the bot rule).
+      if (fx.includes('pactBlade') && hasFlag(att, 'lifedrinker') && lifedrinkerUsed.get(att.id) !== turnKey()) {
+        lifedrinkerUsed.set(att.id, turnKey());
+        const die = rollDice(rng, '1d6', { crit }).total;
+        parts.push({ type: pactDamageType(tgt, undefined), amount: die });
+        const dice = att.resources['_hitDice'];
+        if (dice && dice.current > 0 && att.hp < att.maxHp * 0.5) {
+          dice.current -= 1;
+          heal(att, String(Math.max(1, die + abilityMod(att.abilities.con))));
+        }
+      }
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
         colossusUsed.set(att.id, turnKey());
