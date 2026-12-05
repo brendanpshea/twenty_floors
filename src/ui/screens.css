@@ -89,7 +89,7 @@
   align-items: center;
   justify-content: center;
   gap: clamp(10px, 2.4vmin, 22px);
-  padding: 24px;
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(24px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(24px, env(safe-area-inset-left, 0px));
   text-align: center;
   overflow-y: auto;
   touch-action: pan-y;
@@ -401,6 +401,12 @@
 }
 .tf-create-foot .tf-btn {
   min-width: 120px;
+}
+@media (max-width: 500px) {
+  .tf-create-foot .tf-btn {
+    flex: 1;
+    min-width: 0;
+  }
 }
 .tf-create-foot [hidden],
 .tf-back[hidden],
@@ -1791,6 +1797,7 @@
 
 .tf-layer--confirm {
   pointer-events: none;
+  z-index: 50;
 }
 .tf-confirm {
   position: absolute;
@@ -1859,6 +1866,25 @@
 }
 .tf-confirm-row .tf-btn {
   flex: 1;
+}
+/* Phones: the confirm is a bottom sheet with big buttons. */
+@media (max-width: 500px), (pointer: coarse) and (max-height: 500px) {
+  .tf-confirm {
+    place-items: end center;
+    padding: 0;
+  }
+  .tf-confirm-box {
+    width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: 14px 14px 0 0;
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding-left: max(16px, env(safe-area-inset-left));
+    padding-right: max(16px, env(safe-area-inset-right));
+  }
+  .tf-confirm-row .tf-btn {
+    min-height: 48px;
+  }
 }
 
 /* ---------- Hints ---------- */

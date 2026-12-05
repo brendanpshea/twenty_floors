@@ -1,6 +1,7 @@
 import { CanvasTexture, Sprite, SpriteMaterial } from 'three';
 import type { Group } from 'three';
 import type { FloatTextStyle } from '../core/types';
+import { floatTextBoost } from './cameraTuning';
 
 interface StyleDef {
   fill: string;
@@ -49,6 +50,8 @@ interface Item {
   az: number;
   /** A speech bubble, and where to find its speaker each frame. */
   bark: boolean;
+  /** Glyph height in canvas px (bubbles fit their words, so about 34). */
+  fontPx: number;
   follow: ((out: { x: number; y: number; z: number }) => boolean) | null;
 }
 
@@ -105,6 +108,14 @@ function wrapWords(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
 export class FloatText {
   private pool: Item[] = [];
   private readonly tmp = { x: 0, y: 0, z: 0 };
+  private pxUnit = 0;
+  private shortSide = 1e4;
+
+  /** The screen scale this frame (CSS px per world unit at the target, and the short side): small screens get a minimum text size. */
+  setView(pxUnit: number, shortSide: number): void {
+    this.pxUnit = pxUnit;
+    this.shortSide = shortSide;
+  }
 
   constructor(
     private readonly parent: Group,
@@ -120,7 +131,7 @@ export class FloatText {
       sprite.visible = false;
       sprite.renderOrder = 20;
       parent.add(sprite);
-      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, fade: 0.6, x: 0, y: 0, z: 0, ax: 0, az: 0, bark: false, follow: null });
+      this.pool.push({ sprite, mat, tex, canvas, active: false, t: 0, life: 1, rise: 1, scale: 1, pop: false, fade: 0.6, x: 0, y: 0, z: 0, ax: 0, az: 0, bark: false, fontPx: 60, follow: null });
     }
   }
 
@@ -172,6 +183,7 @@ export class FloatText {
     item.life = def.life;
     item.rise = reduced && style === 'bark' ? 0 : def.rise;
     item.bark = style === 'bark';
+    item.fontPx = style === 'bark' ? 34 : Number(/(\d+)px/.exec(def.font)?.[1] ?? 60);
     item.follow = style === 'bark' ? (follow ?? null) : null;
     item.scale = def.scale;
     item.pop = def.pop;
@@ -208,7 +220,7 @@ export class FloatText {
       }
       it.sprite.position.y = it.y + it.rise * ease;
       it.mat.opacity = u < it.fade ? 1 : 1 - (u - it.fade) / (1 - it.fade);
-      let s = it.scale;
+      let s = it.scale * (this.pxUnit > 0 ? floatTextBoost(it.fontPx, it.scale, H, this.pxUnit, this.shortSide) : 1);
       if (it.pop) s *= 1 + 0.35 * Math.max(0, 1 - u * 6);
       it.sprite.scale.set(s * 3, s, 1);
     }

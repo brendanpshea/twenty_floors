@@ -21,7 +21,7 @@ import { CellKind } from '../core/types';
 import { CameraRig } from './camera';
 import { fitFrame } from './framing';
 import { commandFor, planActionFrame } from './actionFrame';
-import { CAMERA_TUNING, defaultDistance } from './cameraTuning';
+import { CAMERA_TUNING, actionMaxDist, defaultDistance, pxPerUnit, sizeClass, zoomOutLimit } from './cameraTuning';
 import { EntityManager } from './entities';
 import { Effects } from './effects';
 import { setChestDetail } from './standins';
@@ -343,7 +343,9 @@ class RendererImpl implements RendererWithDebug {
    * screen should show on this size of screen. The rig rests there unless the player has zoomed by hand.
    */
   refreshDefaultZoom(instant: boolean): void {
-    if (this.cssW < 2 || this.cssH < 2 || this.rig.overview) return;
+    if (this.cssW < 2 || this.cssH < 2) return;
+    this.rig.setZoomCap(zoomOutLimit(this.cssW, this.cssH, this.rig.camera.fov));
+    if (this.rig.overview) return;
     const box = this.clearBox(0);
     const d = defaultDistance({ width: this.cssW, height: this.cssH, yaw: this.rig.yaw, pitch: this.rig.pitch, fov: this.rig.camera.fov, ...(box ? { box } : {}) });
     this.rig.setDefaultDist(d, instant);
@@ -675,13 +677,14 @@ class RendererImpl implements RendererWithDebug {
       x: at.x,
       z: at.z,
       dist: rig.wantDist,
-      maxDist: rig.maxDist,
+      maxDist: actionMaxDist(rig.wantDist, rig.maxDist, Math.min(this.cssW, this.cssH)),
       yaw: rig.yaw,
       pitch: rig.pitch,
       fov: rig.camera.fov,
       aspect: rig.camera.aspect,
       ...(box ? { box } : {}),
       edge,
+      heroFallback: sizeClass(Math.min(this.cssW, this.cssH)) < 1,
     });
     const cmd = commandFor(plan, this.cutCamera);
     const out = { moved: cmd.kind !== 'stay', followed: cmd.kind === 'follow', heroKept: plan.heroKept, fits: plan.fits };
@@ -1090,6 +1093,7 @@ class RendererImpl implements RendererWithDebug {
     this.fow?.update(dt);
     setCreatureLookTime(this.time);
     this.entities.update(dt, this.time, this.rig.camera.quaternion);
+    this.floats.setView(pxPerUnit(this.cssH, this.rig.camera.fov, this.rig.wantDist), Math.min(this.cssW, this.cssH));
     this.floats.update(dt * this.floatSpeed);
     this.effects.update(dt);
     this.ripples?.update(dt, this.time);

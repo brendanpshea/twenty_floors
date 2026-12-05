@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MathUtils } from 'three';
-import { CAMERA_TUNING, coverageCells, defaultDistance, sizeClass } from './cameraTuning';
+import { CAMERA_TUNING, actionMaxDist, coverageCells, defaultDistance, floatTextBoost, pxPerUnit, sizeClass, zoomOutLimit } from './cameraTuning';
 import { fitFrame, fitsAt, minimalPan } from './framing';
 import type { FrameRequest } from './framing';
 import { CELL } from './util';
@@ -114,5 +114,48 @@ describe('minimalPan', () => {
 
   it('gives up (null) when the points cannot fit at this distance, so the caller zooms out', () => {
     expect(minimalPan(base([{ x: 20, z: 20 }, { x: 80, z: 70 }]), 50, 45, 22)).toBeNull();
+  });
+});
+
+describe('phone readability floor', () => {
+  const cellPx = (h: number, d: number): number => pxPerUnit(h, fov, d) * CELL;
+  it('desktop and large tablets are unchanged', () => {
+    expect(zoomOutLimit(1440, 900, fov)).toBe(CAMERA_TUNING.zoomMaxDist);
+    expect(zoomOutLimit(1024, 768, fov)).toBe(CAMERA_TUNING.zoomMaxDist);
+    expect(actionMaxDist(20, 44, 900)).toBe(44);
+    expect(floatTextBoost(60, 1, 128, 20, 900)).toBe(1);
+    // The default distance on a desktop is what it was before the floor existed.
+    const off = { ...CAMERA_TUNING, minPxPerCellPortrait: 0, minPxPerCellLandscape: 0 } as unknown as typeof CAMERA_TUNING;
+    const v = { width: 1440, height: 900, yaw, pitch, fov, box: deskBox };
+    expect(defaultDistance(v)).toBe(defaultDistance(v, off));
+  });
+  it('a phone never draws a cell below the floor, even at the farthest zoom', () => {
+    const p = zoomOutLimit(390, 664, fov);
+    expect(cellPx(664, p)).toBeGreaterThanOrEqual(CAMERA_TUNING.minPxPerCellPortrait - 0.01);
+    const l = zoomOutLimit(844, 390, fov);
+    expect(cellPx(390, l)).toBeGreaterThanOrEqual(CAMERA_TUNING.minPxPerCellLandscape - 0.01);
+    expect(p).toBeLessThan(CAMERA_TUNING.zoomMaxDist);
+    expect(l).toBeLessThan(p);
+  });
+  it('the default distance respects the floor on phones', () => {
+    const d = defaultDistance({ width: 844, height: 390, yaw, pitch, fov, box: { left: -1, right: 1, top: 0.7, bottom: -0.3 } });
+    expect(cellPx(390, d)).toBeGreaterThanOrEqual(CAMERA_TUNING.minPxPerCellLandscape - 0.01);
+    const q = defaultDistance({ width: 390, height: 664, yaw, pitch, fov, box: phoneBox });
+    expect(cellPx(664, q)).toBeGreaterThanOrEqual(CAMERA_TUNING.minPxPerCellPortrait - 0.01);
+  });
+  it('the floor fades out between the phone and tablet lines', () => {
+    expect(zoomOutLimit(560, 664, fov)).toBeGreaterThan(zoomOutLimit(500, 664, fov));
+  });
+  it('an enemy turn backs off only a little on a phone', () => {
+    expect(actionMaxDist(20, 44, 390)).toBeCloseTo(23, 5);
+    expect(actionMaxDist(40, 44, 390)).toBe(44);
+    expect(actionMaxDist(30, 28, 390)).toBe(30);
+  });
+  it('world text is lifted to the minimum size on a phone only', () => {
+    const b = floatTextBoost(60, 1, 128, 10, 390);
+    expect(b).toBeGreaterThan(1);
+    expect(b).toBeLessThanOrEqual(CAMERA_TUNING.phoneMaxTextBoost);
+    expect(floatTextBoost(60, 1, 128, 40, 390)).toBe(1);
+    expect(floatTextBoost(60, 1, 128, 10, 1000)).toBe(1);
   });
 });

@@ -139,6 +139,7 @@ export function createUi(root: HTMLElement): GameUi {
   function syncInert(): void {
     const blocked = screenOpen || confirmOpen || puzzleOpen || loading.el.classList.contains('is-open');
     hudLayer.inert = blocked;
+    screenLayer.inert = confirmOpen;
     hintLayer.inert = screenOpen || puzzleOpen || loading.el.classList.contains('is-open');
   }
 
