@@ -358,6 +358,9 @@ export function computeAc(pc: PlayerCharacter): number {
   if (!armor && (pc.resources['_mageArmor']?.current ?? 0) > 0) ac = 13 + dex;
   // Warlock invocation Armor of Shadows: Mage Armor at will, so an unarmored warlock always has the 13 + Dexterity base.
   if (!armor && hasInvocation(pc.build.choices, 'armor_of_shadows')) ac = Math.max(ac, 13 + dex);
+  // Robe of the Archmagi (HOUSE RULE: also over light armor, so a leather-clad Warlock can wear it): base AC 15 + Dexterity.
+  const robe = creaturePassives(pc).reduce((n, p) => Math.max(n, p.type === 'unarmoredBaseAc' ? p.ac : 0), 0);
+  if (robe && (!armor || armor.category === 'light')) ac = Math.max(ac, robe + dex + (armor && fightingStyles(pc).includes('defense') ? 1 : 0));
   if (armor) {
     const cap = armor.dexCap;
     ac = armor.baseAc + (cap === undefined ? dex : Math.min(dex, cap));
@@ -886,6 +889,7 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
       if (p.weaponOnly) resources[PASSIVE_FLAGS.interceptWeaponOnly] = flagPool('interceptWeaponOnly');
     }
     if (p.type === 'rangedWeaponResistance') resources[PASSIVE_FLAGS.rangedResist] = flagPool('rangedResist');
+    if (p.type === 'magicResistance') resources[PASSIVE_FLAGS.magicResistance] = flagPool('magicResistance');
     if (p.type === 'spellWard') {
       resources[PASSIVE_FLAGS.spellWard] = flagPool('spellWard');
       resources[PASSIVE_FLAGS.magicResistance] = flagPool('magicResistance');
@@ -1159,7 +1163,9 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     const base = casterFor(cls.castingAbility, abilities, pc.level);
     // Rod of the Pact Keeper: +N to spell attack rolls and save DCs.
     const rod = activePassives(pc).reduce((n, ap) => n + (ap.passive.type === 'spellBonus' ? ap.passive.amount : 0), 0);
-    const caster = rod ? { ...base, attack: base.attack + rod, dc: base.dc + rod } : base;
+    // Staff of Power, Wand of the War Mage: +N to spell attack rolls only.
+    const atk = activePassives(pc).reduce((n, ap) => n + (ap.passive.type === 'spellAttackBonus' ? ap.passive.amount : 0), 0);
+    const caster = rod || atk ? { ...base, attack: base.attack + rod + atk, dc: base.dc + rod } : base;
     const barGroups = new Map<string, PreparedSpell>();
     for (const prep of preparedAt(cls, pc.level)) {
       const spell = getSpell(prep.spellId);

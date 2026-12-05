@@ -53,8 +53,21 @@ export const GEAR_SCHEDULE = {
   casterRing: [[4, 1], [9, 2], [15, 3]] as [number, number][],
   amuletFrom: 8,
   casterWorn: [[5, ['cloak_of_protection']], [7, ['cloak_of_protection', 'stone_of_good_luck']]] as [number, string[]][],
-  /** Caster drop order (id prefixes): Luckstone, Cloak; the Amulet, the Ring (and the Warlock's Rod) stay. */
-  casterDropFirst: ['stone_of_good_luck', 'cloak_of_protection'],
+  /**
+   * Very rare and legendary finds for the casters: the Staff of Power (+2 AC, saves and spell attacks, four spells) from 11 and the
+   * Robe of the Archmagi (+2 spell DC and attack, advantage on saves against spells; the Warlock's base AC 15 + Dexterity) from 17.
+   * Three attunements, so each class gives something up (`casterDropFirst`).
+   */
+  casterStaffFrom: 11,
+  casterRobeFrom: 17,
+  /**
+   * Caster drop order (id prefixes) when the list asks for more than three attunements. Cleric: Luckstone, Cloak, then the Amulet
+   * (from 17: Ring +3, Staff of Power, Robe). Warlock: Luckstone, Cloak, the Ring (the Staff gives the same +2 and more), then the Amulet
+   * (from 17: Rod +3, Staff of Power, Robe). The Rod is the Warlock's alone and never goes; the Wand of the War Mage is left to chests
+   * (the Rod gives the same attack bonus and the DC besides).
+   */
+  casterDropFirstWarlock: ['stone_of_good_luck', 'cloak_of_protection', 'ring_of_protection', 'amulet_of_health'],
+  casterDropFirstCleric: ['stone_of_good_luck', 'cloak_of_protection', 'amulet_of_health'],
   /** An attunement is dropped in this order when the list asks for more than ATTUNEMENT_LIMIT: the weakest first. */
   dropFirst: ['stone_of_good_luck', 'ring_of_protection', 'cloak_of_protection'],
   /**
@@ -125,10 +138,13 @@ function casterWorn(level: number, build: GearBuild): string[] {
   if (level >= GEAR_SCHEDULE.amuletFrom) out.push('amulet_of_health');
   const rod = build.rod ? at(level, GEAR_SCHEDULE.weaponBonus) : 0;
   if (rod > 0) out.push(rodId(rod as 1 | 2 | 3));
+  if (level >= GEAR_SCHEDULE.casterStaffFrom) out.push('staff_of_power');
+  if (level >= GEAR_SCHEDULE.casterRobeFrom) out.push('robe_of_the_archmagi');
   const attuned = (): string[] => out.filter((id) => getItem(id)?.attunement);
-  for (const drop of GEAR_SCHEDULE.casterDropFirst) {
+  const order = build.rod ? GEAR_SCHEDULE.casterDropFirstWarlock : GEAR_SCHEDULE.casterDropFirstCleric;
+  for (const drop of order) {
     if (attuned().length <= ATTUNEMENT_LIMIT) break;
-    const i = out.indexOf(drop);
+    const i = out.findIndex((id) => id.startsWith(drop));
     if (i >= 0) out.splice(i, 1);
   }
   return out;

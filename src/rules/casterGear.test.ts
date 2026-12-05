@@ -35,7 +35,7 @@ describe('caster gear schedule: Rings of Protection and the Amulet of Health', (
     expect(worn(warlock, 5)).toEqual(['cloak_of_protection', ringProtectionId(1), rodId(1)]);
     expect(worn(warlock, 8)).toEqual([ringProtectionId(1), 'amulet_of_health', rodId(1)]);
     expect(worn(warlock, 9)).toEqual([ringProtectionId(2), 'amulet_of_health', rodId(2)]);
-    expect(worn(warlock, 15)).toEqual([ringProtectionId(3), 'amulet_of_health', rodId(3)]);
+    expect(worn(warlock, 15)).toEqual(['amulet_of_health', rodId(3), 'staff_of_power']); // the Staff takes the Ring's place from 11 (casterVeryRare.test.ts)
     for (let l = 1; l <= 20; l++) expect(worn(warlock, l).filter((id) => getItem(id)?.attunement).length).toBeLessThanOrEqual(ATTUNEMENT_LIMIT);
   });
 

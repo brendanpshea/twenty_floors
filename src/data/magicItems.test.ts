@@ -32,7 +32,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   headband_of_intellect: 1,
   amulet_of_health: 1,
   belt_of_dwarvenkind: 1,
-  ioun_stone: 8,
+  ioun_stone: 9,
   periapt_of_proof_against_poison: 1,
   ring_of_protection: 3,
   collar_of_protection: 21,
@@ -87,6 +87,12 @@ const EXPECTED_COUNTS: Record<string, number> = {
   staff_of_fire: 1,
   staff_of_frost: 1,
   circlet_of_blasting: 1,
+  staff_of_power: 1,
+  staff_of_the_magi: 1,
+  robe_of_the_archmagi: 1,
+  ring_of_spell_turning: 1,
+  mantle_of_spell_resistance: 1,
+  wand_of_the_war_mage: 3,
   potion_of_resistance: 10,
   potion_of_giant_strength: 6,
   potion_of_invulnerability: 1,
@@ -130,7 +136,7 @@ const SRD_NAMES = [
   'Stone of Good Luck (Luckstone)', 'Dragon Slayer', 'Giant Slayer', 'Vicious Weapon', 'Weapon of Warning', 'Flame Tongue',
   'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking', 'Ring of Evasion', 'Ring of Regeneration', 'Ring of Warmth', 'Ring of Shooting Stars', 'Rod of the Pact Keeper',
   'Boots of the Winterlands', 'Ring of Free Action', 'Cloak of Arachnida', 'Wand of Magic Missiles', 'Wand of Fireballs',
-  'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost',
+  'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost', 'Staff of Power', 'Staff of the Magi', 'Robe of the Archmagi', 'Ring of Spell Turning', 'Mantle of Spell Resistance', 'Wand of the War Mage',
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
   'Potion of Flying', 'Oil of Slipperiness', 'Potion of Heroism', 'Potion of Growth',
   'Bracers of Archery', 'Oathbow', 'Scimitar of Speed',
@@ -316,7 +322,13 @@ function checkPassive(id: string, p: PassiveEffect): void {
       expect(SUMMON_SPECS[p.spec], `${id}: summon spec ${p.spec} exists`).toBeDefined();
       break;
     case 'spellBonus':
+    case 'spellAttackBonus':
       expect(p.amount, id).toBeGreaterThan(0);
+      break;
+    case 'magicResistance':
+      break;
+    case 'unarmoredBaseAc':
+      expect(p.ac, id).toBeGreaterThanOrEqual(11);
       break;
     default: {
       const never: never = p;
@@ -397,7 +409,7 @@ describe('magic item catalog', () => {
         expect(i.weapon, i.id).toBeUndefined();
         expect(i.armor, i.id).toBeUndefined();
         const hasSpell = (i.passives ?? []).some((p) => p.type === 'castSpell' || p.type === 'summonItem');
-        const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.id.startsWith('rod_of_the_pact_keeper') || i.companionOnly === true;
+        const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.id.startsWith('rod_of_the_pact_keeper') || i.id.startsWith('wand_of_the_war_mage') || i.companionOnly === true;
         if (i.slot === undefined) {
           expect(packItem, `${i.id} needs a slot`).toBe(true);
         } else {

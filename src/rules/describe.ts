@@ -52,6 +52,9 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'weaponDamage': return `+${p.dice}${p.damageType ? ` ${p.damageType}` : ''} damage${p.versus ? ` against ${p.versus.join(', ')}` : ''}`;
     case 'weaponCritDamage': return `+${p.dice} damage on a critical hit`;
     case 'critRange': return `Critical hit on ${p.from}-20`;
+    case 'spellAttackBonus': return `${signedN(p.amount)} to spell attack rolls`;
+    case 'magicResistance': return 'Advantage on saves against spells and magical effects';
+    case 'unarmoredBaseAc': return `Armor Class ${p.ac} + Dexterity while in no armor or light armor`;
     case 'spellBonus': return `${signedN(p.amount)} to spell attack rolls and spell save DCs`;
     case 'weaponBonus': return `${signedN(p.amount)} to attack and damage rolls`;
     case 'bowDamage': return `${signedN(p.amount)} damage with longbows and shortbows`;
