@@ -55,6 +55,7 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
     Q('…great Cyclopean cities of Titan blocks and sky-flung monoliths, all dripping with green ooze and sinister with latent horror.', 'H. P. Lovecraft', 'The Call of Cthulhu', { where: '§1', year: 1928 }),
   ],
   green_hag: [
+    Q('Witches have red eyes and cannot see far, but they have a keen scent, like beasts, and notice when people draw near.', 'Brothers Grimm', 'Hänsel und Grethel (KHM 15)', { year: 1857, translator: 'ours', original: 'Die Hexen haben rothe Augen und können nicht weit sehen, aber sie haben eine feine Witterung, wie die Thiere, und merkens wenn Menschen heran kommen.', lang: 'de' }),
     Q('the mother of Grendel, / Devil-shaped woman, her woe ever minded, / Who was held to inhabit the horrible waters', undefined, 'Beowulf', { where: 'Fytt XX', translator: 'J. Lesslie Hall', year: 1892 }),
     Q('Louhi, hostess of Pohyola, / Ancient, toothless dame of Northland, / Hastens from her door and court-yard, / Through the meadow to the sea-shore', undefined, 'Kalevala', { where: 'Rune VII', translator: 'John Martin Crawford', year: 1888 }),
     Q('Double, double, toil and trouble; / Fire, burn; and cauldron, bubble.', 'Shakespeare', 'Macbeth', { where: 'IV.i' }),
@@ -83,9 +84,12 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
   stone_giant: [
     Q('We Cyclopes do not care about Jove or any of your blessed gods, for we are ever so much stronger than they.', 'Homer', 'Odyssey', { where: 'IX', translator: 'Samuel Butler', year: 1900 }),
     Q('Himself towering, he strikes the high stars.', 'Virgil', 'Aeneid', { where: 'III.619–620', translator: 'ours', original: 'ipse arduus, altaque pulsat / sidera', lang: 'la' }),
+    Q('Stone-cliffs crash, and giantesses stagger.', undefined, 'Völuspá', { where: 'st. 52', translator: 'ours', original: 'grjótbjörg gnata, / en gífr rata', lang: 'non' }),
   ],
   fire_giant: [
     Q('Surt from the south fares / With blazing flames; / From the sword shines / The sun of the war-god.', undefined, 'The Younger (Prose) Edda', { where: 'Gylfaginning, quoting the Völuspá', translator: 'Rasmus B. Anderson', year: 1880 }),
+    Q('Surt fares from the south with the bane of branches; from his sword shines the sun of the slain gods.', undefined, 'Völuspá', { where: 'st. 52', translator: 'ours', original: 'Surtr ferr sunnan / með sviga lævi, / skínn af sverði / sól valtíva', lang: 'non' }),
+    Q('When they reached the cave, other giants sat by the fire, each with a roast sheep in hand, eating.', 'Brothers Grimm', 'Das tapfere Schneiderlein (KHM 20)', { year: 1857, translator: 'ours', original: 'Als sie in der Höhle anlangten, saßen da noch andere Riesen beim Feuer, und jeder hatte ein gebratenes Schaf in der Hand und aß davon.', lang: 'de' }),
   ],
   clay_golem: [
     Q('I beheld the wretch—the miserable monster whom I had created.', 'Mary Shelley', 'Frankenstein', { where: 'ch. 5' }),
@@ -95,9 +99,11 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
   hill_giant: [
     Q("Fee-fi-fo-fum, / I smell the blood of an Englishman, / Be he alive, or be he dead / I'll have his bones to grind my bread.", undefined, 'Jack and the Beanstalk', { where: 'Joseph Jacobs, English Fairy Tales', year: 1890 }),
     Q('Child Rowland to the dark tower came, / His word was still—Fie, foh, and fum, / I smell the blood of a British man.', 'Shakespeare', 'King Lear', { where: 'III.iv' }),
+    Q('The road led him up a mountain, and when he reached the highest peak, a mighty giant sat there looking leisurely about.', 'Brothers Grimm', 'Das tapfere Schneiderlein (KHM 20)', { year: 1857, translator: 'ours', original: 'Der Weg führte ihn auf einen Berg, und als er den höchsten Gipfel erreicht hatte, so saß da ein gewaltiger Riese und schaute sich ganz gemächlich um.', lang: 'de' }),
   ],
   oni: [
     Q('Long, long ago in Kyoto, the people of the city were terrified by accounts of a dreadful ogre, who, it was said, haunted the Gate of Rashomon at twilight and seized whoever passed by.', 'Yei Theodora Ozaki', 'Japanese Fairy Tales', { where: 'The Ogre of Rashomon', year: 1908 }),
+    Q('After dusk, everyone, uneasy, would not set foot near it.', 'Akutagawa Ryūnosuke', 'Rashōmon', { year: 1915, translator: 'ours', original: 'そこで、日の目が見えなくなると、誰でも気味を悪るがって、この門の近所へは足ぶみをしない事になってしまったのである。', lang: 'ja' }),
   ],
   cloaker: [
     Q('Black night flies about us in hollow shadow.', 'Virgil', 'Aeneid', { where: 'II.360', translator: 'ours', original: 'nox atra cava circumvolat umbra.', lang: 'la' }),
@@ -111,10 +117,12 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
   vampire_spawn: [
     Q('I live in your warm life, and you shall die—die, sweetly die—into mine.', 'J. Sheridan Le Fanu', 'Carmilla', { where: 'ch. IV' }),
     Q("the dead grey eye, which, fixing upon the object's face, did not seem to penetrate … but fell upon the cheek with a leaden ray", 'John Polidori', 'The Vampyre', { year: 1819 }),
+    Q('By night they fly and seek boys with no nurse at hand, and defile the bodies they snatch from cradles; they are said to tear the milk-fed flesh with their beaks, and their throats are full of drunk blood.', 'Ovid', 'Fasti', { where: 'VI.135–138', translator: 'ours', original: 'nocte volant puerosque petunt nutricis egentes, / et vitiant cunis corpora rapta suis; / carpere dicuntur lactentia viscera rostris, / et plenum poto sanguine guttur habent.', lang: 'la' }),
   ],
   vampire: [
     Q('Listen to them—the children of the night. What music they make!', 'Bram Stoker', 'Dracula', { where: 'ch. II' }),
     Q('Welcome to my house! Enter freely and of your own will!', 'Bram Stoker', 'Dracula', { where: 'ch. II' }),
+    Q('Their throats are full of drunk blood.', 'Ovid', 'Fasti', { where: 'VI.138', translator: 'ours', original: 'et plenum poto sanguine guttur habent', lang: 'la' }),
   ],
   stone_golem: [
     Q("Sat gray-hair'd Saturn, quiet as a stone, / Still as the silence round about his lair", 'John Keats', 'Hyperion: A Fragment', { where: 'Book I', year: 1819 }),
@@ -156,6 +164,7 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
   storm_giant: [
     Q('Blow, winds, and crack your cheeks! Rage! blow! / You cataracts and hurricanoes, spout', 'Shakespeare', 'King Lear', { where: 'III.ii' }),
     Q('I wield the flail of the lashing hail, / And whiten the green plains under, / And then again I dissolve it in rain, / And laugh as I pass in thunder.', 'Percy Bysshe Shelley', 'The Cloud', { where: 'st. 1', year: 1820 }),
+    Q('Wrathful was Thor then, when he woke and missed his hammer: he shook his beard, he tossed his hair.', undefined, 'Þrymskviða', { where: 'st. 1', translator: 'ours', original: 'Vreiðr var þá Vingþórr / er hann vaknaði / ok síns hamars / of saknaði, / skegg nam at hrista, / skör nam at dýja', lang: 'non' }),
   ],
   adult_green_dragon: [
     Q('His huge long tayle wound up in hundred foldes, / Does overspred his long bras-scaly backe', 'Edmund Spenser', 'The Faerie Queene', { where: 'I.xi.11' }),
@@ -184,8 +193,10 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
     Q('A countenance of terror I bore up before all folk … and on every side did I spout out poison, so that none durst come anigh me', 'Fafnir', 'The Story of the Volsungs', { where: 'ch. XVIII', translator: 'William Morris and Eiríkr Magnússon', year: 1888 }),
     Q('Now crept the worm down to his place of watering, and the earth shook all about him, and he snorted forth venom on all the way before him', undefined, 'The Story of the Volsungs', { where: 'ch. XVIII', translator: 'William Morris and Eiríkr Magnússon', year: 1888 }),
     Q('He who seeks the barrows burning, the naked malice-dragon, flies by night wrapped in fire.', undefined, 'Beowulf', { where: 'll. 2273–2275', translator: 'ours', original: 'sē þe byrnende biorgas sēceð, / nacod nīð-draca, nihtes flēogeð / fȳre befangen', lang: 'ang' }),
+    Q('There comes the dark dragon flying, the gleaming serpent, up from Niðafjöll; he bears corpses in his wings, flies over the plain, Níðhöggr.', undefined, 'Völuspá', { where: 'st. 66', translator: 'ours', original: 'Þar kemr inn dimmi / dreki fljúgandi, / naðr fránn, neðan / frá Niðafjöllum; / berr sér í fjöðrum, / flýgr völl yfir, / Niðhöggr nái.', lang: 'non' }),
   ],
   werebear: [
+    Q('Mad as dogs or wolves … strong as bears or bulls.', 'Snorri Sturluson', 'Ynglinga saga', { where: 'ch. 6', translator: 'ours', original: 'váru galnir sem hundar eða vargar … sterkir sem birnir eða griðungar', lang: 'non' }),
     Q('Still, her former understanding remains in her, even thus become a bear', 'Ovid', 'Metamorphoses', { where: 'II, Callisto', translator: 'Henry T. Riley' }),
     Q('Or in the night, imagining some fear, / How easy is a bush supposed a bear?', 'Shakespeare', "A Midsummer Night's Dream", { where: 'V.i' }),
   ],
@@ -201,8 +212,10 @@ export const MONSTER_LORE: Record<string, LoreQuote[]> = {
   ],
   ancient_white_dragon: [
     Q('First, there is a winter called the Fimbul-winter, when snow drives from all quarters, the frosts are so severe, the winds so keen and piercing, that there is no joy in the sun.', undefined, 'The Younger Edda', { where: 'Gylfaginning §55', translator: 'R. B. Anderson', year: 1880 }),
+    Q('There comes the dark dragon flying, the gleaming serpent, up from Niðafjöll; he bears corpses in his wings, flies over the plain, Níðhöggr.', undefined, 'Völuspá', { where: 'st. 66', translator: 'ours', original: 'Þar kemr inn dimmi / dreki fljúgandi, / naðr fránn, neðan / frá Niðafjöllum; / berr sér í fjöðrum, / flýgr völl yfir, / Niðhöggr nái.', lang: 'non' }),
   ],
   rakshasa: [
+    Q('I am the rakshasi called Shurpanakha, taking any shape I wish; alone I roam this forest, a terror to all.', 'Valmiki', 'Ramayana', { where: '3.16.18', translator: 'ours', original: 'ahaṃ śūrpaṇakhā nāma rākṣasī kāmarūpiṇī / araṇyaṃ vicarāmīdam ekā sarvabhayaṃkarā', lang: 'sa' }),
     Q('A score of arms, ten necks, had he, / His royal gear was brave to see.', undefined, 'The Rámáyan of Válmíki', { where: 'Book III, Canto XXXII', translator: 'Ralph T. H. Griffith' }),
     Q('Táḍaká, wearing shapes at will, / Whose mighty strength, exceeding vast, / A thousand elephants, surpassed', undefined, 'The Rámáyan of Válmíki', { where: 'Book I, Canto XXVI', translator: 'Ralph T. H. Griffith' }),
   ],
