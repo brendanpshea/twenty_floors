@@ -24,6 +24,7 @@ import {
   syncFromCreature,
   applyFightRegen,
   perksOf,
+  carryOver,
 } from '../rules';
 import type { PartyDriver } from '../rules';
 import { theName, type BossFamily } from '../rules/bossNames';
@@ -261,6 +262,7 @@ export class CombatController {
       notes: lostGame ? [] : contest.lines,
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
       ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
+      ...(state.pc.summons ? { carried: state.pc.summons } : {}),
     };
     return { combat, beginOptions, boss };
   }
@@ -495,6 +497,10 @@ export class CombatController {
     for (const m of state.monsters) deps.renderer.setEntityState(m.creature.id, { selected: false });
     deps.renderer.setEntityState('player', { selected: false });
     state.pc = syncFromCreature(state.pc, state.player);
+    // The hero's summon spells last up to an hour: 3 fights.
+    const kept = carryOver(combat.creatures());
+    if (kept) state.pc.summons = kept;
+    else delete state.pc.summons;
     state.player.conditions = [];
     const comp = state.companion;
     const won = combat.winner === 'player' && state.player.hp > 0;

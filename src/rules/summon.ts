@@ -18,6 +18,33 @@ export const SUMMON_CAP = 3;
 /** Hidden creature flag on every summoned creature; its pool name is the summoner's id. */
 export const SUMMON_FLAG = '_summon';
 
+/**
+ * A summon SPELL (`summon:cast:...`) is "Concentration, up to 1 hour" in the SRD; the engine counts an hour as 3 fights (passives.ts, timed
+ * effects), so the hero's spirit stays for 3 fights. It keeps its hit points between fights on the floor (no healing from rests) and leaves
+ * when it has taken part in 3 fights, falls to 0 hit points, the floor ends, or the hero's concentration breaks (damage, a new concentration
+ * spell, falling): the hero concentrates on it again as each fight opens. Pool `_lasts`: fights it may still join, counting the one now on.
+ */
+export const SUMMON_FIGHTS = 3;
+export const LASTS_FLAG = '_lasts';
+
+/** The hero's spirits to keep after a fight (`creatures` as the fight left them): those still standing with a fight left, one fewer each. Returns the new list (undefined when none). */
+export function carryOver(creatures: readonly Creature[], heroId = 'player'): Creature[] | undefined {
+  const keep: Creature[] = [];
+  for (const c of creatures) {
+    const lasts = c.resources[LASTS_FLAG];
+    if (!lasts || c.dead || c.hp <= 0 || summonerOf(c) !== heroId) continue;
+    const left = lasts.current - 1;
+    if (left <= 0) continue;
+    const copy = JSON.parse(JSON.stringify(c)) as Creature;
+    copy.resources[LASTS_FLAG] = { ...lasts, current: left };
+    copy.conditions = [];
+    copy.tempHp = 0;
+    delete copy.downed;
+    keep.push(copy);
+  }
+  return keep.length > 0 ? keep : undefined;
+}
+
 /** True for a summoned creature. */
 export const isSummon = (c: Pick<Creature, 'resources'>): boolean => c.resources[SUMMON_FLAG] !== undefined;
 

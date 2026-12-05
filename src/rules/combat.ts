@@ -56,7 +56,7 @@ import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
 import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
-import { SUMMON_CAP, casterProfile, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
+import { LASTS_FLAG, SUMMON_FLAG, SUMMON_CAP, SUMMON_FIGHTS, casterProfile, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
 import { slimeProof } from './hazardView';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, slimeDc, slimeDice, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
@@ -1517,7 +1517,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // Deadeye (feat): ranged weapon attacks ignore cover, long range and nearby foes.
     const deadeye = t.kind === 'creature' && !melee && hasFlag(att, 'deadeye') && isWeaponAttack(a);
     if (t.kind === 'creature' && !melee) {
-      if (hostileAdjacent(att) && !deadeye) dis = true;
+      // HOUSE RULE (Warlock, Point-Blank Pact): a spell attack is not at disadvantage for a hostile creature next to the caster.
+      const pointBlank = hasFlag(att, 'pointBlank') && isSpellAction(a);
+      if (hostileAdjacent(att) && !deadeye && !pointBlank) dis = true;
       if (t.longRange !== undefined && d > t.range && !deadeye && !(isOathbowShot(a) && sworn.get(att.id) === tgt.id)) dis = true;
       bonus += elevationAttackBonus(nav, att.pos, tgt.pos);
     }
@@ -2090,6 +2092,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return;
     }
     if (target.hp === 0 && !survived) {
+      // Dark One's Blessing (Warlock, Fiend Patron): a hostile creature dropped to 0 gives the Warlock temporary hit points, Charisma modifier + level.
+      const slayer = sourceId !== undefined ? byId.get(sourceId) : undefined;
+      if (slayer && slayer !== target && isAlive(slayer) && hasFlag(slayer, 'darkOnesBlessing') && areHostile(slayer, target)) {
+        const gain = Math.max(1, abilityMod(slayer.abilities.cha) + slayer.level);
+        if (gain > slayer.tempHp) {
+          slayer.tempHp = gain;
+          log(`${slayer.name} drinks in the kill: ${gain} temporary hit points.`);
+        }
+      }
       fell(target);
       return;
     }
@@ -2577,7 +2588,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function castSummon(c: Creature, a: ActionDef, specId: string): void {
     const spec = getSummonSpec(specId);
     if (!spec) return;
-    if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'));
+    // A hero's spirit is held for up to an hour (3 fights): the round counter of its concentration is long.
+    if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'), specId.startsWith('cast:') && c.faction === 'player' ? 100 : undefined);
     const room = SUMMON_CAP - sideSummons(c).length;
     const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : spec.mode === 'scaled' && spec.pickFrom ? rng.int(0, spec.pickFrom.length - 1) : 0;
     const plan = planSummon(spec, depth, room, roll, casterProfile(c));
@@ -2596,6 +2608,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       all.push(s);
       byId.set(s.id, s);
       summonMeta.set(s.id, { summonerId: c.id });
+      // A hero's summon SPELL lasts up to an hour, counted as 3 fights (see summon.ts SUMMON_FIGHTS).
+      if (specId.startsWith('cast:') && c.faction === 'player') s.resources[LASTS_FLAG] = { name: 'Fights left', current: SUMMON_FIGHTS, max: SUMMON_FIGHTS, refresh: 'longRest' };
       // Initiative: straight after its summoner (and the summoner's earlier summons).
       let at = order.indexOf(c.id) + 1;
       while (at < order.length && summonMeta.get(order[at] as string)?.summonerId === c.id) at++;
@@ -2606,7 +2620,28 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       emit({ type: 'summon', creatureId: s.id, summonerId: c.id, at: { x: pos.x, y: pos.y }, creature: s });
     });
     feature(c, 'summon', spec.label, { amount: made.length });
-    log(made.length > 0 ? `${c.name} calls ${made.map((m) => m.name).join(' and ')}.` : `${c.name} calls, but nothing answers.`);
+    log(made.length > 0 ? `${c.name} calls ${made.map((m) => m.name).join(' and ')}${made.some((m) => m.resources[LASTS_FLAG]) ? ` (lasts ${SUMMON_FIGHTS} fights)` : ''}.` : `${c.name} calls, but nothing answers.`);
+  }
+
+  /** Spirits kept from earlier fights join the hero's side; the hero concentrates on them as it did when it cast the spell (SRD: concentration, up to 1 hour). */
+  function placeCarried(hero: Creature, carried: readonly Creature[]): void {
+    const foe = all.filter((o) => isAlive(o) && areHostile(hero, o)).sort((x, y) => chebyshev(hero.pos, x.pos) - chebyshev(hero.pos, y.pos))[0];
+    for (const src of carried) {
+      if (sideSummons(hero).length >= SUMMON_CAP) break;
+      const cells = summonCells(nav, hero.pos, 1, (p) => occupiedBy(p) !== undefined || (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined), foe?.pos);
+      const pos = cells[0];
+      if (!pos) break;
+      const s = JSON.parse(JSON.stringify(src)) as Creature;
+      s.id = `summon_${++summonSeq}`;
+      s.pos = { x: pos.x, y: pos.y };
+      s.resources[SUMMON_FLAG] = { ...flagPool(hero.id), name: hero.id };
+      all.push(s);
+      byId.set(s.id, s);
+      summonMeta.set(s.id, { summonerId: hero.id });
+      emit({ type: 'summon', creatureId: s.id, summonerId: hero.id, at: { x: pos.x, y: pos.y }, creature: s });
+      log(`${s.name} is still at ${hero.name}'s side.`);
+    }
+    if (sideSummons(hero).length > 0) beginConcentration(hero, undefined, sideSummons(hero)[0]!.name, () => dismissSummonsOf(hero.id, 'concentration'), 100);
   }
 
   /**
@@ -2626,6 +2661,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   // ------------------------------------------------------------ automatic riders
 
   const riderOf = (c: Creature, kind: 'smiteDice' | 'mark'): RiderState | undefined => c.riders?.find((r) => r.def.effect.kind === kind);
+  /** The mark rider rides on this attack: a weapon attack, or a spell attack for a mark that covers spells too (Hex). */
+  const markRides = (c: Creature, a: ActionDef): boolean => {
+    if (!c.riders) return false;
+    if (isWeaponAttack(a)) return true;
+    const e = riderOf(c, 'mark')?.def.effect;
+    return !!a.attack && isSpellAction(a) && e?.kind === 'mark' && e.spells === true;
+  };
   const roleOf = (c: Creature): MonsterRole | undefined => (isBoss(c) ? 'boss' : MONSTERS.find((m) => m.id === c.defId)?.role);
   /** The hero can still take a bonus action now (its own turn; a Slowed creature has used it up with its action). */
   const bonusFree = (c: Creature): boolean => c.id === turn.creatureId && !turn.bonusUsed && !(hasCondition(c, 'slowed') && turn.actionUsed);
@@ -2651,6 +2693,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function markTrigger(att: Creature, tgt: Creature, a: ActionDef): void {
     const rs = riderOf(att, 'mark');
     if (!rs || rs.def.effect.kind !== 'mark' || rs.policy === 'off' || !areHostile(att, tgt) || !bonusFree(att)) return;
+    // No mark (and no slot spent) on a creature that is immune to its damage: the Hex waits for a foe it can hurt.
+    if (rs.def.effect.damageType && tgt.immunities.includes(rs.def.effect.damageType)) return;
     const have = marks.get(att.id);
     const spell = rs.def.spell ?? rs.def.name;
     if (have) {
@@ -3524,9 +3568,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** Scorching Ray: three spell attacks, each 2d6 fire, on one target or split among others when it falls. */
   function castScorchingRays(att: Creature, a: ActionDef, tgt: Creature): void {
-    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays' && !e.startsWith('extraRays:')) };
+    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays' && !e.startsWith('extraRays:') && !e.startsWith('beams:')) };
     let target = tgt;
-    const rays = 3 + parseInt(fxVal(a, 'extraRays') ?? '0', 10);
+    // Eldritch Blast: `beams:N` (one per 6 levels), the same loop as Scorching Ray's three rays.
+    const beams = fxVal(a, 'beams');
+    const rays = beams !== undefined ? parseInt(beams, 10) : 3 + parseInt(fxVal(a, 'extraRays') ?? '0', 10);
     for (let ray = 0; ray < rays; ray++) {
       if (!isAlive(target)) {
         const next = nearestHostiles(att, a, [], 1)[0];
@@ -3947,7 +3993,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (!a.attack) holdSpell(att, a);
     if (fx.includes('shove')) return resolveShove(att, a, tgt);
-    if (fx.includes('scorchingRays')) return castScorchingRays(att, a, tgt);
+    if (fx.includes('scorchingRays') || fxVal(a, 'beams') !== undefined) return castScorchingRays(att, a, tgt);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
@@ -3970,7 +4016,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         log(`${catcher.name}'s shield draws the shot meant for ${tgt.name}.`);
         tgt = catcher;
       }
-      if (!reaction && att.riders && isWeaponAttack(a)) markTrigger(att, tgt, a);
+      if (!reaction && markRides(att, a)) markTrigger(att, tgt, a);
       const outcome = rollAttack(att, tgt, a, reaction, name);
       const tm = tacticalMaster(att, a, tgt);
       const mfx = tm.fx;
@@ -4121,7 +4167,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE): +1d8 fire on a weapon hit (2d8 from level 14).
       if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, hasFlag(att, 'dawnStrike2') ? '2d8' : '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
-      const marked = (att.riders && isWeaponAttack(a)) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
+      const marked = markRides(att, a) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
@@ -4604,8 +4650,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hz) hz.inCombat = false;
     winner = ended ?? (enemy ? 'enemy' : 'player');
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
-    // Summoned creatures last one fight: they vanish with it.
-    for (const o of all) if (isSummon(o)) dismissSummon(o, 'fight');
+    // Summoned creatures last one fight: they vanish with it. A hero's summon spell lasts up to 3 fights, so its spirit stays through a won fight (`carryOver` keeps it).
+    for (const o of all) if (isSummon(o) && !(winner === 'player' && o.resources[LASTS_FLAG] && o.faction === 'ally')) dismissSummon(o, 'fight');
     if (winner === 'player') {
       // The hero left down when the last enemy fell gets up at 1 HP.
       for (const c of all) {
@@ -5787,6 +5833,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (ambusher && isAlive(ambusher)) feature(ambusher, 'ambush', 'Ambush!', { targetId: 'player' });
       for (const id of surprised) feature(byId.get(id) as Creature, 'surprised', 'Surprised!', {});
       const hero = byId.get('player');
+      // The hero's spirits from earlier fights (summon spells last up to an hour = 3 fights) stand beside it, held by its concentration again.
+      if (options.carried && hero && isAlive(hero)) placeCarried(hero, options.carried);
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first, before Initiative (and before an Ambush turn).
       if (options.precast && hero && isAlive(hero)) runPrecast(hero, options.precast);
       if (hero && isAlive(hero)) runArmorRune(hero);

@@ -60,6 +60,7 @@ const EXPECTED_IDS = [
   'inflict_wounds',
   'bane',
   'command',
+  'eldritch_blast',
   'entangle',
   'faerie_fire',
   // Level 2
@@ -195,7 +196,8 @@ describe('spell data', () => {
 
   it('gives cantrips with damage exactly three scaling dice, and only cantrips scaling', () => {
     for (const s of SPELLS) {
-      if (s.level === 0 && s.damage) {
+      // Eldritch Blast scales by beams (more attacks), not by dice.
+      if (s.level === 0 && s.damage && s.id !== 'eldritch_blast') {
         expect(s.cantripScaling, `${s.id} cantripScaling`).toHaveLength(3);
       }
       if (s.level > 0) {

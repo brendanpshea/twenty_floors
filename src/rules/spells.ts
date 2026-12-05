@@ -9,6 +9,7 @@ import type {
   ResourcePool,
   SpellDef,
 } from '../core/types';
+import { getBuff } from '../data/buffs';
 import { ITEM_ONLY_SPELLS } from '../data/itemSpells';
 import { SPELLS } from '../data/spells';
 import { withModifier } from './dice';
@@ -30,6 +31,7 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'acid_splash',
   'chill_touch',
   'fire_bolt',
+  'eldritch_blast',
   'poison_spray',
   'ray_of_frost',
   'shocking_grasp',
@@ -260,6 +262,14 @@ export function upcastAction(a: ActionDef, extra: number): ActionDef {
     const i = fx.findIndex((e) => e.startsWith('summon:cast:'));
     const m = i >= 0 ? /^summon:cast:([a-z_]+):(\d+)$/.exec(fx[i] as string) : null;
     if (m) fx[i] = `summon:cast:${m[1]}:${Number(m[2]) + u.summon * extra}`;
+  }
+  if (u.buff) {
+    const i = fx.findIndex((e) => e.startsWith('buff:'));
+    if (i >= 0) {
+      const base = a.slot?.level ?? 1;
+      const id = `${(fx[i] as string).slice(5)}_${base + extra}`;
+      if (getBuff(id)) fx[i] = `buff:${id}`;
+    }
   }
   out.effects = fx;
   return out;

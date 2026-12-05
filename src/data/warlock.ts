@@ -1,0 +1,263 @@
+/**
+ * The Warlock (Fiend Patron) from level 1 to 20: SRD 5.2.1 "Warlock Features" and the Fiend Patron subclass, as data, in this game's
+ * own words. `buildWarlock` assembles the ClassDef (src/rules/classes.ts calls it with the shared ASI helpers, like `buildPaladin`).
+ *
+ * Engine hooks: Pact Magic (`ClassDef.pactMagic`: a few slots, all of one level, back on a SHORT rest), the Hex rider (a `mark` rider that
+ * also rides on spell attacks), Eldritch Blast (several beams, `beams:N`), the invocations below (read from `build.choices`), and the
+ * flag `darkOnesBlessing` (combat.ts: temporary hit points when the Warlock drops a foe).
+ *
+ * HOUSE RULES / simplifications (all marked where they act):
+ *  - Prepared spells are a fixed list (no picking), like every caster here; the Fiend's expanded spells are always on it.
+ *  - Eldritch Invocations: only the five the engine can play, so the SRD counts (1 at level 1, 3 at 2, 5 at 5) stop there: the Warlock knows all five from level 5.
+ *  - Fiendish Vigor casts False Life at will: the game gives the maximum (12) temporary hit points at the start of every fight.
+ *  - Fiendish Resilience: one damage type chosen at level 10 for good (the SRD changes it after each rest).
+ *  - Hex: the Hex spell is a rider (like Hunter's Mark): the first attack of a fight casts it, as a bonus action, with the lowest Pact slot,
+ *    unless the fight is easy; it moves to a new target when its target dies (bonus action). No ability-check disadvantage.
+ *  - Not played: Magical Cunning, Mystic Arcanum (6th to 9th level spells), Dark One's Own Luck, Hurl Through Hell, Eldritch Master, the Pact
+ *    boons (Blade, Chain, Tome), and most invocations.
+ */
+import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
+import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
+
+export const WARLOCK_MAX_LEVEL = 20;
+const ASI_LEVELS_WARLOCK: readonly number[] = [4, 8, 12, 16];
+
+/** Pact Magic by level: [slot level, number of slots] (SRD 5.2.1 Warlock Features). */
+const PACT: ReadonlyArray<readonly [number, number]> = [
+  [1, 1], [1, 2], [2, 2], [2, 2], [3, 2], [3, 2], [4, 2], [4, 2], [5, 2], [5, 2],
+  [5, 3], [5, 3], [5, 3], [5, 3], [5, 3], [5, 3], [5, 4], [5, 4], [5, 4], [5, 4],
+];
+
+/** The slot table in the engine's shape: row `level - 1` lists the slots per spell level (all of them at the Pact slot level). */
+export const PACT_SLOTS: readonly (readonly number[])[] = PACT.map(([slotLevel, n]) => [...Array.from({ length: slotLevel - 1 }, () => 0), n]);
+
+/** The level and count of the Pact slots at a Warlock level. */
+export function pactSlots(level: number): { slotLevel: number; count: number } {
+  const [slotLevel, count] = PACT[Math.max(0, Math.min(WARLOCK_MAX_LEVEL, Math.floor(level)) - 1)] as readonly [number, number];
+  return { slotLevel, count };
+}
+
+/** Eldritch Blast beams: 1, 2 at level 5, 3 at 11, 4 at 17. */
+export const eldritchBlastBeams = (level: number): number => 1 + (level >= 17 ? 3 : level >= 11 ? 2 : level >= 5 ? 1 : 0);
+
+// ------------------------------------------------------------------ invocations
+
+export interface InvocationDef {
+  id: string;
+  name: string;
+  summary: string;
+  /** Warlock level needed (the SRD's prerequisite). */
+  minLevel: number;
+}
+
+/** In the order a default pick takes them (the autoplay and the balance heroes take the first not yet known). */
+export const INVOCATIONS: readonly InvocationDef[] = [
+  { id: 'agonizing_blast', name: 'Agonizing Blast', minLevel: 2, summary: 'Add your Charisma modifier to the damage of each Eldritch Blast beam.' },
+  { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
+  { id: 'fiendish_vigor', name: 'Fiendish Vigor', minLevel: 2, summary: 'False Life at will: you start every fight with 12 temporary hit points.' },
+  { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
+  { id: 'eldritch_mind', name: 'Eldritch Mind', minLevel: 1, summary: 'Advantage on the Constitution saves that keep your concentration (Hex).' },
+  { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
+];
+
+export const invocationKey = (n: number): string => `invocation${n}`;
+const INVOCATION_KEY = /^invocation\d+$/;
+
+/** The invocations a build knows (the picks stored under `invocation1`, `invocation2`...). */
+export function invocationsKnown(choices: Record<string, string> | undefined): string[] {
+  return Object.entries(choices ?? {}).filter(([k, v]) => INVOCATION_KEY.test(k) && INVOCATIONS.some((i) => i.id === v)).map(([, v]) => v);
+}
+export const hasInvocation = (choices: Record<string, string> | undefined, id: string): boolean => invocationsKnown(choices).includes(id);
+
+/** Level at which each invocation pick (`invocation1`, `invocation2`...) is made; the first is the creation choice. */
+const INVOCATION_LEVELS: readonly number[] = [1, 2, 2, 5, 5];
+
+const optionOf = (i: InvocationDef): ChoiceOption => ({ id: i.id, name: i.name, description: i.summary });
+
+/** Combat flags a warlock's choices give (Eldritch Mind: the engine's `steadyFocus`, advantage on concentration saves). */
+export function warlockChoiceFlags(choices: Record<string, string> | undefined): string[] {
+  return hasInvocation(choices, 'eldritch_mind') ? ['steadyFocus'] : [];
+}
+
+/** Temporary hit points Fiendish Vigor gives at the start of a fight (False Life at its maximum, 2d4 + 4). */
+export const FIENDISH_VIGOR_TEMP = 12;
+
+/** The damage type of Fiendish Resilience (level 10), if chosen. */
+export function fiendResistance(choices: Record<string, string> | undefined, level: number): string[] {
+  const t = choices?.['fiendResist'];
+  return level >= 10 && t ? [t] : [];
+}
+
+// ------------------------------------------------------------------ Hex
+
+/** Hex (SRD 1st level, concentration): +1d6 necrotic on every hit against the hexed creature, spell attacks included. */
+export const HEX: RiderDef = {
+  id: 'mark',
+  name: 'Hex',
+  spell: 'Hex',
+  trigger: 'onAttackTarget',
+  cost: 'bonus',
+  slot: 'lowest',
+  effect: { kind: 'mark', dice: '1d6', damageType: 'necrotic', spells: true },
+};
+
+// ------------------------------------------------------------------ spells
+
+/**
+ * Always prepared (all in IMPLEMENTED_SPELL_IDS). Level is the class level at which it is available (the Pact slot level must reach the spell's
+ * level: a 1st-level spell cast from a 3rd-level slot is upcast). Fiend Patron spells (Burning Hands, Command, Scorching Ray, Fireball, Fire
+ * Shield) come with the subclass at level 3 and 5; Wall of Fire, Suggestion, Stinking Cloud, Geas and Insect Plague are not in the engine.
+ */
+export const WARLOCK_PREPARED: PreparedSpell[] = [
+  { level: 1, spellId: 'eldritch_blast', bar: true },
+  { level: 1, spellId: 'chill_touch' },
+  { level: 1, spellId: 'armor_of_agathys', prep: true },
+  // Pact slots of level 2 (class level 3).
+  { level: 3, spellId: 'scorching_ray', bar: true },
+  { level: 3, spellId: 'burning_hands' },
+  { level: 3, spellId: 'command' },
+  { level: 3, spellId: 'hold_person' },
+  { level: 3, spellId: 'misty_step' },
+  { level: 3, spellId: 'mirror_image', prep: true },
+  // Level 3 slots (5).
+  { level: 5, spellId: 'fireball', bar: true },
+  { level: 5, spellId: 'call_shadow_spirit', prep: true },
+  { level: 5, spellId: 'call_grave_spirit', prep: true },
+  // Level 4 slots (7).
+  { level: 7, spellId: 'blight' },
+  { level: 7, spellId: 'fire_shield' },
+  { level: 7, spellId: 'call_aberrant_spirit', prep: true },
+  // Level 5 slots (9).
+  { level: 9, spellId: 'hold_monster' },
+];
+
+// ------------------------------------------------------------------ features
+
+const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one ability score by 2 or two by 1 (max 20).' };
+
+const FEATURES: ClassFeature[] = [
+  { level: 1, name: 'Pact Magic', summary: 'Charisma spells from a few Pact slots, all of your highest slot level. They come back on a short rest.' },
+  { level: 1, name: 'Eldritch Blast', summary: 'Ranged spell attack, 1d10 force, at will. Two beams from level 5, three from 11, four from 17.' },
+  // HOUSE RULE: like the Ranger's Prepared Hunter and the Paladin's Vigil, wards cast before a fight (Armor of Agathys, Mirror Image) take effect as it starts.
+  // HOUSE RULE: the SRD gives a ranged spell attack disadvantage when a hostile creature is within 5 feet; the Warlock's spell attacks do not suffer it.
+  { level: 1, name: 'Point-Blank Pact', summary: 'HOUSE RULE: your ranged spell attacks (Eldritch Blast...) have no disadvantage from a hostile creature within 5 feet of you.' },
+  { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
+  { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
+  { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast, Fiendish Vigor...) and two at level 5.' },
+  { level: 3, name: 'Fiend Patron', summary: 'A bargain with a creature of fire and shadow. Burning Hands, Command and Scorching Ray are always ready, Fireball from level 5.', subclass: 'fiend' },
+  { level: 3, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
+  { level: 4, ...ASI_FEATURE },
+  { level: 5, name: 'Second Beam', summary: 'Eldritch Blast fires two beams.' },
+  { level: 8, ...ASI_FEATURE },
+  { level: 10, name: 'Fiendish Resilience', summary: 'Choose a damage type: you resist it for good.', subclass: 'fiend' },
+  { level: 11, name: 'Third Beam', summary: 'Eldritch Blast fires three beams.' },
+  { level: 12, ...ASI_FEATURE },
+  { level: 16, ...ASI_FEATURE },
+  { level: 17, name: 'Fourth Beam', summary: 'Eldritch Blast fires four beams.' },
+  { level: 19, name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' },
+];
+
+// ------------------------------------------------------------------ kits
+
+const KITS: StartingKit[] = [
+  {
+    id: 'a',
+    name: 'Robes and Staff',
+    description: 'A quarterstaff and a dagger, no armor. With Armor of Shadows the robes turn blades like leather.',
+    items: [
+      { itemId: 'quarterstaff', quantity: 1 },
+      { itemId: 'dagger', quantity: 1 },
+    ],
+    equipped: { mainHand: 'quarterstaff' },
+    masteredKinds: [],
+  },
+  {
+    id: 'b',
+    name: 'Leathers and Dagger',
+    description: 'Studded leather and a dagger.',
+    items: [
+      { itemId: 'studded_leather', quantity: 1 },
+      { itemId: 'dagger', quantity: 1 },
+      { itemId: 'quarterstaff', quantity: 1 },
+    ],
+    equipped: { armor: 'studded_leather', mainHand: 'dagger' },
+    masteredKinds: [],
+  },
+];
+
+/** SRD Warlock skills, in the order a default pick takes them. */
+const SKILLS: Skill[] = ['arcana', 'intimidation', 'deception', 'religion', 'investigation', 'history', 'nature'];
+
+export interface WarlockHelpers {
+  asiOptions(): ChoiceOption[];
+  asiKey(level: number): string;
+  /** The Epic Boon slot of the Fighter (Combat Prowess or an ability increase). */
+  epicBoon: ChoiceSlot;
+}
+
+const RESIST_TYPES: ChoiceOption[] = (['fire', 'cold', 'poison', 'necrotic', 'lightning', 'acid'] as const).map((t) => ({
+  id: t,
+  name: t[0]?.toUpperCase() + t.slice(1),
+  description: `Resist ${t} damage.`,
+}));
+
+export function buildWarlock(h: WarlockHelpers): ClassDef {
+  const levelChoices: Record<number, ChoiceSlot[]> = {};
+  for (const level of ASI_LEVELS_WARLOCK) levelChoices[level] = [{ key: h.asiKey(level), name: 'Ability Score Improvement', options: h.asiOptions() }];
+  INVOCATION_LEVELS.forEach((level, i) => {
+    if (level === 1) return;
+    // The picks already known are taken out of the options when the slot is offered (character.ts levelSlots).
+    const slot: ChoiceSlot = { key: invocationKey(i + 1), name: 'Eldritch Invocation', group: 'invocation', options: INVOCATIONS.filter((x) => x.minLevel <= level).map(optionOf) };
+    levelChoices[level] = [...(levelChoices[level] ?? []), slot];
+  });
+  levelChoices[10] = [{ key: 'fiendResist', name: 'Fiendish Resilience', options: RESIST_TYPES }];
+  levelChoices[19] = [h.epicBoon];
+  const abilities = (a: Partial<AbilityScores>): AbilityScores => ({ str: 8, dex: 10, con: 10, int: 10, wis: 10, cha: 10, ...a });
+  return {
+    id: 'warlock',
+    name: 'Warlock',
+    description: 'A caster bound to a dark patron: Eldritch Blast, a hex on the toughest foe, a few strong spells that return on a short rest.',
+    subclasses: [{ id: 'fiend', name: 'Fiend Patron', summary: 'Fire spells, and strength drawn from every foe that falls.', castingAbility: 'cha' }],
+    hitDie: 8,
+    primaryAbilities: ['cha', 'con'],
+    saves: ['wis', 'cha'],
+    skillChoices: { count: 2, from: SKILLS },
+    recommendedAbilities: abilities({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
+    presets: [
+      {
+        id: 'warlock_shadow',
+        name: 'Shadow Caster',
+        description: 'No armor, Armor of Shadows. Eldritch Blast from afar, Hex on the toughest foe.',
+        abilities: abilities({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
+        choices: { startingKit: 'a', invocation1: 'armor_of_shadows' },
+        abilityPriority: ['cha', 'con', 'dex'],
+        skills: ['arcana', 'intimidation'],
+      },
+      {
+        id: 'warlock_leathers',
+        name: 'Leather Warlock',
+        description: 'Studded leather and a steady mind. More Dexterity, a little less health.',
+        abilities: abilities({ cha: 15, dex: 14, con: 13, wis: 12, int: 10, str: 8 }),
+        choices: { startingKit: 'b', invocation1: 'eldritch_mind' },
+        abilityPriority: ['cha', 'dex', 'con'],
+        skills: ['arcana', 'intimidation'],
+      },
+    ],
+    maxLevel: WARLOCK_MAX_LEVEL,
+    choices: [
+      { key: 'invocation1', name: 'Eldritch Invocation', group: 'invocation', options: INVOCATIONS.filter((i) => i.minLevel <= 1).map(optionOf) },
+      { key: 'startingKit', name: 'Starting Kit', options: KITS.map((k) => ({ id: k.id, name: k.name, description: k.description })) },
+    ],
+    kits: KITS,
+    levelChoices,
+    features: FEATURES,
+    resourcesAt: (): Record<string, ResourcePool> => ({}),
+    shortRestRecovery: {},
+    flagsAt: (level) => (level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
+    weaponMasteriesAt: () => 0,
+    pactMagic: true,
+    spellSlots: PACT_SLOTS,
+    castingAbility: 'cha',
+    preparedSpells: WARLOCK_PREPARED,
+  };
+}

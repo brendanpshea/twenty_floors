@@ -5,6 +5,7 @@ import { damageAgainst } from './ai';
 import { averageDice } from './dice';
 import { concentratingOn, isSpellAction } from './spells';
 import { powerWordCommand, summonSpellCommand } from './castPolicy';
+import { warlockCommand } from './warlockPolicy';
 import { slotsLeft } from './slots';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
@@ -264,6 +265,8 @@ function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[], na
 export function spellCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
   const viaItem = itemSpellCommand(combat, c);
   if (viaItem) return viaItem;
+  // The Warlock has its own few Pact slots to plan (src/rules/warlockPolicy.ts).
+  if (c.defId === 'warlock') return warlockCommand(combat, c, nav);
   const spells = c.actions.filter((a) => isSpellAction(a) && !a.id.startsWith('itemspell_'));
   if (spells.length === 0) return null;
   const turn = combat.turn;

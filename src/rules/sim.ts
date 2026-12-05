@@ -119,7 +119,10 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
     if (use) return { type: 'action', actionId: use.id };
   }
   // A restrained Cleric (weak Strength) keeps casting: a save cantrip is not hampered by the web, an escape attempt is mostly wasted.
-  const castsFree = c.resources['_cleric'] !== undefined && combat.canUse('spell_sacred_flame').ok && combat.validTargets('spell_sacred_flame').length > 0;
+  // A Warlock keeps blasting while restrained (disadvantage on the attack rolls) instead of spending its action on a Strength check it cannot win.
+  const castsFree =
+    (c.resources['_cleric'] !== undefined && combat.canUse('spell_sacred_flame').ok && combat.validTargets('spell_sacred_flame').length > 0) ||
+    (c.defId === 'warlock' && combat.canUse('spell_eldritch_blast').ok && combat.validTargets('spell_eldritch_blast').length > 0);
   if (!castsFree && combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
   // Two-weapon fighting: the off-hand attack follows a main-hand Light attack (a free action with Nick, else the bonus action).
   // The Scimitar of Speed's own Bonus Action attack (no main-hand attack needed) is made the same way.
@@ -268,7 +271,8 @@ export function archerRetreat(combat: CombatApi, nav: NavGrid, c: Creature): Com
   if ((globalThis as { __NOKITE?: boolean }).__NOKITE) return null;
   const turn = combat.turn;
   if (!turn.actionUsed || turn.movementLeft <= 0 || attacksLeft(combat) > 0) return null;
-  const main = c.actions.find((a) => a.id.startsWith('atk_') && a.targeting.kind === 'creature' && !a.targeting.melee);
+  // A Warlock kites with Eldritch Blast as a bow hero does with its bow.
+  const main = c.actions.find((a) => a.id.startsWith('atk_') && a.targeting.kind === 'creature' && !a.targeting.melee) ?? (c.defId === 'warlock' ? c.actions.find((a) => a.id === 'spell_eldritch_blast') : undefined);
   if (!main) return null;
   const hostiles = combat.creatures().filter((o) => !o.dead && o.hp > 0 && o.faction === 'enemy');
   if (hostiles.length === 0) return null;

@@ -1,5 +1,5 @@
 import { ATTUNEMENT_LIMIT, type CompanionState, type PlayerCharacter } from '../core/types';
-import { collarId, glovesId } from '../data/magicItems';
+import { collarId, glovesId, rodId } from '../data/magicItems';
 import { getItem } from './items';
 
 /**
@@ -72,6 +72,8 @@ export interface GearBuild {
   dex: boolean;
   /** 'bow': shoots a longbow or shortbow; 'twoWeapon': two Light weapons; 'none': the rest (shield or two-handed). */
   style: 'none' | 'bow' | 'twoWeapon';
+  /** A Warlock: the Rod of the Pact Keeper (+1 from 4, +2 from 9, +3 from 15, the weapon bonus steps) is worn in the place of a +N weapon. */
+  rod?: boolean;
 }
 
 /**
@@ -92,6 +94,8 @@ export function scheduledWorn(level: number, build: GearBuild = { dex: false, st
   const out = [...table.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), [])];
   if (build.style === 'bow' && level >= GEAR_SCHEDULE.bracersFrom) out.push('bracers_of_archery');
   if (build.style === 'twoWeapon' && level >= GEAR_SCHEDULE.speedFrom) out.push('scimitar_of_speed');
+  const rod = build.rod ? at(level, GEAR_SCHEDULE.weaponBonus) : 0;
+  if (rod > 0) out.push(rodId(rod as 1 | 2 | 3));
   const attuned = (): string[] => out.filter((id) => getItem(id)?.attunement);
   for (const drop of GEAR_SCHEDULE.dropFirst) {
     if (attuned().length <= ATTUNEMENT_LIMIT) break;

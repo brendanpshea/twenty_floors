@@ -297,6 +297,6 @@ export function validateLevelPicks(build: CharacterBuild): string[] {
 
 /** Choice keys the level-up picks own (stored beside the ability score slots). */
 export function isLevelPickKey(key: string, build: CharacterBuild): boolean {
-  if (/^asi\d+(?:_ability)?$/.test(key) || /^mastery\d+$/.test(key) || key === 'fightingStyle2' || key === 'epicBoon') return true;
+  if (/^asi\d+(?:_ability)?$/.test(key) || /^mastery\d+$/.test(key) || key === 'fightingStyle2' || key === 'epicBoon' || /^invocation\d+$/.test(key) || key === 'fiendResist') return true;
   return featPicks(build).some((p) => getFeat(p.id)?.slots?.some((s) => s.key === key));
 }

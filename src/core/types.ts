@@ -567,6 +567,8 @@ export interface RiderDef {
         damageType: DamageType;
         /** Damage never breaks the concentration (a later feature; the combat flag `markUnbreakable` does the same). */
         unbreakable?: boolean;
+        /** The extra dice ride on attack rolls of spells too (Hex: Eldritch Blast beams), not only on weapon hits. */
+        spells?: boolean;
       };
 }
 
@@ -1106,6 +1108,8 @@ export type PassiveEffect =
   | { type: 'rangedWeaponResistance' }
   /** Advantage on saving throws against spells and magical effects; spell attack rolls against the bearer have disadvantage (Spellguard Shield). */
   | { type: 'spellWard' }
+  /** Rod of the Pact Keeper: +N to the attack rolls and save DCs of the bearer's class spells. */
+  | { type: 'spellBonus'; amount: number }
   /** On a shield: it floats beside the bearer, so a two-handed weapon can be used with it (Animated Shield). */
   | { type: 'handsFree' }
   /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). */
@@ -1374,6 +1378,8 @@ export interface UpcastDef {
   aid?: number;
   /** Summon spells: levels the summoned spirit gains per slot level above the spell's own. */
   summon?: number;
+  /** Buff spells (Armor of Agathys): the buff of this slot level is applied (`<id>_<level>` in src/data/buffs.ts). */
+  buff?: boolean;
 }
 
 export interface SpellDef {
@@ -1458,6 +1464,8 @@ export interface ItemStack {
 /** The persistent player character. Plain JSON; stored in the save game. */
 export interface PlayerCharacter {
   build: CharacterBuild;
+  /** HOUSE RULE (summon spells last 3 fights, src/rules/summon.ts `carryOver`): the hero's spirits that stand between fights on this floor. */
+  summons?: Creature[];
   level: number;
   maxHp: number;
   hp: number;
@@ -1941,6 +1949,8 @@ export interface CombatBeginOptions {
    * nothing and no slot): returns the next cast, or null when done. A pack or spirit is placed by the caller's own choice of point.
    */
   precast?: (combat: CombatApi, nav: NavGrid) => PrecastStep | null;
+  /** HOUSE RULE (summon spells last 3 fights): the hero's spirits from earlier fights on this floor (`PlayerCharacter.summons`); they stand beside the hero as the fight opens. */
+  carried?: readonly Creature[];
 }
 
 /** One prepared spell cast as the fight starts: the action command plus the slot level it was prepared with (a higher slot scales the spell). */

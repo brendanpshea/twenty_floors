@@ -1,0 +1,121 @@
+import type { ActionDef, CombatApi, Command, Creature, GridPos, NavGrid } from '../core/types';
+import { MONSTERS } from '../data/monsters';
+import { archerRetreat } from './sim';
+import { slotsLeft } from './slots';
+import { isHardFight } from './spellPolicy';
+import { areAllies, areHostile, chebyshev, isAlive } from './util';
+
+/**
+ * The scripted Warlock (the autoplay bot and the balance harness; called from `spellCommand`). Eldritch Blast every turn at the foe that matters
+ * (Hex rides on it by itself: the first beam of the first turn casts it, a bonus action, and it moves to the next target when its target
+ * dies), Fireball when it catches a group (three foes, or two with a boss or an elite among them) and no friend, and after the action
+ * a step back out of reach (a caster keeps its distance). Pact slots are few: Hex and Fireball first, a Mirror Image or Armor of Agathys opener in a hard fight when a slot is left for the Hex.
+ * Null: no Eldritch Blast target from here, so the shared logic walks the hero into range.
+ */
+
+const roleOf = (h: Creature): string | undefined => MONSTERS.find((m) => m.id === h.defId)?.role;
+const isBig = (h: Creature): boolean => h.level >= 1 || h.resources['_boss'] !== undefined || roleOf(h) === 'boss' || roleOf(h) === 'elite';
+
+/** The Fireball the hero should throw now, or null. */
+function fireball(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  const a: ActionDef | undefined = c.actions.find((x) => x.id === 'spell_fireball');
+  if (!a || a.targeting.kind !== 'point' || !combat.canUse(a.id).ok) return null;
+  let best: { p: GridPos; score: number } | undefined;
+  for (const h of hostiles) {
+    if (chebyshev(c.pos, h.pos) > a.targeting.range) continue;
+    const cells = combat.areaCells(a.id, h.pos);
+    const has = (o: Creature): boolean => cells.some((q) => q.x === o.pos.x && q.y === o.pos.y);
+    // Never on the caster or a friend (the companion).
+    if (has(c) || combat.creatures().some((o) => o !== c && isAlive(o) && areAllies(c, o) && has(o))) continue;
+    const inside = hostiles.filter(has);
+    const big = inside.some(isBig);
+    if (inside.length < (big ? 2 : 3)) continue;
+    const score = inside.reduce((s, o) => s + Math.min(o.hp, 28) + (isBig(o) ? 10 : 0), 0);
+    if (!best || score > best.score) best = { p: h.pos, score };
+  }
+  return best ? { type: 'action', actionId: a.id, point: best.p } : null;
+}
+
+/**
+ * A hard fight's opening ward, in its first two rounds, only with a Pact slot to spare after it (Hex needs one): Mirror Image (three images),
+ * else Armor of Agathys (temporary hit points and cold damage on whoever hits you in melee).
+ */
+function opener(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  if (combat.round > 2 || combat.ambushTurn || !isHardFight(hostiles) || slotsLeft(c.resources) < (c.level >= 2 ? 2 : 1)) return null;
+  const mirror = c.actions.find((x) => x.id === 'spell_mirror_image');
+  if (mirror && (c.resources['_mirror']?.current ?? 0) <= 0 && combat.canUse(mirror.id).ok) return { type: 'action', actionId: mirror.id };
+  const agathys = c.actions.find((x) => x.id === 'spell_armor_of_agathys');
+  if (agathys && !mirror && c.tempHp <= 0 && combat.canUse(agathys.id).ok) return agathys.targeting.kind === 'creature' ? { type: 'action', actionId: agathys.id, targetId: c.id } : { type: 'action', actionId: agathys.id };
+  return null;
+}
+
+/**
+ * A damage spell from a spare Pact slot (they come back on a short rest, so a hero who rests keeps casting): Scorching Ray (more rays when
+ * upcast) at the foe that matters, when the target is worth it (30+ hit points left, a boss or an elite) and a slot is left after it for
+ * the Hex (always once the first round is over: the Hex is on by then).
+ */
+function burst(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  const ray = c.actions.find((x) => x.id === 'spell_scorching_ray');
+  if (!ray || ray.targeting.kind !== 'creature' || !combat.canUse(ray.id).ok) return null;
+  if (slotsLeft(c.resources) < (combat.round <= 1 ? 2 : 1)) return null;
+  const targets = combat.validTargets(ray.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t) && areHostile(c, t) && !t.immunities.includes('fire'));
+  const pick = targets.filter((t) => t.hp >= 30 || isBig(t)).sort((x, y) => y.hp - x.hp)[0];
+  return pick ? { type: 'action', actionId: ray.id, targetId: pick.id } : null;
+}
+
+/**
+ * The Eldritch Blast target: a boss or elite first, else the foe that is closest to falling (it stops hitting, and Dark One's Blessing and the
+ * Hex move on), the nearest on a tie.
+ */
+function blastTarget(combat: CombatApi, c: Creature, eb: ActionDef): Creature | undefined {
+  const targets = combat.validTargets(eb.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t));
+  if (targets.length === 0) return undefined;
+  const rank = (t: Creature): number => (isBig(t) ? 1000 : 0) - t.hp - chebyshev(c.pos, t.pos) * 0.01;
+  return [...targets].sort((x, y) => rank(y) - rank(x))[0];
+}
+
+/**
+ * No beam from here (no line of sight, or out of range): step to the nearest cell that sees a foe and is in range (the shared logic would walk the hero up to the foe). Standing next to a foe costs the Warlock nothing (HOUSE RULE Point-Blank Pact), so nothing is gained by keeping away.
+ */
+function stepToSight(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[], range: number): Command | null {
+  const turn = combat.turn;
+  if (turn.movementLeft <= 0) return null;
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
+  let best: { pos: GridPos; score: number } | undefined;
+  for (const cell of combat.reachable()) {
+    if (cell.cost === 0 || occupied(cell.pos)) continue;
+    const seen = hostiles.filter((h) => chebyshev(cell.pos, h.pos) <= range && nav.hasLineOfSight(cell.pos, h.pos));
+    if (seen.length === 0) continue;
+    const nearest = Math.min(...hostiles.map((h) => chebyshev(cell.pos, h.pos)));
+    const score = -cell.cost;
+    if (!best || score > best.score) best = { pos: cell.pos, score };
+  }
+  if (!best) return null;
+  const path = nav.findPath(c.pos, best.pos, { blocked: occupied, maxCost: turn.movementLeft });
+  return path && path.length > 0 ? { type: 'move', path } : null;
+}
+
+export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
+  const eb = c.actions.find((a) => a.id === 'spell_eldritch_blast');
+  if (!eb) return null;
+  const hostiles = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
+  if (hostiles.length === 0) return null;
+  const turn = combat.turn;
+  if (turn.actionUsed) {
+    // The turn's action is spent. HOUSE RULE Point-Blank Pact: a foe next to the Warlock costs its spells nothing, so there is no reason to
+    // keep away from them (it used to back off for the disadvantage); it stays put. (WL_KITE=1 brings the old retreat back, for measuring.)
+    const away = nav && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_KITE'] ? archerRetreat(combat, nav, c) : null;
+    return away ?? { type: 'endTurn' };
+  }
+  const ball = fireball(combat, c, hostiles);
+  if (ball) return ball;
+  const ward = opener(combat, c, hostiles);
+  if (ward) return ward;
+  const rays = burst(combat, c, hostiles);
+  if (rays) return rays;
+  if (!combat.canUse(eb.id).ok) return null;
+  const target = blastTarget(combat, c, eb);
+  if (target) return { type: 'action', actionId: eb.id, targetId: target.id };
+  const range = eb.targeting.kind === 'creature' ? (eb.targeting.longRange ?? eb.targeting.range) : 24;
+  return nav ? stepToSight(combat, nav, c, hostiles, range) : null;
+}
