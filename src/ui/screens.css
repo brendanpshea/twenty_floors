@@ -1953,6 +1953,9 @@
   text-decoration: underline;
   cursor: pointer;
 }
+.tf-hintbox-off-short {
+  display: none;
+}
 .tf-hintbox-off:hover {
   color: var(--tf-dim);
 }

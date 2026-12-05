@@ -326,6 +326,16 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   if (prize) side.append(prize.el);
   side.append(timer, gradesBox, meters, actions, comp.el);
 
+  // Phones (portrait): the header folds to one line (tap to read how the lock works) and the board's tools and the
+  // Hint / Reset / Force buttons ride in a dock pinned to the bottom of the panel.
+  const dock = h('div', 'tf-pz-dock');
+  let headOpen = false;
+  headText.setAttribute('aria-expanded', 'false');
+  headText.addEventListener('click', () => {
+    if (panel.dataset['phone'] !== '1') return;
+    headOpen = !headOpen;
+    fit();
+  });
   panel.append(head, main);
   wrap.append(panel, live);
   root.appendChild(wrap);
@@ -645,6 +655,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   document.addEventListener('visibilitychange', onVisibility);
 
   const MIN_CELL = 40;
+  let fitAgain = 0;
   function fit(): void {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -659,7 +670,30 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     // The companion: in the side column, or (tall layout) between the board and the controls, so its bubble never covers the board.
     if (!wide && comp.el.parentElement !== main) main.insertBefore(comp.el, side);
     else if (wide && comp.el.parentElement !== side) side.appendChild(comp.el);
-    const maxH = vh - 16;
+    const phone = !wide && vw <= 500;
+    panel.dataset['phone'] = phone ? '1' : '0';
+    head.classList.toggle('is-fold', phone && !headOpen);
+    head.classList.toggle('is-open', phone && headOpen);
+    if (phone) {
+      headText.setAttribute('role', 'button');
+      headText.tabIndex = 0;
+      headText.setAttribute('aria-expanded', String(headOpen));
+    } else {
+      headText.removeAttribute('role');
+      headText.removeAttribute('tabindex');
+      headText.removeAttribute('aria-expanded');
+    }
+    if (phone) {
+      if (dock.parentElement !== panel) panel.append(dock);
+      if (board.tools && board.tools.parentElement !== dock) dock.append(board.tools);
+      if (actions.parentElement !== dock) dock.append(actions);
+    } else if (dock.parentElement) {
+      if (board.tools && board.tools.parentElement !== stage) stage.append(board.tools);
+      if (actions.parentElement !== side) side.insertBefore(actions, comp.el.parentElement === side ? comp.el : null);
+      dock.remove();
+    }
+    const dockH = dock.offsetHeight;
+    const maxH = vh - (phone ? 8 : 16);
     panel.style.maxHeight = `${maxH}px`;
     const cs = getComputedStyle(main);
     const pad = parseFloat(cs.paddingLeft) || 12;
@@ -688,13 +722,26 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       sh = maxH - head.offsetHeight - pad * 2 - (rows > 22 ? 36 : 0);
     } else {
       sw = pw - pad * 2;
-      sh = maxH - head.offsetHeight - side.offsetHeight - gap - pad * 2 - bandRoom;
+      sh = phone
+        ? maxH - head.offsetHeight - dock.offsetHeight - pad * 2 - bandRoom - 2
+        : maxH - head.offsetHeight - side.offsetHeight - gap - pad * 2 - bandRoom;
+      if (phone) rows = board.rows;
     }
-    const byWidth = Math.floor((sw - board.cols * 2 - 8) / board.cols);
+    // The potion flask (6 columns) and its queue share the width on a phone: 6 columns + a 2-wide queue + frame.
+    const potionPhone = phone && inst.kind === 'potiondrop';
+    const byWidth = potionPhone ? Math.floor((sw - 18) / (inst.data.w + 2)) : Math.floor((sw - board.cols * 2 - 8) / board.cols);
     const fitted = Math.min(byWidth, (sh - rows * 2 - 8) / rows, 88);
     // Never below 40 px when the width allows it: the panel scrolls instead of shrinking the targets.
-    const cell = Math.max(Math.floor(fitted), Math.min(board.minCell ?? MIN_CELL, byWidth), Math.min(28, board.minCell ?? 28));
+    // Phones: the potion flask's columns are tap targets, so they stay 44 px wide (the stage scrolls if it is then too tall).
+    const minCell = potionPhone ? 44 : (board.minCell ?? MIN_CELL);
+    const cell = Math.max(Math.floor(fitted), Math.min(minCell, byWidth), Math.min(28, board.minCell ?? 28));
     board.setCell(cell);
+    // The dock's height follows the cell size (the rune palette): measure once more when it changed.
+    if (phone && fitAgain < 2 && Math.abs(dock.offsetHeight - dockH) > 2) {
+      fitAgain++;
+      fit();
+      fitAgain--;
+    }
   }
   const onResize = (): void => fit();
   window.addEventListener('resize', onResize);

@@ -310,6 +310,8 @@ interface Current {
   rectKey: string;
 }
 
+/** How long a tip stays on a phone before it fades on its own. */
+const PHONE_TIP_SECONDS = 8;
 const TOP_ANCHORS = new Set(['target', 'initiative']);
 
 /**
@@ -350,14 +352,20 @@ export class HintManager {
     el.append(text);
     const row = h('div', 'tf-hintbox-row');
     const got = button('tf-hintbox-got', 'Got it', () => this.close('dismissed'));
-    const off = button('tf-hintbox-off', 'Turn tips off', () => this.close('tipsOff'));
+    const off = button('tf-hintbox-off', '', () => this.close('tipsOff'));
+    // Phones have little room: the short label shows there (the long one stays on big screens).
+    off.append(h('span', 'tf-hintbox-off-long', 'Turn tips off'), h('span', 'tf-hintbox-off-short', 'Tips off'));
+    off.setAttribute('aria-label', 'Turn tips off');
     row.append(got, off);
     el.append(row, arrow);
     this.layer.append(el);
     const anchorEl = hint.anchor && hint.anchor !== 'center' ? this.getAnchor(hint.anchor) : null;
     anchorEl?.classList.add('tf-hint-target');
     this.cur = { hint, el, arrow, onClose, anchorEl, timer: 0, rectKey: '' };
-    if (hint.seconds) this.cur.timer = window.setTimeout(() => this.close('dismissed'), hint.seconds * 1000);
+    // On a phone a tip stays up long enough to read, then goes, so it never keeps covering the fight.
+    const compactNow = window.matchMedia('(max-width: 640px), (max-height: 520px)').matches;
+    const seconds = hint.seconds ?? (compactNow ? PHONE_TIP_SECONDS : 0);
+    if (seconds) this.cur.timer = window.setTimeout(() => this.close('dismissed'), seconds * 1000);
     this.place();
     requestAnimationFrame(() => el.classList.add('is-in'));
     this.poll();
@@ -423,7 +431,7 @@ export class HintManager {
     const anchor = this.currentAnchor(c);
     const r = anchor && !anchor.hidden && anchor.getClientRects().length ? anchor.getBoundingClientRect() : null;
     c.rectKey = r ? `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)},${Math.round(r.height)}` : 'none';
-    el.style.width = phone ? `${vw - 2 * pad}px` : `${Math.min(compact ? 380 : 320, vw - 2 * pad)}px`;
+    el.style.width = phone ? `${vw - 2 * pad}px` : `${Math.min(compact ? 520 : 320, vw - 2 * pad)}px`;
     el.classList.toggle('is-dock', compact);
     el.classList.toggle('is-toast', compact);
     const w = el.offsetWidth;
@@ -440,9 +448,10 @@ export class HintManager {
     } else {
       // Above the anchor; for the action bar, above the prompt/resources stack too.
       // On phones, dock above the whole bottom HUD so no panel is covered.
-      const stack = compact ? anchor?.closest('.tf-hud-bottom') : anchor?.closest('.tf-bc');
+      // On phones the toast sits just above the action bar, over the short-lived turn lines, not above the whole bottom HUD.
+      const stack = compact ? null : anchor?.closest('.tf-bc');
       const edge = stack ? Math.min(r.top, stack.getBoundingClientRect().top) : r.top;
-      top = edge - hgt - 12;
+      top = edge - hgt - (compact ? 4 : 12);
       dir = 'down';
       left = phone ? pad : clamp(r.left + r.width / 2 - w / 2, pad, vw - w - pad);
       if (top < pad) {

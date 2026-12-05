@@ -241,3 +241,138 @@
   margin: 2px 0;
   overflow-wrap: anywhere;
 }
+
+/* ---------------------------------------------------------------------------
+   Phone pass 2.
+   Portrait: the board is the full width (squares 44 px and up), the buttons stay in a sticky row at the bottom.
+   Landscape: the board is on the left, as tall as the screen; the text and buttons are a column on the right.
+   --------------------------------------------------------------------------- */
+@media (max-width: 500px) {
+  .tf-ch .tf-pz-panel {
+    width: calc(100vw - 8px);
+  }
+  .tf-ch .tf-pk-main {
+    gap: 8px;
+    padding: 8px;
+  }
+  .tf-ch .tf-ch-boardwrap {
+    width: min(100%, 460px);
+  }
+  .tf-ch .tf-pk-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 4;
+    margin: 0 -8px -8px;
+    padding: 8px;
+    border-top: 1px solid var(--tf-line-soft);
+    background: var(--tf-panel-solid);
+    flex-wrap: nowrap;
+  }
+  .tf-ch .tf-pk-actions .tf-pz-btn {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .tf-ch .tf-ch-set,
+  .tf-ch .tf-ch-ex-head,
+  .tf-ch .tf-ch-tries,
+  .tf-ch .tf-pz-kicker {
+    font-size: 12px;
+  }
+  .tf-ch .tf-ch-sq[data-rank]::before,
+  .tf-ch .tf-ch-sq[data-file]::after {
+    font-size: 12px;
+  }
+  .tf-ch .tf-ch-letter {
+    font-size: 12px;
+    line-height: 14px;
+    min-width: 14px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .tf-ch {
+    --ch-board: min(calc(100dvh - 24px), 60vw);
+  }
+  .tf-ch .tf-pz-panel {
+    display: grid;
+    grid-template-columns: var(--ch-board) minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto;
+    column-gap: 10px;
+    row-gap: 6px;
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 8px);
+    padding: 8px;
+    overflow: hidden;
+  }
+  /* The right column: the main box dissolves so its parts sit in the grid. */
+  .tf-ch .tf-pk-main {
+    display: contents;
+  }
+  .tf-ch .tf-ch-boardwrap {
+    grid-column: 1;
+    grid-row: 1 / -1;
+    width: var(--ch-board);
+    margin: 0;
+    align-self: center;
+  }
+  .tf-ch .tf-pz-head {
+    grid-column: 2;
+    grid-row: 1;
+    padding: 0;
+    border: 0;
+  }
+  .tf-ch .tf-ch-legend {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .tf-ch .tf-ch-tries {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .tf-ch .tf-pk-note {
+    grid-column: 2;
+    grid-row: 4;
+  }
+  .tf-ch .tf-ch-explain {
+    grid-column: 2;
+    grid-row: 5;
+  }
+  .tf-ch .tf-pz-comp {
+    grid-column: 2;
+    grid-row: 6;
+    min-height: 0;
+  }
+  .tf-ch .tf-pk-actions {
+    grid-column: 2;
+    grid-row: 7;
+    flex-wrap: nowrap;
+  }
+  .tf-ch .tf-pk-actions .tf-pz-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 4px 8px;
+  }
+  .tf-ch .tf-pz-title {
+    font-size: 17px;
+  }
+  .tf-ch .tf-pz-instruction {
+    font-size: 13px;
+  }
+  .tf-ch .tf-pz-kicker,
+  .tf-ch .tf-ch-set,
+  .tf-ch .tf-ch-tries {
+    font-size: 12px;
+  }
+  .tf-ch .tf-ch-sq[data-rank]::before,
+  .tf-ch .tf-ch-sq[data-file]::after {
+    font-size: 12px;
+  }
+  .tf-ch .tf-ch-letter {
+    font-size: 12px;
+    line-height: 14px;
+    min-width: 14px;
+  }
+  .tf-ch .tf-pz-icon {
+    width: 44px;
+    height: 44px;
+  }
+}
