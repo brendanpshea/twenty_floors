@@ -4,6 +4,7 @@ import { concentratingOn } from './spells';
 import { isHardFight } from './spellPolicy';
 import { slotsLeft } from './slots';
 import { isSummon } from './summon';
+import { formOpener } from './formPolicy';
 import { areAllies, areHostile, chebyshev, hasFlag, isAlive } from './util';
 
 /**
@@ -38,6 +39,10 @@ export function clericCommand(combat: CombatApi, c: Creature): Command | null {
   const worth = hostiles.length >= 2 || big;
   const held = concentratingOn(c);
   const channel = c.resources['channelDivinity']?.current ?? 0;
+
+  // HOUSE RULE (level 17): a boss or hard fight opens with the dragon form when it was not prepared before the fight.
+  const form = formOpener(combat, c);
+  if (form) return form;
 
   // Healing Word on a hurt companion (60 ft, bonus action).
   const mate = combat.creatures().find((o) => o !== c && isAlive(o) && areAllies(c, o) && !isSummon(o) && o.hp <= o.maxHp * 0.4);

@@ -122,6 +122,11 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'power_word_stun',
   'power_word_kill',
   'power_word_heal',
+  // HOUSE RULE form spells (src/data/shapeForms.ts)
+  'shapechange_death_knight',
+  'shapechange_balor',
+  'shapechange_pit_fiend',
+  'dawn_wyrm_form',
 ]);
 
 /** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */

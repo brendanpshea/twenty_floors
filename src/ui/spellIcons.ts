@@ -34,6 +34,11 @@ export const SPELL_ICON_ALIASES: Readonly<Record<string, string>> = {
   power_word_kill: 'disintegrate',
   power_word_stun: 'hold_person',
   power_word_heal: 'mass_cure_wounds',
+  // Shapechange forms (HOUSE RULE).
+  shapechange_death_knight: 'inflict_wounds',
+  shapechange_balor: 'wall_of_fire',
+  shapechange_pit_fiend: 'blight',
+  dawn_wyrm_form: 'fire_shield',
 };
 
 /** The icon file (without extension) a spell id uses, or undefined when it has none. Upcast ids (guiding_bolt_l4) use the base spell's. */

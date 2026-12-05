@@ -1,3 +1,4 @@
+import { formDef } from '../data/shapeForms';
 import type { MonsterDef } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { tacticOf } from '../rules/tactics';
@@ -138,7 +139,7 @@ export function pickGear(role: GearRole, id: string, slots: ReadonlySet<GearSlot
 const DEFS = new Map<string, MonsterDef>();
 export function monsterDef(defId: string): MonsterDef | undefined {
   if (DEFS.size === 0) for (const m of MONSTERS) DEFS.set(m.id, m);
-  return DEFS.get(defId);
+  return DEFS.get(defId) ?? formDef(defId);
 }
 
 export const isUnique = (def: MonsterDef, epithet?: string): boolean => def.role === 'boss' || !!epithet;

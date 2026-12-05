@@ -76,6 +76,8 @@ function parseOptions(search: string): GameOptions {
   if (skin) opts.skin = skin;
   const face = q.get('face');
   if (face) opts.face = face;
+  const form = q.get('form');
+  if (form) opts.form = form;
   const spell = q.get('spell');
   if (spell) opts.spell = spell;
   const theme = q.get('theme');

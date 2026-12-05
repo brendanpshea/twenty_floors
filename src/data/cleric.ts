@@ -16,6 +16,7 @@
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit, SubclassCasting } from '../rules/classes';
 import { FULL_CASTER_SLOTS } from './spellSlots';
+import { CLERIC_FORM } from './shapeForms';
 
 export const CLERIC_MAX_LEVEL = 20;
 export const DAWNFIRE = 'dawnfire';
@@ -75,6 +76,8 @@ export const DAWNFIRE_SPELLS: PreparedSpell[] = [
   { level: 5, spellId: 'fireball', bar: true },
   { level: 7, spellId: 'fire_shield' },
   { level: 9, spellId: 'flame_strike' },
+  // HOUSE RULE: a 9th-level domain spell of our own (class level 17, a 9th-level slot): the gold dragon form (src/data/shapeForms.ts). Nothing on the SRD list is replaced.
+  { level: CLERIC_FORM.level, spellId: CLERIC_FORM.id, bar: true, prep: true },
 ];
 
 const DAWNFIRE_CASTING: SubclassCasting = {
@@ -96,7 +99,7 @@ const FEATURES: ClassFeature[] = [
   { level: 2, name: 'Channel Divinity', summary: 'Two uses (three at 6, four at 18). One returns on a short rest, all on a long rest.' },
   { level: 2, name: 'Divine Spark', summary: 'Channel Divinity: heal an ally within 30 ft for 1d8 + Wisdom modifier, or burn a foe (Constitution save, radiant, half on a save). More dice at 7, 13 and 18.' },
   { level: 2, name: 'Turn Undead', summary: 'Channel Divinity, action: undead and fiends within 30 ft make a Wisdom save or are Frightened for a minute.' },
-  { level: 3, name: 'Dawnfire Domain', summary: 'HOUSE RULE (our own domain, after the SRD Light Domain): Burning Hands, Faerie Fire, Scorching Ray, Fireball, Fire Shield and Flame Strike are always prepared.', subclass: DAWNFIRE },
+  { level: 3, name: 'Dawnfire Domain', summary: 'HOUSE RULE (our own domain, after the SRD Light Domain): Burning Hands, Faerie Fire, Scorching Ray, Fireball, Fire Shield and Flame Strike are always prepared, and Dawn Wyrm Form from level 17.', subclass: DAWNFIRE },
   { level: 3, name: 'Warding Flare', summary: 'Reaction, Wisdom modifier uses (about 3 to 5) per long rest: a flare of light makes a foe within 30 ft reroll an attack that would hit you, taking the lower roll.', subclass: DAWNFIRE },
   { level: 3, name: 'Dawnfire Burst', summary: 'Channel Divinity, action: flame and light burst around you. Foes within 30 ft make a Constitution save or take 2d10 + your level fire damage (half on a save).', subclass: DAWNFIRE },
   { level: 4, ...ASI_FEATURE },
@@ -109,6 +112,7 @@ const FEATURES: ClassFeature[] = [
   { level: 12, ...ASI_FEATURE },
   { level: 14, name: 'Improved Blessed Strikes', summary: 'The extra fire damage of weapon hits becomes 2d8.' },
   { level: 16, ...ASI_FEATURE },
+  { level: 17, name: 'Dawn Wyrm Form', summary: 'HOUSE RULE (our own domain spell): with a 9th-level slot, take the form of an adult gold dragon: claws and a fire breath, its hit points as temporary hit points, your own mind. No spells in the form; Channel Divinity and Warding Flare still work.', subclass: DAWNFIRE },
   { level: 17, name: 'Corona of Light', summary: 'HOUSE RULE: your fire and radiant spells and Dawnfire Burst have their save DC raised by 2.', subclass: DAWNFIRE },
   { level: 19, name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' },
   { level: 20, name: 'Greater Divine Intervention', summary: 'Not yet in play: the SRD feature is not automated.' },

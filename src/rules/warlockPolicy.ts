@@ -3,6 +3,7 @@ import { MONSTERS } from '../data/monsters';
 import { archerRetreat } from './sim';
 import { slotsLeft } from './slots';
 import { isHardFight } from './spellPolicy';
+import { formOpener } from './formPolicy';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
@@ -107,6 +108,8 @@ export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): C
     const away = nav && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_KITE'] ? archerRetreat(combat, nav, c) : null;
     return away ?? { type: 'endTurn' };
   }
+  const form = formOpener(combat, c);
+  if (form) return form;
   const ball = fireball(combat, c, hostiles);
   if (ball) return ball;
   const ward = opener(combat, c, hostiles);

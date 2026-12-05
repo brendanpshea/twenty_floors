@@ -159,6 +159,8 @@ export const PASSIVE_FLAGS = {
   unseen: '_unseen',
   /** Pool whose name is the monster id of the form. */
   polymorph: '_polymorph',
+  /** Shapechange (a polymorph that keeps the bearer's mind): a flag while the form is worn. */
+  formMind: '_formMind',
   /** Followed by a passive type: a one-use effect (Death Ward, Polymorph) was used up in the fight, so its timed effect ends. */
   spentPrefix: '_spent_',
   hasteAttack: '_hasteAttack',

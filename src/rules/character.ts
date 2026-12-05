@@ -26,6 +26,8 @@ import type {
 } from '../core/types';
 import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
+import { getBuff } from '../data/buffs';
+import { FORM_SPELL_IDS, formDef, formSpecOf } from '../data/shapeForms';
 import { standardActions } from './actions';
 import { BACKGROUNDS, ORIGIN_FEATS, ORIGIN_FEAT_KEY, buildOriginFeat, featFlags, getOriginFeat } from './backgrounds';
 import {
@@ -853,7 +855,10 @@ function applyPassiveFlags(pc: PlayerCharacter, resources: Record<string, Resour
   if (hasPassive(pc, 'unseen')) resources[PASSIVE_FLAGS.unseen] = flagPool('unseen');
   for (const p of ps) {
     if (p.type === 'mirrorImage') resources[PASSIVE_FLAGS.mirror] = { name: 'Mirror Image', current: pc.resources[PASSIVE_FLAGS.mirror]?.current ?? p.images, max: 0, refresh: 'longRest' };
-    if (p.type === 'polymorph') resources[PASSIVE_FLAGS.polymorph] = { name: p.monsterId, current: 1, max: 0, refresh: 'longRest' };
+    if (p.type === 'polymorph') {
+      resources[PASSIVE_FLAGS.polymorph] = { name: p.monsterId, current: 1, max: 0, refresh: 'longRest' };
+      if (p.keepMind) resources[PASSIVE_FLAGS.formMind] = flagPool('formMind');
+    }
   }
   if (hasPassive(pc, 'extraAttack')) resources[PASSIVE_FLAGS.hasteAttack] = flagPool('hasteAttack');
   if (hasPassive(pc, 'sizeUp')) resources[PASSIVE_FLAGS.enlarged] = flagPool('enlarged');
@@ -1158,6 +1163,12 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       const action = spell.id === 'true_strike' ? trueStrikeAction(pc, abilities, pb, caster) : spellToAction(spell, caster, true);
       if (!action) continue;
       if (spell.id === 'eldritch_blast') eldritchBlastAction(action, pc, caster);
+      // Mystic Arcanum: no slot; one use per long rest from the class's pool.
+      if (prep.arcanum) {
+        delete action.slot;
+        action.uses = { resource: prep.arcanum, amount: 1 };
+        action.description = action.description.replace(' Uses a spell slot.', ' Mystic Arcanum: once per long rest, no spell slot.');
+      }
       if (!prep.bar) action.menu = 'more';
       actions.push(action);
       barGroups.set(action.id, prep);
@@ -1353,6 +1364,14 @@ export function syncFromCreature(pc: PlayerCharacter, creature: Creature): Playe
   if (images && images.current > 0) next.resources[PASSIVE_FLAGS.mirror] = { ...images };
   else delete next.resources[PASSIVE_FLAGS.mirror];
   if (images && images.current <= 0 && next.timed) next.timed = next.timed.filter((t) => !t.passives.some((p) => p.type === 'mirrorImage'));
+  // HOUSE RULE (Shapechange, concentration up to an hour = 3 fights): a form still worn at the end of the fight stays for the next ones; one that
+  // ended (its temporary hit points gone, its concentration broken) is over.
+  const worn = creature.resources[PASSIVE_FLAGS.polymorph];
+  const formSpec = creature.resources[PASSIVE_FLAGS.formMind] && worn ? formSpecOf(worn.name) : undefined;
+  if (next.timed) next.timed = next.timed.filter((t) => !FORM_SPELL_IDS.has(t.id) || (formSpec !== undefined && t.id === formSpec.id));
+  if (formSpec && creature.tempHp > 0 && !(next.timed ?? []).some((t) => t.id === formSpec.id)) {
+    next.timed = [...(next.timed ?? []), { id: formSpec.id, name: getBuff(formSpec.id)?.name ?? formSpec.id, passives: getBuff(formSpec.id)?.passives ?? [], fightsLeft: getBuff(formSpec.id)?.fights ?? 3 }];
+  }
   // A fight has been fought: timed effects run down.
   return tickTimedEffects(next);
 }
@@ -1621,7 +1640,15 @@ export function takeShortRest(pc: PlayerCharacter, rng: Rng): { pc: PlayerCharac
       if (n) pool.current = Math.min(pool.max, pool.current + n);
     }
   }
-  return { pc: withRally(next), healed, hitDiceSpent: spent };
+  return { pc: withRally(endForm(next)), healed, hitDiceSpent: spent };
+}
+
+/** HOUSE RULE (Shapechange): a rest (an hour) or a new floor ends a worn form; the form's temporary hit points go with it. */
+export function endForm(pc: PlayerCharacter): PlayerCharacter {
+  if (!(pc.timed ?? []).some((t) => FORM_SPELL_IDS.has(t.id))) return pc;
+  pc.timed = (pc.timed ?? []).filter((t) => !FORM_SPELL_IDS.has(t.id));
+  delete pc.resources['_tempHp'];
+  return pc;
 }
 
 /** A runed weapon's charge pool (see runePoolKey). */
@@ -1648,7 +1675,7 @@ export function longRest(pc: PlayerCharacter, rng?: Rng): PlayerCharacter {
     else if (key === PASSIVE_FLAGS.evasion) pool.current = Math.min(pool.max, pool.current + (rng ? rng.int(1, 3) : 2));
     else if (key !== 'lastStand' && !key.startsWith('summon:')) pool.current = pool.max;
   }
-  return withRally(next);
+  return withRally(endForm(next));
 }
 
 /**
@@ -1698,7 +1725,7 @@ export function enterFloor(pc: PlayerCharacter): PlayerCharacter {
   if (ls) ls.current = ls.max;
   for (const pool of Object.values(next.resources)) if (pool.refresh === 'floor') pool.current = pool.max;
   delete next.summons; // summoned spirits last up to 3 fights, never past the floor
-  return next;
+  return endForm(next); // a Shapechange form too
 }
 
 // -------------------------------------------------------------------- hub helpers
@@ -2104,7 +2131,7 @@ export function useConsumable(pc: PlayerCharacter, itemId: string, rng: Rng): { 
     const used = addTimedEffect(pc, { id: item.id, name: item.name, passives: effect.passives, fightsLeft: effect.fights, ...(effect.hover ? { hover: true } : {}) });
     // Temporary hit points come once, with the drink; they do not stack with those already held.
     // (Polymorph: the form's hit points, as temporary hit points.)
-    const temp = effect.passives.reduce((n, p) => Math.max(n, p.type === 'tempHp' ? p.amount : p.type === 'polymorph' ? (MONSTERS.find((m) => m.id === p.monsterId)?.hp ?? 0) : 0), 0);
+    const temp = effect.passives.reduce((n, p) => Math.max(n, p.type === 'tempHp' ? p.amount : p.type === 'polymorph' ? (formDef(p.monsterId)?.hp ?? 0) : 0), 0);
     if (temp > (used.resources['_tempHp']?.current ?? 0)) used.resources['_tempHp'] = { name: 'Temporary HP', current: temp, max: 0, refresh: 'longRest' };
     const s2 = used.inventory.find((x) => x.itemId === itemId) as ItemStack;
     s2.quantity -= 1;

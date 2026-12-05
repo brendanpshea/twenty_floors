@@ -26,7 +26,7 @@ export function describePassive(p: PassiveEffect): string | null {
     case 'mirrorImage': return `${p.images} illusory duplicates that can take hits meant for you`;
     case 'attackAdvantage': return 'Your attacks have advantage';
     case 'unseen': return null;
-    case 'polymorph': return `You take the form of a ${p.monsterId.replace(/_/g, ' ')}, with its hit points on top of yours`;
+    case 'polymorph': return p.keepMind ? `You take the form of a ${p.monsterId.replace(/_/g, ' ')}: its body and attacks, your own mind; no spells until it ends` : `You take the form of a ${p.monsterId.replace(/_/g, ' ')}, with its hit points on top of yours`;
     case 'speedMultiplier': return p.factor === 2 ? 'Speed doubled' : `Speed x${p.factor}`;
     case 'saveAdvantage': return `Advantage on ${p.ability.toUpperCase()} saving throws`;
     case 'extraAttack': return 'One extra weapon attack each turn';

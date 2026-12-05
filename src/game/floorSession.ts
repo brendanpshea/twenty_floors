@@ -8,12 +8,14 @@ import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import { selectThreatMarks } from '../ui/offscreenMarks';
 import type { AnimationSpeed, CompanionDef, CompanionStance, CompanionState, Creature, GearIntent, GearModel, GridPos, HelpMode, HudModel, PickResult, PlayerCharacter, PlayerSkill, Renderer3D, RiderPolicy, ThreatMark, UiIntent } from '../core/types';
 import { MONSTERS } from '../data/monsters';
+import { getBuff } from '../data/buffs';
+import { formDef } from '../data/shapeForms';
 import { createNavGrid, dressEncounters, dressObjectives, generateFloor } from '../gen';
 import { planObjectives } from '../rules/objectives';
 import { applyEscapeBits, escapeBits, planKeyholder, planVampire } from './escape';
 import { applyParleyBits, parleyBits } from './parley';
 import { planParleyCarrier } from '../rules/parley';
-import { SCOUT, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
+import { SCOUT, addTimedEffect, bondHeroLevel, companionFeats, createCompanion, heroStealthProfile, scoutExtra, scoutLine, buildEncounters, enterFloor, getItem, syncCompanion, syncFromCreature, toCreature, withRiderPolicy } from '../rules';
 import { CombatController } from './combatController';
 import type { FloorOutcome, GameDeps, RunState } from './deps';
 import { AGGRO_RANGE, Explore } from './explore';
@@ -174,7 +176,21 @@ export class FloorSession {
     this.ctx.hud();
     if (snap?.fight) this.resumeFight(snap.fight, fightFallback);
     else if (snap) this.setPrompt('Resumed.', 3000);
-    else if (this.deps.options.fightAt !== undefined) this.safe(this.devFightAtRange(this.deps.options.fightAt));
+    else {
+      this.devForm();
+      if (this.deps.options.fightAt !== undefined) this.safe(this.devFightAtRange(this.deps.options.fightAt));
+    }
+  }
+
+  /** Dev (?form=<spell id>): the hero already wears a Shapechange form, with its temporary hit points (for screenshots). */
+  private devForm(): void {
+    const buff = this.deps.options.form ? getBuff(this.deps.options.form) : undefined;
+    const form = buff?.passives.find((p) => p.type === 'polymorph');
+    if (!buff || !form || form.type !== 'polymorph') return;
+    const pc = addTimedEffect(this.state.pc, { id: buff.id, name: buff.name, passives: buff.passives, fightsLeft: buff.fights });
+    pc.resources['_tempHp'] = { name: 'Temporary HP', current: formDef(form.monsterId)?.hp ?? 0, max: 0, refresh: 'longRest' };
+    this.state.pc = pc;
+    this.ctx.rebuildPlayer();
   }
 
   /** Dev (?fightat=N): bring a monster to about N cells (by path) from the hero, in view of nothing in particular, and start the fight. */
@@ -758,7 +774,7 @@ export class FloorSession {
         const now = shownVisual(this.state.player);
         if (JSON.stringify(now.visual) !== JSON.stringify(shownVisual(prev).visual)) {
           this.deps.renderer.removeEntity('player');
-          this.deps.renderer.spawnEntity('player', now.visual, this.state.player.pos, { faction: 'player', size: now.size });
+          this.deps.renderer.spawnEntity('player', now.visual, this.state.player.pos, { faction: 'player', size: now.size, ...(this.state.player.resources['_polymorph'] ? { defId: this.state.player.resources['_polymorph'].name } : {}) });
         }
         this.deps.renderer.setEntityState('player', lookOf(this.state.player));
       },

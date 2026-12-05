@@ -1069,7 +1069,7 @@ export type PassiveEffect =
   /** The bearer is drawn see-through (invisible to its enemies, shown faintly to the player). */
   | { type: 'unseen' }
   /** Polymorph: the bearer takes the form and game statistics of this monster, with the monster's hit points as temporary hit points; it ends when those are gone. */
-  | { type: 'polymorph'; monsterId: string }
+  | { type: 'polymorph'; monsterId: string; /** Shapechange: keep the bearer's own Intelligence, Wisdom and Charisma, proficiency bonus, saving throw proficiencies and resistances; no spells while in the form. */ keepMind?: boolean }
   /** Walking speed multiplied (Haste: 2). */
   | { type: 'speedMultiplier'; factor: number }
   /** Advantage on saving throws of one ability (Haste: Dexterity; Enlarge: Strength). */

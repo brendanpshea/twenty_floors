@@ -29,6 +29,7 @@ import type {
 import { getBuff } from '../data/buffs';
 import { instantiateMonster, isHumanoid } from './monster';
 import { MONSTERS } from '../data/monsters';
+import { formDef } from '../data/shapeForms';
 import { getItem } from './items';
 import {
   INCAPACITATING,
@@ -1987,7 +1988,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (target.tempHp === 0 && trueForm.has(target.id)) {
         target.resources['_spent_polymorph'] = { name: 'spent', current: 1, max: 0, refresh: 'longRest' };
         log(`${target.name}'s borrowed form is beaten down.`);
-        (trueForm.get(target.id) as () => void)();
+        // Shapechange is held by concentration: ending it gives the true form back.
+        if (target.resources['_formMind'] && conc.has(target.id)) endConcentration(target, 'form beaten down');
+        trueForm.get(target.id)?.();
       }
     }
     const hpBefore = target.hp;
@@ -2115,7 +2118,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Steady Focus: advantage on the save. Guarded Mind: a creature the hero hit has disadvantage on its next one.
         const gh = guardedHit.get(target.id);
         if (gh) guardedHit.delete(target.id);
-        const kept = rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)), undefined, { ...(hasFlag(target, 'steadyFocus') ? { forceAdv: true } : {}), ...(gh ? { forceDis: true } : {}) });
+        const kept = rollSave(target, 'con', Math.max(10, Math.floor(amount / 2)), undefined, { ...(hasFlag(target, 'steadyFocus') || target.resources['_formMind'] ? { forceAdv: true } : {}), ...(gh ? { forceDis: true } : {}) });
         if (!kept) endConcentration(target, 'failed the save');
       }
     }
@@ -3138,7 +3141,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           feature(c, 'mirrorImage', 'The duplicates fade', { amount: 0 });
         });
       } else if (p.type === 'polymorph') {
-        const back = takeForm(c, p.monsterId, true);
+        const back = takeForm(c, p.monsterId, true, p.keepMind === true);
         if (back) undo.push(back);
       }
       else if (p.type === 'saveAdvantage') flag(`saveAdv_${p.ability}`);
@@ -3174,15 +3177,30 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
    * size and look become the form's; it keeps its own hit points, name and side, and (when `fresh`) gains the form's hit
    * points as temporary hit points. Returns the function that restores the true form, which also runs by itself when
    * those temporary hit points are gone. Null if there is no such monster or `c` already wears a form.
+   *
+   * `keepMind` (Shapechange, HOUSE RULE): the hero keeps its own Intelligence, Wisdom and Charisma, the higher proficiency bonus,
+   * its saving throw proficiencies and resistances (class features such as Fiendish Resilience), and the Channel Divinity actions.
+   * It casts no spells in the form: spell actions are the hero's own and are replaced, and the riders that are spells (Hex,
+   * Hunter's Mark) are switched off. The form's Constitution saves keep its concentration with advantage.
    */
-  function takeForm(c: Creature, monsterId: string, fresh: boolean): (() => void) | null {
-    const def = MONSTERS.find((m) => m.id === monsterId);
+  function takeForm(c: Creature, monsterId: string, fresh: boolean, keepMind = false): (() => void) | null {
+    const def = formDef(monsterId);
     if (!def || trueForm.has(c.id)) return null;
     const form = instantiateMonster(def, c.id, c.pos);
-    const keys = ['ac', 'speed', 'abilities', 'proficiencyBonus', 'saveProficiencies', 'size', 'actions', 'traits', 'resistances', 'vulnerabilities', 'immunities', 'conditionImmunities', 'visual'] as const;
+    const keys = ['ac', 'speed', 'abilities', 'proficiencyBonus', 'saveProficiencies', 'size', 'actions', 'traits', 'resistances', 'vulnerabilities', 'immunities', 'conditionImmunities', 'visual', 'auras', 'riders'] as const;
     const own = Object.fromEntries(keys.map((k) => [k, c[k]]));
     const speedBefore = c.speed;
-    Object.assign(c, Object.fromEntries(keys.map((k) => [k, form[k]])));
+    Object.assign(c, Object.fromEntries(keys.filter((k) => k !== 'riders').map((k) => [k, form[k]])));
+    if (keepMind) {
+      const mine = own as Pick<Creature, 'abilities' | 'proficiencyBonus' | 'saveProficiencies' | 'resistances' | 'actions' | 'riders'>;
+      c.abilities = { ...form.abilities, int: mine.abilities.int, wis: mine.abilities.wis, cha: mine.abilities.cha };
+      c.proficiencyBonus = Math.max(mine.proficiencyBonus, form.proficiencyBonus);
+      c.saveProficiencies = [...new Set([...mine.saveProficiencies, ...form.saveProficiencies])];
+      c.resistances = [...new Set([...mine.resistances, ...form.resistances])];
+      c.actions = [...form.actions, ...mine.actions.filter((a) => a.uses?.resource === 'channelDivinity' && !form.actions.some((f) => f.id === a.id))];
+      if (mine.riders) c.riders = mine.riders.filter((r) => !r.def.spell);
+      c.resources['_formMind'] = flagPool('formMind');
+    }
     for (const k of Object.keys(form.resources)) if (c.resources[k] === undefined) c.resources[k] = form.resources[k] as Creature['resources'][string];
     c.resources['_polymorph'] = { name: monsterId, current: 1, max: 0, refresh: 'longRest' };
     if (fresh) c.tempHp = Math.max(c.tempHp, def.hp);
@@ -3192,7 +3210,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const back = (): void => {
       if (!trueForm.delete(c.id)) return;
       Object.assign(c, own);
+      if (own['riders'] === undefined) delete c.riders;
+      if (own['auras'] === undefined) delete c.auras;
       delete c.resources['_polymorph'];
+      delete c.resources['_formMind'];
       feature(c, 'polymorphEnd', 'True form', {});
       log(`${c.name} returns to their own form.`);
     };
@@ -5879,12 +5900,17 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     begin(options: CombatBeginOptions = {}): GameEvent[] {
       if (began) throw new Error('Combat has already begun');
       began = true;
+      events = [];
       // A Polymorph potion drunk before the fight: the hero enters it in the form (its hit points are already held as temporary hit points).
       for (const c of all) {
         const form = c.resources['_polymorph'];
-        if (form && c.tempHp > 0) takeForm(c, form.name, false);
+        if (form && c.tempHp > 0) {
+          const mind = c.resources['_formMind'] !== undefined;
+          const back = takeForm(c, form.name, false, mind);
+          // A Shapechange carried over from an earlier fight is held by concentration again (HOUSE RULE, like a summon spell).
+          if (back && mind) beginConcentration(c, undefined, formDef(form.name)?.name ?? 'Shapechange', back, 600);
+        }
       }
-      events = [];
       // Stealth and surprise, decided before the fight (src/rules/stealth.ts): a Surprised creature has Disadvantage on Initiative.
       setupObjects();
       for (const text of options.notes ?? []) log(text);
