@@ -26,6 +26,7 @@ describe('floor epitaph', () => {
     const { s, ep } = await enterFloor(8, 3);
     const boss = s.state.monsters.find((m) => m.boss);
     if (!boss) throw new Error('no boss');
-    expect(buildBossIntro(s.state, boss).epitaph).toEqual(ep);
+    // The card shows the translation only (the original lives in the inspect panel).
+    expect(buildBossIntro(s.state, boss).epitaph).toEqual(ep && { text: ep.text, attribution: ep.attribution });
   });
 });
