@@ -2589,7 +2589,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const spec = getSummonSpec(specId);
     if (!spec) return;
     // A hero's spirit is held for up to an hour (3 fights): the round counter of its concentration is long.
-    if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'), specId.startsWith('cast:') && c.faction === 'player' ? 100 : undefined);
+    // Spiritual Weapon is the exception: 1 minute (10 rounds), one fight.
+    const hourLong = specId.startsWith('cast:') && c.faction === 'player' && !(spec.mode === 'scaled' && spec.template === 'spirit_weapon');
+    if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'), hourLong ? 100 : undefined);
     const room = SUMMON_CAP - sideSummons(c).length;
     const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : spec.mode === 'scaled' && spec.pickFrom ? rng.int(0, spec.pickFrom.length - 1) : 0;
     const plan = planSummon(spec, depth, room, roll, casterProfile(c));
@@ -2609,7 +2611,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       byId.set(s.id, s);
       summonMeta.set(s.id, { summonerId: c.id });
       // A hero's summon SPELL lasts up to an hour, counted as 3 fights (see summon.ts SUMMON_FIGHTS).
-      if (specId.startsWith('cast:') && c.faction === 'player') s.resources[LASTS_FLAG] = { name: 'Fights left', current: SUMMON_FIGHTS, max: SUMMON_FIGHTS, refresh: 'longRest' };
+      if (hourLong) s.resources[LASTS_FLAG] = { name: 'Fights left', current: SUMMON_FIGHTS, max: SUMMON_FIGHTS, refresh: 'longRest' };
       // Initiative: straight after its summoner (and the summoner's earlier summons).
       let at = order.indexOf(c.id) + 1;
       while (at < order.length && summonMeta.get(order[at] as string)?.summonerId === c.id) at++;
