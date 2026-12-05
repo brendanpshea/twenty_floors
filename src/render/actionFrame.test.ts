@@ -129,3 +129,22 @@ describe('planActionFrame', () => {
     expect(commandFor(still, true)).toMatchObject({ kind: 'stay', instant: false });
   });
 });
+
+describe('phone hero fallback', () => {
+  const far = { x: 20, y: 70 };
+  const far2 = { x: 70, y: 20 };
+  it('centres on the hero when a far-off action cannot be framed', () => {
+    const v = view({ maxDist: 20, heroFallback: true, x: cellWorld({ x: 30, y: 30 }).x, z: cellWorld({ x: 30, y: 30 }).z });
+    const plan = planActionFrame(input({ start: far, end: far, targets: [far, far2], heroInvolved: false }), v);
+    expect(plan.fits).toBe(false);
+    expect(plan.move).toBe(true);
+    expect(plan.dist).toBe(20);
+    expect(plan.x).toBeCloseTo(cellWorld(hero).x, 5);
+    expect(plan.z).toBeCloseTo(cellWorld(hero).z, 5);
+  });
+  it('without the flag (desktop) the old behaviour stays', () => {
+    const v = view({ maxDist: 20 });
+    const plan = planActionFrame(input({ start: far, end: far, targets: [far, far2], heroInvolved: false }), v);
+    expect(plan.z).toBeGreaterThan(cellWorld(hero).z + 10);
+  });
+});

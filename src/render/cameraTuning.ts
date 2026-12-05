@@ -24,6 +24,17 @@ export const CAMERA_TUNING = {
   defaultMaxDist: 36,
   /** Readability floor: never let a world unit be drawn smaller than this many CSS px at the target (models stay readable on a small screen). */
   minPxPerUnit: 21,
+  /**
+   * Phone readability floor: the least CSS px a floor cell may be drawn at, by the horizontal edge at the target. It fades to nothing
+   * as the screen grows from the phone line to the tablet line, so a desktop is never limited.
+   */
+  minPxPerCellPortrait: 56,
+  minPxPerCellLandscape: 48,
+  /** On a phone an enemy turn may back the camera off by at most this factor of its current distance (fades out toward tablet size). */
+  phoneActionZoomFactor: 1.15,
+  /** World text (damage numbers, barks) is drawn at least this many CSS px tall on a phone (fades out toward tablet size). */
+  phoneMinTextPx: 13,
+  phoneMaxTextBoost: 2.2,
 
   // ---- the player's own zoom (wheel, pinch, keys) ----
   /** Closest and farthest the player can zoom (the rig's hard clamps; the overview may go farther). */
@@ -67,6 +78,38 @@ export function coverageCells(shortSide: number, t = CAMERA_TUNING): number {
   return MathUtils.lerp(t.coverageCellsPhone, t.coverageCellsLarge, sizeClass(shortSide, t));
 }
 
+/** The most CSS px of the camera's vertical field a world unit covers at distance `dist`: px per world unit at the target. */
+export function pxPerUnit(height: number, fov: number, dist: number): number {
+  return height / (2 * Math.tan(MathUtils.degToRad(fov) / 2) * Math.max(0.001, dist));
+}
+
+/**
+ * How far out the camera may go on this viewport and still draw a floor cell at the phone readability floor. A desktop (size class 1)
+ * gets the tuning's `zoomMaxDist` back unchanged; phones get less. Pure.
+ */
+export function zoomOutLimit(width: number, height: number, fov: number, t = CAMERA_TUNING): number {
+  const floor = (width >= height ? t.minPxPerCellLandscape : t.minPxPerCellPortrait) * (1 - sizeClass(Math.min(width, height), t));
+  if (floor <= 0) return t.zoomMaxDist;
+  const d = (height * CELL) / (2 * Math.tan(MathUtils.degToRad(fov) / 2) * floor);
+  return MathUtils.clamp(d, t.defaultMinDist, t.zoomMaxDist);
+}
+
+/** The farthest an enemy-turn frame may back off from `dist`: unbounded (the rig's limit) on a desktop, a small step on a phone. */
+export function actionMaxDist(dist: number, rigMax: number, shortSide: number, t = CAMERA_TUNING): number {
+  const sc = sizeClass(shortSide, t);
+  if (sc >= 1) return rigMax;
+  return Math.max(dist, Math.min(rigMax, dist * MathUtils.lerp(t.phoneActionZoomFactor, rigMax / Math.max(1, dist), sc)));
+}
+
+/** How much to enlarge world text so its glyphs are at least the phone minimum on screen (1 = leave it; always 1 on a desktop). */
+export function floatTextBoost(fontPx: number, spriteHeightUnits: number, canvasHeightPx: number, pxUnit: number, shortSide: number, t = CAMERA_TUNING): number {
+  const minPx = t.phoneMinTextPx * (1 - sizeClass(shortSide, t));
+  if (minPx <= 0) return 1;
+  const onScreen = (fontPx / canvasHeightPx) * spriteHeightUnits * pxUnit;
+  if (onScreen >= minPx || onScreen <= 0) return 1;
+  return Math.min(t.phoneMaxTextBoost, minPx / onScreen);
+}
+
 export interface DefaultZoomInput {
   /** Canvas size in CSS px. */
   width: number;
@@ -105,7 +148,7 @@ export function defaultDistance(v: DefaultZoomInput, t = CAMERA_TUNING): number 
   });
   // Readability: at distance d a world unit is height / (2 d tan(fov/2)) px tall at the target.
   const readableMax = v.height / (2 * Math.tan(MathUtils.degToRad(v.fov) / 2) * t.minPxPerUnit);
-  return MathUtils.clamp(res.dist, t.defaultMinDist, Math.max(t.defaultMinDist, Math.min(t.defaultMaxDist, readableMax)));
+  return MathUtils.clamp(res.dist, t.defaultMinDist, Math.max(t.defaultMinDist, Math.min(t.defaultMaxDist, readableMax, zoomOutLimit(v.width, v.height, v.fov, t))));
 }
 
 export interface NdcBox {

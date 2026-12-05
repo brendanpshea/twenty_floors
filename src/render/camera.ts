@@ -53,6 +53,16 @@ export class CameraRig {
   private cPitch = this.pitch;
   private cDist = this.dist;
   private distMax: number = DIST_MAX;
+  /** The viewport's own zoom-out limit (phones read worse when far out); the overview may still go past it. */
+  private zoomCap: number = DIST_MAX;
+
+  /** A new zoom-out limit for this viewport (at most the rig's hard clamp); the camera comes in if it is past it. */
+  setZoomCap(d: number): void {
+    this.zoomCap = clamp(d, DIST_MIN, DIST_MAX);
+    if (this.overview) return;
+    this.distMax = this.zoomCap;
+    if (this.dist > this.distMax) this.dist = this.distMax;
+  }
   private pitchMax = PITCH_MAX;
   /** The view to return to when the overview is switched off; null while it is off. */
   private beforeOverview: { yaw: number; pitch: number; dist: number; x: number; z: number; follow: CameraRig['follow']; softOff: boolean } | null = null;
@@ -214,7 +224,7 @@ export class CameraRig {
     } else {
       const b = this.beforeOverview;
       this.beforeOverview = null;
-      this.distMax = DIST_MAX;
+      this.distMax = this.zoomCap;
       this.pitchMax = PITCH_MAX;
       this.camera.far = FAR;
       this.camera.updateProjectionMatrix();

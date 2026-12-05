@@ -48,6 +48,8 @@ export interface ActionView {
   /** The clear part of the view (NDC) frames are fitted into, and the part that counts as "on screen" (no margin). */
   box?: { left: number; right: number; top: number; bottom: number };
   edge?: { left: number; right: number; top: number; bottom: number };
+  /** Phones: when the action cannot be framed, centre on the hero and let the off-screen arrows point at the rest. */
+  heroFallback?: boolean;
 }
 
 export interface ActionFramePlan {
@@ -145,6 +147,11 @@ export function planActionFrame(input: ActionFrameInput, view: ActionView): Acti
   // Nothing fits, not even the last choice. The hero is part of it: stay on the hero. Else show as much of the action as the zoom allows.
   const last = cands[cands.length - 1] as Cand;
   if (heroInvolved) return result(last, false, view.x, view.z, view.dist, false);
+  if (view.heroFallback) {
+    const hw = cellWorld(hero);
+    const hc: Cand = { roles: ['hero'], cells: [hero] };
+    return heroShown ? result(hc, false, view.x, view.z, view.dist, false) : result(hc, true, hw.x, hw.z, view.dist, false);
+  }
   const r = fitFrame(base(last.cells.map(cellWorld), view.dist));
   return result(last, true, r.x, r.z, r.dist, false);
 }
