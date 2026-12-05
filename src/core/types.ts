@@ -567,6 +567,8 @@ export interface RiderDef {
         damageType: DamageType;
         /** Damage never breaks the concentration (a later feature; the combat flag `markUnbreakable` does the same). */
         unbreakable?: boolean;
+        /** The extra dice ride on attack rolls of spells too (Hex: Eldritch Blast beams), not only on weapon hits. */
+        spells?: boolean;
       };
 }
 

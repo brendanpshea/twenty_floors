@@ -30,6 +30,7 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'acid_splash',
   'chill_touch',
   'fire_bolt',
+  'eldritch_blast',
   'poison_spray',
   'ray_of_frost',
   'shocking_grasp',

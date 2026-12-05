@@ -12,6 +12,7 @@ import type {
   CreationOptions,
   FeatOffer,
   DamagePart,
+  DamageType,
   PassiveEffect,
   Creature,
   ItemDef,
@@ -41,12 +42,13 @@ import {
   trueStrikeBonusDice,
   type Caster,
 } from './spells';
-import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
+import { CLASSES, classFor, classInfo, classOffered, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
 import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
 import { runeArmorPoolKey } from '../data/runedArmor';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
-import { averageDice, rollDice } from './dice';
+import { averageDice, rollDice, withModifier } from './dice';
+import { FIENDISH_VIGOR_TEMP, eldritchBlastBeams, fiendResistance, hasInvocation, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
 import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
@@ -72,7 +74,7 @@ const POINT_BUY = {
 export function getCreationOptions(): CreationOptions {
   return {
     species: SPECIES.map((s) => s.info),
-    classes: CLASSES.map((c) => classInfo(c)),
+    classes: CLASSES.filter((c) => classOffered(c.id)).map((c) => classInfo(c)),
     backgrounds: BACKGROUNDS,
     originFeats: ORIGIN_FEATS,
     standardArray: [...STANDARD_ARRAY],
@@ -346,6 +348,8 @@ export function computeAc(pc: PlayerCharacter): number {
   let ac = 10 + dex;
   // Mage Armor: an unarmored hero's base AC becomes 13 + Dexterity modifier (until the next long rest).
   if (!armor && (pc.resources['_mageArmor']?.current ?? 0) > 0) ac = 13 + dex;
+  // Warlock invocation Armor of Shadows: Mage Armor at will, so an unarmored warlock always has the 13 + Dexterity base.
+  if (!armor && hasInvocation(pc.build.choices, 'armor_of_shadows')) ac = Math.max(ac, 13 + dex);
   if (armor) {
     const cap = armor.dexCap;
     ac = armor.baseAc + (cap === undefined ? dex : Math.min(dex, cap));
@@ -683,6 +687,17 @@ function weaponActions(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: num
 }
 
 /** True Strike: one attack with the main-hand (else ranged) weapon using the spellcasting ability, plus radiant dice from level 5. */
+/** Eldritch Blast for this caster: one beam per `eldritchBlastBeams`, Agonizing Blast adds the Charisma modifier to each, Eldritch Spear reaches 300 ft. */
+function eldritchBlastAction(a: ActionDef, pc: PlayerCharacter, caster: Caster): void {
+  const beams = eldritchBlastBeams(pc.level);
+  const agonizing = hasInvocation(pc.build.choices, 'agonizing_blast') && caster.mod > 0;
+  if (agonizing && a.damage) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, caster.mod) } : d));
+  if (hasInvocation(pc.build.choices, 'eldritch_spear') && a.targeting.kind === 'creature') a.targeting = { ...a.targeting, range: 60 };
+  a.effects = [...(a.effects ?? []).filter((e) => !e.startsWith('beams:')), `beams:${beams}`];
+  const first = a.damage?.[0];
+  a.description = `${beams > 1 ? `${beams} beams, each` : 'Ranged spell attack'} ${a.attack ? `${caster.attack >= 0 ? '+' : ''}${caster.attack} to hit` : ''}${first ? `, ${first.dice} ${first.type}` : ''}. ${beams > 1 ? 'Split the beams among targets. ' : ''}${agonizing ? 'Agonizing Blast adds your Charisma modifier to each beam. ' : ''}At will.`.replace(/\s+/g, ' ');
+}
+
 function trueStrikeAction(pcRaw: PlayerCharacter, abilities: AbilityScores, pb: number, caster: Caster): ActionDef | undefined {
   const pc = migrateEquipment(pcRaw);
   const id = pc.equipped.mainHand ?? pc.equipped.ranged;
@@ -958,7 +973,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const actions: ActionDef[] = [...weaponActions(pc, abilities, pb)];
 
   const resources: Record<string, ResourcePool> = clone(pc.resources);
-  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build)]) resources['_' + f] = flagPool(f);
+  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build), ...warlockChoiceFlags(pc.build.choices)]) resources['_' + f] = flagPool(f);
   // Ironclad: in heavy armor, weapon damage taken drops by the proficiency bonus (the flag's value).
   if (hasFeat(pc.build, 'ironclad') && (pc.equipped.armor ? getItem(pc.equipped.armor)?.armor?.category : undefined) === 'heavy') resources['_ironclad'] = { name: 'Ironclad', current: pb, max: 0, refresh: 'longRest' };
   // Bulwark: the shove after a melee hit needs a shield on the arm (the Dexterity save half works without one).
@@ -1120,6 +1135,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       if (spell.id === 'mage_armor' && pc.equipped.armor !== undefined) continue;
       const action = spell.id === 'true_strike' ? trueStrikeAction(pc, abilities, pb, caster) : spellToAction(spell, caster, true);
       if (!action) continue;
+      if (spell.id === 'eldritch_blast') eldritchBlastAction(action, pc, caster);
       if (!prep.bar) action.menu = 'more';
       actions.push(action);
       barGroups.set(action.id, prep);
@@ -1245,11 +1261,12 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     // Full health stays full when an item raises the maximum.
     hp: pc.hp >= pc.maxHp ? pc.maxHp + passiveMaxHp(pc) : pc.hp,
     // Temporary hit points from False Life cast between fights last until the next long rest.
-    tempHp: pc.resources['_tempHp']?.current ?? 0,
+    // Fiendish Vigor (Warlock invocation): False Life at will, so every fight starts with the maximum temporary hit points.
+    tempHp: Math.max(pc.resources['_tempHp']?.current ?? 0, hasInvocation(pc.build.choices, 'fiendish_vigor') ? FIENDISH_VIGOR_TEMP : 0),
     // Armor without enough Strength costs 10 ft of speed (SRD 5.2).
     // Roving (Ranger 6): +10 ft while not in heavy armor.
     speed: Math.max(0, sp.speed - (tooWeak ? 2 : 0) + passiveSpeed(pc) + (cls.flagsAt(pc.level).includes('roving') && armor?.category !== 'heavy' ? 2 : 0)) * creaturePassives(pc).reduce((n, p) => (p.type === 'speedMultiplier' ? n * p.factor : n), 1),
-    resistances: [...new Set([...speciesResistances(sp, pc.build.choices), ...creaturePassives(pc).flatMap((p) => (p.type === 'resistance' ? [p.damageType] : []))])],
+    resistances: [...new Set([...speciesResistances(sp, pc.build.choices), ...(fiendResistance(pc.build.choices, pc.level) as DamageType[]), ...creaturePassives(pc).flatMap((p) => (p.type === 'resistance' ? [p.damageType] : []))])],
     vulnerabilities: [],
     immunities: creaturePassives(pc).flatMap((p) => (p.type === 'immunity' ? [p.damageType] : [])),
     conditionImmunities: creaturePassives(pc).flatMap((p) => (p.type === 'conditionImmunity' ? [p.condition] : [])),
@@ -1349,6 +1366,8 @@ function levelSlots(pc: PlayerCharacter, to: number): ChoiceSlot[] {
     const isAsi = slot.key.startsWith('asi');
     if (isAsi) options = options.filter((o) => asiUseful(abilities, o.id));
     if (slot.key === 'fightingStyle2') options = options.filter((o) => !fightingStyles(pc).includes(o.id));
+    // Eldritch Invocations: the ones already known are not offered again.
+    if (slot.group === 'invocation') options = options.filter((o) => !invocationsKnown(pc.build.choices).includes(o.id));
     if (isAsi) {
       // An ASI level is "ability scores or a feat": the ability scores are the options, the feats come with their prerequisites checked.
       const offers = featOffers(pc.build, slot.key);
@@ -1411,7 +1430,7 @@ export function suggestedLevelChoices(pc: PlayerCharacter): Record<string, strin
   const out: Record<string, string> = {};
   if (!preview) return out;
   const ab = finalAbilities(pc.build);
-  const primary: Ability = ab.str >= ab.dex ? 'str' : 'dex';
+  const primary: Ability = pc.build.classId === 'warlock' ? 'cha' : ab.str >= ab.dex ? 'str' : 'dex';
   const pair = (a: Ability, b: Ability): string => {
     const order = ABILITIES.indexOf(a) < ABILITIES.indexOf(b) ? [a, b] : [b, a];
     return `${order[0]}+1,${order[1]}+1`;
@@ -1455,6 +1474,8 @@ export function suggestedLevelChoices(pc: PlayerCharacter): Record<string, strin
     } else if (slot.key === 'epicBoon') {
       pick = 'combatProwess';
     }
+    // Two invocation picks in one level-up (levels 2 and 5) take two different options.
+    if (pick === undefined && slot.group === 'invocation') pick = slot.options.find((o) => !Object.values(out).includes(o.id))?.id;
     out[slot.key] = pick ?? (slot.options[0] as { id: string }).id;
   }
   return out;
@@ -1493,6 +1514,7 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
       continue;
     }
     if (!picked || !slot.options.some((o) => o.id === picked)) throw new Error(`Invalid or missing choice: ${slot.name}`);
+    if (slot.group === 'invocation' && preview.choices.some((o) => o !== slot && o.group === 'invocation' && choices[o.key] === picked)) throw new Error(`Choose different options for ${slot.name}.`);
     next.build.choices[slot.key] = picked;
     if (slot.key.startsWith('mastery')) next.build.choices['masteries'] = [...masteredKinds(pc), picked].join(',');
   }
@@ -1505,6 +1527,8 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   next.maxHp += gain;
   next.hp += gain;
   next.hitDiceLeft += 1;
+  // Pact Magic: the slot level rises, so the pools of the old level go (only a Pact caster loses a slot level).
+  if (cls.pactMagic) for (const key of Object.keys(next.resources)) if (/^slot[1-9]$/.test(key) && !(key in classResources(cls, next.level))) delete next.resources[key];
   for (const [key, pool] of Object.entries(classResources(cls, next.level))) {
     const old = next.resources[key];
     next.resources[key] = old

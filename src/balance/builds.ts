@@ -1,6 +1,6 @@
 import type { Ability, CharacterBuild } from '../core/types';
 import { buildFromPreset } from '../rules';
-import { FIGHTER, PALADIN, RANGER } from '../rules/classes';
+import { FIGHTER, PALADIN, RANGER, WARLOCK } from '../rules/classes';
 
 const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer', d: 'archer' };
 
@@ -83,5 +83,18 @@ export function paladinBuild(kit: 'a' | 'b' | string = 'a', species = 'human', s
   const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'paladin' });
   build.choices['startingKit'] = kit;
   if (style) build.choices['fightingStyle'] = style;
+  return build;
+}
+
+/**
+ * A Warlock (Fiend Patron) hero: kit 'a' Shadow Caster (no armor, Armor of Shadows; preset warlock_shadow) or 'b' Leather Warlock (studded leather,
+ * Eldritch Mind; preset warlock_leathers). Background defaults to criminal (Alert); the level-ups add Agonizing Blast and the other invocations
+ * through `suggestedLevelChoices`. The Warlock is hidden from the creation screen, so this is how the harness gets one.
+ */
+export function warlockBuild(kit: 'a' | 'b' | string = 'a', species = 'human', background = 'criminal'): CharacterBuild {
+  const preset = WARLOCK.presets.find((p) => p.choices['startingKit'] === kit) ?? (WARLOCK.presets[0] as (typeof WARLOCK.presets)[number]);
+  const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'warlock' });
+  build.choices['startingKit'] = preset.choices['startingKit'] as string;
+  build.choices['subclass'] = 'fiend';
   return build;
 }

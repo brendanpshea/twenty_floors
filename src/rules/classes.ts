@@ -3,6 +3,7 @@ import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel, type
 import { THIRD_CASTER_SLOTS } from '../data/spellSlots';
 import { makeRanger } from './rangerClass';
 import { buildPaladin } from '../data/paladin';
+import { buildWarlock } from '../data/warlock';
 import { slotPools } from './slots';
 import { castingAbilityFor, defaultAbilityPlan } from '../core/abilityPlan';
 import { getItem } from './items';
@@ -113,6 +114,8 @@ export interface ClassDef {
    * Slots become the resource pools `slot1`, `slot2`... (long rest) and are shown as pips in the hero panel.
    */
   spellSlots?: readonly (readonly number[])[];
+  /** Pact Magic (Warlock): the slots come back on a SHORT rest (and a long one) instead of only a long rest. */
+  pactMagic?: boolean;
   /** Spellcasting ability: the DC and attack of the prepared spells (casterFor). */
   castingAbility?: Ability;
   /** Fixed prepared spells, cast with slots. No picking. */
@@ -175,7 +178,9 @@ export function slotRowAt(def: ClassDef, level: number): readonly number[] {
 
 /** Everything a class gives as resource pools at a level: its own plus the spell slots. */
 export function classResources(def: ClassDef, level: number): Record<string, ResourcePool> {
-  return { ...def.resourcesAt(level), ...slotPools(slotRowAt(def, level)) };
+  const slots = slotPools(slotRowAt(def, level));
+  if (def.pactMagic) for (const [key, pool] of Object.entries(slots)) slots[key] = { ...pool, name: `Pact slots (level ${key.slice(4)})`, refresh: 'shortRest' };
+  return { ...def.resourcesAt(level), ...slots };
 }
 
 /** Riders active at a level, one per id (the highest-level declaration wins). */
@@ -492,7 +497,23 @@ export const PALADIN: ClassDef = buildPaladin({
   epicBoon: (fighterLevelChoices()[19] as ChoiceSlot[])[0] as ChoiceSlot,
 });
 
-export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER];
+export const WARLOCK: ClassDef = buildWarlock({ asiOptions, asiKey, epicBoon: (fighterLevelChoices()[19] as ChoiceSlot[])[0] as ChoiceSlot });
+
+export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER, WARLOCK];
+
+/**
+ * Classes not yet offered at character creation (still playable by id: the balance harness, tests, saves). `?classes=all` (src/main.ts) lifts it.
+ * Remove an id from this set to make the class live.
+ */
+const HIDDEN_CLASS_IDS: ReadonlySet<string> = new Set(['warlock']);
+let showHiddenClasses = false;
+export function showAllClasses(on = true): void {
+  showHiddenClasses = on;
+}
+/** Whether the creation screen offers the class. */
+export function classOffered(id: string): boolean {
+  return showHiddenClasses || !HIDDEN_CLASS_IDS.has(id);
+}
 
 /** Whether a kit's equipment suits a fighting style (the generic fallback of `styleKitCandidates`). */
 function kitFits(kit: StartingKit, styleId: string): boolean {

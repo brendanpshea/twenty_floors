@@ -2077,6 +2077,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       return;
     }
     if (target.hp === 0 && !survived) {
+      // Dark One's Blessing (Warlock, Fiend Patron): a hostile creature dropped to 0 gives the Warlock temporary hit points, Charisma modifier + level.
+      const slayer = sourceId !== undefined ? byId.get(sourceId) : undefined;
+      if (slayer && slayer !== target && isAlive(slayer) && hasFlag(slayer, 'darkOnesBlessing') && areHostile(slayer, target)) {
+        const gain = Math.max(1, abilityMod(slayer.abilities.cha) + slayer.level);
+        if (gain > slayer.tempHp) {
+          slayer.tempHp = gain;
+          log(`${slayer.name} drinks in the kill: ${gain} temporary hit points.`);
+        }
+      }
       fell(target);
       return;
     }
@@ -2613,6 +2622,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   // ------------------------------------------------------------ automatic riders
 
   const riderOf = (c: Creature, kind: 'smiteDice' | 'mark'): RiderState | undefined => c.riders?.find((r) => r.def.effect.kind === kind);
+  /** The mark rider rides on this attack: a weapon attack, or a spell attack for a mark that covers spells too (Hex). */
+  const markRides = (c: Creature, a: ActionDef): boolean => {
+    if (!c.riders) return false;
+    if (isWeaponAttack(a)) return true;
+    const e = riderOf(c, 'mark')?.def.effect;
+    return !!a.attack && isSpellAction(a) && e?.kind === 'mark' && e.spells === true;
+  };
   const roleOf = (c: Creature): MonsterRole | undefined => (isBoss(c) ? 'boss' : MONSTERS.find((m) => m.id === c.defId)?.role);
   /** The hero can still take a bonus action now (its own turn; a Slowed creature has used it up with its action). */
   const bonusFree = (c: Creature): boolean => c.id === turn.creatureId && !turn.bonusUsed && !(hasCondition(c, 'slowed') && turn.actionUsed);
@@ -3511,9 +3527,11 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
 
   /** Scorching Ray: three spell attacks, each 2d6 fire, on one target or split among others when it falls. */
   function castScorchingRays(att: Creature, a: ActionDef, tgt: Creature): void {
-    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays' && !e.startsWith('extraRays:')) };
+    const single: ActionDef = { ...a, effects: (a.effects ?? []).filter((e) => e !== 'scorchingRays' && !e.startsWith('extraRays:') && !e.startsWith('beams:')) };
     let target = tgt;
-    const rays = 3 + parseInt(fxVal(a, 'extraRays') ?? '0', 10);
+    // Eldritch Blast: `beams:N` (one per 6 levels), the same loop as Scorching Ray's three rays.
+    const beams = fxVal(a, 'beams');
+    const rays = beams !== undefined ? parseInt(beams, 10) : 3 + parseInt(fxVal(a, 'extraRays') ?? '0', 10);
     for (let ray = 0; ray < rays; ray++) {
       if (!isAlive(target)) {
         const next = nearestHostiles(att, a, [], 1)[0];
@@ -3934,7 +3952,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (!a.attack) holdSpell(att, a);
     if (fx.includes('shove')) return resolveShove(att, a, tgt);
-    if (fx.includes('scorchingRays')) return castScorchingRays(att, a, tgt);
+    if (fx.includes('scorchingRays') || fxVal(a, 'beams') !== undefined) return castScorchingRays(att, a, tgt);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
@@ -3957,7 +3975,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         log(`${catcher.name}'s shield draws the shot meant for ${tgt.name}.`);
         tgt = catcher;
       }
-      if (!reaction && att.riders && isWeaponAttack(a)) markTrigger(att, tgt, a);
+      if (!reaction && markRides(att, a)) markTrigger(att, tgt, a);
       const outcome = rollAttack(att, tgt, a, reaction, name);
       const tm = tacticalMaster(att, a, tgt);
       const mfx = tm.fx;
@@ -4106,7 +4124,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
       if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
-      const marked = (att.riders && isWeaponAttack(a)) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
+      const marked = markRides(att, a) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {

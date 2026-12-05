@@ -14,6 +14,7 @@ import { warmPortraits } from './ui/portraits';
 import { warmSpellIcons } from './ui/spellIcons';
 import { warmChestArt } from './ui/puzzles/chestArt';
 import { registerServiceWorker } from './sw';
+import { showAllClasses } from './rules/classes';
 
 function parseOptions(search: string): GameOptions {
   const q = new URLSearchParams(search);
@@ -39,6 +40,8 @@ function parseOptions(search: string): GameOptions {
   if (q.get('reveal') === '1') opts.reveal = true;
   if (q.get('peace') === '1') opts.peace = true;
   if (q.get('expert') === '1') opts.expert = true;
+  // ?classes=all: the creation screen also offers the classes that are not live yet (the Warlock).
+  if (q.get('classes') === 'all') showAllClasses(true);
   const puzzle = q.get('puzzle');
   if (puzzle === 'runes' || puzzle === 'tumblers' || puzzle === 'conduits' || puzzle === 'wards' || puzzle === 'picturecross' || puzzle === 'potiondrop' || puzzle === 'strongbox') opts.puzzle = puzzle;
   const puzzleLevel = num('puzzlelevel');

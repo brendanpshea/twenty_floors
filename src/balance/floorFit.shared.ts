@@ -2,7 +2,7 @@ import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
 import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar, expectedTomesAt, withReadTomes } from '../rules';
-import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
+import { paladinBuild, rangerBuild, warlockBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 import { fitSmith } from './run';
 import { withSmithGear } from './smithEconomy';
@@ -18,13 +18,13 @@ function ownStyle(kit: string): string | undefined {
 /** A hero at the floor's level in the design gear schedule, rested, with a Blink Dog of the right level from floor 4. */
 export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): { pc: PlayerCharacter; companion?: CompanionState } {
   // Kit 'h' (experiment): the Defender with a warhammer (Push mastery, 1d8 versatile like the longsword) and its mastery.
-  // FIT_CLASS=paladin|ranger|wizard_knight measures another class with the same harness (its kit a).
+  // FIT_CLASS=paladin|ranger|warlock|wizard_knight measures another class with the same harness (its kit a).
   const fitClass = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_CLASS'];
   const fitKit = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_KIT'];
   // FIT_SPECIES=hopling|whiskerfolk|... measures another species with the same harness (default human).
   const fitSpecies = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SPECIES'] ?? 'human';
   let pc = createCharacter(
-    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
+    fitClass === 'warlock' ? warlockBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));

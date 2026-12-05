@@ -60,6 +60,23 @@ export const SPELLS: SpellDef[] = [
     cantripScaling: ['2d10', '3d10', '4d10'],
   },
   {
+    id: 'eldritch_blast',
+    name: 'Eldritch Blast',
+    level: 0,
+    school: 'evocation',
+    lists: ['warlock'],
+    castingTime: 'action',
+    concentration: false,
+    description:
+      'A beam of crackling force: ranged spell attack, 120 ft, 1d10 force. Two beams at level 5, three at 11, four at 17, each its own attack, split among targets.',
+    icon: 'spell',
+    targeting: { kind: 'creature', melee: false, range: 24 },
+    resolution: 'attack',
+    damage: [{ dice: '1d10', type: 'force' }],
+    // Beams, not bigger dice: the beam count comes from the caster's level (character.ts), see `beams:N` in combat.ts.
+    effects: ['eldritchBlast'],
+  },
+  {
     id: 'poison_spray',
     name: 'Poison Spray',
     level: 0,
