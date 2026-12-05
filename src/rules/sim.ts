@@ -3,6 +3,7 @@ import type { Command, CombatApi, Creature, GameEvent, MonsterDef, NavGrid, Play
 import { MONSTERS } from '../data/monsters';
 import { chooseCommand, damageAgainst, runAiTurn, runTurnWith } from './ai';
 import { spellCommand } from './spellPolicy';
+import { clericCommand } from './clericPolicy';
 import { averageDice, maxDice } from './dice';
 import { toCreature, perksOf } from './character';
 import { attacksLeft, createCombat } from './combat';
@@ -86,6 +87,8 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   if (paladin) return paladin;
   if (needsHeal && combat.canUse('second_wind').ok) return { type: 'action', actionId: 'second_wind' };
   if (needsHeal && combat.canUse('spell_healing_word').ok) return { type: 'action', actionId: 'spell_healing_word', targetId: c.id };
+  const cleric = clericCommand(combat, c);
+  if (cleric) return cleric;
   // A healing potion (a bonus action): below half health or when the next round could kill. The potion that fills the gap best is
   // drunk (the strongest one when the gap is wide, the weakest that covers it when it is narrow), so a hero does not die with
   // good potions unused nor waste a strong one on a scratch.

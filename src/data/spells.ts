@@ -568,7 +568,7 @@ export const SPELLS: SpellDef[] = [
     name: 'Faerie Fire',
     level: 1,
     school: 'evocation',
-    lists: ['druid'],
+    lists: ['druid', 'cleric'],
     castingTime: 'action',
     concentration: true,
     durationRounds: 10,
@@ -579,6 +579,7 @@ export const SPELLS: SpellDef[] = [
     targeting: { kind: 'point', range: 12, area: { shape: 'sphere', size: 2 } },
     resolution: 'save',
     save: { ability: 'dex', halfOnSave: false },
+    applies: { condition: 'outlined', rounds: 10 },
     effects: ['faerieFireAdvantage'],
   },
 
@@ -662,13 +663,14 @@ export const SPELLS: SpellDef[] = [
     concentration: true,
     durationRounds: 10,
     description:
-      'A spectral weapon within 60 ft strikes for 1d8 force plus spellcasting modifier. Later turns: bonus action to move it 20 ft and strike again.',
+      'A floating weapon of force fights beside you for a minute (concentration): it strikes for 1d8 + your spellcasting modifier force damage and, on each of your later turns, moves and strikes on its own, choosing its foe itself. One more d8 for every two slot levels above 2.',
     icon: 'spell',
-    // Melee spell attack from a force placed within 60 ft; range is that placement range.
-    targeting: { kind: 'creature', melee: false, range: 12 },
-    resolution: 'attack',
-    damage: [{ dice: '1d8', type: 'force' }],
-    effects: ['spiritualWeapon'],
+    // HOUSE RULE: auto-targeting. The SRD asks for a bonus action each turn to move and strike; here the weapon is a summon that acts
+    // on its own turn (src/rules/spiritWeapon.ts), so the bonus action is spent only on the casting.
+    targeting: { kind: 'self' },
+    resolution: 'auto',
+    upcast: { summon: 1 },
+    effects: ['summon:cast:spirit_weapon:2'],
   },
   {
     id: 'hold_person',

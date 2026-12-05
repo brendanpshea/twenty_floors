@@ -1656,6 +1656,19 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     guided.delete(tgt.id);
     sapped.delete(att.id);
+    // Warding Flare (Cleric, Dawnfire Domain, HOUSE RULE): a flare of light imposes disadvantage on an attack that would hit the cleric (a reaction, taken
+    // automatically against a normal roll from a foe within 30 ft; Wisdom modifier uses a long rest).
+    const flare = tgt.resources['wardingFlare'];
+    if ((outcome === 'hit' || outcome === 'crit') && flare && flare.current > 0 && s.mode === 'normal' && !noReaction(tgt) && areHostile(att, tgt) && chebyshev(att.pos, tgt.pos) <= 6) {
+      flare.current -= 1;
+      const second = rollD20('normal', att);
+      if (second.d20 < r.d20) r = second;
+      outcome = classify(r.d20, bonus, ac, s.critMin);
+      feature(tgt, 'wardingFlare', 'Warding Flare', { targetId: att.id });
+      log(`${tgt.name}'s Warding Flare dazzles ${att.name}.`);
+      // Improved Warding Flare (level 6): temporary hit points too.
+      if (hasFlag(tgt, 'improvedFlare')) tgt.tempHp = Math.max(tgt.tempHp, rollDice(rng, '2d6').total + Math.max(0, abilityMod(tgt.abilities.wis)));
+    }
     if ((outcome === 'miss' || outcome === 'fumble') && canInspire(att)) {
       (att.resources['inspiration'] as { current: number }).current -= 1;
       log(`${att.name} spends Heroic Inspiration to reroll (was ${r.d20}).`);
@@ -4105,6 +4118,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
       // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
       if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
+      // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE): +1d8 fire on a weapon hit (2d8 from level 14).
+      if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, hasFlag(att, 'dawnStrike2') ? '2d8' : '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = (att.riders && isWeaponAttack(a)) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
@@ -4277,7 +4292,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const fx = a.effects ?? [];
     const push = fx.includes('thunderwavePush');
     let targets = all.filter(
-      (o) => isAlive(o) && !(centeredOnSelf && o === att) && !(isObject(o) && att.faction === 'enemy') && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
+      (o) => isAlive(o) && !(centeredOnSelf && o === att) && !(isObject(o) && att.faction === 'enemy') && !(att.faction === 'enemy' && o.resources['_spiritWeapon'] !== undefined) && !(fx.includes('hostileOnly') && !areHostile(att, o)) && cells.some((p) => p.x === o.pos.x && p.y === o.pos.y),
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
     holdSpell(att, a);
@@ -4332,6 +4347,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     return all
       .filter((o) => {
         if (!isAlive(o)) return false;
+        // Spiritual Weapon (cleric) is a force, not a creature: enemies cannot target it.
+        if (att.faction === 'enemy' && o.resources['_spiritWeapon'] !== undefined) return false;
         const sideOk = t.friendly ? areAllies(o, att) : areHostile(att, o) || (isObject(o) && isFriendlySide(att));
         if (isShove(def) && !canShoveSize(att.size, o.size)) return false;
         // Vanish: an enemy that lost track of the hero cannot target it.
@@ -5503,6 +5520,21 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         if (immuneTo(t, 'frightened') || rollSave(t, 'wis', dc, 'frightened', { magical: true })) continue;
         addCondition(t, { condition: 'frightened', rounds: 10 }, c);
         log(`${t.name} is turned.`);
+      }
+      return;
+    }
+    // Turn Undead (Cleric, SRD 5.2; fiends too, as for the Paladin's Turn the Unholy): a Wisdom save or Frightened for a minute; Sear Undead
+    // (level 5) adds radiant damage to those that fail.
+    if (fx.includes('turnUndead') && a.save) {
+      const dc = a.save.dc;
+      const sear = fxVal(a, 'sear');
+      const foes = all.filter((o) => isAlive(o) && areHostile(c, o) && chebyshev(c.pos, o.pos) <= 6 && TURNABLE.includes(MONSTERS.find((m) => m.id === o.defId)?.type ?? ''));
+      log(`${c.name} holds up a holy symbol.`);
+      for (const t of foes) {
+        if (immuneTo(t, 'frightened') || rollSave(t, 'wis', dc, 'frightened', { magical: true })) continue;
+        addCondition(t, { condition: 'frightened', rounds: 10 }, c);
+        log(`${t.name} is turned.`);
+        if (sear !== undefined) dealDamage(t, rollDice(rng, `${sear}d8`).total, 'radiant', c.id, false);
       }
       return;
     }

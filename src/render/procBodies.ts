@@ -23,6 +23,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { buildSphinx } from './sphinxBody';
+import { buildSpiritWeapon } from './spiritWeaponBody';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /**
@@ -78,6 +79,7 @@ export const PROC_BODY_KEYS = [
   'proc_swarm_snakes',
   'proc_swarm_claws',
   'proc_sphinx',
+  'proc_spirit_weapon',
 ] as const;
 export type ProcBodyKey = (typeof PROC_BODY_KEYS)[number];
 
@@ -1097,6 +1099,8 @@ export function buildProcBody(key: ProcBodyKey, seed: number, tint?: number): Pr
       return buildWater(seed, tint);
     case 'proc_sphinx':
       return buildSphinx(seed, tint);
+    case 'proc_spirit_weapon':
+      return buildSpiritWeapon(seed, tint);
     default:
       return buildSwarm(key, seed, tint);
   }

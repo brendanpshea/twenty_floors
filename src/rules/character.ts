@@ -41,7 +41,8 @@ import {
   trueStrikeBonusDice,
   type Caster,
 } from './spells';
-import { CLASSES, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
+import { addClericActions } from './clericActions';
+import { creationClasses, classFor, classInfo, classResources, getClass, masteryKey, preparedAt, slotRowAt, type ClassDef, type PreparedSpell } from './classes';
 import { heroRiders } from './riders';
 import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
 import { runeArmorPoolKey } from '../data/runedArmor';
@@ -72,7 +73,7 @@ const POINT_BUY = {
 export function getCreationOptions(): CreationOptions {
   return {
     species: SPECIES.map((s) => s.info),
-    classes: CLASSES.map((c) => classInfo(c)),
+    classes: creationClasses().map((c) => classInfo(c)),
     backgrounds: BACKGROUNDS,
     originFeats: ORIGIN_FEATS,
     standardArray: [...STANDARD_ARRAY],
@@ -1041,7 +1042,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       });
     }
   }
-  addPaladinActions(pc, abilities, resources, actions);
+  if (pc.build.classId !== 'cleric') addPaladinActions(pc, abilities, resources, actions);
   actions.push(...standardActions());
   const quick = quickSlotIds(pc);
   for (const stack of pc.inventory) {
@@ -1146,6 +1147,7 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const legacyCantrip = speciesCantrip(sp, pc.build.choices);
   const legacySpell = legacyCantrip && !known.some((k) => k.id === legacyCantrip) ? getSpell(legacyCantrip) : undefined;
   if (legacySpell) actions.push(spellToAction(legacySpell, casterFor('cha', abilities, pc.level)));
+  addClericActions(pc, abilities, cls.flagsAt(pc.level), resources, actions);
   // Wizard Knight, Battle Magic (7): a cantrip stands in for one attack of the Attack action. Greater Battle Magic (18): a level 1 or 2
   // spell stands in for two. The combat engine reads these tags (combat.ts, `poolWeight`).
   const flagsNow = cls.flagsAt(pc.level);

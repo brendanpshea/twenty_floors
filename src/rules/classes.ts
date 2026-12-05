@@ -3,6 +3,7 @@ import { FIGHTER_LEVELS, FIGHTER_MAX_LEVEL, fighterFlagsUpTo, fighterLevel, type
 import { THIRD_CASTER_SLOTS } from '../data/spellSlots';
 import { makeRanger } from './rangerClass';
 import { buildPaladin } from '../data/paladin';
+import { buildCleric } from '../data/cleric';
 import { slotPools } from './slots';
 import { castingAbilityFor, defaultAbilityPlan } from '../core/abilityPlan';
 import { getItem } from './items';
@@ -492,7 +493,30 @@ export const PALADIN: ClassDef = buildPaladin({
   epicBoon: (fighterLevelChoices()[19] as ChoiceSlot[])[0] as ChoiceSlot,
 });
 
-export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER];
+export const CLERIC: ClassDef = buildCleric({
+  asiOptions,
+  asiKey,
+  epicBoon: (fighterLevelChoices()[19] as ChoiceSlot[])[0] as ChoiceSlot,
+});
+
+export const CLASSES: ClassDef[] = [FIGHTER, PALADIN, RANGER, CLERIC];
+
+/**
+ * Classes still in test: playable in code, tests and the balance harness, but not offered on the creation screen. Show them all with
+ * the page address `?classes=all` (or `ALL_CLASSES=1` in the environment) or by emptying this list when they go live.
+ */
+export const HIDDEN_CLASS_IDS: readonly string[] = ['cleric'];
+
+/** Whether the dev flag that shows the hidden classes is on (`?classes=all` in the address, or ALL_CLASSES in the environment). */
+export function allClassesShown(): boolean {
+  const g = globalThis as { location?: { search?: string }; process?: { env?: Record<string, string | undefined> } };
+  return /(?:^|[?&])classes=all(?:&|$)/.test(g.location?.search ?? '') || g.process?.env?.['ALL_CLASSES'] === '1';
+}
+
+/** The classes the creation screen offers. */
+export function creationClasses(): ClassDef[] {
+  return allClassesShown() ? CLASSES : CLASSES.filter((c) => !HIDDEN_CLASS_IDS.includes(c.id));
+}
 
 /** Whether a kit's equipment suits a fighting style (the generic fallback of `styleKitCandidates`). */
 function kitFits(kit: StartingKit, styleId: string): boolean {

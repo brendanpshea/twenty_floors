@@ -2,7 +2,7 @@ import { COMPANION_JOIN_LEVEL } from '../core/types';
 import * as nodeFs from 'node:fs';
 import type { CompanionState, PlayerCharacter, ThemeId } from '../core/types';
 import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TUNING, bestPotion, shopStock, applyLevelUp, companionLongRest, createCharacter, enterFloor, expertPolicy, expertStance, makeExpertPolicy, playerPolicy, requireCompanion, suggestedLevelChoices, withScheduledCollar, expectedTomesAt, withReadTomes } from '../rules';
-import { paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
+import { clericBuild, paladinBuild, rangerBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 import { fitSmith } from './run';
 import { withSmithGear } from './smithEconomy';
@@ -24,7 +24,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_SPECIES=hopling|whiskerfolk|... measures another species with the same harness (default human).
   const fitSpecies = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SPECIES'] ?? 'human';
   let pc = createCharacter(
-    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
+    fitClass === 'paladin' ? paladinBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'cleric' ? clericBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'ranger' ? rangerBuild(fitKit ?? 'a', fitSpecies) : fitClass === 'wizard_knight' ? wizardKnightBuild(fitKit ?? 'a', fitSpecies) : heroBuild(fitKit ?? (kit === 'h' ? 'a' : kit), fitSpecies, ownStyle(fitKit ?? kit)),
   );
   if (kit === 'h') pc = hammerKit(pc);
   while (pc.level < depth) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
@@ -63,7 +63,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
 export function withRunes(pc: PlayerCharacter, depth: number, fitClass?: string, archer = false): PlayerCharacter {
   if (depth < 4) return pc;
   const tier = depth >= 15 ? 2 : depth >= 9 ? 1 : 0;
-  const spells = fitClass === 'paladin' ? ['guiding_bolt', 'blindness_deafness', 'inflict_wounds_l4'] : fitClass === 'ranger' ? ['ice_knife', 'call_lightning', 'confusion'] : ['chromatic_orb', 'scorching_ray', 'blight'];
+  const spells = fitClass === 'paladin' || fitClass === 'cleric' ? ['guiding_bolt', 'blindness_deafness', 'inflict_wounds_l4'] : fitClass === 'ranger' ? ['ice_knife', 'call_lightning', 'confusion'] : ['chromatic_orb', 'scorching_ray', 'blight'];
   const next: PlayerCharacter = { ...pc, equipped: { ...pc.equipped }, inventory: [...pc.inventory], attuned: [...(pc.attuned ?? [])] };
   const slots: ('mainHand' | 'offHand' | 'ranged')[] = archer ? ['ranged'] : ['mainHand', 'offHand'];
   const runed: string[] = [];

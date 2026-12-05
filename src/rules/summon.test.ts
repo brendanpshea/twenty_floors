@@ -49,7 +49,7 @@ describe('spirit templates', () => {
     const d = scaledDef(SUMMON_SPECS['gem_fire'] as never, 5, { attack: 8, dc: 16 });
     expect(d.actions.find((a) => a.id === 'summon_attack')?.attack?.bonus).toBe(8);
     expect(d.auras?.[0]?.save?.dc).toBe(16);
-    expect(casterProfile({ abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 16 }, proficiencyBonus: 3 })).toEqual({ attack: 6, dc: 14 });
+    expect(casterProfile({ abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 16 }, proficiencyBonus: 3 })).toMatchObject({ attack: 6, dc: 14 });
   });
 
   it('give each template exactly one special ability', () => {

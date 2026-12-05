@@ -51,7 +51,7 @@ export function createPartyDriver(stance: CompanionStance = 'close', policy: Pol
           driver.noteHeroEvents(events);
         } else if (combat.activeId === 'companion' || (who !== undefined && who.faction === 'ally' && (isSummon(who) || isParleyAlly(who)))) {
           // A summoned ally (src/rules/summon.ts) plays with the companion AI, close to the hero; nobody orders it.
-          events = [...first, ...runCompanionTurn(combat, view, combat.activeId === 'companion' ? driver.stance : 'close', driver.focusTargetId)];
+          events = [...first, ...runCompanionTurn(combat, view, combat.activeId === 'companion' ? driver.stance : who?.resources['_spiritWeapon'] ? 'focus' : 'close', driver.focusTargetId)];
         } else {
           events = [...first, ...runAiTurn(combat, view)];
         }

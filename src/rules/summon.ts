@@ -2,6 +2,7 @@ import type { ActionDef, Creature, CreatureType, DamageType, GridPos, MonsterAur
 import { MONSTERS } from '../data/monsters';
 import { chebyshev, flagPool } from './util';
 import { instantiateMonster } from './monster';
+import { SPIRIT_WEAPON_FLAG, spiritWeaponDef } from './spiritWeapon';
 
 /*
  * Real summoning (see docs/SUMMONS.md). A summon is a creature spawned into the current fight by an action with the effect
@@ -58,12 +59,12 @@ export function summonCrCap(depth: number): number {
 
 export type TemplateId =
   | 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water'
-  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow';
+  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow' | 'spirit_weapon';
 
 /** The one special ability of a template. */
 export type SpecialId =
   | 'packTactics' | 'frighteningTouch' | 'feyStep' | 'cinderBurst' | 'ironBody' | 'elementAura'
-  | 'healingLight' | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep';
+  | 'healingLight' | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep' | 'spiritWeapon';
 
 export interface Template {
   id: TemplateId;
@@ -167,6 +168,13 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     attack: { name: 'Warped Claw', text: 'A twisted limb that rakes and gnaws at the mind.', dice: '1d8', type: 'slashing' },
     special: 'psychicRider', visual: { model: 'squid_dark', scale: 1 }, description: 'A thing from beyond. Each hit also burns the mind of the target with psychic damage.',
   },
+  // Spiritual Weapon (src/rules/spiritWeapon.ts): the numbers are built there; this entry only names it for the summon system.
+  spirit_weapon: {
+    id: 'spirit_weapon', name: 'Spiritual Weapon', spell: 'Spiritual Weapon', baseLevel: 2, size: 'small', type: 'construct', speedFt: 40,
+    abilities: { str: 10, dex: 14, con: 10, int: 1, wis: 10, cha: 1 }, acBase: 20, hpBase: 5, hpPerLevel: 0,
+    attack: { name: 'Spectral Strike', text: 'The floating weapon strikes a foe.', dice: '1d8', type: 'force' },
+    special: 'spiritWeapon', visual: { model: 'proc_spirit_weapon', scale: 1 }, description: 'A weapon of force that floats and strikes on its own.',
+  },
   shadow: {
     id: 'shadow', name: 'Shadow Spirit', spell: 'Call Shadow Spirit', baseLevel: 3, size: 'medium', type: 'undead', speedFt: 40,
     abilities: { str: 8, dex: 18, con: 14, int: 8, wis: 12, cha: 12 }, acBase: 12, hpBase: 30, hpPerLevel: 10,
@@ -179,13 +187,15 @@ export const TEMPLATES: Record<TemplateId, Template> = {
 export interface CasterProfile {
   attack: number;
   dc: number;
+  /** The caster's best mental modifier (the Spiritual Weapon's damage bonus). */
+  mod?: number;
 }
 
 /** A creature's own profile: spell attack = proficiency + its best mental modifier (at least +2); DC = 8 + that. Monsters and heroes alike. */
 export function casterProfile(c: Pick<Creature, 'abilities' | 'proficiencyBonus'>): CasterProfile {
   const mod = (n: number): number => Math.floor((n - 10) / 2);
   const attack = c.proficiencyBonus + Math.max(2, mod(c.abilities.int), mod(c.abilities.wis), mod(c.abilities.cha));
-  return { attack, dc: 8 + attack };
+  return { attack, dc: 8 + attack, mod: attack - c.proficiencyBonus };
 }
 
 /**
@@ -332,6 +342,7 @@ export function getSummonSpec(id: string): SummonSpec | undefined {
  * for a caster with `caster` numbers: Armor Class, hit points, attacks, damage and its one special ability from the template (see the table above).
  */
 export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile): MonsterDef {
+  if (spec.template === 'spirit_weapon') return spiritWeaponDef(level, caster);
   const t = TEMPLATES[spec.template];
   const st = templateStats(t, level);
   const lv = Math.max(1, Math.floor(level));
@@ -392,6 +403,8 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
         id: 'blink', name: 'Dark Step', description: 'Bonus action: step to a free cell you can see within 30 ft. The next attack this turn has advantage.', icon: 'dash', cost: 'bonus',
         targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, effects: ['blink'],
       });
+      break;
+    case 'spiritWeapon':
       break;
     case 'elementAura':
       auras.push({
@@ -465,6 +478,7 @@ export function makeSummon(def: MonsterDef, id: string, pos: GridPos, summoner: 
   const c = instantiateMonster(def, id, pos);
   c.faction = summoner.faction === 'enemy' ? 'enemy' : 'ally';
   c.resources[SUMMON_FLAG] = { ...flagPool(summoner.id), name: summoner.id };
+  if (def.id === 'summon_spirit_weapon') c.resources[SPIRIT_WEAPON_FLAG] = flagPool('spiritWeapon');
   return c;
 }
 

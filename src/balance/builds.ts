@@ -1,6 +1,6 @@
 import type { Ability, CharacterBuild } from '../core/types';
 import { buildFromPreset } from '../rules';
-import { FIGHTER, PALADIN, RANGER } from '../rules/classes';
+import { CLERIC, FIGHTER, PALADIN, RANGER } from '../rules/classes';
 
 const PRESET_BY_KIT: Record<string, string> = { a: 'defender', b: 'great_weapon', c: 'archer', d: 'archer' };
 
@@ -83,5 +83,16 @@ export function paladinBuild(kit: 'a' | 'b' | string = 'a', species = 'human', s
   const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'paladin' });
   build.choices['startingKit'] = kit;
   if (style) build.choices['fightingStyle'] = style;
+  return build;
+}
+
+/**
+ * A Cleric of the Dawnfire Domain: kit 'a' the Protector (chain mail, shield, warhammer) or 'b' the Thaumaturge (chain shirt, shield, mace,
+ * Fire Bolt). Background defaults to criminal (Alert); acolyte gives Magic Initiate (redundant for a Cleric).
+ */
+export function clericBuild(kit: 'a' | 'b' | string = 'a', species = 'human', background = 'criminal'): CharacterBuild {
+  const preset = CLERIC.presets.find((p) => p.choices['startingKit'] === kit) ?? (CLERIC.presets[0] as (typeof CLERIC.presets)[number]);
+  const build = buildFromPreset(preset, background, { name: 'Sim', speciesId: species, classId: 'cleric', subclass: 'dawnfire' });
+  build.choices['startingKit'] = kit;
   return build;
 }
