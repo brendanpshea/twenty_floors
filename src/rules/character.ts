@@ -1570,7 +1570,7 @@ export function applyLevelUp(pc: PlayerCharacter, choices: Record<string, string
   const retro = (abilityMod(finalAbilities(next.build).con) - conBefore) * pc.level;
   // Enduring is retroactive too: +2 for each level already taken.
   const enduring = hasFeat(next.build, 'enduring') && !hasFeat(pc.build, 'enduring') ? 2 * pc.level : 0;
-  // Tough (Lessons of the First Ones) is retroactive too.
+  // Hardy (Lessons of the First Ones; HOUSE RULE feat) is retroactive too.
   const tough = hasLessonTough(next.build.choices) && !hasLessonTough(pc.build.choices) ? 2 * pc.level : 0;
   const gain = hpPerLevel(next.build) + Math.max(0, retro) + enduring + tough;
   next.maxHp += gain;

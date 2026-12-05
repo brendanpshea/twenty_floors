@@ -245,7 +245,7 @@ describe('Fiend Patron', () => {
 });
 
 describe('default invocation picks', () => {
-  it('Lessons (Tough) at 1, Agonizing Blast + Armor of Shadows at 2, Binding Blast + Eldritch Mind at 5, never Repelling Blast early', () => {
+  it('Lessons (Hardy) at 1, Agonizing Blast + Armor of Shadows at 2, Binding Blast + Eldritch Mind at 5, never Repelling Blast early', () => {
     for (const kit of ['a', 'b']) {
       expect(invocationsKnown(warlock(1, kit).build.choices)).toEqual([lessonId('tough')]);
       expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual([lessonId('tough'), 'agonizing_blast', 'armor_of_shadows']);
@@ -258,7 +258,7 @@ describe('default invocation picks', () => {
   });
 });
 
-describe('Lessons of the First Ones (Tough)', () => {
+describe('Lessons of the First Ones (Hardy)', () => {
   it('adds 2 hit points at every level', () => {
     for (const level of [1, 2, 5, 8]) {
       const pc = warlock(level, 'a');

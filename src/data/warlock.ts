@@ -9,7 +9,7 @@
  * HOUSE RULES / simplifications (all marked where they act):
  *  - Prepared spells are a fixed list (no picking), like every caster here; the Fiend's expanded spells are always on it.
  *  - Eldritch Invocations: only the ones the engine can play (the SRD counts are kept: 1 at level 1 up to 10 at level 18). HOUSE RULE: Binding Blast
- *    (original, replaces Repelling Blast in the default picks). Lessons of the First Ones offers Tough, Alert and Savage Attacker.
+ *    (original, replaces Repelling Blast in the default picks). Lessons of the First Ones offers Hardy (HOUSE RULE: our own feat, not in the SRD; +2 hit points per level), Alert and Savage Attacker.
  *  - Fiendish Vigor casts False Life at will: the game gives the maximum (12) temporary hit points at the start of every fight.
  *  - Fiendish Resilience: one damage type chosen at level 10 for good (the SRD changes it after each rest).
  *  - Hex: the Hex spell is a rider (like Hunter's Mark): the first attack of a fight casts it, as a bonus action, with the lowest Pact slot,
@@ -61,7 +61,8 @@ export interface InvocationDef {
  * Offered: the origin feats the engine can play for a Warlock (Magic Initiate needs spell picks and is not offered).
  */
 export const LESSON_FEATS: readonly { id: string; name: string; summary: string }[] = [
-  { id: 'tough', name: 'Tough', summary: 'Your hit point maximum goes up by 2 for every level you have, and by 2 more at each level gained.' },
+  // HOUSE RULE: Hardy is our own feat (not in the SRD); the id stays 'tough' for saves.
+  { id: 'tough', name: 'Hardy', summary: 'Your hit point maximum goes up by 2 for every level you have, and by 2 more at each level gained.' },
   { id: 'alert', name: 'Alert', summary: 'Add your proficiency bonus to initiative.' },
   { id: 'savage_attacker', name: 'Savage Attacker', summary: "Once per turn, roll a weapon's damage dice twice on a hit and use the higher roll." },
 ];
@@ -70,7 +71,7 @@ const LESSON_FLAGS: Record<string, string> = { alert: 'alert', savage_attacker: 
 
 /** In the order a default pick takes them (the autoplay and the balance heroes take the first not yet known). */
 export const INVOCATIONS: readonly InvocationDef[] = [
-  { id: lessonId('tough'), name: 'Lessons of the First Ones (Tough)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[0]?.summary}` },
+  { id: lessonId('tough'), name: 'Lessons of the First Ones (Hardy)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[0]?.summary}` },
   { id: 'agonizing_blast', name: 'Agonizing Blast', minLevel: 2, summary: 'Add your Charisma modifier to the damage of each Eldritch Blast beam.' },
   { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
   { id: 'binding_blast', name: 'Binding Blast', minLevel: 2, summary: 'HOUSE RULE: once per turn, when Eldritch Blast hits a creature, its speed drops by 10 feet until the start of your next turn (it does not stack).' },
@@ -93,7 +94,7 @@ export const hasInvocation = (choices: Record<string, string> | undefined, id: s
 /** The feat ids a build took through Lessons of the First Ones. */
 export const lessonFeats = (choices: Record<string, string> | undefined): string[] =>
   invocationsKnown(choices).flatMap((i) => (i.startsWith('lessons_') ? [i.slice('lessons_'.length)] : []));
-/** Tough (through Lessons of the First Ones): +2 hit points for every level. */
+/** Hardy (HOUSE RULE feat, through Lessons of the First Ones): +2 hit points for every level. */
 export const hasLessonTough = (choices: Record<string, string> | undefined): boolean => lessonFeats(choices).includes('tough');
 
 /** Level at which each invocation pick (`invocation1`, `invocation2`...) is made; the first is the creation choice. */
@@ -260,7 +261,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       {
         id: 'warlock_shadow',
         name: 'Shadow Caster',
-        description: 'No armor, Tough, Armor of Shadows from level 2. Eldritch Blast from afar, Hex on the toughest foe.',
+        description: 'No armor, Hardy, Armor of Shadows from level 2. Eldritch Blast from afar, Hex on the toughest foe.',
         abilities: abilities({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
         choices: { startingKit: 'a', invocation1: lessonId('tough') },
         abilityPriority: ['cha', 'con', 'dex'],
@@ -269,7 +270,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       {
         id: 'warlock_leathers',
         name: 'Leather Warlock',
-        description: 'Studded leather and Tough. More Dexterity, a little less health.',
+        description: 'Studded leather and Hardy. More Dexterity, a little less health.',
         abilities: abilities({ cha: 15, dex: 14, con: 13, wis: 12, int: 10, str: 8 }),
         choices: { startingKit: 'b', invocation1: lessonId('tough') },
         abilityPriority: ['cha', 'dex', 'con'],
