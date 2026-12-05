@@ -693,7 +693,7 @@ function eldritchBlastAction(a: ActionDef, pc: PlayerCharacter, caster: Caster):
   const agonizing = hasInvocation(pc.build.choices, 'agonizing_blast') && caster.mod > 0;
   if (agonizing && a.damage) a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, caster.mod) } : d));
   if (hasInvocation(pc.build.choices, 'eldritch_spear') && a.targeting.kind === 'creature') a.targeting = { ...a.targeting, range: 60 };
-  a.effects = [...(a.effects ?? []).filter((e) => !e.startsWith('beams:')), `beams:${beams}`];
+  a.effects = [...(a.effects ?? []).filter((e) => !e.startsWith('beams:')), `beams:${beams}`, ...(hasInvocation(pc.build.choices, 'repelling_blast') ? ['mastery:push'] : [])];
   const first = a.damage?.[0];
   a.description = `${beams > 1 ? `${beams} beams, each` : 'Ranged spell attack'} ${a.attack ? `${caster.attack >= 0 ? '+' : ''}${caster.attack} to hit` : ''}${first ? `, ${first.dice} ${first.type}` : ''}. ${beams > 1 ? 'Split the beams among targets. ' : ''}${agonizing ? 'Agonizing Blast adds your Charisma modifier to each beam. ' : ''}At will.`.replace(/\s+/g, ' ');
 }

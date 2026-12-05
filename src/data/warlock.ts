@@ -53,8 +53,9 @@ export interface InvocationDef {
 /** In the order a default pick takes them (the autoplay and the balance heroes take the first not yet known). */
 export const INVOCATIONS: readonly InvocationDef[] = [
   { id: 'agonizing_blast', name: 'Agonizing Blast', minLevel: 2, summary: 'Add your Charisma modifier to the damage of each Eldritch Blast beam.' },
-  { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
+  { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
   { id: 'fiendish_vigor', name: 'Fiendish Vigor', minLevel: 2, summary: 'False Life at will: you start every fight with 12 temporary hit points.' },
+  { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
   { id: 'eldritch_mind', name: 'Eldritch Mind', minLevel: 1, summary: 'Advantage on the Constitution saves that keep your concentration (Hex).' },
   { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
 ];

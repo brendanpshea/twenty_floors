@@ -28,7 +28,7 @@ describe('warlock floor fit', () => {
       let n = 0;
       for (const d of depths) {
         proc.env['FIT_KIT'] = kit;
-        const r = measureFloor(d, ENCOUNTER_TUNING.depthScale[d - 1] ?? 1, runs, seed + d * 100, env['WF_POLICY'] ?? 'expert', kit);
+        const r = measureFloor(d, (ENCOUNTER_TUNING.depthScale[d - 1] ?? 1) * Number(env['WF_SCALE'] ?? 1), runs, seed + d * 100, env['WF_POLICY'] ?? 'expert', kit);
         total += r.clears;
         n += r.runs;
         cells.push(`${d}:${Math.round((100 * r.clears) / r.runs)}%(${r.bossDeaths}b/${r.roomDeaths}r)`);

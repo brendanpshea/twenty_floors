@@ -151,6 +151,19 @@ describe('invocations', () => {
   });
 });
 
+describe('Repelling Blast', () => {
+  it('is taken at level 2 and pushes the target 10 ft away on a hit', () => {
+    const pc = warlock(2, 'a');
+    expect(hasInvocation(pc.build.choices, 'repelling_blast')).toBe(true);
+    const h = toCreature(pc, HERO_AT);
+    h.maxHp = h.hp = 100;
+    const f = fight(h, [foe({ x: 4, y: 4 })]);
+    (f.rng as ScriptedRng).queue = [15, 5, 4, 4, 4];
+    f.combat.execute({ type: 'action', actionId: 'spell_eldritch_blast', targetId: 'f_4_4' });
+    expect(f.combat.creature('f_4_4')?.pos.x).toBe(6);
+  });
+});
+
 describe('spells by level', () => {
   it('Eldritch Blast and Hex-capable kit at level 1; Fiend spells at 3 and Fireball at 5', () => {
     const ids = (level: number): string[] => toCreature(warlock(level), HERO_AT).actions.filter((a) => a.id.startsWith('spell_')).map((a) => a.id);
