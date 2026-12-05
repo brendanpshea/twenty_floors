@@ -154,11 +154,11 @@ export function nearestOtherGroup<T>(from: { x: number; y: number }, groups: rea
 export const wakesFor = (monsterPos: { x: number; y: number }, fightPos: { x: number; y: number }): boolean =>
   Math.max(Math.abs(monsterPos.x - fightPos.x), Math.abs(monsterPos.y - fightPos.y)) <= DISGUISE_TUNING.noiseCells;
 
-/** What the bot asks: the ask with the best expected value, or null (fight). Leave is worth most (the group is gone for good), attack next, ignore only postpones. */
+/** What the bot asks: the ask with the best expected value, or null (fight). Attack is worth most (this group is out of the way and the other group is hurt too), leave next (gone for good), ignore only postpones. */
 export function botAsk(pc: PlayerCharacter, group: readonly Creature[], haveTarget: boolean, fails: number): TalkAsk | null {
   const p = (a: TalkAsk): number => askChance(pc, group, a, fails);
   const risk = foundOutChance(pc, group);
-  const value: Record<TalkAsk, number> = { ignore: 0.45, leave: 1, attack: 0.9 };
+  const value: Record<TalkAsk, number> = { ignore: 0.45, leave: 1, attack: 1.4 };
   let best: { ask: TalkAsk; ev: number } | null = null;
   for (const a of asksOffered(haveTarget)) {
     const ev = p(a) * value[a] - (1 - p(a)) * risk * 0.6;
