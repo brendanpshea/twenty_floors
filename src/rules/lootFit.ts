@@ -58,6 +58,8 @@ const baseKind = (i: ItemDef): string => i.baseId ?? i.id;
 
 /** The ability the hero attacks with: Dexterity when the main weapon is ranged or finesse and Dexterity is the higher score. */
 export function attackAbility(pc: PlayerCharacter): Ability {
+  // HOUSE RULE (True Strike built in): a Cleric attacks, with weapons and spells, with Wisdom.
+  if (pc.build.classId === 'cleric') return 'wis';
   const creature = toCreature(pc, { x: 0, y: 0 });
   if (isArcher(creature)) return 'dex';
   const { str, dex } = creature.abilities;

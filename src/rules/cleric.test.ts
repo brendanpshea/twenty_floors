@@ -7,6 +7,7 @@ import { clericChannelUses, sparkDice } from '../data/cleric';
 import { applyLevelUp, createCharacter, getCreationOptions, previewLevelUp, suggestedLevelChoices, toCreature } from './character';
 import { CLERIC, CLASSES, HIDDEN_CLASS_IDS, classFor, preparedAt, ridersAt } from './classes';
 import { createCombat } from './combat';
+import { attackAbility } from './lootFit';
 import { clericCommand } from './clericPolicy';
 import { instantiateMonster } from './monster';
 import { createPartyDriver } from './party';
@@ -212,6 +213,15 @@ describe('Dawnfire features in a fight', () => {
     expect(atk.attack!.bonus).toBe(wisMod + 2);
     expect(atk.damage![0]!.dice).toBe(`1d8+${wisMod}`);
     expect(atk.damage![0]!.type).toBe('radiant');
+  });
+
+  it('HOUSE RULE: True Strike adds 1d6/2d6/3d6 radiant at 5/11/17; the attack ability for gear is Wisdom', () => {
+    const extra = (lvl: number): string | undefined => toCreature(cleric(lvl), { x: 0, y: 0 }).actions.find((a) => a.id.startsWith('atk_'))!.damage![1]?.dice;
+    expect(extra(1)).toBeUndefined();
+    expect(extra(5)).toBe('1d6');
+    expect(extra(11)).toBe('2d6');
+    expect(extra(17)).toBe('3d6');
+    expect(attackAbility(cleric(5))).toBe('wis');
   });
 
   it('Blessed Strikes (7): weapon hits add fire damage', () => {

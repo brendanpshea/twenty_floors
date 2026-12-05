@@ -24,7 +24,9 @@ export function gearBuildOf(pc: PlayerCharacter): GearBuild {
 
 /** The worn magic items the schedule gives this hero: the build-aware `scheduledWorn`. */
 export function scheduledWornFor(pc: PlayerCharacter): string[] {
-  return scheduledWorn(pc.level, gearBuildOf(pc));
+  const worn = scheduledWorn(pc.level, gearBuildOf(pc));
+  // A Cleric attacks with Wisdom (True Strike house rule): a Strength belt or Dexterity gloves do nothing for it, so they are left out.
+  return pc.build.classId === 'cleric' ? worn.filter((id) => !id.startsWith('belt_of_giant_strength') && !id.startsWith('gloves_of_dexterity')) : worn;
 }
 
 /**

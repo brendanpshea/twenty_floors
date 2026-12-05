@@ -594,7 +594,17 @@ function weaponActions(pcRaw: PlayerCharacter, abilitiesRaw: AbilityScores, pb: 
   const abilities: AbilityScores = trueStrike ? { ...abilitiesRaw, str: abilitiesRaw.wis, dex: abilitiesRaw.wis } : abilitiesRaw;
   const result = weaponActionsInner(pc, abilities, pb);
   if (!trueStrike) return result;
-  return result.map((a) => (a.id.startsWith('throw_') || !a.damage?.[0] ? a : { ...a, damage: [{ ...a.damage[0], type: 'radiant' as const }, ...a.damage.slice(1)], description: `${a.description} HOUSE RULE: True Strike, Wisdom and radiant.` }));
+  // True Strike (SRD cantrip): extra radiant damage of 1d6 at level 5, 2d6 at 11 and 3d6 at 17.
+  const extra = pc.level >= 17 ? '3d6' : pc.level >= 11 ? '2d6' : pc.level >= 5 ? '1d6' : undefined;
+  return result.map((a) =>
+    a.id.startsWith('throw_') || !a.damage?.[0] || a.cost !== 'action'
+      ? a
+      : {
+          ...a,
+          damage: [{ ...a.damage[0], type: 'radiant' as const }, ...(extra ? [{ dice: extra, type: 'radiant' as const }] : []), ...a.damage.slice(1)],
+          description: `${a.description} HOUSE RULE: True Strike, Wisdom and radiant${extra ? `, plus ${extra} radiant` : ''}.`,
+        },
+  );
 }
 function weaponActionsInner(pc: PlayerCharacter, abilities: AbilityScores, pb: number): ActionDef[] {
   const styles = fightingStyles(pc);

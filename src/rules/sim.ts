@@ -118,7 +118,9 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
     const use = bane ?? c.actions.find(plain);
     if (use) return { type: 'action', actionId: use.id };
   }
-  if (combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
+  // A restrained Cleric (weak Strength) keeps casting: a save cantrip is not hampered by the web, an escape attempt is mostly wasted.
+  const castsFree = c.resources['_cleric'] !== undefined && combat.canUse('spell_sacred_flame').ok && combat.validTargets('spell_sacred_flame').length > 0;
+  if (!castsFree && combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
   // Two-weapon fighting: the off-hand attack follows a main-hand Light attack (a free action with Nick, else the bonus action).
   // The Scimitar of Speed's own Bonus Action attack (no main-hand attack needed) is made the same way.
   for (const off of c.actions.filter((a) => a.effects?.includes('offhand') || a.effects?.includes('bonusAttack'))) {
