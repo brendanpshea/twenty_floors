@@ -45,6 +45,9 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_NO_TOMES=1 measures without them.
   if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_TOMES']) pc = withReadTomes(pc, expectedTomesAt(depth));
   pc = enterFloor(pc);
+  // FIT_WL_AC=B|C|D (experiment, Warlock only): B a shield; C scheduled medium armor and shield (+N on the martial schedule); D is C plus +2 hit points a level.
+  const wlAc = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_WL_AC'];
+  if (wlAc && pc.build.classId === 'warlock') pc = withWarlockAc(pc, wlAc);
   // FIT_AC=n (experiment): a flat Armor Class bonus on the harness hero.
   const fitAc = Number((globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_AC'] ?? 0);
   if (fitAc) pc = addTimedEffect(pc, { id: 'fit_ac', name: 'Fit AC', passives: [{ type: 'acBonus', amount: fitAc }], fightsLeft: 9999 });
@@ -136,6 +139,34 @@ export function measureFloor(depth: number, mult: number, runs: number, seed0: n
     downs += r.companionDowns ?? 0;
   }
   return { depth, mult, runs, clears, bossDeaths: boss, roomDeaths: room, downs, policy: policyName, killers };
+}
+
+/** FIT_WL_AC experiment: gives the Warlock a shield (B), medium armor on the schedule and a shield (C), and +2 HP a level besides (D). */
+export function withWarlockAc(pc: PlayerCharacter, variant: string): PlayerCharacter {
+  const at = (steps: [number, number][]): number => steps.reduce((v, [from, n]) => (pc.level >= from ? n : v), 0);
+  const inv = [...pc.inventory];
+  const equipped = { ...pc.equipped };
+  const give = (id: string): string => {
+    if (!getItem(id)) return '';
+    if (!inv.some((s) => s.itemId === id)) inv.push({ itemId: id, quantity: 1 });
+    return id;
+  };
+  const sb = at(GEAR_SCHEDULE.shieldBonus);
+  const shield = give(sb > 0 && getItem(`shield_plus${sb}`) ? `shield_plus${sb}` : 'shield');
+  if (shield) equipped.offHand = shield;
+  if (variant === 'C' || variant === 'D') {
+    const m = GEAR_SCHEDULE.medium;
+    let base = m.base[0] as string;
+    m.base.forEach((id, i) => {
+      if (pc.level >= (m.from[i] as number)) base = id;
+    });
+    const ab = at(GEAR_SCHEDULE.armorBonus);
+    const armor = give(ab > 0 && getItem(`${base}_plus${ab}`) ? `${base}_plus${ab}` : base);
+    if (armor) equipped.armor = armor;
+  }
+  let out: PlayerCharacter = { ...pc, inventory: inv, equipped };
+  if (variant === 'D') out = { ...out, maxHp: out.maxHp + 2 * out.level, hp: out.hp + 2 * out.level };
+  return out;
 }
 
 export function appendRow(row: FitRow, file: string): void {
