@@ -1,4 +1,4 @@
-import type { ActionDef, Creature, CreatureType, DamageType, GridPos, MonsterAura, MonsterDef, NavGrid, Size, TraitId, VisualSpec } from '../core/types';
+import type { ActionDef, Condition, Creature, CreatureType, DamageType, GridPos, MonsterAura, MonsterDef, NavGrid, Size, TraitId, VisualSpec } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { chebyshev, flagPool } from './util';
 import { instantiateMonster } from './monster';
@@ -86,12 +86,14 @@ export function summonCrCap(depth: number): number {
 
 export type TemplateId =
   | 'wild' | 'grave' | 'glimmer' | 'cinder' | 'clockwork' | 'element_air' | 'element_earth' | 'element_fire' | 'element_water'
-  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow' | 'spirit_weapon';
+  | 'celestial' | 'dragon' | 'thicket' | 'aberrant' | 'shadow' | 'spirit_weapon'
+  | 'fiend_demon' | 'fiend_devil' | 'fiend_yugoloth' | 'celestial_avenger' | 'celestial_defender';
 
 /** The one special ability of a template. */
 export type SpecialId =
-  | 'packTactics' | 'frighteningTouch' | 'feyStep' | 'cinderBurst' | 'ironBody' | 'elementAura'
-  | 'healingLight' | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep' | 'spiritWeapon';
+  | 'packTactics' | 'frighteningTouch' | 'feyStep' | 'ironBody' | 'elementAura'
+  | 'fiendDemon' | 'fiendDevil' | 'fiendYugoloth' | 'celestialAvenger' | 'celestialDefender'
+  | 'dragonBreath' | 'restrainingRoots' | 'psychicRider' | 'darkStep' | 'spiritWeapon';
 
 export interface Template {
   id: TemplateId;
@@ -112,6 +114,14 @@ export interface Template {
   special: SpecialId;
   /** The element of an elemental's aura (its damage type). */
   element?: DamageType;
+  /** A template that is a CHOICE of forms (Summon Fiend, Summon Celestial): the spirit is built as one of these (the first is the default). */
+  forms?: TemplateId[];
+  /** SRD 5.2 numbers as written: hit points are not scaled by SUMMON_TUNING.hpScale. */
+  srd?: boolean;
+  /** Flies (the hidden `flying` flag: no ground hazards, rough ground costs nothing). */
+  flies?: boolean;
+  /** Magic Resistance: advantage on saves against spells and magical effects. */
+  magicResistance?: boolean;
   visual: VisualSpec;
   description: string;
 }
@@ -135,11 +145,30 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     attack: { name: 'Glimmer Blade', text: 'A quick cut of bright light.', dice: '1d6', type: 'force' },
     special: 'feyStep', visual: { model: 'goblin_minion', scale: 1 }, description: 'A bright fey sprite. As a bonus action it steps 30 ft to a free cell it can see.',
   },
+  // Summon Fiend (SRD 5.2, level 6): a choice of Demon, Devil or Yugoloth form (the parent entry only names the spell and holds the forms).
   cinder: {
-    id: 'cinder', name: 'Cinder Spirit', spell: 'Call Cinder Spirit', baseLevel: 4, size: 'medium', type: 'fiend', speedFt: 40,
-    abilities: { str: 16, dex: 15, con: 15, int: 6, wis: 10, cha: 10 }, acBase: 12, hpBase: 40, hpPerLevel: 10,
-    attack: { name: 'Scorching Claw', text: 'A claw of living flame.', dice: '1d8', type: 'fire' },
-    special: 'cinderBurst', visual: { model: 'imp', scale: 1.3 }, description: 'A small hell-spirit. When it falls it bursts in flame around it.',
+    id: 'cinder', name: 'Fiendish Spirit', spell: 'Call Cinder Spirit', baseLevel: 6, size: 'large', type: 'fiend', speedFt: 40,
+    abilities: { str: 13, dex: 16, con: 15, int: 10, wis: 10, cha: 16 }, acBase: 12, hpBase: 50, hpPerLevel: 15,
+    attack: { name: 'Bite', text: 'The demon tears at a foe.', dice: '1d12+3', type: 'necrotic' }, forms: ['fiend_demon', 'fiend_devil', 'fiend_yugoloth'], srd: true, magicResistance: true,
+    special: 'fiendDemon', visual: { model: 'fiend_vrock', scale: 1.3 }, description: 'A fiendish spirit in the form of a demon, devil or yugoloth.',
+  },
+  fiend_demon: {
+    id: 'fiend_demon', name: 'Demon Spirit', spell: 'Call Cinder Spirit', baseLevel: 6, size: 'large', type: 'fiend', speedFt: 40,
+    abilities: { str: 13, dex: 16, con: 15, int: 10, wis: 10, cha: 16 }, acBase: 12, hpBase: 50, hpPerLevel: 15,
+    attack: { name: 'Bite', text: 'Fangs of a demon.', dice: '1d12+3', type: 'necrotic' }, srd: true, magicResistance: true,
+    special: 'fiendDemon', visual: { model: 'fiend_vrock', scale: 1.3 }, description: 'A demon spirit. Magic Resistance. When it drops to 0 hit points it explodes (Death Throes).',
+  },
+  fiend_devil: {
+    id: 'fiend_devil', name: 'Devil Spirit', spell: 'Call Cinder Spirit', baseLevel: 6, size: 'large', type: 'fiend', speedFt: 60,
+    abilities: { str: 13, dex: 16, con: 15, int: 10, wis: 10, cha: 16 }, acBase: 12, hpBase: 50, hpPerLevel: 15,
+    attack: { name: 'Hurl Flame', text: 'A bolt of hellfire from afar.', dice: '2d6+3', type: 'fire' }, srd: true, flies: true, magicResistance: true,
+    special: 'fiendDevil', visual: { model: 'imp', scale: 1.4 }, description: 'A devil spirit. Flies. Magic Resistance. Devil\'s Sight. Hurls flame from 150 ft.',
+  },
+  fiend_yugoloth: {
+    id: 'fiend_yugoloth', name: 'Yugoloth Spirit', spell: 'Call Cinder Spirit', baseLevel: 6, size: 'large', type: 'fiend', speedFt: 40,
+    abilities: { str: 13, dex: 16, con: 15, int: 10, wis: 10, cha: 16 }, acBase: 12, hpBase: 50, hpPerLevel: 15,
+    attack: { name: 'Claws', text: 'Raking claws, then a step away.', dice: '1d8+3', type: 'slashing' }, srd: true, magicResistance: true,
+    special: 'fiendYugoloth', visual: { model: 'fiend_erinyes', scale: 1.2 }, description: 'A yugoloth spirit. Magic Resistance. After each Claws attack it can teleport up to 30 ft.',
   },
   clockwork: {
     id: 'clockwork', name: 'Clockwork Spirit', spell: 'Call Clockwork Spirit', baseLevel: 4, size: 'medium', type: 'construct', speedFt: 30,
@@ -171,11 +200,24 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     attack: { name: 'Slam', text: 'A crashing wave strikes a foe.', dice: '1d10', type: 'cold' }, element: 'cold',
     special: 'elementAura', visual: { model: 'slime_cyan', scale: 1.1 }, description: 'A spirit of tide and ice. Cold bites the foes around it.',
   },
+  // Summon Celestial (SRD 5.2, level 5): a choice of Avenger or Defender form.
   celestial: {
-    id: 'celestial', name: 'Celestial Spirit', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'medium', type: 'celestial', speedFt: 40,
-    abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 16, cha: 16 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
-    attack: { name: 'Radiant Mace', text: 'A blow of holy light.', dice: '1d8', type: 'radiant' },
-    special: 'healingLight', visual: { model: 'knight_gold', scale: 1 }, description: 'A winged spirit of light. Three times a fight it heals a friend it touches (bonus action).',
+    id: 'celestial', name: 'Celestial Spirit', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'large', type: 'celestial', speedFt: 40,
+    abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 14, cha: 16 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Radiant Bow', text: 'A shaft of holy light.', dice: '2d6+2', type: 'radiant' }, forms: ['celestial_avenger', 'celestial_defender'], srd: true, flies: true,
+    special: 'celestialAvenger', visual: { model: 'knight_gold', scale: 1.1 }, description: 'A winged spirit of light, as an avenger or a defender.',
+  },
+  celestial_avenger: {
+    id: 'celestial_avenger', name: 'Celestial Avenger', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'large', type: 'celestial', speedFt: 40,
+    abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 14, cha: 16 }, acBase: 11, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Radiant Bow', text: 'A shaft of holy light.', dice: '2d6+2', type: 'radiant' }, srd: true, flies: true,
+    special: 'celestialAvenger', visual: { model: 'knight_gold', scale: 1.1 }, description: 'A winged archer of light. Flies. Radiant Bow from 150 ft. Healing Touch once.',
+  },
+  celestial_defender: {
+    id: 'celestial_defender', name: 'Celestial Defender', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'large', type: 'celestial', speedFt: 40,
+    abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 14, cha: 16 }, acBase: 13, hpBase: 40, hpPerLevel: 10,
+    attack: { name: 'Radiant Mace', text: 'A blow of holy light that shields a friend.', dice: '1d10+3', type: 'radiant' }, srd: true, flies: true,
+    special: 'celestialDefender', visual: { model: 'knight_gold', scale: 1.25 }, description: 'A winged guardian of light. Flies. +2 Armor Class. Its mace hits give a friend temporary hit points. Healing Touch once.',
   },
   dragon: {
     id: 'dragon', name: 'Drake Spirit', spell: 'Call Drake Spirit', baseLevel: 5, size: 'large', type: 'dragon', speedFt: 40,
@@ -231,14 +273,20 @@ export function casterProfile(c: Pick<Creature, 'abilities' | 'proficiencyBonus'
  */
 export const SUMMON_TUNING = { hpScale: 0.7 };
 
+/** "1d12+3" plus the spell level folded into one modifier: "1d12+9" (dice notation takes a single modifier). */
+function plusLevel(dice: string, lv: number): string {
+  const m = /^(\d+d\d+)(?:\+(\d+))?$/.exec(dice);
+  return m ? `${m[1]}+${Number(m[2] ?? 0) + lv}` : `${dice}+${lv}`;
+}
+
 /** The numbers of a template at a spell level (see the table above). */
 export function templateStats(t: Template, level: number): { ac: number; hp: number; attacks: number; damage: string } {
   const lv = Math.max(1, Math.floor(level));
   return {
     ac: t.acBase + lv,
-    hp: Math.max(10, Math.round((t.hpBase + t.hpPerLevel * (lv - t.baseLevel)) * SUMMON_TUNING.hpScale)),
+    hp: Math.max(10, Math.round((t.hpBase + t.hpPerLevel * (lv - t.baseLevel)) * (t.srd ? 1 : SUMMON_TUNING.hpScale))),
     attacks: Math.max(1, Math.floor(lv / 2)),
-    damage: `${t.attack.dice}+${lv}`,
+    damage: plusLevel(t.attack.dice, lv),
   };
 }
 
@@ -264,6 +312,8 @@ export interface ScaledSpec {
   uncapped?: boolean;
   /** The template is drawn from this list by the cast's roll (Call Elemental Spirit: the element is chosen for you). */
   pickFrom?: TemplateId[];
+  /** The form of a template that has `forms` (Demon, Devil, Yugoloth; Avenger, Defender): the spirit is built as this one (default: the first). */
+  form?: TemplateId;
 }
 
 /**
@@ -334,6 +384,27 @@ export function aidSpec(template: TemplateId, level: number, concentration: bool
   return { mode: 'scaled', id: `aid:${template}:${level}:${concentration ? 1 : 0}${name ? `:${name}` : ''}`, label: 'An ally answers the call', template, level, concentration, ...(name ? { name } : {}) };
 }
 
+/** What the choice of a form looks at (Summon Fiend, Summon Celestial): the foes and the caster's side when the spirit is called. */
+export interface FormContext {
+  /** Living foes. */
+  foes: number;
+  /** Cells to the nearest foe. */
+  nearest: number;
+  /** A friend (the caster too) is under 60% of its hit points. */
+  hurt: boolean;
+}
+
+/**
+ * The form a spirit takes (the bot or a monster picks it; there is no form menu yet). Fiend: far foes - Devil (flies, hurls flame); a crowd -
+ * Demon (Death Throes); a pair - Yugoloth (teleports onto the weak); one big foe - Demon (the hardest bite). Celestial: Defender when a friend
+ * is hurt or the foes crowd in, else Avenger (the bow).
+ */
+export function chooseForm(template: TemplateId, ctx: FormContext): TemplateId | undefined {
+  if (template === 'cinder') return ctx.nearest >= 4 ? 'fiend_devil' : ctx.foes >= 3 || ctx.foes <= 1 ? 'fiend_demon' : 'fiend_yugoloth';
+  if (template === 'celestial') return ctx.hurt || ctx.foes >= 3 ? 'celestial_defender' : 'celestial_avenger';
+  return undefined;
+}
+
 /** The four elemental spirits a Call Elemental Spirit cast draws from. */
 export const ELEMENT_TEMPLATES: TemplateId[] = ['element_air', 'element_earth', 'element_fire', 'element_water'];
 
@@ -370,7 +441,8 @@ export function getSummonSpec(id: string): SummonSpec | undefined {
  */
 export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile): MonsterDef {
   if (spec.template === 'spirit_weapon') return spiritWeaponDef(level, caster);
-  const t = TEMPLATES[spec.template];
+  const parent = TEMPLATES[spec.template];
+  const t = parent.forms ? TEMPLATES[spec.form && parent.forms.includes(spec.form) ? spec.form : (parent.forms[0] as TemplateId)] : parent;
   const st = templateStats(t, level);
   const lv = Math.max(1, Math.floor(level));
   const half = Math.max(1, Math.floor(lv / 2));
@@ -383,6 +455,7 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
   const auras: MonsterAura[] = [];
   const resistances: DamageType[] = [];
   const immunities: DamageType[] = [];
+  const conditionImmunities: Condition[] = [];
   let deathBurst: MonsterDef['deathBurst'];
   switch (t.special) {
     case 'packTactics':
@@ -397,18 +470,53 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
         targeting: { kind: 'point', range: 6, area: { shape: 'sphere', size: 0 } }, effects: ['blink'],
       });
       break;
-    case 'cinderBurst':
-      immunities.push('fire');
-      deathBurst = { label: 'Cinder burst', radius: 1, save: 'dex', dc: caster.dc, damage: `${Math.max(2, lv)}d4`, type: 'fire' };
+    // Summon Fiend (SRD 5.2): Magic Resistance (set when it is built), resistance to fire, immunity to poison. Death Throes, Hurl Flame or Claws by form.
+    case 'fiendDemon':
+      resistances.push('fire');
+      immunities.push('poison');
+      conditionImmunities.push('poisoned');
+      // Death Throes: 10 ft around it, Dexterity save, 2d10 + the spell's level fire (friend and foe alike, as in the SRD).
+      deathBurst = { label: 'Death Throes', radius: 2, save: 'dex', dc: caster.dc, damage: `2d10+${lv}`, type: 'fire', after: 'burning' };
+      break;
+    case 'fiendDevil':
+      resistances.push('fire');
+      immunities.push('poison');
+      conditionImmunities.push('poisoned');
+      // Hurl Flame: a ranged spell attack, 150 ft.
+      atk.icon = 'spell';
+      atk.targeting = { kind: 'creature', melee: false, range: 30 };
+      atk.description = 'Ranged spell attack, 150 ft: fire damage. Devil\'s Sight: magical darkness does not stop its sight.';
+      break;
+    case 'fiendYugoloth':
+      resistances.push('fire');
+      immunities.push('poison');
+      conditionImmunities.push('poisoned');
+      // Fiendish Teleportation: right after a Claws attack hits or misses it may teleport up to 30 ft to an open space it can see.
+      atk.effects = ['teleportAfter'];
+      atk.description = 'Melee attack. Right after it hits or misses, the yugoloth can teleport up to 30 ft to an open space it can see.';
+      break;
+    // Summon Celestial (SRD 5.2): resistance to radiant, immune to charm and fright, flies, Healing Touch once.
+    case 'celestialAvenger':
+    case 'celestialDefender':
+      resistances.push('radiant');
+      conditionImmunities.push('charmed', 'frightened');
+      if (t.special === 'celestialAvenger') {
+        atk.icon = 'spell';
+        atk.targeting = { kind: 'creature', melee: false, range: 30 };
+        atk.description = 'Ranged spell attack, 150 ft: radiant damage.';
+      } else {
+        // Radiant Mace: a hit also gives a friend within 10 ft of the celestial temporary hit points (1d10 + the spell level).
+        atk.effects = [`maceWard:1d10+${lv}`];
+        atk.description = 'Melee attack: radiant damage, and a friend within 10 ft gains temporary hit points.';
+      }
+      // Healing Touch (once per day): the SRD action, 2d8 + 2 + the spell's level.
+      actions.push({
+        id: 'healing_touch', name: 'Healing Touch', description: `Heal a friend you touch for 2d8+${2 + lv}. Once.`, icon: 'heal', cost: 'action',
+        targeting: { kind: 'creature', melee: true, range: 1, friendly: true }, heal: `2d8+${2 + lv}`, uses: { resource: 'Healing Touch', amount: 1 }, effects: ['spiritHeal'],
+      });
       break;
     case 'ironBody':
       resistances.push('bludgeoning', 'piercing', 'slashing');
-      break;
-    case 'healingLight':
-      actions.push({
-        id: 'healing_light', name: 'Healing Light', description: 'Bonus action: heal a friend within reach.', icon: 'heal', cost: 'bonus',
-        targeting: { kind: 'creature', melee: true, range: 1, friendly: true }, heal: `1d8+${lv}`, uses: { resource: 'Healing Light', amount: 3 }, effects: ['spiritHeal'],
-      });
       break;
     case 'dragonBreath':
       actions.push({
@@ -450,7 +558,7 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
   return {
     id: `summon_${t.id}`, name: spec.name ?? t.name, size: spec.size ?? t.size, type: t.type, cr: Math.max(0.125, lv / 2), xp: 0,
     ac: st.ac, hp: st.hp, hpDice: '1d1', speedFt: t.speedFt, abilities: { ...t.abilities }, proficiencyBonus: Math.max(2, caster.attack - 2),
-    saveProficiencies: [], resistances, vulnerabilities: [], immunities, conditionImmunities: [],
+    saveProficiencies: [], resistances, vulnerabilities: [], immunities, conditionImmunities,
     traits, actions, visual: { ...(spec.visual ?? t.visual) }, themes: [], role: 'standard', description: t.description,
     ...(auras.length > 0 ? { auras } : {}), ...(deathBurst ? { deathBurst } : {}),
   };
@@ -484,10 +592,11 @@ export interface SummonPlan {
 }
 
 /** Plan a summon: `room` is how many more may stand on the side, `roll` picks the table entry of a random spec, `caster` is the summoner's own profile (a spec's fixed one wins). */
-export function planSummon(spec: SummonSpec, depth: number, room: number, roll: number, caster: CasterProfile): SummonPlan {
+export function planSummon(spec: SummonSpec, depth: number, room: number, roll: number, caster: CasterProfile, form?: TemplateId): SummonPlan {
   if (spec.mode === 'scaled') {
     const level = spec.uncapped ? spec.level : Math.min(spec.level, depthLevelCap(depth));
-    const use = spec.pickFrom ? { ...spec, template: spec.pickFrom[roll % spec.pickFrom.length] as TemplateId } : spec;
+    const picked = spec.pickFrom ? { ...spec, template: spec.pickFrom[roll % spec.pickFrom.length] as TemplateId } : spec;
+    const use = form ? { ...picked, form } : picked;
     return { defs: room > 0 ? [{ def: scaledDef(use, level, spec.caster ?? caster), scaledLevel: level }] : [], extra: 0 };
   }
   const chosen = spec.random ? [spec.slots[roll % spec.slots.length] as string[]] : spec.slots;
@@ -506,6 +615,10 @@ export function makeSummon(def: MonsterDef, id: string, pos: GridPos, summoner: 
   c.faction = summoner.faction === 'enemy' ? 'enemy' : 'ally';
   c.resources[SUMMON_FLAG] = { ...flagPool(summoner.id), name: summoner.id };
   if (def.id === 'summon_spirit_weapon') c.resources[SPIRIT_WEAPON_FLAG] = flagPool('spiritWeapon');
+  // Summon Fiend and Summon Celestial forms: Magic Resistance, flight (the hidden flags the engine reads).
+  const t = TEMPLATES[def.id.replace(/^summon_/, '') as TemplateId];
+  if (t?.magicResistance) c.resources['_magicResistance'] = flagPool('magicResistance');
+  if (t?.flies) c.resources['_flying'] = flagPool('flying');
   return c;
 }
 

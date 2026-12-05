@@ -84,7 +84,7 @@ describe('new templates', () => {
   const def = (t: TemplateId, level: number): MonsterDef => scaledDef({ mode: 'scaled', id: 't', label: 't', template: t, level, concentration: true }, level, caster);
 
   it('give each exactly one special', () => {
-    expect(def('celestial', 5).actions.find((a) => a.id === 'healing_light')?.heal).toBe('1d8+5');
+    expect(def('celestial', 5).actions.find((a) => a.id === 'healing_touch')?.heal).toBe('2d8+7');
     expect(def('celestial', 5).type).toBe('celestial');
     const breath = def('dragon', 5).actions.find((a) => a.id === 'drake_breath');
     expect(breath?.recharge).toBe(5);
@@ -99,7 +99,7 @@ describe('new templates', () => {
   it('follow the level formulas (AC = base + level, damage = die + level)', () => {
     const d = def('celestial', 7);
     expect(d.ac).toBe(TEMPLATES.celestial.acBase + 7);
-    expect(d.actions.find((a) => a.id === 'summon_attack')?.damage?.[0]?.dice).toBe('1d8+7');
+    expect(d.actions.find((a) => a.id === 'summon_attack')?.damage?.[0]?.dice).toBe('2d6+9');
     expect(d.actions.find((a) => a.id === 'multiattack')?.multiattack?.length).toBe(3);
   });
 
@@ -147,12 +147,12 @@ describe('player summon spells in the engine', () => {
     const { combat } = heroFight(paladin(17), [dummy(500)]);
     combat.execute({ type: 'action', actionId: 'spell_call_celestial_spirit' });
     const s = summonsOf(combat)[0]!;
-    expect(s.name).toBe('Celestial Spirit');
+    expect(s.name).toBe('Celestial Avenger');
     expect(s.ac).toBe(16);
-    expect(s.actions.some((a) => a.id === 'healing_light')).toBe(true);
+    expect(s.actions.some((a) => a.id === 'healing_touch')).toBe(true);
   });
 
-  it('the celestial spirit heals a hurt hero with Healing Light (ally AI, bonus action)', () => {
+  it('the celestial spirit heals a hurt hero with Healing Touch (ally AI)', () => {
     const { combat, hero } = heroFight(paladin(17), [dummy(500)]);
     combat.execute({ type: 'action', actionId: 'spell_call_celestial_spirit' });
     hero.hp = Math.floor(hero.maxHp * 0.3);

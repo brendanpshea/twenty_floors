@@ -132,7 +132,7 @@ describe('Cleric class data', () => {
 });
 
 describe('Dawnfire features in a fight', () => {
-  it('Warding Flare: a reaction that makes a hit against the cleric roll twice (three uses), with temporary hit points from level 6', () => {
+  it('Warding Flare: a reaction that makes a hit against the cleric roll twice (3 to 5 uses, short rest from level 6), with temporary hit points from level 6', () => {
     const goblin = MONSTERS.find((m) => m.id === 'goblin_warrior') as MonsterDef;
     const run = (level: number): { used: number; temp: number } => {
       let used = 0;
@@ -149,7 +149,7 @@ describe('Dawnfire features in a fight', () => {
           else createPartyDriver('close').playTurn(combat, arena);
           temp = Math.max(temp, hero.tempHp);
         }
-        used += 3 - (hero.resources['wardingFlare']?.current ?? 3);
+        used += (hero.resources['wardingFlare']?.max ?? 3) - (hero.resources['wardingFlare']?.current ?? 3);
         temp = Math.max(temp, hero.tempHp);
       }
       return { used, temp };
@@ -159,6 +159,12 @@ describe('Dawnfire features in a fight', () => {
     expect(run(3).used).toBeGreaterThan(0);
     expect(run(3).temp).toBe(0);
     expect(run(6).temp).toBeGreaterThan(0);
+    // Uses grow with Wisdom and come back on a short rest from level 6; the temp hit points grow with level (2d6 + WIS + level).
+    expect([3, 6, 8, 12, 17].map((l) => cleric(l).resources['wardingFlare']?.max)).toEqual([3, 3, 4, 5, 5]);
+    expect(cleric(5).resources['wardingFlare']?.refresh).toBe('longRest');
+    expect(cleric(6).resources['wardingFlare']?.refresh).toBe('shortRest');
+    expect(run(17).temp).toBeGreaterThan(run(6).temp);
+    expect(run(17).temp).toBeGreaterThanOrEqual(17 + 2 + 3);
   });
 
   it('Dawnfire Burst is a Channel Divinity burst of fire that hurts foes only (30 ft, Constitution save); Corona of Light raises its DC', () => {

@@ -97,11 +97,11 @@ const FEATURES: ClassFeature[] = [
   { level: 2, name: 'Divine Spark', summary: 'Channel Divinity: heal an ally within 30 ft for 1d8 + Wisdom modifier, or burn a foe (Constitution save, radiant, half on a save). More dice at 7, 13 and 18.' },
   { level: 2, name: 'Turn Undead', summary: 'Channel Divinity, action: undead and fiends within 30 ft make a Wisdom save or are Frightened for a minute.' },
   { level: 3, name: 'Dawnfire Domain', summary: 'HOUSE RULE (our own domain, after the SRD Light Domain): Burning Hands, Faerie Fire, Scorching Ray, Fireball, Fire Shield and Flame Strike are always prepared.', subclass: DAWNFIRE },
-  { level: 3, name: 'Warding Flare', summary: 'Reaction, three uses per long rest: a flare of light gives disadvantage to a foe within 30 ft that would hit you.', subclass: DAWNFIRE },
+  { level: 3, name: 'Warding Flare', summary: 'Reaction, Wisdom modifier uses (about 3 to 5) per long rest: a flare of light makes a foe within 30 ft reroll an attack that would hit you, taking the lower roll.', subclass: DAWNFIRE },
   { level: 3, name: 'Dawnfire Burst', summary: 'Channel Divinity, action: flame and light burst around you. Foes within 30 ft make a Constitution save or take 2d10 + your level fire damage (half on a save).', subclass: DAWNFIRE },
   { level: 4, ...ASI_FEATURE },
   { level: 5, name: 'Sear Undead', summary: 'When you Turn Undead, the undead that fail also take radiant damage (Wisdom modifier d8s).' },
-  { level: 6, name: 'Improved Warding Flare', summary: 'Warding Flare also gives you temporary hit points (2d6 + Wisdom modifier).', subclass: DAWNFIRE },
+  { level: 6, name: 'Improved Warding Flare', summary: 'Warding Flare uses come back on a short rest (SRD), and each use gives temporary hit points: 2d6 + Wisdom modifier + cleric level (HOUSE RULE).', subclass: DAWNFIRE },
   // HOUSE RULE: the SRD makes Blessed Strikes a choice (Divine Strike or Potent Spellcasting); the Dawnfire cleric gets both, with fire.
   { level: 7, name: 'Blessed Strikes', summary: 'Weapon hits deal an extra 1d8 fire damage (your cantrips already add Wisdom, a HOUSE RULE from level 1).' },
   { level: 8, ...ASI_FEATURE },
@@ -220,8 +220,12 @@ export function buildCleric(h: ClericHelpers): ClassDef {
       const out: Record<string, ResourcePool> = {};
       const n = clericChannelUses(level);
       if (n > 0) out['channelDivinity'] = { name: 'Channel Divinity', current: n, max: n, refresh: 'longRest' };
-      // HOUSE RULE: Warding Flare has three uses (the SRD's Wisdom modifier, at least 1, is not known here).
-      if (level >= 3) out['wardingFlare'] = { name: 'Warding Flare', current: 3, max: 3, refresh: 'longRest' };
+      // Warding Flare: the SRD gives Wisdom modifier uses (at least 1) and, from Improved Warding Flare (level 6), a short rest brings them back.
+      // Class pools do not know the ability score, so the count follows the Wisdom a cleric usually has: 3 (WIS 16-17), 4 at level 8 (WIS 18), 5 at level 12 (WIS 20). HOUSE RULE.
+      if (level >= 3) {
+        const uses = level >= 12 ? 5 : level >= 8 ? 4 : 3;
+        out['wardingFlare'] = { name: 'Warding Flare', current: uses, max: uses, refresh: level >= 6 ? 'shortRest' : 'longRest' };
+      }
       return out;
     },
     shortRestRecovery: { channelDivinity: 1 },

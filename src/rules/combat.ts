@@ -56,7 +56,7 @@ import { markCast, smiteCast, smiteDice, trivialFight } from './riders';
 import { parseRuneFx, runeAction, runeElement } from './runed';
 import { CONTROL_RUNES } from '../data/runedWeapons';
 import { lowestSlot, spendSlot } from './slots';
-import { LASTS_FLAG, SUMMON_FLAG, SUMMON_CAP, SUMMON_FIGHTS, casterProfile, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
+import { LASTS_FLAG, SUMMON_FLAG, SUMMON_CAP, SUMMON_FIGHTS, casterProfile, chooseForm, getSummonSpec, isSummon, makeSummon, planSummon, summonCells, summonerOf } from './summon';
 import { slimeProof } from './hazardView';
 import { avoidsTrap, liveTrapAt, springTrap, rollTrapDice, type TrapInstance, type TrapIO } from './traps';
 import { HAZARD_TUNING, iceColdDice, iceEscapeDc, slimeDc, slimeDice, ventDc, ventDice, type PlacedHazard } from '../core/hazards';
@@ -1658,18 +1658,22 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     guided.delete(tgt.id);
     sapped.delete(att.id);
-    // Warding Flare (Cleric, Dawnfire Domain, HOUSE RULE): a flare of light imposes disadvantage on an attack that would hit the cleric (a reaction, taken
-    // automatically against a normal roll from a foe within 30 ft; Wisdom modifier uses a long rest).
+    // Warding Flare (Cleric, Dawnfire Domain): a flare of light imposes disadvantage on an attack that would hit the cleric (a reaction, taken automatically
+    // against a foe within 30 ft). Smart: it works on any hit it can turn (advantage cancels to a normal roll; an attack already at disadvantage is left alone),
+    // and before level 6 (no short-rest refresh) the last use is kept for crits and big foes. HOUSE RULE: Improved Warding Flare temp HP are 2d6 + WIS + level.
     const flare = tgt.resources['wardingFlare'];
-    if ((outcome === 'hit' || outcome === 'crit') && flare && flare.current > 0 && s.mode === 'normal' && !noReaction(tgt) && areHostile(att, tgt) && chebyshev(att.pos, tgt.pos) <= 6) {
+    if (
+      (outcome === 'hit' || outcome === 'crit') && flare && flare.current > 0 && s.mode !== 'disadvantage' && !noReaction(tgt) && areHostile(att, tgt) && chebyshev(att.pos, tgt.pos) <= 6 &&
+      (flare.current > 1 || hasFlag(tgt, 'improvedFlare') || outcome === 'crit' || roleOf(att) === 'boss' || roleOf(att) === 'elite')
+    ) {
       flare.current -= 1;
       const second = rollD20('normal', att);
-      if (second.d20 < r.d20) r = second;
+      r = s.mode === 'advantage' ? second : second.d20 < r.d20 ? second : r;
       outcome = classify(r.d20, bonus, ac, s.critMin);
       feature(tgt, 'wardingFlare', 'Warding Flare', { targetId: att.id });
       log(`${tgt.name}'s Warding Flare dazzles ${att.name}.`);
       // Improved Warding Flare (level 6): temporary hit points too.
-      if (hasFlag(tgt, 'improvedFlare')) tgt.tempHp = Math.max(tgt.tempHp, rollDice(rng, '2d6').total + Math.max(0, abilityMod(tgt.abilities.wis)));
+      if (hasFlag(tgt, 'improvedFlare')) tgt.tempHp = Math.max(tgt.tempHp, rollDice(rng, '2d6').total + Math.max(0, abilityMod(tgt.abilities.wis)) + (tgt.level ?? 0));
     }
     if ((outcome === 'miss' || outcome === 'fumble') && canInspire(att)) {
       (att.resources['inspiration'] as { current: number }).current -= 1;
@@ -2594,7 +2598,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'), hourLong ? 100 : undefined);
     const room = SUMMON_CAP - sideSummons(c).length;
     const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : spec.mode === 'scaled' && spec.pickFrom ? rng.int(0, spec.pickFrom.length - 1) : 0;
-    const plan = planSummon(spec, depth, room, roll, casterProfile(c));
+    // Summon Fiend and Summon Celestial: the form (Demon, Devil, Yugoloth; Avenger, Defender) is picked from the fight.
+    const foesNow = all.filter((o) => isAlive(o) && areHostile(c, o) && !isObject(o));
+    const form = spec.mode === 'scaled' ? chooseForm(spec.template, {
+      foes: foesNow.length,
+      nearest: foesNow.reduce((m, o) => Math.min(m, chebyshev(c.pos, o.pos)), 99),
+      hurt: all.some((o) => isAlive(o) && areAllies(o, c) && !isObject(o) && o.hp < o.maxHp * 0.6),
+    }) : undefined;
+    const plan = planSummon(spec, depth, room, roll, casterProfile(c), form);
     const foe = all.filter((o) => isAlive(o) && areHostile(c, o)).sort((x, y) => chebyshev(c.pos, x.pos) - chebyshev(c.pos, y.pos))[0];
     const cells = summonCells(nav, c.pos, plan.defs.length, (p) => occupiedBy(p) !== undefined || (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined), foe?.pos);
     if (a.effects?.includes('summonItem')) summonItemUsed.add(c.id);
@@ -3934,8 +3945,56 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function resolveOn(att: Creature, a: ActionDef, tgt: Creature, reaction = false, name: string = a.name): void {
+    const before = tgt.hp + tgt.tempHp;
     resolveOnInner(att, a, tgt, reaction, name);
+    // Summon Celestial, Defender's Radiant Mace: a hit gives a friend within 10 ft temporary hit points (the caster first, else the most hurt).
+    const ward = a.effects ? fxVal(a, 'maceWard') : undefined;
+    if (ward !== undefined && isAlive(att) && tgt.hp + tgt.tempHp < before) {
+      const near = all.filter((o) => isAlive(o) && o !== att && areAllies(o, att) && !isObject(o) && chebyshev(o.pos, att.pos) <= 2);
+      const pick = near.sort((x, y) => (summonerOf(att) === y.id ? 1 : 0) - (summonerOf(att) === x.id ? 1 : 0) || x.hp / x.maxHp - y.hp / y.maxHp)[0];
+      if (pick) {
+        const amount = rollDice(rng, ward).total;
+        if (amount > pick.tempHp) {
+          pick.tempHp = amount;
+          feature(att, 'maceWard', 'Radiant Mace', { targetId: pick.id, amount });
+          log(`${att.name}'s Radiant Mace gives ${pick.name} ${amount} temporary hit points.`);
+        }
+      }
+    }
+    // Summon Fiend, Yugoloth's Claws: right after the attack it may teleport up to 30 ft to an open space it can see.
+    if (a.effects?.includes('teleportAfter') && isAlive(att)) fiendTeleport(att);
     if (a.attack && !reaction && isAlive(att) && areHostile(att, tgt)) wardenCover(att, tgt);
+  }
+
+  /**
+   * Fiendish Teleportation (Yugoloth): when it has no foe next to it, or is hemmed in by two or more, it teleports (up to 30 ft, a space it
+   * can see) next to the weakest foe that has the fewest other foes around it.
+   */
+  function fiendTeleport(c: Creature): void {
+    const foes = all.filter((o) => isAlive(o) && areHostile(c, o) && !isObject(o));
+    if (foes.length === 0) return;
+    const adjacent = (p: GridPos): number => foes.filter((o) => chebyshev(o.pos, p) <= 1).length;
+    const here = adjacent(c.pos);
+    const hereWeakest = Math.min(...foes.filter((o) => chebyshev(o.pos, c.pos) <= 1).map((o) => o.hp), Infinity);
+    let best: { p: GridPos; score: number } | undefined;
+    for (let dy = -6; dy <= 6; dy++) {
+      for (let dx = -6; dx <= 6; dx++) {
+        const p = { x: c.pos.x + dx, y: c.pos.y + dy };
+        if ((dx === 0 && dy === 0) || !nav.inBounds(p) || !nav.isWalkable(p) || nav.hazardAt(p) !== 'none' || occupiedBy(p, c.id) || !nav.hasLineOfSight(c.pos, p)) continue;
+        if (options.traps !== undefined && liveTrapAt(options.traps, p) !== undefined) continue;
+        const n = adjacent(p);
+        if (n === 0) continue;
+        const weakest = Math.min(...foes.filter((o) => chebyshev(o.pos, p) <= 1).map((o) => o.hp));
+        const score = weakest + n * 20;
+        if (!best || score < best.score) best = { p, score };
+      }
+    }
+    // Worth it: nothing next to it, hemmed in by two or more, or a much weaker foe to reach.
+    if (!best || (here >= 2 && adjacent(best.p) >= here) || (here === 1 && best.score - 20 > hereWeakest * 0.6)) return;
+    c.pos = { x: best.p.x, y: best.p.y };
+    emit({ type: 'move', creatureId: c.id, path: [{ x: best.p.x, y: best.p.y }] });
+    feature(c, 'fiendishTeleportation', 'Fiendish Teleportation', {});
+    log(`${c.name} teleports.`);
   }
 
   /** Warden (feat): when a creature within reach attacks an ally of the Warden (not the Warden), the Warden's Reaction is a melee attack on it. */
