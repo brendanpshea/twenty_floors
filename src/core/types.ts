@@ -1120,8 +1120,8 @@ export type PassiveEffect =
   | { type: 'unarmoredBaseAc'; ac: number }
   /** On a shield: it floats beside the bearer, so a two-handed weapon can be used with it (Animated Shield). */
   | { type: 'handsFree' }
-  /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). */
-  | { type: 'castSpell'; spellId: string; charges: number; saveDc?: number; attackBonus?: number }
+  /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). `extra`: the most extra charges one cast may spend to cast at a higher level (SRD wands: +1 spell level per extra charge); each is its own action. */
+  | { type: 'castSpell'; spellId: string; charges: number; saveDc?: number; attackBonus?: number; extra?: number }
   /** Narrow flight: crosses pits, lava and water freely, cannot end a move over a pit or lava, cannot be pushed into one. */
   | { type: 'flight' }
   /**

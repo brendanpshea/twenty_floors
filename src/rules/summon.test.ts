@@ -135,9 +135,9 @@ describe('summoning in a fight', () => {
   });
 
   it('vanishes with the fight, without a body, XP or death event', () => {
-    const f = fight(['elemental_gem_water'], { foe: 'giant_rat' });
+    const f = fight(['bag_of_tricks_gray'], { foe: 'giant_rat' });
     f.foe.maxHp = f.foe.hp = 1;
-    f.combat.execute({ type: 'action', actionId: 'summon_elemental_gem_water' });
+    f.combat.execute({ type: 'action', actionId: 'summon_bag_of_tricks_gray' });
     const s = summons(f.combat)[0] as Creature;
     const ev: GameEvent[] = [];
     for (let i = 0; i < 20 && !f.combat.isOver; i++) {

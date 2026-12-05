@@ -1,7 +1,7 @@
 import type { ItemDef, PlayerCharacter } from '../core/types';
 import { isArcher } from './archer';
 import { finalAbilities, toCreature } from './character';
-import { GEAR_SCHEDULE, scheduledGear, scheduledWorn, type GearBuild, type ScheduledGear } from './gearSchedule';
+import { GEAR_SCHEDULE, scheduledCharged, scheduledGear, scheduledWorn, type GearBuild, type ScheduledGear } from './gearSchedule';
 import { getItem } from './items';
 
 /**
@@ -38,4 +38,10 @@ export function scheduledGearFor(pc: PlayerCharacter): ScheduledGear {
   const out = scheduledGear(pc.level, pc.equipped);
   if (gearBuildOf(pc).style === 'twoWeapon' && pc.level >= GEAR_SCHEDULE.speedFrom && getItem('scimitar_of_speed')) out.offHand = 'scimitar_of_speed';
   return out;
+}
+
+/** The charged items the schedule gives this hero beyond `scheduledWornFor` (Warlock only; see GEAR_SCHEDULE.casterCharged). */
+export function scheduledChargedFor(pc: PlayerCharacter): { pack: string[]; wand?: { id: string; replaces: string[] } } {
+  if (pc.build.classId !== 'warlock') return { pack: [] };
+  return scheduledCharged(pc.level);
 }

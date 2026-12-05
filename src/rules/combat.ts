@@ -2606,7 +2606,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!spec) return;
     // A hero's spirit is held for up to an hour (3 fights): the round counter of its concentration is long.
     // Spiritual Weapon is the exception: 1 minute (10 rounds), one fight.
-    const hourLong = specId.startsWith('cast:') && c.faction === 'player' && !(spec.mode === 'scaled' && spec.template === 'spirit_weapon');
+    const hourLong = (specId.startsWith('cast:') || specId.startsWith('gem_')) && c.faction === 'player' && !(spec.mode === 'scaled' && spec.template === 'spirit_weapon');
     if (spec.concentration) beginConcentration(c, a, a.name, () => dismissSummonsOf(c.id, 'concentration'), hourLong ? 100 : undefined);
     const room = SUMMON_CAP - sideSummons(c).length;
     const roll = spec.mode === 'monsters' && spec.random ? rng.int(0, spec.slots.length - 1) : spec.mode === 'scaled' && spec.pickFrom ? rng.int(0, spec.pickFrom.length - 1) : 0;

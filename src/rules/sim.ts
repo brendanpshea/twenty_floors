@@ -187,11 +187,15 @@ export function threatUse(combat: CombatApi, c: Creature): Command | null {
  * (one a fight): a boss or elite (or a boss-kit foe) in it, or the hero outnumbered by three foes or more. The strongest ready one first.
  */
 export function summonUse(combat: CombatApi, c: Creature): Command | null {
-  if (combat.turn.actionUsed || combat.round > 3) return null;
+  if (combat.turn.actionUsed) return null;
   const foes = combat.creatures().filter((o) => isAlive(o) && o.faction === 'enemy');
   const allies = combat.creatures().filter((o) => isAlive(o) && o.faction !== 'enemy' && !hasFlag(o, 'summon'));
   const big = foes.some((o) => ['boss', 'elite'].includes(MONSTERS.find((m) => m.id === o.defId)?.role ?? '') || kitOf(o) !== undefined || o.resources['_boss'] !== undefined);
-  if (!big && foes.length < Math.max(3, allies.length + 2)) return null;
+  // A fight going badly (the hero at half hit points or less against two foes or more, or a boss) is a reason at any round: a spirit that
+  // takes the blows is worth more then than at the start.
+  const losing = c.hp <= c.maxHp * 0.5 && (foes.length >= 2 || big);
+  if (combat.round > 3 && !losing) return null;
+  if (!big && !losing && foes.length < Math.max(3, allies.length + 2)) return null;
   const ready = c.actions.filter((a) => a.id.startsWith('summon_') && a.effects?.includes('summonItem') && combat.canUse(a.id).ok);
   // The once-a-floor items first (they come back); a gem or horn (used up) only when none is left.
   const pick = ready.find((a) => a.description.startsWith('Once a floor')) ?? ready[0];

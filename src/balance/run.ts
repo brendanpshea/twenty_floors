@@ -23,9 +23,11 @@ import {
   suggestedLevelChoices,
   scheduledGearFor,
   scheduledWornFor,
+  scheduledChargedFor,
   bondHeroLevel,
   withScheduledCollar,
   attuneItem,
+  unattuneItem,
   canAttune,
   chestLoot,
   CACHE_RULE,
@@ -65,12 +67,27 @@ export function scheduleGear(pc: PlayerCharacter, smith = fitSmith()): PlayerCha
   }
   // Fully equipped for its level: the worn magic items of the schedule, worn and attuned, in place of whatever was worn.
   const worn = scheduledWornFor(pc).filter((id) => getItem(id));
-  if (worn.length === 0) return next;
+  const charged = scheduledChargedFor(pc);
+  if (worn.length === 0 && charged.pack.length === 0) return next;
   let dressed: PlayerCharacter = { ...next, worn: {}, attuned: [] };
   for (const id of worn) {
     if (!dressed.inventory.some((s) => s.itemId === id)) dressed = { ...dressed, inventory: [...dressed.inventory, { itemId: id, quantity: 1 }] };
     if (getItem(id)?.slot) dressed = equipItem(dressed, id, { resting: true });
     if (getItem(id)?.attunement && canAttune(dressed, id).ok) dressed = attuneItem(dressed, id, { resting: true });
+  }
+  // Charged items (Warlock): pack items as they are; the one attuned wand takes the place of the first attunement it may replace when the three are full.
+  for (const id of charged.pack) if (getItem(id) && !dressed.inventory.some((s) => s.itemId === id)) dressed = { ...dressed, inventory: [...dressed.inventory, { itemId: id, quantity: 1 }] };
+  const wand = charged.wand;
+  if (wand && getItem(wand.id)) {
+    const owned = dressed.inventory.some((s) => s.itemId === wand.id);
+    if (!owned) dressed = { ...dressed, inventory: [...dressed.inventory, { itemId: wand.id, quantity: 1 }] };
+    for (const out of wand.replaces) {
+      if (canAttune(dressed, wand.id).ok) break;
+      if ((dressed.attuned ?? []).some((a) => a.startsWith(out))) dressed = unattuneItem(dressed, (dressed.attuned ?? []).find((a) => a.startsWith(out)) as string, { resting: true });
+    }
+    if (canAttune(dressed, wand.id).ok) dressed = attuneItem(dressed, wand.id, { resting: true });
+    // No attunement to give up (the Amulet, Rod and Staff fill the three): the wand is not carried.
+    else if (!owned) dressed = { ...dressed, inventory: dressed.inventory.filter((s) => s.itemId !== wand.id) };
   }
   return dressed;
 }

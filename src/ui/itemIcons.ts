@@ -104,6 +104,7 @@ function wondrous(id: string, slot: ItemDef['slot'] | undefined): ItemIconName |
   if (id === 'wand_of_magic_missiles') return 'wand_arcane';
   if (id === 'wand_of_fireballs') return 'wand_fire';
   if (id === 'wand_of_lightning_bolts') return 'wand_lightning';
+  if (id === 'wand_of_fear' || id === 'wand_of_paralysis') return 'wand_arcane';
   if (id.startsWith('rod_of_the_pact_keeper') || id.startsWith('wand_of_the_war_mage')) return 'wand_arcane';
   if (id === 'robe_of_the_archmagi') return 'robe_arcane';
   if (id === 'mantle_of_spell_resistance') return 'mantle_arcane';

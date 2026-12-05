@@ -162,6 +162,12 @@ function hudAction(
   if (left !== undefined) out.usesLeft = left;
   // A consumable from a quick slot is named with its stack: "Potion of Healing ×3".
   if ((a.id.startsWith('drink_') || a.id.startsWith('use_')) && left !== undefined) out.name = `${a.name} ×${left}`;
+  // A wand's spell shows the charges left in its pool (a cast may spend more than one): "Fireball (wand), 4 charges".
+  if (a.id.startsWith('itemspell_') && a.uses) {
+    const charges = c.resources[a.uses.resource]?.current ?? 0;
+    out.name = `${a.name}, ${charges} charge${charges === 1 ? '' : 's'}`;
+    out.usesLeft = charges;
+  }
   if (a.id.startsWith('drink_')) out.itemId = a.id.slice(6);
   else if (a.id.startsWith('use_')) out.itemId = a.id.slice(4);
   else {

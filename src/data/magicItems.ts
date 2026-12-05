@@ -61,6 +61,8 @@ export const FAMILY_FACTOR: Readonly<Record<string, number>> = {
   wand_of_lightning_bolts: 0.75,
   wand_of_web: 0.75,
   wand_of_binding: 0.75,
+  wand_of_fear: 0.75,
+  wand_of_paralysis: 0.75,
   staff_of_healing: 0.75,
   staff_of_fire: 0.75,
   staff_of_frost: 0.75,
@@ -1753,40 +1755,40 @@ function build(): MagicFamily[] {
         family: 'wand_of_magic_missiles',
         rarity: 'uncommon',
         attunement: false,
-        passives: [{ type: 'castSpell', spellId: 'magic_missile', charges: regain1d6p1 }],
-        description: `Casts Magic Missile, ${regain1d6p1} times per long rest.`,
+        passives: [{ type: 'castSpell', spellId: 'magic_missile', charges: regain1d6p1, extra: 3 }],
+        description: `SRD: no attunement. Casts Magic Missile, ${regain1d6p1} charges per long rest; each extra charge spent adds a level (a dart).`,
       }),
     ]),
   );
   families.push(
     fam('wand_of_fireballs', 'Wand of Fireballs', [
-      wondrous({
+      spellcasterOnly(wondrous({
         id: 'wand_of_fireballs',
         name: 'Wand of Fireballs',
         family: 'wand_of_fireballs',
         rarity: 'rare',
         attunement: true,
-        passives: [{ type: 'castSpell', spellId: 'fireball', charges: regain1d6p1, saveDc: 15 }],
-        description: `Casts Fireball (DC 15), ${regain1d6p1} times per long rest.`,
-      }),
+        passives: [{ type: 'castSpell', spellId: 'fireball', charges: regain1d6p1, saveDc: 15, extra: 3 }],
+        description: `Casts Fireball (DC 15), ${regain1d6p1} charges per long rest; each extra charge spent adds a level (+1d6).`,
+      })),
     ]),
   );
   families.push(
     fam('wand_of_lightning_bolts', 'Wand of Lightning Bolts', [
-      wondrous({
+      spellcasterOnly(wondrous({
         id: 'wand_of_lightning_bolts',
         name: 'Wand of Lightning Bolts',
         family: 'wand_of_lightning_bolts',
         rarity: 'rare',
         attunement: true,
-        passives: [{ type: 'castSpell', spellId: 'lightning_bolt', charges: regain1d6p1, saveDc: 15 }],
-        description: `Casts Lightning Bolt (DC 15), ${regain1d6p1} times per long rest.`,
-      }),
+        passives: [{ type: 'castSpell', spellId: 'lightning_bolt', charges: regain1d6p1, saveDc: 15, extra: 3 }],
+        description: `Casts Lightning Bolt (DC 15), ${regain1d6p1} charges per long rest; each extra charge spent adds a level (+1d6).`,
+      })),
     ]),
   );
   families.push(
     fam('wand_of_web', 'Wand of Web', [
-      wondrous({
+      spellcasterOnly(wondrous({
         id: 'wand_of_web',
         name: 'Wand of Web',
         family: 'wand_of_web',
@@ -1794,13 +1796,13 @@ function build(): MagicFamily[] {
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'web', charges: regain1d6p1, saveDc: 13 }],
         description: `Casts Web (DC 13), ${regain1d6p1} times per long rest.`,
-      }),
+      })),
     ]),
   );
   // Hold Person costs 2 charges: floor(5 / 2) = 2 casts. Hold Monster (5 charges) is not offered.
   families.push(
     fam('wand_of_binding', 'Wand of Binding', [
-      wondrous({
+      spellcasterOnly(wondrous({
         id: 'wand_of_binding',
         name: 'Wand of Binding',
         family: 'wand_of_binding',
@@ -1808,7 +1810,35 @@ function build(): MagicFamily[] {
         attunement: true,
         passives: [{ type: 'castSpell', spellId: 'hold_person', charges: Math.floor(regain1d6p1 / 2), saveDc: 17 }],
         description: 'Casts Hold Person (DC 17) twice per long rest.',
-      }),
+      })),
+    ]),
+  );
+  // Wand of Fear (SRD, rare, attunement by a spellcaster): the Cone of Fear (2 charges, DC 15 Wisdom); Command is not played. 7 charges: 5 a rest here, so 2 casts.
+  families.push(
+    fam('wand_of_fear', 'Wand of Fear', [
+      spellcasterOnly(wondrous({
+        id: 'wand_of_fear',
+        name: 'Wand of Fear',
+        family: 'wand_of_fear',
+        rarity: 'rare',
+        attunement: true,
+        passives: [{ type: 'castSpell', spellId: 'fear', charges: Math.floor(regain1d6p1 / 2), saveDc: 15 }],
+        description: 'Casts Fear (DC 15), twice per long rest (2 charges each).',
+      })),
+    ]),
+  );
+  // Wand of Paralysis (SRD, rare, attunement by a spellcaster): a ray, 1 charge, DC 15. HOUSE RULE: it casts Hold Monster (a Wisdom save, not the SRD Constitution save).
+  families.push(
+    fam('wand_of_paralysis', 'Wand of Paralysis', [
+      spellcasterOnly(wondrous({
+        id: 'wand_of_paralysis',
+        name: 'Wand of Paralysis',
+        family: 'wand_of_paralysis',
+        rarity: 'rare',
+        attunement: true,
+        passives: [{ type: 'castSpell', spellId: 'hold_monster', charges: regain1d6p1, saveDc: 15 }],
+        description: `Casts Hold Monster (DC 15), ${regain1d6p1} charges per long rest. HOUSE RULE: a Wisdom save (the SRD ray asks Constitution).`,
+      })),
     ]),
   );
   // 8 charges: Cure Wounds at 1 charge each (3 casts) leaves 5 for one Mass Cure Wounds.
@@ -2133,7 +2163,7 @@ function build(): MagicFamily[] {
         rarity,
         attunement: false,
         passives: [{ type: 'summonItem', spec: `gem_${el}`, use: 'consumed' }],
-        description: `Once, in a fight: a ${el} spirit fights for you until the fight ends. The gem is used up.`,
+        description: `Once, in a fight: a ${el} spirit fights for you for an hour (HOUSE RULE: three fights, or until it falls or the floor ends). The gem is used up.`,
       }),
     )),
   );

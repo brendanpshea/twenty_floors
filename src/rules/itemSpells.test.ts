@@ -73,13 +73,14 @@ describe('wands, staffs and other items that grant spells', () => {
       expect(granted.length, item.id).toBeGreaterThan(0);
       for (const a of granted) {
         const key = a.uses?.resource as string;
+        (hero.resources[key] as { current: number; max: number }).current = (hero.resources[key] as { max: number }).max; // an upcast variant spends several charges
         const before = hero.resources[key]?.current as number;
         expect(before, `${item.id} ${a.id}`).toBeGreaterThan(0);
         // One action per turn: take a fresh turn for each spell.
         for (let i = 0; i < 12 && (combat.turn.actionUsed || combat.activeId !== 'player'); i++) combat.execute({ type: 'endTurn' });
         expect(combat.canUse(a.id).ok, `${item.id} ${a.id}: ${combat.canUse(a.id).reason ?? ''}`).toBe(true);
         combat.execute(commandFor(a, hero, foe));
-        expect(hero.resources[key]?.current, `${item.id} ${a.id} charge`).toBe(before - 1);
+        expect(hero.resources[key]?.current, `${item.id} ${a.id} charge`).toBe(before - (a.uses?.amount ?? 1));
       }
       const synced = syncFromCreature(pc, hero);
       const spent = Object.entries(synced.resources).filter(([k, p]) => k.startsWith('charge:') && p.current < p.max);

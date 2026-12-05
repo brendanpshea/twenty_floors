@@ -8,6 +8,7 @@ import { expertPolicy } from './expertPolicy';
 import { itemCatalog, resetItemCatalog, setItemCatalog } from './items';
 import { instantiateMonster } from './monster';
 import { playerPolicy } from './sim';
+import { warlockBuild } from '../balance/builds';
 import { makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
 
@@ -15,8 +16,9 @@ const POTION: ItemDef = { id: 'potion_might', name: 'Potion of Might', kind: 'co
 beforeAll(() => setItemCatalog([...itemCatalog(), POTION]));
 afterAll(() => resetItemCatalog());
 
-function setup(itemId: string, foes: { id: string; x: number; y: number; defId?: string }[], tweak?: (h: Creature) => void) {
-  const pc: PlayerCharacter = { ...createCharacter(makeBuild()), level: 5 };
+function setup(itemId: string, foes: { id: string; x: number; y: number; defId?: string }[], tweak?: (h: Creature) => void, caster = false) {
+  // A spellcaster: the attunement wands (SRD) work only for one.
+  const pc: PlayerCharacter = { ...createCharacter(caster ? warlockBuild('a') : makeBuild()), level: 5 };
   const withItem = { ...pc, inventory: [...pc.inventory, { itemId, quantity: 1 }], attuned: [itemId] };
   const hero = toCreature(withItem, { x: 2, y: 3 });
   hero.maxHp = hero.hp = Math.max(hero.hp, 60);
@@ -34,7 +36,7 @@ const policies: [string, (c: never, n: never) => Command][] = [['naive', playerP
 
 describe.each(policies)('item spells in the %s policy', (_name, policy) => {
   it('throws a fireball at a group and no ally in the blast', () => {
-    const { combat } = setup('wand_of_fireballs', [{ id: 'a', x: 10, y: 3 }, { id: 'b', x: 11, y: 3 }, { id: 'c', x: 10, y: 4 }]);
+    const { combat } = setup('wand_of_fireballs', [{ id: 'a', x: 10, y: 3 }, { id: 'b', x: 11, y: 3 }, { id: 'c', x: 10, y: 4 }], undefined, true);
     const cmd = policy(combat as never, createOpenRoomNav(16, 8) as never);
     expect(cmd).toMatchObject({ type: 'action', actionId: itemSpellActionId('wand_of_fireballs', 'fireball') });
   });

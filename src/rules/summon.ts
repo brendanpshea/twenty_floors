@@ -198,7 +198,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     id: 'element_water', name: 'Water Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
     abilities: { str: 18, dex: 14, con: 18, int: 4, wis: 10, cha: 5 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
     attack: { name: 'Slam', text: 'A crashing wave strikes a foe.', dice: '1d10', type: 'cold' }, element: 'cold',
-    special: 'elementAura', visual: { model: 'slime_cyan', scale: 1.1 }, description: 'A spirit of tide and ice. Cold bites the foes around it.',
+    special: 'elementAura', visual: { model: 'slime_cyan', scale: 1.1 }, description: 'A spirit of tide and ice. Cold bites the foes around it. Guardian (HOUSE RULE): foes of low cunning next to it favour it as a target.',
   },
   // Summon Celestial (SRD 5.2, level 5): a choice of Avenger or Defender form.
   celestial: {
@@ -550,7 +550,7 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
       });
       if (t.element === 'fire' || t.element === 'cold' || t.element === 'lightning') immunities.push(t.element);
       // HOUSE RULE (Guardian): the stone spirit is the one that draws the blows.
-      if (t.id === 'element_earth') traits.push('guardian');
+      if (t.id === 'element_earth' || t.id === 'element_water') traits.push('guardian');
       break;
   }
   if (st.attacks > 1) {

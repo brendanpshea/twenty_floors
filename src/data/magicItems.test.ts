@@ -79,6 +79,8 @@ const EXPECTED_COUNTS: Record<string, number> = {
   wand_of_lightning_bolts: 1,
   wand_of_web: 1,
   wand_of_binding: 1,
+  wand_of_fear: 1,
+  wand_of_paralysis: 1,
   elemental_gem: 4,
   bag_of_tricks: 3,
   figurine_of_wondrous_power: 6,
@@ -136,7 +138,7 @@ const SRD_NAMES = [
   'Stone of Good Luck (Luckstone)', 'Dragon Slayer', 'Giant Slayer', 'Vicious Weapon', 'Weapon of Warning', 'Flame Tongue',
   'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking', 'Ring of Evasion', 'Ring of Regeneration', 'Ring of Warmth', 'Ring of Shooting Stars', 'Rod of the Pact Keeper',
   'Boots of the Winterlands', 'Ring of Free Action', 'Cloak of Arachnida', 'Wand of Magic Missiles', 'Wand of Fireballs',
-  'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost', 'Staff of Power', 'Staff of the Magi', 'Robe of the Archmagi', 'Ring of Spell Turning', 'Mantle of Spell Resistance', 'Wand of the War Mage',
+  'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Wand of Fear', 'Wand of Paralysis', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost', 'Staff of Power', 'Staff of the Magi', 'Robe of the Archmagi', 'Ring of Spell Turning', 'Mantle of Spell Resistance', 'Wand of the War Mage',
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
   'Potion of Flying', 'Oil of Slipperiness', 'Potion of Heroism', 'Potion of Growth',
   'Bracers of Archery', 'Oathbow', 'Scimitar of Speed',
@@ -525,7 +527,7 @@ describe('SRD values', () => {
   });
 
   it('uses valid spells and printed save DCs on wands', () => {
-    expect(p('wand_of_fireballs')).toEqual([{ type: 'castSpell', spellId: 'fireball', charges: 5, saveDc: 15 }]);
+    expect(p('wand_of_fireballs')).toEqual([{ type: 'castSpell', spellId: 'fireball', charges: 5, saveDc: 15, extra: 3 }]);
     expect(p('wand_of_web')).toEqual([{ type: 'castSpell', spellId: 'web', charges: 5, saveDc: 13 }]);
     expect(p('wand_of_binding')).toEqual([{ type: 'castSpell', spellId: 'hold_person', charges: 2, saveDc: 17 }]);
     expect(p('circlet_of_blasting')).toEqual([{ type: 'castSpell', spellId: 'scorching_ray', charges: 1, attackBonus: 5 }]);

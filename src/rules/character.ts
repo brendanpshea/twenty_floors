@@ -42,6 +42,7 @@ import {
   spellPools,
   spellToAction,
   trueStrikeBonusDice,
+  upcastAction,
   type Caster,
 } from './spells';
 import { addClericActions } from './clericActions';
@@ -793,7 +794,19 @@ function grantItemSpells(pc: PlayerCharacter, abilities: AbilityScores, actions:
     if (p.saveDc !== undefined && action.save) action.save = { ...action.save, dc: p.saveDc };
     if (p.attackBonus !== undefined && action.attack) action.attack = { bonus: p.attackBonus };
     action.description = `${base.description.replace(' Once per long rest.', '')} From ${item.name}: ${p.charges} charge${p.charges === 1 ? '' : 's'}, back after a long rest.`;
+    // Wands read as "Fireball (wand)": the item's own name is long and the HUD shows the charges left.
+    if (/^Wand of /.test(item.name)) action.name = `${spell.name} (wand)`;
     actions.push(action);
+    // SRD wands (Magic Missiles, Fireballs, Lightning Bolts): each extra charge spent raises the spell one level. One action per extra, drawing on the same pool.
+    for (let n = 1; n <= Math.min(p.extra ?? 0, p.charges - 1); n++) {
+      actions.push({
+        ...upcastAction(action, n),
+        id: `${action.id}_x${n}`,
+        name: `${action.name.replace(' (wand)', '')} +${n} (wand)`,
+        uses: { resource: key, amount: 1 + n },
+        description: `${action.description} Spends ${1 + n} charges: cast as a level ${spell.level + n} spell.`,
+      });
+    }
     const old = pc.resources[key];
     resources[key] = { name: `${item.name}: ${spell.name}`, current: old ? Math.min(old.current, p.charges) : p.charges, max: p.charges, refresh: 'longRest' };
   }

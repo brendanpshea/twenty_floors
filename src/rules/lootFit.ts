@@ -113,7 +113,11 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
       return 1;
     // Summon items (17 of them, one family of four each): rare finds, so each weighs a fraction of the usual wonder (they must not crowd out gear for the build).
     case 'summonItem':
-      return 0.1;
+      // The Warlock, the weakest class (it runs out of Pact slots and hit points in room fights), is the one a spirit helps most.
+      return pc.build.classId === 'warlock' ? 0.6 : 0.1;
+    // Wands and staffs (charges that return on a long rest): the Warlock and the Cleric spend them where the other heroes have no spells at all.
+    case 'castSpell':
+      return pc.build.classId === 'warlock' ? 1.2 : pc.build.classId === 'cleric' ? 0.9 : isSpellcaster(pc) ? 0.7 : 0.3;
     default:
       return 0.6;
   }

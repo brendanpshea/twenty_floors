@@ -68,6 +68,21 @@ export const GEAR_SCHEDULE = {
    */
   casterDropFirstWarlock: ['stone_of_good_luck', 'cloak_of_protection', 'ring_of_protection', 'amulet_of_health'],
   casterDropFirstCleric: ['stone_of_good_luck', 'cloak_of_protection', 'amulet_of_health'],
+  /**
+   * Charged items for the Warlock (the weakest class: it runs out of Pact slots and hit points in room fights). Not worn: they work from the pack.
+   * `pack`: no attunement (the Wand of Magic Missiles is SRD no-attunement; the Elemental Gems are used up, one of each kind a floor).
+   * `wand`: [fromLevel, wandId, replaces] entries for ONE wand that needs attunement by a spellcaster, taking the place of the first worn
+   * attunement in `replaces` (HOUSE RULE swap: the SRD wands need attunement and the Warlock's three are full from 5). The table is EMPTY because
+   * the swap measured worse: Wand of Web at 5 and Fireballs at 9 over the Cloak and the Ring cost the Warlock 6 to 10 points a floor on floors
+   * 5-10 (the AC and saves are worth more than five charges). The attunement wands stay loot, weighted for the Warlock in lootFit.
+   */
+  casterCharged: {
+    pack: [
+      [3, ['wand_of_magic_missiles']],
+      [5, ['wand_of_magic_missiles', 'elemental_gem_earth', 'elemental_gem_water', 'elemental_gem_fire']],
+    ] as [number, string[]][],
+    wand: [] as [number, string, string[]][],
+  },
   /** An attunement is dropped in this order when the list asks for more than ATTUNEMENT_LIMIT: the weakest first. */
   dropFirst: ['stone_of_good_luck', 'ring_of_protection', 'cloak_of_protection'],
   /**
@@ -186,4 +201,11 @@ export function scheduledGear(level: number, equipped: Pick<PlayerCharacter['equ
   if (off?.kind === 'shield') out.offHand = withBonus(baseOf(off.id), at(level, GEAR_SCHEDULE.shieldBonus));
   else if (off?.weapon && equipped.offHand) out.offHand = withBonus(baseOf(equipped.offHand), wb);
   return out;
+}
+
+/** What the schedule gives a Warlock of this level to carry beyond the worn list: pack items, and the one attuned wand with the attunement it replaces. */
+export function scheduledCharged(level: number): { pack: string[]; wand?: { id: string; replaces: string[] } } {
+  const pack = GEAR_SCHEDULE.casterCharged.pack.reduce<string[]>((v, [from, ids]) => (level >= from ? ids : v), []);
+  const w = GEAR_SCHEDULE.casterCharged.wand.reduce<[number, string, string[]] | undefined>((v, e) => (level >= e[0] ? e : v), undefined);
+  return { pack: [...pack], ...(w ? { wand: { id: w[1], replaces: w[2] } } : {}) };
 }

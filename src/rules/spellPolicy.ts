@@ -79,6 +79,8 @@ function itemSpellCommand(combat: CombatApi, c: Creature): Command | null {
   };
   for (const a of spells) {
     const left = c.resources[a.uses?.resource ?? '']?.current ?? 0;
+    // A wand's upcast (extra charges for a level, `..._x1`): only against a boss or when hurt, and only with the charges to spare.
+    if (/_x\d$/.test(a.id) && !(bosses.length > 0 || hurt)) continue;
     const plenty = left >= 2;
     const fx = a.effects ?? [];
     if (a.heal) {
