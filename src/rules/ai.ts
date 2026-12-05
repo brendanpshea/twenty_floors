@@ -2,12 +2,12 @@ import { sparesDowned } from './sparing';
 import type { ActionDef, CombatApi, Command, Creature, DamageType, GameEvent, GridPos, NavGrid } from '../core/types';
 import { attacksLeft } from './combat';
 import { COMMANDERS_STRIKE_ID, RECKLESS_ID } from './actions';
-import { hasCondition } from './conditions';
+import { hasCondition, isIncapacitated } from './conditions';
 import { averageDice } from './dice';
 import { tacticCommand } from './tacticAi';
 import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { isHumanoid } from './monster';
-import { creatureTactic } from './tactics';
+import { creatureTactic, seeksSoftTarget } from './tactics';
 import { exposedToPush } from './terrain';
 import { trimMove } from './hazardView';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
@@ -50,12 +50,22 @@ export function jitter(key: string, n: number): number {
  * more attention than an ally, and a deterministic per-round wobble lets the ally be picked now and then.
  */
 /** Monster targeting knobs (mutable so the balance harness can try variants). */
-export const AI_TUNING = { heroAttention: 2.6 };
+export const AI_TUNING = {
+  /** Weight of the hero for monsters that pick the soft target (archers, casters, assassins, sharp minds). */
+  heroAttention: 2.6,
+  /** Weight of the hero for the rest, which hit whoever is within reach (the hero's armor is usually better than an ally's, so it keeps a small lift). */
+  heroAttentionPlain: 1.3,
+  /** HOUSE RULE (Guardian): the weight of a guardian next to a plain attacker. */
+  guardian: 3,
+};
 
 function attention(combat: CombatApi, c: Creature, t: Creature): number {
   if (c.faction !== 'enemy') return 1;
+  const soft = seeksSoftTarget(c);
   // The hero's armor is usually better than an ally's, so raw expected damage already favours the ally: the weight corrects for that.
-  const base = t.faction === 'player' ? AI_TUNING.heroAttention : 1;
+  let base = t.faction === 'player' ? (soft ? AI_TUNING.heroAttention : AI_TUNING.heroAttentionPlain) : 1;
+  // HOUSE RULE (Guardian): a plain attacker next to a guardian (a stout summon or companion) favours it over the others in reach.
+  if (!soft && t.traits.includes('guardian') && chebyshev(c.pos, t.pos) <= 1) base *= AI_TUNING.guardian;
   return base * (0.5 + jitter(`${c.id}>${t.id}`, combat.round));
 }
 
@@ -296,6 +306,24 @@ export function searchMove(combat: CombatApi, nav: NavGrid, c: Creature, known: 
 
 const turn0 = (combat: CombatApi): number => combat.turn.movementLeft;
 
+/** What an opportunity attack counts for when a monster weighs a way to its target (in cells of walking). */
+const OA_COST = 3;
+
+/**
+ * Opportunity attacks a walk provokes: the foes (other than the one walked to) that have the walker in reach at the start of a step
+ * and do not at its end (leaving reach, SRD 5.2 "Opportunity Attacks"). Foes that cannot react (incapacitated) or that have no melee attack do not count.
+ */
+export function provokedBy(hostiles: Creature[], from: GridPos, path: GridPos[], goal?: Creature): number {
+  const reactors = hostiles.filter((h) => h !== goal && !isIncapacitated(h) && h.actions.some((a) => a.attack && a.targeting.kind === 'creature' && a.targeting.melee));
+  let n = 0;
+  let cur = from;
+  for (const p of path) {
+    for (const h of reactors) if (chebyshev(cur, h.pos) <= 1 && chebyshev(p, h.pos) > 1) n += 1;
+    cur = p;
+  }
+  return n;
+}
+
 function pathPrefix(nav: NavGrid, from: GridPos, path: GridPos[], budget: number, occupied: (p: GridPos) => boolean): GridPos[] {
   const out: GridPos[] = [];
   let cost = 0;
@@ -520,8 +548,10 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
     if (!raw || raw.length === 0) continue;
     const path = raw.slice(0, -1);
     const cost = pathCost(nav, c.pos, path);
-    // Monsters lean toward the hero: an ally has to be clearly closer to be chased instead.
-    const rank = c.faction === 'enemy' && h.faction !== 'player' ? cost * 1.25 + 1 : cost;
+    // Monsters that pick the soft target lean toward the hero: an ally has to be clearly closer to be chased instead. The rest walk
+    // to the nearest foe, and a way that leaves a foe's reach on the road (an opportunity attack) is worth less.
+    const soft = c.faction === 'enemy' && seeksSoftTarget(c);
+    const rank = (soft && h.faction !== 'player' ? cost * 1.25 + 1 : cost) + (c.faction === 'enemy' ? OA_COST * provokedBy(hostiles, c.pos, path, h) : 0);
     if (!best || rank < best.rank) best = { path, cost, rank };
   }
   if (!best || best.path.length === 0) {
@@ -841,7 +871,9 @@ function cellMove(
       });
     });
     // Hazard awareness: among equally cheap cells, one a shove could send us from into a drop or lava comes last.
-    const rank = cell.cost + (ok && exposedToPush(nav, cell.pos, hostiles) ? 0.25 : 0);
+    // A cell that must be reached by leaving a foe's reach (an opportunity attack) costs more, (a cell still next to that foe leaves nothing).
+    const leaves = c.faction === 'enemy' && ok ? provokedBy(hostiles, c.pos, [cell.pos]) : 0;
+    const rank = cell.cost + (ok && exposedToPush(nav, cell.pos, hostiles) ? 0.25 : 0) + OA_COST * leaves;
     if (ok && (!bestCell || rank < bestCell.cost)) bestCell = { pos: cell.pos, cost: rank };
   }
   if (!bestCell) return null;

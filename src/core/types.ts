@@ -690,7 +690,9 @@ export type TraitId =
   | 'amorphous'
   | 'keenSenses'
   /** HOUSE RULE (Kobold Scalewarden): allies next to this creature have half cover against attacks from farther than an adjacent cell. */
-  | 'shieldWall';
+  | 'shieldWall'
+  /** HOUSE RULE (Guardian): foes of low cunning that stand next to this creature favour it as their target (see `attention` in src/rules/ai.ts). */
+  | 'guardian';
 
 /** A creature in play: the player, an ally or a monster. Plain JSON-serializable data. */
 export interface Creature {
@@ -1380,6 +1382,8 @@ export interface UpcastDef {
   summon?: number;
   /** Buff spells (Armor of Agathys): the buff of this slot level is applied (`<id>_<level>` in src/data/buffs.ts). */
   buff?: boolean;
+  /** Single-target control (Command, Hold Person, Bane): this many more creatures per slot level above the spell's own (`extraTargets:N`). */
+  targets?: number;
 }
 
 export interface SpellDef {

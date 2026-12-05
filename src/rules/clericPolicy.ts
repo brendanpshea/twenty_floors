@@ -5,6 +5,7 @@ import { isHardFight } from './spellPolicy';
 import { slotsLeft } from './slots';
 import { isSummon } from './summon';
 import { formOpener } from './formPolicy';
+import { CONTROL_TUNING, controlCommand } from './controlPolicy';
 import { areAllies, areHostile, chebyshev, hasFlag, isAlive } from './util';
 
 /**
@@ -48,6 +49,14 @@ export function clericCommand(combat: CombatApi, c: Creature): Command | null {
   const mate = combat.creatures().find((o) => o !== c && isAlive(o) && areAllies(c, o) && !isSummon(o) && o.hp <= o.maxHp * 0.4);
   const word = get('spell_healing_word');
   if (mate && word && combat.validTargets(word.id).includes(mate.id)) return cmd(word, { targetId: mate.id });
+
+  // Control (src/rules/controlPolicy.ts; off by default, see CONTROL_TUNING.cleric): Command and Blindness/Deafness take the most dangerous foe out of the fight without a concentration; Hold Person
+  // does when it is one foe (or two) that matters, a crowd being Spirit Guardians' work.
+  if (CONTROL_TUNING.cleric && !turn.actionUsed && worth) {
+    const crowd = near(7).length >= 3;
+    const ctl = controlCommand(combat, c, hostiles, 7, { allowed: crowd ? ['command', 'blindness_deafness'] : ['command', 'blindness_deafness', 'hold_person'] });
+    if (ctl) return ctl;
+  }
 
   // Concentration: Spirit Guardians against a crowd, else Spiritual Weapon.
   if (held === null && worth && combat.round <= 4 && !combat.ambushTurn) {

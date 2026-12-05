@@ -174,7 +174,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     id: 'clockwork', name: 'Clockwork Spirit', spell: 'Call Clockwork Spirit', baseLevel: 4, size: 'medium', type: 'construct', speedFt: 30,
     abilities: { str: 18, dex: 10, con: 18, int: 10, wis: 10, cha: 5 }, acBase: 13, hpBase: 40, hpPerLevel: 15,
     attack: { name: 'Iron Fist', text: 'A heavy blow of animated metal.', dice: '1d8', type: 'bludgeoning' },
-    special: 'ironBody', visual: { model: 'knight_dark', scale: 1 }, description: 'A spirit bound into metal. It resists bludgeoning, piercing and slashing damage.',
+    special: 'ironBody', visual: { model: 'knight_dark', scale: 1 }, description: 'A spirit bound into metal. It resists bludgeoning, piercing and slashing damage. Guardian (HOUSE RULE): foes of low cunning next to it favour it as a target.',
   },
   element_air: {
     id: 'element_air', name: 'Air Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
@@ -186,7 +186,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     id: 'element_earth', name: 'Earth Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
     abilities: { str: 18, dex: 8, con: 17, int: 4, wis: 10, cha: 5 }, acBase: 11, hpBase: 50, hpPerLevel: 10,
     attack: { name: 'Slam', text: 'A fist of stone batters a foe.', dice: '1d10', type: 'bludgeoning' }, element: 'bludgeoning',
-    special: 'elementAura', visual: { model: 'elemental_earth', scale: 1 }, description: 'A spirit of stone. Shards fly off it and cut the foes around it.',
+    special: 'elementAura', visual: { model: 'elemental_earth', scale: 1 }, description: 'A spirit of stone. Shards fly off it and cut the foes around it. Guardian (HOUSE RULE): foes of low cunning next to it favour it as a target.',
   },
   element_fire: {
     id: 'element_fire', name: 'Fire Spirit', spell: 'Call Elemental Spirit', baseLevel: 4, size: 'large', type: 'elemental', speedFt: 40,
@@ -217,7 +217,7 @@ export const TEMPLATES: Record<TemplateId, Template> = {
     id: 'celestial_defender', name: 'Celestial Defender', spell: 'Call Celestial Spirit', baseLevel: 5, size: 'large', type: 'celestial', speedFt: 40,
     abilities: { str: 16, dex: 14, con: 16, int: 10, wis: 14, cha: 16 }, acBase: 13, hpBase: 40, hpPerLevel: 10,
     attack: { name: 'Radiant Mace', text: 'A blow of holy light that shields a friend.', dice: '1d10+3', type: 'radiant' }, srd: true, flies: true,
-    special: 'celestialDefender', visual: { model: 'knight_gold', scale: 1.25 }, description: 'A winged guardian of light. Flies. +2 Armor Class. Its mace hits give a friend temporary hit points. Healing Touch once.',
+    special: 'celestialDefender', visual: { model: 'knight_gold', scale: 1.25 }, description: 'A winged guardian of light. Flies. +2 Armor Class. Its mace hits give a friend temporary hit points. Healing Touch once. Guardian (HOUSE RULE): foes of low cunning next to it favour it as a target.',
   },
   dragon: {
     id: 'dragon', name: 'Drake Spirit', spell: 'Call Drake Spirit', baseLevel: 5, size: 'large', type: 'dragon', speedFt: 40,
@@ -507,6 +507,7 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
       } else {
         // Radiant Mace: a hit also gives a friend within 10 ft of the celestial temporary hit points (1d10 + the spell level).
         atk.effects = [`maceWard:1d10+${lv}`];
+        traits.push('guardian');
         atk.description = 'Melee attack: radiant damage, and a friend within 10 ft gains temporary hit points.';
       }
       // Healing Touch (once per day): the SRD action, 2d8 + 2 + the spell's level.
@@ -517,6 +518,7 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
       break;
     case 'ironBody':
       resistances.push('bludgeoning', 'piercing', 'slashing');
+      traits.push('guardian');
       break;
     case 'dragonBreath':
       actions.push({
@@ -547,6 +549,8 @@ export function scaledDef(spec: ScaledSpec, level: number, caster: CasterProfile
         save: { ability: 'con', dc: caster.dc }, damage: [{ dice: `${half}d4`, type: t.element as DamageType }], halfOnSave: true, magical: true,
       });
       if (t.element === 'fire' || t.element === 'cold' || t.element === 'lightning') immunities.push(t.element);
+      // HOUSE RULE (Guardian): the stone spirit is the one that draws the blows.
+      if (t.id === 'element_earth') traits.push('guardian');
       break;
   }
   if (st.attacks > 1) {

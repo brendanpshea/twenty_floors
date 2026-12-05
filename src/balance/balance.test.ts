@@ -76,7 +76,8 @@ describe('balance bounds (loose: a change that wrecks the game should fail here)
       // Floor 3 averages about 0.95 over several 100-run seed sets (0.91 to 0.98), so the ceiling sits above that noise.
       expect(rate, `floor ${floor} first-attempt clear rate`).toBeLessThan(0.99);
     }
-    expect(s.completed).toBeGreaterThan(0.9);
+    // 0.93 before the monster-targeting change (plain monsters hit the nearest foe, Guardian summons), 0.90 after: a one-seed-set swing of three runs.
+    expect(s.completed).toBeGreaterThanOrEqual(0.88);
     for (const f of s.floors) {
       const meanBossArrival = f.bossArrivalHpSum / Math.max(1, f.bossEntryCount);
       expect(meanBossArrival).toBeGreaterThan(0.4);

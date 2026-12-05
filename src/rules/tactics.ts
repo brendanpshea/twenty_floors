@@ -146,3 +146,15 @@ export function creatureTactic(c: Creature): MonsterTactic | undefined {
   cache.set(c.defId, t);
   return t;
 }
+
+/**
+ * Does this monster pick its target by weakness rather than by who stands nearest? Archers, casters, leaders, controllers, skirmishers and
+ * lurkers (assassins) do, and so does any creature with Intelligence 14 or more. Everything else (brutes, guards, beasts, plain
+ * melee fighters) attacks the nearest reachable foe. Heroes, companions and summons never pick this way (undefined tactic, false).
+ */
+export function seeksSoftTarget(c: Creature): boolean {
+  if (c.faction !== 'enemy') return false;
+  if (c.abilities.int >= 14) return true;
+  const t = creatureTactic(c);
+  return t === 'archer' || t === 'caster' || t === 'leader' || t === 'controller' || t === 'skirmisher' || t === 'lurker';
+}

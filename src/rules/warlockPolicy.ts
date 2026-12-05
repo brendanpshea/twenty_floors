@@ -4,6 +4,10 @@ import { archerRetreat } from './sim';
 import { slotsLeft } from './slots';
 import { isHardFight } from './spellPolicy';
 import { formOpener } from './formPolicy';
+import { controlCommand } from './controlPolicy';
+import { concentratingOn, fxVal } from './spells';
+import { averageDice } from './dice';
+import { abilityMod } from './util';
 import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 /**
@@ -16,6 +20,14 @@ import { areAllies, areHostile, chebyshev, isAlive } from './util';
 
 const roleOf = (h: Creature): string | undefined => MONSTERS.find((m) => m.id === h.defId)?.role;
 const isBig = (h: Creature): boolean => h.level >= 1 || h.resources['_boss'] !== undefined || roleOf(h) === 'boss' || roleOf(h) === 'elite';
+
+/** What this turn's Eldritch Blast deals on average against the foe it is likeliest to hit (the damage a control spell must beat). */
+function blastValue(combat: CombatApi, c: Creature, eb: ActionDef): number {
+  const beams = parseInt(fxVal(eb, 'beams') ?? '1', 10);
+  const per = averageDice(eb.damage?.[0]?.dice ?? '1d10') + Math.max(0, abilityMod(c.abilities.cha));
+  const chance = Math.max(0, ...combat.validTargets(eb.id).map((id) => combat.hitChance(eb.id, id) ?? 0.6));
+  return beams * per * (chance || 0.6);
+}
 
 /** The Fireball the hero should throw now, or null. */
 function fireball(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
@@ -110,6 +122,10 @@ export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): C
   }
   const form = formOpener(combat, c);
   if (form) return form;
+  // Control first (Command, Hold Person / Hold Monster, Hypnotic Pattern, Fear): the foe that matters is taken out of the fight while the Pact slot still reaches its best.
+  const held = concentratingOn(c);
+  const ctl = controlCommand(combat, c, hostiles, blastValue(combat, c, eb), { hexIsHeld: held !== null });
+  if (ctl) return ctl;
   const ball = fireball(combat, c, hostiles);
   if (ball) return ball;
   const ward = opener(combat, c, hostiles);

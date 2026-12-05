@@ -125,6 +125,8 @@ export const WARLOCK_PREPARED: PreparedSpell[] = [
   { level: 3, spellId: 'mirror_image', prep: true },
   // Level 3 slots (5).
   { level: 5, spellId: 'fireball', bar: true },
+  { level: 5, spellId: 'hypnotic_pattern' },
+  { level: 5, spellId: 'fear' },
   { level: 5, spellId: 'call_shadow_spirit', prep: true },
   { level: 5, spellId: 'call_grave_spirit', prep: true },
   // Level 4 slots (7).

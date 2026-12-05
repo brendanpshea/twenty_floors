@@ -85,6 +85,7 @@ const EXPECTED_IDS = [
   'haste',
   'slow',
   'hypnotic_pattern',
+  'fear',
   // Level 4
   'death_ward',
   'guardian_of_faith',

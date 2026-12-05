@@ -530,6 +530,7 @@ export const SPELLS: SpellDef[] = [
     resolution: 'save',
     save: { ability: 'cha', halfOnSave: false },
     effects: ['bane'],
+    upcast: { targets: 1 },
   },
   {
     id: 'command',
@@ -546,6 +547,8 @@ export const SPELLS: SpellDef[] = [
     resolution: 'save',
     save: { ability: 'wis', halfOnSave: false },
     effects: ['command'],
+    // SRD: one more creature for each slot level above 1st.
+    upcast: { targets: 1 },
   },
   {
     id: 'entangle',
@@ -702,11 +705,13 @@ export const SPELLS: SpellDef[] = [
     description:
       'A Humanoid within 60 ft makes a Wisdom save or is Paralyzed for up to a minute, repeating the save at the end of each of its turns.',
     icon: 'spell',
-    // The Humanoid-only restriction is not expressed.
     targeting: { kind: 'creature', melee: false, range: 12 },
     resolution: 'save',
     save: { ability: 'wis', halfOnSave: false },
     applies: { condition: 'paralyzed', rounds: 10, saveEnds: 'wis' },
+    // Only a Humanoid can be held; one more creature for each slot level above 2nd (SRD).
+    effects: ['humanoidOnly'],
+    upcast: { targets: 1 },
   },
   {
     id: 'scorching_ray',
@@ -1029,7 +1034,7 @@ export const SPELLS: SpellDef[] = [
     name: 'Hypnotic Pattern',
     level: 3,
     school: 'illusion',
-    lists: ['wizard'],
+    lists: ['warlock', 'wizard'],
     castingTime: 'action',
     concentration: true,
     durationRounds: 10,
@@ -1042,7 +1047,26 @@ export const SPELLS: SpellDef[] = [
     save: { ability: 'wis', halfOnSave: false },
     // Stored as Incapacitated; the Charmed part and the 0 speed are left to the hypnoticPattern effect.
     applies: { condition: 'incapacitated', rounds: 10 },
-    effects: ['hypnoticPattern'],
+    // Hostile creatures only (the engine picks who is in the pattern: the caster's friends look away).
+    effects: ['hypnoticPattern', 'hostileOnly'],
+  },
+  {
+    id: 'fear',
+    name: 'Fear',
+    level: 3,
+    school: 'illusion',
+    lists: ['warlock', 'wizard'],
+    castingTime: 'action',
+    concentration: true,
+    durationRounds: 10,
+    description:
+      '30-foot cone. Wisdom save or Frightened for up to a minute, repeating the save at the end of each of its turns.',
+    icon: 'spell',
+    targeting: { kind: 'point', range: 0, area: { shape: 'cone', size: 6 } },
+    resolution: 'save',
+    save: { ability: 'wis', halfOnSave: false },
+    applies: { condition: 'frightened', rounds: 10, saveEnds: 'wis' },
+    effects: ['hostileOnly'],
   },
 
   // -------------------------------------------------------------------------
@@ -1272,6 +1296,7 @@ export const SPELLS: SpellDef[] = [
     resolution: 'save',
     save: { ability: 'con', halfOnSave: false },
     applies: { condition: 'blinded', rounds: 10, saveEnds: 'con' },
+    upcast: { targets: 1 },
   },
   {
     id: 'bestow_curse',
@@ -1432,6 +1457,8 @@ export const SPELLS: SpellDef[] = [
     resolution: 'save',
     save: { ability: 'wis', halfOnSave: false },
     applies: { condition: 'paralyzed', rounds: 10, saveEnds: 'wis' },
+    // One more creature for each slot level above 5th (SRD).
+    upcast: { targets: 1 },
   },
   // Added for runed armor (src/data/runedArmor.ts): not in the implemented set, so no hero is offered them as spells.
   {
