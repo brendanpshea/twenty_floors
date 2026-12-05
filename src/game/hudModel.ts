@@ -373,7 +373,17 @@ export function buildHudModel(inp: HudInputs): HudModel {
 
   if (inCombat && combat) {
     const spell = concentratingOn(player);
-    if (spell) model.concentration = { spellName: spell, roundsLeft: player.resources['_concentration']?.current ?? 0 };
+    if (spell) {
+      const roundsLeft = player.resources['_concentration']?.current ?? 0;
+      // An hour-long concentration (a form, a summon: 3 fights) reads in fights; a timed chip of the same spell is not shown twice.
+      const same = timedView(state.pc).find((t) => t.name === spell);
+      model.concentration = { spellName: spell, roundsLeft, ...(roundsLeft >= 100 ? { fightsLeft: same?.fightsLeft ?? 3 } : {}) };
+      if (same && model.player.timed) {
+        const rest = model.player.timed.filter((t) => t.name !== spell);
+        if (rest.length > 0) model.player.timed = rest;
+        else delete model.player.timed;
+      }
+    }
   }
 
   if (!inCombat) {

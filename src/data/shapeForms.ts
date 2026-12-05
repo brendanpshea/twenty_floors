@@ -46,7 +46,8 @@ function adultGold(): MonsterDef | undefined {
     saveProficiencies: ['dex', 'con', 'wis', 'cha'],
     immunities: ['fire'],
     actions: [...keep, breath],
-    visual: { model: 'dragon_gold', scale: 2.1 },
+    // A hero stands in one cell, so the Huge dragon is drawn smaller than the monster (2.1): about two cells wide, not the whole view.
+    visual: { model: 'dragon_gold', scale: 1.7 },
     themes: [],
     description: 'A gilded dragon of dawn and fire (a form, not a monster).',
   };
@@ -54,8 +55,19 @@ function adultGold(): MonsterDef | undefined {
   return def;
 }
 
+/**
+ * The Balor's own model is the imp scaled up 3.3 times, which reads as a giant imp. As a form it wears the winged vrock model, larger and
+ * fire-tinted (no new assets); the monster is unchanged. The statistics are the Balor's.
+ */
+function balorForm(): MonsterDef | undefined {
+  const balor = MONSTERS.find((m) => m.id === 'balor');
+  if (!balor) return undefined;
+  return { ...balor, visual: { model: 'fiend_vrock', tint: 0xff5020, scale: 1.85 } };
+}
+
 const gold = adultGold();
-export const FORMS: Record<string, MonsterDef> = gold ? { [gold.id]: gold } : {};
+const balor = balorForm();
+export const FORMS: Record<string, MonsterDef> = { ...(gold ? { [gold.id]: gold } : {}), ...(balor ? { balor } : {}) };
 
 /** The stat block of a form: a form of its own, or any monster. */
 export function formDef(id: string): MonsterDef | undefined {

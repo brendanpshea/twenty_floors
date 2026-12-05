@@ -987,8 +987,9 @@ export class Hud {
     const conc = m.concentration;
     if (conc) {
       setText(this.concName, conc.spellName);
-      setText(this.concRounds, `${conc.roundsLeft} round${conc.roundsLeft === 1 ? '' : 's'}`);
-      setAttr(this.concEl, 'aria-label', `Concentrating on ${conc.spellName}, ${conc.roundsLeft} rounds left`);
+      const left = conc.fightsLeft !== undefined ? `${conc.fightsLeft} fight${conc.fightsLeft === 1 ? '' : 's'}` : `${conc.roundsLeft} round${conc.roundsLeft === 1 ? '' : 's'}`;
+      setText(this.concRounds, left);
+      setAttr(this.concEl, 'aria-label', `Concentrating on ${conc.spellName}, ${left} left`);
     }
     this.concEl.classList.toggle('is-on', !!conc);
     this.syncTarget(m);

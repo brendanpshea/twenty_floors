@@ -311,6 +311,7 @@ export class EntityManager {
       look.variation = vary;
       look.seed = id;
       if (!formed) look.gearRole = gearRoleOf(def);
+      else look.lift = def.type === 'undead';
       look.creatureType = def.type;
       look.defId = def.id;
       look.unique = unique;

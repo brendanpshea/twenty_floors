@@ -29,7 +29,7 @@ import type {
 import { getBuff } from '../data/buffs';
 import { instantiateMonster, isHumanoid } from './monster';
 import { MONSTERS } from '../data/monsters';
-import { formDef } from '../data/shapeForms';
+import { formDef, formSpecOf } from '../data/shapeForms';
 import { getItem } from './items';
 import {
   INCAPACITATING,
@@ -3197,7 +3197,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       c.proficiencyBonus = Math.max(mine.proficiencyBonus, form.proficiencyBonus);
       c.saveProficiencies = [...new Set([...mine.saveProficiencies, ...form.saveProficiencies])];
       c.resistances = [...new Set([...mine.resistances, ...form.resistances])];
-      c.actions = [...form.actions, ...mine.actions.filter((a) => a.uses?.resource === 'channelDivinity' && !form.actions.some((f) => f.id === a.id))];
+      // The form's own innate spells (a Balor's Call Cinder Spirit and Power Word Kill) are spells too: none in the form.
+      const formActions = form.actions.filter((a) => !a.effects?.includes('spell'));
+      c.actions = [...formActions, ...mine.actions.filter((a) => a.uses?.resource === 'channelDivinity' && !a.effects?.includes('spell') && !formActions.some((f) => f.id === a.id))];
       if (mine.riders) c.riders = mine.riders.filter((r) => !r.def.spell);
       c.resources['_formMind'] = flagPool('formMind');
     }
@@ -3237,7 +3239,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         : all.filter((o) => isAlive(o) && areAllies(o, att) && (chebyshev(o.pos, att.pos) <= parseInt(reach, 10) || (att.id === 'player' && o.id === 'companion')));
     const offs = group.map((o) => applyLive(o, def.passives));
     const off = (): void => offs.forEach((f) => f());
-    if (def.concentration) beginConcentration(att, a, def.name, off);
+    // A Shapechange form is held up to an hour (3 fights): its round counter is long, like a summon's.
+    const longForm = def.passives.some((p) => p.type === 'polymorph' && p.keepMind === true);
+    if (def.concentration) beginConcentration(att, a, def.name, off, longForm ? 600 : undefined);
     for (const o of group) {
       feature(o, `buff:${def.id}`, def.name, { targetId: o.id });
       log(`${o.name} is under ${def.name}.`);
@@ -5908,7 +5912,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
           const mind = c.resources['_formMind'] !== undefined;
           const back = takeForm(c, form.name, false, mind);
           // A Shapechange carried over from an earlier fight is held by concentration again (HOUSE RULE, like a summon spell).
-          if (back && mind) beginConcentration(c, undefined, formDef(form.name)?.name ?? 'Shapechange', back, 600);
+          if (back && mind) beginConcentration(c, undefined, getBuff(formSpecOf(form.name)?.id ?? '')?.name ?? formDef(form.name)?.name ?? 'Shapechange', back, 600);
         }
       }
       // Stealth and surprise, decided before the fight (src/rules/stealth.ts): a Surprised creature has Disadvantage on Initiative.

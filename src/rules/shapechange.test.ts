@@ -351,3 +351,27 @@ describe('Dawn Wyrm Form: the Dawnfire Cleric (HOUSE RULE)', () => {
     expect(next === null || (next.type === 'action' && next.actionId !== 'spell_dawn_wyrm_form')).toBe(true);
   });
 });
+
+describe('Shapechange: no spells in a form (actions)', () => {
+  it('a Balor form hides its own Call Cinder Spirit and Power Word Kill; the bot cannot use them either', () => {
+    const pc = warlock(19);
+    const { combat, h } = fight(pc);
+    const ev = cast(combat, pc, 'shapechange_balor');
+    expect(features(ev, 'polymorph').length).toBe(1);
+    const ids = h.actions.map((a) => a.id);
+    expect(ids.some((id) => id.startsWith('monster_') || id.startsWith('spell_'))).toBe(false);
+    expect(h.actions.some((a) => a.effects?.includes('spell'))).toBe(false);
+    expect(combat.availableActions().some((a) => a.effects?.includes('spell'))).toBe(false);
+    expect(combat.canUse('monster_call_cinder_spirit').ok).toBe(false);
+    expect(combat.canUse('monster_power_word_kill').ok).toBe(false);
+    expect(combat.availableActions().length).toBeGreaterThan(0);
+  });
+
+  it('the concentration on a form counts fights, not hundreds of rounds', () => {
+    const pc = warlock(17);
+    const { combat, h } = fight(pc);
+    cast(combat, pc, 'shapechange_death_knight');
+    expect(h.resources['_concentration']?.current).toBeGreaterThanOrEqual(100);
+    expect(h.resources['_concentration']?.name).toBe('Death Knight Form');
+  });
+});

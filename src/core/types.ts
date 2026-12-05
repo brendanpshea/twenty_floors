@@ -2492,7 +2492,8 @@ export interface HudModel {
   };
   actions: HudAction[];
   /** The spell the hero is concentrating on, if any, and the turns it has left. */
-  concentration?: { spellName: string; roundsLeft: number };
+  /** `fightsLeft`: a concentration that lasts fights, not rounds (a Shapechange form, a summon): the chip reads "N fights". */
+  concentration?: { spellName: string; roundsLeft: number; fightsLeft?: number };
   /** Info on the hovered or selected creature. */
   target?: {
     name: string;
