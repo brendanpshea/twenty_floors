@@ -85,9 +85,20 @@ export const INVOCATIONS: readonly InvocationDef[] = [
   { id: 'eldritch_spear', name: 'Eldritch Spear', minLevel: 2, summary: 'Eldritch Blast reaches 300 feet.' },
   { id: 'repelling_blast', name: 'Repelling Blast', minLevel: 2, summary: 'A beam that hits pushes a Large or smaller creature up to 10 feet straight away from you.' },
   { id: lessonId('savage_attacker'), name: 'Lessons of the First Ones (Savage Attacker)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[2]?.summary}` },
-  // Last in the list so the default picks (autoplay, the balance heroes) are unchanged.
-  { id: 'mask_of_many_faces', name: 'Mask of Many Faces', minLevel: 2, summary: 'Disguise Self at will, no slot. HOUSE RULE: wearing a face, you can talk to a group that has not noticed you instead of fighting it: ask it to ignore you, leave the level, or attack the other group (Charisma (Deception); harder asks need higher rolls). Fail and it may see through you.' },
 ];
+
+/**
+ * Mask of Many Faces (SRD 5.2). HOUSE RULE: it is a FREE extra invocation for every Warlock from level 2: it does not use an invocation pick, so it is not in the
+ * pickable list above (a save that stored it as a pick simply keeps the pick slot empty). See src/rules/disguise.ts for the talk it gives.
+ */
+export const MASK_OF_MANY_FACES: InvocationDef = {
+  id: 'mask_of_many_faces',
+  name: 'Mask of Many Faces',
+  minLevel: 2,
+  summary: 'HOUSE RULE: a free extra invocation. Disguise Self at will, no slot. Wearing a face, you can talk to a group that has not noticed you instead of fighting it: ask it to ignore you, leave the level, or attack the other group (Charisma (Deception); harder asks need higher rolls). Fail and it may see through you.',
+};
+/** The invocations a Warlock of this level has for free, on top of the picks. */
+export const freeInvocations = (level: number): InvocationDef[] => (level >= MASK_OF_MANY_FACES.minLevel ? [MASK_OF_MANY_FACES] : []);
 
 export const invocationKey = (n: number): string => `invocation${n}`;
 const INVOCATION_KEY = /^invocation\d+$/;
@@ -192,6 +203,7 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
   { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Lessons of the First Ones, Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast...), two at level 5, then one at levels 7, 9, 12, 15 and 18.' },
+  { level: 2, name: 'Mask of Many Faces', summary: MASK_OF_MANY_FACES.summary },
   { level: 3, name: 'Fiend Patron', summary: 'A bargain with a creature of fire and shadow. Burning Hands, Command and Scorching Ray are always ready, Fireball from level 5.', subclass: 'fiend' },
   { level: 3, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
   { level: 4, ...ASI_FEATURE },

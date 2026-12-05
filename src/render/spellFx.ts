@@ -59,8 +59,8 @@ export type SpellImpact =
   | 'fade';
 
 /** Lasting markers a creature can wear (see STATUS_IDS). */
-export type StatusId = 'held' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward' | 'outlined';
-export const STATUS_IDS: readonly StatusId[] = ['held', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward', 'outlined'];
+export type StatusId = 'held' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward' | 'outlined' | 'turned';
+export const STATUS_IDS: readonly StatusId[] = ['held', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward', 'outlined', 'turned'];
 
 export interface SpellFx {
   travel: SpellTravel;
@@ -157,6 +157,15 @@ export const SPELL_FX: Readonly<Record<string, SpellFx>> = {
 
 /** The ids a runed weapon's spells and a runed armor's buffs play (the data modules list them; a test checks each is in SPELL_FX). */
 export const spellFxOf = (id: string): SpellFx | undefined => (Object.hasOwn(SPELL_FX, id) ? SPELL_FX[id] : undefined);
+
+/**
+ * The marker of a creature that is only TEMPORARILY on the hero's side: a talked group brawling another group (flag `_brawl`, disguise talk) or a creature under
+ * Dominate (flag `_dominated`), while its faction is the hero's ('ally'). Null for everyone else (foes, true allies, the companion).
+ */
+export function turnedMark(c: { faction: string; resources: Record<string, unknown> }): StatusId | null {
+  if (c.faction !== 'ally') return null;
+  return c.resources['_brawl'] !== undefined || c.resources['_dominated'] !== undefined ? 'turned' : null;
+}
 
 /** The lasting marker a condition draws on a creature that has it. */
 export const CONDITION_STATUS: Readonly<Partial<Record<Condition, StatusId>>> = {

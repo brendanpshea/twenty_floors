@@ -28,9 +28,10 @@ const never = (): void => {
 };
 
 function warlock(mask = true): PlayerCharacter {
+  // The mask is free from level 2; `mask` false switches the talk off through the control instead.
   let pc = createCharacter(warlockBuild('a'));
   while (pc.level < 5) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
-  if (mask) pc = { ...pc, build: { ...pc.build, choices: { ...pc.build.choices, invocation2: 'mask_of_many_faces' } } };
+  DISGUISE_CONTROL.mode = mask ? 'auto' : 'off';
   return pc;
 }
 
@@ -157,8 +158,7 @@ describe('disguise talk flow', () => {
     const bm = boss.st.monsters.find((m) => m.boss) as MonsterState;
     await boss.combat.begin([bm]);
     expect(boss.h.ui.talkOffers).toHaveLength(0);
-    DISGUISE_CONTROL.mode = 'off';
-    const off = await enter(warlock(), { talk: { choice: [] } });
+    const off = await enter(warlock(false), { talk: { choice: [] } });
     await off.combat.begin(groups(off.st).a);
     expect(off.h.ui.talkOffers).toHaveLength(0);
   });

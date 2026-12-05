@@ -14,7 +14,7 @@ import type { ActionFrameRequest } from '../core/types';
 import { showTrap } from './traps';
 import { syncHazards } from './hazards';
 import { CAMERA_TUNING } from '../render/cameraTuning';
-import { CONDITION_STATUS, monsterSpellFx, spellFxOf, type StatusId } from '../render/spellFx';
+import { CONDITION_STATUS, monsterSpellFx, spellFxOf, turnedMark, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
 /** Damage types that have a spell-hit sound of their own; the rest land as a blunt hit. */
@@ -296,13 +296,25 @@ export class Playback {
     else set.delete(status);
     if (set.size > 0) this.statuses.set(id, set);
     else this.statuses.delete(id);
-    this.ctx.deps.renderer.setEntityState(id, { statuses: [...set] });
+    this.ctx.deps.renderer.setEntityState(id, { statuses: this.withTurned(id, set) });
+  }
+
+  /** The markers to draw: the ones kept here, plus the "borrowed for the hero's side" ring of a brawling group or a dominated creature. */
+  private withTurned(id: string, set: ReadonlySet<StatusId>): StatusId[] {
+    const c = creatureById(this.ctx.state, id);
+    return [...set, ...(c && turnedMark(c) ? (['turned'] as const) : [])];
+  }
+
+  /** Charm came or went: a dominated creature takes (or drops) the "borrowed side" ring. */
+  private refreshTurned(id: string): void {
+    this.ctx.deps.renderer.setEntityState(id, { statuses: this.withTurned(id, this.statuses.get(id) ?? new Set()) });
   }
 
   private clearStatuses(id?: string): void {
     for (const k of id ? [id] : [...this.statuses.keys()]) {
       if (!this.statuses.delete(k)) continue;
-      this.ctx.deps.renderer.setEntityState(k, { statuses: [] });
+      const c = creatureById(this.ctx.state, k);
+      this.ctx.deps.renderer.setEntityState(k, { statuses: c && !c.dead && turnedMark(c) ? ['turned'] : [] });
     }
   }
 
@@ -383,6 +395,7 @@ export class Playback {
         case 'conditionAdded':
         case 'conditionRemoved':
           if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, e.type === 'conditionAdded');
+          else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
           break;
         case 'death':
           this.clearStatuses(e.creatureId);
@@ -1169,6 +1182,7 @@ export class Playback {
       }
       case 'conditionAdded':
         if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, true);
+        else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
         if (isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, capitalize(e.condition), 'info');
           if (!QUIET_CONDITIONS.has(e.condition)) {
@@ -1180,6 +1194,7 @@ export class Playback {
         break;
       case 'conditionRemoved':
         if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, false);
+        else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
         if (!QUIET_CONDITIONS.has(e.condition) && isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, `Not ${e.condition}`, 'info');
         }

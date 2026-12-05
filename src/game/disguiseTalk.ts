@@ -226,6 +226,7 @@ async function marchToBrawl(ctx: SessionCtx, brawlers: MonsterState[], others: M
     m.creature.resources[BRAWL_FLAG] = flagPool('brawl');
     delete m.creature.resources[IGNORED_FLAG];
     setEntityVisible(ctx, m.creature.id, true);
+    deps.renderer.setEntityState(m.creature.id, { statuses: ['turned'] });
   }
 }
 
@@ -251,6 +252,7 @@ export function settleBrawl(ctx: SessionCtx, roomId: number | undefined): string
     delete m.creature.resources[BRAWL_FLAG];
     if (m.creature.dead || m.creature.hp <= 0) continue;
     m.creature.faction = 'enemy';
+    ctx.deps.renderer.setEntityState(m.creature.id, { statuses: [] });
     if (roomId !== undefined) m.roomId = roomId;
     out.push(m.creature.id);
   }

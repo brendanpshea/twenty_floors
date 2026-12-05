@@ -13,7 +13,7 @@ import type { StatusId } from './spellFx';
 
 /**
  * Lasting markers on a creature while a condition or buff lasts: shackles (held), a dark veil (blinded), motes circling the head
- * (confused), a faint golden ring (Shield of Faith), an icy shell (Armor of Agathys), a pale ring at the feet (wards). Blur and
+ * (confused), a faint golden ring (Shield of Faith), an icy shell (Armor of Agathys), a pale ring at the feet (wards), twin green rings (a creature only borrowed for the hero's side: a brawl, Dominate). Blur and
  * Greater Invisibility change how solid the figure is drawn instead (see `veilFor`). All share a few geometries and materials, built once.
  */
 
@@ -38,11 +38,12 @@ export class StatusMarks {
   private readonly dark = new MeshBasicMaterial({ color: 0x2b1745, transparent: true, opacity: 0.62, depthWrite: false, fog: false });
   private readonly glow = new MeshBasicMaterial({ color: 0xd68cff, wireframe: true, transparent: true, opacity: 0.5, blending: AdditiveBlending, depthWrite: false, fog: false });
   private readonly pale = new MeshBasicMaterial({ color: 0xcfe4ff, transparent: true, opacity: 0.45, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
+  private readonly teal = new MeshBasicMaterial({ color: 0x4dffb8, transparent: true, opacity: 0.8, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, fog: false });
   private readonly motes = MOTE_COLORS.map((c) => new MeshBasicMaterial({ color: c, fog: false }));
   private readonly disposables: { dispose(): void }[] = [];
 
   constructor() {
-    this.disposables.push(this.torus, this.ring, this.shell, this.mote, this.veil, this.steel, this.gold, this.ice, this.dark, this.glow, this.pale, ...this.motes);
+    this.disposables.push(this.torus, this.ring, this.shell, this.mote, this.veil, this.steel, this.gold, this.ice, this.dark, this.glow, this.pale, this.teal, ...this.motes);
   }
 
   /** The group of meshes for these markers (null if none draws anything). Add it to the creature's root; `animate` drives it. */
@@ -79,6 +80,11 @@ export class StatusMarks {
           break;
         case 'outlined':
           add(this.shell, this.glow, 'outlined', 4);
+          break;
+        case 'turned':
+          // Only borrowed for now (a brawl, Dominate): a bright green ring at the feet and a second one around the chest, turning against each other.
+          add(this.ring, this.teal, 'turned0', 4);
+          add(this.ring, this.teal, 'turned1', 4);
           break;
         default:
           break;
@@ -119,6 +125,11 @@ export class StatusMarks {
         m.rotation.y = time * 0.9;
         const s = 1 + 0.05 * Math.sin(time * 4);
         m.scale.set(0.7 * (h / 1.8) * s, 1.0 * (h / 1.8) * s, 0.7 * (h / 1.8) * s);
+      } else if (n.startsWith('turned')) {
+        const i = Number(n.slice(6));
+        m.position.y = i === 0 ? 0.1 : h * 0.55 + 0.05 * Math.sin(time * 2);
+        m.rotation.y = (i === 0 ? 1 : -1) * time * 1.1;
+        m.scale.setScalar(i === 0 ? 1.0 + 0.05 * Math.sin(time * 3) : 0.75);
       } else if (n === 'ward') {
         m.position.y = 0.12;
         m.rotation.y = -time * 0.7;

@@ -4,18 +4,18 @@ import { effectiveAbilities } from './character';
 import { skillProficiency } from './expertise';
 import { PARLEY_TALKERS } from './parley';
 import { abilityMod, proficiencyForLevel } from './util';
-import { hasInvocation } from '../data/warlock';
+import { MASK_OF_MANY_FACES } from '../data/warlock';
 
 /**
  * DISGUISE PARLEY (HOUSE RULE, original; warlock only). The invocation Mask of Many Faces (SRD 5.2) lets a Warlock cast Disguise Self (SRD, 1st level
- * illusion) at will, with no slot. A disguised Warlock who comes within reach of a group that has not noticed it can TALK instead of fighting:
+ * illusion) at will, with no slot. HOUSE RULE: every Warlock has it for free from level 2 (an extra invocation: it uses no invocation pick). A disguised Warlock who comes within reach of a group that has not noticed it can TALK instead of fighting:
  * one Influence action (SRD 5.2: a Charisma (Deception) check, DC 15 or the monster's Intelligence score, whichever is higher). Three asks, by
  * how much they ask of the group. HOUSE RULE: the tiers add to the DC:
- *   Ignore me  (+0):  the group lets the hero pass for now. It stays on the floor, half asleep: it wakes and joins a fight that starts near it
+ *   Ignore me  (+0):  the group lets the hero pass for now. It stays on the floor, half asleep: it wakes and joins a fight that starts within 8 cells of it
  *                      (noise), and it turns on the hero, alerted (no surprise for the hero), when a fight starts in its sight (the disguise drops).
  *   Leave the level (+5): the group walks to the floor's way in and leaves the floor.
- *   Attack the other group (+10): the group marches to the nearest other group and they fight each other, played out on the map.
- *                      The hero may watch or join; survivors are hostile to the hero as usual.
+ *   Attack the other group (+6): the group marches to the nearest other group and they fight each other, played out on the map.
+ *                      The hero may watch or join; survivors are hostile to the hero as usual. While it brawls, the group wears the green "borrowed side" ring (src/render/statusMarks.ts).
  * One group, one talk: a failed ask is answered by an Intelligence (Investigation) check of the group's sharpest mind against the Warlock's spell
  * save DC (Disguise Self, SRD: a creature can use its action to inspect the disguise and see through it with an Investigation check). On a success the
  * hero is found out and the group gets a surprise round; otherwise the hero may ask once more (+5 to the DC for every failure) or back off.
@@ -31,13 +31,13 @@ export const DISGUISE_TUNING = {
   /** The Influence action's base DC. */
   baseDc: 15,
   /** HOUSE RULE: what each ask adds to the DC. */
-  tier: { ignore: 0, leave: 5, attack: 10 } as Record<TalkAsk, number>,
+  tier: { ignore: 0, leave: 5, attack: 6 } as Record<TalkAsk, number>,
   /** Added to the DC for every failed ask on the same group. */
   failStep: 5,
   /** An ignored group wakes and joins a fight that begins within this many cells of it (straight line). */
-  noiseCells: 12,
-  /** The invocation that gives the Warlock Disguise Self at will. */
-  invocation: 'mask_of_many_faces',
+  noiseCells: 8,
+  /** The free invocation (level) that gives the Warlock Disguise Self at will. */
+  minLevel: MASK_OF_MANY_FACES.minLevel,
 };
 
 /** Test and measurement control (the balance harness's FIT_NO_DISGUISE): 'off' turns the talk off everywhere. */
@@ -55,10 +55,10 @@ export const FOUND_FLAG = '_foundout';
 export const BRAWL_FLAG = '_brawl';
 export const hasTalkFlag = (c: { resources: Record<string, unknown> }, flag: string): boolean => c.resources[flag] !== undefined;
 
-/** The Warlock has Disguise Self at will (the invocation), and the feature is on. Other classes never do. */
+/** The Warlock has Disguise Self at will (the free invocation from level 2), and the feature is on. Other classes never do. */
 export function canDisguise(pc: PlayerCharacter): boolean {
   if (!DISGUISE_TUNING.enabled || DISGUISE_CONTROL.mode === 'off') return false;
-  return pc.build.classId === 'warlock' && hasInvocation(pc.build.choices, DISGUISE_TUNING.invocation);
+  return pc.build.classId === 'warlock' && pc.level >= DISGUISE_TUNING.minLevel;
 }
 
 /** Creatures that see through illusions (Truesight in the SRD stat block; the engine's stat blocks drop it, so the ids are listed here). */

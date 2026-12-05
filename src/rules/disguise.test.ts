@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Creature, PlayerCharacter } from '../core/types';
 import { Rng } from '../core/rng';
-import { INVOCATIONS } from '../data/warlock';
+import { INVOCATIONS, MASK_OF_MANY_FACES, freeInvocations, invocationsKnown } from '../data/warlock';
+import { turnedMark } from '../render/spellFx';
 import { MONSTERS } from '../data/monsters';
 import { applyLevelUp, createCharacter, suggestedLevelChoices } from '../rules';
 import { warlockBuild } from '../balance/builds';
@@ -18,38 +19,51 @@ const mk = (id: string, int?: number): Creature => {
   return c;
 };
 const def = (id: string) => MONSTERS.find((d) => d.id === id);
-const warlock = (mask = true): PlayerCharacter => {
+const warlock = (): PlayerCharacter => {
   let pc = createCharacter(warlockBuild('a'));
   while (pc.level < 5) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
-  if (mask) pc = { ...pc, build: { ...pc.build, choices: { ...pc.build.choices, invocation2: 'mask_of_many_faces' } } };
   return pc;
 };
 /** A rng whose d20 gives these numbers in turn. */
 const stub = (...rolls: number[]): Rng => ({ die: () => rolls.shift() ?? 10, fork: () => stub(...rolls) }) as unknown as Rng;
 
 describe('disguise parley rules', () => {
-  it('Mask of Many Faces is a last-listed Warlock invocation (default picks are unchanged)', () => {
-    expect(INVOCATIONS[INVOCATIONS.length - 1]?.id).toBe('mask_of_many_faces');
-    expect(INVOCATIONS.find((i) => i.id === 'mask_of_many_faces')?.minLevel).toBe(2);
+  it('Mask of Many Faces is a FREE invocation from level 2: not a pickable one, granted by level', () => {
+    expect(INVOCATIONS.some((i) => i.id === 'mask_of_many_faces')).toBe(false);
+    expect(MASK_OF_MANY_FACES.minLevel).toBe(2);
+    expect(freeInvocations(1)).toEqual([]);
+    expect(freeInvocations(2)).toEqual([MASK_OF_MANY_FACES]);
+    const pc = warlock();
+    expect(invocationsKnown(pc.build.choices)).not.toContain('mask_of_many_faces'); // it takes no pick
   });
 
-  it('only a Warlock with the invocation can disguise; the switch turns it off', () => {
+  it('every Warlock from level 2 can disguise (no pick needed, saves included); level 1, other classes and the switch say no', () => {
     expect(canDisguise(warlock())).toBe(true);
-    expect(canDisguise(warlock(false))).toBe(false);
+    const lv1 = createCharacter(warlockBuild('a'));
+    expect(canDisguise(lv1)).toBe(false);
+    expect(canDisguise(applyLevelUp(lv1, suggestedLevelChoices(lv1)))).toBe(true);
     expect(canDisguise(quickCharacter(5))).toBe(false);
     DISGUISE_CONTROL.mode = 'off';
     expect(canDisguise(warlock())).toBe(false);
     DISGUISE_CONTROL.mode = 'auto';
   });
 
-  it('DC: 15 or the best Intelligence, plus 0 / 5 / 10 by ask, plus 5 a failure', () => {
+  it('the borrowed-side ring: a brawling or dominated creature on the hero side only', () => {
+    const flag = { name: 'x', current: 0, max: 0, refresh: 'longRest' };
+    expect(turnedMark({ faction: 'ally', resources: { _brawl: flag } })).toBe('turned');
+    expect(turnedMark({ faction: 'ally', resources: { _dominated: flag } })).toBe('turned');
+    expect(turnedMark({ faction: 'enemy', resources: { _brawl: flag } })).toBeNull();
+    expect(turnedMark({ faction: 'ally', resources: {} })).toBeNull();
+  });
+
+  it('DC: 15 or the best Intelligence, plus 0 / 5 / 6 by ask, plus 5 a failure', () => {
     const dim = [mk('goblin', 8)];
     expect(talkDc(dim, 'ignore', 0)).toBe(15);
     expect(talkDc(dim, 'leave', 0)).toBe(20);
-    expect(talkDc(dim, 'attack', 0)).toBe(25);
+    expect(talkDc(dim, 'attack', 0)).toBe(21);
     expect(talkDc(dim, 'ignore', 1)).toBe(20);
     expect(talkDc([mk('goblin', 8), mk('goblin', 18)], 'ignore', 0)).toBe(18);
-    expect(talkDc([mk('goblin', 18)], 'attack', 1)).toBe(33);
+    expect(talkDc([mk('goblin', 18)], 'attack', 1)).toBe(29);
   });
 
   it('who cannot be talked to: mindless, oozes, constructs, beasts, silent undead, Truesight, bosses', () => {
@@ -118,7 +132,8 @@ describe('disguise parley rules', () => {
     expect(botAsk(pc, [mk('goblin', 30)], true, 1)).toBeNull();
   });
 
-  it('nearest group and noise range', () => {
+  it('nearest group and noise range (8 cells)', () => {
+    expect(DISGUISE_TUNING.noiseCells).toBe(8);
     expect(nearestOtherGroup({ x: 0, y: 0 }, [{ key: 'far', centre: { x: 9, y: 9 } }, { key: 'near', centre: { x: 2, y: 3 } }])).toBe('near');
     expect(nearestOtherGroup({ x: 0, y: 0 }, [])).toBeNull();
     expect(wakesFor({ x: 0, y: 0 }, { x: DISGUISE_TUNING.noiseCells, y: 0 })).toBe(true);
