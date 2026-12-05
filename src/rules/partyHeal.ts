@@ -189,6 +189,8 @@ export function castHeal(pc: PlayerCharacter, companion: PartyCompanion | undefi
 export function slotReserve(pc: PlayerCharacter, restAhead = false): number {
   if (restAhead) return 0;
   if (pc.build.classId === 'paladin') return pc.level >= 9 ? 2 : 1;
+  // The Warlock keeps one Pact slot for the Hex (from level 2, when there are two; all come back on a short rest).
+  if (pc.build.classId === 'warlock') return pc.level >= 2 ? 1 : 0;
   if (pc.build.classId === 'ranger') return (pc.resources['favoredEnemy']?.current ?? 0) > 0 ? 0 : 1;
   return 0;
 }

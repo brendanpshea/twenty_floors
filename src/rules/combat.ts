@@ -2654,6 +2654,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   function markTrigger(att: Creature, tgt: Creature, a: ActionDef): void {
     const rs = riderOf(att, 'mark');
     if (!rs || rs.def.effect.kind !== 'mark' || rs.policy === 'off' || !areHostile(att, tgt) || !bonusFree(att)) return;
+    // No mark (and no slot spent) on a creature that is immune to its damage: the Hex waits for a foe it can hurt.
+    if (rs.def.effect.damageType && tgt.immunities.includes(rs.def.effect.damageType)) return;
     const have = marks.get(att.id);
     const spell = rs.def.spell ?? rs.def.name;
     if (have) {

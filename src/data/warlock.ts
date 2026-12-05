@@ -111,14 +111,14 @@ export const HEX: RiderDef = {
 export const WARLOCK_PREPARED: PreparedSpell[] = [
   { level: 1, spellId: 'eldritch_blast', bar: true },
   { level: 1, spellId: 'chill_touch' },
-  { level: 1, spellId: 'armor_of_agathys' },
+  { level: 1, spellId: 'armor_of_agathys', prep: true },
   // Pact slots of level 2 (class level 3).
   { level: 3, spellId: 'scorching_ray', bar: true },
   { level: 3, spellId: 'burning_hands' },
   { level: 3, spellId: 'command' },
   { level: 3, spellId: 'hold_person' },
   { level: 3, spellId: 'misty_step' },
-  { level: 3, spellId: 'mirror_image' },
+  { level: 3, spellId: 'mirror_image', prep: true },
   // Level 3 slots (5).
   { level: 5, spellId: 'fireball', bar: true },
   { level: 5, spellId: 'call_shadow_spirit' },
@@ -138,6 +138,8 @@ const ASI_FEATURE = { name: 'Ability Score Improvement', summary: 'Raise one abi
 const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Pact Magic', summary: 'Charisma spells from a few Pact slots, all of your highest slot level. They come back on a short rest.' },
   { level: 1, name: 'Eldritch Blast', summary: 'Ranged spell attack, 1d10 force, at will. Two beams from level 5, three from 11, four from 17.' },
+  // HOUSE RULE: like the Ranger's Prepared Hunter and the Paladin's Vigil, wards cast before a fight (Armor of Agathys, Mirror Image) take effect as it starts.
+  { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
   { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast, Fiendish Vigor...) and two at level 5.' },
   { level: 3, name: 'Fiend Patron', summary: 'A bargain with a creature of fire and shadow. Burning Hands, Command and Scorching Ray are always ready, Fireball from level 5.', subclass: 'fiend' },

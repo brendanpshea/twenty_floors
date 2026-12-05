@@ -41,12 +41,26 @@ function fireball(combat: CombatApi, c: Creature, hostiles: Creature[]): Command
  * else Armor of Agathys (temporary hit points and cold damage on whoever hits you in melee).
  */
 function opener(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
-  if (combat.round > 2 || combat.ambushTurn || !isHardFight(hostiles) || slotsLeft(c.resources) < 2) return null;
+  if (combat.round > 2 || combat.ambushTurn || !isHardFight(hostiles) || slotsLeft(c.resources) < (c.level >= 2 ? 2 : 1)) return null;
   const mirror = c.actions.find((x) => x.id === 'spell_mirror_image');
   if (mirror && (c.resources['_mirror']?.current ?? 0) <= 0 && combat.canUse(mirror.id).ok) return { type: 'action', actionId: mirror.id };
   const agathys = c.actions.find((x) => x.id === 'spell_armor_of_agathys');
   if (agathys && !mirror && c.tempHp <= 0 && combat.canUse(agathys.id).ok) return agathys.targeting.kind === 'creature' ? { type: 'action', actionId: agathys.id, targetId: c.id } : { type: 'action', actionId: agathys.id };
   return null;
+}
+
+/**
+ * A damage spell from a spare Pact slot (they come back on a short rest, so a hero who rests keeps casting): Scorching Ray (more rays when
+ * upcast) at the foe that matters, when the target is worth it (30+ hit points left, a boss or an elite) and a slot is left after it for
+ * the Hex (always once the first round is over: the Hex is on by then).
+ */
+function burst(combat: CombatApi, c: Creature, hostiles: Creature[]): Command | null {
+  const ray = c.actions.find((x) => x.id === 'spell_scorching_ray');
+  if (!ray || ray.targeting.kind !== 'creature' || !combat.canUse(ray.id).ok) return null;
+  if (slotsLeft(c.resources) < (combat.round <= 1 ? 2 : 1)) return null;
+  const targets = combat.validTargets(ray.id).map((id) => combat.creature(id)).filter((t): t is Creature => !!t && isAlive(t) && areHostile(c, t) && !t.immunities.includes('fire'));
+  const pick = targets.filter((t) => t.hp >= 30 || isBig(t)).sort((x, y) => y.hp - x.hp)[0];
+  return pick ? { type: 'action', actionId: ray.id, targetId: pick.id } : null;
 }
 
 /**
@@ -58,6 +72,28 @@ function blastTarget(combat: CombatApi, c: Creature, eb: ActionDef): Creature | 
   if (targets.length === 0) return undefined;
   const rank = (t: Creature): number => (isBig(t) ? 1000 : 0) - t.hp - chebyshev(c.pos, t.pos) * 0.01;
   return [...targets].sort((x, y) => rank(y) - rank(x))[0];
+}
+
+/**
+ * No beam from here (no line of sight, or out of range): step to the cell that sees a foe from the farthest away, so the blast that follows is
+ * not made next to it (the shared logic would walk the hero up to the foe, and a ranged attack next to a foe is at disadvantage).
+ */
+function stepToSight(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[], range: number): Command | null {
+  const turn = combat.turn;
+  if (turn.movementLeft <= 0) return null;
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
+  let best: { pos: GridPos; score: number } | undefined;
+  for (const cell of combat.reachable()) {
+    if (cell.cost === 0 || occupied(cell.pos)) continue;
+    const seen = hostiles.filter((h) => chebyshev(cell.pos, h.pos) <= range && nav.hasLineOfSight(cell.pos, h.pos));
+    if (seen.length === 0) continue;
+    const nearest = Math.min(...hostiles.map((h) => chebyshev(cell.pos, h.pos)));
+    const score = Math.min(nearest, 6) * 10 - cell.cost + (nearest <= 1 ? -50 : 0);
+    if (!best || score > best.score) best = { pos: cell.pos, score };
+  }
+  if (!best) return null;
+  const path = nav.findPath(c.pos, best.pos, { blocked: occupied, maxCost: turn.movementLeft });
+  return path && path.length > 0 ? { type: 'move', path } : null;
 }
 
 export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
@@ -75,7 +111,11 @@ export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): C
   if (ball) return ball;
   const ward = opener(combat, c, hostiles);
   if (ward) return ward;
+  const rays = burst(combat, c, hostiles);
+  if (rays) return rays;
   if (!combat.canUse(eb.id).ok) return null;
   const target = blastTarget(combat, c, eb);
-  return target ? { type: 'action', actionId: eb.id, targetId: target.id } : null;
+  if (target) return { type: 'action', actionId: eb.id, targetId: target.id };
+  const range = eb.targeting.kind === 'creature' ? (eb.targeting.longRange ?? eb.targeting.range) : 24;
+  return nav ? stepToSight(combat, nav, c, hostiles, range) : null;
 }

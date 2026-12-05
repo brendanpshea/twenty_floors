@@ -163,6 +163,7 @@ const isBoss = (c: Creature): boolean => c.resources['_boss'] !== undefined;
 export function smartPrep(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
   if (!canPrepare(pc)) return [];
   if (pc.build.classId === 'paladin') return smartPrepPaladin(pc, foes);
+  if (pc.build.classId === 'warlock') return smartPrepWarlock(pc, foes);
   const living = foes.filter((f) => isAlive(f));
   const boss = living.some(isBoss);
   if (!isHardFight([...living]) && !boss) return [];
@@ -237,6 +238,28 @@ function smartPrepPaladin(pc: PlayerCharacter, foes: readonly Creature[]): strin
   } else cast('bless');
   if (slotsLeft(res) >= 2) cast('aid');
   if (boss && (res['slot4']?.current ?? 0) > 0) cast('death_ward');
+  return out;
+}
+
+/**
+ * The Warlock's wards (hard fights only): Armor of Agathys, then Mirror Image, each only with a Pact slot left over for the Hex
+ * (`slotReserve`; the boss fight spends everything).
+ */
+function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
+  const living = foes.filter((f) => isAlive(f));
+  const boss = living.some(isBoss);
+  if (!isHardFight([...living]) && !boss) return [];
+  const have = new Set(known(pc));
+  const res: Record<string, ResourcePool> = clone(pc.resources);
+  const reserve = slotReserve(pc);
+  const out: string[] = [];
+  for (const id of ['armor_of_agathys', 'mirror_image']) {
+    if (!have.has(id)) continue;
+    const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
+    if (lvl === null || slotsLeft(res) - 1 < reserve) continue;
+    spendSlot(res, lvl);
+    out.push(id);
+  }
   return out;
 }
 
