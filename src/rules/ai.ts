@@ -802,8 +802,43 @@ export function runAiTurn(combat: CombatApi, nav: NavGrid): GameEvent[] {
     // A monster that broke through thin ice (and was shoved there) climbs out first.
     const me = cb.creature(cb.activeId);
     if (me?.conditions.some((x) => x.condition === 'restrained' && x.sourceId === 'thin_ice') && cb.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
+    if (me && me.resources['_suggested'] !== undefined) return walkAway(cb, nav, me);
     return chooseCommand(cb, nav);
   });
+}
+
+/** Suggestion (HOUSE RULE: the suggestion is "leave"): a charmed creature walks away from the party and never attacks. */
+function walkAway(combat: CombatApi, nav: NavGrid, c: Creature): Command {
+  const foes = combat.creatures().filter((o) => isAlive(o) && areHostile(c, o));
+  if (foes.length === 0 || combat.turn.movementLeft <= 0) return { type: 'endTurn' };
+  const near = (p: GridPos): number => Math.min(...foes.map((o) => chebyshev(p, o.pos)));
+  const occupied = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o !== c && o.pos.x === p.x && o.pos.y === p.y);
+  // The way out, when the floor has one and a path leads there: the reachable cell closest to it by path.
+  const way = c.resources['_suggested'];
+  if (way && way.name === 'exit') {
+    const exit = { x: way.current, y: way.max };
+    const left = (p: GridPos): number => (chebyshev(p, exit) <= 1 ? 0 : (nav.findPath(p, exit, { blocked: occupied })?.length ?? Infinity));
+    let go: { pos: GridPos; d: number } | undefined;
+    for (const cell of combat.reachable()) {
+      if (cell.cost === 0 || occupied(cell.pos)) continue;
+      const d = left(cell.pos);
+      if (Number.isFinite(d) && (!go || d < go.d)) go = { pos: cell.pos, d };
+    }
+    if (go && go.d < left(c.pos)) {
+      const route = nav.findPath(c.pos, go.pos, { blocked: occupied, maxCost: combat.turn.movementLeft });
+      if (route && route.length > 0) return { type: 'move', path: route };
+    }
+    if (Number.isFinite(left(c.pos))) return { type: 'endTurn' };
+  }
+  let best: { pos: GridPos; d: number } | undefined;
+  for (const cell of combat.reachable()) {
+    if (cell.cost === 0 || occupied(cell.pos)) continue;
+    const d = near(cell.pos);
+    if (d > near(c.pos) && (!best || d > best.d)) best = { pos: cell.pos, d };
+  }
+  if (!best) return { type: 'endTurn' };
+  const path = nav.findPath(c.pos, best.pos, { blocked: occupied, maxCost: combat.turn.movementLeft });
+  return path && path.length > 0 ? { type: 'move', path } : { type: 'endTurn' };
 }
 
 export function runTurnWith(combat: CombatApi, choose: (c: CombatApi) => Command): GameEvent[] {

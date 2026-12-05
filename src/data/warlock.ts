@@ -25,6 +25,10 @@ import { WARLOCK_FORMS } from './shapeForms';
 export const WARLOCK_MAX_LEVEL = 20;
 /** The pool of the 9th-level Mystic Arcanum (one use per long rest). */
 export const ARCANUM_9 = 'arcanum9';
+/** The pool of the 8th-level Mystic Arcanum (Dominate Monster; one use per long rest, class level 15). */
+export const ARCANUM_8 = 'arcanum8';
+/** The pool of the 6th-level Mystic Arcanum (Mass Suggestion; one use per long rest, class level 11). */
+export const ARCANUM_6 = 'arcanum6';
 const ASI_LEVELS_WARLOCK: readonly number[] = [4, 8, 12, 16];
 
 /** Pact Magic by level: [slot level, number of slots] (SRD 5.2.1 Warlock Features). */
@@ -146,6 +150,7 @@ export const WARLOCK_PREPARED: PreparedSpell[] = [
   { level: 3, spellId: 'burning_hands' },
   { level: 3, spellId: 'command' },
   { level: 3, spellId: 'hold_person' },
+  { level: 3, spellId: 'suggestion' },
   { level: 3, spellId: 'misty_step' },
   { level: 3, spellId: 'mirror_image', prep: true },
   // Level 3 slots (5).
@@ -157,9 +162,16 @@ export const WARLOCK_PREPARED: PreparedSpell[] = [
   // Level 4 slots (7).
   { level: 7, spellId: 'blight' },
   { level: 7, spellId: 'fire_shield' },
+  { level: 7, spellId: 'banishment' },
+  { level: 7, spellId: 'dominate_beast' },
   { level: 7, spellId: 'call_aberrant_spirit', prep: true },
   // Level 5 slots (9).
   { level: 9, spellId: 'hold_monster' },
+  { level: 9, spellId: 'dominate_person' },
+  // Mystic Arcanum, 6th level (class level 11): Mass Suggestion, once per long rest, no slot.
+  { level: 11, spellId: 'mass_suggestion', arcanum: ARCANUM_6 },
+  // Mystic Arcanum, 8th level (class level 15): Dominate Monster, once per long rest, no slot.
+  { level: 15, spellId: 'dominate_monster', arcanum: ARCANUM_8 },
   // Mystic Arcanum, 9th level (class level 17): Shapechange, once per long rest, no slot. HOUSE RULE: one spell per form, the fiendish forms,
   // challenge rating at most the Warlock level (src/data/shapeForms.ts). The best form on offer stands on the bar, the others are under "More".
   ...WARLOCK_FORMS.map((f): PreparedSpell => ({ level: f.level, spellId: f.id, bar: true, barGroup: { id: 'shapechange', keep: 1 }, prep: true, arcanum: ARCANUM_9 })),
@@ -287,7 +299,11 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
     kits: KITS,
     levelChoices,
     features: FEATURES,
-    resourcesAt: (level): Record<string, ResourcePool> => (level >= 17 ? { [ARCANUM_9]: { name: 'Mystic Arcanum (9th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
+    resourcesAt: (level): Record<string, ResourcePool> => ({
+      ...(level >= 11 ? { [ARCANUM_6]: { name: 'Mystic Arcanum (6th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
+      ...(level >= 15 ? { [ARCANUM_8]: { name: 'Mystic Arcanum (8th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
+      ...(level >= 17 ? { [ARCANUM_9]: { name: 'Mystic Arcanum (9th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
+    }),
     shortRestRecovery: {},
     flagsAt: (level) => (level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
     weaponMasteriesAt: () => 0,

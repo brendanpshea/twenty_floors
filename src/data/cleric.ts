@@ -52,6 +52,7 @@ export const CLERIC_BASE: PreparedSpell[] = [
   { level: 5, spellId: 'mass_healing_word' },
   { level: 5, spellId: 'bestow_curse' },
   // Level 4 slots (7).
+  { level: 7, spellId: 'banishment' },
   { level: 7, spellId: 'death_ward', prep: true },
   { level: 7, spellId: 'aura_of_life', prep: true },
   { level: 7, spellId: 'freedom_of_movement', prep: true },

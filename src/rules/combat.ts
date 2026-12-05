@@ -27,7 +27,7 @@ import type {
   TurnState,
 } from '../core/types';
 import { getBuff } from '../data/buffs';
-import { instantiateMonster, isHumanoid } from './monster';
+import { creatureType, instantiateMonster, isHumanoid } from './monster';
 import { MONSTERS } from '../data/monsters';
 import { formDef, formSpecOf } from '../data/shapeForms';
 import { getItem } from './items';
@@ -49,7 +49,7 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
-import { abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isFriendlySide, isObject, isParleyAlly } from './util';
+import { DOMINATED_FLAG, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
 import { typeFactor } from './ai';
@@ -162,6 +162,8 @@ export interface CombatOptions {
   objective?: ObjectiveSpec;
   /** The one creature that may leave this fight alive (src/rules/escape.ts): a key-holder's Dimension Door, or a vampire's Misty Escape. Omitted: nobody does. */
   escape?: EscapeSpec;
+  /** The floor's way out (its entrance): where a creature charmed by Suggestion walks to, and leaves the dungeon from. Omitted: it just walks away from the party. */
+  exit?: GridPos;
 }
 
 /**
@@ -456,6 +458,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const runeControl = new Map<string, { targetId: string; kind: string }>();
   /** Sleep: creature id -> caster, DC and stage (1 incapacitated, 2 unconscious). */
   const sleepers = new Map<string, { by: string; dc: number; stage: 1 | 2 }>();
+  /**
+   * Suggestion, Banishment and the Dominate spells (castHold): target id -> the hold on it. All three end with the caster's concentration (or the fight).
+   * 'suggestion': Charmed, walks away from the fight (flag `_suggested`). 'banish': out of the fight (`away`, flag `_banished`). 'dominate': fights on the
+   * caster's side (faction changed, flag `_dominated`; its former faction is kept to give back).
+   */
+  const holds = new Map<string, { kind: 'suggestion' | 'banish' | 'dominate' | 'left'; by: string; ability: Ability; dc: number; faction: Faction }>();
   const savageUsed = new Map<string, string>();
   /** Two-weapon fighting: creatures that made a main-hand Light attack this turn / their off-hand attack. */
   const lightMain = new Set<string>();
@@ -2113,6 +2121,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     }
     if (amount > 0) {
       wakeSleeper(target);
+      holdOnDamage(target, sourceId);
       // Concentration: a Constitution save, DC 10 or half the damage taken, whichever is higher.
       if (conc.has(target.id) && !markHolds(target)) {
         // Steady Focus: advantage on the save. Guarded Mind: a creature the hero hit has disadvantage on its next one.
@@ -2303,13 +2312,13 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       m.dead = true;
       emit({ type: 'mark', creatureId: hunter, targetId: target.id, state: 'end' });
     }
-    if (target.faction === 'ally' && !isSummon(target)) log(isParleyAlly(target) ? `${target.name} falls.` : `${target.name} is dispersed.`);
+    if (target.faction === 'ally' && !isSummon(target)) log(isParleyAlly(target) || isDominated(target) ? `${target.name} falls.` : `${target.name} is dispersed.`);
     endConcentration(target, 'dead');
     dismissSummonsOf(target.id, 'summoner');
   }
 
   /** A companion is still in the fight: alive and not turned to stone (the condition for the hero to fall Downed instead of dead). */
-  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && !isSummon(o) && !isParleyAlly(o) && isAlive(o) && !hasCondition(o, 'petrified'));
+  const companionStands = (): boolean => all.some((o) => o.faction === 'ally' && !isSummon(o) && !isParleyAlly(o) && !isDominated(o) && isAlive(o) && !hasCondition(o, 'petrified'));
 
   /** HOUSE RULE (Downed, not dead): the hero falls Unconscious (incapacitated, prone: SRD Unconscious) at 0 HP. */
   function goDown(t: Creature): void {
@@ -2995,6 +3004,145 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       commanded.add(t.id);
       log(`${t.name} is commanded: Grovel!`);
     }
+  }
+
+  /** A held creature is back to normal: the flags go, a dominated one changes sides again, a banished one reappears (in its cell, or the nearest free one). */
+  function releaseHold(t: Creature, byId: string, why: string): void {
+    const h = holds.get(t.id);
+    if (!h || h.by !== byId) return;
+    if (h.kind === 'left') return;
+    holds.delete(t.id);
+    for (const x of t.conditions.filter((k) => k.condition === 'charmed' && k.sourceId === byId)) removeCondition(t, x);
+    if (h.kind === 'suggestion') {
+      delete t.resources['_suggested'];
+      log(`${t.name} shakes off the suggestion${why ? ` (${why})` : ''}.`);
+    } else if (h.kind === 'dominate') {
+      delete t.resources[DOMINATED_FLAG];
+      t.faction = h.faction;
+      log(`${t.name} breaks free${why ? ` (${why})` : ''}.`);
+    } else {
+      delete t.resources['_banished'];
+      delete t.away;
+      if (t.dead || t.hp <= 0) return;
+      const free = (p: GridPos): boolean => nav.inBounds(p) && nav.isWalkable(p) && occupiedBy(p, t.id) === undefined;
+      if (!free(t.pos)) t.pos = summonCells(nav, t.pos, 1, (p) => occupiedBy(p, t.id) !== undefined)[0] ?? t.pos;
+      emit({ type: 'join', creatureId: t.id, at: { x: t.pos.x, y: t.pos.y }, creature: t });
+      log(`${t.name} returns.`);
+    }
+  }
+
+  /** A creature under Suggestion reached the way out: it leaves the dungeon for good (out of the fight like the banished; defeated when the fight ends). */
+  function leaveDungeon(t: Creature): void {
+    const h = holds.get(t.id);
+    if (!h || h.kind !== 'suggestion') return;
+    h.kind = 'left';
+    delete t.resources['_suggested'];
+    t.away = true;
+    t.resources['_banished'] = flagPool('left');
+    endConcentration(t, 'left');
+    emit({ type: 'escape', creatureId: t.id, kind: 'banish', at: { x: t.pos.x, y: t.pos.y } });
+    log(`${t.name} leaves the dungeon.`);
+  }
+
+  /** Damage ends or tests a hold: Suggestion ends when the caster's side deals it; a dominated creature repeats its save (SRD: whenever it takes damage). */
+  function holdOnDamage(target: Creature, sourceId: string | undefined): void {
+    const h = holds.get(target.id);
+    if (!h) return;
+    const caster = byId.get(h.by);
+    if (h.kind === 'suggestion') {
+      const src = sourceId !== undefined ? byId.get(sourceId) : undefined;
+      // SRD 5.2: only damage from the caster or the caster's allies ends it (a hit on another foe does not).
+      if (src && caster && areAllies(src, caster)) releaseHold(target, h.by, 'it was hurt');
+    } else if (h.kind === 'dominate' && caster) {
+      if (rollSave(target, h.ability, h.dc, 'charmed', { magical: true, vs: caster })) releaseHold(target, h.by, 'it was hurt');
+    }
+  }
+
+  /** The fight is over: a banished creature is gone for good, a dominated one is defeated (HOUSE RULE; no body for the banished). */
+  function settleHolds(): void {
+    for (const [id, h] of [...holds]) {
+      const t = byId.get(id);
+      holds.delete(id);
+      if (!t || t.dead) continue;
+      delete t.resources['_suggested'];
+      if (h.kind === 'dominate') {
+        delete t.resources[DOMINATED_FLAG];
+        t.faction = h.faction;
+      }
+      // HOUSE RULE: a creature still under Suggestion when the fight ends is out of reach, on its way out of the dungeon: gone like one that left.
+      if (h.kind !== 'dominate') {
+        delete t.resources['_banished'];
+        delete t.away;
+        t.hp = 0;
+        t.dead = true;
+        emit({ type: 'dismiss', creatureId: t.id, reason: 'fight', at: { x: t.pos.x, y: t.pos.y } });
+      } else if (isAlive(t)) {
+        t.hp = 0;
+        t.dead = true;
+        emit({ type: 'death', creatureId: t.id });
+      }
+    }
+  }
+
+  /**
+   * Suggestion (2nd), Banishment (4th) and Dominate Beast / Person / Monster (4th, 5th, 8th), all concentration. A creature that fails its save (Wisdom, or
+   * Charisma for Banishment; advantage against Dominate: it is being fought) is held until the concentration ends. Immunity to Charmed, Legendary Resistance
+   * and the other save tricks count. HOUSE RULE: the suggestion is always "walk away from the fight"; the spells last the concentration or the fight, and when
+   * the fight ends first a banished creature is gone for good and a dominated one is defeated.
+   */
+  function castHold(att: Creature, a: ActionDef, tgt: Creature, kind: 'suggestion' | 'banish' | 'dominate'): void {
+    const caught: Creature[] = [];
+    beginConcentration(att, a, a.name, () => {
+      for (const t of caught) releaseHold(t, att.id, 'concentration ended');
+    });
+    for (const t of [tgt, ...(kind === 'banish' ? extraTargets(att, a, tgt) : [])]) if (holdOne(att, a, t, kind)) caught.push(t);
+  }
+
+  /** Mass Suggestion (6th, no concentration): up to twelve hostile creatures in the area, each with its own save, all sent for the way out. */
+  function castMassSuggestion(att: Creature, a: ActionDef, targets: Creature[]): void {
+    const picked = targets.filter((t) => !isObject(t)).sort((x, y) => chebyshev(att.pos, x.pos) - chebyshev(att.pos, y.pos)).slice(0, 12);
+    for (const t of picked) holdOne(att, a, t, 'suggestion');
+  }
+
+  /** One creature meets a hold spell: the checks, the save, the effect. True when it took hold. */
+  function holdOne(att: Creature, a: ActionDef, t: Creature, kind: 'suggestion' | 'banish' | 'dominate'): boolean {
+    const save = a.save as NonNullable<ActionDef['save']>;
+    const only = a.effects?.find((e) => e.startsWith('typeOnly:'))?.slice('typeOnly:'.length);
+    if (!isAlive(t) || holds.has(t.id) || isObject(t)) return false;
+    if (kind !== 'banish' && immuneTo(t, 'charmed', att)) {
+      log(`${t.name} cannot be charmed.`);
+      return false;
+    }
+    if ((only !== undefined && creatureType(t) !== only) || (a.effects?.includes('humanoidOnly') && !isHumanoid(t))) {
+      log(`${a.name} has no effect on ${t.name}.`);
+      return false;
+    }
+    const ok = rollSave(t, save.ability, save.dc, kind === 'banish' ? 'incapacitated' : 'charmed', { magical: true, vs: att, ...(kind === 'dominate' ? { forceAdv: true } : {}) });
+    if (ok) {
+      log(`${t.name} resists ${a.name}.`);
+      return false;
+    }
+    holds.set(t.id, { kind, by: att.id, ability: save.ability, dc: save.dc, faction: t.faction });
+    if (kind === 'banish') {
+      endConcentration(t, 'banished');
+      t.away = true;
+      t.resources['_banished'] = flagPool('banished');
+      emit({ type: 'escape', creatureId: t.id, kind: 'banish', at: { x: t.pos.x, y: t.pos.y } });
+      log(`${t.name} vanishes.`);
+      return true;
+    }
+    addCondition(t, { condition: 'charmed' }, att);
+    if (kind === 'suggestion') {
+      // The flag carries the way out (name 'exit', current x, max y), or 'away' when the floor has none.
+      const ex = options.exit;
+      t.resources['_suggested'] = { name: ex ? 'exit' : 'away', current: ex?.x ?? 0, max: ex?.y ?? 0, refresh: 'longRest' };
+      log(`${t.name} heads for the way out.`);
+    } else {
+      t.resources[DOMINATED_FLAG] = flagPool('dominated');
+      t.faction = att.faction === 'enemy' ? 'enemy' : 'ally';
+      log(att.faction === 'enemy' ? `${t.name} turns on its allies.` : `${t.name} fights for you.`);
+    }
+    return true;
   }
 
   /**
@@ -4122,6 +4270,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
     if (fx.includes('magicMissile')) return castMagicMissile(att, a, tgt);
+    if (fx.includes('suggestion')) return castHold(att, a, tgt, 'suggestion');
+    if (fx.includes('banishment')) return castHold(att, a, tgt, 'banish');
+    if (fx.includes('dominate')) return castHold(att, a, tgt, 'dominate');
     if (fx.includes('bane')) return castBane(att, a, tgt);
     if (fx.includes('command')) return castCommand(att, a, tgt);
     if (fx.includes('powerWordKill')) return castPowerWordKill(att, a, tgt);
@@ -4470,6 +4621,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     );
     if (fx.includes('sleep')) return castSleep(att, a, targets);
     if (fx.includes('hypnoticPattern')) return castHypnotic(att, a, targets);
+    if (fx.includes('massSuggestion')) return castMassSuggestion(att, a, targets);
     holdSpell(att, a);
     if (fx.includes('spiritGuardians')) return castSpiritGuardians(att, a);
     if (fx.includes('conjureWoodlandBeings')) return castConjureWoodlandBeings(att, a);
@@ -4764,7 +4916,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // HOUSE RULE: a petrified creature stays petrified until the fight ends (there is no Greater Restoration in the game), so
     // it counts as out of the fight, on either side: a fight where the hero is dead or petrified is lost, and one where every
     // enemy is dead or petrified is won.
-    const enemy = all.some((c) => isAlive(c) && c.faction === 'enemy' && !hasCondition(c, 'petrified'));
+    // HOUSE RULE: a creature walking out under Suggestion is overcome: it does not keep the fight going.
+    const enemy = all.some((c) => isAlive(c) && c.faction === 'enemy' && !hasCondition(c, 'petrified') && c.resources['_suggested'] === undefined);
     // HOUSE RULE (Downed, not dead): a downed hero keeps the fight going while a companion stands; once nobody is left to help
     // it (and the enemy still stands) the downed hero dies at once. A fight won with the hero down leaves it up at 1 HP.
     const downedHero = all.find((c) => c.faction === 'player' && c.downed !== undefined && isAlive(c));
@@ -4779,6 +4932,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (hz) hz.inCombat = false;
     winner = ended ?? (enemy ? 'enemy' : 'player');
     for (const id of [...opener]) revealOpener(byId.get(id) as Creature);
+    settleHolds();
     // Summoned creatures last one fight: they vanish with it. A hero's summon spell lasts up to 3 fights, so its spirit stays through a won fight (`carryOver` keeps it).
     for (const o of all) if (isSummon(o) && !(winner === 'player' && o.resources[LASTS_FLAG] && o.faction === 'ally')) dismissSummon(o, 'fight');
     if (winner === 'player') {
@@ -5075,6 +5229,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   }
 
   function endOfTurn(c: Creature): void {
+    const way = c.resources['_suggested'];
+    if (way && way.name === 'exit' && chebyshev(c.pos, { x: way.current, y: way.max }) <= 1) leaveDungeon(c);
+    if (!isAlive(c)) return;
     // Enemies ending their turn inside a Conjure Woodland Beings or Conjure Animals ring save.
     for (const [ownerId, e] of [...emanations]) {
       const owner = byId.get(ownerId);
@@ -5345,7 +5502,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     let best: ActionDef | undefined;
     let bestAvg = -1;
     for (const a of h.actions) {
-      if (!a.attack || a.targeting.kind !== 'creature' || !a.targeting.melee || a.cost === 'reaction' || isSpellAction(a) || a.effects?.includes('offhand') || a.effects?.includes('buttStrike') || a.effects?.includes('heavyFollow')) continue;
+      if (hasFlag(h, 'suggested') || !a.attack || a.targeting.kind !== 'creature' || !a.targeting.melee || a.cost === 'reaction' || isSpellAction(a) || a.effects?.includes('offhand') || a.effects?.includes('buttStrike') || a.effects?.includes('heavyFollow')) continue;
       const avg = (a.damage ?? []).reduce((s, p) => s + averageDice(p.dice), 0);
       if (avg > bestAvg) {
         best = a;
