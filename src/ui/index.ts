@@ -318,7 +318,7 @@ export function createUi(root: HTMLElement): GameUi {
 
     showVictory: (info) => modal<'new' | 'title'>((done) => buildVictory(info, done)),
 
-    banner: (text, subtext) => showBanner(bannerLayer, text, subtext),
+    banner: (text, subtext, epitaph) => showBanner(bannerLayer, text, subtext, epitaph),
 
     bossIntro: (info, opts) => bossIntroCard.show(info, opts),
 

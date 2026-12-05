@@ -318,8 +318,10 @@ export class FakeUi implements GameUi {
     this.victoryInfos.push(info);
     return this.script.victory?.shift() ?? 'title';
   }
-  banner(text: string): void {
+  epitaphs: ({ text: string; attribution: string } | undefined)[] = [];
+  banner(text: string, _subtext?: string, epitaph?: { text: string; attribution: string }): void {
     this.banners.push(text);
+    this.epitaphs.push(epitaph);
   }
   loot(event: LootEvent): void {
     this.loots.push(event);

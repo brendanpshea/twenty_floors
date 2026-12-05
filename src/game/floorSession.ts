@@ -1,4 +1,5 @@
 import { Rng, floorSeed } from '../core/rng';
+import { floorEpitaph } from '../data/monsterLore';
 import { isSummon } from '../rules/summon';
 import { actionFor, isMoveAction, screenToGrid } from '../input/keymap';
 import type { KeyAction, KeyLike } from '../input/keymap';
@@ -427,7 +428,8 @@ export class FloorSession {
     renderer.followEntity('player');
     deps.audio.setAmbience(theme);
     ui.setLoading(null);
-    ui.banner(`Floor ${depth}`, snap ? 'Resumed' : themeName);
+    const bossMon = this.state.monsters.find((m) => m.boss);
+    ui.banner(`Floor ${depth}`, snap ? 'Resumed' : themeName, floorEpitaph(bossMon?.creature.defId, this.state.plan.seed));
     if (!snap) this.ctx.say(`Floor ${depth}: ${themeName}. ${THEMES[theme].tagline}`);
     if (!snap && this.state.plan.lair) this.ctx.say(`${lairSpec(this.state.plan.lair.colour).name} dragon: ${lairSpec(this.state.plan.lair.colour).blurb}`);
   }

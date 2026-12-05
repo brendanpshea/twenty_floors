@@ -2,6 +2,7 @@ import type { BossIntroInfo } from '../core/types';
 import { Rng, hashSeed } from '../core/rng';
 import { getItem, kitOf, heldBane } from '../rules';
 import { familyOf, shortName, type BossFamily } from '../rules/bossNames';
+import { floorEpitaph } from '../data/monsterLore';
 import type { FloorState, MonsterState } from './floorState';
 
 /**
@@ -61,6 +62,8 @@ export function buildBossIntro(state: FloorState, boss: MonsterState): BossIntro
     line: bossLine(state.plan.seed, family, kit?.id),
     talk: boss.def?.parley === true,
   };
+  const epitaph = floorEpitaph(c.defId, state.plan.seed);
+  if (epitaph) info.epitaph = { text: epitaph.text, attribution: epitaph.attribution };
   if (kit) {
     const held = heldBane(kit, state.pc.inventory.filter((q) => q.quantity > 0).map((q) => q.itemId), boss.def?.id);
     if (held) {

@@ -728,10 +728,10 @@ const SCREENS: Record<string, Runner> = {
       })
       .then((r) => say(`victory -> ${r}`));
   },
-  banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges'),
+  banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges', { text: 'Fee-fi-fo-fum, / I smell the blood of an Englishman, / Be he alive, or be he dead / I\'ll have his bones to grind my bread.', attribution: 'Jack and the Beanstalk' }),
   'boss-intro': () => {
     pushHud();
-    void ui.bossIntro?.({ defId: 'goblin_boss', key: 'm_4_0', depth: 4, name: 'Grisk', epithet: 'the Red-Handed', typeLabel: 'Goblin Boss', family: 'goblinoid', line: 'Come closer. I am already angry.', bane: { itemId: 'potion_of_stoneskin', name: 'Potion of Stoneskin' }, talk: false }, { short: false, reducedMotion: false });
+    void ui.bossIntro?.({ defId: 'goblin_boss', key: 'm_4_0', depth: 4, name: 'Grisk', epithet: 'the Red-Handed', typeLabel: 'Goblin Boss', family: 'goblinoid', line: 'Come closer. I am already angry.', epitaph: { text: "One had a cat's face, / One whisked a tail, / One tramped at a rat's pace, / One crawled like a snail", attribution: 'Christina Rossetti, Goblin Market' }, bane: { itemId: 'potion_of_stoneskin', name: 'Potion of Stoneskin' }, talk: false }, { short: false, reducedMotion: false });
   },
   'boss-intro-hint': () => {
     pushHud();

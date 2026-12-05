@@ -38,6 +38,11 @@ export class BossIntroCard {
     names.append(h('div', 'tf-bi-type', info.typeLabel));
     head.append(port, names);
     card.append(head, h('div', 'tf-bi-line', `“${info.line}”`));
+    if (info.epitaph) {
+      const ep = h('figure', 'tf-epitaph tf-epitaph--card');
+      ep.append(h('blockquote', 'tf-epitaph-text', info.epitaph.text), h('figcaption', 'tf-epitaph-by', `— ${info.epitaph.attribution}`));
+      card.append(ep);
+    }
 
     if (info.bane) {
       const row = h('div', 'tf-bi-row tf-bi-row--bane');

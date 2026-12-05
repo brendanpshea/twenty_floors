@@ -355,12 +355,17 @@ export function buildMenu(
   return root;
 }
 
-export function showBanner(layer: HTMLElement, text: string, subtext?: string): void {
+export function showBanner(layer: HTMLElement, text: string, subtext?: string, epitaph?: { text: string; attribution: string }): void {
   layer.replaceChildren();
   const el = h('div', 'tf-banner');
   el.setAttribute('role', 'status');
   el.append(h('div', 'tf-banner-text', text));
   if (subtext) el.append(h('div', 'tf-banner-sub', subtext));
+  if (epitaph) {
+    const ep = h('figure', 'tf-epitaph');
+    ep.append(h('blockquote', 'tf-epitaph-text', epitaph.text), h('figcaption', 'tf-epitaph-by', `— ${epitaph.attribution}`));
+    el.append(ep);
+  }
   const remove = (): void => el.remove();
   el.addEventListener('animationend', remove);
   window.setTimeout(remove, 3200);

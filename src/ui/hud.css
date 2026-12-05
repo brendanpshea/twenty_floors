@@ -263,6 +263,28 @@
   color: var(--tf-dim);
   font-style: italic;
 }
+.tf-target-lore {
+  margin: 4px 0 0;
+  font-size: 0.82em;
+  color: var(--tf-dim);
+}
+.tf-target-lore[hidden] {
+  display: none;
+}
+.tf-target-lore .tf-epitaph-text,
+.tf-target-lore .tf-epitaph-orig {
+  margin: 0;
+  font-style: italic;
+  line-height: 1.35;
+}
+.tf-target-lore .tf-epitaph-orig {
+  opacity: 0.8;
+  margin-top: 2px;
+}
+.tf-target-lore .tf-epitaph-by {
+  margin-top: 2px;
+  font-size: 0.9em;
+}
 .tf-target-desc[hidden],
 .tf-target-hit[hidden] {
   display: none;
@@ -1050,7 +1072,8 @@
   .tf-target {
     width: min(52vw, 250px);
   }
-  .tf-target-desc {
+  .tf-target-desc,
+  .tf-target-lore {
     display: none;
   }
   .tf-hud-bottom {
@@ -1188,7 +1211,8 @@
   .tf-floor-theme {
     display: none;
   }
-  .tf-target-desc {
+  .tf-target-desc,
+  .tf-target-lore {
     display: none;
   }
   .tf-log-list {

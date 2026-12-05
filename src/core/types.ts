@@ -2536,6 +2536,8 @@ export interface HudModel {
     ac: number;
     conditions: Condition[];
     description?: string;
+    /** A literary quote about the creature (src/data/monsterLore.ts); `original` is the source-language wording when it is a translation. */
+    lore?: { text: string; attribution: string; original?: string };
     /** Whose side it is on; the panel reads as friendly for 'ally' and 'player'. */
     faction?: Faction;
     /** Cover it has against the hero from where the hero stands: the bonus to its AC and Dexterity saves. */
@@ -2861,6 +2863,8 @@ export interface BossIntroInfo {
   bane?: { itemId: string; name: string };
   /** The floor's note about the kit, when the hero found it but holds no bane. */
   hint?: string;
+  /** A literary epitaph for the boss (src/data/monsterLore.ts), when it has lore. */
+  epitaph?: { text: string; attribution: string };
   /** The boss can parley (the Talk chip is shown a little brighter; it is off for every boss for now). */
   talk: boolean;
 }
@@ -2892,7 +2896,7 @@ export interface GameUi {
   /** Take the boss intro card down (it also ends when skipped). */
   bossIntroEnd?(): void;
   /** Brief centered banner, e.g. "Floor 2: The Forgotten Crypt" or "Combat!". */
-  banner(text: string, subtext?: string): void;
+  banner(text: string, subtext?: string, epitaph?: { text: string; attribution: string }): void;
   /** A small pop-up of what was just picked up (gold and items). */
   loot(event: LootEvent): void;
   /** A short-lived note of a blow that landed out of view: the attacker's portrait and a line ("Goblin hits Pip for 5"). At most two show. */

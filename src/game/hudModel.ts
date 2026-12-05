@@ -4,6 +4,7 @@ import type { ActionDef, CombatApi, HudFeatureSource, Condition, Creature, Hazar
 import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import { featPools } from '../rules/character';
 import { isSummon } from '../rules/summon';
+import { epitaphInfo, pickEpitaph } from '../data/monsterLore';
 import { objectTip } from '../rules/objects';
 import { anchorKindFor } from '../core/objects';
 import { getSpecies, speciesResources } from '../rules/species';
@@ -512,6 +513,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
     };
     const desc = target.id === 'player' ? undefined : target.object ? objectTip(target.object, state.depth, inCombat ? combat?.hatchLeft?.(target.id) : undefined) : monsterDef(target.defId)?.description;
     const isBoss = target.resources['_boss'] !== undefined;
+    const lore = target.id === 'player' || target.object ? undefined : epitaphInfo(pickEpitaph(target.defId, state.plan.seed));
+    if (lore) t.lore = { text: lore.text, attribution: lore.attribution, ...(lore.original ? { original: lore.original } : {}) };
     if (desc || isBoss) t.description = `${isBoss ? 'Floor boss. ' : ''}${desc ?? ''}`.trim();
     // A boss bound to anchors: what they give it now (src/core/objects.ts).
     const boon = inCombat && combat && target.faction === 'enemy' ? combat.anchorBoonOf?.(target.id) : undefined;

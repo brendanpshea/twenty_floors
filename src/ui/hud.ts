@@ -220,6 +220,7 @@ export class Hud {
   private readonly targetConds = h('div', 'tf-chips');
   private readonly targetCondList: KeyedList<Condition, ChipItem>;
   private readonly targetDesc = h('div', 'tf-target-desc');
+  private readonly targetLore = h('figure', 'tf-target-lore');
   private readonly targetHit = h('div', 'tf-target-hit');
   private readonly targetTags = h('div', 'tf-target-tags');
   private readonly coverChip = h('span', 'tf-tag-chip tf-tag-chip--cover');
@@ -478,7 +479,7 @@ export class Hud {
     const tCol = h('div', 'tf-target-col');
     tCol.append(tHead, this.targetBar.el);
     tMain.append(this.targetPortrait, tCol);
-    this.targetEl.append(tMain, this.targetConds, this.targetTags, this.pushLine, this.targetDesc, this.targetHit);
+    this.targetEl.append(tMain, this.targetConds, this.targetTags, this.pushLine, this.targetDesc, this.targetLore, this.targetHit);
     this.targetCondList = chipList(this.targetConds);
 
     top.append(tl, this.initWrap, this.targetEl);
@@ -1290,6 +1291,14 @@ export class Hud {
     this.targetConds.hidden = t.conditions.length === 0;
     setTermText(this.targetDesc, t.description ?? '');
     this.targetDesc.hidden = !t.description;
+    this.targetLore.hidden = !t.lore;
+    if (t.lore) {
+      const lore = t.lore;
+      const bits: HTMLElement[] = [h('blockquote', 'tf-epitaph-text', lore.text)];
+      if (lore.original) bits.push(h('blockquote', 'tf-epitaph-orig', lore.original));
+      bits.push(h('figcaption', 'tf-epitaph-by', `— ${lore.attribution}`));
+      this.targetLore.replaceChildren(...bits);
+    }
     // Tactical info (enemies only)
     const cover = !friendly && (t.cover === 2 || t.cover === 5) ? t.cover : 0;
     this.coverChip.hidden = cover === 0;
