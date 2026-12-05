@@ -280,6 +280,9 @@ function ringsOfResistance(): ItemDef[] {
 export const COLLAR_DAMAGE_TYPES: readonly DamageType[] = DAMAGE_TYPES_RESISTABLE;
 
 /** The collar tiers and their rarities: +1 uncommon, +2 rare, +3 very rare. */
+/** The id of the Rod of the Pact Keeper of a tier (+1 is the plain id). */
+export const rodId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'rod_of_the_pact_keeper' : `rod_of_the_pact_keeper_${tier}`);
+
 export const COLLAR_RARITY: Readonly<Record<1 | 2 | 3, ItemRarity>> = { 1: 'uncommon', 2: 'rare', 3: 'veryRare' };
 
 /** The item id of a collar: `collar_of_protection_1`, or `collar_of_protection_2_fire` and `collar_of_protection_3_fire`. */
@@ -1311,6 +1314,27 @@ function build(): MagicFamily[] {
         description: '+1 Armor Class and saving throws.',
       }),
     ]),
+  );
+  // Rod of the Pact Keeper (SRD): +1, +2 or +3 to the Warlock's spell attack rolls and spell save DCs. (The daily regain-a-slot feature is not played.)
+  families.push(
+    fam(
+      'rod_of_the_pact_keeper',
+      'Rod of the Pact Keeper',
+      ([1, 2, 3] as const).map((tier) =>
+        wondrous({
+          id: rodId(tier),
+          name: `Rod of the Pact Keeper +${tier}`,
+          family: 'rod_of_the_pact_keeper',
+          rarity: COLLAR_RARITY[tier],
+          attunement: true,
+          passives: [{ type: 'spellBonus', amount: tier }],
+          description: `+${tier} to spell attack rolls and spell save DCs of your Warlock spells.`,
+        }),
+      ).map((i) => {
+        i.attunementBy = { classId: 'warlock', text: 'a Warlock' };
+        return i;
+      }),
+    ),
   );
   families.push(
     fam('cloak_of_protection', 'Cloak of Protection', [

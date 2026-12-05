@@ -1127,7 +1127,10 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   // Fixed prepared spells of the class (no picking): cast with the class's casting ability, level 1+ ones with spell slots.
   // On the action bar when the class says `bar`, otherwise under "More".
   if (cls.castingAbility) {
-    const caster = casterFor(cls.castingAbility, abilities, pc.level);
+    const base = casterFor(cls.castingAbility, abilities, pc.level);
+    // Rod of the Pact Keeper: +N to spell attack rolls and save DCs.
+    const rod = activePassives(pc).reduce((n, ap) => n + (ap.passive.type === 'spellBonus' ? ap.passive.amount : 0), 0);
+    const caster = rod ? { ...base, attack: base.attack + rod, dc: base.dc + rod } : base;
     const barGroups = new Map<string, PreparedSpell>();
     for (const prep of preparedAt(cls, pc.level)) {
       const spell = getSpell(prep.spellId);
@@ -1674,6 +1677,7 @@ export function enterFloor(pc: PlayerCharacter): PlayerCharacter {
   const ls = next.resources['lastStand'];
   if (ls) ls.current = ls.max;
   for (const pool of Object.values(next.resources)) if (pool.refresh === 'floor') pool.current = pool.max;
+  delete next.summons; // summoned spirits last up to 3 fights, never past the floor
   return next;
 }
 

@@ -75,8 +75,7 @@ function blastTarget(combat: CombatApi, c: Creature, eb: ActionDef): Creature | 
 }
 
 /**
- * No beam from here (no line of sight, or out of range): step to the cell that sees a foe from the farthest away, so the blast that follows is
- * not made next to it (the shared logic would walk the hero up to the foe, and a ranged attack next to a foe is at disadvantage).
+ * No beam from here (no line of sight, or out of range): step to the nearest cell that sees a foe and is in range (the shared logic would walk the hero up to the foe). Standing next to a foe costs the Warlock nothing (HOUSE RULE Point-Blank Pact), so nothing is gained by keeping away.
  */
 function stepToSight(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Creature[], range: number): Command | null {
   const turn = combat.turn;
@@ -88,7 +87,7 @@ function stepToSight(combat: CombatApi, nav: NavGrid, c: Creature, hostiles: Cre
     const seen = hostiles.filter((h) => chebyshev(cell.pos, h.pos) <= range && nav.hasLineOfSight(cell.pos, h.pos));
     if (seen.length === 0) continue;
     const nearest = Math.min(...hostiles.map((h) => chebyshev(cell.pos, h.pos)));
-    const score = Math.min(nearest, 6) * 10 - cell.cost + (nearest <= 1 ? -50 : 0);
+    const score = -cell.cost;
     if (!best || score > best.score) best = { pos: cell.pos, score };
   }
   if (!best) return null;
@@ -103,8 +102,9 @@ export function warlockCommand(combat: CombatApi, c: Creature, nav?: NavGrid): C
   if (hostiles.length === 0) return null;
   const turn = combat.turn;
   if (turn.actionUsed) {
-    // The turn's action is spent: back away from foes that are not yet on us, else stay put (walking into them gains nothing).
-    const away = nav ? archerRetreat(combat, nav, c) : null;
+    // The turn's action is spent. HOUSE RULE Point-Blank Pact: a foe next to the Warlock costs its spells nothing, so there is no reason to
+    // keep away from them (it used to back off for the disadvantage); it stays put. (WL_KITE=1 brings the old retreat back, for measuring.)
+    const away = nav && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_KITE'] ? archerRetreat(combat, nav, c) : null;
     return away ?? { type: 'endTurn' };
   }
   const ball = fireball(combat, c, hostiles);

@@ -188,3 +188,4 @@ export * from './search';
 export * from './vault';
 export { BOSS_KITS, BOSS_KIT_IDS, KIT_CONTROL, KIT_TUNING, applyBossKit, bossKitFor, creatureKit, CREATURE_BANES, baneForFloor, banesFor, getKit, heldBane, kitForFloor, kitOf, type BossKit } from './bossKits';
 export { BOSS_FAMILIES, bossIdentity, familyOf, nameBoss, shortName, theName, type BossFamily, type BossIdentity } from './bossNames';
+export { carryOver, SUMMON_FIGHTS, LASTS_FLAG } from './summon';

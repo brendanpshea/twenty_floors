@@ -91,6 +91,8 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
       return isArcher(toCreature(pc, { x: 0, y: 0 })) ? 1.2 : WRONG_BUILD;
     case 'unarmoredAcBonus':
       return !pc.equipped.armor && getItem(pc.equipped.offHand ?? '')?.kind !== 'shield' ? 1.2 : 0;
+    case 'spellBonus':
+      return pc.build.classId === 'warlock' ? 1.5 : 0;
     case 'acBonus':
     case 'saveBonus':
     case 'displacement':

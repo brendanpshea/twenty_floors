@@ -242,18 +242,22 @@ function smartPrepPaladin(pc: PlayerCharacter, foes: readonly Creature[]): strin
 }
 
 /**
- * The Warlock's wards (hard fights only): Armor of Agathys, then Mirror Image, each only with a Pact slot left over for the Hex
+ * The Warlock's precast: a spirit when none stands (see below), then in hard fights Armor of Agathys and Mirror Image, each only with a Pact slot left over for the Hex
  * (`slotReserve`; the boss fight spends everything).
  */
 function smartPrepWarlock(pc: PlayerCharacter, foes: readonly Creature[]): string[] {
   const living = foes.filter((f) => isAlive(f));
   const boss = living.some(isBoss);
-  if (!isHardFight([...living]) && !boss) return [];
   const have = new Set(known(pc));
   const res: Record<string, ResourcePool> = clone(pc.resources);
   const reserve = slotReserve(pc);
   const out: string[] = [];
-  for (const id of ['armor_of_agathys', 'mirror_image']) {
+  // A summon spell lasts up to 3 fights but needs concentration, which the Hex needs too: before a hard fight, with no spirit standing and a slot to spare, the best spirit is called
+  // first (no Hex while it holds the concentration); otherwise the Hex goes on with the first blast. (WL_SPIRIT=0 turns the spirits off, for measuring.)
+  const standing = (pc.summons ?? []).some((s) => !s.dead && s.hp > 0);
+  const callSpirit = !standing && (isHardFight([...living]) || boss) && (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['WL_SPIRIT'] !== '0';
+  const spirits = callSpirit ? summonIds(toCreature(pc, { x: 0, y: 0 })).filter((id) => have.has(id)) : [];
+  for (const id of [...spirits.slice(0, 1), ...(isHardFight([...living]) || boss ? ['armor_of_agathys', 'mirror_image'] : [])]) {
     if (!have.has(id)) continue;
     const lvl = lowestSlot(res, getSpell(id)?.level ?? 1);
     if (lvl === null || slotsLeft(res) - 1 < reserve) continue;

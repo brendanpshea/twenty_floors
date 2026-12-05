@@ -54,6 +54,7 @@ import {
   type PolicyFn,
   averageDice,
   perksOf,
+  carryOver,
 } from '../rules';
 import { SHORT_RESTS_PER_LONG_REST, type CompanionStance, type CompanionState } from '../core/types';
 import { getItem } from '../rules/items';
@@ -255,12 +256,17 @@ function fight(
       ...contest,
       ...(parley?.foesFirst ? { surprised: [...(contest.surprised ?? []), 'player', ...(companion ? [companion.id] : [])], foesFirst: true } : {}),
       ...(prep.prepared.length > 0 ? { precast: preparedPlanner(prep.prepared) } : {}),
+      ...(pc.summons ? { carried: pc.summons } : {}),
     }),
   ];
   let rounds = 0;
   const finish = (won: boolean, killer?: string): FightOutcome => {
     if (objects.length > 0) tallyObjects(events, objects, companion?.id);
     const out: FightOutcome = { pc: syncFromCreature(pc, hero), won, heroPos: hero.pos };
+    // The hero's summon spells last up to an hour: 3 fights.
+    const kept = carryOver(combat.creatures());
+    if (kept) out.pc.summons = kept;
+    else delete out.pc.summons;
     if (killer !== undefined) out.killer = killer;
     if (party && companion) {
       out.companion = syncCompanion(party.state, companion);

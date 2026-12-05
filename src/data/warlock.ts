@@ -121,12 +121,12 @@ export const WARLOCK_PREPARED: PreparedSpell[] = [
   { level: 3, spellId: 'mirror_image', prep: true },
   // Level 3 slots (5).
   { level: 5, spellId: 'fireball', bar: true },
-  { level: 5, spellId: 'call_shadow_spirit' },
-  { level: 5, spellId: 'call_grave_spirit' },
+  { level: 5, spellId: 'call_shadow_spirit', prep: true },
+  { level: 5, spellId: 'call_grave_spirit', prep: true },
   // Level 4 slots (7).
   { level: 7, spellId: 'blight' },
   { level: 7, spellId: 'fire_shield' },
-  { level: 7, spellId: 'call_aberrant_spirit' },
+  { level: 7, spellId: 'call_aberrant_spirit', prep: true },
   // Level 5 slots (9).
   { level: 9, spellId: 'hold_monster' },
 ];
@@ -139,6 +139,8 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Pact Magic', summary: 'Charisma spells from a few Pact slots, all of your highest slot level. They come back on a short rest.' },
   { level: 1, name: 'Eldritch Blast', summary: 'Ranged spell attack, 1d10 force, at will. Two beams from level 5, three from 11, four from 17.' },
   // HOUSE RULE: like the Ranger's Prepared Hunter and the Paladin's Vigil, wards cast before a fight (Armor of Agathys, Mirror Image) take effect as it starts.
+  // HOUSE RULE: the SRD gives a ranged spell attack disadvantage when a hostile creature is within 5 feet; the Warlock's spell attacks do not suffer it.
+  { level: 1, name: 'Point-Blank Pact', summary: 'HOUSE RULE: your ranged spell attacks (Eldritch Blast...) have no disadvantage from a hostile creature within 5 feet of you.' },
   { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
   { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast, Fiendish Vigor...) and two at level 5.' },
@@ -251,7 +253,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
     features: FEATURES,
     resourcesAt: (): Record<string, ResourcePool> => ({}),
     shortRestRecovery: {},
-    flagsAt: (level) => (level >= 3 ? ['darkOnesBlessing'] : []),
+    flagsAt: (level) => (level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
     weaponMasteriesAt: () => 0,
     pactMagic: true,
     spellSlots: PACT_SLOTS,

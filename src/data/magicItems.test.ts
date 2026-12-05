@@ -69,6 +69,7 @@ const EXPECTED_COUNTS: Record<string, number> = {
   ring_of_evasion: 1,
   ring_of_regeneration: 1,
   ring_of_warmth: 1,
+  rod_of_the_pact_keeper: 3,
   ring_of_shooting_stars: 1,
   boots_of_the_winterlands: 1,
   ring_of_free_action: 1,
@@ -127,7 +128,7 @@ const SRD_NAMES = [
   'Shield of the Cavalier', 'Arrow-Catching Shield', 'Spellguard Shield', 'Animated Shield', 'Shield of Missile Attraction',
   'Brooch of Shielding', 'Periapt of Wound Closure', 'Scarab of Protection',
   'Stone of Good Luck (Luckstone)', 'Dragon Slayer', 'Giant Slayer', 'Vicious Weapon', 'Weapon of Warning', 'Flame Tongue',
-  'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking', 'Ring of Evasion', 'Ring of Regeneration', 'Ring of Warmth', 'Ring of Shooting Stars',
+  'Frost Brand', 'Sword of Wounding', 'Mace of Disruption', 'Ring of Feather Falling', 'Ring of Water Walking', 'Ring of Evasion', 'Ring of Regeneration', 'Ring of Warmth', 'Ring of Shooting Stars', 'Rod of the Pact Keeper',
   'Boots of the Winterlands', 'Ring of Free Action', 'Cloak of Arachnida', 'Wand of Magic Missiles', 'Wand of Fireballs',
   'Wand of Lightning Bolts', 'Wand of Web', 'Wand of Binding', 'Staff of Healing', 'Staff of Fire', 'Staff of Frost',
   'Circlet of Blasting', 'Potion of Resistance', 'Potion of Giant Strength', 'Potion of Invulnerability', 'Potion of Speed',
@@ -314,6 +315,9 @@ function checkPassive(id: string, p: PassiveEffect): void {
     case 'summonItem':
       expect(SUMMON_SPECS[p.spec], `${id}: summon spec ${p.spec} exists`).toBeDefined();
       break;
+    case 'spellBonus':
+      expect(p.amount, id).toBeGreaterThan(0);
+      break;
     default: {
       const never: never = p;
       throw new Error(`unknown passive ${JSON.stringify(never)} on ${id}`);
@@ -393,7 +397,7 @@ describe('magic item catalog', () => {
         expect(i.weapon, i.id).toBeUndefined();
         expect(i.armor, i.id).toBeUndefined();
         const hasSpell = (i.passives ?? []).some((p) => p.type === 'castSpell' || p.type === 'summonItem');
-        const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.companionOnly === true;
+        const packItem = hasSpell || i.id === 'stone_of_good_luck' || i.id.startsWith('rod_of_the_pact_keeper') || i.companionOnly === true;
         if (i.slot === undefined) {
           expect(packItem, `${i.id} needs a slot`).toBe(true);
         } else {
