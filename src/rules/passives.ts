@@ -1,6 +1,7 @@
 import type { Ability, AbilityScores, ItemDef, PassiveEffect, PlayerCharacter, TimedEffect, WornSlot } from '../core/types';
 import { ATTUNEMENT_LIMIT } from '../core/types';
 import { featPassivesOf } from './feats';
+import { classFor } from './classes';
 import { getItem } from './items';
 
 /**
@@ -43,12 +44,18 @@ export function attunedIds(pc: PlayerCharacter): string[] {
   return (pc.attuned ?? []).slice(0, ATTUNEMENT_LIMIT);
 }
 
+/** Whether the hero's class (or subclass: the Wizard Knight) casts spells. */
+export function isSpellcaster(pc: PlayerCharacter): boolean {
+  return classFor(pc.build)?.castingAbility !== undefined;
+}
+
 /** Whether the hero may attune to the item at all: its class, species or companion-item restriction (none: anyone). */
 export function canAttuneTo(pc: PlayerCharacter, item: ItemDef): boolean {
   const by = item.attunementBy;
   if (!by) return true;
   if (by.classId !== undefined && pc.build.classId === by.classId) return true;
   if (by.speciesId !== undefined && pc.build.speciesId === by.speciesId) return true;
+  if (by.spellcaster && isSpellcaster(pc)) return true;
   if (by.orAttunedTo !== undefined && attunedIds(pc).includes(by.orAttunedTo)) return true;
   return false;
 }

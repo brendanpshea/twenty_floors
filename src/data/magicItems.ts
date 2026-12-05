@@ -283,6 +283,15 @@ export const COLLAR_DAMAGE_TYPES: readonly DamageType[] = DAMAGE_TYPES_RESISTABL
 /** The id of the Rod of the Pact Keeper of a tier (+1 is the plain id). */
 export const rodId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'rod_of_the_pact_keeper' : `rod_of_the_pact_keeper_${tier}`);
 /** The id of the Ring of Protection of a tier (+1 is the SRD ring and the plain id; +2 and +3 are HOUSE RULE). */
+/** The id of the Wand of the War Mage of a tier (+1 is `wand_of_the_war_mage`). */
+export const warMageId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'wand_of_the_war_mage' : `wand_of_the_war_mage_${tier}`);
+
+/** Attunement 'by a spellcaster' (any class or subclass that casts). */
+function spellcasterOnly(item: ItemDef): ItemDef {
+  item.attunementBy = { spellcaster: true, text: 'a spellcaster' };
+  return item;
+}
+
 export const ringProtectionId = (tier: 1 | 2 | 3): string => (tier === 1 ? 'ring_of_protection' : `ring_of_protection_${tier}`);
 
 export const COLLAR_RARITY: Readonly<Record<1 | 2 | 3, ItemRarity>> = { 1: 'uncommon', 2: 'rare', 3: 'veryRare' };
@@ -484,6 +493,17 @@ function iounStones(): ItemDef[] {
       attunement: true,
       passives: [{ type: 'acBonus', amount: 1 }],
       description: '+1 Armor Class.',
+    }),
+    // HOUSE RULE: the SRD's 15 hit points an hour become 2 a turn.
+    wondrous({
+      id: 'ioun_stone_regeneration',
+      name: 'Ioun Stone (Regeneration)',
+      family: 'ioun_stone',
+      slot: 'head',
+      rarity: 'legendary',
+      attunement: true,
+      passives: [{ type: 'regeneration', amount: 2 }],
+      description: 'HOUSE RULE: regain 2 hit points at the start of each of your turns.',
     }),
   );
   return out;
@@ -1845,6 +1865,128 @@ function build(): MagicFamily[] {
       }),
     ]),
   );
+  // ---- Very rare and legendary items for the casters (Cleric, Warlock, Wizard Knight). HOUSE RULE for all of them: attunement is
+  // 'by a spellcaster' (the SRD names Sorcerer, Warlock, Wizard for most), so any class or subclass that casts may attune.
+  // Staff of Power (Very Rare, attunement): SRD +2 to spell attack rolls, AC and saving throws (and a +2 quarterstaff, dropped).
+  // Charges (20 a dawn) become one cast each of four of its spells a long rest (HOUSE RULE). Held in the pack, like the other staffs.
+  families.push(
+    fam('staff_of_power', 'Staff of Power', [
+      spellcasterOnly(
+        wondrous({
+          id: 'staff_of_power',
+          name: 'Staff of Power',
+          family: 'staff_of_power',
+          rarity: 'veryRare',
+          attunement: true,
+          passives: [
+            { type: 'acBonus', amount: 2 },
+            { type: 'saveBonus', amount: 2 },
+            { type: 'spellAttackBonus', amount: 2 },
+            { type: 'castSpell', spellId: 'fireball', charges: 1, saveDc: 17 },
+            { type: 'castSpell', spellId: 'lightning_bolt', charges: 1, saveDc: 17 },
+            { type: 'castSpell', spellId: 'cone_of_cold', charges: 1, saveDc: 17 },
+            { type: 'castSpell', spellId: 'hold_monster', charges: 1, saveDc: 17 },
+          ],
+          description: 'HOUSE RULE: spellcasters only; charges are one cast each a long rest. +2 Armor Class, saving throws and spell attack rolls. Casts Fireball, Lightning Bolt, Cone of Cold and Hold Monster (DC 17) once each.',
+        }),
+      ),
+    ]),
+  );
+  // Staff of the Magi (Legendary, attunement): SRD +2 to spell attack rolls, advantage on saves against spells, a stock of spells and
+  // Spell Absorption (dropped: the advantage stands in for it). Charges (50) become one cast of four spells and two Magic Missiles.
+  families.push(
+    fam('staff_of_the_magi', 'Staff of the Magi', [
+      spellcasterOnly(
+        wondrous({
+          id: 'staff_of_the_magi',
+          name: 'Staff of the Magi',
+          family: 'staff_of_the_magi',
+          rarity: 'legendary',
+          attunement: true,
+          passives: [
+            { type: 'spellAttackBonus', amount: 2 },
+            { type: 'magicResistance' },
+            { type: 'castSpell', spellId: 'magic_missile', charges: 2 },
+            { type: 'castSpell', spellId: 'fireball', charges: 1, saveDc: 18 },
+            { type: 'castSpell', spellId: 'lightning_bolt', charges: 1, saveDc: 18 },
+            { type: 'castSpell', spellId: 'ice_storm', charges: 1, saveDc: 18 },
+            { type: 'castSpell', spellId: 'wall_of_fire', charges: 1, saveDc: 18 },
+          ],
+          description: 'HOUSE RULE: spellcasters only; charges are casts a long rest. +2 spell attack rolls, advantage on saves against spells (Spell Absorption simplified to it). Casts Magic Missile twice and Fireball, Lightning Bolt, Ice Storm and Wall of Fire (DC 18) once each.',
+        }),
+      ),
+    ]),
+  );
+  // Robe of the Archmagi (Legendary, attunement, SRD by a Sorcerer, Warlock or Wizard): base AC 15 + Dexterity with no armor, advantage on
+  // saves against spells, +2 to spell save DC and spell attack rolls. HOUSE RULE: any spellcaster, and it also stands over light armor.
+  families.push(
+    fam('robe_of_the_archmagi', 'Robe of the Archmagi', [
+      spellcasterOnly(
+        wondrous({
+          id: 'robe_of_the_archmagi',
+          name: 'Robe of the Archmagi',
+          family: 'robe_of_the_archmagi',
+          slot: 'cloak',
+          rarity: 'legendary',
+          attunement: true,
+          passives: [{ type: 'unarmoredBaseAc', ac: 15 }, { type: 'magicResistance' }, { type: 'spellBonus', amount: 2 }],
+          description: 'HOUSE RULE: any spellcaster; also over light armor. Armor Class 15 + Dexterity with no armor, advantage on saves against spells, +2 to spell save DC and spell attack rolls.',
+        }),
+      ),
+    ]),
+  );
+  // Ring of Spell Turning (Legendary, attunement): SRD advantage on saves against spells, and a spell that fails its save and targets only you is reflected (dropped).
+  families.push(
+    fam('ring_of_spell_turning', 'Ring of Spell Turning', [
+      wondrous({
+        id: 'ring_of_spell_turning',
+        name: 'Ring of Spell Turning',
+        family: 'ring_of_spell_turning',
+        slot: 'ring',
+        rarity: 'legendary',
+        attunement: true,
+        passives: [{ type: 'magicResistance' }],
+        description: 'Advantage on saving throws against spells and magical effects (the reflecting is not played).',
+      }),
+    ]),
+  );
+  // Mantle of Spell Resistance (Rare, attunement): advantage on saves against spells.
+  families.push(
+    fam('mantle_of_spell_resistance', 'Mantle of Spell Resistance', [
+      wondrous({
+        id: 'mantle_of_spell_resistance',
+        name: 'Mantle of Spell Resistance',
+        family: 'mantle_of_spell_resistance',
+        slot: 'cloak',
+        rarity: 'rare',
+        attunement: true,
+        passives: [{ type: 'magicResistance' }],
+        description: 'Advantage on saving throws against spells and magical effects.',
+      }),
+    ]),
+  );
+  // Wand of the War Mage +1/+2/+3 (Uncommon, Rare, Very Rare; attunement by a spellcaster): +N to spell attack rolls (the ignored half cover is not played).
+  families.push(
+    fam(
+      'wand_of_the_war_mage',
+      'Wand of the War Mage',
+      ([1, 2, 3] as const).map((tier) =>
+        spellcasterOnly(
+          wondrous({
+            id: warMageId(tier),
+            name: `Wand of the War Mage +${tier}`,
+            family: 'wand_of_the_war_mage',
+            rarity: tier === 1 ? 'uncommon' : tier === 2 ? 'rare' : 'veryRare',
+            attunement: true,
+            passives: [{ type: 'spellAttackBonus', amount: tier }],
+            description: `HOUSE RULE: spellcasters only. +${tier} to spell attack rolls.`,
+          }),
+        ),
+      ),
+    ),
+  );
+  // Ioun Stone (Regeneration) (Legendary, attunement): SRD regain 15 hit points an hour; HOUSE RULE 2 a turn in a fight.
+  // (Added to the Ioun Stone family below.)
   families.push(
     fam('circlet_of_blasting', 'Circlet of Blasting', [
       wondrous({

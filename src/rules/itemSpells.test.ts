@@ -7,6 +7,7 @@ import { createCharacter, equipItem as equipItemRaw, itemChargeKey, itemSpellAct
 import { createCombat } from './combat';
 import { instantiateMonster } from './monster';
 import { getSpell } from './spells';
+import { clericBuild } from '../balance/builds';
 import { makeBuild, mon } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
 
@@ -18,7 +19,8 @@ const casters = MAGIC_ITEMS.filter((i) => i.passives?.some((p) => p.type === 'ca
 
 /** A hero carrying the item: worn in its slot (attuned when needed) or in the pack. */
 function holder(item: ItemDef, level = 5): PlayerCharacter {
-  let pc = createCharacter(makeBuild());
+  // Items 'by a spellcaster' (Staff of Power, Staff of the Magi) need a casting class: a Cleric holds them.
+  let pc = createCharacter(item.attunementBy?.spellcaster ? clericBuild('a') : makeBuild());
   pc = { ...pc, level, inventory: [...pc.inventory, { itemId: item.id, quantity: 1 }] };
   if (item.slot) pc = equipItem(pc, item.id);
   else if (item.attunement) pc = attuneItem(pc, item.id);
@@ -62,6 +64,7 @@ describe('wands, staffs and other items that grant spells', () => {
       const hero = toCreature(pc, { x: 3, y: 3 });
       hero.hp = Math.max(1, hero.hp - 5);
       hero.maxHp = Math.max(hero.maxHp, 100);
+      hero.hp = Math.max(hero.hp, 60);
       const foe = foeAt('f', 4, 3);
       const combat = createCombat([hero, foe], createOpenRoomNav(12, 8), new Rng(7), {});
       combat.begin();

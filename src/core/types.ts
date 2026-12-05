@@ -1110,6 +1110,12 @@ export type PassiveEffect =
   | { type: 'spellWard' }
   /** Rod of the Pact Keeper: +N to the attack rolls and save DCs of the bearer's class spells. */
   | { type: 'spellBonus'; amount: number }
+  /** +N to the bearer's spell attack rolls only (Staff of Power, Wand of the War Mage); the save DCs stay. */
+  | { type: 'spellAttackBonus'; amount: number }
+  /** Advantage on saving throws against spells and magical effects, nothing more (Mantle of Spell Resistance, Ring of Spell Turning, Robe of the Archmagi). */
+  | { type: 'magicResistance' }
+  /** Robe of the Archmagi: while wearing no armor (or light armor) the base Armor Class is this value plus Dexterity, if that is better. */
+  | { type: 'unarmoredBaseAc'; ac: number }
   /** On a shield: it floats beside the bearer, so a two-handed weapon can be used with it (Animated Shield). */
   | { type: 'handsFree' }
   /** The item lets its bearer cast a spell from src/data/spells.ts with charges that return on a long rest (wands, staffs). */
@@ -1169,7 +1175,7 @@ export interface ItemDef {
   /** True if the item only works while attuned (at most ATTUNEMENT_LIMIT attuned items). */
   attunement?: boolean;
   /** Who may attune to it (absent: anyone): a class, a species, or (`orAttunedTo`) a hero attuned to that other item. */
-  attunementBy?: { classId?: string; speciesId?: string; orAttunedTo?: string; text: string };
+  attunementBy?: { classId?: string; speciesId?: string; orAttunedTo?: string; /** Any hero whose class or subclass casts spells (Cleric, Warlock, Wizard Knight, Paladin, Ranger). */ spellcaster?: boolean; text: string };
   /** True for an item only the travelling companion can wear (Collar of Protection): the hero cannot, and shops never sell it. */
   companionOnly?: boolean;
   /** Lasting effects while equipped (and attuned, if required). May also appear on magic weapons, armor and shields. */

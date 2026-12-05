@@ -6,7 +6,7 @@ import { isArcher } from './archer';
 import { masteredKinds, toCreature } from './character';
 import { compareItem } from './compare';
 import { getItem } from './items';
-import { attunedIds, canAttuneTo } from './passives';
+import { attunedIds, canAttuneTo, isSpellcaster } from './passives';
 import { isPlainBonus } from './plainGear';
 import { abilityMod } from './util';
 
@@ -93,8 +93,16 @@ function effectWorth(pc: PlayerCharacter, p: PassiveEffect): number {
       return isArcher(toCreature(pc, { x: 0, y: 0 })) ? 1.2 : WRONG_BUILD;
     case 'unarmoredAcBonus':
       return !pc.equipped.armor && getItem(pc.equipped.offHand ?? '')?.kind !== 'shield' ? 1.2 : 0;
+    // Spell bonuses (Rod of the Pact Keeper, Staff of Power, Wand of the War Mage, Robe of the Archmagi): the Rod is the Warlock's alone
+    // (attunementBy); the rest weigh most for the heroes who cast, the Warlock and the Cleric first.
     case 'spellBonus':
-      return pc.build.classId === 'warlock' ? 1.5 : 0;
+    case 'spellAttackBonus':
+      return pc.build.classId === 'warlock' || pc.build.classId === 'cleric' ? 1.5 : isSpellcaster(pc) ? 1.2 : 0;
+    // Advantage on saves against spells: a spellcaster who stands in front weighs it as a plain defence.
+    case 'magicResistance':
+      return pc.build.classId === 'cleric' || pc.build.classId === 'warlock' ? 1.2 : 0.8;
+    case 'unarmoredBaseAc':
+      return pc.build.classId === 'warlock' ? 1.4 : 0.3;
     // Casters (Cleric, Warlock) have no +N armor or weapon to chase: Rings of Protection (HOUSE RULE +2/+3) and the Cloak weigh more for them.
     case 'acBonus':
       return pc.build.classId === 'cleric' || pc.build.classId === 'warlock' ? 1 + 0.5 * p.amount : 1;
