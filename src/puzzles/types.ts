@@ -19,6 +19,8 @@ export interface RawResult {
   seconds: number;
   mistakes: number;
   hintsUsed: number;
+  /** Seconds that hints added to the graded time (Strongbox Stuck? presses); `seconds` stays the real clock. Absent: none. */
+  penaltySeconds?: number;
   /** Guesses (tumblers) or taps (conduits); 0 where the kind has no such measure. */
   moves: number;
 }

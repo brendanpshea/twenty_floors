@@ -95,7 +95,7 @@ export const STRONGBOX_TUTORIAL: Tutorial = {
       nudge: 'Flip the emerald over, turn it until its foot points left at the bottom, and place it in the lit cells.',
       goal: (s) => s.kind === 'strongbox' && s.solved,
       show: [place(2)],
-      done: 'The box is full and the lock opens. A real box is bigger and timed, with Undo, Remove and Hint. Mistakes count when a piece makes the box impossible to finish.',
+      done: 'The box is full and the lock opens. A real box is bigger and timed, with Undo, Remove and Stuck?. Trying things costs nothing; only the Stuck? button adds seconds.',
     },
   ],
 };

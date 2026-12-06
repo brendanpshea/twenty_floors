@@ -20,8 +20,10 @@ export function simulatePlayer(inst: PuzzleInstance, strength: number, rng: Rng)
   return {
     outcome: 'solved',
     seconds: Math.round(par * 1.4 * 2 ** (-gap / 1.5) * 10) / 10,
-    mistakes: inst.kind === 'wards' || inst.kind === 'runes' || inst.kind === 'picturecross' || inst.kind === 'potiondrop' || inst.kind === 'strongbox' ? Math.max(0, Math.round(-gap * 1.2)) : 0,
-    hintsUsed: gap < -1 ? 1 : 0,
+    mistakes: inst.kind === 'wards' || inst.kind === 'runes' || inst.kind === 'picturecross' || inst.kind === 'potiondrop' ? Math.max(0, Math.round(-gap * 1.2)) : 0,
+    hintsUsed: inst.kind === 'strongbox' ? 0 : gap < -1 ? 1 : 0,
+    // Strongbox: a weaker player presses Stuck? now and then (10 s, then 20 s ...) instead of making mistakes.
+    ...(inst.kind === 'strongbox' && gap < -1 ? { penaltySeconds: gap < -2 ? 30 : 10 } : {}),
     moves: inst.parMoves === undefined ? 0 : Math.max(1, Math.round(inst.parMoves * (1.15 - 0.2 * gap))),
   };
 }

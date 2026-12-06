@@ -3143,6 +3143,8 @@ export interface PuzzleResult {
   seconds: number;
   mistakes: number;
   hintsUsed: number;
+  /** Seconds hints added to the graded time (Strongbox Stuck? presses); `seconds` is the real clock. Absent: none. */
+  penaltySeconds?: number;
   /** Guesses or taps where the kind counts them, else 0. */
   moves: number;
   /**

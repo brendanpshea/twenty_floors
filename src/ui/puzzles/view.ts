@@ -19,6 +19,11 @@ import {
   timeThresholds,
   trayOf,
   orientations,
+  stuckHint,
+  stuckPenalty,
+  strongboxBoardKey,
+  vagueStuckLine,
+  autoNudgeDue,
   pictureAssetPath,
   pictureCaption,
   pictureGroup,
@@ -164,13 +169,18 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   let carryMistakes = 0;
   let carryMoves = 0;
   let hintsUsed = 0;
+  /** Strongbox: seconds the Stuck? presses added to the graded clock, the escalation in the current situation, and the early free nudge. */
+  let penalty = 0;
+  let stuck = { key: '', presses: 0 };
+  let deadSince: number | null = null;
+  let nudgeShown = false;
   let finished = false;
   let blockers = 0; // open dialogs (input is ignored while any is open)
   const clock = new RunClock(() => performance.now(), document.hidden);
   let resetArmed = false;
   let resetTimer = 0;
 
-  const seconds = (): number => clock.seconds();
+  const seconds = (): number => clock.seconds() + penalty;
   const liveMistakes = (): number => carryMistakes + stateMistakes(state);
   const liveMoves = (): number => carryMoves + state.moves;
 
@@ -363,8 +373,33 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     }
   }
 
+  const isBox = state.kind === 'strongbox';
   function hintCostText(): string {
+    if (isBox) return `+${stuckPenalty(stuckPresses() + 1)}s`;
     return hintsUsed === 0 ? 'best grade: silver' : 'best grade: bronze';
+  }
+
+  /** Stuck? presses so far in the situation the box is in now. */
+  function stuckPresses(): number {
+    return state.kind === 'strongbox' && stuck.key === strongboxBoardKey(state) ? stuck.presses : 0;
+  }
+
+  /** Early levels: a box that stays unsolvable for a while gets one free, vague nudge. */
+  function autoNudge(): void {
+    if (state.kind !== 'strongbox' || finished || blockers > 0) return;
+    const now = clock.seconds();
+    if (!state.dead || state.solved) {
+      deadSince = null;
+      nudgeShown = false;
+      return;
+    }
+    deadSince = deadSince ?? now;
+    if (!autoNudgeDue(inst.difficulty, deadSince, now, nudgeShown)) return;
+    nudgeShown = true;
+    const line = vagueStuckLine(state);
+    if (!line) return;
+    comp.line(line);
+    revealCompanion();
   }
 
   let lastMistakeCount = 0;
@@ -406,7 +441,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       }
       case 'strongbox':
         meter('left', 'Pieces to place', String(trayOf(state).length));
-        meter('mistakes', 'Mistakes', String(mis), mis > lastMistakeCount);
+        meter('hints', 'Hint time', penalty ? `+${penalty}s` : 'none', false);
         break;
       case 'picturecross':
         meter('tiles', 'Tiles to fill', String(tilesLeft(state)));
@@ -417,8 +452,9 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     }
     lastMistakeCount = mis;
     hintBtn.textContent = '';
-    hintBtn.append(h('span', 'tf-pz-bt', 'Hint'), h('span', 'tf-pz-bs', hintCostText()));
-    hintBtn.setAttribute('aria-label', `Hint, costs a grade: ${hintCostText()}`);
+    hintBtn.append(h('span', 'tf-pz-bt', isBox ? 'Stuck?' : 'Hint'), h('span', 'tf-pz-bs', hintCostText()));
+    hintBtn.setAttribute('aria-label', isBox ? `Stuck? Adds ${hintCostText().slice(1)} to your time` : `Hint, costs a grade: ${hintCostText()}`);
+    autoNudge();
     resetBtn.textContent = state.kind === 'tumblers' ? 'Clear row' : resetArmed ? inputText('Sure? Tap again') : 'Reset';
     resetBtn.classList.toggle('is-armed', resetArmed);
   }
@@ -455,8 +491,34 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     window.requestAnimationFrame(() => comp.el.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'auto' : 'smooth' }));
   }
 
+  /** Strongbox: each press in one situation says more (region, piece, the step) and adds more time. */
+  function useStuck(): void {
+    if (state.kind !== 'strongbox') return;
+    const key = strongboxBoardKey(state);
+    const press = (stuck.key === key ? stuck.presses : 0) + 1;
+    const sh = stuckHint(state, press);
+    if (!sh) {
+      announce('Nothing left to reveal.');
+      return;
+    }
+    clock.start();
+    stuck = { key, presses: press };
+    penalty += sh.penalty;
+    if (sh.tier === 2) board.pointed?.(sh.move);
+    if (sh.tier === 3) board.hinted?.(sh.move);
+    comp.line(sh.text);
+    revealCompanion();
+    announce(`${sh.text} Plus ${sh.penalty} seconds.`);
+    if (sh.tier === 3) dispatch(sh.move);
+    refresh();
+  }
+
   function useHint(): void {
     if (finished || blockers > 0) return;
+    if (state.kind === 'strongbox') {
+      useStuck();
+      return;
+    }
     const m = hint(state);
     if (!m) {
       announce('Nothing left to reveal.');
@@ -576,9 +638,10 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
   function raw(outcome: 'solved' | 'skipped' | 'failed'): PuzzleResult {
     return gradeResult(inst, {
       outcome,
-      seconds: Math.round(seconds() * 10) / 10,
+      seconds: Math.round(clock.seconds() * 10) / 10,
       mistakes: liveMistakes(),
       hintsUsed,
+      ...(penalty ? { penaltySeconds: penalty } : {}),
       moves: state.kind === 'tumblers' || state.kind === 'conduits' ? liveMoves() : 0,
     });
   }
@@ -617,7 +680,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
     const sub =
       outcome === 'failed'
         ? 'Out of tries.'
-        : `${fmtTime(result.seconds)}${result.mistakes ? `, ${result.mistakes} mistake${result.mistakes > 1 ? 's' : ''}` : ''}${result.hintsUsed ? `, ${result.hintsUsed} hint${result.hintsUsed > 1 ? 's' : ''}` : ''}`;
+        : `${fmtTime(result.seconds + (result.penaltySeconds ?? 0))}${result.mistakes ? `, ${result.mistakes} mistake${result.mistakes > 1 ? 's' : ''}` : ''}${result.hintsUsed ? `, ${result.hintsUsed} hint${result.hintsUsed > 1 ? 's' : ''}` : ''}${result.penaltySeconds ? `, hints +${result.penaltySeconds}s` : ''}`;
     fl.appendChild(h('div', 'tf-pz-fsub', sub));
     if (outcome === 'solved' && skin.pictureName) fl.appendChild(h('div', 'tf-pz-fname', skin.pictureName));
     const pay = rewards && outcome === 'solved' && result.grade !== 'none' ? rewards[result.grade] : '';
@@ -859,7 +922,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
       return i < 0 ? null : { type: 'mark', cell: i, value: 1 };
     }
     if (state.kind === 'strongbox') {
-      // The first legal placement that leaves the box unsolvable.
+      // The first legal placement that leaves the box unsolvable (no mistake counts, but the box is dead).
       for (const t of trayOf(state)) {
         const piece = state.inst.data.pieces[t];
         if (!piece) continue;
@@ -868,7 +931,7 @@ function mount(root: HTMLElement, inst: PuzzleInstance, opts: PlayOptions, resol
             for (let c = 0; c < state.inst.data.w; c++) {
               const m: PuzzleMove = { type: 'pack', piece: t, r, c, rot: o.rot, flip: o.flip };
               const next = apply(state, m);
-              if (next !== state && next.mistakes > state.mistakes) return m;
+              if (next !== state && next.kind === 'strongbox' && next.dead) return m;
             }
           }
         }

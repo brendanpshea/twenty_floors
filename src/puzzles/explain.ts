@@ -60,7 +60,7 @@ export const EXPLAINERS: Record<PuzzleKind, Explainer> = {
     lines: [
       'Fill the strongbox exactly with the treasures from the tray. Drag a piece into the box, or tap it and then tap a spot. Pieces already in the box stay put.',
       'Turn a piece with the Turn button, R, a right-click, or by tapping it again. From the middle locks you may also flip a piece over with Flip or F. Pieces cannot overlap or stick out.',
-      'Take a piece out by dragging it back to the tray, or tap it and press Remove. Undo takes the last change back; a piece that makes the box impossible to finish counts as a mistake.',
+      'Take a piece out by dragging it back to the tray, or tap it and press Remove. Undo takes the last change back. Try things freely: no placement counts against you. If you are stuck, press Stuck?: it helps a little more each time, and each press adds a few seconds.',
     ],
   },
 };

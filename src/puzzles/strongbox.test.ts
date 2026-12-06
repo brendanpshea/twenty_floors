@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
 import { apply, generatePuzzle, hint, isSolved, mistakes, solve, start } from './engine';
-import { gradeResult, prospectiveGrade } from './grading';
+import { gradeResult, gradedSeconds, prospectiveGrade } from './grading';
 import { describeHint } from './hintText';
 import { FREE_SHAPES, classKey, normalise, orientations, placementCells, shapeName, solvePacking, turned } from './packing';
 import type { Cell } from './packing';
 import { simulatePlayer } from './sim';
 import { newSkill, pickKind, updateSkill } from './skill';
-import { STRONGBOX_LEVELS, boxGrid, canPlace, cellsFor, describeStrongboxHint, hintStrongbox, strongboxPar, trayOf, turnWords, whereInBox } from './strongbox';
+import { AUTO_NUDGE_SECONDS, STRONGBOX_LEVELS, STUCK_PENALTY, areaWords, autoNudgeDue, boardKey, boxGrid, stuckHint, stuckPenalty, vagueStuckLine, canPlace, cellsFor, describeStrongboxHint, hintStrongbox, strongboxPar, trayOf, turnWords, whereInBox } from './strongbox';
 import { PUZZLE_KINDS } from './types';
 import type { StrongboxInstance, StrongboxMove, StrongboxPiece, StrongboxPlacement, StrongboxState } from './types';
 
@@ -193,7 +193,8 @@ describe('strongbox generator', () => {
       for (let seed = 1; seed <= 6; seed++) t += gen(seed, d).data.solutions;
       return t / 6;
     };
-    expect(solutions(1)).toBeGreaterThanOrEqual(3);
+    // Level 1 is gentle by having few free pieces (three anchors), so its fillings are few too; it still has more than one on average.
+    expect(solutions(1)).toBeGreaterThanOrEqual(1.5);
     expect(solutions(10)).toBeLessThanOrEqual(solutions(1) + 3);
     for (let d = 1; d <= 10; d++) expect(gen(2, d).data.solutions).toBeGreaterThanOrEqual(1);
   });
@@ -288,24 +289,24 @@ describe('strongbox state', () => {
     return null;
   }
 
-  it('a placement that makes the box unsolvable counts one mistake, further ones in a dead box do not, and undo / unpack are free', () => {
+  it('a placement that makes the box unsolvable is no mistake (the box is only marked dead inside), and undo / unpack are free', () => {
     const inst = gen(3, 3);
     const s0 = asState(start(inst));
     const bad = wrongPlacement(s0);
     expect(bad, 'a wrong placement exists on this board').not.toBeNull();
     const s1 = asState(apply(s0, bad as StrongboxMove));
     expect(s1.dead).toBe(true);
-    expect(s1.mistakes).toBe(1);
-    expect(mistakes(s1)).toBe(1);
-    // Another piece into the dead box: still one mistake.
+    expect(s1.mistakes).toBe(0);
+    expect(mistakes(s1)).toBe(0);
+    // Another piece into the dead box: still none.
     const other = trayOf(s1).find((t) => t !== (bad as { piece: number }).piece) as number;
     const sol = inst.solution[other] as StrongboxPlacement;
     const s2 = asState(apply(s1, { type: 'pack', ...sol }));
-    if (s2 !== s1) expect(s2.mistakes).toBe(1);
+    if (s2 !== s1) expect(s2.mistakes).toBe(0);
     // Taking the wrong piece out makes the box solvable again; the mistake stays counted.
     const s3 = asState(apply(s1, { type: 'unpack', piece: (bad as { piece: number }).piece }));
     expect(s3.dead).toBe(false);
-    expect(s3.mistakes).toBe(1);
+    expect(s3.mistakes).toBe(0);
     // Undo restores the board before the bad placement.
     const s4 = asState(apply(s1, { type: 'undo' }));
     expect(s4.dead).toBe(false);
@@ -318,7 +319,7 @@ describe('strongbox state', () => {
       s = asState(apply(s, m));
     }
     expect(s.solved).toBe(true);
-    expect(s.mistakes).toBe(1);
+    expect(s.mistakes).toBe(0);
   });
 
   it('a different but still solvable placement is not a mistake', () => {
@@ -483,5 +484,125 @@ describe('strongbox: framework integration', () => {
     const r = simulatePlayer(inst, 2, new Rng(3));
     expect(r.mistakes).toBeGreaterThanOrEqual(0);
     expect(['solved', 'skipped']).toContain(r.outcome);
+  });
+});
+
+describe('strongbox Stuck? hints', () => {
+  const dead = (): StrongboxState => {
+    const inst = gen(3, 3);
+    const s0 = asState(start(inst));
+    for (const t of trayOf(s0)) {
+      for (const o of orientations((inst.data.pieces[t] as StrongboxPiece).cells, inst.data.flips)) {
+        for (let r = 0; r < inst.data.h; r++) {
+          for (let c = 0; c < inst.data.w; c++) {
+            const next = asState(apply(s0, { type: 'pack', piece: t, r, c, rot: o.rot, flip: o.flip }));
+            if (next !== s0 && next.dead) return next;
+          }
+        }
+      }
+    }
+    throw new Error('no dead placement on this board');
+  };
+
+  it('a dead box: the 1st press names a region, the 2nd the wrong piece, the 3rd takes it out', () => {
+    const s = dead();
+    const h1 = stuckHint(s, 1);
+    const h2 = stuckHint(s, 2);
+    const h3 = stuckHint(s, 3);
+    expect(h1?.wrong).toBe(true);
+    expect(h1?.text).toMatch(/^Something near the .+ is wrong\.$/);
+    expect(h1?.tier).toBe(1);
+    expect(h2?.tier).toBe(2);
+    expect(h2?.text).toMatch(/is the one to take out\.$/);
+    expect(h3?.tier).toBe(3);
+    expect(h3?.move.type).toBe('unpack');
+    expect(h2?.move).toEqual(h3?.move);
+    // Later presses stay at the last tier.
+    expect(stuckHint(s, 7)?.tier).toBe(3);
+    // Taking it out makes the box solvable again.
+    expect(asState(apply(s, h3?.move as StrongboxMove)).dead).toBe(false);
+  });
+
+  it('a box that is not dead: the hints are about the next piece, and the 3rd places a correct one', () => {
+    const s = asState(start(gen(2, 2)));
+    const h1 = stuckHint(s, 1);
+    const h2 = stuckHint(s, 2);
+    const h3 = stuckHint(s, 3);
+    expect(h1?.wrong).toBe(false);
+    expect(h1?.text).toMatch(/^The next piece goes near the .+\.$/);
+    expect(h2?.text).toMatch(/^Try the .+ next\.$/);
+    expect(h3?.move.type).toBe('pack');
+    const after = asState(apply(s, h3?.move as StrongboxMove));
+    expect(after.placed.filter(Boolean).length).toBe(s.placed.filter(Boolean).length + 1);
+    expect(after.dead).toBe(false);
+    expect(vagueStuckLine(s)).toBe(h1?.text);
+  });
+
+  it('nothing to say once the box is solved', () => {
+    let s = asState(start(gen(1, 1)));
+    for (const m of solve(s.inst)) s = asState(apply(s, m));
+    expect(s.solved).toBe(true);
+    expect(stuckHint(s, 1)).toBeNull();
+    expect(vagueStuckLine(s)).toBeNull();
+  });
+
+  it('the escalation key changes when the board changes and stays when it does not', () => {
+    const s = asState(start(gen(2, 2)));
+    const k = boardKey(s);
+    expect(boardKey(asState(start(gen(2, 2))))).toBe(k);
+    const m = hintStrongbox(s) as StrongboxMove;
+    const s2 = asState(apply(s, m));
+    expect(boardKey(s2)).not.toBe(k);
+    // Undo returns to the first situation.
+    expect(boardKey(asState(apply(s2, { type: 'undo' })))).toBe(k);
+  });
+
+  it('each press costs more time: 10, 20, 30 seconds, and the 4th stays at 30', () => {
+    expect([...STUCK_PENALTY]).toEqual([10, 20, 30]);
+    expect([1, 2, 3, 4, 9].map(stuckPenalty)).toEqual([10, 20, 30, 30, 30]);
+    const s = asState(start(gen(2, 2)));
+    expect([1, 2, 3].map((n) => stuckHint(s, n)?.penalty)).toEqual([10, 20, 30]);
+  });
+
+  it('areas are said plainly', () => {
+    const inst = gen(2, 2);
+    const { w, h } = inst.data;
+    expect(areaWords(inst, [0])).toBe('top left');
+    expect(areaWords(inst, [w - 1])).toBe('top right');
+    expect(areaWords(inst, [w * h - 1])).toBe('bottom right');
+    expect(areaWords(inst, [Math.floor(h / 2) * w + Math.floor(w / 2)])).toBe('middle');
+  });
+
+  it('the time penalty feeds the medal: it can drop gold to silver and silver to bronze', () => {
+    const inst = gen(5, 5);
+    const base = { outcome: 'solved' as const, seconds: inst.parSeconds * 2 - 5, mistakes: 0, hintsUsed: 0, moves: 0 };
+    expect(gradeResult(inst, base).grade).toBe('gold');
+    expect(gradeResult(inst, { ...base, penaltySeconds: 5 }).grade).toBe('gold');
+    expect(gradeResult(inst, { ...base, penaltySeconds: 10 }).grade).toBe('silver');
+    expect(gradeResult(inst, { ...base, seconds: inst.parSeconds * 4 - 5, penaltySeconds: 10 }).grade).toBe('bronze');
+    expect(gradedSeconds({ seconds: 50, penaltySeconds: 30 })).toBe(80);
+    expect(gradedSeconds({ seconds: 50 })).toBe(50);
+    expect(prospectiveGrade(inst, { seconds: 10, mistakes: 0, hintsUsed: 0, moves: 0, penaltySeconds: inst.parSeconds * 2 })).toBe('silver');
+    // The real clock is kept as it was; the result still says how much the hints added.
+    expect(gradeResult(inst, { ...base, penaltySeconds: 10 })).toMatchObject({ seconds: base.seconds, penaltySeconds: 10 });
+  });
+
+  it('the early nudge: levels 1 to 3 only, after 30 s of an unsolvable box, once', () => {
+    expect(AUTO_NUDGE_SECONDS).toBe(30);
+    expect(autoNudgeDue(1, 100, 129, false)).toBe(false);
+    expect(autoNudgeDue(1, 100, 130, false)).toBe(true);
+    expect(autoNudgeDue(3, 100, 200, false)).toBe(true);
+    expect(autoNudgeDue(4, 100, 500, false)).toBe(false);
+    expect(autoNudgeDue(2, 100, 500, true)).toBe(false);
+    expect(autoNudgeDue(2, null, 500, false)).toBe(false);
+  });
+
+  it('the simulated strongbox player pays in seconds, not mistakes', () => {
+    const inst = gen(5, 8);
+    const r = simulatePlayer(inst, 6, new Rng(3));
+    expect(r.mistakes).toBe(0);
+    expect(r.hintsUsed).toBe(0);
+    expect(r.outcome).toBe('solved');
+    expect(r.penaltySeconds).toBeGreaterThan(0);
   });
 });

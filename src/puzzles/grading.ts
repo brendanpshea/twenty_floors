@@ -15,8 +15,11 @@ import type { Grade, PuzzleInstance, PuzzleResult, RawResult } from './types';
  */
 export const GRADE_TIME = { gold: 2, silver: 4 };
 
+/** The time the grade sees: the clock plus what hints cost (Strongbox Stuck? presses). */
+export const gradedSeconds = (raw: { seconds: number; penaltySeconds?: number }): number => raw.seconds + (raw.penaltySeconds ?? 0);
+
 export function gradeResult(inst: PuzzleInstance, raw: RawResult): PuzzleResult {
-  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, true), ...(inst.parSeconds > 0 ? { pace: raw.seconds / inst.parSeconds } : {}) };
+  return { ...raw, grade: gradeFor(inst, raw), paceGrade: gradeFor(inst, raw, true), ...(inst.parSeconds > 0 ? { pace: gradedSeconds(raw) / inst.parSeconds } : {}) };
 }
 
 /** The pace the player-skill model measures against: par for gold, twice par for silver (unchanged by GRADE_TIME). */
@@ -41,14 +44,15 @@ function gradeFor(inst: PuzzleInstance, raw: RawResult, pace = false): Grade {
   const time = { gold: base.gold * mult, silver: base.silver * mult };
   const extra = pace ? 0 : (inst.lockBonus?.extraAttempts ?? 0);
 
+  const seconds = gradedSeconds(raw);
   const parMoves = inst.parMoves;
   const goldMoves = parMoves === undefined || raw.moves <= parMoves;
   const silverMoves = parMoves === undefined || raw.moves <= Math.ceil(parMoves * 1.5);
-  if (raw.seconds <= inst.parSeconds * time.gold && raw.mistakes <= inst.mistakeAllowance + extra && raw.hintsUsed === 0 && goldMoves) {
+  if (seconds <= inst.parSeconds * time.gold && raw.mistakes <= inst.mistakeAllowance + extra && raw.hintsUsed === 0 && goldMoves) {
     return 'gold';
   }
   if (
-    raw.seconds <= inst.parSeconds * time.silver &&
+    seconds <= inst.parSeconds * time.silver &&
     raw.hintsUsed <= 1 &&
     raw.mistakes <= inst.mistakeAllowance + extra + 2 &&
     silverMoves
@@ -61,7 +65,7 @@ function gradeFor(inst: PuzzleInstance, raw: RawResult, pace = false): Grade {
 /** The best grade still reachable, given what has happened so far (for the live "prospective grade" display). */
 export function prospectiveGrade(
   inst: PuzzleInstance,
-  live: { seconds: number; mistakes: number; hintsUsed: number; moves: number },
+  live: { seconds: number; mistakes: number; hintsUsed: number; moves: number; penaltySeconds?: number },
 ): Grade {
   return gradeFor(inst, { outcome: 'solved', ...live });
 }

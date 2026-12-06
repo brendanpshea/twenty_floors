@@ -627,6 +627,25 @@ export function createStrongboxBoard(inst: StrongboxInstance, host: BoardHost): 
         if (last) paintBox(last);
       }, 1400);
     },
+    pointed(move) {
+      window.clearTimeout(hintTimer);
+      if (move.type === 'unpack') {
+        const pl = last?.placed[move.piece];
+        hintCells = pl ? turned(pieces[move.piece]!.cells, pl.rot, pl.flip).map(([r, c]) => (pl.r + r) * w + pl.c + c) : [];
+      } else if (move.type === 'pack') {
+        hintCells = [];
+      } else return;
+      hintSlot = move.piece;
+      if (last) paintBox(last);
+      slots.get(hintSlot)?.classList.add('is-hint');
+      if (reducedMotion()) hintCells = [];
+      hintTimer = window.setTimeout(() => {
+        hintCells = [];
+        hintSlot = -1;
+        slots.forEach((b) => b.classList.remove('is-hint'));
+        if (last) paintBox(last);
+      }, 2600);
+    },
     onKey(e) {
       if (e.ctrlKey || e.metaKey || e.altKey) return false;
       const t = e.target instanceof HTMLElement ? e.target : null;
@@ -767,10 +786,8 @@ export function createStrongboxBoard(inst: StrongboxInstance, host: BoardHost): 
     removeBtn.disabled = s.solved || !inBox;
     undoBtn.disabled = s.solved || s.history.length === 0;
     grid.classList.toggle('is-solved', s.solved);
-    grid.classList.toggle('is-dead', s.dead && !s.solved);
-    status.classList.toggle('is-dead', s.dead && !s.solved);
+    // No automatic warning that the box is stuck: only the Stuck? hint says so.
     if (s.solved) say('The strongbox is full.', 'solved');
-    else if (s.dead) say('These pieces cannot all fit. Take one out, or press Undo.', 'dead');
     else if (noteKind !== '') say('');
     if (hintSlot >= 0) slots.get(hintSlot)?.classList.add('is-hint');
   }

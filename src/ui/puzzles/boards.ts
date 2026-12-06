@@ -66,6 +66,8 @@ export interface Board {
   clearInput?: () => void;
   /** Draw the eye to the step a hint is about to apply. */
   hinted?: (move: PuzzleMove) => void;
+  /** Point at the piece a step is about, without showing the step (Strongbox Stuck? second press). */
+  pointed?: (move: PuzzleMove) => void;
 }
 
 function moveIndex(idx: number, key: string, cols: number, rows: number): number {

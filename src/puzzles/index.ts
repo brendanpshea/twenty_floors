@@ -18,7 +18,7 @@ export { isPixelKey, pixelIconUrl } from './pixelIcons';
 export { isSceneKey, sceneUrl } from './scenes';
 export { abstractUrl, isAbstractKey } from './abstractGen';
 export { generatePotionDrop, potionDropPar, canDrop, ghostOf, planFrom, describeDrop, potionColourName, POTION_HEIGHTS, POTION_MOTES, POTION_SLACK, POTION_COLOURS_BY_LEVEL } from './potiondrop';
-export { generateStrongbox, strongboxPar, strongboxLevel, STRONGBOX_LEVELS, STRONGBOX_LOOKS, STRONGBOX_ANCHORS, canPlace, cellsFor, boxGrid, trayOf, whereInBox, turnWords, pieceName, planFrom as strongboxPlanFrom } from './strongbox';
+export { generateStrongbox, strongboxPar, strongboxLevel, STRONGBOX_LEVELS, STRONGBOX_LOOKS, STRONGBOX_ANCHORS, canPlace, cellsFor, boxGrid, trayOf, whereInBox, turnWords, pieceName, planFrom as strongboxPlanFrom, stuckHint, stuckPenalty, boardKey as strongboxBoardKey, vagueStuckLine, autoNudgeDue, STUCK_PENALTY, AUTO_NUDGE_SECONDS } from './strongbox';
 export { orientations, turned, normalise, shapeName, classKey, placementCells, solvePacking } from './packing';
 export { POTION_W, MOTE, colourOf, isMote, dropCapsule, solvePotion, motesLeft, landing, spanOf, maxX, placements } from './potion';
 export type { Drop as PotionDrop, Capsule as PotionCapsule } from './potion';

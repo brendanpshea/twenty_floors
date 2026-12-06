@@ -39,7 +39,7 @@ export interface StrongboxLevel {
 
 /** The box, pieces, flips, anchors and solution-count band by difficulty 1..10. */
 export const STRONGBOX_LEVELS: readonly StrongboxLevel[] = [
-  { w: 5, h: 4, sizes: [[3, 2], [4, 3]], flips: false, anchors: 2, distinct: false, min: 6, max: Infinity },
+  { w: 5, h: 4, sizes: [[3, 3], [4, 2]], flips: false, anchors: 3, distinct: false, min: 2, max: Infinity },
   { w: 5, h: 5, sizes: [[4, 3], [5, 2]], flips: false, anchors: 2, distinct: false, min: 4, max: Infinity },
   { w: 6, h: 5, sizes: [[4, 2], [5, 3]], flips: false, anchors: 2, distinct: false, min: 3, max: Infinity },
   { w: 6, h: 5, sizes: [[4, 2], [5, 3]], flips: true, anchors: 2, distinct: false, min: 3, max: Infinity },
@@ -214,8 +214,10 @@ function cutBySet(rng: Rng, lv: StrongboxLevel, level: number): Cut | null {
 }
 
 /** Pick anchor pieces that sit far apart (the first at random). */
-function pickAnchors(rng: Rng, pieces: number[][], w: number, count: number): number[] {
-  if (count <= 0 || pieces.length <= count + 2) return [];
+function pickAnchors(rng: Rng, pieces: number[][], w: number, wanted: number): number[] {
+  // At least three pieces always stay free; a cut with few pieces gets fewer anchors rather than none.
+  const count = Math.min(wanted, pieces.length - 3);
+  if (count <= 0) return [];
   const centre = pieces.map((p) => {
     let r = 0;
     let c = 0;
@@ -427,8 +429,8 @@ function solveFrom(inst: StrongboxInstance, placed: (StrongboxPlacement | null)[
 }
 
 /**
- * Put a piece in the box (moving it when it is already there), take one out, or take the last change back. A placement that leaves
- * the box unsolvable (the solver proves it) costs a mistake once; undoing and taking pieces out never cost, but a mistake stays counted.
+ * Put a piece in the box (moving it when it is already there), take one out, or take the last change back. Nothing here is ever a
+ * mistake. The solver still tracks whether the box can be finished (`dead`, `plan`), but only the Stuck? hint tells the player.
  */
 export function applyStrongbox(state: StrongboxState, move: StrongboxMove): StrongboxState {
   if (state.solved) return state;
@@ -467,7 +469,7 @@ export function applyStrongbox(state: StrongboxState, move: StrongboxMove): Stro
   const left = placed.some((q, i) => !q && !inst.data.pieces[i]?.fixed);
   if (!left) return { ...base, solved: true, plan: [], dead: false };
   if (state.dead) {
-    // Moving a piece while the box is already unsolvable: look again, no further mistake.
+    // Moving a piece while the box is already unsolvable: look again.
     const s = solveFrom(inst, placed, PLAY_BUDGET);
     if (s.status === 'solved') return { ...base, dead: false, plan: s.solutions[0] as StrongboxPlacement[] };
     return { ...base, plan: null, dead: s.status === 'unsolvable' };
@@ -479,7 +481,8 @@ export function applyStrongbox(state: StrongboxState, move: StrongboxMove): Stro
   }
   const s = solveFrom(inst, placed, PLAY_BUDGET);
   if (s.status === 'solved') return { ...base, plan: s.solutions[0] as StrongboxPlacement[] };
-  if (s.status === 'unsolvable') return { ...base, plan: null, dead: true, mistakes: state.mistakes + 1 };
+  // A placement that leaves no way to finish is no mistake: the lock keeps track (dead) for hints, and says nothing.
+  if (s.status === 'unsolvable') return { ...base, plan: null, dead: true };
   return { ...base, plan: null };
 }
 
@@ -579,4 +582,97 @@ export function describeStrongboxHint(state: StrongboxState, move: StrongboxMove
   }
   const p: StrongboxPlacement = { piece: move.piece, r: move.r, c: move.c, rot: move.rot, flip: move.flip };
   return `${pieceName(state, move.piece)} fits in the ${whereInBox(state.inst, p)}, ${turnWords(p)}.`;
+}
+
+// ---------------------------------------------------------------------------
+// Stuck? hints: escalating help that costs time, not mistakes
+// ---------------------------------------------------------------------------
+
+/** Seconds added to the graded clock by the 1st, 2nd and 3rd (and later) Stuck? press in one situation. Par is 90 to 240 s, gold allows twice that. */
+export const STUCK_PENALTY: readonly [number, number, number] = [10, 20, 30];
+/** Seconds the box must stay unsolvable before an early level (difficulty 1 to 3) offers a free vague nudge. */
+export const AUTO_NUDGE_SECONDS = 30;
+/** Highest difficulty that gets the free nudge. */
+export const AUTO_NUDGE_MAX_DIFFICULTY = 3;
+
+/** One answer to a Stuck? press. */
+export interface StuckHint {
+  /** 1 vague region, 2 the piece, 3 the step itself. */
+  tier: 1 | 2 | 3;
+  /** Seconds this press adds to the graded time. */
+  penalty: number;
+  text: string;
+  /** The step: for tier 2 the piece to point at, for tier 3 the move to make. Null when there is nothing to say. */
+  move: StrongboxMove;
+  /** True when the box cannot be finished as it stands (the hint is about a wrong piece). */
+  wrong: boolean;
+}
+
+/** What the box looks like now: the same key means the same situation, so repeated presses escalate. */
+export function boardKey(state: StrongboxState): string {
+  return state.placed.map((p) => (p ? `${p.r},${p.c},${p.rot},${p.flip ? 1 : 0}` : '-')).join('|');
+}
+
+/** The penalty for the nth press (1-based) in one situation. */
+export const stuckPenalty = (press: number): number => STUCK_PENALTY[Math.max(0, Math.min(STUCK_PENALTY.length - 1, press - 1))] as number;
+
+/** Where cells lie in the box, vaguely: "top left", "top", "middle", "bottom right". */
+export function areaWords(inst: StrongboxInstance, cells: readonly number[]): string {
+  if (!cells.length) return 'middle';
+  const { w, h } = inst.data;
+  let cx = 0;
+  let cy = 0;
+  for (const i of cells) {
+    cx += (i % w) + 0.5;
+    cy += Math.floor(i / w) + 0.5;
+  }
+  cx /= cells.length * w;
+  cy /= cells.length * h;
+  const col = cx < 1 / 3 ? 'left' : cx > 2 / 3 ? 'right' : '';
+  const row = cy < 1 / 3 ? 'top' : cy > 2 / 3 ? 'bottom' : '';
+  return [row, col].filter(Boolean).join(' ') || 'middle';
+}
+
+/** The step the solver would take next: taking out the wrong piece (box dead) or the next piece to place. Null when solved. */
+function stuckStep(state: StrongboxState): { move: StrongboxMove; wrong: boolean } | null {
+  const move = hintStrongbox(state);
+  if (!move || move.type === 'undo') return null;
+  return { move, wrong: move.type === 'unpack' };
+}
+
+/** The vague line only (tier 1): used by the Stuck? button and, free, by the early automatic nudge. Null when there is nothing to say. */
+export function vagueStuckLine(state: StrongboxState): string | null {
+  const step = stuckStep(state);
+  if (!step) return null;
+  const m = step.move;
+  if (m.type === 'unpack') {
+    const pl = state.placed[m.piece];
+    const area = areaWords(state.inst, pl ? (cellsFor(state.inst, pl) ?? []) : []);
+    return `Something near the ${area} is wrong.`;
+  }
+  if (m.type === 'pack') {
+    const area = areaWords(state.inst, cellsFor(state.inst, m) ?? []);
+    return `The next piece goes near the ${area}.`;
+  }
+  return null;
+}
+
+/** The Stuck? hint for the nth press (1-based) in this situation. */
+export function stuckHint(state: StrongboxState, press: number): StuckHint | null {
+  const step = stuckStep(state);
+  if (!step) return null;
+  const tier = (Math.max(1, Math.min(3, press)) as 1 | 2 | 3);
+  const { move, wrong } = step;
+  const penalty = stuckPenalty(press);
+  if (tier === 1) return { tier, penalty, move, wrong, text: vagueStuckLine(state) as string };
+  if (tier === 2) {
+    const text = move.type === 'unpack' ? `${pieceName(state, move.piece)} is the one to take out.` : move.type === 'pack' ? `Try ${pieceName(state, move.piece).replace(/^The/, 'the')} next.` : '';
+    return { tier, penalty, move, wrong, text };
+  }
+  return { tier, penalty, move, wrong, text: describeStrongboxHint(state, move) };
+}
+
+/** Should the free early nudge show? Only on difficulty 1 to 3, after the box has been unsolvable for AUTO_NUDGE_SECONDS in one go, once per such stretch. */
+export function autoNudgeDue(difficulty: number, deadSince: number | null, now: number, shown: boolean): boolean {
+  return difficulty <= AUTO_NUDGE_MAX_DIFFICULTY && !shown && deadSince !== null && now - deadSince >= AUTO_NUDGE_SECONDS;
 }
