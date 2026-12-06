@@ -953,7 +953,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '1d6+3', type: 'bludgeoning' }],
       },
     ],
-    visual: { model: 'goat_horned', scale: 0.85 },
+    visual: { model: 'goat_horned', scale: 1.3 },
     themes: ['peaks'],
     role: 'standard',
     description: 'A shaggy, horned climber that butts anything.',

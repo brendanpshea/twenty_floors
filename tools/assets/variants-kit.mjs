@@ -31,6 +31,7 @@ export function kitVariants({rules,mats,rc,variants}){
     ogreGolemClay:{sh:20,ss:0.7,sv:1.2,ph:20,ps:0.6,pv:1.5},
     ogreEarth:{sh:32,ss:0.55,sv:0.7,ph:28,ps:0.6,pv:0.6},
     ogreZombie:{sh:85,ss:0.35,sv:0.85,ph:150,ps:0.4,pv:0.8},
+    ogreApe:{sh:24,ss:0.45,sv:0.5,ph:22,ps:0.4,pv:0.38},
     ogreRed:{sh:358,ss:1.1,sv:0.85,ph:0,ps:0.3,pv:0.45},
     ogreGlabrezu:{sh:15,ss:0.95,sv:0.75,ph:0,ps:0.3,pv:0.5},
     ogreEfreeti:{sh:22,ss:1.2,sv:1.5,ph:48,ps:2,pv:2.3},
