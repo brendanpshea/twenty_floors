@@ -28,6 +28,7 @@ import { buildHub } from './hub';
 import { buildInventory } from './inventory';
 import { BossIntroCard } from './bossIntro';
 import { TalkOfferCard } from './talk';
+import { CageCard } from './cage';
 import { ParleyOfferCard, createParleyView } from './parley';
 import { buildInn, buildInnResult } from './inn';
 import { LoadingVeil, buildDeath, buildMenu, buildTitle, buildVictory, showBanner } from './screens';
@@ -87,6 +88,7 @@ export function createUi(root: HTMLElement): GameUi {
     }
   });
   const talkCard = new TalkOfferCard(introLayer);
+  const cageCard = new CageCard(introLayer);
   const lootToast = new LootToast(lootLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const actionToasts = new ActionToasts(toastLayer, () => screenOpen || confirmOpen || puzzleOpen);
   const trackToast = new TrackToast(trackLayer, () => screenOpen || confirmOpen || puzzleOpen);
@@ -313,6 +315,10 @@ export function createUi(root: HTMLElement): GameUi {
     talkOffer: (info) => talkCard.show(info),
 
     talkOfferEnd: () => talkCard.close(),
+
+    cageOffer: (info) => cageCard.show(info),
+
+    cageOfferEnd: () => cageCard.close(),
 
     showDeath: (info) => modal<'retry' | 'quit'>((done) => buildDeath(info, done)),
 

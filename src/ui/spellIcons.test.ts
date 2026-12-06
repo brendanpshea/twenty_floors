@@ -9,8 +9,8 @@ const ASSETS = new URL('../../public/assets/', import.meta.url).pathname;
 const DIR = `${ASSETS}spells/`;
 const files = readdirSync(DIR).filter((f) => f.endsWith('.webp')).map((f) => f.slice(0, -5));
 
-/** Spells the player can cast or see that deliberately have no painted icon (none today). */
-const WITHOUT_ICON: string[] = [];
+/** Spells the player can cast or see that deliberately have no painted icon: the cage spells, cast from the cage card (text only). */
+const WITHOUT_ICON: string[] = ['animal_friendship', 'speak_with_animals', 'knock'];
 
 describe('spell icons', () => {
   it('the manifest lists every icon file, each in its own cell inside the atlas', () => {

@@ -762,6 +762,8 @@ export interface ObjectInfo {
   bossId?: string;
   /** Spawners: the creatures it holds (monster ids), fixed when the floor is made. */
   holds?: string[];
+  /** A locked cage that holds a prisoner (a monster id) instead of beasts: out of fights only, and `holds` is empty (src/rules/cage.ts). */
+  captive?: string;
 }
 
 /** SRD death saving throws of a downed creature: three successes make it stable, three failures kill it. */
@@ -2977,6 +2979,9 @@ export interface GameUi {
   /** The disguise talk (HOUSE RULE, Warlock only, src/game/disguiseTalk.ts): a group that has not noticed the disguised hero, with the asks and their odds. Optional: headless fakes skip it (the bot picks by odds). */
   talkOffer?(info: TalkOfferInfo): Promise<TalkChoice>;
   talkOfferEnd?(): void;
+  /** The locked cage card (src/game/cage.ts): what the hero may try, with the odds. Resolves with the choice; shown again after a try that leaves the cage shut. Optional: headless fakes skip it (the bot picks by rule). */
+  cageOffer?(info: CageOfferInfo): Promise<CageChoice>;
+  cageOfferEnd?(): void;
   /** The knights and knaves puzzle of a parley, as a modal over the paused floor. Always resolves. */
   playParley?(req: ParleyRequest): Promise<ParleyResult>;
   /** The inn (a hub of the games on their own, from the title). Optional: headless fakes have none. */
@@ -3002,6 +3007,32 @@ export interface TalkOfferInfo {
   fails: number;
   companion?: { id: string; name: string };
 }
+/** What the locked cage card shows (src/game/cage.ts builds it, src/ui/cage.ts draws it). */
+export type CageOptionId = 'pick' | 'force' | 'break' | 'knock' | 'calm' | 'befriend' | 'friendship' | 'speak';
+export interface CageOfferInfo {
+  /** The portrait: the first beast inside, or the prisoner. */
+  defId: string;
+  key: string;
+  depth: number;
+  name: string;
+  typeLabel: string;
+  /** One short line: what the hero sees and hears, and what has been tried. */
+  line: string;
+  options: {
+    id: CageOptionId;
+    label: string;
+    /** What it does, one short line. */
+    hint: string;
+    /** Chance of success, 0..1 (absent: no roll). */
+    chance?: number;
+    /** Loud: it wakes groups nearby. */
+    loud?: boolean;
+    enabled: boolean;
+    /** Why it is off, one short line. */
+    why?: string;
+  }[];
+}
+export type CageChoice = { kind: 'do'; id: CageOptionId } | { kind: 'leave' };
 export type TalkChoice = { kind: 'ask'; ask: 'ignore' | 'leave' | 'attack' } | { kind: 'fight' } | { kind: 'back' };
 
 /** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */

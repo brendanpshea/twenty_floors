@@ -88,6 +88,9 @@ const EXPECTED_IDS = [
   'hypnotic_pattern',
   'fear',
   'suggestion',
+  'animal_friendship',
+  'speak_with_animals',
+  'knock',
   'mass_suggestion',
   // Level 4
   'death_ward',

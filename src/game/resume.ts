@@ -70,6 +70,10 @@ export interface FloorBase {
   parley?: [number, number];
   /** Attackable objects: hit points left by index in placement order (0 = broken). Absent in older snapshots. */
   objects?: number[];
+  /** Locked cages by object index (src/rules/cage.ts `cageBits`): [status, mood, tries, picks, forces, rolls]. Absent in older snapshots. */
+  cages?: [number, number[]][];
+  /** Beasts a cage freed (src/game/cage.ts), whole: [creature, room]. Hostile ones, allies, and the dead; the ones that left the floor are not kept. Absent in older snapshots. */
+  freed?: [Creature, number][];
   /** Floor hazards that changed: [index, noticed | gone << 1 | checked << 2] (src/core/hazards.ts). Absent in older snapshots. */
   hazards?: [number, number][];
   /** Fog of war, one bit per cell, base64. */

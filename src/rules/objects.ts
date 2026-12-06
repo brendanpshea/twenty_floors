@@ -133,6 +133,7 @@ export function objectTip(info: NonNullable<Creature['object']>, depth: number, 
     const when = hatchLeft === undefined ? `in ${k.spawn?.rounds ?? 3} rounds of a fight` : hatchLeft <= 1 ? 'next round' : `in ${hatchLeft} rounds`;
     return `${k.label}: hatches ${when} unless destroyed first.`;
   }
+  if (info.kind === 'cage') return `${k.label}: something is inside. Breaking it lets it out.`;
   if (info.cls === 'sealed') return `${k.label}: sealed. Whatever is inside comes out only if it is broken.`;
   if (info.cls === 'anchor') return k.tip;
   return info.tip;

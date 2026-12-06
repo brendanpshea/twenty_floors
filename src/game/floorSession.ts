@@ -26,6 +26,8 @@ import { cellDistance, revealAround, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
 import { makeObjects } from './objects';
+import { LEFT_FLAG } from './cage';
+import { applyCageBits, cageBits } from '../rules/cage';
 import { OBJECT_DEBRIS } from '../core/objects';
 import { syncObjectMarks } from './objectMarks';
 import { creatureById, lookOf, shownVisual, isSeen, livingMonsters, monsterDef, setEntityVisible } from './floorState';
@@ -352,7 +354,7 @@ export class FloorSession {
       () => (this.deps.now ? this.deps.now() : Date.now()),
     );
     const playback = (this.playback = new Playback(this.ctx));
-    this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events) });
+    this.explore = new Explore(this.ctx, { beginCombat: (m) => this.combat.begin(m), play: (events) => this.playback.play(events), alert: (ids) => this.combat.markAlerted(ids) });
     this.combat = new CombatController(this.ctx, playback, this.attempt, () => {
       this.requestResume();
       void this.deps.delay(700).then(() => (this.disposed ? undefined : this.explore.recheckAggro())).catch(() => undefined);
@@ -476,6 +478,8 @@ export class FloorSession {
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       objects: st.objects.map((o) => (o.creature.dead ? 0 : Math.max(1, o.creature.hp))),
+      cages: st.objects.flatMap((o, i) => (o.cage ? [[i, cageBits(o.cage)] as [number, number[]]] : [])),
+      freed: st.monsters.slice(this.pristine.length).filter((m) => m.creature.resources[LEFT_FLAG] === undefined).map((m) => [JSON.parse(JSON.stringify(m.creature)) as Creature, m.roomId] as [Creature, number]),
       seen: encodeSeen(st.seen),
       shortRestsLeft: st.shortRestsLeft,
       tomePity: st.tomePity,
@@ -518,6 +522,14 @@ export class FloorSession {
   /** Put the changes of a snapshot onto the freshly generated floor (data only: entities are spawned after). */
   private applyBase(base: FloorBase): void {
     const st = this.state;
+    // Beasts a cage freed come back first (they stand after the generated ones; the diffs below are by index in the generated list).
+    for (const [c, roomId] of Array.isArray(base.freed) ? base.freed : []) {
+      st.monsters.push({ creature: JSON.parse(JSON.stringify(c)) as Creature, roomId, def: monsterDef(c.defId), boss: false });
+    }
+    (Array.isArray(base.cages) ? base.cages : []).forEach(([i, bits]) => {
+      const o = st.objects[i];
+      if (o?.cage) applyCageBits(o.cage, bits);
+    });
     for (const [i, d] of base.monsters) {
       const m = st.monsters[i];
       if (!m) throw new Error(`The snapshot has a monster ${i} the floor does not`);

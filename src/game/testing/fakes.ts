@@ -24,7 +24,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
-import type { TalkChoice, TalkOfferInfo, ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
+import type { CageChoice, CageOfferInfo, TalkChoice, TalkOfferInfo, ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -211,6 +211,8 @@ export interface FakeUiScript {
   parley?: { choice?: ('fight' | 'play')[]; result?: ParleyResult[] };
   /** Disguise talk: the choices on the talk card, in order (absent: the fake never offers it). */
   talk?: { choice?: TalkChoice[] };
+  /** Locked cage card: the choices, in order (absent: the fake never offers it). */
+  cage?: { choice?: CageChoice[] };
 }
 
 export class FakeUi implements GameUi {
@@ -236,12 +238,21 @@ export class FakeUi implements GameUi {
   /** Every disguise talk card put to the player (set only when the script has `talk`). */
   talkOffers: TalkOfferInfo[] = [];
   talkOffer?: GameUi['talkOffer'];
+  /** Every locked cage card put to the player (set only when the script has `cage`). */
+  cageOffers: CageOfferInfo[] = [];
+  cageOffer?: GameUi['cageOffer'];
   playParley?: GameUi['playParley'];
 
   constructor(
     public script: FakeUiScript = {},
     private build: () => CharacterBuild = quickBuild,
   ) {
+    if (script.cage) {
+      this.cageOffer = async (info) => {
+        this.cageOffers.push(info);
+        return this.script.cage?.choice?.shift() ?? { kind: 'leave' };
+      };
+    }
     if (script.talk) {
       this.talkOffer = async (info) => {
         this.talkOffers.push(info);

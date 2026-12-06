@@ -217,3 +217,25 @@
   font-size: 0.8rem;
   color: var(--tf-amber);
 }
+
+/* The locked cage card (src/ui/cage.ts): same look as the talk card; many options, so the list scrolls on a short screen. */
+.tf-cage-asks {
+  max-height: min(52vh, 420px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tf-cage .tf-talk-hint {
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.tf-cage-opt.is-off {
+  opacity: 0.55;
+}
+.tf-cage .tf-bi-btns .tf-btn {
+  min-height: 44px;
+}
+@media (min-width: 700px) and (min-height: 700px) {
+  .tf-cage-asks {
+    max-height: min(70vh, 600px);
+  }
+}

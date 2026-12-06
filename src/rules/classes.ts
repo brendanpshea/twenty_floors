@@ -396,6 +396,8 @@ const WIZARD_KNIGHT_CASTING: SubclassCasting = {
     { level: 7, spellId: 'scorching_ray' },
     { level: 7, spellId: 'mirror_image' },
     { level: 7, spellId: 'misty_step' },
+    // Knock is on the SRD Wizard list; cast between fights at a locked cage (src/rules/cage.ts).
+    { level: 7, spellId: 'knock' },
     { level: 8, spellId: 'thunderwave' },
     { level: 10, spellId: 'blur' },
     // Level 3 slots (13). The Wizard list's summon spells (Call ... Spirit) sit under "More".

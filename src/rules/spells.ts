@@ -136,10 +136,14 @@ export const IMPLEMENTED_SPELL_IDS: ReadonlySet<string> = new Set([
   'shapechange_balor',
   'shapechange_pit_fiend',
   'dawn_wyrm_form',
+  // Locked-cage spells (src/rules/cage.ts): between fights only.
+  'animal_friendship',
+  'speak_with_animals',
+  'knock',
 ]);
 
 /** Prepared spells that are never combat actions: they are cast between fights (src/rules/casting.ts). */
-export const OUT_OF_COMBAT_ONLY_SPELLS: ReadonlySet<string> = new Set(['prayer_of_healing']);
+export const OUT_OF_COMBAT_ONLY_SPELLS: ReadonlySet<string> = new Set(['prayer_of_healing', 'animal_friendship', 'speak_with_animals', 'knock']);
 
 /**
  * Implemented but not offered at creation: Mage Armor only helps an unarmored

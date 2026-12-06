@@ -14,6 +14,7 @@ import { makeChess, promptFor as chessPrompt } from '../puzzles/chess';
 import type { ThemeId } from '../core/types';
 import { ParleyOfferCard, createParleyView } from './parley';
 import { TalkOfferCard } from './talk';
+import { CageCard } from './cage';
 import { chessParleyLine, parleyLine, parleyLoseLine, parleyWinLine } from '../rules/parley';
 import { h } from './dom';
 
@@ -41,6 +42,31 @@ if (view0 === 'talk') {
       { ask: 'leave', label: 'Leave the level', hint: 'They leave this floor.', chance: odds[1] as number, dc: 20 + fails * 5 },
       { ask: 'attack', label: 'Attack the other group', hint: 'They go and fight the other group.', chance: odds[2] as number, dc: 25 + fails * 5 },
     ],
+  });
+} else if (view0 === 'cage') {
+  // The locked cage card (view=cage; prisoner=1 for a prisoner's cage, jammed=1 for a jammed lock, knock=1 for a hero with Knock).
+  const layer = h('div', 'tf-layer tf-layer--bossintro');
+  root.append(layer);
+  const prisoner = q.get('prisoner') === '1';
+  const jammed = q.get('jammed') === '1';
+  type Opt = Parameters<CageCard['show']>[0]['options'][number];
+  const options: Opt[] = [
+    { id: 'pick', label: 'Pick the lock', hint: jammed ? 'Jammed. Force it, break it or Knock.' : 'Dexterity. A big miss jams it.', chance: 0.4, enabled: !jammed, ...(jammed ? { why: 'Jammed. Force it, break it or Knock.' } : {}) },
+    { id: 'force', label: prisoner ? 'Bend the bars' : 'Force it', hint: 'Strength (Athletics). The beast comes out angry.', chance: 0.15, loud: true, enabled: true },
+    ...(prisoner ? [] : [{ id: 'break', label: 'Break it', hint: 'Smash it open. The fight starts, and you go first.', loud: true, enabled: true } as Opt]),
+    ...(q.get('knock') === '1' ? [{ id: 'knock', label: 'Cast Knock', hint: 'Opens at once. The beast comes out angry. A slot.', loud: true, enabled: true } as Opt] : []),
+    ...(prisoner
+      ? []
+      : ([
+          { id: 'calm', label: 'Calm it', hint: 'Animal Handling. A calm beast leaves when the lock is picked quietly.', chance: 0.55, enabled: true },
+          { id: 'befriend', label: 'Befriend it', hint: 'Animal Handling. A friend joins you for this floor.', chance: 0.2, enabled: true },
+          { id: 'friendship', label: 'Cast Animal Friendship', hint: 'A beast joins you for this floor. A slot.', chance: 0.6, enabled: true },
+          { id: 'speak', label: 'Speak with Animals', hint: 'Advantage on Animal Handling. It tells you something. No slot.', enabled: true },
+        ] as Opt[])),
+  ];
+  void new CageCard(layer).show({
+    defId: prisoner ? 'guard' : (q.get('def') ?? 'wolf'), key: `pv_${seed}`, depth, name: 'Locked cage', typeLabel: prisoner ? 'Guard' : 'Wolf x2',
+    line: prisoner ? `Someone is locked in.${jammed ? ' The lock is jammed.' : ''}` : `2 wolves growl inside.${jammed ? ' The lock is jammed.' : ''}`, options,
   });
 } else if (view0 === 'chess' || view0 === 'chesslessons') {
   const layer = h('div', 'tf-layer tf-layer--puzzle');
