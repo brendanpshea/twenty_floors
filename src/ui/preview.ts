@@ -359,7 +359,7 @@ const SCREENS: Record<string, Runner> = {
         { id: 'm_1_2', name: 'Dragon', faction: 'enemy', hpFraction: 1, active: false, dead: false, defId: 'young_red_dragon' },
       ];
     }
-    hud.target = { name, hp: 11, maxHp: 18, ac: 14, conditions: [], description: 'A mocked enemy.', defId, instanceId: id };
+    hud.target = { name, hp: 11, maxHp: 18, ac: 14, conditions: [], description: 'A mocked enemy.', defId, instanceId: id, ...(params.get('kind') ? { kind: params.get('kind') as string } : {}) };
     pushHud();
   },
   'hud-companion': () => {
@@ -731,11 +731,11 @@ const SCREENS: Record<string, Runner> = {
   banner: () => ui.banner('Floor 3: The Sundered Depths', 'Beware the bridges', { text: 'Fee-fi-fo-fum, / I smell the blood of an Englishman, / Be he alive, or be he dead / I\'ll have his bones to grind my bread.', attribution: 'Jack and the Beanstalk' }),
   'boss-intro': () => {
     pushHud();
-    void ui.bossIntro?.({ defId: 'goblin_boss', key: 'm_4_0', depth: 4, name: 'Grisk', epithet: 'the Red-Handed', typeLabel: 'Goblin Boss', family: 'goblinoid', line: 'Come closer. I am already angry.', epitaph: { text: "One had a cat's face, / One whisked a tail, / One tramped at a rat's pace, / One crawled like a snail", attribution: 'Christina Rossetti, Goblin Market' }, bane: { itemId: 'potion_of_stoneskin', name: 'Potion of Stoneskin' }, talk: false }, { short: false, reducedMotion: false });
+    void ui.bossIntro?.({ defId: 'goblin_boss', key: 'm_4_0', depth: 4, name: 'Grisk', epithet: 'the Red-Handed', typeLabel: 'Goblin Boss', kindLine: 'Medium Humanoid, CR 1', family: 'goblinoid', line: 'Come closer. I am already angry.', epitaph: { text: "One had a cat's face, / One whisked a tail, / One tramped at a rat's pace, / One crawled like a snail", attribution: 'Christina Rossetti, Goblin Market' }, bane: { itemId: 'potion_of_stoneskin', name: 'Potion of Stoneskin' }, talk: false }, { short: false, reducedMotion: false });
   },
   'boss-intro-hint': () => {
     pushHud();
-    void ui.bossIntro?.({ defId: 'night_hag', key: 'm_9_0', depth: 9, name: 'Wishmoreth', epithet: 'the Sour Tongue', typeLabel: 'Night Hag', family: 'hag', line: 'Bad luck follows you in here.', hint: 'Notes warn the boss curses its foes, so they fail more. A blessing cancels it.', talk: false }, { short: false, reducedMotion: false });
+    void ui.bossIntro?.({ defId: 'night_hag', key: 'm_9_0', depth: 9, name: 'Wishmoreth', epithet: 'the Sour Tongue', typeLabel: 'Night Hag', kindLine: 'Medium Fiend, CR 5', family: 'hag', line: 'Bad luck follows you in here.', hint: 'Notes warn the boss curses its foes, so they fail more. A blessing cancels it.', talk: false }, { short: false, reducedMotion: false });
   },
   loot: () => {
     pushHud();

@@ -2531,6 +2531,8 @@ export interface HudModel {
   /** Info on the hovered or selected creature. */
   target?: {
     name: string;
+    /** "Large Dragon, CR 10" under the name (monsters only). */
+    kind?: string;
     hp: number;
     maxHp: number;
     ac: number;
@@ -2856,6 +2858,8 @@ export interface BossIntroInfo {
   epithet: string;
   /** "Goblin Boss". */
   typeLabel: string;
+  /** "Large Dragon, CR 10": size, creature type and challenge rating (empty without a stat block). */
+  kindLine?: string;
   family: string;
   /** The spoken line. */
   line: string;

@@ -211,6 +211,7 @@ export class Hud {
   private readonly targetPortrait = h('span', 'tf-mport tf-mport--target');
   private portraitDepth = -1;
   private readonly targetName = h('div', 'tf-target-name');
+  private readonly targetKind = h('div', 'tf-target-kind');
   /** "Key" badge on the card of the foe that carries the floor's key. */
   private readonly targetKey = h('span', 'tf-target-key');
   private readonly targetAc = h('div', 'tf-ac tf-ac--small');
@@ -477,7 +478,7 @@ export class Hud {
     this.targetPortrait.hidden = true;
     const tMain = h('div', 'tf-target-main');
     const tCol = h('div', 'tf-target-col');
-    tCol.append(tHead, this.targetBar.el);
+    tCol.append(tHead, this.targetKind, this.targetBar.el);
     tMain.append(this.targetPortrait, tCol);
     this.targetEl.append(tMain, this.targetConds, this.targetTags, this.pushLine, this.targetDesc, this.targetLore, this.targetHit);
     this.targetCondList = chipList(this.targetConds);
@@ -1281,6 +1282,8 @@ export class Hud {
     const friendly = t.faction !== undefined ? t.faction === 'ally' || t.faction === 'player' : !!m.companion && m.companion.name === t.name;
     this.targetEl.classList.toggle('is-friendly', friendly);
     setText(this.targetName, t.name);
+    setText(this.targetKind, t.kind ?? '');
+    this.targetKind.hidden = !t.kind;
     this.targetKey.hidden = !t.key;
     setMonsterPortrait(this.targetPortrait, friendly ? undefined : t.defId, t.instanceId ?? t.name, m.floor.depth, 'target');
     setText(this.targetAcNum, String(t.ac));

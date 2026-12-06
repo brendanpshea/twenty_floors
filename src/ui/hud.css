@@ -258,6 +258,19 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tf-target-kind {
+  margin-top: -4px;
+  font-size: 0.8em;
+  letter-spacing: 0.04em;
+  color: var(--tf-dim);
+  overflow-wrap: anywhere;
+}
+.tf-target-kind[hidden] {
+  display: none;
+}
+.tf-target-name {
+  white-space: normal;
+}
 .tf-target-desc {
   font-size: 0.86em;
   color: var(--tf-dim);

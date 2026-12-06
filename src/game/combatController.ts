@@ -194,7 +194,7 @@ export class CombatController {
 
   /**
    * The boss intro (HOUSE RULE): the camera starts on the hero, pans to the boss and holds while a banner shows its portrait, name,
-   * epithet and a line; a tap or key skips it. A family already seen this run gets the short one with no pan. Then the opening frame.
+   * epithet and a line until the player dismisses it. A family already seen this run gets the short one with no pan. Then the opening frame.
    */
   private async bossIntro(boss: MonsterState, monsters: MonsterState[]): Promise<void> {
     const { state, deps } = this.ctx;
@@ -210,7 +210,7 @@ export class CombatController {
           .then(() => deps.renderer.focusCamera(boss.creature.pos))
           .catch(() => undefined);
       } else deps.renderer.focusCamera(boss.creature.pos, { instant: reduced });
-      await Promise.race([done, deps.delay(short ? INTRO_MS.short : INTRO_MS.full)]);
+      await done; // held until the player dismisses it (click, tap, Enter, Space, Esc or the Fight button)
     } catch {
       /* the intro is a flourish: never let it stop the fight */
     }
