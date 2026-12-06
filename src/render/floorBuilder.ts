@@ -1,3 +1,4 @@
+import { fogStyleFor } from './fogStyle';
 import {
   AdditiveBlending,
   MultiplyBlending,
@@ -1519,7 +1520,8 @@ export function buildFloor(plan: FloorPlan, look: ThemeLook, fow: Fow, opts: Flo
   };
 
   const floorMat = new MeshLambertMaterial({ vertexColors: true });
-  fow.patch(floorMat, { occlude: true, hero: true });
+  const fogStyle = fogStyleFor(look);
+  fow.patch(floorMat, { occlude: true, hero: true, shroud: fogStyle.mode === 'shroud' ? fogStyle : undefined });
   disposables.push(floorMat);
   if (surf) {
     surf.apply(floorMat);

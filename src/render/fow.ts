@@ -103,7 +103,7 @@ export class Fow {
    */
   patch(
     mat: Material,
-    opts: { instanced?: boolean; water?: boolean; flicker?: number; motes?: boolean; occlude?: boolean; hero?: boolean; /** Instanced props: whatever rises above ~0.7 units sinks like a wall when it stands between the camera and its target. */ occludeProps?: boolean } = {},
+    opts: { instanced?: boolean; water?: boolean; flicker?: number; motes?: boolean; occlude?: boolean; hero?: boolean; /** Instanced props: whatever rises above ~0.7 units sinks like a wall when it stands between the camera and its target. */ occludeProps?: boolean; /** Outdoor shroud: unseen cells are kept, darkened and desaturated, instead of cut out. */ shroud?: { dark: number; desat: number } } = {},
   ): void {
     const instanced = !!opts.instanced;
     const w = this.width;
@@ -135,7 +135,12 @@ fowVis = texelFetch(uFow, fc, 0).r;`
         : `int ci = int(cellIdx + 0.5);
 int fw = int(uFowSize.x);
 fowVis = texelFetch(uFow, ivec2(ci % fw, ci / fw), 0).r;`;
-      let colorExtra = 'vColor.rgb *= fowVis;';
+      const sh = opts.shroud;
+      let colorExtra = sh
+        ? `{ float fl = dot(vColor.rgb, vec3(0.3, 0.59, 0.11));
+vec3 shr = mix(vColor.rgb, vec3(fl), ${sh.desat.toFixed(3)}) * ${sh.dark.toFixed(3)};
+vColor.rgb = mix(shr, vColor.rgb, smoothstep(0.0, 1.0, fowVis)); }`
+        : 'vColor.rgb *= fowVis;';
       if (opts.hero) colorExtra += `
 float hq = 1.0 - smoothstep(0.0, uHeroR, distance(position.xz, uHeroP.xz));
 vColor.rgb *= vec3(1.0) + uHeroC * hq * hq;`;
@@ -146,7 +151,7 @@ float fph = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3;
 vColor.rgb *= 1.0 + ${amt} * (sin(uTime * 11.0 + fph) * 0.6 + sin(uTime * 17.3 + fph * 2.1) * 0.4);`;
       }
       v = v.replace('#include <color_vertex>', `#include <color_vertex>\n${fetch}\n${colorExtra}`);
-      v = v.replace('#include <project_vertex>', `#include <project_vertex>\nif (fowVis < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
+      if (!sh) v = v.replace('#include <project_vertex>', `#include <project_vertex>\nif (fowVis < 0.02) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`);
       if (opts.water) {
         v = v.replace(
           '#include <begin_vertex>',
@@ -195,6 +200,6 @@ transformed.z += cos(uTime * 0.3 + position.x * 1.3) * 0.8;`,
       shader.vertexShader = v;
     };
     mat.customProgramCacheKey = () =>
-      `fow-${instanced ? 'i' : 'a'}-${opts.water ? 'w' : ''}${opts.motes ? 'm' : ''}${opts.occlude ? 'o' : ''}${opts.occludeProps ? 'p' : ''}${opts.hero ? 'h' : ''}${opts.flicker ?? ''}`;
+      `fow-${instanced ? 'i' : 'a'}-${opts.water ? 'w' : ''}${opts.motes ? 'm' : ''}${opts.occlude ? 'o' : ''}${opts.occludeProps ? 'p' : ''}${opts.hero ? 'h' : ''}${opts.shroud ? 's' + opts.shroud.dark + '_' + opts.shroud.desat : ''}${opts.flicker ?? ''}`;
   }
 }
