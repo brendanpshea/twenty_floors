@@ -15,6 +15,7 @@
 //                 s     uniform scale about the anchor; aim = direction the part's forward (+Z in KayKit files) should point in the
 //                 base's rest pose; or {fromForearm:{hand,elbow,k}}: blade direction = forearm direction*k + forward, which keeps a blade pointing away from the elbow (blades: roughly 45 degrees away from the forearm, see README); twist = roll about aim, degrees
 //   recolorLast true: run `recolor` after the attaches (to recolour textured parts too, e.g. a second ogre head); materialsAfter: like `materials` but after the attaches (colours of mounted part materials)
+//   dropPrims   [materialName]: primitives with these materials are removed from the mesh
 //   textureMax  downscale all textures to this many px (smooth palette atlases survive 256)
 import {KA,KS,SRC,MODELS,rgb2hsv,hsv2rgb} from './kb.mjs';
 

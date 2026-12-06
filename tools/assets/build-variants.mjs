@@ -29,6 +29,8 @@ for(const v of variants){
     const ch=doc.createAnimationChannel().setTargetNode(rch.getTargetNode()).setTargetPath('weights').setSampler(sm);
     doc.createAnimation('idle').addSampler(sm).addChannel(ch);
   }
+  // dropPrims: material names whose primitives are cut from the mesh (the bull's horns, for the boar)
+  for(const mn of v.dropPrims||[])for(const m of doc.getRoot().listMeshes())for(const p of m.listPrimitives())if(p.getMaterial()?.getName()===mn)p.dispose();
   if(v.materials)setMaterialColors(doc,v.materials);
   // vertex-colour models (the Google morph-target animals): vcolor [[fromLinearRGB,toLinearRGB],...], nearest within 0.02
   if(v.vcolor)for(const m of doc.getRoot().listMeshes())for(const p of m.listPrimitives()){

@@ -96,6 +96,10 @@ Object.assign(M,{
  ninja:{base:true,src:Q('ninja'),height:1.8,anim:std({attack:'Weapon'}),pref:CA},
  raptor:{base:true,src:Q('raptor'),height:1.2,anim:{idle:'Velociraptor_Idle',walk:'Velociraptor_Walk',attack:'Velociraptor_Attack',death:'Velociraptor_Death'},pref:'Armature|'},
 });
+// --- 6 Dec 2026 beast pass: Quaternius Ultimate Animated Animals (CC0; github.com/Tekh-ops/ultimate-animated-animals-july-2021, glTF folder) cloned to assets-src/qua_animals/repo
+Object.assign(M,{
+ alpaca:{base:true,src:SRC+'qua_animals/repo/glTF/Alpaca.gltf',height:1.2,anim:{idle:'Idle',walk:'Walk',attack:'Attack_Headbutt',hit:'Idle_HitReact_Left',death:'Death'},measure:true},
+});
 for(const k of ['eagleB','lionB','apatosaurus','triceratops','wasp','monkroose','ninja','raptor'])M[k].measure=true;
 for(const k of ['bearBrownB','bearBlackB','crocB','demonA','tentacle','squidle','horseB','wolf2','dragon_small'])M[k].measure=true;
 const only=process.argv.slice(2);

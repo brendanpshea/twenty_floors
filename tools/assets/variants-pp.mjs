@@ -10,6 +10,8 @@ const swap = (pairs) => (r, g, b) => {
 const hexc = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 const P = (...a) => swap(a.map(([f, t]) => [Array.isArray(f) ? f : hexc(f), Array.isArray(t) ? t : hexc(t)]));
 
+const BOAR={at:[0,-0.62,1.0],s:0.34,rot:[0,0,0],...JSON.parse(process.env.BOAR||'{}')};
+const GOAT={at:[0,0.32,-0.2],s:0.5,rot:[-35,0,0],...JSON.parse(process.env.GOAT||'{}')};
 export function ppVariants({ rules: R, mats, variants }) {
   Object.assign(R, {
     // wolf2: body 123 / light 160 / dark 70,68,60
@@ -54,6 +56,14 @@ export function ppVariants({ rules: R, mats, variants }) {
   const LIONB = [0.393, 0.243, 0.1], LIONBELLY = [0.656, 0.507, 0.253];
   V('lion_tawny', 'lionB', { idleFrame: IDLE_CAT });
   V('tiger_orange', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[[0.393, 0.243, 0.1], [0.62, 0.22, 0.04]], [[0.656, 0.507, 0.253], [0.9, 0.8, 0.6]]] });
+  // beast pass (6 Dec 2026): boar = the bull body with its horns cut and two small tusks (the bull's horns cut by build-parts.mjs, shrunk, ivory) on the muzzle;
+  // goat = Quaternius Alpaca in goat colours with swept horns; vulture = the grey bird with a dark body and a bare pink neck colour on the beak/secondary
+  const TUSK=(o)=>({src:'bullHorns',part:'Bull_Horns',anchor:'anchor',bone:'Head',name:'B_Tusks',...o});
+  V('boar_wild','bull',{dropPrims:['Horns'],materials:mats({Main:0x3a2c26,Main_Light:0x6a5444,Muzzle:0x8a6a58,Hooves:0x1c1814}),
+    attach:[TUSK({at:{bone:'Head',offset:BOAR.at},s:BOAR.s,rot:BOAR.rot})],materialsAfter:mats({Horn:0xf2ead2})});
+  V('goat_horned','alpaca',{materials:mats({Main:0xd9d0bc,Main_Light:0xf2ecdc,Main_Dark:0x5a4a3a,Hooves:0x2a2018,Muzzle:0x9a8a78}),
+    attach:[TUSK({at:{bone:'Head',offset:GOAT.at},s:GOAT.s,rot:GOAT.rot,name:'G_Horns'})],materialsAfter:mats({Horn:0xb8a888})});
+  V('birb_vulture','birb_grey',{materials:mats({Birb_Main:0x3a2c24,Birb_Secondary:0x4e3a30,Birb_Beak:0xd8b8a0})});
   V('hydra_green', 'apatosaurus', { materials: mats({ Material: 0x4fae6a, Brown: 0x2a6a3a }) });
   V('beast_mammoth', 'triceratops', { materials: mats({ LightBrown: 0x5a4228, Brown: 0x3a2a1a, Purple: 0x7a5a3c }) });
   // gorgon: the Quaternius bull in steel plates (the mammoth keeps the triceratops body)

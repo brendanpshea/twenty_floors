@@ -2741,5 +2741,56 @@
   "height": 1.8,
   "variantOf": "skeleton_mage",
   "bytes": 247452
+ },
+ "alpaca": {
+  "height": 1.2,
+  "scale": 0.2223,
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack_Headbutt",
+   "hit": "Idle_HitReact_Left",
+   "death": "Death"
+  },
+  "bytes": 124852
+ },
+ "boar_wild": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack_Headbutt",
+   "hit": "Idle_HitReact_Left",
+   "death": "Death"
+  },
+  "scale": 0.3465,
+  "height": 1.6,
+  "variantOf": "bull",
+  "bytes": 146380
+ },
+ "goat_horned": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Attack_Headbutt",
+   "hit": "Idle_HitReact_Left",
+   "death": "Death"
+  },
+  "scale": 0.2223,
+  "height": 1.2,
+  "variantOf": "alpaca",
+  "bytes": 139408
+ },
+ "birb_vulture": {
+  "anim": {
+   "idle": "Idle",
+   "walk": "Walk",
+   "attack": "Bite_Front",
+   "hit": "HitRecieve",
+   "death": "Death"
+  },
+  "scale": 0.566,
+  "height": 1.5,
+  "variantOf": "birb_grey",
+  "bytes": 46556
  }
 }

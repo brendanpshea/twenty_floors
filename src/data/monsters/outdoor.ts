@@ -155,7 +155,6 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     description: 'A striped ambusher in the long grass.',
   },
   // Simplified: drops Bloodied Fury (advantage on melee attacks while Bloodied) and the charge rider on Gore (extra 2d6 piercing and Prone after a 20-ft. straight run), which depend on movement tracking. The Strength save proficiency (+5) is kept.
-  // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a boar quadruped (none available); wolf body, big and pinkish grey, as stand-in.
   {
     id: 'giant_boar',
     name: 'Giant Boar',
@@ -188,7 +187,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '2d6+3', type: 'piercing' }],
       },
     ],
-    visual: { model: 'bull', tint: 0xa07860, scale: 0.95 },
+    visual: { model: 'boar_wild', scale: 1.05 },
     themes: ['forest'],
     role: 'elite',
     description: 'A pony-sized tusker that charges.',
@@ -922,7 +921,6 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
     description: 'A cackling fen crone who trades in dread.',
   },
   // Simplified: drops Climb (walks at 40 ft.), skills and the charge rider on Ram (extra 2d4 bludgeoning and Prone after a 20-ft. straight run). The Strength save proficiency (+5) is kept.
-  // TODO model (free sources re-checked 2026-11-26, nothing acceptable): a goat quadruped (none available); giant_rat body, large and off-white, as stand-in.
   {
     id: 'giant_goat',
     name: 'Giant Goat',
@@ -955,7 +953,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '1d6+3', type: 'bludgeoning' }],
       },
     ],
-    visual: { model: 'bull', tint: 0xe8e0d0, scale: 0.8 },
+    visual: { model: 'goat_horned', scale: 0.85 },
     themes: ['peaks'],
     role: 'standard',
     description: 'A shaggy, horned climber that butts anything.',
@@ -1143,7 +1141,7 @@ export const OUTDOOR_MONSTERS: MonsterDef[] = [
         applies: { condition: 'poisoned', rounds: 1 },
       },
     ],
-    visual: { model: 'birb_grey', scale: 1.3 },
+    visual: { model: 'birb_vulture', scale: 1.3 },
     themes: ['peaks'],
     role: 'standard',
     description: 'A bald, bad-tempered scavenger bird.',

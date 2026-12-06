@@ -1353,6 +1353,39 @@
         "walk": "mountainlionRun_A"
       }
     },
+    "boar_wild": {
+      "url": "assets/models/boar_wild.glb",
+      "scale": 0.3465,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "goat_horned": {
+      "url": "assets/models/goat_horned.glb",
+      "scale": 0.2223,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "birb_vulture": {
+      "url": "assets/models/birb_vulture.glb",
+      "scale": 0.566,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Bite_Front",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
     "hydra_green": {
       "url": "assets/models/hydra_green.glb",
       "scale": 0.0727,
