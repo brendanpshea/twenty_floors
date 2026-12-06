@@ -44,7 +44,8 @@ import { buildObjective } from '../rules/objectives';
 import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
-import { afterFightAlly, openCarrier, parleyAlly, placeAlly, runParley } from './parley';
+import { CAGE_BREAK_FLAG } from '../rules/cage';
+import { afterFightAlly, openCarrier, parleyAllies, placeAlly, runParley } from './parley';
 import { brawlers, runDisguiseTalk, settleBrawl, talkEligible, wakeIgnored } from './disguiseTalk';
 import { FOUND_FLAG } from '../rules/disguise';
 import type { FightOp, FightRecord } from './resume';
@@ -250,8 +251,8 @@ export class CombatController {
     const objs = objectsInRooms(state.objects, new Set(monsters.map((m) => m.roomId))).map((o) => o.creature);
     // The talker that won the hero's game fights beside it for the rest of the floor (src/game/parley.ts).
     placeAlly(this.ctx);
-    const ally = parleyAlly(state);
-    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...(ally ? [ally.creature] : []), ...brawlers(this.ctx).map((m) => m.creature), ...monsters.map((m) => m.creature), ...objs];
+    const allies = parleyAllies(state);
+    const fighters = [state.player, ...(comp ? [comp.creature] : []), ...allies.map((a) => a.creature), ...brawlers(this.ctx).map((m) => m.creature), ...monsters.map((m) => m.creature), ...objs];
     this.driver = createPartyDriver(comp?.state.stance ?? 'close');
     const rng = state.floorRng.fork(`combat:${this.attempt}:${this.fightNo++}`);
     // Stealth and surprise, rolled once as the encounter starts (src/rules/stealth.ts), from its own fork of the floor's rng.
@@ -281,12 +282,14 @@ export class CombatController {
     const foundOut = monsters.find((m) => m.creature.resources[FOUND_FLAG] !== undefined);
     const lostGame = state.parley?.surprise === true || foundOut !== undefined;
     const surpriseBy = state.parley?.surprise === true ? (state.parley.carrierId as string) : (foundOut?.creature.id as string);
+    // HOUSE RULE (Break it, src/game/cage.ts): the cage was smashed open between fights, so the hero's side takes the first turn (the Ambush turn).
+    const cageBreak = monsters.some((m) => m.creature.resources[CAGE_BREAK_FLAG] !== undefined);
     const beginOptions: CombatBeginOptions = {
       surprised: lostGame ? [...contest.surprised, 'player', ...(comp ? [comp.creature.id] : [])] : contest.surprised,
       heroUnseen: lostGame ? false : contest.heroUnseen,
-      ...(contest.heroUnseen && !lostGame ? { ambush: true } : {}),
+      ...((contest.heroUnseen || cageBreak) && !lostGame ? { ambush: true } : {}),
       ...(lostGame ? { ambushBy: surpriseBy, foesFirst: true } : contest.ambush?.success ? { ambushBy: contest.ambush.id } : {}),
-      notes: lostGame ? [] : contest.lines,
+      notes: lostGame ? [] : cageBreak ? [...contest.lines, 'The cage breaks open. You strike first.'] : contest.lines,
       // HOUSE RULE (Prepared Hunter): spells cast before the fight take effect first (even if the hero is Surprised: they were already up).
       ...(preparedNow.length > 0 ? { precast: preparedPlanner(preparedNow) } : {}),
       ...(state.pc.summons ? { carried: state.pc.summons } : {}),
@@ -299,6 +302,11 @@ export class CombatController {
   /** What the snapshot keeps of the controller between fights: fights begun (each forks the rng) and monsters that know the hero. */
   memory(): { fightNo: number; alerted: string[] } {
     return { fightNo: this.fightNo, alerted: [...this.alerted] };
+  }
+
+  /** Monsters that are awake and know where the hero is (a loud cage opening, src/game/cage.ts): no Stealth contest against them. */
+  markAlerted(ids: readonly string[]): void {
+    for (const id of ids) this.alerted.add(id);
   }
 
   restoreMemory(m: { fightNo: number; alerted: string[] }): void {
@@ -553,6 +561,7 @@ export class CombatController {
     }
     if (comp) this.syncCompanionAfterFight();
     if (state.parley) state.parley.surprise = false;
+    for (const m of state.monsters) delete m.creature.resources[CAGE_BREAK_FLAG];
     afterFightAlly(this.ctx);
     // Disguise talk: the brawlers that lived are foes again, in the room of the group they fought.
     settleBrawl(this.ctx, state.monsters.find((m) => m.creature.id === fought[0])?.roomId);

@@ -73,8 +73,8 @@ describe('prepared lists arrive with their slot level', () => {
   });
 
   it('Ranger: 5 (2nd), 9 (3rd), 13 (4th), 17 (5th)', () => {
-    expect(ids(preparedAt(RANGER, 1))).toEqual(['cure_wounds', 'longstrider']);
-    expect(ids(preparedAt(RANGER, 5))).toEqual(['cure_wounds', 'longstrider', 'call_wild_spirit', 'barkskin', 'aid', 'lesser_restoration']);
+    expect(ids(preparedAt(RANGER, 1))).toEqual(['cure_wounds', 'longstrider', 'animal_friendship', 'speak_with_animals']);
+    expect(ids(preparedAt(RANGER, 5))).toEqual(['cure_wounds', 'longstrider', 'animal_friendship', 'speak_with_animals', 'call_wild_spirit', 'barkskin', 'aid', 'lesser_restoration']);
     expect(ids(preparedAt(RANGER, 9)).slice(-2)).toEqual(['conjure_animals', 'protection_from_energy']);
     expect(ids(preparedAt(RANGER, 13)).slice(-2)).toEqual(['conjure_woodland_beings', 'stoneskin']);
     expect(ids(preparedAt(RANGER, 17)).slice(-2)).toEqual(['greater_restoration', 'conjure_elemental']);

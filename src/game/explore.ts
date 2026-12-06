@@ -51,6 +51,7 @@ import { describeLoot, gradeWords, lootFor, rewardPreview, rewardWords, type Tom
 import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { allyFollows } from './parley';
+import { CAGE_TIP, cageAtPick, runCage } from './cage';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
@@ -84,6 +85,8 @@ interface Goal {
   cacheId?: string;
   /** Use the locked door on arrival. */
   gate?: boolean;
+  /** Try this locked cage on arrival (src/game/cage.ts). */
+  cageId?: string;
 }
 
 export interface ExploreHooks {
@@ -91,6 +94,8 @@ export interface ExploreHooks {
   beginCombat(monsters: MonsterState[]): Promise<void>;
   /** Play events (a trap going off) through the renderer and the log. */
   play(events: readonly GameEvent[]): Promise<void>;
+  /** These monsters are awake and know the hero (a loud cage opening): no Stealth contest against them. */
+  alert?(ids: string[]): void;
 }
 
 /** Exploration: walking, fog-driven combat triggers, chests, rests, the stairs. */
@@ -226,8 +231,9 @@ export class Explore {
     const key = pick.cell ? `${pick.cell.x},${pick.cell.y}` : '';
     // A spotted trap under the pointer: what it does and how to disarm it.
     const found = cacheAtPick(state, pick);
+    const cageTip = !targetId && cageAtPick(state, pick) && isEntityVisible(state, (cageAtPick(state, pick) as { creature: { id: string } }).creature.id) ? CAGE_TIP : null;
     const door = pick.cell && !targetId && gateAt(state, pick.cell) && seenGateCell(state, (p) => isSeen(state, p)) ? gateText(state) : null;
-    const info = door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
+    const info = cageTip ?? door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -273,6 +279,11 @@ export class Explore {
       (pick.cell ? state.restSites.find((r) => samePos(r.pos, pick.cell as GridPos)) : undefined);
     if (site) {
       if (isSeen(state, site.pos)) await this.approachRest(site.id);
+      return;
+    }
+    const cage = cageAtPick(state, pick);
+    if (cage) {
+      if (isSeen(state, cage.creature.pos)) await this.approachCage(cage.creature.id);
       return;
     }
     const mon =
@@ -328,6 +339,7 @@ export class Explore {
       state.chests.some((c) => samePos(c.pos, to)) ||
       state.restSites.some((r) => samePos(r.pos, to)) ||
       gateAt(state, to) ||
+      state.objects.some((o) => o.cage && !o.creature.dead && samePos(o.creature.pos, to)) ||
       livingMonsters(state).some((m) => samePos(m.creature.pos, to));
     if (special) {
       await this.tap({ cell: to, entityId: null });
@@ -361,6 +373,8 @@ export class Explore {
     if (near) return this.searchHere(near.id);
     const trap = state.traps.find((t) => t.spotted && !t.spent && cellDistance(here, t.pos) <= 1);
     if (trap) return this.disarm(trap.id);
+    const cage = state.objects.find((o) => o.cage && !o.creature.dead && o.creature.hp > 0 && cellDistance(here, o.creature.pos) <= 1);
+    if (cage) return this.tryCage(cage.creature.id);
     if (samePos(here, state.plan.exit)) {
       await this.takeStairs();
       return;
@@ -407,7 +421,7 @@ export class Explore {
     if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
     if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
     if (gateAt(state, cell) && seenGateCell(state, (p) => isSeen(state, p))) return 'pointer';
-    if (cacheAtPick(state, pick)) return 'pointer';
+    if (cacheAtPick(state, pick) || cageAtPick(state, pick)) return 'pointer';
     if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
     const trap = spottedTrapAt(state, cell);
     if (trap && !trap.spent) return 'pointer';
@@ -461,6 +475,36 @@ export class Explore {
       return;
     }
     await this.walk({ cell: best.cell, cacheId });
+  }
+
+  /** Walk next to a locked cage and try it (src/game/cage.ts). */
+  async approachCage(cageId: string): Promise<void> {
+    const { state } = this.ctx;
+    const o = state.objects.find((x) => x.creature.id === cageId);
+    if (!o?.cage || o.creature.dead || state.mode !== 'explore') return;
+    if (cellDistance(state.player.pos, o.creature.pos) <= 1) {
+      await this.tryCage(cageId);
+      return;
+    }
+    const best = this.approachCell(o.creature.pos);
+    if (!best) {
+      this.ctx.prompt("Can't reach the cage.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, cageId });
+  }
+
+  /** The card at a cage next to the hero. */
+  async tryCage(cageId: string): Promise<void> {
+    const { state } = this.ctx;
+    const o = state.objects.find((x) => x.creature.id === cageId);
+    if (!o?.cage || o.creature.dead || state.mode !== 'explore') return;
+    this.puzzleOpen = true; // the floor holds still and takes no input while the card is up (and while the cage opens)
+    try {
+      await runCage(this.ctx, o, { beginCombat: (m) => this.hooks.beginCombat(m), ...(this.hooks.alert ? { alert: this.hooks.alert } : {}) });
+    } finally {
+      this.puzzleOpen = false;
+    }
   }
 
   /** Walk next to the locked door and use it (the key, or forcing it). */
@@ -660,6 +704,7 @@ export class Explore {
     if (arrived?.trapId) await this.disarm(arrived.trapId);
     if (arrived?.cacheId) await this.searchHere(arrived.cacheId);
     if (arrived?.gate) await this.useDoor();
+    if (arrived?.cageId) await this.tryCage(arrived.cageId);
     this.ctx.hud();
   }
 

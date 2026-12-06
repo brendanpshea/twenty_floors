@@ -3,6 +3,7 @@ import type { PlayerSkill, PuzzleKind, AnimationSpeed, HelpMode, CompanionDef, C
 import { MONSTERS } from '../data/monsters';
 import { formDef } from '../data/shapeForms';
 import type { PrepEntry, TrapInstance } from '../rules';
+import type { CageRuntime } from '../rules/cage';
 import type { ObjectivePlan } from '../rules/objectives';
 import type { EscapePlan } from '../rules/escape';
 import type { GameDeps } from './deps';
@@ -14,6 +15,8 @@ import type { FloorOutcome } from './deps';
 export interface ObjectState {
   creature: Creature;
   roomId: number;
+  /** A locked cage out of combat (src/rules/cage.ts, src/game/cage.ts). */
+  cage?: CageRuntime;
 }
 
 export interface MonsterState {

@@ -5,6 +5,7 @@ import type { FloorSession } from './floorSession';
 import { longRestGain, outOfCombatSpells, prepId, shortRestGain, smartPrep, syncFromCreature } from '../rules';
 import { blockedAt, isSeen, livingMonsters, samePos } from './floorState';
 import { searchable } from './search';
+import { botCageStep } from '../rules/cage';
 import { gateShut, hasKey } from './lock';
 
 export type BotResult = 'finished' | 'stuck' | 'cap';
@@ -153,6 +154,17 @@ export async function runBot(
       await session.explore.approachCache(cache.id);
       if (!cache.searched && samePos(before, state.player.pos) && state.mode === 'explore') ignoredChests.add(cache.id);
       continue;
+    }
+    // Locked cages: only the ranger bot tries them (Animal Friendship, Befriend, or a prisoner's lock); every other bot leaves them alone.
+    if (state.pc.build.classId === 'ranger') {
+      const cage = state.objects
+        .filter((o) => o.cage && !o.creature.dead && o.creature.hp > 0 && !ignoredChests.has(o.creature.id) && isSeen(state, o.creature.pos) && botCageStep(synced, o.cage, o.creature.object?.holds ?? []) !== null)
+        .sort((a, b) => cellDistance(before, a.creature.pos) - cellDistance(before, b.creature.pos))[0];
+      if (cage) {
+        ignoredChests.add(cage.creature.id);
+        await session.explore.approachCage(cage.creature.id);
+        continue;
+      }
     }
     const rooms = new Map<number, GridPos>();
     for (const m of livingMonsters(state)) {

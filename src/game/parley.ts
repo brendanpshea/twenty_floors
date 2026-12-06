@@ -3,7 +3,7 @@ import type { GridPos, ParleyOfferInfo, ParleyRequest, PuzzleResult } from '../c
 import { MAX_ISLANDERS, makeKnights, promptFor, type KnightsPuzzle } from '../puzzles/knights';
 import { makeChess, promptFor as chessPrompt, TYPE_LABEL, type ChessPuzzle } from '../puzzles/chess';
 import { nextDifficulty, updateSkill } from '../puzzles/skill';
-import { PACK_NAMES, PARLEY_TUNING, allyLeaves, chessParleyLine, parleyGame, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine, type ParleyGame } from '../rules/parley';
+import { PACK_NAMES, PARLEY_TUNING, isParleyAlly, allyLeaves, chessParleyLine, parleyGame, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine, type ParleyGame } from '../rules/parley';
 import { familyOf, generateName, shortName, type BossFamily } from '../rules/bossNames';
 import { cellDistance } from './fog';
 import { giveKey } from './lock';
@@ -23,6 +23,14 @@ function companionFor(ctx: SessionCtx): { companion?: { id: string; name: string
 export function parleyAlly(state: SessionCtx['state']): MonsterState | undefined {
   if (state.parley?.phase !== 'won') return undefined;
   return state.monsters.find((m) => m.creature.id === state.parley?.carrierId && m.creature.faction === 'ally' && !m.creature.dead && m.creature.hp > 0);
+}
+
+/**
+ * Every ally of this floor that joined through a parley or a locked cage (src/game/cage.ts): the talker that won the game and the beasts a hero
+ * charmed or befriended. They all carry PARLEY_FLAG; the floor's end takes them with it (a floor is built fresh). In a stable order (the talker first).
+ */
+export function parleyAllies(state: SessionCtx['state']): MonsterState[] {
+  return state.monsters.filter((m) => isParleyAlly(m.creature) && m.creature.faction === 'ally' && !m.creature.dead && m.creature.hp > 0);
 }
 
 /** The names of the islanders besides the sub-boss: made up from the sub-boss's family, once per floor, in a fixed order. */
@@ -172,7 +180,7 @@ function joinHero(ctx: SessionCtx, m: MonsterState): void {
 }
 
 /** A free cell beside the hero for the ally (not the hero's, the companion's or a foe's). */
-function allySpot(ctx: SessionCtx, from: GridPos): GridPos | null {
+export function allySpot(ctx: SessionCtx, from: GridPos): GridPos | null {
   const { state } = ctx;
   const comp = state.companion && !state.companion.dispersed ? state.companion.creature.pos : null;
   for (let r = 1; r <= 4; r++) {
@@ -194,25 +202,32 @@ function allySpot(ctx: SessionCtx, from: GridPos): GridPos | null {
   return null;
 }
 
-/** Put the ally on a free cell beside the hero as a fight starts (the companion's own rule: close, and not on the hero). */
+/** Put every ally on a free cell beside the hero as a fight starts (the companion's own rule: close, and not on the hero). */
 export function placeAlly(ctx: SessionCtx): void {
-  const ally = parleyAlly(ctx.state);
-  if (!ally) return;
-  const c = ally.creature;
-  if (cellDistance(c.pos, ctx.state.player.pos) <= 3 && !samePos(c.pos, ctx.state.player.pos)) return;
-  const spot = companionSpot(ctx.state, ctx.state.player.pos, c.pos, 3) ?? allySpot(ctx, c.pos);
-  if (!spot) return;
-  c.pos = spot;
-  ctx.deps.renderer.placeEntity(c.id, spot);
+  for (const ally of parleyAllies(ctx.state)) {
+    const c = ally.creature;
+    if (cellDistance(c.pos, ctx.state.player.pos) <= 3 && !samePos(c.pos, ctx.state.player.pos)) continue;
+    const spot = companionSpot(ctx.state, ctx.state.player.pos, c.pos, 3) ?? allySpot(ctx, c.pos);
+    if (!spot) continue;
+    c.pos = spot;
+    ctx.deps.renderer.placeEntity(c.id, spot);
+  }
 }
 
-/** After each step: the ally follows the hero, taking the cell the companion (or the hero) left. Far behind or cut off, it appears beside the hero. */
+/** After each step: the allies follow the hero in a line, each taking the cell the one before (or the companion, or the hero) left. Far behind or cut off, one appears beside the hero. */
 export function allyFollows(ctx: SessionCtx, heroFrom: GridPos, trail: GridPos): Promise<void> {
+  const moves: Promise<void>[] = [];
+  let target = samePos(trail, heroFrom) ? heroFrom : trail;
+  for (const ally of parleyAllies(ctx.state)) {
+    const left = { ...ally.creature.pos };
+    moves.push(followOne(ctx, ally.creature, target));
+    target = left;
+  }
+  return moves.length === 0 ? Promise.resolve() : Promise.all(moves).then(() => undefined);
+}
+
+function followOne(ctx: SessionCtx, c: MonsterState['creature'], target: GridPos): Promise<void> {
   const { state, deps } = ctx;
-  const ally = parleyAlly(state);
-  if (!ally) return Promise.resolve();
-  const c = ally.creature;
-  const target = samePos(trail, heroFrom) ? heroFrom : trail;
   if (samePos(c.pos, target)) return Promise.resolve();
   const d = cellDistance(c.pos, target);
   const path = d <= 3 ? state.nav.findPath(c.pos, target, { maxCost: 4 }) : null;
@@ -234,18 +249,21 @@ export function allyFollows(ctx: SessionCtx, heroFrom: GridPos, trail: GridPos):
 
 /**
  * After a won fight: an ally at or under PARLEY_TUNING.allyLeavesAt of its hit points leaves (the weakening knob, off unless the harness
- * says so); one that fell stays down. Returns true when it left.
+ * says so); one that fell stays down. Returns true when one left.
  */
 export function afterFightAlly(ctx: SessionCtx): boolean {
-  const ally = parleyAlly(ctx.state);
-  if (!ally || !allyLeaves(ally.creature)) return false;
-  const c = ally.creature;
-  c.dead = true;
-  c.hp = 0;
-  ctx.deps.renderer.setEntityState(c.id, { dead: true, visible: false, hpFraction: 0 });
-  ctx.state.entityVisible.set(c.id, false);
-  ctx.say(`${shortName(c)} has had enough and leaves.`);
-  return true;
+  let left = false;
+  for (const ally of parleyAllies(ctx.state)) {
+    if (!allyLeaves(ally.creature)) continue;
+    const c = ally.creature;
+    c.dead = true;
+    c.hp = 0;
+    ctx.deps.renderer.setEntityState(c.id, { dead: true, visible: false, hpFraction: 0 });
+    ctx.state.entityVisible.set(c.id, false);
+    ctx.say(`${shortName(c)} has had enough and leaves.`);
+    left = true;
+  }
+  return left;
 }
 
 export { PARLEY_TUNING };

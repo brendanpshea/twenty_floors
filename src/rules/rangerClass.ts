@@ -126,6 +126,9 @@ export function makeRanger(deps: { fightingStyles: ChoiceOption[]; asiOptions: (
     preparedSpells: [
       { level: 1, spellId: 'cure_wounds', bar: true },
       { level: 1, spellId: 'longstrider', prep: true },
+      // Locked-cage spells (src/rules/cage.ts), both on the SRD Ranger list; cast between fights at a cage, never as combat actions.
+      { level: 1, spellId: 'animal_friendship' },
+      { level: 1, spellId: 'speak_with_animals' },
       // Level 2 slots (class level 5). The summon spells (src/rules/summon.ts) are on the SRD Ranger list (Thicket Spirit is original, given
       // to the Ranger like the other nature spirits); they sit in the "More" menu and are prepared like the conjurations.
       { level: 5, spellId: 'call_wild_spirit', prep: true },
