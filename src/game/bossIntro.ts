@@ -46,6 +46,17 @@ function typeLabel(m: MonsterState): string {
   return m.def?.name ?? m.creature.name;
 }
 
+const CR_FRACTIONS: Record<string, string> = { '0.125': '1/8', '0.25': '1/4', '0.5': '1/2' };
+
+/** The line D&D players look for under a name: "Large Dragon, CR 10" (size, creature type, challenge rating). Empty when there is no stat block. */
+export function creatureLine(def: { size: string; type: string; cr?: number } | undefined): string {
+  if (!def) return '';
+  const cap = (w: string): string => w.charAt(0).toUpperCase() + w.slice(1);
+  const base = `${cap(def.size)} ${cap(def.type)}`;
+  if (typeof def.cr !== 'number') return base;
+  return `${base}, CR ${CR_FRACTIONS[String(def.cr)] ?? def.cr}`;
+}
+
 /** Everything the intro banner shows, from the floor as it stands. */
 export function buildBossIntro(state: FloorState, boss: MonsterState): BossIntroInfo {
   const c = boss.creature;
@@ -58,6 +69,7 @@ export function buildBossIntro(state: FloorState, boss: MonsterState): BossIntro
     name: shortName(c),
     epithet: c.epithet ?? '',
     typeLabel: typeLabel(boss),
+    kindLine: creatureLine(boss.def),
     family,
     line: bossLine(state.plan.seed, family, kit?.id),
     talk: boss.def?.parley === true,

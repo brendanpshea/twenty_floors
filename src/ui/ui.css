@@ -1042,6 +1042,17 @@
   text-transform: uppercase;
   color: var(--tf-dim);
 }
+.tf-bi-kind {
+  margin-top: 2px;
+  font-size: 0.85rem;
+  color: var(--tf-text);
+}
+.tf-bi-hint {
+  margin-top: 6px;
+  font-size: 0.72rem;
+  text-align: right;
+  color: var(--tf-dim);
+}
 .tf-bi-line {
   margin-top: 10px;
   font-family: var(--tf-serif);
@@ -1105,5 +1116,46 @@
 @media (prefers-reduced-motion: reduce) {
   .tf-bi {
     animation: tf-bi-fade 160ms ease both;
+  }
+}
+
+/* Short landscape phones: a tighter intro card that always fits, with Fight in view. */
+@media (max-height: 460px) {
+  .tf-layer--bossintro {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+  }
+  .tf-bi {
+    width: min(100%, 560px);
+  }
+  .tf-bi-card {
+    max-height: calc(100vh - 16px);
+    overflow-y: auto;
+    padding: 8px 12px;
+  }
+  .tf-bi-port,
+  .tf-bi-port .tf-mport,
+  .tf-bi-letter {
+    width: 52px;
+    height: 52px;
+    --mp: 52px;
+  }
+  .tf-bi-name {
+    font-size: 1.3rem;
+  }
+  .tf-bi-epithet {
+    font-size: 0.9rem;
+  }
+  .tf-bi-line,
+  .tf-bi-row {
+    margin-top: 6px;
+  }
+  .tf-bi .tf-epitaph--card {
+    display: none;
+  }
+  .tf-bi-btns {
+    margin-top: 6px;
+  }
+  .tf-bi-hint {
+    margin-top: 2px;
   }
 }

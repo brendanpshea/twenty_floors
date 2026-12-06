@@ -6,8 +6,8 @@ import { ensureMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
 
 /**
  * The boss intro card (HOUSE RULE): a portrait, the generated name and epithet, the creature kind in small type, one spoken line, what
- * the hero holds against the boss's trick (or the floor's note about it), and Fight / Talk. A tap, click or any key skips it; the game
- * times it (src/game/combatController.ts). Talk is a parley hook that is off for now.
+ * the hero holds against the boss's trick (or the floor's note about it), and Fight / Talk. It stays until the player taps, clicks, or presses Enter, Space or Esc (or the Fight button);
+ * the game waits for it (src/game/combatController.ts). Talk is a parley hook that is off for now.
  */
 export class BossIntroCard {
   private el: HTMLElement | null = null;
@@ -21,7 +21,7 @@ export class BossIntroCard {
     ensureMonsterAtlas(info.depth);
     const el = h('div', `tf-bi${opts.short ? ' tf-bi--short' : ''}${opts.reducedMotion ? ' tf-bi--still' : ''}`);
     el.setAttribute('role', 'status');
-    el.setAttribute('aria-label', `${info.name} ${info.epithet}, ${info.typeLabel}`.trim());
+    el.setAttribute('aria-label', `${info.name} ${info.epithet}, ${info.typeLabel}${info.kindLine ? `, ${info.kindLine}` : ''}`.trim());
 
     const card = h('div', 'tf-bi-card');
     const head = h('div', 'tf-bi-head');
@@ -36,6 +36,7 @@ export class BossIntroCard {
     names.append(h('div', 'tf-bi-name', info.name));
     if (info.epithet) names.append(h('div', 'tf-bi-epithet', info.epithet));
     names.append(h('div', 'tf-bi-type', info.typeLabel));
+    if (info.kindLine) names.append(h('div', 'tf-bi-kind', info.kindLine));
     head.append(port, names);
     card.append(head, h('div', 'tf-bi-line', `“${info.line}”`));
     if (info.epitaph) {
@@ -64,7 +65,7 @@ export class BossIntroCard {
     talk.title = 'Not yet';
     talk.setAttribute('aria-label', 'Talk (not yet)');
     btns.append(fight, talk);
-    card.append(btns);
+    card.append(btns, h('div', 'tf-bi-hint', 'Tap, or press Enter or Space'));
     el.append(card);
     this.layer.append(el);
     this.layer.classList.add('is-open');
@@ -77,14 +78,30 @@ export class BossIntroCard {
         resolve();
       };
       this.skipNow = resolve;
+      const shownAt = performance.now();
       const onKey = (e: KeyboardEvent): void => {
-        if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        // Other keys must not move the hero underneath the card.
+        if (e.key !== 'Enter' && e.key !== ' ' && e.key !== 'Escape') {
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
+        if (e.repeat || performance.now() - shownAt < 300) {
+          e.stopPropagation();
+          e.preventDefault();
+          return;
+        }
         skip(e);
       };
-      el.addEventListener('click', skip);
+      const onClick = (e: Event): void => {
+        if (performance.now() - shownAt < 300) return; // a stray tap from the move that started the fight
+        skip(e);
+      };
+      el.addEventListener('click', onClick);
       window.addEventListener('keydown', onKey, true);
       this.off = () => {
-        el.removeEventListener('click', skip);
+        el.removeEventListener('click', onClick);
         window.removeEventListener('keydown', onKey, true);
       };
     });

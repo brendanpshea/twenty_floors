@@ -13,6 +13,7 @@ import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
 import { carrierShown, hasKey } from './lock';
 import { SHOVE_ID } from './combatController';
+import { creatureLine } from './bossIntro';
 import { creatureById, isEntityVisible, livingMonsters, monsterDef } from './floorState';
 
 let classNames: Map<string, string> | null = null;
@@ -512,6 +513,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
       faction: target.faction,
     };
     const desc = target.id === 'player' ? undefined : target.object ? objectTip(target.object, state.depth, inCombat ? combat?.hatchLeft?.(target.id) : undefined) : monsterDef(target.defId)?.description;
+    const kind = target.id === 'player' || target.object ? '' : creatureLine(monsterDef(target.defId));
+    if (kind) t.kind = kind;
     const isBoss = target.resources['_boss'] !== undefined;
     const lore = target.id === 'player' || target.object ? undefined : epitaphInfo(pickEpitaph(target.defId, state.plan.seed));
     if (lore) t.lore = { text: lore.text, attribution: lore.attribution, ...(lore.original ? { original: lore.original } : {}) };
