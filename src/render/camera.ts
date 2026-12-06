@@ -273,7 +273,7 @@ export class CameraRig {
 
   setView(v: { yaw?: number; pitch?: number; dist?: number }, instant = true): void {
     if (v.yaw !== undefined) this.yaw = v.yaw;
-    if (v.pitch !== undefined) this.pitch = clamp(v.pitch, PITCH_MIN, this.pitchMax);
+    if (v.pitch !== undefined && Number.isFinite(v.pitch)) this.pitch = clamp(v.pitch, PITCH_MIN, this.pitchMax);
     if (v.dist !== undefined) this.dist = clamp(v.dist, DIST_MIN, this.distMax);
     if (instant) this.snapNext = true;
   }

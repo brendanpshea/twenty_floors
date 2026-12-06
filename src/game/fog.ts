@@ -62,3 +62,22 @@ export function revealFrom(
   }
   return changed;
 }
+
+/**
+ * Mark the cells within `radius` of `at` as seen. Used in combat so the ground under a shown or sensed combatant is drawn instead
+ * of left as fog: on outdoor floors the fog is the sky colour, so a fight in an unrevealed spot read as foes standing in empty sky.
+ * Returns true if the mask changed.
+ */
+export function revealAround(seen: Uint8Array, width: number, height: number, at: GridPos, radius = 1): boolean {
+  let changed = false;
+  for (let y = Math.max(0, at.y - radius); y <= Math.min(height - 1, at.y + radius); y++) {
+    for (let x = Math.max(0, at.x - radius); x <= Math.min(width - 1, at.x + radius); x++) {
+      const i = y * width + x;
+      if (!seen[i]) {
+        seen[i] = 1;
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}

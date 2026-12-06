@@ -22,7 +22,7 @@ import type { FloorOutcome, GameDeps, RunState } from './deps';
 import { AGGRO_RANGE, Explore } from './explore';
 import { applyGearIntent, gearModel } from './gear';
 import type { GearResult, PackIntent } from './gear';
-import { cellDistance, revealFrom } from './fog';
+import { cellDistance, revealAround, revealFrom } from './fog';
 import { SHOVE_PUSH_ID, pushPreview } from '../rules';
 import type { FloorState, SessionCtx } from './floorState';
 import { makeObjects } from './objects';
@@ -900,7 +900,17 @@ export class FloorSession {
   private reveal(): void {
     const state = this.state;
     const { renderer } = this.deps;
-    const changed = !state.revealAll && revealFrom(state.seen, state.plan.kinds, state.nav, state.player.pos);
+    let changed = !state.revealAll && revealFrom(state.seen, state.plan.kinds, state.nav, state.player.pos);
+    if (!state.revealAll && (state.mode === 'combat' || this.combat.combat !== null)) {
+      // In a fight the ground under every foe that is shown (or sensed) is drawn too, never left as fog.
+      for (const m of state.monsters) {
+        const c = m.creature;
+        if (c.dead || c.hp <= 0 || state.fallen.has(c.id)) continue;
+        if (state.entityVisible.get(c.id) === true || state.ghosted.has(c.id) || state.scouted.has(m.roomId)) {
+          if (revealAround(state.seen, state.plan.width, state.plan.height, c.pos)) changed = true;
+        }
+      }
+    }
     if (changed || this.lastMask.length === 0) {
       this.lastMask = state.seen.slice();
       renderer.setRevealed(this.lastMask);
