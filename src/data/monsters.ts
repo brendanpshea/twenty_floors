@@ -193,7 +193,7 @@ const BASE_MONSTERS: MonsterDef[] = [
         applies: { condition: 'prone', rounds: 1 },
       },
     ],
-    visual: { model: 'wolf', tint: 0x8c8c94 },
+    visual: { model: 'wolf', tint: 0x8c8c94, scale: 1.3 },
     themes: ['warrens', 'forest', 'ice', 'peaks'],
     role: 'standard',
     description: 'A lean grey hunter that waits for the pack.',

@@ -314,7 +314,7 @@ export const ICE_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '2d10+7', type: 'piercing' }],
       },
     ],
-    visual: { model: 'beast_mammoth', scale: 2 },
+    visual: { model: 'beast_mammoth', scale: 1.7 },
     themes: ['ice'],
     role: 'elite',
     description: 'A tusked glacier giant that shoulders through ice.',

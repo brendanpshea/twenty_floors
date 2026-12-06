@@ -433,7 +433,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
         applies: { condition: 'prone', rounds: 1 },
       },
     ],
-    visual: { model: 'ape_giant', scale: 1.5 },
+    visual: { model: 'ape_giant', scale: 0.95 },
     themes: ['ruin', 'forest'],
     role: 'elite',
     description: 'A tawny giant hurling chunks of masonry.',

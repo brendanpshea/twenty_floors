@@ -1139,41 +1139,45 @@
     },
     "wolf_dire": {
       "url": "assets/models/wolf_dire.glb",
-      "scale": 0.5631,
+      "scale": 0.3745,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
-        "attack": "Headbutt",
+        "attack": "Attack",
+        "hit": "Idle_HitReact_Left",
         "death": "Death"
       }
     },
     "wolf_worg": {
       "url": "assets/models/wolf_worg.glb",
-      "scale": 0.5631,
+      "scale": 0.3745,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
-        "attack": "Headbutt",
+        "attack": "Attack",
+        "hit": "Idle_HitReact_Left",
         "death": "Death"
       }
     },
     "wolf_winter": {
       "url": "assets/models/wolf_winter.glb",
-      "scale": 0.5631,
+      "scale": 0.3745,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
-        "attack": "Headbutt",
+        "attack": "Attack",
+        "hit": "Idle_HitReact_Left",
         "death": "Death"
       }
     },
     "wolf_hell": {
       "url": "assets/models/wolf_hell.glb",
-      "scale": 0.5631,
+      "scale": 0.3745,
       "animations": {
         "idle": "Idle",
         "walk": "Walk",
-        "attack": "Headbutt",
+        "attack": "Attack",
+        "hit": "Idle_HitReact_Left",
         "death": "Death"
       }
     },
@@ -1353,6 +1357,61 @@
         "walk": "mountainlionRun_A"
       }
     },
+    "boar_wild": {
+      "url": "assets/models/boar_wild.glb",
+      "scale": 0.3465,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "goat_horned": {
+      "url": "assets/models/goat_horned.glb",
+      "scale": 0.3042,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "ape_giant": {
+      "url": "assets/models/ape_giant.glb",
+      "scale": 1.931,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Punch",
+        "hit": "HitReact",
+        "death": "Death"
+      }
+    },
+    "beast_mammoth": {
+      "url": "assets/models/beast_mammoth.glb",
+      "scale": 0.3465,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Attack_Headbutt",
+        "hit": "Idle_HitReact_Left",
+        "death": "Death"
+      }
+    },
+    "birb_vulture": {
+      "url": "assets/models/birb_vulture.glb",
+      "scale": 0.566,
+      "animations": {
+        "idle": "Idle",
+        "walk": "Walk",
+        "attack": "Bite_Front",
+        "hit": "HitRecieve",
+        "death": "Death"
+      }
+    },
     "hydra_green": {
       "url": "assets/models/hydra_green.glb",
       "scale": 0.0727,
@@ -1361,16 +1420,6 @@
         "walk": "Apatosaurus_Walk",
         "attack": "Apatosaurus_Attack",
         "death": "Stegosaurus_Death"
-      }
-    },
-    "beast_mammoth": {
-      "url": "assets/models/beast_mammoth.glb",
-      "scale": 0.1578,
-      "animations": {
-        "idle": "Triceratops_Idle",
-        "walk": "Triceratops_Walk",
-        "attack": "Triceratops_Attack",
-        "death": "Triceratops_Death"
       }
     },
     "beast_gorgon": {
@@ -1406,18 +1455,6 @@
       "animations": {
         "idle": "idle",
         "walk": "mountainlionRun_A"
-      }
-    },
-    "ape_giant": {
-      "url": "assets/models/ape_giant.glb",
-      "scale": 0.5729,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Punch",
-        "hit": "HitReact",
-        "death": "Death",
-        "dodge": "Duck"
       }
     },
     "assassin_ninja": {

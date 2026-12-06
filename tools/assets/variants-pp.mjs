@@ -10,6 +10,9 @@ const swap = (pairs) => (r, g, b) => {
 const hexc = (h) => [(h >> 16) & 255, (h >> 8) & 255, h & 255];
 const P = (...a) => swap(a.map(([f, t]) => [Array.isArray(f) ? f : hexc(f), Array.isArray(t) ? t : hexc(t)]));
 
+const BOAR={at:[0,-0.62,1.0],s:0.34,rot:[0,0,0],...JSON.parse(process.env.BOAR||'{}')};
+const MAM={at:[0,-0.55,0.7],s:1.0,rot:[0,0,0],tat:[0,-0.3,0.95],ts:1.4,trot:[-75,0,0],...JSON.parse(process.env.MAM||'{}')};
+const GOAT={at:[0,0.32,-0.05],s:0.5,rot:[-35,0,0],...JSON.parse(process.env.GOAT||'{}')};
 export function ppVariants({ rules: R, mats, variants }) {
   Object.assign(R, {
     // wolf2: body 123 / light 160 / dark 70,68,60
@@ -23,10 +26,11 @@ export function ppVariants({ rules: R, mats, variants }) {
   const V = (name, base, o) => variants.push({ name, base, ...o });
   const rc = (rule) => [{ nodes: '*', rule }];
   V('fiend_vrock', 'demonA', { materials: mats({ Demon_Main: 0x77705f }) });
-  V('wolf_dire', 'wolf2', { recolor: rc('wolfDire') });
-  V('wolf_worg', 'wolf2', { recolor: rc('wolfWorg') });
-  V('wolf_winter', 'wolf2', { recolor: rc('wolfWinter') });
-  V('wolf_hell', 'wolf2', { recolor: rc('wolfHell') });
+  // wolves (6 Dec 2026, second pass): the Quaternius Wolf body (shipped `wolf_smooth`) recoloured; the voxel Ultimate Animals wolf was dropped
+  V('wolf_dire', 'wolf_smooth', { materials: mats({ Main: 0x2e2a2c, Main_Light: 0x5a524e, Nose: 0x101010 }) });
+    V('wolf_worg', 'wolf_smooth', { materials: mats({ Main: 0x4a4a2a, Main_Light: 0x8a8654 }) });
+    V('wolf_winter', 'wolf_smooth', { materials: mats({ Main: 0xcfdcea, Main_Light: 0xf8fbff, Nose: 0x303840 }) });
+    V('wolf_hell', 'wolf_smooth', { materials: mats({ Main: 0x4a1c14, Main_Light: 0xe0601c, Nose: 0x101010 }) });
   V('roper_stone', 'tentacle', { recolor: rc('tentStone') });
   V('squid_dark', 'squidle', { materials: mats({ Squidle_Main: 0x4a3a58, Squidle_Secondary: 0x2a2a3a }) });
   V('squid_aboleth', 'squidle', { materials: mats({ Squidle_Main: 0x2f9a78, Squidle_Secondary: 0x1a4a58 }) });
@@ -54,8 +58,21 @@ export function ppVariants({ rules: R, mats, variants }) {
   const LIONB = [0.393, 0.243, 0.1], LIONBELLY = [0.656, 0.507, 0.253];
   V('lion_tawny', 'lionB', { idleFrame: IDLE_CAT });
   V('tiger_orange', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[[0.393, 0.243, 0.1], [0.62, 0.22, 0.04]], [[0.656, 0.507, 0.253], [0.9, 0.8, 0.6]]] });
+  // beast pass (6 Dec 2026): boar = the bull body with its horns cut and two small tusks (the bull's horns cut by build-parts.mjs, shrunk, ivory) on the muzzle;
+  // goat = Quaternius Alpaca in goat colours with swept horns; vulture = the grey bird with a dark body and a bare pink neck colour on the beak/secondary
+  const TUSK=(o)=>({src:'bullHorns',part:'Bull_Horns',anchor:'anchor',bone:'Head',name:'B_Tusks',...o});
+  V('boar_wild','bull',{dropPrims:['Horns'],materials:mats({Main:0x3a2c26,Main_Light:0x6a5444,Muzzle:0x8a6a58,Hooves:0x1c1814}),
+    attach:[TUSK({at:{bone:'Head',offset:BOAR.at},s:BOAR.s,rot:BOAR.rot})],materialsAfter:mats({Horn:0xf2ead2})});
+  V('goat_horned','deer',{materials:mats({Main:0xcfc4ae,Main_Light:0xf0e8d6,Main_Dark:0x4a3a2c,Hooves:0x241a14,Eye_Lighter:0xa08a5a}),
+    attach:[TUSK({at:{bone:'Head',offset:GOAT.at},s:GOAT.s,rot:GOAT.rot,name:'G_Horns'})],materialsAfter:mats({Horn:0xb8a888})});
+  // ape: the ogre body in dark fur (the Monkroose with its cartoon eyes is retired); mammoth: the bull in shaggy brown with big curved tusks and a trunk (the serpent part, brown)
+  V('ape_giant','ogre_smooth',{recolor:rc('ogreApe'),textureMax:256});
+  V('beast_mammoth','bull',{dropPrims:['Horns'],materials:mats({Main:0x5a3a22,Main_Light:0x7a5230,Muzzle:0x4a3020,Hooves:0x2a1a10}),
+    attach:[TUSK({at:{bone:'Head',offset:MAM.at},s:MAM.s,rot:MAM.rot,name:'M_Tusks'}),
+            {src:'snakeBody',part:'Snake_Body',anchor:'anchor',bone:'Head',at:{bone:'Head',offset:MAM.tat},s:MAM.ts,rot:MAM.trot,name:'M_Trunk'}],
+    materialsAfter:mats({Horn:0xf0e8d0,Snake_Main:0x5a3a22,Snake_Belly:0x4a3020})});
+  V('birb_vulture','birb_grey',{materials:mats({Birb_Main:0x3a2c24,Birb_Secondary:0x4e3a30,Birb_Beak:0xd8b8a0})});
   V('hydra_green', 'apatosaurus', { materials: mats({ Material: 0x4fae6a, Brown: 0x2a6a3a }) });
-  V('beast_mammoth', 'triceratops', { materials: mats({ LightBrown: 0x5a4228, Brown: 0x3a2a1a, Purple: 0x7a5a3c }) });
   // gorgon: the Quaternius bull in steel plates (the mammoth keeps the triceratops body)
   V('beast_gorgon', 'bull', { materials: mats({ Main: 0xa8b2c4, Main_Light: 0xd0d8e4, Muzzle: 0x6a7280, Horns: 0xf0f2f6, Hooves: 0x3a3e48 }) });
   // cat family on the Google lion mesh: manticore (rust, bat wings), chimera (gold, red dragon wings + horns), lamia (pale violet cat body)
@@ -65,7 +82,6 @@ export function ppVariants({ rules: R, mats, variants }) {
   V('beast_chimera', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[LIONB, [0.5, 0.33, 0.08]], [LIONBELLY, [0.8, 0.65, 0.3]]], attach: [wingsCat(40, [0, 80, 0]), hornsCat(14, [0, 78, 62])], materialsAfter: mats({ Wing_Membrane: 0x8a1a10, Wing_Bone: 0x2a0808, Horn: 0x1c1410 }) });
   V('beast_lamia', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[LIONB, [0.42, 0.22, 0.38]], [LIONBELLY, [0.8, 0.62, 0.72]]] });
   // Quaternius monkroose as the giant ape, the ninja as the assassin, the wasp as the stirge, the raptor as the salamander
-  V('ape_giant', 'monkroose', { materials: mats({ Monkroose_Main: 0x6a5a4a, Monkroose_Ears: 0x3a3028, Monkroose_Secondary: 0x9a8668 }) });
   V('assassin_ninja', 'ninja', {});
   V('wasp_stirge', 'wasp', { materials: mats({ Orange: 0x8a2418, Yellow: 0xd0b070, LightBlue: 0xc8b8c0 }) });
   V('raptor_salamander', 'raptor', { materials: mats({ LightBrown: 0xe86a1c, Brown: 0x8a2a10 }) });
