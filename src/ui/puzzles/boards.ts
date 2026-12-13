@@ -286,7 +286,7 @@ function createTumblersBoard(inst: TumblersInstance, host: BoardHost): Board {
   legend.append(
     key('is-exact', 'right symbol, right tumbler'),
     key('is-near', 'right symbol, wrong tumbler'),
-    h('span', 'tf-pz-legend-note', 'Pips show counts, not positions.'),
+    h('span', 'tf-pz-legend-note', `Pips show counts, not positions. ${inst.data.repeats ? 'Repeats allowed.' : 'No repeats.'}`),
   );
   el.append(legend, history, current);
 
