@@ -1795,7 +1795,7 @@ An object is a Creature of faction `object` (`src/rules/objects.ts`): DMG armor 
 - **Phone landscape:** the rider chips stand over End Turn, and the prompt stacks above the suggestion.
 - **Wording:** no article before named bosses, prompts and one-off hints say "Click" to a mouse player, the chest pop-up names the item.
 
-Tests: `src/game/flowGuards.test.ts`. Open question: Banishment on a lone boss wins the fight at once (house rule, `settleHolds`).
+Tests: `src/game/flowGuards.test.ts`. Decided by the owner: Banishment on a lone boss still wins the fight at once (house rule, `settleHolds`).
 
 ## Balance harnesses
 
