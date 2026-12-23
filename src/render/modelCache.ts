@@ -7,6 +7,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import type { AnimName, AssetManifest, CreatureType, ModelEntry, VisualPart, VisualSpec } from '../core/types';
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
+import { buildFolk, buildRobe } from './heroFolk';
 import { applyHeroSkin, heroRigOf } from './heroSkin';
 import { buildAccessory } from './accessories';
 import { LOOK_TUNING, PARTY_LOOK, addOutline, creatureLookFor, type CreatureLookSpec, outlineWanted, patchBody } from './creatureLook';
@@ -45,7 +46,7 @@ export interface ModelLook {
   /** A hero in a Shapechange form: a subtle lifted rim and faint glow so a dark form (the Death Knight) reads on a dark floor. */
   lift?: boolean;
 }
-export type ModelExtra = Pick<VisualSpec, 'headTint' | 'skin' | 'hair' | 'parts' | 'fur' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
+export type ModelExtra = Pick<VisualSpec, 'headTint' | 'skin' | 'hair' | 'parts' | 'fur' | 'folk' | 'robe' | 'headScale' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
 
 interface Loaded {
   scene: Object3D;
@@ -375,6 +376,43 @@ export class ModelCache {
     let strip: string | undefined;
     if (plan && spec) {
       strip = applyMissing(inner, plan).bone?.name;
+    }
+    // No clip of the hero rigs scales a bone, so the head keeps the size set here.
+    if (extra?.headScale !== undefined) boneFor(inner, 'head')?.scale.multiplyScalar(extra.headScale);
+    // Species and face of a hero, and a caster's robe: meshes riding on the bones, shaded and outlined like the body.
+    const wearMeshes = (built: { material: Material; dispose(): void }, meshes: readonly (readonly [Mesh | undefined, VisualPart['bone']])[]): void => {
+      const hulls: Outline[] = [];
+      // The meshes share one material: shade it once (twice injects the same code again and draws black).
+      let shadedOnce = false;
+      for (const [mesh, name] of meshes) {
+        const bone = mesh && boneFor(inner, name);
+        if (!mesh || !bone) continue;
+        const holder = new Group();
+        holder.add(mesh);
+        if (spec && !shadedOnce) patchBody(holder, spec);
+        shadedOnce = true;
+        const hull = outlineWanted(spec, 'high') ? addOutline(holder) : null;
+        if (hull) {
+          hulls.push(hull);
+          mats.push(hull.material);
+        }
+        bone.add(holder);
+      }
+      mats.push(built.material);
+      gear.push({
+        dispose() {
+          for (const h of hulls) h.release();
+          built.dispose();
+        },
+      });
+    };
+    if (extra?.folk) {
+      const folk = buildFolk(extra.folk);
+      wearMeshes(folk, [[folk.head, 'head'], [folk.hips, 'hips']]);
+    }
+    if (extra?.robe) {
+      const robe = buildRobe(extra.robe);
+      wearMeshes(robe, [[robe.hips, 'hips'], [robe.chest, 'chest']]);
     }
     let fiendBuilt: ReturnType<typeof attachFiend> | undefined;
     let dragonBuilt: ReturnType<typeof attachDragon> | undefined;

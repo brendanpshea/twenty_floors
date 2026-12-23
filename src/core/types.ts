@@ -646,6 +646,12 @@ export interface VisualSpec {
   accessories?: string[];
   /** Fur, ears, muzzle and tail of the folk species (src/render/furFolk.ts). */
   fur?: import('./fur').FurSpec;
+  /** The hero's species and chosen face: ears, horns, tail, beard, hair (src/render/heroFolk.ts). */
+  folk?: import('./heroFace').FolkSpec;
+  /** A long robe and mantle over a hero rig: cloth, mantle and trim colours (src/render/heroFolk.ts). */
+  robe?: { cloth: number; second: number; trim: number };
+  /** Size of the head against the rig's own (1): below 1 for grown-up proportions. */
+  headScale?: number;
   /** What a hero's gear does to the body model (src/game/heroGear.ts): colours multiplied into the torso, arms and legs, and a rarity glow on worn armour and the held weapon. */
   dress?: HeroDress;
 }

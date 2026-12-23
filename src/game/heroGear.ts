@@ -144,6 +144,12 @@ const RIG: Record<HeroBody, { weapon?: string; offWeapon?: string; shield?: stri
 };
 const ACCESSORY_FOR: Partial<Record<WeaponKind, string>> = { greatsword: 'greatsword', axe: 'axe', club: 'spiked_club', staff: 'staff', sword: 'cutlass' };
 
+/** Whether a body model with these pieces hidden still has its helmet, hood or hat on. */
+export function wearsHeadgear(body: HeroBody | 'hero_rogue_bow', hide: readonly string[]): boolean {
+  const helm = RIG[body === 'hero_rogue_bow' ? 'hero_rogue' : body].helm;
+  return !!helm && !hide.includes(helm);
+}
+
 /** What the gear adds to a body model. */
 export interface GearLook {
   dress?: HeroDress;
@@ -174,7 +180,7 @@ export function gearLook(equipped: Equipped, bodyKey: HeroBody | 'hero_rogue_bow
   const dress: HeroDress = { ...base, ...(armGlow !== undefined ? { glow: armGlow } : {}), ...(weaponGlow !== undefined ? { weaponGlow } : {}) };
   // Horned and snouted heads (tiefling, dragonborn) go bareheaded so the horns and snout are not hidden or poking through.
   const bareHead = speciesId === 'tiefling' || speciesId === 'dragonborn';
-  if (rig.helm && body === 'hero_knight' && (!HELMED.has(style) || bareHead)) hide.push(rig.helm);
+  if (rig.helm && (bareHead || (body === 'hero_knight' && !HELMED.has(style)))) hide.push(rig.helm);
 
   // Shoulder plates on the rogue rig in heavier metal (the knight's own are modelled).
   if (body === 'hero_rogue' && (style === 'scale' || style === 'halfPlate' || style === 'splint' || style === 'plate')) accessories.push('hero_pauldrons');

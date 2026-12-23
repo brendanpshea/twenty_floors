@@ -80,10 +80,10 @@ describe('painted faces', () => {
 
   it('go on humanoid heads, and skip undead, beasts, constructs, full helms and rebuilt heads', () => {
     const ok = (id: string): boolean => faceEligibility(def(id), def(id).visual, meshNames(def(id).visual.model)).ok;
-    for (const id of ['bandit', 'pirate', 'guard', 'priest', 'berserker', 'scout']) expect(ok(id), id).toBe(true);
+    for (const id of ['bandit', 'pirate', 'guard', 'berserker', 'scout']) expect(ok(id), id).toBe(true);
     for (const id of ['vampire', 'death_knight', 'animated_armor', 'wolf', 'goblin_warrior', 'bugbear_warrior', 'ogre']) expect(ok(id), id).toBe(false);
-    // Closed helms (gold gladiator helm, battle-mage helm) and scaleborn heads rebuilt from parts.
-    for (const id of ['arena_champion', 'battle_mage', 'cinderscale_ravager']) expect(ok(id), id).toBe(false);
+    // A closed helm (gold gladiator helm) and scaleborn heads rebuilt from parts.
+    for (const id of ['arena_champion', 'cinderscale_ravager']) expect(ok(id), id).toBe(false);
     expect(faceEligibility(def('bandit'), def('bandit').visual, meshNames('rogue_brown'), { ...FACE_TUNING, enabled: false })).toEqual({ ok: false, reason: 'disabled' });
   });
 

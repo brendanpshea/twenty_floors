@@ -237,7 +237,7 @@ export const ELITE_MONSTERS: MonsterDef[] = [
       },
       bless('battle_ward', 'Battle Ward', 'A shimmering ward on up to three allies: +1d4 to their attack rolls and saving throws while the mage concentrates.', 2),
     ],
-    visual: { model: 'mage_battle' },
+    visual: { model: 'proc_battle_mage', scale: 1.4 },
     themes: ['library', 'hold', 'peaks', 'foundry'],
     role: 'elite',
     tactic: 'controller',

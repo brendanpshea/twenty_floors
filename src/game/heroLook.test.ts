@@ -1,5 +1,7 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { PlayerCharacter } from '../core/types';
+import { FACE_COUNTS } from '../core/heroFace';
 import { defaultSkin, skinPaletteOf } from '../core/skin';
 import { heroBody, heroLook, heroVisual, heroVisualKey, presetEquipment, previewVisual } from './heroLook';
 
@@ -57,17 +59,17 @@ describe('hero look by species', () => {
     expect(abs('tiefling').h).toBe(1);
   });
   it('gives each species its parts and halfling none', () => {
-    const parts = (id: string) => heroLook(pc(id, DEFENDER)).attachments.length;
-    for (const id of ['dwarf', 'elf', 'orc', 'dragonborn', 'tiefling']) expect(parts(id)).toBeGreaterThan(0);
-    expect(parts('human')).toBe(0);
-    expect(parts('halfling')).toBe(0);
-    expect(heroLook(pc('tiefling', DEFENDER)).attachments.some((p) => p.bone === 'hips')).toBe(true);
+    const folk = (id: string) => heroLook(pc(id, DEFENDER)).folk;
+    for (const id of ['dwarf', 'elf', 'orc', 'dragonborn', 'tiefling']) expect(folk(id)?.kind).toBe(id);
+    expect(folk('human')).toBeUndefined();
+    expect(folk('halfling')).toBeUndefined();
+    expect(heroLook(pc('dragonborn', DEFENDER)).hide).toContain('_head');
   });
   it('treats unknown species as human and returns fresh arrays', () => {
     expect(heroLook(pc('gnome', GREAT))).toMatchObject({ model: 'hero_knight', scale: 1, widthScale: 1, attachments: [] });
     const a = heroVisual(pc('orc', GREAT));
-    a.parts![0]!.pos[0] = 99;
-    expect(heroVisual(pc('orc', GREAT)).parts![0]!.pos[0]).not.toBe(99);
+    a.folk!.skin = 99;
+    expect(heroVisual(pc('orc', GREAT)).folk!.skin).not.toBe(99);
   });
 });
 
@@ -90,13 +92,37 @@ describe('hero skin tone', () => {
   it('previews take the tone from the choices', () => {
     expect(previewVisual('elf', 'fighter', 'archer', { skin: 'umber' }).skin).toBe(skinPaletteOf('elf')!.find((t) => t.id === 'umber')!.color);
   });
-  it('scaled and skin-coloured parts follow the tone; dragonborn hair is the scale crest', () => {
+  it('scaled and skin-coloured parts follow the tone', () => {
     const blue = heroLook(withSkin('dragonborn', 'blue'));
     const gold = heroLook(withSkin('dragonborn', 'gold'));
-    expect(blue.attachments[0]!.color).not.toBe(gold.attachments[0]!.color);
-    expect(blue.hair).toBeDefined();
-    const ear = (id: string) => heroLook(withSkin('elf', id)).attachments.find((p) => p.shape === 'cone')!.color;
-    expect(ear('deep')).toBe(skinPaletteOf('elf')!.find((t) => t.id === 'deep')!.color);
+    expect(blue.folk!.skin).not.toBe(gold.folk!.skin);
+    expect(heroLook(withSkin('elf', 'deep')).folk!.skin).toBe(skinPaletteOf('elf')!.find((t) => t.id === 'deep')!.color);
     expect(heroLook(withSkin('human', 'tan')).hair).toBeUndefined();
+  });
+});
+
+describe('hero face and robe', () => {
+  const faced = (speciesId: string, portrait: string, equipped: PlayerCharacter['equipped'] = DEFENDER) => ({ build: { speciesId, portrait } as PlayerCharacter['build'], equipped });
+  it('there is a look for every painted hero face', () => {
+    for (const [species, n] of Object.entries(FACE_COUNTS)) {
+      for (let i = 1; i <= n; i++) expect(existsSync(`public/assets/portraits/hero_${species}_${i}.webp`), `${species} ${i}`).toBe(true);
+      expect(existsSync(`public/assets/portraits/hero_${species}_${n + 1}.webp`), `${species} ${n + 1} has no look`).toBe(false);
+    }
+  });
+  it('the chosen face sets hair, beard and horns, and changes the cache key', () => {
+    expect(heroVisual(faced('human', 'hero_human_2')).folk).toMatchObject({ beard: 'full', style: 'long' });
+    expect(heroVisual(faced('dwarf', 'hero_dwarf_5')).folk!.beard).toBeUndefined();
+    expect(heroVisual(faced('tiefling', 'hero_tiefling_4')).folk!.horns).toBe('tall');
+    expect(heroVisualKey(faced('elf', 'hero_elf_1'))).not.toBe(heroVisualKey(faced('elf', 'hero_elf_6')));
+    // A face of another species, as in a hand-edited save, falls back on the species.
+    expect(heroVisual(faced('dwarf', 'hero_elf_1')).folk).toEqual(heroVisual(faced('dwarf', 'nonsense')).folk);
+  });
+  it('a hero in robes is as tall as one in mail, with a smaller head', () => {
+    const v = heroVisual(faced('human', 'hero_human_1', { mainHand: 'quarterstaff' }));
+    expect(v.model).toBe('hero_mage');
+    expect(v.robe).toBeDefined();
+    expect(v.headScale).toBeLessThan(1);
+    expect(v.scale).toBeGreaterThan(1.1);
+    expect(heroVisual(faced('human', 'hero_human_1')).robe).toBeUndefined();
   });
 });

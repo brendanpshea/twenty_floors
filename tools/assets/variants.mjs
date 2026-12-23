@@ -138,7 +138,6 @@ variants.push(
   {name:'mephit_ice',base:'hywirl',materials:mats({Hywirl_Main:0x7cc8f0})},
   {name:'mephit_fire',base:'hywirl',materials:mats({Hywirl_Main:0xe8581c})},
   {name:'gargoyle_stone',base:'bluedemon',materials:mats({BlueDemon_Main:0x8a8f98,BlueDemon_Secondary:0x5a5e66})},
-  {name:'birb_gold',base:'birb',materials:mats({Birb_Main:0xc9902c,Birb_Secondary:0xf2e2b0,Birb_Beak:0xe0b030})},
   {name:'birb_grey',base:'birb',materials:mats({Birb_Main:0x6a6670,Birb_Secondary:0xb0a8b0,Birb_Beak:0x8a7a60})},
 );
 

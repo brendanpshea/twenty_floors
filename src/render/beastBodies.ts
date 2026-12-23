@@ -90,6 +90,8 @@ export interface TorsoSpec {
   /** Pairs of arms; lower pairs sit under the first. */
   arms: number;
   weapon?: 'sword' | 'pike' | 'claw';
+  /** A pike comes with a round shield unless this is false. */
+  shield?: boolean;
   /** The sword is in the right hand only. */
   oneHand?: boolean;
   eye?: number;
@@ -177,7 +179,7 @@ export function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
         const up: V3 = [hand[0], hand[1] + 0.78, hand[2] + 0.32];
         k.limb([hand[0], hand[1] - 0.42, hand[2] - 0.17], up, 0.02, 0.018, 0x7a5432, 5);
         k.add(new ConeGeometry(0.05, 0.22, 4), STEEL, [up[0], up[1] + 0.09, up[2] + 0.037], [1, 1, 0.45], [0.39, 0, 0]);
-      } else if (c.weapon === 'pike') {
+      } else if (c.weapon === 'pike' && c.shield !== false) {
         k.add(new CylinderGeometry(0.17, 0.17, 0.035, 12), shaded(c.top, mul(c.top, 0.7)), [hand[0] + 0.05, hand[1], hand[2] + 0.03], [1, 1, 1], [Math.PI / 2, 0, -0.5]);
         k.add(lowBall(), c.trim, [hand[0] + 0.06, hand[1], hand[2] + 0.05], [0.05, 0.05, 0.03]);
       } else if (c.weapon === 'claw') for (const d of [-0.03, 0, 0.03]) k.add(new ConeGeometry(0.014, 0.08, 4), 0xf0e6d0, [hand[0] + d, hand[1] - 0.01, hand[2] + 0.075], [1, 1, 1], [Math.PI / 2, 0, 0]);

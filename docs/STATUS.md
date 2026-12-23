@@ -1815,14 +1815,22 @@ Tests: `src/core/forkThemes.test.ts`, `src/game/stairs.test.ts`, `src/game/floor
 - **Kit-bashed on a hero rig:** medusa (green skin, `snake_hair` accessory), rakshasa (tiger coat in `MONSTER_COATS`, never offered to a hero; short ears, fangs, bars).
 - **Shared kit:** `src/render/bodyKit.ts` (colours, `Kit`, `Drive`), moved out of `sphinxBody.ts` and `procBodies.ts`.
 - **Fixed:** `dressFur` furred the outline hull as well, so Whiskerfolk and Hopling heroes had a black head at medium and high quality.
-- **No longer used by a monster:** `beast_lamia`, `hydra_green`, `horseB`, `birb_vulture`, `birb_gold` (still in the manifest, loaded only on demand).
 
 Second round (`src/render/wildBodies.ts`, keys `WILD_KEYS`, dressed after the monsters' portraits):
 
 - **One hunched two-legged beast** (`brute`) with different heads, coats and dress: werewolf, wererat, wereboar, weretiger, werebear, owlbear; the ettercap adds a paunch and four spider legs on its back.
 - **On their own:** mummy (wrapped limb by limb), drider (eight stepping legs under the shared upper body), satyr (goat legs, horns, panpipes that come up when it casts), djinni (spinning whirlwind, cloud hair, lightning; it blows away when it dies), treant (the awakened tree is the same body, smaller, with autumn leaves).
-- **No longer used by a monster:** `bear_owl`, on top of the five above.
-- **Next weakest models:** merrow, vampire spawn, half-dragon, azer sentinel, shambling mound.
+
+Third round:
+
+- **The last five weak models** (`src/render/oddBodies.ts`): merrow, vampire spawn, half-dragon, azer sentinel, shambling mound.
+- **Enemy casters** (`src/render/casterBodies.ts`): mage, archmage, battle mage, cultist fanatic, priest, priest acolyte, druid, dryad. One tall robed body with grown-up proportions, dressed eight ways, in place of the small big-headed mage rig; skin, hair and beard vary with the seed.
+- **Deleted model files:** `beast_lamia`, `hydra_green`, `horseB`, `birb_vulture`, `birb_gold`, `bear_owl` (older sections of this file still name them). `mage_battle` lost its last user in this round and is still shipped.
+
+## Heroes that look like their portrait (23 December 2026)
+
+- **Face to mini.** `src/core/heroFace.ts` lists hair colour and style, beard and horns for each painted hero face; `folkOf` (`src/game/heroLook.ts`) turns that into `VisualSpec.folk` and `src/render/heroFolk.ts` builds it: a whole dragon head and tail in the scale colour, tiefling horns and spade tail, elf, orc and tiefling ears, tusks, beards, braids, long hair, curls. **A new hero portrait needs a row in `heroFace.ts`** (`heroLook.test.ts` fails without one).
+- **Robes.** A hero on the mage rig is drawn 17% taller with a smaller head (`headScale`) and a long robe and mantle (`robe`), trimmed by class.
 
 ## Balance harnesses
 

@@ -14,8 +14,6 @@ const PEOPLE_SHAPED = new Set(['humanoid', 'undead', 'fiend', 'fey', 'giant', 'c
 
 /** Non-people-shaped monsters that wear a human-bodied model on purpose, each with the reason. */
 const HUMAN_BODY_EXCEPTIONS: Record<string, string> = {
-  azer_sentinel: 'a dwarf-shaped elemental',
-  half_dragon: 'a dragonborn-like humanoid (the stat block is a half-dragon veteran)',
   doppelganger: 'a shapechanger caught in the form of a hooded person',
   medusa: 'a humanoid with snakes for hair (the snake_hair accessory)',
 };
@@ -79,13 +77,13 @@ describe('monster models', () => {
   });
 
   it('morph-target models (bears, crocodiles: no skeleton, one run cycle) animate as walk only', () => {
-    for (const k of ['bear_brown', 'bear_polar', 'bear_owl', 'croc_green', 'croc_grey', 'croc_basilisk']) {
+    for (const k of ['bear_brown', 'bear_polar', 'croc_green', 'croc_grey', 'croc_basilisk']) {
       expect(Object.keys(manifest.models[k]!.animations ?? {}), k).toEqual(['walk']);
     }
   });
 
   it('the Google cats (one run cycle) have an idle clip holding a standing frame, so they do not rest mid-leap', () => {
-    for (const k of ['lion_tawny', 'tiger_orange', 'beast_manticore', 'beast_chimera', 'beast_lamia']) {
+    for (const k of ['lion_tawny', 'tiger_orange', 'beast_manticore', 'beast_chimera']) {
       expect(manifest.models[k]!.animations?.idle, k).toBe('idle');
       expect(manifest.models[k]!.animations?.walk, k).toBeDefined();
     }

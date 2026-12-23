@@ -28,7 +28,7 @@ function eyeAt(k: Kit, at: V3, r: number, color: number, slit = false): void {
 
 // ---------------------------------------------------------------- the hunched two-legged beast
 
-interface BruteSpec {
+export interface BruteSpec {
   coat: number;
   light: number;
   /** Hip height, thickness and forward lean. */
@@ -46,14 +46,14 @@ interface BruteSpec {
   trousers?: number;
 }
 
-interface Brute {
+export interface Brute {
   trunk: Group;
   head: Group;
   arms: Group[];
   legs: Group[];
 }
 
-function brute(rig: Rig, s: BruteSpec): Brute {
+export function brute(rig: Rig, s: BruteSpec): Brute {
   const coat = shaded(s.coat, mul(s.coat, 0.7));
   const g = s.girth;
   const legs = SIDES.map((sx) => legOf(rig, { at: [sx * 0.115 * g, s.h, -0.02], hind: true, kind: s.foot, color: s.coat, foot: s.footColor, girth: 1.05 * g }));
@@ -91,7 +91,7 @@ function brute(rig: Rig, s: BruteSpec): Brute {
 }
 
 /** Sway, stride, rake with both claws, sag and topple. */
-function poseBrute(rig: Rig, b: Brute, s: BruteSpec, gait: { phase: number }, dr: Drive, t: number, alive: number, fall: number, ph: number): void {
+export function poseBrute(rig: Rig, b: Brute, s: BruteSpec, gait: { phase: number }, dr: Drive, t: number, alive: number, fall: number, ph: number): void {
   gait.phase += dr.dt * (6 + 3 * dr.move) * dr.move;
   const mv = dr.move * alive;
   const swing = Math.sin(gait.phase);

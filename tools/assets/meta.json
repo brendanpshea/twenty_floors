@@ -1205,19 +1205,6 @@
   "variantOf": "bluedemon",
   "bytes": 104060
  },
- "birb_gold": {
-  "anim": {
-   "idle": "Idle",
-   "walk": "Walk",
-   "attack": "Bite_Front",
-   "hit": "HitRecieve",
-   "death": "Death"
-  },
-  "scale": 0.566,
-  "height": 1.5,
-  "variantOf": "birb",
-  "bytes": 46552
- },
  "birb_grey": {
   "anim": {
    "idle": "Idle",
@@ -1655,17 +1642,6 @@
   },
   "bytes": 91808
  },
- "horseB": {
-  "height": 1.9,
-  "scale": 0.6417,
-  "anim": {
-   "idle": "Idle",
-   "walk": "Walk",
-   "attack": "Headbutt",
-   "death": "Death"
-  },
-  "bytes": 39588
- },
  "wolf2": {
   "height": 1,
   "scale": 0.5631,
@@ -1696,14 +1672,6 @@
    "walk": "bearBrown_B"
   },
   "bytes": 66940
- },
- "bearBlackB": {
-  "height": 1.3,
-  "scale": 0.0081,
-  "anim": {
-   "walk": "bearRun_B"
-  },
-  "bytes": 66892
  },
  "crocB": {
   "height": 0.27,
@@ -1815,15 +1783,6 @@
   "height": 1.3,
   "variantOf": "bearBrownB",
   "bytes": 66944
- },
- "bear_owl": {
-  "anim": {
-   "walk": "bearRun_B"
-  },
-  "scale": 0.0081,
-  "height": 1.3,
-  "variantOf": "bearBlackB",
-  "bytes": 66876
  },
  "croc_green": {
   "anim": {
@@ -2020,17 +1979,6 @@
   },
   "bytes": 37932
  },
- "apatosaurus": {
-  "height": 3,
-  "scale": 0.0727,
-  "anim": {
-   "idle": "Apatosaurus_Idle",
-   "walk": "Apatosaurus_Walk",
-   "attack": "Apatosaurus_Attack",
-   "death": "Stegosaurus_Death"
-  },
-  "bytes": 100160
- },
  "triceratops": {
   "height": 1.8,
   "scale": 0.1578,
@@ -2094,18 +2042,6 @@
   "height": 1.2,
   "variantOf": "lionB",
   "bytes": 38364
- },
- "hydra_green": {
-  "anim": {
-   "idle": "Apatosaurus_Idle",
-   "walk": "Apatosaurus_Walk",
-   "attack": "Apatosaurus_Attack",
-   "death": "Stegosaurus_Death"
-  },
-  "scale": 0.0727,
-  "height": 3,
-  "variantOf": "apatosaurus",
-  "bytes": 104884
  },
  "beast_mammoth": {
   "anim": {
@@ -2396,16 +2332,6 @@
   "height": 1.2,
   "variantOf": "lionB",
   "bytes": 73128
- },
- "beast_lamia": {
-  "anim": {
-   "idle": "idle",
-   "walk": "mountainlionRun_A"
-  },
-  "scale": 0.0131,
-  "height": 1.2,
-  "variantOf": "lionB",
-  "bytes": 38364
  },
  "ape_giant": {
   "anim": {
@@ -2783,19 +2709,6 @@
   "height": 1.3,
   "variantOf": "deer",
   "bytes": 144336
- },
- "birb_vulture": {
-  "anim": {
-   "idle": "Idle",
-   "walk": "Walk",
-   "attack": "Bite_Front",
-   "hit": "HitRecieve",
-   "death": "Death"
-  },
-  "scale": 0.566,
-  "height": 1.5,
-  "variantOf": "birb_grey",
-  "bytes": 46556
  },
  "deer": {
   "height": 1.3,

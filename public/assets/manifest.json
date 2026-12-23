@@ -352,16 +352,6 @@
         "death": "Death"
       }
     },
-    "horseB": {
-      "url": "assets/models/horseB.glb",
-      "scale": 0.6417,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Headbutt",
-        "death": "Death"
-      }
-    },
     "hooded_brown": {
       "url": "assets/models/hooded_brown.glb",
       "scale": 0.7995,
@@ -781,17 +771,6 @@
         "hit": "HitReact",
         "death": "Death",
         "dodge": "Duck"
-      }
-    },
-    "birb_gold": {
-      "url": "assets/models/birb_gold.glb",
-      "scale": 0.566,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Bite_Front",
-        "hit": "HitRecieve",
-        "death": "Death"
       }
     },
     "birb_grey": {
@@ -1305,13 +1284,6 @@
         "walk": "bearBrown_B"
       }
     },
-    "bear_owl": {
-      "url": "assets/models/bear_owl.glb",
-      "scale": 0.0081,
-      "animations": {
-        "walk": "bearRun_B"
-      }
-    },
     "croc_green": {
       "url": "assets/models/croc_green.glb",
       "scale": 0.0036,
@@ -1401,27 +1373,6 @@
         "death": "Death"
       }
     },
-    "birb_vulture": {
-      "url": "assets/models/birb_vulture.glb",
-      "scale": 0.566,
-      "animations": {
-        "idle": "Idle",
-        "walk": "Walk",
-        "attack": "Bite_Front",
-        "hit": "HitRecieve",
-        "death": "Death"
-      }
-    },
-    "hydra_green": {
-      "url": "assets/models/hydra_green.glb",
-      "scale": 0.0727,
-      "animations": {
-        "idle": "Apatosaurus_Idle",
-        "walk": "Apatosaurus_Walk",
-        "attack": "Apatosaurus_Attack",
-        "death": "Stegosaurus_Death"
-      }
-    },
     "beast_gorgon": {
       "url": "assets/models/beast_gorgon.glb",
       "scale": 0.3465,
@@ -1443,14 +1394,6 @@
     },
     "beast_chimera": {
       "url": "assets/models/beast_chimera.glb",
-      "scale": 0.0131,
-      "animations": {
-        "idle": "idle",
-        "walk": "mountainlionRun_A"
-      }
-    },
-    "beast_lamia": {
-      "url": "assets/models/beast_lamia.glb",
       "scale": 0.0131,
       "animations": {
         "idle": "idle",

@@ -565,7 +565,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         alsoApplies: [{ condition: 'frightened', rounds: 1 }],
       },
     ],
-    visual: { model: 'hero_mage', skin: 0xe8862a, hair: 0xe8862a, accessories: ['hero_pauldrons'], fur: { kind: 'cat', coat: 'tiger' }, hide: ['hat'], dress: { body: 0xb02c3c, arms: 0xb02c3c, legs: 0xe2b13c, flat: true }, scale: 1.25 },
+    visual: { model: 'hero_mage', skin: 0xe8862a, hair: 0xe8862a, accessories: ['hero_pauldrons'], fur: { kind: 'cat', coat: 'tiger' }, hide: ['hat'], dress: { body: 0xb02c3c, arms: 0xb02c3c, legs: 0xe2b13c, flat: true }, robe: { cloth: 0xb02c3c, second: 0x5a1c4a, trim: 0xe2b13c }, headScale: 0.84, scale: 1.4 },
     themes: ['hold'],
     role: 'boss',
     description: 'A tiger-faced fiend in noble finery.',

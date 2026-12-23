@@ -112,7 +112,7 @@ export const LAIR_MONSTERS: MonsterDef[] = [
         damage: [{ dice: '8d6', type: 'fire' }],
       },
     ],
-    visual: { model: 'hero_barbarian', tint: 0x70c070, scale: 1.2 },
+    visual: { model: 'proc_half_dragon', scale: 1.35 },
     themes: ['lair', 'foundry', 'hold'],
     role: 'elite',
     description: 'A scaled warrior who breathes fire for the dragon.',

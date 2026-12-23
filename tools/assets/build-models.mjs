@@ -72,12 +72,10 @@ const EA='EnemyArmature|EnemyArmature|EnemyArmature|',AA='AnimalArmature|AnimalA
 const en=(a={})=>({idle:'Idle',walk:'Walk',attack:'Attack',hit:'HitRecieve',death:'Death',...a});
 Object.assign(M,{
  bearBrownB:{base:true,src:Q('bear_brown'),height:1.3,anim:{walk:'bearBrown_B'}},
- bearBlackB:{base:true,src:Q('bear_black'),height:1.3,anim:{walk:'bearRun_B'}},
  crocB:{base:true,src:Q('croc'),height:0.27,anim:{walk:'gator_runB'}},
  demonA:{base:true,src:Q('demonA'),height:1.8,anim:fly({attack:'Punch'}),pref:CA},
  tentacle:{base:true,src:Q('tentacle'),height:2.0,anim:{idle:'Tentacle_Idle',walk:'Tentacle_Idle',attack:'Tentacle_Attack',hit:'Tentacle_Poke'},pref:'TentacleArmature|TentacleArmature|TentacleArmature|',textureMax:128},
  squidle:{base:true,src:Q('squidle'),height:1.4,anim:fly(),pref:CA},
- horseB:{src:Q('horseB'),height:1.9,anim:{idle:'Idle',walk:'Walk',attack:'Headbutt',death:'Death'},pref:AA,textureMax:128},
  wolf2:{base:true,src:Q('wolf2'),height:1.0,anim:{idle:'Idle',walk:'Walk',attack:'Headbutt',death:'Death'},pref:AA,textureMax:128},
  dragon_small:{base:true,src:Q('dragon_small'),height:1.2,anim:{idle:'Dragon_Flying',walk:'Dragon_Flying',attack:'Dragon_Attack',hit:'Dragon_Hit',death:'Dragon_Death'},pref:'DragonArmature|'},
 });
@@ -85,7 +83,6 @@ Object.assign(M,{
 Object.assign(M,{
  eagleB:{base:true,src:Q('eagle'),height:1.0,anim:{idle:'eagle_flyA',walk:'eagle_flyA'}},
  lionB:{base:true,src:Q('mountainlion'),height:1.2,anim:{walk:'mountainlionRun_A'}},
- apatosaurus:{base:true,src:Q('apatosaurus'),height:0.8,anim:{idle:'Apatosaurus_Idle',walk:'Apatosaurus_Walk',attack:'Apatosaurus_Attack',death:'Stegosaurus_Death'},pref:'Armature|'},
  triceratops:{base:true,src:Q('triceratops'),height:1.4,anim:{idle:'Triceratops_Idle',walk:'Triceratops_Walk',attack:'Triceratops_Attack',death:'Triceratops_Death'},pref:'Armature|'},
 });
 // --- 30 Nov 2026 third pass: sources nobody had looked at (Quaternius CC0 unless noted), built as bases; variants-pp.mjs ships the ones monsters use
@@ -101,8 +98,8 @@ Object.assign(M,{
  deer:{base:true,src:SRC+'qua_animals/repo/glTF/Deer.gltf',height:1.3,anim:{idle:'Idle',walk:'Walk',attack:'Attack_Headbutt',hit:'Idle_HitReact_Left',death:'Death'},measure:true},
  alpaca:{base:true,src:SRC+'qua_animals/repo/glTF/Alpaca.gltf',height:1.2,anim:{idle:'Idle',walk:'Walk',attack:'Attack_Headbutt',hit:'Idle_HitReact_Left',death:'Death'},measure:true},
 });
-for(const k of ['eagleB','lionB','apatosaurus','triceratops','wasp','monkroose','ninja','raptor'])M[k].measure=true;
-for(const k of ['bearBrownB','bearBlackB','crocB','demonA','tentacle','squidle','horseB','wolf2','dragon_small'])M[k].measure=true;
+for(const k of ['eagleB','lionB','triceratops','wasp','monkroose','ninja','raptor'])M[k].measure=true;
+for(const k of ['bearBrownB','crocB','demonA','tentacle','squidle','wolf2','dragon_small'])M[k].measure=true;
 const only=process.argv.slice(2);
 const meta={};
 for(const [name,c] of Object.entries(M)){

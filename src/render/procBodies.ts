@@ -23,6 +23,8 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BEAST_KEYS, buildBeast, isBeastKey } from './beastBodies';
+import { CASTER_KEYS, buildCasterBody, isCasterKey } from './casterBodies';
+import { ODD_KEYS, buildOdd, isOddKey } from './oddBodies';
 import { WILD_KEYS, buildWild, isWildKey } from './wildBodies';
 import { Drive } from './bodyKit';
 import { buildSphinx } from './sphinxBody';
@@ -87,6 +89,8 @@ export const PROC_BODY_KEYS = [
   'proc_spirit_weapon',
   ...BEAST_KEYS,
   ...WILD_KEYS,
+  ...ODD_KEYS,
+  ...CASTER_KEYS,
 ] as const;
 export type ProcBodyKey = (typeof PROC_BODY_KEYS)[number];
 
@@ -1056,6 +1060,8 @@ function buildSwarm(key: string, seed: number, tint?: number): ProcBody {
 export function buildProcBody(key: ProcBodyKey, seed: number, tint?: number): ProcBody {
   if (isBeastKey(key)) return buildBeast(key, seed, tint);
   if (isWildKey(key)) return buildWild(key, seed, tint);
+  if (isOddKey(key)) return buildOdd(key, seed, tint);
+  if (isCasterKey(key)) return buildCasterBody(key, seed, tint);
   switch (key) {
     case 'proc_ooze_gray':
     case 'proc_ooze_ochre':

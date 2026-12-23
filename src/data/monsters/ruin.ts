@@ -74,7 +74,7 @@ export const RUIN_MONSTERS: MonsterDef[] = [
         applies: { condition: 'restrained', saveEnds: { ability: 'str', dc: 14 } },
       },
     ],
-    visual: { model: 'mage_green', scale: 0.95 },
+    visual: { model: 'proc_dryad', scale: 1.25 },
     themes: ['ruin', 'forest'],
     role: 'standard',
     description: 'A bark-skinned tree spirit who smiles you closer.',

@@ -47,7 +47,6 @@ export function ppVariants({ rules: R, mats, variants }) {
   const BB = [0.1, 0.055, 0.022], BK = [0.017, 0.013, 0.015], CB = [0.051, 0.051, 0.027];
   V('bear_brown', 'bearBrownB', { vcolor: [[BB, [0.26, 0.125, 0.05]]] });
   V('bear_polar', 'bearBrownB', { vcolor: [[BB, [0.72, 0.75, 0.8]]] });
-  V('bear_owl', 'bearBlackB', { vcolor: [[BK, [0.2, 0.14, 0.09]]] });
   V('croc_green', 'crocB', { vcolor: [[CB, [0.06, 0.17, 0.04]]] });
   V('croc_grey', 'crocB', { vcolor: [[CB, [0.16, 0.17, 0.2]]] });
   V('croc_basilisk', 'crocB', { vcolor: [[CB, [0.07, 0.2, 0.16]]] });
@@ -71,8 +70,6 @@ export function ppVariants({ rules: R, mats, variants }) {
     attach:[TUSK({at:{bone:'Head',offset:MAM.at},s:MAM.s,rot:MAM.rot,name:'M_Tusks'}),
             {src:'snakeBody',part:'Snake_Body',anchor:'anchor',bone:'Head',at:{bone:'Head',offset:MAM.tat},s:MAM.ts,rot:MAM.trot,name:'M_Trunk'}],
     materialsAfter:mats({Horn:0xf0e8d0,Snake_Main:0x5a3a22,Snake_Belly:0x4a3020})});
-  V('birb_vulture','birb_grey',{materials:mats({Birb_Main:0x3a2c24,Birb_Secondary:0x4e3a30,Birb_Beak:0xd8b8a0})});
-  V('hydra_green', 'apatosaurus', { materials: mats({ Material: 0x4fae6a, Brown: 0x2a6a3a }) });
   // gorgon: the Quaternius bull in steel plates (the mammoth keeps the triceratops body)
   V('beast_gorgon', 'bull', { materials: mats({ Main: 0xa8b2c4, Main_Light: 0xd0d8e4, Muzzle: 0x6a7280, Horns: 0xf0f2f6, Hooves: 0x3a3e48 }) });
   // cat family on the Google lion mesh: manticore (rust, bat wings), chimera (gold, red dragon wings + horns), lamia (pale violet cat body)
@@ -80,7 +77,6 @@ export function ppVariants({ rules: R, mats, variants }) {
   const hornsCat = (s, at) => ({ src: 'dragonHorns', part: 'Dragon_Horns', anchor: 'anchor', bone: 'mountainlionRun_A', at, s, name: 'F_Horns' });
   V('beast_manticore', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[LIONB, [0.3, 0.075, 0.05]], [LIONBELLY, [0.5, 0.25, 0.12]]], attach: [wingsCat(40, [0, 80, 0])], materialsAfter: mats({ Wing_Membrane: 0x4a1a2a, Wing_Bone: 0x20100c }) });
   V('beast_chimera', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[LIONB, [0.5, 0.33, 0.08]], [LIONBELLY, [0.8, 0.65, 0.3]]], attach: [wingsCat(40, [0, 80, 0]), hornsCat(14, [0, 78, 62])], materialsAfter: mats({ Wing_Membrane: 0x8a1a10, Wing_Bone: 0x2a0808, Horn: 0x1c1410 }) });
-  V('beast_lamia', 'lionB', { idleFrame: IDLE_CAT, vcolor: [[LIONB, [0.42, 0.22, 0.38]], [LIONBELLY, [0.8, 0.62, 0.72]]] });
   // Quaternius monkroose as the giant ape, the ninja as the assassin, the wasp as the stirge, the raptor as the salamander
   V('assassin_ninja', 'ninja', {});
   V('wasp_stirge', 'wasp', { materials: mats({ Orange: 0x8a2418, Yellow: 0xd0b070, LightBlue: 0xc8b8c0 }) });
