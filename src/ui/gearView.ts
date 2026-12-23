@@ -182,6 +182,18 @@ export class GearView {
       row.append(this.figureCanvas(ch), eq);
       into.append(row);
     } else into.append(eq);
+    // Looks only: draw the hero with or without the helmet, hat or hood that comes with what they wear.
+    const helm = model.helm;
+    if (helm) {
+      const label = h('label', 'tf-helm-switch');
+      const box = h('input') as HTMLInputElement;
+      box.type = 'checkbox';
+      box.checked = helm.shown;
+      box.dataset['key'] = 'show-helm';
+      box.addEventListener('change', () => intent({ type: 'showHelm', show: box.checked }));
+      label.append(box, document.createTextNode(`Show ${helm.kind}`), h('span', 'tf-hint', 'Looks only'));
+      into.append(label);
+    }
 
     // Worn magic items: shown once the game supplies item notes or worn data.
     if (notes || worn) {

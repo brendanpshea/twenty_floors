@@ -161,8 +161,26 @@ export interface GearLook {
   parts: VisualPart[];
 }
 
+/** Horned and snouted heads never wear the rig's headgear. */
+const BAREHEADED: ReadonlySet<string> = new Set(['tiefling', 'dragonborn']);
+const HEADGEAR: Partial<Record<HeroBody, 'helmet' | 'hat' | 'hood'>> = { hero_knight: 'helmet', hero_barbarian: 'hood', hero_mage: 'hat' };
+
+/** The headgear this hero is drawn with by default, or undefined when there is none to show or hide. */
+export function headgearOf(pc: { build: { speciesId: string }; equipped: Equipped }): 'helmet' | 'hat' | 'hood' | undefined {
+  const model = heroBody(pc);
+  return wearsHeadgear(model, gearLook(pc.equipped, model, pc.build.speciesId).hide) ? HEADGEAR[model as HeroBody] : undefined;
+}
+
+/** Where a class badge sits on the shield this body carries, in the left hand's frame; undefined without a shield. */
+export function shieldFace(look: GearLook, bodyKey: HeroBody | 'hero_rogue_bow'): { at: [number, number, number]; radius: number } | undefined {
+  if (look.accessories.includes('hero_shield')) return { at: [0, 0.2, 0.2], radius: 0.27 };
+  const own = bodyKey === 'hero_rogue_bow' ? undefined : RIG[bodyKey].shield;
+  if (!own || look.hide.includes(own)) return undefined;
+  return bodyKey === 'hero_knight' ? { at: [0, 0.03, 0.26], radius: 0.25 } : { at: [0, 0.02, 0.35], radius: 0.25 };
+}
+
 /** Gear to look, for a body model chosen by `heroBody` (the rogue_bow model shares the rogue's rig). */
-export function gearLook(equipped: Equipped, bodyKey: HeroBody | 'hero_rogue_bow', speciesId?: string): GearLook {
+export function gearLook(equipped: Equipped, bodyKey: HeroBody | 'hero_rogue_bow', speciesId?: string, hideHelm = false): GearLook {
   const body: HeroBody = bodyKey === 'hero_rogue_bow' ? 'hero_rogue' : bodyKey;
   const rig = RIG[body];
   const style = armorStyle(equipped.armor);
@@ -179,7 +197,7 @@ export function gearLook(equipped: Equipped, bodyKey: HeroBody | 'hero_rogue_bow
   const armGlow = glow ?? shieldGlow;
   const dress: HeroDress = { ...base, ...(armGlow !== undefined ? { glow: armGlow } : {}), ...(weaponGlow !== undefined ? { weaponGlow } : {}) };
   // Horned and snouted heads (tiefling, dragonborn) go bareheaded so the horns and snout are not hidden or poking through.
-  const bareHead = speciesId === 'tiefling' || speciesId === 'dragonborn';
+  const bareHead = hideHelm || BAREHEADED.has(speciesId ?? '');
   if (rig.helm && (bareHead || (body === 'hero_knight' && !HELMED.has(style)))) hide.push(rig.helm);
 
   // Shoulder plates on the rogue rig in heavier metal (the knight's own are modelled).

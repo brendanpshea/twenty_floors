@@ -1107,6 +1107,22 @@
     display: none;
   }
 }
+.tf-helm-switch {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.tf-helm-switch input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--tf-gold);
+}
+.tf-helm-switch .tf-hint {
+  margin: 0;
+}
 .tf-equip {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

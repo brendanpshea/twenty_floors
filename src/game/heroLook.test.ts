@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { PlayerCharacter } from '../core/types';
 import { FACE_COUNTS } from '../core/heroFace';
 import { defaultSkin, skinPaletteOf } from '../core/skin';
+import { applyGearIntent, helmModel } from './gear';
 import { heroBody, heroLook, heroVisual, heroVisualKey, presetEquipment, previewVisual } from './heroLook';
 
 const pc = (speciesId: string, equipped: PlayerCharacter['equipped']) => ({ build: { speciesId } as PlayerCharacter['build'], equipped });
@@ -124,5 +125,31 @@ describe('hero face and robe', () => {
     expect(v.headScale).toBeLessThan(1);
     expect(v.scale).toBeGreaterThan(1.1);
     expect(heroVisual(faced('human', 'hero_human_1')).robe).toBeUndefined();
+  });
+});
+
+describe('class colours and the helmet switch', () => {
+  const hero = (classId: string, equipped: PlayerCharacter['equipped'] = DEFENDER, speciesId = 'human') => ({ build: { speciesId, classId } as PlayerCharacter['build'], equipped }) as PlayerCharacter;
+  it('two classes in the same gear look different', () => {
+    expect(heroVisualKey(hero('fighter'))).not.toBe(heroVisualKey(hero('paladin')));
+    expect(heroVisualKey(hero('fighter', GREAT))).not.toBe(heroVisualKey(hero('paladin', GREAT)));
+    expect(heroVisual(hero('fighter')).livery!.shield).toBeDefined();
+    expect(heroVisual(hero('fighter', GREAT)).livery!.shield).toBeUndefined();
+  });
+  it('the switch hides the helmet and its plume, and brings them back', () => {
+    const on = hero('fighter');
+    expect(helmModel(on)).toEqual({ helm: { kind: 'helmet', shown: true } });
+    const off = applyGearIntent(on, undefined, { type: 'showHelm', show: false }).pc;
+    expect(helmModel(off)).toEqual({ helm: { kind: 'helmet', shown: false } });
+    expect(heroVisual(off).hide).toContain('=knight_helmet');
+    expect(heroVisual(off).livery!.plume).toBeUndefined();
+    expect(applyGearIntent(off, undefined, { type: 'showHelm', show: true }).pc).toEqual(on);
+    expect(on.build.hideHelm).toBeUndefined();
+  });
+  it('is offered only where there is headgear to hide', () => {
+    expect(helmModel(hero('warlock', { mainHand: 'quarterstaff' })).helm?.kind).toBe('hat');
+    expect(helmModel(hero('fighter', { armor: 'hide', mainHand: 'battleaxe' })).helm?.kind).toBe('hood');
+    expect(helmModel(hero('ranger', TWO_BLADES)).helm).toBeUndefined();
+    expect(helmModel(hero('fighter', DEFENDER, 'dragonborn')).helm).toBeUndefined();
   });
 });

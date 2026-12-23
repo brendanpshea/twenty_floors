@@ -650,6 +650,8 @@ export interface VisualSpec {
   folk?: import('./heroFace').FolkSpec;
   /** A long robe and mantle over a hero rig: cloth, mantle and trim colours (src/render/heroFolk.ts). */
   robe?: { cloth: number; second: number; trim: number };
+  /** The hero's class colours: cape, badge, tabard, plume (src/render/liveryMesh.ts). */
+  livery?: import('./livery').LiverySpec;
   /** Size of the head against the rig's own (1): below 1 for grown-up proportions. */
   headScale?: number;
   /** What a hero's gear does to the body model (src/game/heroGear.ts): colours multiplied into the torso, arms and legs, and a rarity glow on worn armour and the held weapon. */
@@ -1492,6 +1494,8 @@ export interface CharacterBuild {
   tomes?: Partial<Record<Ability, number>>;
   /** The hero's painted face (a portrait id such as "hero_elf_3", chosen at creation). Absent in older saves: the species sample is used. */
   portrait?: string;
+  /** The player's choice to draw the hero bareheaded, whatever they wear (looks only). Absent: the helmet or hat shows. */
+  hideHelm?: boolean;
 }
 
 export interface ItemStack {
@@ -2804,6 +2808,8 @@ export interface GearModel {
   companion?: { name: string; species: string; collar?: string; dispersed: boolean };
   /** The abilities raised by tomes read, with the score now (for "Strength 22 (tome)"). */
   tomes?: { ability: Ability; name: string; read: number; score: number }[];
+  /** Whether the hero is drawn with headgear; absent when what they wear has none. */
+  helm?: { kind: 'helmet' | 'hat' | 'hood'; shown: boolean };
   /** True in the dungeon: the pack offers "Drink" for potions. */
   canDrink?: boolean;
   /** False in the dungeon outside a rest: attunement buttons are disabled ("Attune during a rest."). Absent means allowed (the hub). */
@@ -2858,12 +2864,14 @@ export type HubIntent =
   | { type: 'removeCollar' }
   /** Read a stat tome from the pack (out of combat). */
   | { type: 'read'; itemId: string }
+  /** Draw the hero with or without their helmet, hood or hat (looks only). */
+  | { type: 'showHelm'; show: boolean }
   /** Pick which stairs Descend takes. */
   | { type: 'chooseStairs'; id: StairsOption['id'] }
   | { type: 'descend' };
 
 /** The intents of the pack screen, shared by the hub and the in-dungeon inventory (the dungeon adds drinking a potion). */
-export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attune' | 'unattune' | 'setQuickSlot' | 'equipCollar' | 'removeCollar' | 'read' }> | { type: 'drink'; itemId: string };
+export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attune' | 'unattune' | 'setQuickSlot' | 'equipCollar' | 'removeCollar' | 'read' | 'showHelm' }> | { type: 'drink'; itemId: string };
 
 /**
  * The DOM overlay. Implemented in src/ui. Pure presentation: it renders the

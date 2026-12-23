@@ -48,7 +48,7 @@ import {
   bondHeroLevel,
   bondLevelAt,
 } from '../rules';
-import { applyGearIntent, itemDefs } from './gear';
+import { applyGearIntent, helmModel, itemDefs } from './gear';
 import { defaultCompanionId } from './party';
 import { defaultLevelChoices } from './quickBuild';
 import { floorTheme, routeAfter, runThemes } from './runPlan';
@@ -181,6 +181,7 @@ export class HubFlow {
     model.haggle = { percent: haggle.percent, tooltip: haggleTooltip(haggle) };
     model.itemNotes = hubItemNotes(pc);
     model.tomes = tomesRead(pc);
+    Object.assign(model, helmModel(pc));
     model.attunement = hubAttunement(pc);
     model.quickSlots = hubQuickSlots(pc);
     const preview = this.levelTaken ? null : previewLevelUp(pc);
@@ -230,7 +231,8 @@ export class HubFlow {
         case 'setQuickSlot':
         case 'equipCollar':
         case 'removeCollar':
-        case 'read': {
+        case 'read':
+        case 'showHelm': {
           const done = applyGearIntent(this.pc, this.companion, intent, { resting: true });
           if (done.refused) {
             this.audio.play('uiError');
@@ -239,7 +241,7 @@ export class HubFlow {
           }
           this.pc = done.pc;
           this.companion = done.companion;
-          this.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : 'uiConfirm');
+          this.audio.play(intent.type === 'setQuickSlot' || intent.type === 'showHelm' ? 'uiClick' : 'uiConfirm');
           if (done.notice) this.notify(done.notice);
           break;
         }

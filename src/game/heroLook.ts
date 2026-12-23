@@ -1,10 +1,11 @@
 import type { HeroDress, PlayerCharacter, VisualPart, VisualSpec } from '../core/types';
 import { coatFor, furKindOf, FLOPPY_FACES, type FurSpec } from '../core/fur';
 import { faceLook, type FolkSpec } from '../core/heroFace';
+import { CLASS_LIVERY, type LiverySpec } from '../core/livery';
 import { skinFor, SKIN_KEY } from '../core/skin';
 import { CLASSES } from '../rules/classes';
 import { getItem } from '../rules/items';
-import { gearLook, heroBody, wearsHeadgear, type HeroBody } from './heroGear';
+import { gearLook, heroBody, shieldFace, wearsHeadgear, type HeroBody } from './heroGear';
 
 /** What the hero is drawn as: a body model chosen by build, proportions by species, small kit-bashed species parts. */
 export interface HeroLook {
@@ -26,6 +27,8 @@ export interface HeroLook {
   folk?: FolkSpec;
   robe?: VisualSpec['robe'];
   headScale?: number;
+  /** Class colours and badge. */
+  livery?: LiverySpec;
   /** Fur, ears, muzzle and tail (Whiskerfolk, Hoplings). */
   fur?: FurSpec;
 }
@@ -94,13 +97,22 @@ export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroL
     : undefined;
   const skin = skinFor(pc.build.speciesId, choices[SKIN_KEY]);
   const model = heroBody(pc);
-  const gear = gearLook(pc.equipped, model, pc.build.speciesId);
+  const gear = gearLook(pc.equipped, model, pc.build.speciesId, pc.build.hideHelm === true);
   const portrait = pc.build.portrait;
   const folk = skin ? folkOf(pc.build.speciesId, portrait, skin.color, wearsHeadgear(model, gear.hide)) : undefined;
   // A bald head: the hair swatch is painted in the skin's own tone.
   const looks = faceLook(pc.build.speciesId, typeof portrait === 'string' ? portrait : undefined);
   const hair = skin ? (looks.style === 'bald' ? skin.color : looks.hair) : undefined;
   const mage = model === 'hero_mage';
+  const colours = CLASS_LIVERY[pc.build.classId];
+  const shield = shieldFace(gear, model);
+  const livery: LiverySpec | undefined = colours && {
+    ...colours,
+    ...(shield ? { shield } : {}),
+    ...(model === 'hero_knight' && wearsHeadgear(model, gear.hide) ? { plume: true } : {}),
+    ...(mage ? {} : { tabard: true }),
+    ...(model === 'hero_knight' ? { rosette: true } : {}),
+  };
   return {
     model,
     // A dragonborn's whole head is built in code.
@@ -114,6 +126,7 @@ export function heroLook(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): HeroL
     ...(skin ? { skin: skin.color } : {}),
     ...(hair !== undefined ? { hair } : {}),
     ...(folk ? { folk } : {}),
+    ...(livery ? { livery } : {}),
     attachments: gear.parts.map((p) => ({ ...p, pos: [...p.pos], size: [...p.size], ...(p.rot ? { rot: [...p.rot] } : {}) }) as VisualPart),
   };
 }
@@ -129,6 +142,7 @@ export function heroVisual(pc: Pick<PlayerCharacter, 'build' | 'equipped'>): Vis
     ...(l.hair !== undefined ? { hair: l.hair } : {}),
     ...(l.attachments.length ? { parts: l.attachments } : {}),
     ...(l.folk ? { folk: l.folk } : {}),
+    ...(l.livery ? { livery: l.livery } : {}),
     ...(l.robe ? { robe: l.robe } : {}),
     ...(l.headScale !== undefined ? { headScale: l.headScale } : {}),
     ...(l.fur ? { fur: l.fur } : {}),

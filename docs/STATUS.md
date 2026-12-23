@@ -1831,6 +1831,8 @@ Third round:
 
 - **Face to mini.** `src/core/heroFace.ts` lists hair colour and style, beard and horns for each painted hero face; `folkOf` (`src/game/heroLook.ts`) turns that into `VisualSpec.folk` and `src/render/heroFolk.ts` builds it: a whole dragon head and tail in the scale colour, tiefling horns and spade tail, elf, orc and tiefling ears, tusks, beards, braids, long hair, curls. **A new hero portrait needs a row in `heroFace.ts`** (`heroLook.test.ts` fails without one).
 - **Robes.** A hero on the mage rig is drawn 17% taller with a smaller head (`headScale`) and a long robe and mantle (`robe`), trimmed by class.
+- **Class colours.** `src/core/livery.ts` gives each class a cloth colour and a badge (fighter red, swords; paladin blue, sun; ranger green, arrow; cleric white, star; warlock violet, eye). `src/render/liveryMesh.ts` draws them on cape, breast, shield, tabard and helmet plume. **A new class needs a row there.**
+- **Show helmet.** A switch on the gear screen (hub and pack) sets `CharacterBuild.hideHelm`; looks only, saved with the hero, absent when what they wear has no headgear.
 
 ## Balance harnesses
 

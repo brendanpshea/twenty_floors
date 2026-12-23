@@ -133,3 +133,16 @@ describe('timed effects and quick slots persist', () => {
     expect(potion?.enabled).toBe(false);
   });
 });
+
+describe('the helmet switch in the hub', () => {
+  it('is in the model for a hero in mail, and flips', () => {
+    const h = makeHarness();
+    const pc = quickCharacter(4);
+    pc.equipped = { armor: 'chain_mail', mainHand: 'longsword' };
+    const hub = new HubFlow(pc, 5, h.audio, 1);
+    expect(hub.model().helm).toEqual({ kind: 'helmet', shown: true });
+    expect(hub.handle({ type: 'showHelm', show: false }).helm).toEqual({ kind: 'helmet', shown: false });
+    expect(hub.pc.build.hideHelm).toBe(true);
+    expect(hub.handle({ type: 'showHelm', show: true }).helm?.shown).toBe(true);
+  });
+});

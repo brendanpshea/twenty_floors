@@ -8,6 +8,7 @@ import type { AnimName, AssetManifest, CreatureType, ModelEntry, VisualPart, Vis
 import type { Figure } from './standins';
 import { dressFur } from './furFolk';
 import { buildFolk, buildRobe } from './heroFolk';
+import { buildLivery } from './liveryMesh';
 import { applyHeroSkin, heroRigOf } from './heroSkin';
 import { buildAccessory } from './accessories';
 import { LOOK_TUNING, PARTY_LOOK, addOutline, creatureLookFor, type CreatureLookSpec, outlineWanted, patchBody } from './creatureLook';
@@ -46,7 +47,7 @@ export interface ModelLook {
   /** A hero in a Shapechange form: a subtle lifted rim and faint glow so a dark form (the Death Knight) reads on a dark floor. */
   lift?: boolean;
 }
-export type ModelExtra = Pick<VisualSpec, 'headTint' | 'skin' | 'hair' | 'parts' | 'fur' | 'folk' | 'robe' | 'headScale' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
+export type ModelExtra = Pick<VisualSpec, 'headTint' | 'skin' | 'hair' | 'parts' | 'fur' | 'folk' | 'robe' | 'livery' | 'headScale' | 'hide' | 'bare' | 'accessories' | 'dress'> & { look?: ModelLook };
 
 interface Loaded {
   scene: Object3D;
@@ -93,6 +94,20 @@ const DRESS_PART: [RegExp, 'body' | 'arms' | 'legs'][] = [
 const DRESS_GLOW = 0.09;
 /** The rig's palette is mid-tone; a tint is lifted so a light colour (bronze, polished steel) still reads light. */
 const DRESS_LIFT = 1.3;
+/** The class colour on the rig's cape (its material is already private). */
+function dyeCape(root: Object3D, cloth: number): void {
+  root.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh || !/_cape$/i.test(mesh.name)) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      const std = m as Material & { color?: Color; map?: unknown };
+      std.map = null;
+      std.color?.set(cloth);
+      std.needsUpdate = true;
+    }
+  });
+}
+
 /** Applies a HeroDress to a hero rig's (already private) body materials. */
 function applyHeroDress(root: Object3D, dress: NonNullable<ModelExtra['dress']>): void {
   root.traverse((o) => {
@@ -267,6 +282,7 @@ export class ModelCache {
     const skinPaint = rigKey && extra?.skin !== undefined ? applyHeroSkin(inner, rigKey, extra.skin, extra.hair) : null;
     // Hero gear colours: armour tints on the torso, arms and legs, and a rarity glow on magic armour and weapon.
     if (extra?.dress) applyHeroDress(inner, extra.dress);
+    if (extra?.livery) dyeCape(inner, extra.livery.cloth);
     // Per-instance colour shift on the body's own materials (already private clones); skin and fur shift more than cloth.
     const vary = extra?.look?.variation ?? null;
     if (vary) {
@@ -409,6 +425,10 @@ export class ModelCache {
     if (extra?.folk) {
       const folk = buildFolk(extra.folk);
       wearMeshes(folk, [[folk.head, 'head'], [folk.hips, 'hips']]);
+    }
+    if (extra?.livery) {
+      const l = buildLivery(extra.livery);
+      wearMeshes(l, [[l.head, 'head'], [l.chest, 'chest'], [l.hips, 'hips'], [l.handL, 'handL']]);
     }
     if (extra?.robe) {
       const robe = buildRobe(extra.robe);

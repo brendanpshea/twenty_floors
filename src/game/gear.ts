@@ -1,3 +1,4 @@
+import { headgearOf } from './heroGear';
 import type { CompanionState, GearIntent, GearModel, ItemDef, PlayerCharacter } from '../core/types';
 import {
   abilityLabel,
@@ -48,6 +49,12 @@ export function itemDefs(pc: PlayerCharacter, companion?: CompanionState): Recor
   return items;
 }
 
+/** Whether the hero's headgear is drawn, for the switch on the gear screen; nothing when they are drawn bareheaded anyway. */
+export function helmModel(pc: PlayerCharacter): Pick<GearModel, 'helm'> {
+  const kind = headgearOf(pc);
+  return kind ? { helm: { kind, shown: pc.build.hideHelm !== true } } : {};
+}
+
 /** The pack screen's model, for the hub and for the dungeon. */
 export function gearModel(pc: PlayerCharacter, companion?: CompanionState, opts: { resting?: boolean } = {}): GearModel {
   return {
@@ -61,6 +68,7 @@ export function gearModel(pc: PlayerCharacter, companion?: CompanionState, opts:
       feats: featSummaries(pc.build),
     },
     tomes: tomesRead(pc),
+    ...helmModel(pc),
     itemNotes: hubItemNotes(pc, opts),
     attuneNow: opts.resting === true,
     attunement: hubAttunement(pc),
@@ -90,6 +98,10 @@ export function applyGearIntent(pc: PlayerCharacter, companion: CompanionState |
     case 'read': {
       const done = readTome(pc, intent.itemId);
       return { pc: done.pc, companion, notice: `${pc.build.name} reads the ${getItem(intent.itemId)?.name ?? 'book'}: +2 ${abilityLabel(done.ability)}.` };
+    }
+    case 'showHelm': {
+      const { hideHelm: _, ...build } = pc.build;
+      return { pc: { ...pc, build: intent.show ? build : { ...build, hideHelm: true } }, companion };
     }
     case 'setQuickSlot':
       return { pc: setQuickSlot(pc, intent.slot, intent.itemId), companion };

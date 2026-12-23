@@ -286,3 +286,13 @@ describe('title flow', () => {
     g2.stop();
   });
 });
+
+describe('the helmet choice', () => {
+  it('is kept by a save and a reload', () => {
+    const storage = new MemoryStorage();
+    const r = run(1, 'Bare');
+    r.pc = { ...r.pc, build: { ...r.pc.build, hideHelm: true } };
+    writeSave(storage, r);
+    expect(loadSave(storage, 1)?.character.build.hideHelm).toBe(true);
+  });
+});

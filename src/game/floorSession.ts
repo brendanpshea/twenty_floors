@@ -1504,7 +1504,7 @@ export class FloorSession {
       return this.liveGearModel(err instanceof Error ? err.message : String(err));
     }
     if (result.refused) this.deps.audio.play('uiError');
-    else this.deps.audio.play(intent.type === 'setQuickSlot' ? 'uiClick' : intent.type === 'read' ? 'levelUp' : 'uiConfirm');
+    else this.deps.audio.play(intent.type === 'setQuickSlot' || intent.type === 'showHelm' ? 'uiClick' : intent.type === 'read' ? 'levelUp' : 'uiConfirm');
     if (intent.type === 'read' && !result.refused && result.notice) this.ctx.say(result.notice);
     return this.liveGearModel(result.notice);
   }
