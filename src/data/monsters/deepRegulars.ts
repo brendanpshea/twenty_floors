@@ -428,7 +428,7 @@ export const DEEP_REGULARS: MonsterDef[] = [
         applies: { condition: 'restrained', saveEnds: { ability: 'str', dc: 17 } },
       },
     ],
-    visual: { model: 'hero_mage', tint: 0x78c8ff, scale: 1.5 },
+    visual: { model: 'proc_djinni', scale: 1.5 },
     themes: ['peaks', 'ruin'],
     role: 'elite',
     description: 'A proud wind genie of lightning and thunder.',

@@ -16,12 +16,8 @@ const PEOPLE_SHAPED = new Set(['humanoid', 'undead', 'fiend', 'fey', 'giant', 'c
 const HUMAN_BODY_EXCEPTIONS: Record<string, string> = {
   azer_sentinel: 'a dwarf-shaped elemental',
   half_dragon: 'a dragonborn-like humanoid (the stat block is a half-dragon veteran)',
-  weretiger: 'hybrid form: a humanoid tiger-man; no tiger-man model yet',
-  werebear: 'hybrid form: a humanoid bear-man; no bear-man model yet',
-  wereboar: 'hybrid form: a humanoid boar-man; no boar-man model yet',
   doppelganger: 'a shapechanger caught in the form of a hooded person',
   medusa: 'a humanoid with snakes for hair (the snake_hair accessory)',
-  djinni: 'a humanoid genie; no genie model yet',
 };
 
 describe('monster models', () => {

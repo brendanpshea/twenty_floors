@@ -23,6 +23,7 @@ import {
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BEAST_KEYS, buildBeast, isBeastKey } from './beastBodies';
+import { WILD_KEYS, buildWild, isWildKey } from './wildBodies';
 import { Drive } from './bodyKit';
 import { buildSphinx } from './sphinxBody';
 import { buildSpiritWeapon } from './spiritWeaponBody';
@@ -85,6 +86,7 @@ export const PROC_BODY_KEYS = [
   'proc_sphinx',
   'proc_spirit_weapon',
   ...BEAST_KEYS,
+  ...WILD_KEYS,
 ] as const;
 export type ProcBodyKey = (typeof PROC_BODY_KEYS)[number];
 
@@ -1053,6 +1055,7 @@ function buildSwarm(key: string, seed: number, tint?: number): ProcBody {
 /** Build a procedural body. The seed varies the shape and swarm layout deterministically; tint overrides the base colour. */
 export function buildProcBody(key: ProcBodyKey, seed: number, tint?: number): ProcBody {
   if (isBeastKey(key)) return buildBeast(key, seed, tint);
+  if (isWildKey(key)) return buildWild(key, seed, tint);
   switch (key) {
     case 'proc_ooze_gray':
     case 'proc_ooze_ochre':

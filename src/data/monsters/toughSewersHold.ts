@@ -549,7 +549,7 @@ export const TOUGH_SEWERS_HOLD: MonsterDef[] = [
         damage: [{ dice: '4d10+6', type: 'piercing' }],
       },
     ],
-    visual: { model: 'mushking_moss', scale: 2.1 },
+    visual: { model: 'proc_treant', scale: 1.9 },
     themes: ['fungal', 'ruin', 'forest'],
     role: 'boss',
     description: 'A moss-bearded tree-warden of the glowing caverns.',

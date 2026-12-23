@@ -1816,7 +1816,13 @@ Tests: `src/core/forkThemes.test.ts`, `src/game/stairs.test.ts`, `src/game/floor
 - **Shared kit:** `src/render/bodyKit.ts` (colours, `Kit`, `Drive`), moved out of `sphinxBody.ts` and `procBodies.ts`.
 - **Fixed:** `dressFur` furred the outline hull as well, so Whiskerfolk and Hopling heroes had a black head at medium and high quality.
 - **No longer used by a monster:** `beast_lamia`, `hydra_green`, `horseB`, `birb_vulture`, `birb_gold` (still in the manifest, loaded only on demand).
-- **Next weakest models:** were-creatures, merrow, mummy, drider, ettercap, satyr, djinni, vampire spawn, half-dragon, azer sentinel, treant, shambling mound, owlbear.
+
+Second round (`src/render/wildBodies.ts`, keys `WILD_KEYS`, dressed after the monsters' portraits):
+
+- **One hunched two-legged beast** (`brute`) with different heads, coats and dress: werewolf, wererat, wereboar, weretiger, werebear, owlbear; the ettercap adds a paunch and four spider legs on its back.
+- **On their own:** mummy (wrapped limb by limb), drider (eight stepping legs under the shared upper body), satyr (goat legs, horns, panpipes that come up when it casts), djinni (spinning whirlwind, cloud hair, lightning; it blows away when it dies), treant (the awakened tree is the same body, smaller, with autumn leaves).
+- **No longer used by a monster:** `bear_owl`, on top of the five above.
+- **Next weakest models:** merrow, vampire spawn, half-dragon, azer sentinel, shambling mound.
 
 ## Balance harnesses
 

@@ -15,12 +15,12 @@ export const BEAST_KEYS = ['proc_marilith', 'proc_centaur', 'proc_lamia', 'proc_
 export type BeastKey = (typeof BEAST_KEYS)[number];
 export const isBeastKey = (k: string): k is BeastKey => (BEAST_KEYS as readonly string[]).includes(k);
 
-const STEEL = 0xc9d2dc;
-const GOLD = 0xe2b13c;
-const DARK = 0x1c1820;
+export const STEEL = 0xc9d2dc;
+export const GOLD = 0xe2b13c;
+export const DARK = 0x1c1820;
 
 /** One body under construction: pivots, meshes and their clean-up. */
-class Rig {
+export class Rig {
   readonly root = new Group();
   /** Everything hangs under this; the whole-body motions move it. */
   readonly inner = new Group();
@@ -79,22 +79,25 @@ class Rig {
 
 // ---------------------------------------------------------------- human upper body
 
-interface TorsoSpec {
+export interface TorsoSpec {
   skin: number;
   /** Chest clothing or armour. */
   top: number;
   trim: number;
   hair: number;
-  hairStyle: 'long' | 'wild' | 'helm';
+  /** 'none': the caller adds its own. */
+  hairStyle: 'long' | 'wild' | 'helm' | 'none';
   /** Pairs of arms; lower pairs sit under the first. */
   arms: number;
   weapon?: 'sword' | 'pike' | 'claw';
+  /** The sword is in the right hand only. */
+  oneHand?: boolean;
   eye?: number;
   horns?: boolean;
   brow?: number;
 }
 
-interface Torso {
+export interface Torso {
   base: Group;
   head: Group;
   /** Right (+x is the creature's left; index 0 is -x, the weapon hand), left, next pair... */
@@ -102,7 +105,7 @@ interface Torso {
 }
 
 /** A stocky chest, a large head and any number of arms, from the waist up, in the proportions of the hero models. */
-function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
+export function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
   const base = rig.pivot(parent, at, 'torso');
   const skin = shaded(c.skin, mul(c.skin, 0.8));
   {
@@ -137,7 +140,7 @@ function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
       k.add(new BoxGeometry(0.035, 0.13, 0.03), c.trim, [0, 0.235, 0.215]);
       for (const sx of [-1, 1]) k.add(new BoxGeometry(0.03, 0.17, 0.12), steel, [sx * 0.21, 0.13, 0.07], [1, 1, 1], [0, sx * 0.2, 0]);
       for (let i = 0; i < 5; i++) k.add(lowBall(), mul(c.hair, 1 - i * 0.05), [0, 0.47 - i * i * 0.022, 0.08 - i * 0.085], [0.035, 0.075, 0.07]);
-    } else {
+    } else if (c.hairStyle !== 'none') {
       k.add(ball(), hair, [0, 0.25, -0.045], [0.235, 0.2, 0.2]);
       // a fringe, then locks down the back and sides
       for (const x of [-0.13, -0.05, 0.05, 0.13]) k.add(lowBall(), hair, [x, 0.345, 0.12 - Math.abs(x) * 0.3], [0.065, 0.05, 0.07]);
@@ -169,7 +172,7 @@ function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
       k.limb(elbow, hand, 0.048, 0.042, skin, 6, 'none');
       k.add(new CylinderGeometry(0.055, 0.055, 0.05, 7), c.trim, [(elbow[0] + hand[0]) / 2, (elbow[1] + hand[1]) / 2, 0.12], [1, 1, 1], [Math.PI / 2, 0, 0]);
       k.add(lowBall(), skin, hand, [0.06, 0.055, 0.06]);
-      if (c.weapon === 'sword') blade(k, hand, 0.5, [0.75, 0, -sx * (0.16 + p * 0.3)]);
+      if (c.weapon === 'sword' && (sx < 0 || !c.oneHand)) blade(k, hand, 0.5, [0.75, 0, -sx * (0.16 + p * 0.3)]);
       else if (c.weapon === 'pike' && sx < 0) {
         const up: V3 = [hand[0], hand[1] + 0.78, hand[2] + 0.32];
         k.limb([hand[0], hand[1] - 0.42, hand[2] - 0.17], up, 0.02, 0.018, 0x7a5432, 5);
@@ -188,7 +191,7 @@ function torso(rig: Rig, parent: Group, at: V3, c: TorsoSpec): Torso {
 }
 
 /** A straight sword from the hand, along the local +y turned by `rot`. */
-function blade(k: Kit, hand: V3, len: number, rot: V3): void {
+export function blade(k: Kit, hand: V3, len: number, rot: V3): void {
   // Built as pieces along +y about the hand: the kit turns each about its own centre, so the centres are placed along the turned axis.
   const dir = axisY(rot);
   const at = (d: number): V3 => [hand[0] + dir[0] * d, hand[1] + dir[1] * d, hand[2] + dir[2] * d];
@@ -204,7 +207,7 @@ function axisY([x, , z]: V3): V3 {
 }
 
 /** Look about, nod on a strike, hang when dead. */
-function poseTorso(o: Torso, dr: Drive, t: number, alive: number, fall: number, ph: number): void {
+export function poseTorso(o: Torso, dr: Drive, t: number, alive: number, fall: number, ph: number): void {
   const breath = Math.sin(t * 1.9 + ph) * 0.014 * alive;
   o.base.scale.set(1 + breath, 1 + breath, 1 + breath);
   o.base.rotation.set(0.32 * dr.atk - 0.12 * dr.cast + 0.14 * dr.wob + 0.5 * fall, Math.sin(t * 0.6 + ph) * 0.06 * alive - 0.3 * dr.atk, 0);
@@ -222,7 +225,7 @@ function poseTorso(o: Torso, dr: Drive, t: number, alive: number, fall: number, 
 
 // ---------------------------------------------------------------- four legs
 
-interface LegSpec {
+export interface LegSpec {
   at: V3;
   hind: boolean;
   kind: 'hoof' | 'paw' | 'talon' | 'scale';
@@ -232,7 +235,7 @@ interface LegSpec {
   girth?: number;
 }
 
-function legOf(rig: Rig, l: LegSpec): Group {
+export function legOf(rig: Rig, l: LegSpec): Group {
   const g = rig.pivot(rig.inner, l.at, 'leg');
   const k = new Kit();
   const w = l.girth ?? 1;
@@ -267,7 +270,7 @@ function legOf(rig: Rig, l: LegSpec): Group {
 }
 
 /** Four legs (front left, front right, hind left, hind right) striding in diagonal pairs; the front pair rears on a strike. */
-class Gait {
+export class Gait {
   phase = 0;
   constructor(private readonly legs: Group[]) {}
   pose(dr: Drive, alive: number, fall: number, rear = 0): void {
@@ -289,7 +292,7 @@ class Gait {
 // ---------------------------------------------------------------- tails, necks, wings
 
 /** A chain of tapering segments running along -z (tails) or +z (necks), each on the previous one's end. */
-function chain(rig: Rig, parent: Group, at: V3, n: number, seg: number, r0: number, r1: number, color: number, belly: number, dir: 1 | -1 = -1): Group[] {
+export function chain(rig: Rig, parent: Group, at: V3, n: number, seg: number, r0: number, r1: number, color: number, belly: number, dir: 1 | -1 = -1): Group[] {
   const out: Group[] = [];
   let p = parent;
   const col = shaded(color, belly);
@@ -345,7 +348,7 @@ function poseWing(w: { shoulder: Group; hand: Group }, sx: 1 | -1, lift: number,
   w.hand.rotation.set(0, sx * fold, sx * lift * 0.35);
 }
 
-const SIDES = [1, -1] as const;
+export const SIDES = [1, -1] as const;
 
 /** The eagle's head of the griffon and the hippogriff, neck base at the origin. */
 function eagleHead(k: Kit, plume: number, beak: number, eye: number, ears: boolean): void {

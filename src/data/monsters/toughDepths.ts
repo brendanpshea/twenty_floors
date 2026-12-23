@@ -456,7 +456,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
         effects: ['magic', 'concentration:10', 'rechargeGroup:spiderQueen'],
       },
     ],
-    visual: { model: 'giant_spider', tint: 0xd070c0, scale: 1.7 },
+    visual: { model: 'proc_drider', scale: 1.45 },
     themes: ['depths', 'fungal', 'ruin'],
     role: 'elite',
     tactic: 'controller',
