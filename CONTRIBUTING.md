@@ -13,6 +13,7 @@ repository root:
 npm install
 npm run dev         # Vite dev server
 npm test            # Vitest: runs every src/**/*.test.ts
+npm run test:speed  # the wall-clock checks, on an otherwise idle machine (not part of npm test or the deploy)
 npm run typecheck   # tsc --noEmit
 npm run build       # typecheck, then a production build into dist/
 npm run preview     # serve dist/ locally after a build

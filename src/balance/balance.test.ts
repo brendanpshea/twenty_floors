@@ -101,7 +101,7 @@ describe('balance bounds (loose: a change that wrecks the game should fail here)
       // Floors 1-3 see only a handful of deaths in 100 runs (a one-death swing is about 2 points), so allow that much noise there.
       expect(bd / bn, `floor ${f.depth} boss vs average combat room`).toBeGreaterThan(rd / rn - (f.depth <= 3 ? 0.02 : 0));
     }
-  }, 90_000);
+  });
 
   it('the other kits stay in a playable range', () => {
     for (const kit of ['b', 'c']) {
@@ -113,7 +113,7 @@ describe('balance bounds (loose: a change that wrecks the game should fail here)
         expect(firstTry(s, floor), `kit ${kit} floor ${floor}`).toBeLessThan(0.98);
       }
     }
-  }, 120_000);
+  });
 });
 
 describe('deep floors with a companion (small samples, independent floors, expert hero; loose bounds)', () => {
@@ -128,5 +128,5 @@ describe('deep floors with a companion (small samples, independent floors, exper
       expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeGreaterThan(depth === 20 ? 0.05 : 0.2); // back at 0.2: boss kits (docs/BOSS_KITS.md) are re-tuned so a kitted floor clears about as often as before
       expect(rate, `floor ${depth} first-attempt clear rate ${rate}`).toBeLessThan(1.01);
     }
-  }, 60_000);
+  });
 });

@@ -39,7 +39,7 @@ describe('the quick party model', () => {
       if (depth > 1) expect(duo.clearRate, `floor ${depth} with an ally`).toBeGreaterThan(0.45);
       expect(duo.clearRate, `floor ${depth} with an ally`).toBeGreaterThanOrEqual(solo.clearRate);
     }
-  }, 60_000);
+  });
 
   it.skipIf(env['BALANCE_MODEL'] !== '1')(
     'table',

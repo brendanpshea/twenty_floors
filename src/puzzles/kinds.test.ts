@@ -68,7 +68,7 @@ describe.each(PUZZLE_KINDS)('%s: framework contract', (kind) => {
     }
   });
 
-  it('generates quickly on average', () => {
+  it.runIf(import.meta.env.MODE === 'speed')('speed: generates quickly on average', () => {
     const t0 = performance.now();
     let n = 0;
     for (const d of DIFFS) {

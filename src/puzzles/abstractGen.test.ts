@@ -124,7 +124,7 @@ describe('abstract picture generator', () => {
     }
   });
 
-  it('generating from an abstract pool is quick', () => {
+  it.runIf(import.meta.env.MODE === 'speed')('speed: generating from an abstract pool is quick', () => {
     const t0 = performance.now();
     let n = 0;
     for (const [side, colour] of [[5, false], [7, false], [10, false], [12, false], [15, false], [10, true], [15, true]] as const) {

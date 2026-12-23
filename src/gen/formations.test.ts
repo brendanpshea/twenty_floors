@@ -471,7 +471,7 @@ describe('determinism and the debug dump', () => {
 });
 
 describe('generation time', () => {
-  it('stays cheap with formations and the terrain pass', () => {
+  it.runIf(import.meta.env.MODE === 'speed')('speed: stays cheap with formations and the terrain pass', () => {
     for (const theme of THEMES) generateFloor({ seed: 0, depth: depthFor(theme, 1), theme });
     const t0 = performance.now();
     let n = 0;

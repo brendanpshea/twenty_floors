@@ -24,7 +24,7 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.test.ts'],
     // The generator and balance sweeps build hundreds of floors per test; on a
-    // slow laptop several exceed Vitest's 5 s default without anything being wrong.
-    testTimeout: 120_000,
+    // slow or busy machine the longest take minutes without anything being wrong. This only stops a hung test.
+    testTimeout: 600_000,
   },
 });

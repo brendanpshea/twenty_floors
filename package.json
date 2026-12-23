@@ -10,7 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:speed": "vitest run --mode speed --maxWorkers=1 -t speed: src/gen/genSpeed.test.ts src/gen/formations.test.ts src/puzzles/kinds.test.ts src/puzzles/abstractGen.test.ts src/puzzles/scenes.test.ts"
   },
   "dependencies": {
     "@tonejs/midi": "^2.0.28",
