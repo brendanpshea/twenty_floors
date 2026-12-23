@@ -146,11 +146,15 @@ describe('death and retry', () => {
       origSet(k, v);
     };
     await game.playRun({ slot: 1, runSeed: 8, depth: 3, pc, shortRestsLeft: 1 });
-    expect(saves.length).toBe(2);
+    // Each try is saved as the floor is entered and again at the death screen (the fall counts, even after a reload there).
+    expect(saves.length).toBe(4);
+    expect(saves.map((raw) => (JSON.parse(raw) as { stats?: { deaths: number } }).stats?.deaths)).toEqual([0, 1, 1, 2]);
     // The run's counters (falls, time) are the one thing a retry changes in the save.
     const strip = (raw: string | undefined): unknown => ({ ...(JSON.parse(raw ?? '{}') as object), savedAt: undefined, stats: undefined });
-    expect(strip(saves[0])).toEqual(strip(saves[1])); // savedAt differs
-    expect(readSave(saves[1] ?? null).character.hp).toBe(1);
+    for (const raw of saves) {
+      expect(strip(raw)).toEqual(strip(saves[0])); // savedAt differs
+      expect(readSave(raw).character.hp).toBe(1);
+    }
   });
 });
 
