@@ -3,6 +3,7 @@ import { floorEpitaph } from '../data/monsterLore';
 import { isSummon } from '../rules/summon';
 import { actionFor, isMoveAction, screenToGrid } from '../input/keymap';
 import type { KeyAction, KeyLike } from '../input/keymap';
+import { inputText } from '../input/device';
 import { Stepper } from '../input/stepper';
 import { THEMES } from '../core/themes';
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
@@ -893,7 +894,7 @@ export class FloorSession {
   private setPrompt(text: string | undefined, ttlMs?: number): void {
     const token = ++this.promptToken;
     if (text === undefined) delete this.state.prompt;
-    else this.state.prompt = text;
+    else this.state.prompt = inputText(text);
     this.pushHud();
     if (text !== undefined && ttlMs) {
       void this.deps.delay(ttlMs).then(() => {
@@ -1002,6 +1003,7 @@ export class FloorSession {
     if (this.disposed) return;
     this.disposed = true;
     this.stepper.stop();
+    this.combat?.detach();
     const r = this.deps.renderer;
     r.setHighlights([]);
     r.followEntity(null);

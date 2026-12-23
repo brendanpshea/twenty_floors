@@ -40,6 +40,7 @@ import {
   VAULT_RULE,
   vaultLoot,
 } from '../rules';
+import { theName } from '../rules/bossNames';
 import { cacheAtPick, cacheInfo, searchCache, searchable } from './search';
 import { gateAt, gateShut, gateText, giveKey, nearGate, restedAtDoor, seenGateCell, settleKey, useGate, withoutKey } from './lock';
 import { noteRoom, shortRestEscape } from './escape';
@@ -149,7 +150,8 @@ export class Explore {
   /** After a fight: begin another at once if spotted hostiles remain in reach. */
   async recheckAggro(): Promise<void> {
     const { state } = this.ctx;
-    if (state.mode !== 'explore' || state.finished || this.walking) return;
+    // Not while a rest, a chest or a lock is being played out: the next step checks again.
+    if (state.mode !== 'explore' || state.finished || this.occupied) return;
     const trigger = this.combatTrigger();
     if (trigger) {
       this.goal = null;
@@ -261,7 +263,7 @@ export class Explore {
 
   async tap(pick: PickResult): Promise<void> {
     const { state } = this.ctx;
-    if (this.puzzleOpen) return;
+    if (this.puzzleOpen || this.resting) return;
     const chest =
       state.chests.find((c) => c.id === pick.entityId) ??
       (pick.cell ? state.chests.find((c) => samePos(c.pos, pick.cell as GridPos)) : undefined);
@@ -687,7 +689,8 @@ export class Explore {
           return;
         }
         if (sprung) break;
-        if (samePos(step, state.plan.exit)) {
+        // Only a walk TO the stairs takes them: a path that merely crosses them goes on.
+        if (samePos(step, state.plan.exit) && samePos(g.cell, step)) {
           this.goal = null;
           if (await this.takeStairs()) return;
           break;
@@ -808,7 +811,7 @@ export class Explore {
   async openChest(chestId: string): Promise<void> {
     const { state, deps } = this.ctx;
     const chest = state.chests.find((c) => c.id === chestId);
-    if (!chest || chest.opened || state.finished || this.puzzleOpen) return;
+    if (!chest || chest.opened || state.finished || this.occupied) return;
     // Every chest knows how many ordinary chests the floor has, so the floor's treasure stays where the economy expects it;
     // the boss's hoard is the rules' boss chest (about two and a half ordinary chests, and a chance of magic gear).
     if (chest.vault) return this.openVault(chest);
@@ -828,10 +831,7 @@ export class Explore {
     const cache = share > 0 ? { cacheShare: share, ...(first && hasCaches ? { noConsumable: true } : {}) } : undefined;
     const grade = await this.lockPuzzle(chest, boss, ordinary, lootRng, fit, tome, cache);
     if (state.finished) return;
-    chest.opened = true;
     const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit, tome, cache);
-    // The pity counter moves with the opened boss chest: back to 0 when a tome drops, else one more (it is kept when the floor is cleared).
-    if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
     if (!boss) {
       const index = state.chests.filter((c) => !c.boss && !c.vault && !c.key).findIndex((c) => c.id === chestId);
@@ -843,17 +843,31 @@ export class Explore {
     deps.ui.banner(`${gradeWords(grade)} ${describeLoot(loot)}`);
     deps.audio.play('chestOpen');
     deps.audio.play('coins', { delay: 0.45 });
-    await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
-
+    await this.openLid(chest);
+    // The pity counter moves with the opened boss chest: back to 0 when a tome drops, else one more (it is kept when the floor is cleared).
+    if (boss && state.depth >= TOME_RULE.minDepth) state.tomePity = loot.items.some((i) => tomeAbilityOf(i.itemId)) ? 0 : state.tomePity + 1;
     await this.payOut(chest, loot, boss ? 'boss' : 'chest');
+  }
+
+  /**
+   * The lid swings up. The floor takes no input meanwhile (a fight begun now would not know the hero that is about to get the loot), and the
+   * chest counts as opened only when its loot is handed over, so a snapshot written during the animation never holds an empty chest.
+   */
+  private async openLid(chest: ChestState): Promise<void> {
+    this.resting = true;
+    try {
+      await this.ctx.guard(this.ctx.deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
+    } finally {
+      this.resting = false;
+    }
+    chest.opened = true;
   }
 
   /** The guard room's key chest: no lock puzzle, no loot but the key. */
   private async openKeyChest(chest: ChestState): Promise<void> {
     const { deps } = this.ctx;
-    chest.opened = true;
     deps.audio.play('chestOpen');
-    await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
+    await this.openLid(chest);
     giveKey(this.ctx);
   }
 
@@ -864,11 +878,10 @@ export class Explore {
   private async openVault(chest: ChestState): Promise<void> {
     const { state, deps } = this.ctx;
     const loot = vaultLoot(state.depth, state.floorRng.fork(`chest:${chest.id}`), { fit: lootFitFor(state.pc, state.companion?.state) });
-    chest.opened = true;
     deps.ui.banner(`Vault: ${describeLoot(loot)}`);
     deps.audio.play('chestOpen');
     deps.audio.play('coins', { delay: 0.45 });
-    await this.ctx.guard(deps.renderer.playAnim(chest.id, 'attack', { facing: chest.pos }), 1500);
+    await this.openLid(chest);
     await this.payOut(chest, loot, 'vault');
   }
 
@@ -887,7 +900,7 @@ export class Explore {
     state.pc = next;
     this.ctx.rebuildPlayer();
     deps.renderer.floatText(chest.id, `+${loot.gold} gold`, 'info');
-    if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, 'Potion found', 'heal');
+    if (loot.items.length > 0) deps.renderer.floatText(state.player.pos, loot.items.length === 1 ? (names[1] as string) : `${loot.items.length} items found`, 'heal');
     this.ctx.say(`${state.pc.build.name} finds ${names.join(' and ')}.`);
     deps.ui.loot({ source, gold: loot.gold, items: loot.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });
     this.ctx.hud();
@@ -943,10 +956,11 @@ export class Explore {
     const kind = deps.options.puzzle ?? pickKind(pick, skill, state.puzzleKinds);
     const difficulty = deps.options.puzzleLevel ?? nextDifficulty(skill, kind, state.depth);
     const spec: PuzzleSpec = { kind, seed: state.floorRng.fork(`puzzle:${chest.id}`).int(1, 2_000_000_000), difficulty, theme: state.plan.theme, floor: state.depth };
-    const bossName = state.monsters.find((m) => m.boss)?.creature.name;
+    const bossMon = state.monsters.find((m) => m.boss)?.creature;
+    const bossName = bossMon ? theName(bossMon).replace(/^the /, 'The ') : undefined;
     const req: PuzzleRequest = {
       spec,
-      title: boss ? (bossName ? `The ${bossName}'s Hoard` : "The Warden's Hoard") : (CHEST_NAMES[state.plan.theme] ?? 'Ironbound Chest'),
+      title: boss ? (bossName ? `${bossName}'s Hoard` : "The Warden's Hoard") : (CHEST_NAMES[state.plan.theme] ?? 'Ironbound Chest'),
       rewards: rewardWords(state.depth, lootRng, boss, ordinary, fit, tome, cache),
       preview: rewardPreview(state.depth, lootRng, boss, ordinary, fit, tome, cache),
       dressing: {
@@ -1102,7 +1116,7 @@ export class Explore {
   /** Use a consumable outside combat: a healing potion heals, a timed potion starts its effect for the next fights. */
   useItem(actionId: string): void {
     const { state, deps } = this.ctx;
-    if (this.walking || state.mode !== 'explore' || !(actionId.startsWith('drink_') || actionId.startsWith('use_'))) return;
+    if (this.walking || this.resting || state.mode !== 'explore' || !(actionId.startsWith('drink_') || actionId.startsWith('use_'))) return;
     const itemId = actionId.slice(actionId.indexOf('_') + 1);
     const item = getItem(itemId);
     const next = syncFromCreature(state.pc, state.player);

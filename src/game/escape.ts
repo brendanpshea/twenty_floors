@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { Creature, FloorPlan, GridPos, NavGrid } from '../core/types';
 import { MONSTERS } from '../data/monsters';
 import { ESCAPES, freeCellNear, keyholderRoom, mistRegain, planCoffin, type EscapePlan, type EscapeSpec } from '../rules/escape';
+import { theName } from '../rules/bossNames';
 import { openGate } from './lock';
 import { isSeen, samePos, setEntityVisible, type EscapeState, type FloorState, type MonsterState, type SessionCtx } from './floorState';
 
@@ -91,7 +92,8 @@ export function settleEscape(ctx: SessionCtx): boolean {
   deps.renderer.setEntityState(c.id, { selected: false, targetable: false });
   state.shownDead.delete(c.id);
   state.shownHp.set(c.id, c.hp);
-  ctx.say(esc.plan.kind === 'vampire' ? `The ${c.name} is gone in a mist. It will lie in its coffin.` : `The ${c.name} is gone, with the key.`);
+  const who = theName(c).replace(/^the /, 'The ');
+  ctx.say(esc.plan.kind === 'vampire' ? `${who} is gone in a mist. It will lie in its coffin.` : `${who} is gone, with the key.`);
   ctx.reveal();
   return true;
 }

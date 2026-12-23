@@ -1,4 +1,4 @@
-import { tapWord, usesPointer } from '../input/device';
+import { inputText, tapWord, usesPointer } from '../input/device';
 import type { GameUi, HelpMode, HintRequest, HudModel } from '../core/types';
 import type { FloorState } from './floorState';
 import { samePos } from './floorState';
@@ -257,7 +257,7 @@ export class HintDirector {
     this.prefs.markHint(def.id);
     this.showing = { def: { id: def.id, kind: def.kind, text: () => def.text, when: () => true, done: () => false }, id: def.id };
     this.lastShown = this.now();
-    const req: HintRequest = { id: def.id, text: def.text };
+    const req: HintRequest = { id: def.id, text: inputText(def.text) };
     if (def.anchor !== undefined) req.anchor = def.anchor;
     this.ui.showHint(req, (result) => {
       if (this.showing?.id === def.id) this.showing = null;

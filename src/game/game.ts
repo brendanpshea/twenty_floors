@@ -359,6 +359,7 @@ export class Game {
       if (outcome.type === 'saveQuit') {
         // Back to the title with the save and the floor snapshot kept.
         session.dispose();
+        writeSave(storage, { ...run, pc: session.entryCharacter }); // the time played counts
         return 'quit';
       }
       if (outcome.type === 'abandon') {
@@ -371,6 +372,7 @@ export class Game {
         if (!stats.retried.includes(run.depth)) stats.retried.push(run.depth);
         // A dead hero is never resumed: the snapshot goes before the death screen (a reload there starts the floor over, as Retry does).
         deleteResume(storage, run.slot);
+        writeSave(storage, { ...run, pc: session.entryCharacter }); // the fall counts, also after a reload here
         const choice = await ui.showDeath({ depth: run.depth, killedBy: outcome.killedBy });
         session.dispose();
         if (choice === 'quit') {

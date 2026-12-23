@@ -587,7 +587,6 @@ export class CombatController {
       state.restHintShown = true;
       this.ctx.prompt('Short rest anywhere safe, twice. Campfires fully heal, once each.', 9000);
     }
-    this.offInput();
     this.onEnded();
   }
 
@@ -1411,6 +1410,8 @@ export class CombatController {
     if (turn.movementLeft > 0 && this.reach.size > 0) return true;
     const player = this.ctx.state.player;
     const useful = (a: ActionDef): boolean => {
+      // An unspent action can still Dash or Dodge: never take that choice away. (Disengage is no use without movement.)
+      if (a.cost === 'action' && !turn.actionUsed && (a.effects?.includes('dash') || a.effects?.includes('dodge'))) return true;
       if (a.effects?.includes('dash') || a.effects?.includes('dodge') || a.effects?.includes('disengage')) return false;
       if (a.cost === 'bonus') return !!a.heal && !a.damage ? player.hp < player.maxHp : true;
       // Action Surge (free) is worth it once the attacks are spent; the off-hand attack (free for Nick) as soon as it can be made.
@@ -1427,7 +1428,7 @@ export class CombatController {
     if (this.hasUsefulOptions()) return;
     void (async () => {
       await this.ctx.deps.delay(PAUSE.autoEnd);
-      if (token !== this.autoEndToken || !this.playerTurn || this.ctx.state.finished) return;
+      if (token !== this.autoEndToken || !this.playerTurn || this.ctx.state.finished || this.ctx.deps.ui.modalOpen?.() === true) return;
       await this.endTurn();
     })();
   }

@@ -3081,6 +3081,17 @@
     width: max-content;
     max-width: 100%;
   }
+  /* Each has its own place: the prompt above the suggestion, the rider chips over End Turn. */
+  .tf-bc > .tf-suggest:not([hidden]) ~ .tf-prompt.is-open {
+    margin-bottom: 36px;
+  }
+  .tf-bc > .tf-riders:not([hidden]) {
+    bottom: 58px;
+    left: calc(100% + 6px);
+    transform: none;
+    width: 116px;
+    max-width: none;
+  }
 }
 
 @media (max-height: 500px) and (orientation: landscape) {

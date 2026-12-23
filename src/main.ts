@@ -89,24 +89,29 @@ function browserStorage(): StorageLike {
   const memory = new Map<string, string>();
   return {
     get: (k) => {
+      // A value that did not fit in localStorage is newer than what is there.
+      const kept = memory.get(k);
+      if (kept !== undefined) return kept;
       try {
         return window.localStorage.getItem(k);
       } catch {
-        return memory.get(k) ?? null;
+        return null;
       }
     },
     set: (k, v) => {
       try {
         window.localStorage.setItem(k, v);
+        memory.delete(k);
       } catch {
         memory.set(k, v);
       }
     },
     remove: (k) => {
+      memory.delete(k);
       try {
         window.localStorage.removeItem(k);
       } catch {
-        memory.delete(k);
+        /* nothing stored there */
       }
     },
   };

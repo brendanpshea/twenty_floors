@@ -1786,6 +1786,17 @@ Rules and table: `docs/DESIGN.md`, "Attackable objects". Fifteen kinds in `src/c
 
 An object is a Creature of faction `object` (`src/rules/objects.ts`): DMG armor class by material and hit points by size, no turn, never in the initiative, attacked only by the hero's side. Placement `src/gen/objects.ts` (floor 2 on; spawners floor 3 on), bot and companion policy `src/rules/objectPolicy.ts`, badges `src/game/objectMarks.ts`. In the UI: a blast square preview on hover or aim, tooltips, round badges (hatch countdown, padlock, anchor gem), a break sound and a floor decal (the twelve `broken_*` decals). Models: pack models for keg, crate, coffin, altar, cage and vases (`src/render/objectModels.ts`), code-built models for jar, coil, pod, egg sac, idol, soul jar, canopic jar and cocoon (`src/render/objectProcModels.ts`). Switches: `OBJECT_TUNING.enabled`; harness knobs `KF_OBJECTS=off`, `KF_OBJSTATS=1`, `OBJECTFIT=1` (anchors: up to 45 points harder in the lich 17 room with its bane in the pack, little else; docs/BALANCE.md).
 
+## Review fixes (23 December 2026)
+
+- **Input is held during a rest, a cast or a chest lid** (`Explore.resting`): a tap could walk the hero into a fight, or drink a potion, before the rest or the loot was applied. A chest counts as opened only when its loot is handed over (`Explore.openLid`), so a snapshot in between never loses the loot or the key.
+- **The stairs are taken only by a walk to them.** A path that crosses them goes on, open or sealed.
+- **The turn no longer ends by itself while the action can still Dash or Dodge** (`CombatController.hasUsefulOptions`).
+- **Saves:** a value that does not fit in localStorage is read back from memory instead of the stale stored one; deaths and time played are saved at the death screen and on save and quit.
+- **Phone landscape:** the rider chips stand over End Turn, and the prompt stacks above the suggestion.
+- **Wording:** no article before named bosses, prompts and one-off hints say "Click" to a mouse player, the chest pop-up names the item.
+
+Tests: `src/game/flowGuards.test.ts`. Open question: Banishment on a lone boss wins the fight at once (house rule, `settleHolds`).
+
 ## Balance harnesses
 
 Every harness, its switch, what it measures, its run time and the latest numbers are in `docs/BALANCE.md`. The difficulty target is a first-try whole-floor clear of 72 - 1.4 x (floor - 3) percent (plus or minus 8) for the expert hero with a Blink Dog.

@@ -114,11 +114,15 @@ function nameOf(combat: CombatApi, hero: Creature, target: Creature): string {
   return `${target.name} to the ${compass(hero.pos, target.pos)}`;
 }
 
-const the = (s: string): string => `the ${s}`;
+/** "the nearest Goblin", but "Grisk the Red-Handed" for a named boss. */
+const theTarget = (combat: CombatApi, hero: Creature, target: Creature): string => {
+  const name = nameOf(combat, hero, target);
+  return target.epithet && name === target.name ? name : `the ${name}`;
+};
 
 function actionText(combat: CombatApi, nav: NavGrid, hero: Creature, a: ActionDef, cmd: Extract<Command, { type: 'action' }>): string {
   const target = cmd.targetId ? combat.creature(cmd.targetId) : undefined;
-  const who = target ? the(nameOf(combat, hero, target)) : '';
+  const who = target ? theTarget(combat, hero, target) : '';
   const chance = target ? combat.hitChance(a.id, target.id) : null;
   const hpLine = `HP ${hero.hp}/${hero.maxHp}`;
   const heal = a.heal ? Math.round(averageDice(a.heal)) : 0;
@@ -192,7 +196,7 @@ function moveText(combat: CombatApi, nav: NavGrid, hero: Creature, path: GridPos
     // Does the new spot make a shove into a hazard possible?
     const occ = (p: GridPos): boolean => combat.creatures().some((o) => isAlive(o) && o !== hero && o.pos.x === p.x && o.pos.y === p.y);
     const plan = planPush(nav, (p) => occ(p) && !(p.x === near.pos.x && p.y === near.pos.y), near.pos, Math.sign(near.pos.x - dest.x), Math.sign(near.pos.y - dest.y), 1);
-    const nm = the(nameOf(combat, hero, near));
+    const nm = theTarget(combat, hero, near);
     if (plan.hazard) return `Move next to ${nm} — from there you can shove it into ${hazardWords(plan.hazard.kind === 'lava' ? 'lava' : 'fall').into}.`;
     return `Move next to ${nm} to attack it.`;
   }
@@ -200,12 +204,12 @@ function moveText(combat: CombatApi, nav: NavGrid, hero: Creature, path: GridPos
     const r = ranged.targeting.range;
     const shootable = enemies.find((e) => dist(dest, e) <= r && dist(dest, e) > 1 && nav.hasLineOfSight(dest, e.pos));
     const couldBefore = enemies.some((e) => dist(hero.pos, e) <= r && nav.hasLineOfSight(hero.pos, e.pos));
-    if (shootable && !couldBefore) return `Move to a spot where you can shoot ${the(nameOf(combat, hero, shootable))}.`;
+    if (shootable && !couldBefore) return `Move to a spot where you can shoot ${theTarget(combat, hero, shootable)}.`;
   }
   const away = Math.min(...enemies.map((e) => dist(dest, e)));
-  if (away > now) return `Back away from ${the(nameOf(combat, hero, nearestTo(hero.pos)))}.`;
-  if (nav.coverBetween(near.pos, dest) > 0 && dist(dest, near) >= 2) return `Move behind cover from ${the(nameOf(combat, hero, near))}.`;
-  if (away < now) return `Move closer to ${the(nameOf(combat, hero, near))}.`;
+  if (away > now) return `Back away from ${theTarget(combat, hero, nearestTo(hero.pos))}.`;
+  if (nav.coverBetween(near.pos, dest) > 0 && dist(dest, near) >= 2) return `Move behind cover from ${theTarget(combat, hero, near)}.`;
+  if (away < now) return `Move closer to ${theTarget(combat, hero, near)}.`;
   return 'Move to safety.';
 }
 

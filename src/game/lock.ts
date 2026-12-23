@@ -3,6 +3,7 @@ import { KEY_ITEM_ID } from '../data/keys';
 import { rollForce, syncFromCreature } from '../rules';
 import { cellDistance } from './fog';
 import { isSeen, livingMonsters, samePos, type FloorState, type LockState, type MonsterState, type SessionCtx } from './floorState';
+import { theName } from '../rules/bossNames';
 import { LOCK_RULE } from '../rules/vault';
 
 /**
@@ -288,7 +289,7 @@ export function settleKey(ctx: SessionCtx, animate = true): void {
   }
   const carrier = state.monsters.find((m) => m.creature.id === lock.carrierId);
   if (carrier && (carrier.creature.dead || carrier.creature.hp <= 0)) {
-    ctx.say(`The ${carrier.creature.name} drops the key.`);
+    ctx.say(`${theName(carrier.creature).replace(/^the /, 'The ')} drops the key.`);
     deps.renderer.floatText(carrier.creature.pos, 'Key', 'info');
     deps.renderer.setEntityState(carrier.creature.id, { keyed: false });
     giveKey(ctx);
