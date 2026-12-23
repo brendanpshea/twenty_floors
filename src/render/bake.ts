@@ -7,6 +7,8 @@ import { BAKE_LIGHT_SCALE } from './lightPools';
 import { SURFACE_TUNING, surfaceSetFor } from './surfaceGen';
 
 const WHITE = new Color(1, 1, 1);
+/** Indoor themes: extra ambient baked into floors, walls and props, so a room reads to its corners. */
+const ROOM_LIFT = 1.2;
 
 /**
  * Bakes plan lights and a cheap ambient-occlusion term onto the lattice of cell
@@ -33,6 +35,7 @@ export class Bake {
       const k = kinds[y * W + x];
       return k === CellKind.Wall || k === CellKind.Void;
     };
+    const lift = look.skyTop === undefined ? ROOM_LIFT : 1;
     // Ambient + AO per corner, and mean standing height for distance falloff.
     const cornerY = new Float32Array(lw * this.lh);
     // Cavity (surface themes): extra darkening where the floor meets a wall, deepest in inside corners.
@@ -54,7 +57,7 @@ export class Bake {
         let ao = open === 4 ? 1 : open === 0 ? 0.45 : 0.45 + open * 0.14;
         if (cavity > 0 && open > 0 && open < 4) ao *= 1 - cavity * (open === 1 ? 1 : open === 2 ? 0.8 : 0.45);
         const o = (j * lw + i) * 3;
-        const v = (look.baseLight / ENTITY_LIGHT) * ao;
+        const v = (look.baseLight / ENTITY_LIGHT) * ao * lift;
         lat[o] = v;
         lat[o + 1] = v;
         lat[o + 2] = v;

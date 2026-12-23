@@ -9,7 +9,7 @@ import type { Figure } from './standins';
 import { dressFur } from './furFolk';
 import { applyHeroSkin, heroRigOf } from './heroSkin';
 import { buildAccessory } from './accessories';
-import { addOutline, creatureLookFor, type CreatureLookSpec, outlineWanted, patchBody } from './creatureLook';
+import { LOOK_TUNING, PARTY_LOOK, addOutline, creatureLookFor, type CreatureLookSpec, outlineWanted, patchBody } from './creatureLook';
 import { stripModel } from './stripComponents';
 import { undeadPlanFor } from './undeadPlan';
 import { applyMissing, attachUndead, isRigEye, lookSpecFor, tintRigEyes } from './undeadWear';
@@ -35,6 +35,8 @@ export interface ModelLook {
   /** The role to draw auto gear for, with the id that seeds the draw. Ignored when the visual names its own accessories. */
   gearRole?: GearRole;
   seed?: string;
+  /** The hero or the companion: the look that keeps them readable in the dark (PARTY_LOOK). */
+  party?: 'player' | 'ally';
   /** The monster's creature type: picks the shading look (src/render/creatureLook.ts) and the outline. */
   creatureType?: CreatureType;
   /** The monster definition id and whether it is a boss or named creature: painted face, skin tone and hair draw from them. */
@@ -206,6 +208,7 @@ export class ModelCache {
     const ghost = entry.url.includes('ghost');
     const tintColor = tint !== undefined ? new Color(1, 1, 1).lerp(new Color(tint), ghost ? 0.85 : 0.35) : null;
     let spec = creatureLookFor(extra?.look?.creatureType);
+    if (!spec && extra?.look?.party && LOOK_TUNING.enabled) spec = PARTY_LOOK[extra.look.party];
     if (spec && extra?.look?.lift) spec = liftSpec(spec);
     if (spec && sil?.shimmer) spec = { ...spec, shimmer: { color: 0xc8ffd8, speed: 5, scale: 4, alpha: 0.45, glow: 0.5 } };
     const baseOpacity = sil?.opacity ?? (ghost ? 0.72 : (spec?.opacity ?? 1));

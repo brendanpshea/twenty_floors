@@ -1,6 +1,6 @@
 import { Vector2, Vector3 } from 'three';
 
-/** Soft light around the camera target, applied to the floor shader only (never to characters). */
+/** Soft light around the hero (the camera target when there is no hero), applied to the floor shader only (never to characters). */
 export const heroUniforms = {
   uHeroP: { value: new Vector3() },
   uHeroC: { value: new Vector3(0.4, 0.4, 0.4) },

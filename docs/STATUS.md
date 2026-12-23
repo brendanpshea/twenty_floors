@@ -1797,6 +1797,18 @@ An object is a Creature of faction `object` (`src/rules/objects.ts`): DMG armor 
 
 Tests: `src/game/flowGuards.test.ts`. Decided by the owner: Banishment on a lone boss still wins the fight at once (house rule, `settleHolds`).
 
+## Brighter rooms, floor map and two stairs (23 December 2026)
+
+Rules: `docs/DESIGN.md`, "Floor map" and "A choice of stairs".
+
+- **Hero and rooms.** The hero and companion are lifted and rim-lit (`PARTY_LOOK`, `src/render/creatureLook.ts`), the hero's light follows the hero and not the camera, indoor rooms are baked 20% brighter (`ROOM_LIFT`), the camera sits closer (`coverageCellsLarge`) and frames the first room on arrival (`frameArrival`).
+- **Beyond the walls.** `src/render/backdrop.ts`: one dim faceted rock sheet instead of an empty colour. The forest and the fen get undergrowth (`ThemeLook.under`); ice, peaks and ruin keep their sky.
+- **Tips** wait while a boss, parley or cage card or the map is up (CSS, `src/ui/hud.css`).
+- **Map.** Model `src/game/floorMap.ts`, screen `src/ui/floorMap.ts`, `GameUi.showMap`. On a phone the map button carries the floor's number in place of the floor label.
+- **Stairs.** `forkThemes` (`src/core/themes.ts`) redraws the run from the side floor; `RunState.route` and `SaveGame.route` hold the themes once a side stair was taken (absent: the seed's plan), `HubSave.fork` the pick in the hub. `src/game/stairs.ts` reads the cards' facts from the generated floors. The autoplay bot always takes the main stairs, so the balance numbers are unchanged.
+
+Tests: `src/core/forkThemes.test.ts`, `src/game/stairs.test.ts`, `src/game/floorMap.test.ts`.
+
 ## Balance harnesses
 
 Every harness, its switch, what it measures, its run time and the latest numbers are in `docs/BALANCE.md`. The difficulty target is a first-try whole-floor clear of 72 - 1.4 x (floor - 3) percent (plus or minus 8) for the expert hero with a Blink Dog.

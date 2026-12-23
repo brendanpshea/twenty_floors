@@ -18,7 +18,7 @@ export const CAMERA_TUNING = {
   /** Side, in grid cells, of the square of floor kept inside the clear part of the screen (the part the HUD leaves free). Phones. */
   coverageCellsPhone: 5.5,
   /** Same, large tablet / desktop: the hero's room and its neighbours. */
-  coverageCellsLarge: 9,
+  coverageCellsLarge: 7.5,
   /** The default distance never goes below this (closer is only for the player's own zoom) or above `defaultMaxDist`. */
   defaultMinDist: 13,
   defaultMaxDist: 36,

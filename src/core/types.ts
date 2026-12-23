@@ -1628,6 +1628,8 @@ export type InnAfter = 'again' | 'inn' | 'title';
 export interface HubSave {
   cleared: number;
   levelTaken: boolean;
+  /** The other stairs are picked (absent: the main ones). */
+  fork?: true;
 }
 
 /** What a run keeps count of for its victory screen. */
@@ -1684,6 +1686,8 @@ export interface SaveGame {
   tomePity?: number;
   /** The run so far, for the victory summary (absent in older saves: counted from here). */
   stats?: RunStats;
+  /** The themes of the run's floors, once the hero has taken a side stair (absent: the ones the run seed plans). */
+  route?: ThemeId[];
   /**
    * Saved in the hub between floors: `depth` is then the NEXT floor, `character` and `companion` are the hub's (cleared-floor
    * rewards already granted, purchases and gear changes made). Continue reopens the hub from here; nothing is granted again.
@@ -2307,6 +2311,8 @@ export interface Renderer3D {
   followEntity(id: string | null): void;
   /** Tell the renderer when the hero is exploring (not fighting): the camera then follows it with a dead zone instead of centring it. */
   setExploreProbe?(fn: () => boolean): void;
+  /** A floor was just entered: put the middle of the room in view (`cells`), not the hero in its doorway, in the middle of the screen. The hero stays in view. */
+  frameArrival?(cells: GridPos[]): void;
   /** Follow the hero again after a drag or look-around (a new move started). */
   resumeFollow?(): void;
   /** One zoom step: the camera distance times `factor` (below 1 is closer), kept as the player's own zoom. */
@@ -2607,6 +2613,8 @@ export type UiIntent =
   | { type: 'camera'; action: 'zoomIn' | 'zoomOut' | 'recenter' }
   /** Open the in-dungeon inventory (explore mode only; ignored in a fight). */
   | { type: 'openInventory' }
+  /** Open the floor map (explore mode only). */
+  | { type: 'openMap' }
   | { type: 'selectCreature'; creatureId: string };
 
 /** One line of a before-and-after comparison, e.g. "Damage  1d8+3 (7.5) → 1d12+3 (9.5)". */
@@ -2720,10 +2728,23 @@ export interface HintRequest {
 }
 
 /** What the between-floors hub shows. */
+/** One way down from the hub: what can be seen of the floor below from its stairs. */
+export interface StairsOption {
+  id: 'main' | 'side';
+  themeName: string;
+  tagline: string;
+  /** Who lives there, most common first: "undead, fiends". */
+  foes: string;
+  /** What sets the floor apart: "Vault", "Locked boss door", "4 chests", "Lava". */
+  features: string[];
+}
+
 export interface HubModel {
   /** The floor about to be entered. */
   nextDepth: number;
   nextThemeName: string;
+  /** Two ways down, when there is a choice: the picked one is what Descend takes. */
+  stairs?: { options: StairsOption[]; chosen: StairsOption['id'] };
   /**
    * `character.inventory` lists everything owned, including equipped items
    * (which are also named in `character.equipped`).
@@ -2831,6 +2852,8 @@ export type HubIntent =
   | { type: 'removeCollar' }
   /** Read a stat tome from the pack (out of combat). */
   | { type: 'read'; itemId: string }
+  /** Pick which stairs Descend takes. */
+  | { type: 'chooseStairs'; id: StairsOption['id'] }
   | { type: 'descend' };
 
 /** The intents of the pack screen, shared by the hub and the in-dungeon inventory (the dungeon adds drinking a potion). */
@@ -2967,6 +2990,8 @@ export interface GameUi {
   showHowToPlay(opts?: { controls?: boolean }): Promise<void>;
   /** The in-dungeon inventory (out of combat): `onIntent` applies each change and returns the updated model. Resolves when it is closed. */
   showInventory(model: GearModel, onIntent: (intent: GearIntent) => GearModel): Promise<void>;
+  /** The floor map. Resolves with the explored cell the player picked to walk to, or null when it is just closed. Optional: headless fakes have none. */
+  showMap?(model: FloorMapModel): Promise<GridPos | null>;
   /**
    * Play a chest's lock puzzle as a modal over the (paused) game. Always
    * resolves: forcing the lock or closing the puzzle gives outcome 'skipped'
@@ -2992,6 +3017,20 @@ export interface GameUi {
   showInn?(model: InnModel): Promise<InnChoice>;
   /** The card after a game at the inn. */
   showInnResult?(view: InnResultView): Promise<InnAfter>;
+}
+
+export type MapMarkKind = 'hero' | 'companion' | 'stairs' | 'stairsShut' | 'chest' | 'campfire' | 'lock' | 'cache' | 'trap' | 'foe' | 'unexplored';
+
+/** The floor map: only what the hero has seen (src/game/floorMap.ts builds it, src/ui/floorMap.ts draws it). */
+export interface FloorMapModel {
+  title: string;
+  width: number;
+  height: number;
+  /** Per cell: 0 not seen, 1 floor, 2 wall, 3 water, 4 a drop or lava. */
+  cells: Uint8Array;
+  /** Camera yaw in radians: the map is turned so that up on it is away from the camera. */
+  yaw: number;
+  marks: { kind: MapMarkKind; pos: GridPos }[];
 }
 
 /** What the disguise talk card shows (src/game/disguiseTalk.ts builds it, src/ui/talk.ts draws it). */

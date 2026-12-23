@@ -612,6 +612,21 @@ framed once. On the hero's turn the backed-off zoom returns, and the camera rece
 view the player has moved by hand is left alone during enemy turns. Skip speed and reduced motion cut instead of easing.
 Pause menu: "Reset camera view" restores the default zoom and recentres.
 
+## Floor map
+
+A button beside the bag (V, or M outside a fight) opens a map of the ground the hero has seen, turned the way the camera
+looks. It marks the hero, the companion, the stairs, unopened chests, unused campfires, a shut lock, noticed caches and
+traps, foes in view, and a "?" where seen ground runs on into the dark. Nothing unseen is ever drawn. Picking a place walks
+there exactly as a tap on the floor does (and stops for the same reasons).
+
+## A choice of stairs (HOUSE RULE)
+
+Before floors 4 to 19 the hub usually offers two ways down: the floor the run planned, and another theme that fits the
+depth and has not been seen this run. Each card names the theme, the two commonest kinds of creature, and what the floor
+has (vault or locked boss door, chests, drops or lava, water or ice), read from the real floor, so it never lies. Taking
+the side stairs redraws the later floors, so no theme comes back. Both floors use the budgets already tuned for their
+theme and depth, and neither pays more. Floors 1 to 3 and the lair have one way down.
+
 ## Controls: touch, mouse and keyboard
 
 One game, three ways to play. Touch is unchanged. The keyboard map lives in
@@ -635,7 +650,7 @@ targets (only those the aimed action can hit, when aiming). Space or Enter
 uses the aimed action, otherwise ends the turn (same confirm rules as the
 button). Esc: cancel aiming, then close a hint, then the pause menu. F uses
 what is next to the hero or walks to the nearest chest or campfire; R rests;
-I or C inventory; M the More menu; X Dodge; B or G companion stance; H or ?
+I or C inventory; V the floor map (M too, outside a fight); M the More menu in a fight; X Dodge; B or G companion stance; H or ?
 help. In menus the arrow keys move focus, Tab also works, Enter activates and
 Esc backs out. Keys are ignored in text fields and with Ctrl, Alt or Meta held.
 

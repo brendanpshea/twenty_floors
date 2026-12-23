@@ -180,18 +180,25 @@ export interface RunPlanOptions {
  */
 export function planRunThemes(runSeed: number, opts: RunPlanOptions = {}): ThemeId[] {
   const fixed = Math.max(0, Math.min(TOTAL_FLOORS, opts.fixedFloors ?? FIXED_THEME_FLOORS));
-  const ids = (Object.keys(THEME_RANGE) as ThemeId[]).filter((id) => id !== 'lair');
-  const fits = (id: ThemeId, d: number): boolean => THEME_RANGE[id][0] <= d && THEME_RANGE[id][1] >= d;
+  const start = Array.from({ length: fixed }, (_, k) => themeForDepth(k + 1));
+  // No draw worked (not seen in practice): the fixed run.
+  return drawThemes(runSeed, 'themes', start, 200) ?? Array.from({ length: TOTAL_FLOORS }, (_, k) => themeForDepth(k + 1));
+}
+
+const fits = (id: ThemeId, d: number): boolean => THEME_RANGE[id][0] <= d && THEME_RANGE[id][1] >= d;
+const DRAWN: ThemeId[] = (Object.keys(THEME_RANGE) as ThemeId[]).filter((id) => id !== 'lair');
+
+/** The whole run's themes after `start` (its first floors), or null when no draw fills every floor. */
+function drawThemes(runSeed: number, label: string, start: readonly ThemeId[], attempts: number): ThemeId[] | null {
   // Draw a run floor by floor; a draw that paints itself into a corner is thrown away and redrawn.
-  for (let attempt = 0; attempt < 200; attempt++) {
-    const rng = new Rng(hashSeed(runSeed, `themes:${attempt}`));
-    const out: ThemeId[] = [];
-    for (let d = 1; d <= fixed; d++) out.push(themeForDepth(d));
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const rng = new Rng(hashSeed(runSeed, `${label}:${attempt}`));
+    const out: ThemeId[] = [...start];
     const used = new Set<ThemeId>(out);
     let stuck = false;
     while (out.length < TOTAL_FLOORS - 1) {
       const d = out.length + 1;
-      const open = ids.filter((id) => !used.has(id) && fits(id, d));
+      const open = DRAWN.filter((id) => !used.has(id) && fits(id, d));
       if (open.length === 0) {
         stuck = true;
         break;
@@ -208,6 +215,23 @@ export function planRunThemes(runSeed: number, opts: RunPlanOptions = {}): Theme
     out.push('lair');
     return out;
   }
-  // No draw worked (not seen in practice): the fixed run.
-  return Array.from({ length: TOTAL_FLOORS }, (_, k) => themeForDepth(k + 1));
+  return null;
+}
+
+/**
+ * The other stairs of floor `depth` (HOUSE RULE: a choice of floor): the whole run's themes if the hero takes them, or null when there is
+ * no second way. `route` is the run as it stands. The other floor has a theme that suits the depth and has not been seen yet; the
+ * floors after it are drawn again, so no theme comes back later. Floors 1 to 3 (tuned on their themes) and the lair have one way down.
+ */
+export function forkThemes(runSeed: number, route: readonly ThemeId[], depth: number): ThemeId[] | null {
+  if (depth <= FIXED_THEME_FLOORS || depth >= TOTAL_FLOORS) return null;
+  const past = route.slice(0, depth - 1);
+  const open = DRAWN.filter((id) => fits(id, depth) && !past.includes(id) && id !== route[depth - 1]);
+  const rng = new Rng(hashSeed(runSeed, `fork:${depth}`));
+  while (open.length > 0) {
+    const id = open.splice(rng.int(0, open.length - 1), 1)[0] as ThemeId;
+    const next = drawThemes(runSeed, `fork:${depth}:${id}`, [...past, id], 40);
+    if (next) return next;
+  }
+  return null;
 }

@@ -1,7 +1,7 @@
 import type { GameAudio } from '../audio';
-import { THEMES } from '../core/themes';
+import { THEMES, forkThemes } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState, HubIntent, HubSave, HubShopEntry, HubModel, ItemDef, PlayerCharacter, GameUi } from '../core/types';
+import type { CompanionState, HubIntent, HubSave, HubShopEntry, HubModel, StairsOption, ThemeId, ItemDef, PlayerCharacter, GameUi } from '../core/types';
 import {
   applyLevelUp,
   attuneItem,
@@ -51,7 +51,8 @@ import {
 import { applyGearIntent, itemDefs } from './gear';
 import { defaultCompanionId } from './party';
 import { defaultLevelChoices } from './quickBuild';
-import { floorTheme } from './runPlan';
+import { floorTheme, routeAfter, runThemes } from './runPlan';
+import { stairsOption } from './stairs';
 
 /** Mutable hub state: the character as the player shapes it between floors. */
 export class HubFlow {
@@ -75,7 +76,10 @@ export class HubFlow {
      * the floor's gold were granted when the hub first opened and are NOT granted again.
      */
     resumed?: HubSave,
+    /** The run's themes so far (absent: the seed's plan). */
+    private readonly route?: readonly ThemeId[],
   ) {
+    this.fork = resumed?.fork === true;
     if (resumed) {
       this.pc = migrateEquipment(JSON.parse(JSON.stringify(character)) as PlayerCharacter);
       this.levelTaken = resumed.levelTaken;
@@ -90,7 +94,27 @@ export class HubFlow {
 
   /** What a hub save holds besides the hero and the companion. */
   get saveState(): HubSave {
-    return { cleared: this.cleared, levelTaken: this.levelTaken };
+    return { cleared: this.cleared, levelTaken: this.levelTaken, ...(this.fork ? { fork: true } : {}) };
+  }
+
+  /** The side stairs are picked. */
+  private fork = false;
+  private stairs: StairsOption[] = [];
+
+  /** Look down both stairs (both floors are generated, so only for a player who will see them). Without this there is one way down. */
+  scoutStairs(): void {
+    const side = forkThemes(this.runSeed, this.route ?? runThemes(this.runSeed), this.nextDepth);
+    const theme = side?.[this.nextDepth - 1];
+    if (!theme) {
+      this.fork = false;
+      return;
+    }
+    this.stairs = [stairsOption('main', this.runSeed, this.nextDepth, floorTheme(this.runSeed, this.nextDepth, {}, this.route)), stairsOption('side', this.runSeed, this.nextDepth, theme)];
+  }
+
+  /** The run's themes as the hero leaves by the picked stairs. */
+  get routeTaken(): readonly ThemeId[] | undefined {
+    return routeAfter(this.runSeed, this.nextDepth, this.route, this.fork);
   }
 
   /** The travelling companion: rested at every hub visit, sized for the hero's level. */
@@ -123,7 +147,8 @@ export class HubFlow {
     const curio = curioFor(this.nextDepth, this.runSeed);
     const model: HubModel = {
       nextDepth: this.nextDepth,
-      nextThemeName: THEMES[floorTheme(this.runSeed, this.nextDepth)].name,
+      nextThemeName: THEMES[floorTheme(this.runSeed, this.nextDepth, {}, this.routeTaken)].name,
+      ...(this.stairs.length > 1 ? { stairs: { options: this.stairs, chosen: this.fork ? ('side' as const) : ('main' as const) } } : {}),
       character: pc,
       items,
       characterSummary: {
@@ -246,6 +271,12 @@ export class HubFlow {
           this.companion = next;
           break;
         }
+        case 'chooseStairs':
+          if (this.stairs.some((s) => s.id === intent.id)) {
+            this.fork = intent.id === 'side';
+            this.audio.play('uiClick');
+          }
+          break;
         case 'descend':
         case 'saveQuit':
           break;
@@ -343,9 +374,12 @@ export async function runHub(
   persist?: (hub: HubFlow, now?: boolean) => void,
   /** Reopen a hub saved on an earlier page load (nothing granted again). */
   resumed?: HubSave,
-): Promise<{ pc: PlayerCharacter; companion?: CompanionState; quit?: true }> {
+  /** The run's themes so far (absent: the seed's plan). */
+  route?: readonly ThemeId[],
+): Promise<{ pc: PlayerCharacter; companion?: CompanionState; quit?: true; route?: readonly ThemeId[] }> {
   let quit = false;
-  const hub = new HubFlow(character, clearedDepth, audio, runSeed, (text) => ui.banner('Hub', text), companion, resumed);
+  const hub = new HubFlow(character, clearedDepth, audio, runSeed, (text) => ui.banner('Hub', text), companion, resumed, route);
+  if (!headless) hub.scoutStairs();
   persist?.(hub);
   if (!headless) {
     await ui.showHub(hub.model(), (intent) => {
@@ -366,5 +400,6 @@ export async function runHub(
     hub.autoShop();
     pc = hub.pc;
   }
-  return hub.companion ? { pc, companion: hub.companion } : { pc };
+  const taken = hub.routeTaken;
+  return { pc, ...(hub.companion ? { companion: hub.companion } : {}), ...(taken ? { route: taken } : {}) };
 }

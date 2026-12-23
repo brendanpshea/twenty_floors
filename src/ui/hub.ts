@@ -904,11 +904,36 @@ export function buildHub(
     render();
   });
 
+  /** Two ways down: a pair of radio cards over the Descend button. */
+  function stairsChoice(s: NonNullable<HubModel['stairs']>): HTMLElement {
+    const box = h('div', 'tf-stairs');
+    box.setAttribute('role', 'radiogroup');
+    box.setAttribute('aria-label', 'Choose your stairs');
+    for (const o of s.options) {
+      const on = o.id === s.chosen;
+      const b = button(`tf-stairs-card${on ? ' is-on' : ''}`, '', () => {
+        if (finished || o.id === s.chosen) return;
+        model = send({ type: 'chooseStairs', id: o.id });
+        renderFoot();
+        foot.querySelector<HTMLElement>('.tf-stairs-card.is-on')?.focus({ preventScroll: true });
+      });
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(on));
+      b.dataset['key'] = `stairs-${o.id}`;
+      const facts = h('span', 'tf-stairs-facts');
+      for (const f of o.features) facts.append(h('span', 'tf-stairs-chip', f));
+      b.append(h('span', 'tf-stairs-name', o.themeName), h('span', 'tf-stairs-line', o.tagline), h('span', 'tf-stairs-foes', o.foes ? `Mostly ${o.foes}` : ''), facts);
+      box.append(b);
+    }
+    return box;
+  }
+
   function renderFoot(): void {
     clear(foot);
     const levelPending = !!model.levelUp;
     const compPending = !levelPending && !!model.companions?.required && model.companions.chosenId === null;
     const pending = levelPending || compPending;
+    foot.classList.toggle('is-pending', pending);
     const hint = h(
       'p',
       'tf-hub-hint',
@@ -934,6 +959,7 @@ export function buildHub(
       done();
     });
     quit.dataset['key'] = 'savequit';
+    if (model.stairs) foot.append(stairsChoice(model.stairs));
     foot.append(hint, go, quit);
   }
 

@@ -46,6 +46,8 @@ export interface ThemeLook {
   sky?: boolean;
   /** Outdoor themes: the backdrop is a vertical gradient from `fog` at the horizon (screen bottom) to this at the top. */
   skyTop?: number;
+  /** Outdoors: the undergrowth seen through gaps in the ground (src/render/backdrop.ts). Without it the sky shows there. */
+  under?: number;
   /** Colour set for move/target/area/danger highlights so they read on this theme's floor. Default blue/red/orange. */
   highlight?: 'default' | 'warm' | 'cool' | 'green';
   floorA: number;
@@ -602,6 +604,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
     waterBed: 0x3a5c46,
     waterOpacity: 0.52,
     skyTop: 0x6fa8dc,
+    under: 0x1e341a,
     fog: 0xb4dccb,
     fogDensity: 0.007,
     hemiSky: 0xf6fff2,
@@ -642,6 +645,7 @@ export const LOOKS: Record<ThemeId, ThemeLook> = {
     waterBed: 0x1c200e,
     waterOpacity: 0.9,
     skyTop: 0x8fa890,
+    under: 0x59634c,
     fog: 0x7a8a72,
     fogDensity: 0.021,
     hemiSky: 0xc4d0bc,

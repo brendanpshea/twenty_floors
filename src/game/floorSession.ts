@@ -36,6 +36,7 @@ import { CAST_PREFIX, PRAYER_ID, buildHudModel } from './hudModel';
 import { makeCompanionRuntime, rebuildCompanion } from './party';
 import { Playback } from './playback';
 import { floorTheme } from './runPlan';
+import { floorMapModel } from './floorMap';
 import { newSkill } from '../puzzles';
 import { HintDirector } from './hints';
 import { heroLook, heroVisual } from './heroLook';
@@ -231,11 +232,24 @@ export class FloorSession {
     await this.combat.begin([m]);
   }
 
+  /** The walkable cells of the room `at` is in (none in a corridor). */
+  private roomCells(at: GridPos): GridPos[] {
+    const { plan } = this.state;
+    const id = plan.roomIds[at.y * plan.width + at.x] ?? -1;
+    const out: GridPos[] = [];
+    if (id < 0) return out;
+    for (let i = 0; i < plan.roomIds.length; i++) {
+      const c = { x: i % plan.width, y: Math.floor(i / plan.width) };
+      if (plan.roomIds[i] === id && this.state.nav.isWalkable(c)) out.push(c);
+    }
+    return out;
+  }
+
   private async enterWith(snap: FloorSnapshot | null): Promise<void> {
     const { deps, run } = this;
     const { renderer, ui } = deps;
     const depth = run.depth;
-    const theme = floorTheme(run.runSeed, depth, deps.options);
+    const theme = floorTheme(run.runSeed, depth, deps.options, run.route);
     let themeName = THEMES[theme].name;
     ui.setLoading(`Floor ${depth}: ${themeName}`);
     if (snap && (snap.runSeed !== run.runSeed || snap.depth !== depth || !Number.isInteger(snap.attempt) || snap.attempt < 1)) throw new Error('The snapshot is of another floor');
@@ -429,6 +443,7 @@ export class FloorSession {
     settleKey(this.ctx, false);
     renderer.setExploreProbe?.(() => this.state.mode === 'explore');
     renderer.followEntity('player');
+    renderer.frameArrival?.(this.roomCells(this.state.player.pos));
     deps.audio.setAmbience(theme);
     ui.setLoading(null);
     const bossMon = this.state.monsters.find((m) => m.boss);
@@ -1235,6 +1250,12 @@ export class FloorSession {
         if (intent.action === 'recenter') this.recenterCamera();
         else this.deps.renderer.zoomCamera?.(intent.action === 'zoomIn' ? 1 / 1.25 : 1.25);
         break;
+      case 'openMap':
+        if (this.canOpenInventory && this.deps.ui.showMap) {
+          this.deps.audio.play('uiClick');
+          this.safe(this.openMap());
+        }
+        break;
       case 'openInventory':
         if (this.canOpenInventory) {
           this.deps.audio.play('uiClick');
@@ -1435,6 +1456,19 @@ export class FloorSession {
     } finally {
       this.restAttune = false;
     }
+  }
+
+  /** The floor map; a cell picked on it is walked to like a tap on the floor. */
+  private async openMap(): Promise<void> {
+    this.stepper.stop();
+    this.menuOpen = true;
+    let to: GridPos | null = null;
+    try {
+      to = (await this.deps.ui.showMap?.(floorMapModel(this.state, this.deps.renderer.cameraYaw?.() ?? 0))) ?? null;
+    } finally {
+      this.menuOpen = false;
+    }
+    if (to && !this.inputBlocked && this.state.mode === 'explore') await this.explore.tap({ cell: to, entityId: null });
   }
 
   private async openInventory(): Promise<void> {

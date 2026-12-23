@@ -241,6 +241,10 @@ function hubHandler(model: { current: HubModel }): (i: HubIntent) => HubModel {
         if (m.companionCollar) ch.inventory.push({ itemId: m.companionCollar, quantity: 1 });
         delete m.companionCollar;
         break;
+      case 'chooseStairs':
+        if (m.stairs) m.stairs = { ...m.stairs, chosen: i.id };
+        m.nextThemeName = m.stairs?.options.find((o) => o.id === i.id)?.themeName ?? m.nextThemeName;
+        break;
       case 'descend':
         break;
     }

@@ -4,7 +4,7 @@ import { THEMES } from '../core/themes';
 import { getClass } from '../rules/classes';
 import { validSkill } from '../puzzles/skill';
 import { LEGACY_SAVE_KEY, PUZZLE_SKILL_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey, victoriesKey } from './deps';
-import { runThemes } from './runPlan';
+import { routeAfter, runThemes, validRoute } from './runPlan';
 import type { RunState, StorageLike } from './deps';
 
 function isRecord(v: unknown): v is Record<string, unknown> {
@@ -81,6 +81,8 @@ export function parseSave(raw: string | null): SaveGame | null {
     // A hub save: the cleared floor is the one before `depth`. Anything else about it is damaged: dropped (Continue then enters `depth`).
     const hub = (data as { hub?: unknown })['hub'];
     if (!isRecord(hub) || hub['cleared'] !== save.depth - 1 || typeof hub['levelTaken'] !== 'boolean') delete save.hub;
+    if (save.hub && save.hub.fork !== true) delete save.hub.fork;
+    if (!validRoute((data as { route?: unknown })['route'])) delete save.route;
     const companion = validCompanion(data['companion']);
     if (companion) save.companion = companion;
     else delete save.companion;
@@ -113,7 +115,8 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   if (run.puzzleSkill) save.puzzleSkill = run.puzzleSkill;
   if (run.tomePity) save.tomePity = run.tomePity;
   if (run.stats) save.stats = run.stats;
-  if (run.hub) save.hub = { cleared: run.hub.cleared, levelTaken: run.hub.levelTaken };
+  if (run.route) save.route = [...run.route];
+  if (run.hub) save.hub = { cleared: run.hub.cleared, levelTaken: run.hub.levelTaken, ...(run.hub.fork ? { fork: true } : {}) };
   try {
     storage.set(slotKey(run.slot), JSON.stringify(save));
   } catch (e) {
@@ -194,7 +197,7 @@ export function describeSlots(storage: StorageLike): SaveSlotView[] {
       ...won,
     };
     if (typeof b.portrait === 'string') view.portrait = b.portrait;
-    const theme = runThemes(save.runSeed)[save.depth - 1];
+    const theme = (routeAfter(save.runSeed, save.depth, save.route, save.hub?.fork === true) ?? runThemes(save.runSeed))[save.depth - 1];
     if (theme && THEMES[theme]) {
       view.theme = THEMES[theme].name;
       view.themeId = theme;
@@ -217,7 +220,8 @@ export function runFromSave(save: SaveGame, slot: SaveSlot): RunState {
   };
   if (save.help) out.help = save.help;
   if (save.tomePity && save.tomePity > 0) out.tomePity = Math.floor(save.tomePity);
-  if (save.hub) out.hub = { cleared: save.hub.cleared, levelTaken: save.hub.levelTaken };
+  if (save.route) out.route = [...save.route];
+  if (save.hub) out.hub = { cleared: save.hub.cleared, levelTaken: save.hub.levelTaken, ...(save.hub.fork ? { fork: true } : {}) };
   if (save.puzzleSkill) out.puzzleSkill = JSON.parse(JSON.stringify(save.puzzleSkill)) as PlayerSkill;
   if (save.stats) out.stats = { deaths: save.stats.deaths, playMs: save.stats.playMs, retried: [...save.stats.retried] };
   if (save.companion) out.companion = JSON.parse(JSON.stringify(save.companion)) as CompanionState;

@@ -325,6 +325,8 @@ export class EntityManager {
         e.applyFigureScale();
       }
     }
+    if (!def && id === 'player') look.party = 'player';
+    else if (!def && id === 'companion') look.party = 'ally';
     this.setCastShadow(e);
     if (opts.faction === 'enemy') {
       e.footRing = new Mesh(this.footGeo, this.footMat);
@@ -351,7 +353,7 @@ export class EntityManager {
       if (packsReady([pack])) swap();
       else void loadPropModels('', [pack]).then(swap);
     }
-    void this.host.models.create(visual.model, visual.tint, def ? { ...visual, look } : visual).then((model) => {
+    void this.host.models.create(visual.model, visual.tint, def || look.party ? { ...visual, look } : visual).then((model) => {
       if (!model) return;
       const cur = this.entities.get(id);
       if (cur !== e || e.swapToken !== token) {

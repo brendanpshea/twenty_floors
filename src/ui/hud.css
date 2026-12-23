@@ -33,6 +33,7 @@
 .tf-hud .tf-menu,
 .tf-hud .tf-cam,
 .tf-hud .tf-bag,
+.tf-hud .tf-mapbtn,
 .tf-hud .tf-floor,
 .tf-hud .tf-init,
 .tf-hud .tf-target,
@@ -1987,11 +1988,13 @@
 }
 
 .tf-bag.is-disabled,
-.tf-bag[aria-disabled='true'] {
+.tf-bag[aria-disabled='true'],
+.tf-mapbtn.is-disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.tf-bag.is-disabled:hover {
+.tf-bag.is-disabled:hover,
+.tf-mapbtn.is-disabled:hover {
   color: var(--tf-gold);
   border-color: var(--tf-line);
 }
@@ -3222,4 +3225,32 @@
     height: 44px;
     min-width: 44px;
   }
+}
+
+/* A narrow phone has no room for the floor's name beside the camera row: the map button carries its number. */
+@media (max-width: 500px) {
+  .tf-hud .tf-floor {
+    display: none;
+  }
+  .tf-mapbtn {
+    position: relative;
+  }
+  .tf-mapbtn::after {
+    content: attr(data-floor);
+    position: absolute;
+    right: 2px;
+    bottom: 1px;
+    padding: 0 3px;
+    border-radius: 4px;
+    background: var(--tf-panel-solid);
+    color: var(--tf-gold-hi);
+    font-size: 11px;
+    line-height: 14px;
+  }
+}
+
+/* A boss, parley or cage card or the map is up: the tip waits behind it instead of covering it. */
+.tf-ui:has(.tf-layer--bossintro.is-open) .tf-layer--hint,
+.tf-ui:has(.tf-screen--map) .tf-layer--hint {
+  visibility: hidden;
 }

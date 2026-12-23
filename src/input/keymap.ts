@@ -46,6 +46,7 @@ export type KeyAction =
   | 'interact'
   | 'rest'
   | 'inventory'
+  | 'map'
   | 'character'
   | 'help'
   | 'camLeft'
@@ -99,6 +100,7 @@ export const BINDINGS: readonly Binding[] = [
 
   { id: 'interact', keys: ['f'], help: { group: 'Explore', text: 'Use what is next to you (chest, campfire, trap, stairs); else walk to the nearest' } },
   { id: 'rest', keys: ['r'], help: { group: 'Explore', text: 'Rest: at a campfire a long rest, elsewhere a short rest' } },
+  { id: 'map', keys: ['v'], help: { group: 'Panels', text: 'Floor map (M outside a fight)', keys: 'M or V' } },
   { id: 'inventory', keys: ['i'], help: { group: 'Panels', text: 'Inventory' } },
   { id: 'character', keys: ['c'], help: { group: 'Panels', text: 'Character and gear' } },
   { id: 'help', keys: ['h', '?'], help: { group: 'Panels', text: 'How to play and this list' } },

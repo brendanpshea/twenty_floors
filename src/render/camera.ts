@@ -263,6 +263,13 @@ export class CameraRig {
     this.snapNext = true;
   }
 
+  /** Jump to a world position without giving up the follow (a floor being entered). */
+  aimAt(x: number, z: number): void {
+    this.target.set(x, 0, z);
+    this.clampTarget();
+    this.snapNext = true;
+  }
+
   /** Jump or ease to a world position. */
   focusOn(x: number, z: number, instant: boolean): void {
     this.target.set(x, 0, z);

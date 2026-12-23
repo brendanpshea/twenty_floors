@@ -30,6 +30,8 @@ import { buildFloor } from './floorBuilder';
 import { applyGrade } from './surfaces';
 import type { DecalId } from '../core/decals';
 import type { FloorBuild } from './floorBuilder';
+import { buildBackdrop } from './backdrop';
+import type { Backdrop } from './backdrop';
 import { Fow, timeUniform } from './fow';
 import { Highlights } from './highlights';
 import { Lighting } from './lighting';
@@ -154,6 +156,8 @@ class RendererImpl implements RendererWithDebug {
   private hoverEntity: string | null = null;
   private pickOut: PickOut = { cell: null, entityId: null };
   private tmpV = new Vector3();
+  private readonly heroAt = new Vector3();
+  private backdrop: Backdrop | null = null;
   private cssW = 0;
   private cssH = 0;
   quality: QualityLevel;
@@ -445,6 +449,8 @@ class RendererImpl implements RendererWithDebug {
     }
     floor.decals?.setBlood(this.blood);
     this.scene.add(floor.group);
+    this.backdrop = buildBackdrop(plan, look);
+    if (this.backdrop) this.scene.add(this.backdrop.mesh);
     this.props = buildProps(plan, look, fow, floor.bake, floor.groundY, this.propsGroup, this.quality);
     this.markers.build(plan, (x, y) => this.groundAt(x, y));
     this.markers.refresh(fow, false);
@@ -508,6 +514,11 @@ class RendererImpl implements RendererWithDebug {
   }
 
   private disposeFloor(): void {
+    if (this.backdrop) {
+      this.scene.remove(this.backdrop.mesh);
+      this.backdrop.dispose();
+      this.backdrop = null;
+    }
     if (this.ripples) {
       this.scene.remove(this.ripples.mesh);
       this.ripples.dispose();
@@ -804,6 +815,17 @@ class RendererImpl implements RendererWithDebug {
     else this.rig.setFollow(pos);
   }
 
+  frameArrival(cells: GridPos[]): void {
+    if (cells.length === 0 || this.rig.overview) return;
+    const box = this.clearBox(CAMERA_TUNING.frameMargin);
+    const cam = this.rig.camera;
+    const points = cells.map((c) => ({ x: c.x * CELL + CELL / 2, z: c.y * CELL + CELL / 2, y: this.groundAt(c.x, c.y) }));
+    const dist = this.rig.wantDist;
+    // Fixed distance: only the target moves. The dead zone around the hero then pulls it back if the room is larger than the view.
+    const at = fitFrame({ points, yaw: this.rig.yaw, pitch: this.rig.pitch, fov: cam.fov, aspect: cam.aspect, minDist: dist, maxDist: dist, ...(box ? { box } : {}) });
+    this.rig.aimAt(at.x, at.z);
+  }
+
   private exploring: () => boolean = () => false;
   /** The game says whether the hero is exploring (not in a fight): only then is the hero followed with a dead zone. */
   setExploreProbe(fn: () => boolean): void {
@@ -1089,7 +1111,7 @@ class RendererImpl implements RendererWithDebug {
     this.rig.update(dt);
     if (this.rig.overview) disableOcclusion();
     else updateOcclusion(this.rig.focus.x, this.rig.focus.z, this.rig.viewYaw, this.rig.viewDist, this.rig.viewPitch);
-    this.lighting.update(dt, this.time, this.rig.focus);
+    this.lighting.update(dt, this.time, this.rig.focus, this.entities.position('player', this.heroAt) ? this.heroAt : this.rig.focus);
     this.fow?.update(dt);
     setCreatureLookTime(this.time);
     this.entities.update(dt, this.time, this.rig.camera.quaternion);

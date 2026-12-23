@@ -103,6 +103,8 @@ export interface RunState {
   tomePity?: number;
   /** What the run keeps count of for its victory screen (deaths, floors retried, time). */
   stats?: RunStats;
+  /** The themes of all floors, once a side stair was taken (absent: the seed's plan). */
+  route?: readonly ThemeId[];
   /** In the hub after clearing floor `hub.cleared` (`depth` is the next floor): Continue reopens the hub. */
   hub?: HubSave;
 }

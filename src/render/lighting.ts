@@ -10,6 +10,10 @@ const WHITEC = new Color(1, 1, 1);
 const HERO_RADIUS = heroUniforms.uHeroR.value;
 /** Far beyond any floor, so the falloff is flat across it. */
 const OVERVIEW_HERO_RADIUS = 1e5;
+/** The light the hero carries: a multiplier on the theme's `heroGain`. */
+const HERO_LIGHT = 2.1;
+/** Indoor rooms: extra ambient on everything lit by the scene's lamps (the floor's baked share is `ROOM_LIFT` in bake.ts). */
+const INDOOR_AMBIENT = 1.2;
 const POOL_BY_QUALITY: Record<QualityLevel, number> = { low: 2, medium: 3, high: 4 };
 
 interface Slot {
@@ -98,14 +102,14 @@ export class Lighting {
     this.look = look;
     this.hemi.color.setHex(look.hemiSky);
     this.hemi.groundColor.setHex(look.hemiGround);
-    this.hemi.intensity = look.hemiIntensity * ENTITY_LIGHT;
+    this.hemi.intensity = look.hemiIntensity * ENTITY_LIGHT * (look.skyTop === undefined ? INDOOR_AMBIENT : 1);
     this.key.color.setHex(look.keyColor);
     this.key.intensity = look.keyIntensity * ENTITY_LIGHT;
     const acc = ACCENT[look.id];
     this.fill.color.setHex(acc.color);
     this.fill.intensity = look.keyIntensity * ENTITY_LIGHT * acc.gain;
     this.tmpColor.setHex(look.heroColor);
-    heroUniforms.uHeroC.value.set(this.tmpColor.r, this.tmpColor.g, this.tmpColor.b).multiplyScalar(look.heroGain);
+    heroUniforms.uHeroC.value.set(this.tmpColor.r, this.tmpColor.g, this.tmpColor.b).multiplyScalar(look.heroGain * HERO_LIGHT);
     this.fog.color.setHex(look.fog);
     this.fog.density = this.overview ? 0 : look.fogDensity;
     this.skyTex?.dispose();
@@ -154,14 +158,14 @@ export class Lighting {
   }
 
   /** Per-frame: follow the target with the key light, reassign point lights, flicker. */
-  update(dt: number, time: number, target: Vector3): void {
+  update(dt: number, time: number, target: Vector3, hero: Vector3 = target): void {
     this.key.position.copy(target).add(this.keyOffset);
     this.key.target.position.copy(target);
     this.key.target.updateMatrixWorld();
     this.fill.position.set(target.x - this.keyOffset.x, target.y + 18, target.z - this.keyOffset.z);
     this.fill.target.position.copy(target);
     this.fill.target.updateMatrixWorld();
-    heroUniforms.uHeroP.value.set(target.x, target.y, target.z);
+    heroUniforms.uHeroP.value.set(hero.x, hero.y, hero.z);
 
     const dx = target.x - this.lastTarget.x;
     const dz = target.z - this.lastTarget.z;

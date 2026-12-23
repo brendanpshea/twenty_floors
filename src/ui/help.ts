@@ -119,7 +119,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['dash'],
     title: 'Moving',
-    text: 'Tap or click the floor to walk, or step with W A S D. Drag to look around, scroll or pinch to zoom, or use the + and - buttons.',
+    text: 'Tap or click the floor to walk, or step with W A S D. Drag to look around, scroll or pinch to zoom, or use the + and - buttons. The map button shows where you have been; pick a place on it to walk there.',
   },
   {
     icons: ['cost-action', 'cost-bonus'],
@@ -135,6 +135,11 @@ const SECTIONS: Section[] = [
     icons: ['melee', 'spell'],
     title: 'Runed weapons',
     text: 'A runed weapon casts its spell by itself on the first hit of each fight, free. 4 charges per floor; a long rest gives back 1d4.',
+  },
+  {
+    icons: ['map'],
+    title: 'Two stairs',
+    text: 'From floor 4 there are often two ways down. Each shows who lives below and what is there. Choose before you descend: you cannot go back for the other.',
   },
   {
     icons: ['shield', 'spell'],

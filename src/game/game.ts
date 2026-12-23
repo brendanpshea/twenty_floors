@@ -1,7 +1,7 @@
 import type { KeyLike } from '../input/keymap';
 import { MILESTONE_FLOORS } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
-import type { CompanionState, PlayerCharacter, RunStats, SaveSlot, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
+import type { CompanionState, PlayerCharacter, RunStats, ThemeId, SaveSlot, SaveSlotView, TitleChoice, VictorySummary } from '../core/types';
 import { bondHeroLevel, createCharacter, getClass, getCompanion, getCreationOptions, getItem, migrateEquipment, newCompanionState } from '../rules';
 import { getSpecies } from '../rules/species';
 import { lairSpec } from '../core/lair';
@@ -412,6 +412,7 @@ export class Game {
         hub: { cleared: run.depth, levelTaken: false },
         stats,
         ...(run.help ? { help: run.help } : {}),
+        ...(run.route ? { route: run.route } : {}),
         ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}),
         ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}),
       };
@@ -463,9 +464,9 @@ export class Game {
     this.hubSaveNow = () => {
       if (open && latest) write(latest);
     };
-    let left: { pc: PlayerCharacter; companion?: CompanionState; quit?: true };
+    let left: { pc: PlayerCharacter; companion?: CompanionState; quit?: true; route?: readonly ThemeId[] };
     try {
-      left = await runHub(ui, this.deps.audio, next.pc, at.cleared, options.autoplay === true && options.headless === true, next.runSeed, next.companion, persist, resumed ? at : undefined);
+      left = await runHub(ui, this.deps.audio, next.pc, at.cleared, options.autoplay === true && options.headless === true, next.runSeed, next.companion, persist, resumed ? at : undefined, next.route);
     } finally {
       open = false;
       this.hubSaveNow = null;
@@ -476,6 +477,7 @@ export class Game {
     if (next.stats) run.stats = next.stats;
     if (next.puzzleSkill) run.puzzleSkill = next.puzzleSkill;
     if (next.tomePity) run.tomePity = next.tomePity;
+    if (left.route) run.route = left.route;
     if (left.companion) run.companion = left.companion;
     return run;
   }

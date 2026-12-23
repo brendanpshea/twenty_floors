@@ -52,6 +52,7 @@ const ICONS: Record<string, string> = {
   zoomOut: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 L21 21"/><path d="M7.5 10.5 H13.5"/>',
   recenter: '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/><path d="M12 2 V6"/><path d="M12 18 V22"/><path d="M2 12 H6"/><path d="M18 12 H22"/>',
   menu: '<path d="M4 7 H20"/><path d="M4 12 H20"/><path d="M4 17 H20"/>',
+  map: '<path d="M3 6 L9 3 L15 6 L21 3 V18 L15 21 L9 18 L3 21 Z"/><path d="M9 3 V18"/><path d="M15 6 V21"/>',
   bag: '<path d="M9 7 V5.5 A3 3 0 0 1 15 5.5 V7"/><path d="M6 7 H18 L19.5 20 H4.5 Z"/><path d="M9 12 V13"/><path d="M15 12 V13"/>',
   coin: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/>',
   shield: '<path d="M12 3 L20 6 V12 C20 17 16 20 12 22 C8 20 4 17 4 12 V6 Z"/>',

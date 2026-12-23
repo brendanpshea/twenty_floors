@@ -25,6 +25,7 @@ import { HintManager, buildConfirm, buildHelpChoice, buildHowTo } from './help';
 import { h } from './dom';
 import { Hud } from './hud';
 import { buildHub } from './hub';
+import { buildFloorMap } from './floorMap';
 import { buildInventory } from './inventory';
 import { BossIntroCard } from './bossIntro';
 import { TalkOfferCard } from './talk';
@@ -212,6 +213,8 @@ export function createUi(root: HTMLElement): GameUi {
 
     showInventory: (model: GearModel, onIntent: (intent: GearIntent) => GearModel) =>
       modal<void>((done) => buildInventory(model, onIntent, () => done())),
+
+    showMap: (model) => modal((done) => buildFloorMap(model, done)),
 
     showMenu: (state) => modal<MenuResult>((done) => buildMenu(state, done)),
 

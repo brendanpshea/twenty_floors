@@ -377,8 +377,15 @@ const ownedItems: ItemDef[] = [
 
 export function makeHubModel(): HubModel {
   return {
-    nextDepth: 3,
-    nextThemeName: 'The Sundered Depths',
+    nextDepth: 7,
+    nextThemeName: 'The Sunken Marsh',
+    stairs: {
+      chosen: 'main',
+      options: [
+        { id: 'main', themeName: 'The Sunken Marsh', tagline: 'Black water, pale lights.', foes: 'beasts, plants', features: ['Vault', '3 chests', 'Water'] },
+        { id: 'side', themeName: 'The Glowing Caverns', tagline: 'Everything here is breathing.', foes: 'oozes, plants', features: ['Locked boss door', '4 chests', 'Long drops', 'Unsafe ground'] },
+      ],
+    },
     character: {
       build: {
         name: 'Aldric',

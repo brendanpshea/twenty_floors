@@ -2852,3 +2852,94 @@
   }
 }
 .tf-music-title { flex: 1 1 12rem; font-weight: 600; }
+
+/* Two ways down (hub footer): radio cards over the Descend button. */
+.tf-stairs {
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.tf-stairs-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 8px 12px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: var(--tf-radius);
+  background: rgba(20, 18, 27, 0.7);
+  color: var(--tf-dim);
+  font: inherit;
+  font-size: 0.85em;
+  text-align: left;
+  cursor: pointer;
+}
+.tf-stairs-card:hover {
+  border-color: var(--tf-line);
+}
+.tf-stairs-card.is-on {
+  border-color: var(--tf-gold);
+  box-shadow: inset 0 0 0 1px var(--tf-gold);
+  background: rgba(201, 164, 92, 0.12);
+}
+.tf-stairs-name {
+  color: var(--tf-text);
+  font-family: var(--tf-serif);
+  font-size: 1.2em;
+}
+.tf-stairs-card.is-on .tf-stairs-name {
+  color: var(--tf-gold-hi);
+}
+.tf-stairs-line {
+  font-style: italic;
+}
+.tf-stairs-foes {
+  color: var(--tf-text);
+}
+.tf-stairs-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.tf-stairs-chip {
+  padding: 1px 8px;
+  border: 1px solid var(--tf-line-soft);
+  border-radius: 999px;
+}
+@media (max-width: 640px), (max-height: 640px) {
+  .tf-stairs-line {
+    display: none;
+  }
+  .tf-stairs-card {
+    padding: 6px 8px;
+  }
+  /* No room to spare, and nowhere to go yet: the stairs wait for the level up. */
+  .tf-hub-foot.is-pending .tf-stairs {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  .tf-stairs {
+    flex: none;
+    gap: 6px;
+  }
+  .tf-hub-foot {
+    flex-wrap: nowrap;
+  }
+}
+@media (max-height: 520px) {
+  .tf-hub-foot {
+    gap: 6px 12px;
+    padding-top: 6px;
+  }
+  .tf-stairs-card {
+    padding: 4px 8px;
+  }
+  .tf-stairs-facts {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}

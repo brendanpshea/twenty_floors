@@ -23,6 +23,8 @@ export interface CreatureLookSpec {
   desat?: number;
   /** Multiplier on the colour after desaturation (1 = unchanged). */
   dim?: number;
+  /** Share of the body's own colour shown whatever the light (the hero and companion stay readable in a dark room). */
+  lift?: number;
   /** Fresnel rim light. */
   rim?: { color: number; power: number; strength: number };
   /** Constant faint emissive added to the whole body (embers). */
@@ -71,6 +73,12 @@ export const CREATURE_LOOK: Partial<Record<CreatureType, CreatureLookSpec>> = {
   elemental: { opacity: 0.86, rim: { color: 0xffffff, power: 2.6, strength: 0.12 }, shimmer: { color: 0xcfe8ff, speed: 0.9, scale: 3.2, alpha: 0.2, glow: 0.12 }, outline: false },
   ooze: { opacity: 0.84, rim: { color: 0xdfffd0, power: 2.0, strength: 0.25 }, shimmer: { color: 0xd8ffc8, speed: 0.6, scale: 2.6, alpha: 0.18, glow: 0.22 }, outline: false },
   celestial: { rim: { color: 0xffd36a, power: 2.4, strength: 0.55 } },
+};
+
+/** The hero and the companion: their own colours lifted out of the dark, a bright rim and the same dark outline as the monsters. */
+export const PARTY_LOOK: { player: CreatureLookSpec; ally: CreatureLookSpec } = {
+  player: { lift: 0.42, rim: { color: 0xffe2b0, power: 2.2, strength: 0.7 } },
+  ally: { lift: 0.25, rim: { color: 0xa8e0ff, power: 2.4, strength: 0.4 } },
 };
 
 export const LOOK_TUNING = {
@@ -157,7 +165,7 @@ const col = (c: number): Color => new Color(c);
 
 /** Keys the patched program. Uniform values differ per type, so the key only needs the structure. */
 export function lookProgramKey(spec: CreatureLookSpec, eye: boolean): string {
-  return `clook:${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}${spec.skin.cracks ? 'c' : ''}${spec.skin.scales && quality !== 'low' ? 'z' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}${spec.glow ? 'w' : ''}`;
+  return `clook:${spec.lift ? 'l' : ''}${spec.desat ? 'd' : ''}${spec.rim ? 'r' : ''}${spec.ember ? 'e' : ''}${eye && spec.eyes ? 'y' : ''}${spec.shimmer ? 's' : ''}${spec.dirt ? 'g' : ''}${spec.skin ? `k${spec.skin.b ? 'm' : ''}${spec.skin.under ? 'u' : ''}${spec.skin.cracks ? 'c' : ''}${spec.skin.scales && quality !== 'low' ? 'z' : ''}` : ''}${spec.brand ? `b${spec.brand.armX !== undefined ? 'a' : ''}` : ''}${spec.glow ? 'w' : ''}`;
 }
 
 /** Patches one material in place. A material the spec leaves untouched (no terms) is skipped. Safe to call once per private clone. */
@@ -195,6 +203,11 @@ export function injectLook(shader: ShaderLike, spec: CreatureLookSpec, eye: bool
     u.uClRimPow = { value: spec.rim.power };
     fragHead += 'uniform vec3 uClRim; uniform float uClRimPow;\n';
     beforeOut += 'outgoingLight += uClRim * pow(clF, uClRimPow);\n';
+  }
+  if (spec.lift) {
+    u.uClLift = { value: spec.lift };
+    fragHead += 'uniform float uClLift;\n';
+    beforeOut += 'outgoingLight += diffuseColor.rgb * uClLift;\n';
   }
   if (spec.ember) {
     u.uClEmber = { value: col(spec.ember.color).multiplyScalar(spec.ember.strength) };

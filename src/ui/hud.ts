@@ -379,6 +379,7 @@ export class Hud {
   private readonly endHint = h('span', 'tf-endturn-hint');
   private readonly restBtn = h('button', 'tf-rest'); // long rest, Rest here
   private readonly shortBtn = h('button', 'tf-shortrest');
+  private readonly mapBtn = h('button', 'tf-iconbtn tf-mapbtn');
   private readonly bagBtn = h('button', 'tf-iconbtn tf-bag');
   private readonly shortBadge = h('span', 'tf-rest-badge');
   private readonly hdEl = h('div', 'tf-hd');
@@ -423,6 +424,12 @@ export class Hud {
       body: 'Gear, potions, quick slots, companion collar.',
       warn: this.bagBlocked() ? 'Not during a fight' : undefined,
     }));
+    this.mapBtn.type = 'button';
+    this.mapBtn.setAttribute('aria-label', 'Floor map');
+    this.mapBtn.append(createIcon('map'));
+    this.mapBtn.addEventListener('click', () => this.openMap());
+    this.tip.attach(this.mapBtn, () => ({ title: 'Floor map', key: 'M', body: 'Where you have been, and what is left there.', warn: this.bagBlocked() ? 'Not during a fight' : undefined }));
+    tl.prepend(this.mapBtn);
     tl.prepend(this.bagBtn);
     tl.prepend(menu);
 
@@ -981,6 +988,11 @@ export class Hud {
     return this.model?.mode === 'combat';
   }
 
+  private openMap(): void {
+    if (this.bagBlocked()) this.tip.flash(this.mapBtn);
+    else this.emit({ type: 'openMap' });
+  }
+
   private openBag(): void {
     if (this.bagBlocked()) {
       this.tip.flash(this.bagBtn);
@@ -994,6 +1006,8 @@ export class Hud {
     setAttr(this.bagBtn, 'aria-disabled', m.mode === 'combat' ? 'true' : null);
     setAttr(this.bagBtn, 'aria-label', m.mode === 'combat' ? 'Inventory: not during a fight' : 'Inventory');
     this.bagBtn.classList.toggle('is-disabled', m.mode === 'combat');
+    setAttr(this.mapBtn, 'aria-disabled', m.mode === 'combat' ? 'true' : null);
+    this.mapBtn.classList.toggle('is-disabled', m.mode === 'combat');
     if (!this.visible) this.show();
     const combat = m.mode === 'combat' && !!m.combat;
     this.el.classList.toggle('is-combat', combat);
@@ -1006,6 +1020,7 @@ export class Hud {
     }
     if (combat) ensureMonsterAtlas(m.floor.depth);
     setText(this.floorNum, `Floor ${m.floor.depth}`);
+    setAttr(this.mapBtn, 'data-floor', String(m.floor.depth));
     setText(this.floorTheme, ` · ${m.floor.themeName}`);
     this.keySlot.hidden = !m.key;
     this.keySlot.classList.toggle('is-held', m.key?.held === true);
@@ -1756,7 +1771,17 @@ export class Hud {
         this.toggleLog();
         e.preventDefault();
         return;
+      case 'map':
+        this.openMap();
+        e.preventDefault();
+        return;
       case 'more':
+        // M is the More menu in a fight and the map outside one.
+        if (!this.bagBlocked()) {
+          this.openMap();
+          e.preventDefault();
+          return;
+        }
         if (this.moreActions.length > 0) {
           if (this.morePop.hidden) this.openMore(true);
           else this.closeMore(true);
