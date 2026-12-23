@@ -22,6 +22,8 @@ import {
   TorusGeometry,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { BEAST_KEYS, buildBeast, isBeastKey } from './beastBodies';
+import { Drive } from './bodyKit';
 import { buildSphinx } from './sphinxBody';
 import { buildSpiritWeapon } from './spiritWeaponBody';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -61,6 +63,8 @@ export interface ProcBody {
   fixedScale?: boolean;
   animate(s: BodyAnimState): void;
   dispose(): void;
+  /** Drawn with the dark outline the loaded models have (solid creatures; not the oozes, elementals, swarms and spells). */
+  outline?: boolean;
 }
 
 export const PROC_BODY_KEYS = [
@@ -80,6 +84,7 @@ export const PROC_BODY_KEYS = [
   'proc_swarm_claws',
   'proc_sphinx',
   'proc_spirit_weapon',
+  ...BEAST_KEYS,
 ] as const;
 export type ProcBodyKey = (typeof PROC_BODY_KEYS)[number];
 
@@ -103,41 +108,6 @@ const clamp01 = (x: number): number => (x < 0 ? 0 : x > 1 ? 1 : x);
 const TAU = Math.PI * 2;
 const _c = new Color();
 const _c2 = new Color();
-
-/** Shared per-body animation drive: smoothed move, attack lunge, cast swell, damped hit wobble, death progress. */
-class Drive {
-  move = 0;
-  atk = 0;
-  cast = 0;
-  hit = 0;
-  hitT = 0;
-  die = 0;
-  t = 0;
-  dt = 0;
-  hp = 1;
-  private prev: string | null = null;
-  update(s: BodyAnimState): void {
-    this.t = s.time;
-    this.dt = s.dt;
-    this.hp = s.hp;
-    const a = s.anim;
-    this.move += ((s.moving && !s.dead ? 1 : 0) - this.move) * Math.min(1, s.dt * 6);
-    this.atk = a === 'attack' || a === 'shoot' ? Math.sin(Math.PI * clamp01(s.u * 1.1)) : 0;
-    this.cast = a === 'cast' ? Math.sin(Math.PI * s.u) : 0;
-    if (a === 'hit' && this.prev !== 'hit') {
-      this.hit = 1;
-      this.hitT = 0;
-    }
-    this.prev = a;
-    this.hitT += s.dt;
-    this.hit *= Math.exp(-s.dt * 3.2);
-    this.die = s.dead || a === 'death' ? s.deathU : 0;
-  }
-  /** Damped oscillation after a hit, -1..1. */
-  get wob(): number {
-    return this.hit * Math.sin(this.hitT * 22);
-  }
-}
 
 function disposeTree(root: Object3D, extra: { dispose(): void }[] = []): void {
   const done = new Set<unknown>();
@@ -1082,6 +1052,7 @@ function buildSwarm(key: string, seed: number, tint?: number): ProcBody {
 
 /** Build a procedural body. The seed varies the shape and swarm layout deterministically; tint overrides the base colour. */
 export function buildProcBody(key: ProcBodyKey, seed: number, tint?: number): ProcBody {
+  if (isBeastKey(key)) return buildBeast(key, seed, tint);
   switch (key) {
     case 'proc_ooze_gray':
     case 'proc_ooze_ochre':

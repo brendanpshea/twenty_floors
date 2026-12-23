@@ -4,6 +4,7 @@ import type { AnimName, Faction, ThemeId } from '../core/types';
 import { buildRestSite } from './restSite';
 import type { LifeRig } from './lifeLook';
 import { GeoBuilder } from './gb';
+import { addOutline } from './creatureLook';
 import { buildProcBody, hasProcBody } from './procBodies';
 import type { BodyAnimState } from './procBodies';
 import { buildObjectModel, disposeObjectModel, hasObjectModel } from './objectProcModels';
@@ -333,7 +334,21 @@ let procSeed = 0;
 /** A procedural creature body (src/render/procBodies.ts): oozes, elementals, swarms. Tint overrides the body's own colours when given. */
 function buildProc(key: Parameters<typeof buildProcBody>[0], tint?: number, seed = ++procSeed): Figure {
   const b = buildProcBody(key, seed, tint);
-  return { root: b.root, parts: {}, materials: b.materials, height: b.height, kind: 'blob', fixedScale: b.fixedScale, animate: (s) => b.animate(s), dispose: () => b.dispose() };
+  const outline = b.outline ? addOutline(b.root) : null;
+  return {
+    root: b.root,
+    parts: {},
+    materials: outline ? [...b.materials, outline.material] : b.materials,
+    height: b.height,
+    kind: 'blob',
+    fixedScale: b.fixedScale,
+    animate: (s) => b.animate(s),
+    dispose: () => {
+      outline?.release();
+      outline?.material.dispose();
+      b.dispose();
+    },
+  };
 }
 
 /** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */

@@ -3,6 +3,7 @@ import { Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshLambertM
 import type { Material } from 'three';
 import { CATS, RABBITS, coatForFace, furKindOf } from '../core/fur';
 import { heroVisual } from '../game/heroLook';
+import { LOOK_TUNING, addOutline } from './creatureLook';
 import { dressFur, furTexture } from './furFolk';
 
 /** A tiny stand-in for the hero rig: head and hips bones and one skinned mesh with skin and non-skin triangles. */
@@ -43,6 +44,18 @@ describe('fur folk model', () => {
         expect(mats.length).toBeGreaterThan(3);
       }
     }
+  });
+
+  it('leaves the outline hull alone (furred, it drew a black shell over the face)', () => {
+    const root = rig();
+    const outline = addOutline(root, { ...LOOK_TUNING, outline: { ...LOOK_TUNING.outline, minVertices: 1 } })!;
+    expect(outline.meshes.length).toBe(1);
+    const hull = outline.meshes[0]!;
+    const geo = hull.geometry;
+    dressFur(root, { kind: 'cat', coat: 'ginger' }, []);
+    expect(hull.material).toBe(outline.material);
+    expect(hull.geometry).toBe(geo);
+    outline.release();
   });
 
   it('keeps the fur budget small (triangles)', () => {

@@ -611,7 +611,52 @@ function buildCoat(): Object3D {
   return g;
 }
 
+/** The medusa's hair: a dozen snakes rising and curling from the crown, each with a head, eyes and a flick of tongue. */
+function buildSnakeHair(): Object3D {
+  const g = new Group();
+  const greens = [0x4f8a3a, 0x6aa548, 0x3c7048];
+  const cap = mesh(new SphereGeometry(0.57, 10, 6, 0, TAU, 0, 1.75), lambert(0x3c6a38));
+  cap.position.set(0, 0.5, -0.09);
+  cap.rotation.x = -0.35;
+  g.add(cap);
+  const eye = lambert(0xffd23a, { glow: 0.5 });
+  const tongue = lambert(0xc0303a);
+  const n = 12;
+  for (let i = 0; i < n; i++) {
+    // Two rings: five upright on the crown, seven round the sides and back (none over the face).
+    const top = i < 5;
+    const a = top ? (i / 5) * TAU + 0.3 : 0.75 + ((i - 5) / 6) * (TAU - 1.5);
+    const tilt = top ? 0.5 : 1.25;
+    const out = new Vector3(Math.sin(a) * Math.sin(tilt), Math.cos(tilt), Math.cos(a) * Math.sin(tilt));
+    const root = new Vector3(0, 0.5, -0.09).addScaledVector(out, 0.52);
+    const side = new Vector3(out.z, 0, -out.x).multiplyScalar(i % 2 ? 0.16 : -0.16);
+    const len = top ? 0.36 : 0.34 + (i % 3) * 0.05;
+    const p1 = root.clone().addScaledVector(out, len * 0.45).add(side);
+    const p2 = root.clone().addScaledVector(out, len * 0.8).addScaledVector(side, -0.6).add(new Vector3(0, 0.08, 0));
+    const p3 = root.clone().addScaledVector(out, len * 1.05).add(new Vector3(0, top ? 0.1 : 0.2, 0.1));
+    const col = greens[i % 3]!;
+    g.add(tube([root, p1, p2, p3], 0.062, col, false, 4));
+    const head = new Group();
+    head.position.copy(p3);
+    head.lookAt(p3.clone().add(new Vector3(out.x, 0.05, out.z + 0.8)));
+    const skull = mesh(new SphereGeometry(0.09, 6, 4), lambert(col));
+    skull.scale.set(0.95, 0.75, 1.35);
+    head.add(skull);
+    for (const s of [1, -1]) {
+      const e = mesh(new SphereGeometry(0.026, 4, 3), eye);
+      e.position.set(0.055 * s, 0.045, 0.06);
+      head.add(e);
+    }
+    const t = mesh(new BoxGeometry(0.018, 0.008, 0.11), tongue);
+    t.position.set(0, -0.02, 0.16);
+    head.add(t);
+    g.add(head);
+  }
+  return g;
+}
+
 export const ACCESSORIES = {
+  snake_hair: { bone: 'head', build: buildSnakeHair },
   tricorne: { bone: 'head', build: () => buildTricorne(false) },
   tricorne_captain: { bone: 'head', build: () => buildTricorne(true) },
   bandana: { bone: 'head', build: buildBandana },

@@ -365,7 +365,7 @@ export class ModelCache {
     // Painted face, natural skin tone and coded hair (humanoid heads only; src/render/faceRig.ts).
     let dressed: Dressed | undefined;
     const faceDef = extra?.look?.defId ? monsterDef(extra.look.defId) : undefined;
-    if (faceDef && extra?.look?.seed) {
+    if (faceDef && extra?.look?.seed && !extra.fur) {
       const headSlot = wear.some((w) => /^(hood|helm|plume_helm|circlet|tricorne|tricorne_captain|bandana)$/.test(w));
       dressed = dressHead({ url: entry.url, inner, id: extra.look.seed, def: faceDef, visual: extra, unique: !!extra.look.unique, headGear: headSlot });
       mats.push(...dressed.materials);

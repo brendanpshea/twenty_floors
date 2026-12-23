@@ -784,7 +784,7 @@ export const TOUGH_DEPTHS: MonsterDef[] = [
         damage: [{ dice: '1d8+2', type: 'slashing' }],
       },
     ],
-    visual: { model: 'bat', scale: 0.8, tint: 0xb8c4d0 },
+    visual: { model: 'proc_flying_sword', scale: 1.4 },
     themes: ['library', 'foundry', 'depths'],
     role: 'standard',
     tactic: 'skirmisher',

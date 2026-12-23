@@ -321,7 +321,8 @@ export function dressFur(inner: Object3D, fur: FurSpec, mats: Material[]): void 
   const skinned: SkinnedMesh[] = [];
   inner.traverse((o) => {
     const m = o as SkinnedMesh;
-    if (!m.isSkinnedMesh || !m.geometry) return;
+    // Not the outline hulls: furred, they would draw a black shell over the face.
+    if (!m.isSkinnedMesh || !m.geometry || m.userData.creatureOutline) return;
     skinned.push(m);
     m.geometry.computeBoundingBox();
     const b = m.geometry.boundingBox;
@@ -347,9 +348,26 @@ export function dressFur(inner: Object3D, fur: FurSpec, mats: Material[]): void 
   const noseM = lambert(NOSE, mats);
   if (head) {
     if (fur.kind === 'cat') {
-      for (const side of [1, -1]) head.add(catEar(side, outer, innerM));
-      head.add(blob(bellyM, [0, 0.3, 0.5], [0.15, 0.1, 0.1]));
-      head.add(blob(noseM, [0, 0.34, 0.6], [0.04, 0.028, 0.025]));
+      // The tiger (rakshasa) has short ears, a broad muzzle and fangs.
+      const big = coat.id === 'tiger';
+      for (const side of [1, -1]) {
+        const ear = catEar(side, outer, innerM);
+        if (big) ear.scale.set(1.15, 0.6, 1.2);
+        head.add(ear);
+        if (big) {
+          head.add(blob(bellyM, [0.1 * side, 0.27, 0.52], [0.14, 0.11, 0.13]));
+          const fang = blob(lambert(TOOTH, mats), [0.09 * side, 0.15, 0.6], [0.025, 0.075, 0.025]);
+          head.add(fang);
+        }
+      }
+      if (big) {
+        // Bold bars over the crown and on the cheeks.
+        const bar = lambert(coat.mark ?? 0x241814, mats);
+        for (const [y, z, w] of [[0.86, 0.36, 0.13], [0.97, 0.2, 0.19], [1.02, 0.0, 0.24], [0.97, -0.22, 0.22]] as const) head.add(blob(bar, [0, y, z], [w, 0.035, 0.045]));
+        for (const side of [1, -1]) for (const k of [0, 1, 2]) head.add(blob(bar, [0.5 * side, 0.32 + k * 0.13, 0.12 - k * 0.03], [0.05, 0.028, 0.15]));
+      }
+      if (!big) head.add(blob(bellyM, [0, 0.3, 0.5], [0.15, 0.1, 0.1]));
+      head.add(blob(noseM, big ? [0, 0.36, 0.64] : [0, 0.34, 0.6], big ? [0.07, 0.045, 0.035] : [0.04, 0.028, 0.025]));
       head.add(whiskers(lambert(WHISKER, mats)));
     } else {
       rabbitEars(head, outer, innerM, !!fur.flop);

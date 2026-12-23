@@ -1809,6 +1809,15 @@ Rules: `docs/DESIGN.md`, "Floor map" and "A choice of stairs".
 
 Tests: `src/core/forkThemes.test.ts`, `src/game/stairs.test.ts`, `src/game/floorMap.test.ts`.
 
+## New bodies for ten monsters (23 December 2026)
+
+- **Built in code** (`src/render/beastBodies.ts`, keys `BEAST_KEYS`): marilith (coiled tail, six sword arms), centaur trooper, lamia, griffon, hippogriff, harpy, giant vulture, hydra (five necks that weave and strike out of step), animated flying sword. They share one upper body, one set of legs, one feathered wing and one jointed chain (tails, necks). Sizes come from the visual's `scale` alone (`fixedScale`). `outline: true` gives them the dark outline of the loaded models. The Bronze Griffon figurine wears the griffon too.
+- **Kit-bashed on a hero rig:** medusa (green skin, `snake_hair` accessory), rakshasa (tiger coat in `MONSTER_COATS`, never offered to a hero; short ears, fangs, bars).
+- **Shared kit:** `src/render/bodyKit.ts` (colours, `Kit`, `Drive`), moved out of `sphinxBody.ts` and `procBodies.ts`.
+- **Fixed:** `dressFur` furred the outline hull as well, so Whiskerfolk and Hopling heroes had a black head at medium and high quality.
+- **No longer used by a monster:** `beast_lamia`, `hydra_green`, `horseB`, `birb_vulture`, `birb_gold` (still in the manifest, loaded only on demand).
+- **Next weakest models:** were-creatures, merrow, mummy, drider, ettercap, satyr, djinni, vampire spawn, half-dragon, azer sentinel, treant, shambling mound, owlbear.
+
 ## Balance harnesses
 
 Every harness, its switch, what it measures, its run time and the latest numbers are in `docs/BALANCE.md`. The difficulty target is a first-try whole-floor clear of 72 - 1.4 x (floor - 3) percent (plus or minus 8) for the expert hero with a Blink Dog.

@@ -20,7 +20,7 @@ const HUMAN_BODY_EXCEPTIONS: Record<string, string> = {
   werebear: 'hybrid form: a humanoid bear-man; no bear-man model yet',
   wereboar: 'hybrid form: a humanoid boar-man; no boar-man model yet',
   doppelganger: 'a shapechanger caught in the form of a hooded person',
-  medusa: 'a humanoid with a snake crown; no snake-haired model yet',
+  medusa: 'a humanoid with snakes for hair (the snake_hair accessory)',
   djinni: 'a humanoid genie; no genie model yet',
 };
 

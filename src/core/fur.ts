@@ -45,6 +45,11 @@ export const RABBITS: Record<string, Coat> = {
   sandy: { id: 'sandy', name: 'Sandy', base: 0xc9a066, belly: 0xefdcb8, inner: 0xe0b890, pattern: 'plain' },
 };
 
+/** Coats only monsters wear (the rakshasa): never offered to a hero. */
+export const MONSTER_COATS: Record<string, Coat> = {
+  tiger: { id: 'tiger', name: 'Tiger', base: 0xe8862a, belly: 0xfff0d8, inner: 0xe9b685, mark: 0x241814, pattern: 'tabby' },
+};
+
 export function coatsOf(kind: FurKind): Record<string, Coat> {
   return kind === 'cat' ? CATS : RABBITS;
 }
@@ -52,7 +57,7 @@ export function coatsOf(kind: FurKind): Record<string, Coat> {
 /** The coat for a kind and id; an unknown id gets the kind's first coat. */
 export function coatFor(kind: FurKind, id: string | undefined): Coat {
   const all = coatsOf(kind);
-  return (id !== undefined ? all[id] : undefined) ?? (Object.values(all)[0] as Coat);
+  return (id !== undefined ? all[id] ?? MONSTER_COATS[id] : undefined) ?? (Object.values(all)[0] as Coat);
 }
 
 /** Species id -> fur kind (undefined for the other species). */

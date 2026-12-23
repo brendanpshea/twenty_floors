@@ -19,6 +19,8 @@ import {
 } from 'three';
 import type { Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Kit, ball, featherGeo, lerpHex, lowBall, mul, rngOf, shaded } from './bodyKit';
+import type { ColorFn } from './bodyKit';
 import type { BodyAnimState, ProcBody } from './procBodies';
 
 /**
@@ -52,21 +54,6 @@ export interface SphinxPlan {
   coverts: number;
 }
 
-const _a = new Color();
-const _b = new Color();
-const lerpHex = (a: number, b: number, t: number): number => _a.setHex(a).lerp(_b.setHex(b), t).getHex();
-const mul = (a: number, k: number): number => _a.setHex(a).multiplyScalar(k).getHex();
-
-function rngOf(seed: number): () => number {
-  let a = (seed | 0) ^ 0x51f15e;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /** Colours and proportions for a seed; `tint` replaces the fur colour (the gold Sphinx of Lore) and drags the mane and wing tones along. */
 export function sphinxPlan(seed: number, tint?: number): SphinxPlan {
   const r = rngOf(seed * 17 + 3);
@@ -88,69 +75,6 @@ export function sphinxPlan(seed: number, tint?: number): SphinxPlan {
     primaries: 7,
     coverts: 5,
   };
-}
-
-// ---------------------------------------------------------------- geometry kit
-
-type ColorFn = (x: number, y: number, z: number, ny: number) => number;
-
-/** Accumulates transformed primitives with per-vertex colours into one geometry. */
-class Kit {
-  private list: BufferGeometry[] = [];
-  private m = new Matrix4();
-  private q = new Quaternion();
-  private e = new Euler();
-  private s = new Vector3();
-  private p = new Vector3();
-
-  add(src: BufferGeometry, color: number | ColorFn, at: [number, number, number], scale: [number, number, number] = [1, 1, 1], rot: [number, number, number] = [0, 0, 0], local = false): this {
-    const g = src.index ? src.toNonIndexed() : src;
-    if (g !== src) src.dispose();
-    g.deleteAttribute('uv');
-    g.deleteAttribute('normal');
-    // `local` colours read the primitive's own coordinates (a feather's z runs root to tip) rather than the placed ones.
-    const lp = local ? g.getAttribute('position').clone() : null;
-    g.applyMatrix4(this.m.compose(this.p.set(...at), this.q.setFromEuler(this.e.set(...rot)), this.s.set(...scale)));
-    g.computeVertexNormals();
-    const pos = g.getAttribute('position');
-    const nrm = g.getAttribute('normal');
-    const col = new Float32Array(pos.count * 3);
-    const c = new Color();
-    for (let i = 0; i < pos.count; i++) {
-      const hex = typeof color === 'number' ? color : color(lp ? lp.getX(i) : pos.getX(i), lp ? lp.getY(i) : pos.getY(i), lp ? lp.getZ(i) : pos.getZ(i), nrm.getY(i));
-      c.setHex(hex);
-      col[i * 3] = c.r;
-      col[i * 3 + 1] = c.g;
-      col[i * 3 + 2] = c.b;
-    }
-    g.setAttribute('color', new BufferAttribute(col, 3));
-    this.list.push(g);
-    return this;
-  }
-
-  build(): BufferGeometry {
-    const out = mergeGeometries(this.list)!;
-    for (const g of this.list) g.dispose();
-    this.list = [];
-    return out;
-  }
-}
-
-const ball = (): BufferGeometry => new SphereGeometry(1, 10, 7);
-const lowBall = (): BufferGeometry => new SphereGeometry(1, 7, 5);
-
-/** Darker toward the underside: a cheap form shade baked into the vertex colours. */
-const shaded = (hex: number, light: number): ColorFn => (_x, _y, _z, ny) => (ny < -0.25 ? lerpHex(hex, light, Math.min(1, (-0.25 - ny) * 1.4)) : mul(hex, 0.92 + 0.12 * ny));
-
-/** A leaf-shaped feather along +z, root at the origin, widest about 40% out, flat in x. */
-function featherGeo(): BufferGeometry {
-  const g = new OctahedronGeometry(1, 0);
-  const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) {
-    const z = p.getZ(i);
-    p.setZ(i, z > 0.5 ? 1 : z < -0.5 ? 0 : 0.38);
-  }
-  return g;
 }
 
 interface Pivots {

@@ -808,7 +808,7 @@ export const HELL_MONSTERS: MonsterDef[] = [
         alsoApplies: [{ condition: 'restrained', endsWith: true }],
       },
     ],
-    visual: { model: 'hero_rogue', tint: 0xff6a50, scale: 1.3 },
+    visual: { model: 'proc_marilith', scale: 1.55 },
     themes: ['hell'],
     role: 'boss',
     description: 'A six-armed serpent demon with a blade in every hand.',

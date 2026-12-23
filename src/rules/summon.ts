@@ -372,7 +372,7 @@ export const SUMMON_SPECS: Record<string, SummonSpec> = {
   // Figurines of Wondrous Power: one scaled spirit in the animal's own name and look, or a real pair or trio.
   figurine_onyx_dog: scaled({ id: 'figurine_onyx_dog', label: 'The Onyx Dog wakes', template: 'wild', level: 3, name: 'Onyx Dog', visual: { model: 'wolf_hell', scale: 0.9 }, size: 'medium', caster: ITEM_CASTER.rare }),
   figurine_silver_raven: scaled({ id: 'figurine_silver_raven', label: 'The Silver Raven wakes', template: 'wild', level: 2, name: 'Silver Raven', visual: { model: 'birb_grey', scale: 0.8 }, size: 'small', caster: ITEM_CASTER.uncommon }),
-  figurine_bronze_griffon: scaled({ id: 'figurine_bronze_griffon', label: 'The Bronze Griffon wakes', template: 'wild', level: 4, name: 'Bronze Griffon', visual: { model: 'birb_gold', scale: 1.3 }, caster: ITEM_CASTER.rare }),
+  figurine_bronze_griffon: scaled({ id: 'figurine_bronze_griffon', label: 'The Bronze Griffon wakes', template: 'wild', level: 4, name: 'Bronze Griffon', visual: { model: 'proc_griffon', tint: 0xb87a3c, scale: 1 }, caster: ITEM_CASTER.rare }),
   figurine_marble_elephant: scaled({ id: 'figurine_marble_elephant', label: 'The Marble Elephant wakes', template: 'clockwork', level: 5, name: 'Marble Elephant', visual: { model: 'beast_mammoth', scale: 1 }, size: 'huge', caster: ITEM_CASTER.veryRare }),
   figurine_ivory_goats: pack({ id: 'figurine_ivory_goats', label: 'The Ivory Goats wake', slots: [['giant_boar', 'giant_goat'], ['giant_goat'], ['giant_goat']] }),
   figurine_golden_lions: pack({ id: 'figurine_golden_lions', label: 'The Golden Lions wake', slots: [['tiger', 'wolf'], ['tiger', 'wolf']] }),
