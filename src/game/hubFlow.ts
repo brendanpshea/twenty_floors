@@ -181,7 +181,8 @@ export class HubFlow {
     model.haggle = { percent: haggle.percent, tooltip: haggleTooltip(haggle) };
     model.itemNotes = hubItemNotes(pc);
     model.tomes = tomesRead(pc);
-    Object.assign(model, helmModel(pc));
+    const { helm } = helmModel(pc);
+    if (helm) model.helm = helm;
     model.attunement = hubAttunement(pc);
     model.quickSlots = hubQuickSlots(pc);
     const preview = this.levelTaken ? null : previewLevelUp(pc);

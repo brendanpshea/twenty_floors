@@ -2750,6 +2750,8 @@ export interface StairsOption {
 }
 
 export interface HubModel {
+  /** Whether the hero is drawn with headgear (see GearModel.helm). */
+  helm?: GearModel['helm'];
   /** The floor about to be entered. */
   nextDepth: number;
   nextThemeName: string;
