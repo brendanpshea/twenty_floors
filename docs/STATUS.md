@@ -569,6 +569,11 @@ them, so the tuning does not count them.
   wrong cross (a picture tile) costs a mistake and the lock shows the truth on that tile, which is then fixed (red flash). Hints
   name the next provable tile cheapest technique first, fills before crosses, with the reason ("Row 3: the 4-run can only start in
   columns 2 to 3, so column 5 is filled either way."). Moves are not counted.
+- **Help for a newcomer** (25 December 2026, after a player found it the least clear lock). A finished row or column has its blank
+  tiles crossed out by the lock (`crossFinished`; a line with no number starts crossed out). Up to difficulty 6 the numbers of lines
+  with a tile that can be worked out now are green with a bar (`readyLines`; not in colour mode). The numbers of the chosen tile's row
+  and column are spelled out under the board ("3 side by side, a gap, then 1", `clueWords`). The how-to card's example shows what
+  "2 1" means instead of the overlap rule. Black colour chips have a light edge.
 - **Input.** Fill / Cross out toggle under the board (like Open / Mark trap); tap cycles a tile (tap a marked tile again to clear),
   drag paints a line along a row or column (mouse, touch, pen; right click crosses); keyboard: arrows, Space or F fill, X or C cross,
   Backspace clears, M switches mode. A clue goes grey and struck through when its line already matches.

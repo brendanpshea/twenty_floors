@@ -11,7 +11,7 @@ export { wardNeighbours } from './wards';
 export { feedback, isValidGuess } from './tumblers';
 export { TUTORIALS } from './tutorials';
 export type { Tutorial, TutorialStep } from './tutorials';
-export { PICTURE_SIDES, DENSITY as PICTURE_DENSITY, generatePictureCross, nextDeduction, lineDone, lineDoneColor, colourName, tilesLeft, pictureSide } from './picturecross';
+export { PICTURE_SIDES, DENSITY as PICTURE_DENSITY, generatePictureCross, nextDeduction, READY_MAX_DIFFICULTY, readyLines, clueWords, lineDone, lineDoneColor, colourName, tilesLeft, pictureSide } from './picturecross';
 export { pictureGroup, pictureAssetPath } from './picturePool';
 export { pictureCaption, pictureName } from './pictureNames';
 export { isPixelKey, pixelIconUrl } from './pixelIcons';

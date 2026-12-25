@@ -53,6 +53,7 @@ import { lairSpec, lairTitle } from '../core/lair';
 import { detectHazards, newHazardVisuals, seedHazardVisuals, syncHazards } from './hazards';
 import { RESUME_VERSION, applyCreatureDiff, applyTrapBits, creatureDiff, decodeSeen, encodeSeen, isEmptyDiff, planHash, trapBits, writeResume } from './resume';
 import type { FightRecord, FloorBase, FloorSnapshot } from './resume';
+import { ChestLook } from './lookAt';
 import type { MonsterState } from './floorState';
 
 /** Log lines a snapshot keeps. */
@@ -442,6 +443,8 @@ export class FloorSession {
     // A guard room with no foe in it shows its chest from the start; nothing appears out of thin air on a floor being entered.
     settleKey(this.ctx, false);
     renderer.setExploreProbe?.(() => this.state.mode === 'explore');
+    const look = new ChestLook(() => this.state);
+    renderer.setLookProbe?.(() => look.target());
     renderer.followEntity('player');
     renderer.frameArrival?.(this.roomCells(this.state.player.pos));
     deps.audio.setAmbience(theme);

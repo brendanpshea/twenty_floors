@@ -1,5 +1,5 @@
 /** The Picture Lock board (a nonogram): clue numbers, three-state tiles, drag painting, and the picture that fades in on a solve. */
-import { colourName, lineDone, lineDoneColor } from '../../puzzles';
+import { clueWords, colourName, lineDone, lineDoneColor, READY_MAX_DIFFICULTY, readyLines } from '../../puzzles';
 import { pcColorOf, pcFillValue } from '../../puzzles/types';
 import type { PictureCrossInstance } from '../../puzzles/types';
 import type { Board, BoardHost, BoardSkin } from './boards';
@@ -155,6 +155,7 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
   const shown: number[] = new Array<number>(w * rowsN).fill(-1);
   let lastFixed = 0;
 
+  const marksReady = !colour && inst.difficulty <= READY_MAX_DIFFICULTY;
   const tools = h('div', 'tf-pz-tools-pc');
   paletteVars();
   const seg = h('div', 'tf-pz-seg');
@@ -180,7 +181,13 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
   crossBtn.dataset.spot = 'act:cross';
   if (colour) seg.append(...swatches, crossBtn);
   else seg.append(fillBtn, crossBtn);
-  tools.append(seg, h('p', 'tf-pz-pc-tip', inputText('Drag to paint a line. Tap a marked tile again to clear it.')));
+  // What the numbers of the chosen tile's row and column ask for, in words.
+  const read = h('p', 'tf-pz-pc-read');
+  read.dataset.spot = 'pc-read';
+  const readRow = h('span', 'tf-pz-pc-readline');
+  const readCol = h('span', 'tf-pz-pc-readline');
+  read.append(readRow, readCol);
+  tools.append(seg, read, h('p', 'tf-pz-pc-tip', inputText(marksReady ? 'Drag to paint a line. Green numbers: something there can be worked out now.' : 'Drag to paint a line. Tap a marked tile again to clear it.')));
 
   function setPaint(c: number): void {
     paint = c;
@@ -206,6 +213,9 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
     const sc = sel % w;
     rowEls.forEach((d, r) => d.classList.toggle('is-on', r === sr));
     colEls.forEach((d, c) => d.classList.toggle('is-on', c === sc));
+    const names = (colors?: readonly number[]): string[] | undefined => (colour && colors ? colors.map(paletteName) : undefined);
+    readRow.textContent = `Row ${sr + 1}: ${clueWords(rowClues[sr] as number[], names(rowColors?.[sr]))}`;
+    readCol.textContent = `Column ${sc + 1}: ${clueWords(colClues[sc] as number[], names(colColors?.[sc]))}`;
     cells.forEach((b, i) => {
       b.classList.toggle('is-sel', i === sel);
       b.classList.toggle('is-peer', i !== sel && (Math.floor(i / w) === sr || i % w === sc));
@@ -296,7 +306,7 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
     tools,
     cols: w + rowEm * 0.46 + 0.2,
     rows: rowsN + colEm * 0.46 + 0.2,
-    toolRows: 2.2,
+    toolRows: 2.7,
     minCell: colour && w >= 17 ? 20 : colour && w >= 10 ? 24 : w >= 17 ? 24 : 28,
     setCell(px) {
       const font = Math.max(colour && w >= 17 ? 9 : 11, Math.min(20, Math.round(px * 0.46)));
@@ -335,6 +345,9 @@ export function createPictureBoard(inst: PictureCrossInstance, host: BoardHost, 
       colEls.forEach((d, c) =>
         d.classList.toggle('is-done', done(colClues[c] as number[], colColors?.[c], Array.from({ length: rowsN }, (_, r) => state.cells[r * w + c] as number))),
       );
+      const ready = readyLines(state);
+      rowEls.forEach((d, r) => d.classList.toggle('is-ready', ready?.rows[r] === true));
+      colEls.forEach((d, c) => d.classList.toggle('is-ready', ready?.cols[c] === true));
       const fixedNow = state.fixed.filter(Boolean).length;
       if (fixedNow > lastFixed) {
         // Say what happened on the board: the wrong tile flashes red and shows the truth.

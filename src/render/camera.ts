@@ -3,6 +3,8 @@ import { CAMERA_HOLD, actionFor, isTypingTarget } from '../input/keymap';
 import type { KeyAction } from '../input/keymap';
 import { CAMERA_TUNING, deadZoneTarget } from './cameraTuning';
 import type { NdcBox } from './cameraTuning';
+import { minimalPan } from './framing';
+import type { FramePoint } from './framing';
 import { angleDiff, clamp } from './util';
 
 const PITCH_MIN = MathUtils.degToRad(35);
@@ -79,7 +81,9 @@ export class CameraRig {
    * glides to keep the hero on the zone's edge. `active` false (a fight) makes it a plain hard follow. Any hand or scripted camera move
    * (drag, keys, focusOn, frameTo, overview) switches it off until `setSoftFollow` or `resumeFollow` is called again.
    */
-  soft: { pos: (out: Vector3) => boolean; box: () => NdcBox | undefined; active: () => boolean } | null = null;
+  soft: { pos: (out: Vector3) => boolean; box: () => NdcBox | undefined; active: () => boolean; look?: () => FramePoint | null } | null = null;
+  /** Seconds left of easing back gently after something looked at (a chest) is let go. */
+  private easeBack = 0;
   private softOff = false;
   private tmp2 = new Vector3();
   private tmp3 = new Vector3();
@@ -546,7 +550,7 @@ export class CameraRig {
       this.target.x = this.tmp.x;
       this.target.z = this.tmp.z;
       this.clampTarget();
-    } else if (this.soft && !this.softOff) this.softFollowStep();
+    } else if (this.soft && !this.softOff) this.softFollowStep(dt);
 
     const snap = this.snapNext;
     this.snapNext = false;
@@ -584,7 +588,7 @@ export class CameraRig {
   }
 
   /** One frame of the dead-zone follow: move the target only when the hero has left the zone, by just enough to bring it back to the zone's edge. */
-  private softFollowStep(): void {
+  private softFollowStep(dt: number): void {
     const s = this.soft;
     if (!s || !s.pos(this.tmp)) return;
     const hero = this.tmp;
@@ -605,6 +609,27 @@ export class CameraRig {
       this.clampTarget();
       return;
     }
+    // Something worth seeing nearby (an unopened chest): hold the hero and it on screen together.
+    const at = s.look?.() ?? null;
+    if (at) {
+      // Too far apart to show both (a narrow phone): lean that way as far as the hero's own place on screen allows.
+      let pan: ReturnType<typeof minimalPan> = null;
+      for (let t = 1; !pan && t > 0.2; t -= 0.1) {
+        const toward = { x: hero.x + (at.x - hero.x) * t, z: hero.z + (at.z - hero.z) * t, ...(at.y === undefined ? {} : { y: at.y }) };
+        pan = minimalPan(
+          { points: [{ x: hero.x, z: hero.z, y: CAMERA_TUNING.figureHeight }, toward], yaw: this.yaw, pitch: this.pitch, fov: cam.fov, aspect: cam.aspect, minDist: this.dist, maxDist: this.dist, box },
+          this.target.x,
+          this.target.z,
+          this.dist,
+        );
+      }
+      if (pan) {
+        this.easeBack = 1;
+        this.glideTo(pan.x, pan.z, dt);
+        return;
+      }
+    }
+    this.easeBack = Math.max(0, this.easeBack - dt);
     const want = deadZoneTarget({ x: ndc.x, y: ndc.y }, box);
     if (!want) return;
     // Where the ground would have to be, under the current view, for the hero to stand at `want`; slide the view by the difference.
@@ -613,8 +638,23 @@ export class CameraRig {
     const t = (head.y - cam.position.y) / ray.y;
     const px = cam.position.x + ray.x * t;
     const pz = cam.position.z + ray.z * t;
-    this.target.x = this.focus.x + (head.x - px);
-    this.target.z = this.focus.z + (head.z - pz);
+    const tx = this.focus.x + (head.x - px);
+    const tz = this.focus.z + (head.z - pz);
+    if (this.easeBack > 0) this.glideTo(tx, tz, dt);
+    else {
+      this.target.set(tx, 0, tz);
+      this.clampTarget();
+    }
+  }
+
+  /** Move the target toward a point no faster than `exploreLookSpeed`: well above a walk, so it never trails, but no jump. */
+  private glideTo(x: number, z: number, dt: number): void {
+    const dx = x - this.target.x;
+    const dz = z - this.target.z;
+    const d = Math.hypot(dx, dz);
+    const k = this.snapNext || d < 1e-6 ? 1 : Math.min(1, (CAMERA_TUNING.exploreLookSpeed * dt) / d);
+    this.target.x += dx * k;
+    this.target.z += dz * k;
     this.clampTarget();
   }
 

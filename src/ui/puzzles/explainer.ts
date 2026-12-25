@@ -49,8 +49,8 @@ function example(kind: PuzzleKind): HTMLElement {
       caption = 'A 1 with one unopened neighbour: that one is the trap.';
       break;
     case 'picturecross':
-      row.append(xcell('4', 'is-clue'), xcell('?', 'is-hidden'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('?', 'is-hidden'));
-      caption = 'A 4 in a line of 5 must cover the three middle tiles.';
+      row.append(xcell('2 1', 'is-clue'), xcell('', 'is-pcfill'), xcell('', 'is-pcfill'), xcell('', 'is-hidden'), xcell('', 'is-pcfill'));
+      caption = '2 1 means: two filled tiles side by side, a gap, then one more.';
       break;
     case 'potiondrop':
       row.append(

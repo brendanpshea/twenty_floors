@@ -88,6 +88,29 @@ export function avoidBox(r: Rect, box: Rect | null, h: number, size: number, min
   return out;
 }
 
+/**
+ * Keep clear of a card that stands at the left of a wide screen: the rect starts to the right of it. Null when the card is not at the
+ * left, or leaves less than 45 percent of the width (then it is avoided above or below, `avoidBox`). Pure.
+ */
+export function avoidLeftCard(r: Rect, box: Rect, w: number, size: number): Rect | null {
+  const left = box.right + size / 2 + 4;
+  if (box.left > w * 0.1 || r.right - left < w * 0.45) return null;
+  return { ...r, left: Math.max(r.left, left) };
+}
+
+/**
+ * A phone on its side: the hero panel in the corner is far taller than the rest of the bottom HUD, and counting its height across the
+ * whole width leaves a thin strip. When standing to the right of it gives a quarter more height and keeps over half the width, the
+ * clear rect is that instead. `panel` is the corner block, `rest` the top of everything else at the bottom. Pure.
+ */
+export function besidePanel(r: Rect, panel: Rect, rest: number, w: number, h: number, size: number): Rect {
+  if (h > 520 || w <= h) return r;
+  const pad = size / 2 + 4;
+  const out = { ...r, left: Math.max(r.left, panel.right + pad), bottom: Math.max(r.bottom, rest - pad) };
+  if (out.bottom - r.top < (r.bottom - r.top) * 1.25 || out.right - out.left < (r.right - r.left) * 0.55) return r;
+  return out;
+}
+
 /** One enemy as the renderer sees it this frame: where it is on screen, in client pixels (may be outside the viewport). */
 export interface ProjectedMark {
   id: string;
@@ -195,6 +218,8 @@ export function selectThreatMarks(order: readonly string[], candidates: readonly
 }
 
 const SIZE = 44;
+/** How far outside the arrows' rectangle an enemy still counts as in view (px). */
+const VIEW_SLACK = 20;
 
 export class OffscreenMarks {
   readonly el: HTMLDivElement;
@@ -204,7 +229,7 @@ export class OffscreenMarks {
   private items = new Map<string, Item>();
   /** Which arrow (by lead id) stands for each member this frame. */
   private memberLead = new Map<string, string>();
-  private hudBand: { top: number; bottom: number } | null = null;
+  private hudBand: { top: number; bottom: number; panel: Rect | null; rest: number } | null = null;
   private hudAt = 0;
   private hudW = 0;
   private hudH = 0;
@@ -263,19 +288,23 @@ export class OffscreenMarks {
         const r = el.getBoundingClientRect();
         return bottom ? r.bottom : r.top;
       };
-      this.hudBand = { top: edge('.tf-hud-top', true) ?? 60, bottom: edge('.tf-hud-bottom', false) ?? h - 140 };
+      const bottom = edge('.tf-hud-bottom', false) ?? h - 140;
+      this.hudBand = { top: edge('.tf-hud-top', true) ?? 60, bottom, panel: this.boxOf('.tf-hud-bottom .tf-bl'), rest: Math.min(edge('.tf-hud-bottom .tf-bc', false) ?? h, edge('.tf-hud-bottom .tf-br', false) ?? h) };
     }
     const side = SIZE / 2 + 8;
     const top = this.hudBand.top + SIZE / 2 + 4;
     const bottom = this.hudBand.bottom - SIZE / 2 - 4;
-    const base = { left: side, top, right: Math.max(side + 1, w - side), bottom: Math.max(top + 1, bottom) };
+    const band = { left: side, top, right: Math.max(side + 1, w - side), bottom: Math.max(top + 1, bottom) };
+    const base = this.hudBand.panel ? besidePanel(band, this.hudBand.panel, this.hudBand.rest, w, h, SIZE) : band;
     // The tip banner comes and goes quickly, so it is read every call (a query, plus one rect while it is up).
-    return avoidBox(base, this.tipBox(), h, SIZE);
+    const card = this.boxOf('.tf-layer--bossintro.is-open .tf-bi-card');
+    if (card) return avoidLeftCard(base, card, w, SIZE) ?? avoidBox(base, card, h, SIZE);
+    return avoidBox(base, this.boxOf('.tf-hintbox:not(.is-out)'), h, SIZE);
   }
 
-  /** The tip banner on screen, if one is up (not one fading out). */
-  private tipBox(): Rect | null {
-    const el = typeof document !== 'undefined' ? document.querySelector('.tf-hintbox:not(.is-out)') : null;
+  /** A passing panel on screen (the tip banner, the boss's card), if one is up. */
+  private boxOf(sel: string): Rect | null {
+    const el = typeof document !== 'undefined' ? document.querySelector(sel) : null;
     if (!el || el.getClientRects().length === 0) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
@@ -290,7 +319,8 @@ export class OffscreenMarks {
     const items: ClusterItem[] = [];
     for (const p of projected) {
       const mark = this.marks.find((q) => q.id === p.id);
-      if (!mark) continue;
+      // The rect is inset so that an arrow fits beside the HUD: an enemy standing in that border is in plain view and needs none.
+      if (!mark || insideRect(p.x, p.y, { left: rect.left - VIEW_SLACK, right: rect.right + VIEW_SLACK, top: rect.top - VIEW_SLACK, bottom: rect.bottom + VIEW_SLACK })) continue;
       const e = edgeMark(p.x, p.y, rect);
       if (e) items.push({ mark, x: e.x, y: e.y, angle: e.angle, dist: Math.hypot(p.x - cx, p.y - cy) });
     }

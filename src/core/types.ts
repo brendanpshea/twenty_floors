@@ -2321,6 +2321,8 @@ export interface Renderer3D {
   followEntity(id: string | null): void;
   /** Tell the renderer when the hero is exploring (not fighting): the camera then follows it with a dead zone instead of centring it. */
   setExploreProbe?(fn: () => boolean): void;
+  /** Tell the renderer which cell to keep in view beside the exploring hero (an unopened chest nearby), or null for none. */
+  setLookProbe?(fn: () => GridPos | null): void;
   /** A floor was just entered: put the middle of the room in view (`cells`), not the hero in its doorway, in the middle of the screen. The hero stays in view. */
   frameArrival?(cells: GridPos[]): void;
   /** Follow the hero again after a drag or look-around (a new move started). */

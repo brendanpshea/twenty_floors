@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avoidBox, edgeMark, insideRect, spreadMarks } from './offscreenMarks';
+import { avoidBox, avoidLeftCard, besidePanel, edgeMark, insideRect, spreadMarks } from './offscreenMarks';
 import { shouldPanToEnemy } from '../game/playback';
 import { Prefs } from '../game/prefs';
 
@@ -95,5 +95,29 @@ describe('avoidBox', () => {
   it('leaves the rect alone with no tip, or when it would collapse', () => {
     expect(avoidBox(R, null, 700, 44)).toBe(R);
     expect(avoidBox(R, { left: 0, top: 60, right: 400, bottom: 640 }, 1400, 44)).toBe(R);
+  });
+});
+
+describe('avoidLeftCard', () => {
+  const wide = { left: 30, top: 80, right: 1336, bottom: 550 };
+  it('leaves the part to the right of a card at the left of a wide screen', () => {
+    expect(avoidLeftCard(wide, { left: 16, top: 72, right: 436, bottom: 380 }, 1366, 44)).toEqual({ ...wide, left: 462 });
+  });
+  it('is not for a card in the middle, or one that fills a phone', () => {
+    expect(avoidLeftCard(wide, { left: 470, top: 72, right: 890, bottom: 380 }, 1366, 44)).toBeNull();
+    expect(avoidLeftCard({ left: 30, top: 80, right: 360, bottom: 500 }, { left: 16, top: 72, right: 374, bottom: 440 }, 390, 44)).toBeNull();
+  });
+});
+
+describe('besidePanel', () => {
+  const strip = { left: 30, top: 84, right: 814, bottom: 230 };
+  const panel = { left: 8, top: 256, right: 252, bottom: 382 };
+  it('stands beside the hero panel on a phone on its side when that gives a quarter more height', () => {
+    expect(besidePanel(strip, panel, 315, 844, 390, 44)).toEqual({ left: 278, top: 84, right: 814, bottom: 289 });
+  });
+  it('keeps the full width when little height is won, upright, and on a desktop', () => {
+    expect(besidePanel(strip, panel, 265, 844, 390, 44)).toBe(strip);
+    expect(besidePanel(strip, panel, 315, 390, 844, 44)).toBe(strip);
+    expect(besidePanel(strip, panel, 315, 1366, 768, 44)).toBe(strip);
   });
 });

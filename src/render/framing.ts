@@ -36,7 +36,7 @@ export interface FrameResult {
 const probe = new PerspectiveCamera(40, 1, 0.5, 400);
 const v = new Vector3();
 
-function setProbe(req: FrameRequest, tx: number, tz: number, dist: number): void {
+function setProbe(req: Omit<FrameRequest, 'points' | 'minDist' | 'maxDist'>, tx: number, tz: number, dist: number): void {
   probe.fov = req.fov;
   probe.aspect = req.aspect;
   probe.updateProjectionMatrix();
@@ -46,7 +46,7 @@ function setProbe(req: FrameRequest, tx: number, tz: number, dist: number): void
   probe.updateMatrixWorld(true);
 }
 
-function boxOf(req: FrameRequest): { left: number; right: number; top: number; bottom: number } {
+function boxOf(req: Omit<FrameRequest, 'points' | 'minDist' | 'maxDist'>): { left: number; right: number; top: number; bottom: number } {
   if (req.box) return req.box;
   const mx = req.marginX ?? 0.1;
   const my = req.marginY ?? 0.18;
@@ -66,7 +66,7 @@ export function fitsAt(req: FrameRequest, tx: number, tz: number, dist: number):
 }
 
 /** The target at `dist` that puts `(cx, cz)` in the middle of the clear box (the HUD may cover more of one side). */
-function place(req: FrameRequest, cx: number, cz: number, dist: number): { x: number; z: number } {
+export function placeAt(req: Omit<FrameRequest, 'points' | 'minDist' | 'maxDist'>, cx: number, cz: number, dist: number): { x: number; z: number } {
   const b = boxOf(req);
   const bx = (b.left + b.right) / 2;
   const by = (b.top + b.bottom) / 2;
@@ -120,7 +120,7 @@ export function fitFrame(req: FrameRequest): FrameResult {
   const cz = rc * rz + fc * fz;
   const lo0 = Math.min(req.minDist, req.maxDist);
   const at = (d: number): { x: number; z: number; ok: boolean } => {
-    const t = place(req, cx, cz, d);
+    const t = placeAt(req, cx, cz, d);
     return { ...t, ok: fitsAt(req, t.x, t.z, d) };
   };
   const first = at(lo0);
@@ -129,7 +129,7 @@ export function fitFrame(req: FrameRequest): FrameResult {
   if (!last.ok) {
     const fb = req.fallback;
     if (fb) {
-      const m = place(req, (fb.a.x + fb.b.x) / 2, (fb.a.z + fb.b.z) / 2, req.maxDist);
+      const m = placeAt(req, (fb.a.x + fb.b.x) / 2, (fb.a.z + fb.b.z) / 2, req.maxDist);
       return { x: m.x, z: m.z, dist: req.maxDist, fits: false };
     }
     return { x: last.x, z: last.z, dist: req.maxDist, fits: false };
@@ -161,9 +161,25 @@ export function minimalPan(req: FrameRequest, tx: number, tz: number, dist: numb
   const fx = -Math.sin(req.yaw);
   const fz = -Math.cos(req.yaw);
   const sinP = Math.max(0.3, Math.sin(req.pitch));
+  /** A place that fits, brought back toward the present view as far as everything still fits (a step can overshoot under perspective). */
+  const shortest = (gx: number, gz: number): { x: number; z: number; moved: boolean } => {
+    let lo = 0;
+    let hi = 1;
+    for (let i = 0; i < 12; i++) {
+      const mid = (lo + hi) / 2;
+      if (fitsAt(req, tx + (gx - tx) * mid, tz + (gz - tz) * mid, dist)) hi = mid;
+      else lo = mid;
+    }
+    return { x: tx + (gx - tx) * hi, z: tz + (gz - tz) * hi, moved: true };
+  };
+  /** The steps did not get there (how far apart the points look depends on where they stand on screen): try them in the middle. */
+  const centred = (): { x: number; z: number; moved: boolean } | null => {
+    const c = fitFrame({ ...req, minDist: dist, maxDist: dist });
+    return c.fits ? shortest(c.x, c.z) : null;
+  };
   let x = tx;
   let z = tz;
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     setProbe(req, x, z, dist);
     let minX = Infinity;
     let maxX = -Infinity;
@@ -171,31 +187,26 @@ export function minimalPan(req: FrameRequest, tx: number, tz: number, dist: numb
     let maxY = -Infinity;
     for (const p of req.points) {
       v.set(p.x, p.y ?? 1, p.z).project(probe);
-      if (v.z > 1) return null;
+      if (v.z > 1) return centred();
       minX = Math.min(minX, v.x);
       maxX = Math.max(maxX, v.x);
       minY = Math.min(minY, v.y);
       maxY = Math.max(maxY, v.y);
     }
-    if (maxX - minX > b.right - b.left + 1e-6 || maxY - minY > b.top - b.bottom + 1e-6) return null;
-    // Screen shift (NDC) the points need: the least that puts the spread inside the box.
-    const sx = minX < b.left ? b.left - minX : maxX > b.right ? b.right - maxX : 0;
-    const sy = minY < b.bottom ? b.bottom - minY : maxY > b.top ? b.top - maxY : 0;
-    if (Math.abs(sx) < 1e-4 && Math.abs(sy) < 1e-4) break;
+    if (maxX - minX > b.right - b.left + 1e-6 || maxY - minY > b.top - b.bottom + 1e-6) return centred();
+    // Screen shift (NDC) the points need: the least that puts the spread inside the box. Aimed a hair inside it (as far as the spread
+    // leaves room), or the steps close in on the edge from outside and never count as in.
+    const inX = Math.min(0.01, (b.right - b.left - (maxX - minX)) / 2);
+    const inY = Math.min(0.01, (b.top - b.bottom - (maxY - minY)) / 2);
+    const sx = minX < b.left ? b.left + inX - minX : maxX > b.right ? b.right - inX - maxX : 0;
+    const sy = minY < b.bottom ? b.bottom + inY - minY : maxY > b.top ? b.top - inY - maxY : 0;
+    if (sx === 0 && sy === 0) break;
     // The points move by (sx, sy) on screen: the camera target moves the opposite way on the ground.
     const dx = -sx * dist * t * req.aspect;
     const dz = (-sy * dist * t) / sinP;
     x += rx * dx + fx * dz;
     z += rz * dx + fz * dz;
   }
-  if (!fitsAt(req, x, z, dist)) return null;
-  // The linear step can overshoot a little under perspective: shorten it along the same line while everything still fits.
-  let lo = 0;
-  let hi = 1;
-  for (let i = 0; i < 12; i++) {
-    const mid = (lo + hi) / 2;
-    if (fitsAt(req, tx + (x - tx) * mid, tz + (z - tz) * mid, dist)) hi = mid;
-    else lo = mid;
-  }
-  return { x: tx + (x - tx) * hi, z: tz + (z - tz) * hi, moved: true };
+  if (!fitsAt(req, x, z, dist)) return centred();
+  return shortest(x, z);
 }

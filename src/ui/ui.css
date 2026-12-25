@@ -959,6 +959,15 @@
   /* Below the floor label and the initiative strip; the camera shows the boss behind it. */
   padding: calc(env(safe-area-inset-top, 0px) + 72px) 16px 0;
 }
+/* Wide screens: the card stands at the left, so the boss it names is in view beside it. */
+@media (min-width: 800px) {
+  .tf-layer--bossintro:not(.tf-pk-open) {
+    justify-items: start;
+  }
+  .tf-layer--bossintro:not(.tf-pk-open) .tf-bi {
+    width: min(46vw, 420px);
+  }
+}
 .tf-layer--bossintro.is-open {
   pointer-events: auto;
   cursor: pointer;
@@ -1126,6 +1135,9 @@
   }
   .tf-bi {
     width: min(100%, 560px);
+  }
+  .tf-layer--bossintro:not(.tf-pk-open) .tf-bi {
+    width: min(46vw, 560px);
   }
   .tf-bi-card {
     max-height: calc(100vh - 16px);

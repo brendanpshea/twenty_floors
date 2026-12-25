@@ -19,9 +19,11 @@ import type {
 } from '../core/types';
 import { CellKind } from '../core/types';
 import { CameraRig } from './camera';
-import { fitFrame } from './framing';
+import { fitFrame, placeAt } from './framing';
 import { commandFor, planActionFrame } from './actionFrame';
 import { CAMERA_TUNING, actionMaxDist, defaultDistance, pxPerUnit, sizeClass, zoomOutLimit } from './cameraTuning';
+import type { NdcBox } from './cameraTuning';
+import { boxShrank, planKeepClear } from './keepClear';
 import { EntityManager } from './entities';
 import { Effects } from './effects';
 import { setChestDetail } from './standins';
@@ -415,6 +417,7 @@ class RendererImpl implements RendererWithDebug {
     // The default hero is needed on every floor; start fetching it (bounded) while the floor builds.
     const warm = this.models.preload(['hero_knight', 'hero_barbarian', 'hero_rogue', 'hero_rogue_bow', 'chest'], 2000);
     this.disposeFloor();
+    this.fightIds = null;
     this.effects.clearMissiles();
     this.mapSize.w = plan.width;
     this.mapSize.h = plan.height;
@@ -597,7 +600,15 @@ class RendererImpl implements RendererWithDebug {
 
   focusCamera(pos: GridPos, opts?: { instant?: boolean }): void {
     this.followId = null;
-    this.rig.focusOn(pos.x * CELL + CELL / 2, pos.y * CELL + CELL / 2, !!opts?.instant);
+    this.lookAt(pos.x * CELL + CELL / 2, pos.y * CELL + CELL / 2, !!opts?.instant);
+  }
+
+  /** Point the camera so that a ground point stands in the middle of what the HUD leaves clear, not of the whole screen. */
+  private lookAt(x: number, z: number, instant: boolean): void {
+    const rig = this.rig;
+    const box = rig.overview ? undefined : this.clearBox(0);
+    const at = box ? placeAt({ yaw: rig.yaw, pitch: rig.pitch, fov: rig.camera.fov, aspect: rig.camera.aspect, box }, x, z, rig.wantDist) : { x, z };
+    rig.focusOn(at.x, at.z, instant);
   }
 
   private marks: MarksOverlay | null = null;
@@ -611,7 +622,7 @@ class RendererImpl implements RendererWithDebug {
       const p = new Vector3();
       if (!this.entities.position(id, p)) return;
       this.followId = null;
-      this.rig.focusOn(p.x, p.z, false);
+      this.lookAt(p.x, p.z, false);
     };
   }
 
@@ -734,6 +745,8 @@ class RendererImpl implements RendererWithDebug {
     const at = (id: string): { x: number; z: number; y: number } | null => (this.entities.position(id, v) ? { x: v.x, z: v.z, y: CAMERA_TUNING.figureHeight } : null);
     const hero = at('player');
     if (!hero) return;
+    this.fightIds = ids.slice();
+    this.lastClear = null;
     const comp = ids.includes('companion') ? at('companion') : null;
     // Hostiles nearest the hero first: if all of them cannot fit, the farthest are given up one at a time.
     const foes = ids
@@ -746,18 +759,9 @@ class RendererImpl implements RendererWithDebug {
     // The combat HUD is up: the default distance for this layout (the camera only ever backs off from the distance it has now).
     if (this.adaptiveZoom) this.refreshDefaultZoom(false);
     // Fit inside the part of the view the HUD leaves clear (on a phone the panels take much of the lower half).
-    const safe = this.marks?.safeRect(this.cssW, this.cssH);
-    const pad = CAMERA_TUNING.frameMargin;
-    const box = safe
-      ? {
-          left: (safe.left / this.cssW) * 2 - 1 + pad,
-          right: (safe.right / this.cssW) * 2 - 1 - pad,
-          top: 1 - (safe.top / this.cssH) * 2 - pad,
-          bottom: 1 - (safe.bottom / this.cssH) * 2 + pad,
-        }
-      : undefined;
-    const req = (n: number): Parameters<typeof fitFrame>[0] => ({
-      points: [hero, ...(comp ? [comp] : []), ...foes.slice(0, n)],
+    let box = this.clearBox(CAMERA_TUNING.frameMargin);
+    const req = (n: number, withComp = true): Parameters<typeof fitFrame>[0] => ({
+      points: [hero, ...(comp && withComp ? [comp] : []), ...foes.slice(0, n)],
       yaw: rig.yaw,
       pitch: rig.pitch,
       fov: rig.camera.fov,
@@ -768,6 +772,12 @@ class RendererImpl implements RendererWithDebug {
       ...(box ? { box } : {}),
     });
     let res = fitFrame(req(foes.length));
+    if (!res.fits && box) {
+      // A small screen: use the border kept for the edge arrows too, then let the companion go, before any foe is given up.
+      box = this.tightBox(this.clearBox(0) ?? box);
+      res = fitFrame(req(foes.length));
+      if (!res.fits && comp) res = fitFrame(req(foes.length, false));
+    }
     for (let n = foes.length - 1; !res.fits && n >= 1; n--) res = fitFrame(req(n));
     if (!res.fits) res = fitFrame(req(foes.length)); // nothing fits: the middle of the hero and the nearest hostile, as far out as allowed
     if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
@@ -777,6 +787,8 @@ class RendererImpl implements RendererWithDebug {
   }
 
   releaseCombatFrame(): void {
+    this.fightIds = null;
+    this.lastClear = null;
     const p = this.preFrame;
     this.preFrame = null;
     if (!p || this.rig.userMoves !== p.moves) return;
@@ -811,7 +823,17 @@ class RendererImpl implements RendererWithDebug {
     }
     const pos = (out: Vector3): boolean => this.entities.position(id, out);
     // The hero is followed with a dead zone while exploring (a fight keeps it centred); anything else is followed hard.
-    if (id === 'player') this.rig.setSoftFollow({ pos, box: () => this.clearBox(CAMERA_TUNING.frameMargin), active: () => this.exploring() });
+    if (id === 'player') {
+      this.rig.setSoftFollow({
+        pos,
+        box: () => this.clearBox(CAMERA_TUNING.frameMargin),
+        active: () => this.exploring(),
+        look: () => {
+          const c = this.lookProbe();
+          return c ? { x: c.x * CELL + CELL / 2, z: c.y * CELL + CELL / 2, y: this.groundAt(c.x, c.y) + 0.5 } : null;
+        },
+      });
+    }
     else this.rig.setFollow(pos);
   }
 
@@ -830,6 +852,12 @@ class RendererImpl implements RendererWithDebug {
   /** The game says whether the hero is exploring (not in a fight): only then is the hero followed with a dead zone. */
   setExploreProbe(fn: () => boolean): void {
     this.exploring = fn;
+  }
+
+  private lookProbe: () => GridPos | null = () => null;
+  /** The game names the cell worth keeping in view beside the exploring hero (an unopened chest nearby), or null. */
+  setLookProbe(fn: () => GridPos | null): void {
+    this.lookProbe = fn;
   }
 
   zoomCamera(factor: number): void {
@@ -1126,9 +1154,44 @@ class RendererImpl implements RendererWithDebug {
     this.gate.update(this.time);
     this.hazardMarkers.update(this.time);
     if (this.hoverPending) this.processHover();
+    if (this.fightIds) this.keepClear();
     if (this.marks?.active) this.updateMarks();
     this.gl.render(this.scene, this.rig.camera);
   };
+
+  /** The clear box let out a little toward the HUD (into the border kept for the edge arrows): for a fight that does not fit otherwise. */
+  private tightBox(b: NdcBox): NdcBox {
+    const x = (2 * CAMERA_TUNING.tightFrameSlackPx) / this.cssW;
+    const y = (2 * CAMERA_TUNING.tightFrameSlackPx) / this.cssH;
+    return { left: b.left - x, right: b.right + x, top: b.top + y, bottom: b.bottom - y };
+  }
+
+  /** Who the opening frame of the fight took in (null outside a fight). */
+  private fightIds: string[] | null = null;
+  /** The clear box of the last frame in a fight, and the player's camera moves then. */
+  private lastClear: { box: NdcBox; moves: number } | null = null;
+
+  /**
+   * A panel has come up in a fight (a tip, usually) over someone who was in view: slide, or back off a little, so that everyone who was
+   * in view still is. A view the player has moved by hand since is left alone, and nothing moves when the panel goes.
+   */
+  private keepClear(): void {
+    const box = this.clearBox(0);
+    const rig = this.rig;
+    const prev = this.lastClear;
+    if (!box || rig.overview) return;
+    this.lastClear = { box, moves: rig.userMoves };
+    if (!prev || prev.moves !== rig.userMoves || !rig.followSuspended || !boxShrank(prev.box, box)) return;
+    const v = this.tmpV;
+    const points = [...new Set(['player', ...(this.fightIds ?? []), ...(this.marks?.wanted.map((m) => m.id) ?? [])])].flatMap((id) => (this.entities.position(id, v) ? [{ x: v.x, z: v.z, y: CAMERA_TUNING.figureHeight, spare: id === 'companion' }] : []));
+    const maxDist = actionMaxDist(rig.wantDist, Math.min(rig.maxDist, rig.wantDist * CAMERA_TUNING.keepClearZoomFactor), Math.min(this.cssW, this.cssH));
+    const view = { x: rig.target.x, z: rig.target.z, dist: rig.wantDist, maxDist, yaw: rig.yaw, pitch: rig.pitch, fov: rig.camera.fov, aspect: rig.camera.aspect };
+    const plan = planKeepClear(points, this.tightBox(prev.box), box, view, this.tightBox(box));
+    if (!plan) return;
+    if (!this.preFrame) this.preFrame = { dist: rig.wantDist, moves: rig.userMoves };
+    this.followId = null;
+    rig.frameTo(plan.x, plan.z, plan.dist, this.cutCamera);
+  }
 
   private updateMarks(): void {
     const m = this.marks;

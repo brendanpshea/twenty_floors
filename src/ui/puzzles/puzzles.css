@@ -2056,6 +2056,16 @@
   background: rgba(239, 211, 145, 0.14);
   color: var(--tf-gold-hi);
 }
+/* A line with a tile that can be worked out now (easier boards): a teal bar against the tiles. */
+.tf-pz-pc-clue.is-ready {
+  color: var(--tf-teal-hi);
+}
+.tf-pz-pc-rc.is-ready {
+  box-shadow: inset -3px 0 0 var(--tf-teal-hi);
+}
+.tf-pz-pc-cc.is-ready {
+  box-shadow: inset 0 -3px 0 var(--tf-teal-hi);
+}
 .tf-pz-pc-clue.is-done {
   color: var(--tf-faint);
   font-weight: 500;
@@ -2133,6 +2143,16 @@
   align-items: center;
   gap: 6px;
 }
+.tf-pz-pc-read {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 14px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--tf-gold-hi);
+  text-align: center;
+}
 .tf-pz-pc-tip {
   margin: 0;
   font-size: 12px;
@@ -2149,7 +2169,8 @@
   text-align: center;
   background: var(--chip, #888);
   color: var(--chip-ink, #fff);
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.45);
+  /* A light edge, so a black chip shows on the dark board. */
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.34);
 }
 .tf-pz-pc-n.is-chip::before {
   content: attr(data-g);
@@ -2289,6 +2310,11 @@
     transition: none;
     animation: none;
   }
+}
+.tf-pz-panel[data-compact='1'] .tf-pz-pc-read {
+  max-width: 100px;
+  font-size: 11px;
+  line-height: 13px;
 }
 .tf-pz-panel[data-compact='1'] .tf-pz-pc-tip {
   display: none;
@@ -3030,6 +3056,13 @@
     border-top: 1px solid var(--tf-line);
     background: var(--tf-panel-solid);
     box-shadow: 0 -6px 12px rgba(0, 0, 0, 0.35);
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pz-pc-read {
+    font-size: 12px;
+    line-height: 14px;
+  }
+  .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pz-tools-pc {
+    gap: 3px;
   }
   .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pz-pc-tip,
   .tf-pz-panel[data-phone='1'] .tf-pz-dock .tf-pd-tip {

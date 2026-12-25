@@ -60,6 +60,13 @@ export const CAMERA_TUNING = {
   exploreDeadZoneX: 0.55,
   exploreDeadZoneY: 0.5,
 
+  /** The fastest (world units per second) the exploring camera slides over to take in a chest, and back again. Lower is gentler. */
+  exploreLookSpeed: 24,
+  /** When a fight does not fit the clear area, how far (px) past it, toward the HUD, the opening frame may go. */
+  tightFrameSlackPx: 18,
+  /** A tip or card that covers part of a fight may back the camera off by at most this factor to show everyone again. */
+  keepClearZoomFactor: 1.35,
+
   // ---- timing ----
   /** The camera arrives in roughly this many milliseconds (the rig eases with an exponential; about 90 percent after this long). */
   settleMs: 300,

@@ -12,7 +12,7 @@ import type { Tutorial } from './types';
  *   2 4 4 4 2
  *
  * Solved by the overlap rule alone: the two 5s fill rows 2 and 3 (cells 5-9, 10-14); the 2s of columns 1 and 5 are then
- * complete, so their other tiles are crossed (0, 15, 20 and 4, 19, 24); the 1 1 of row 1 must then sit in columns 2 and 4
+ * complete, so the lock crosses their other tiles (0, 15, 20 and 4, 19, 24); the 1 1 of row 1 must then sit in columns 2 and 4
  * (cells 1 and 3); the 3 of row 4 has only columns 2 to 4 left (cells 16-18); column 3's 4 is then missing only its last tile
  * (cell 22).
  */
@@ -29,7 +29,7 @@ const instance: PictureCrossInstance = {
   seed: 0,
   difficulty: 1,
   title: 'Practice Picture Lock',
-  instruction: 'Each number is a run of filled tiles in its row or column. Fill the tiles the numbers describe.',
+  instruction: 'Each number is a group of filled tiles side by side in its row or column. Fill the tiles the numbers describe.',
   parSeconds: 999,
   mistakeAllowance: 1,
   data: {
@@ -47,7 +47,6 @@ const marks = (value: number, ...cells: number[]) => (m: PuzzleMove): boolean =>
 /** Tile marks as in src/puzzles/types.ts: 1 filled, 2 crossed. */
 const all = (value: number, ...cells: number[]) => (s: PuzzleState): boolean => s.kind === 'picturecross' && cells.every((c) => s.cells[c] === value);
 const fills = (...cells: number[]): PuzzleMove[] => cells.map((cell) => ({ type: 'mark', cell, value: 1 }));
-const crosses = (...cells: number[]): PuzzleMove[] => cells.map((cell) => ({ type: 'mark', cell, value: 2 }));
 
 export const PICTURECROSS_TUTORIAL: Tutorial = {
   kind: 'picturecross',
@@ -55,7 +54,7 @@ export const PICTURECROSS_TUTORIAL: Tutorial = {
   instance,
   steps: [
     {
-      text: 'The numbers beside a row, or above a column, give the lengths of its runs of filled tiles, in order. A "1 1" means a single tile, a gap, then another single tile. The filled tiles will draw a picture.',
+      text: 'The numbers beside a row, or above a column, say how many tiles are filled side by side. One number is one group. A "1 1" is two groups: a single tile, a gap, then another single tile. The filled tiles will draw a picture.',
       spot: ['cell:0'],
     },
     {
@@ -68,13 +67,8 @@ export const PICTURECROSS_TUTORIAL: Tutorial = {
       done: 'Two rows done. Look at the columns on the far left and right: each says 2.',
     },
     {
-      text: 'The first and last columns each say 2, and they already have two filled tiles. A column with all its tiles is finished: the rest of it is empty. Press Cross, then cross out the lit tiles. A cross is just a note to yourself.',
+      text: 'The first and last columns each say 2, and now they have their two filled tiles: they are finished, so the lock crosses out the rest of them for you. With Cross out you can mark a tile you know is empty yourself. A cross is just a note.',
       spot: ['cell:0', 'cell:15', 'cell:20', 'cell:4', 'cell:19', 'cell:24', 'act:cross'],
-      allow: marks(2, 0, 15, 20, 4, 19, 24),
-      nudge: 'Press Cross, then tap the lit tiles. Crossing a tile that is part of the picture costs a mistake.',
-      goal: all(2, 0, 15, 20, 4, 19, 24),
-      show: crosses(0, 15, 20, 4, 19, 24),
-      done: 'Crossed. Now the top row has room to think about.',
     },
     {
       text: 'The top row says 1 1, and its first and last tiles are crossed. That leaves three tiles, and two single runs need a gap between them, so they can only be the left and right ones of the three. Fill both.',

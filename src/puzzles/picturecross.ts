@@ -350,7 +350,7 @@ export function generatePictureCross(spec: PuzzleSpec, difficulty: number, rng: 
     seed: spec.seed,
     difficulty,
     title: 'Picture Lock',
-    instruction: 'Each number is a run of filled tiles in its row or column, in order. Fill the tiles the numbers describe to reveal the picture.',
+    instruction: 'Each number is a group of filled tiles side by side, with a gap between groups. Fill them all to reveal the picture.',
     parSeconds: pictureCrossPar(side, found.level),
     mistakeAllowance: 1,
     data: { w: side, h: side, rowClues: cl.rows.map((c) => c.slice()), colClues: cl.cols.map((c) => c.slice()), picture: shown, level: found.level },
@@ -368,7 +368,10 @@ export function clueSet(inst: PictureCrossInstance): Clues {
 
 export function startPictureCross(inst: PictureCrossInstance): PictureCrossState {
   const n = inst.data.w * inst.data.h;
-  return { kind: 'picturecross', inst, cells: new Array<number>(n).fill(PC_UNKNOWN), fixed: new Array<boolean>(n).fill(false), mistakes: 0, moves: 0, solved: false };
+  // A row or column without a number is all empty: it starts crossed out.
+  const { w } = inst.data;
+  const cells = Array.from({ length: n }, (_, i) => (inst.data.rowClues[Math.floor(i / w)]?.length && inst.data.colClues[i % w]?.length ? PC_UNKNOWN : PC_CROSS) as number);
+  return { kind: 'picturecross', inst, cells, fixed: new Array<boolean>(n).fill(false), mistakes: 0, moves: 0, solved: false };
 }
 
 /** What a tile truly is: its colour (1 in a one-colour board), 0 for empty. */
@@ -401,7 +404,60 @@ export function applyPictureCross(state: PictureCrossState, move: PictureCrossMo
     fixed[cell] = true;
     mistakes++;
   } else cells[cell] = value;
+  if (pcColorOf(cells[cell] as number) > 0) crossFinished(state.inst, cells, cell);
   return { ...state, cells, fixed, mistakes, moves: state.moves + 1, solved: checkSolved(state.inst, cells) };
+}
+
+/**
+ * A finished line needs nothing more: once a tile's row or column shows exactly its clue, the tiles still blank in it are crossed out
+ * for the player. Safe to do, since every fill on the board is right (a wrong one is corrected on the spot). Mutates `cells`.
+ */
+function crossFinished(inst: PictureCrossInstance, cells: number[], cell: number): void {
+  const { w, h } = inst.data;
+  const r = Math.floor(cell / w);
+  const c = cell % w;
+  const row = Array.from({ length: w }, (_, i) => r * w + i);
+  const col = Array.from({ length: h }, (_, i) => i * w + c);
+  const done = (at: number[], clue: readonly number[], colors: readonly number[] | undefined): boolean => {
+    const line = at.map((i) => cells[i] as number);
+    return inst.colors ? lineDoneColor(clue.map((n, j) => ({ n, c: colors?.[j] ?? 1 })), line) : lineDone(clue, line);
+  };
+  const rowDone = done(row, inst.data.rowClues[r] as number[], inst.data.rowColors?.[r]);
+  const colDone = done(col, inst.data.colClues[c] as number[], inst.data.colColors?.[c]);
+  for (const i of [...(rowDone ? row : []), ...(colDone ? col : [])]) if (cells[i] === PC_UNKNOWN) cells[i] = PC_CROSS;
+}
+
+/** Up to this difficulty the board marks the numbers of lines that hold a tile the player can work out now. */
+export const READY_MAX_DIFFICULTY = 6;
+
+/**
+ * The lines with something to work out right now, looking at that line alone: those with a tile that must be filled, or, when no line
+ * has one, those with a tile that must be empty. Null in colour mode, on harder boards and on a solved one.
+ */
+export function readyLines(state: PictureCrossState): { rows: boolean[]; cols: boolean[] } | null {
+  const { inst } = state;
+  if (inst.colors || inst.difficulty > READY_MAX_DIFFICULTY || state.solved) return null;
+  const refs = linesOf(inst, state.cells);
+  const found = refs.map((ref) => {
+    const next = l2Line(ref.clue, ref.line)?.line;
+    const gives = (v: number): boolean => !!next && next.some((x, i) => x === v && ref.line[i] === U);
+    return { fill: gives(F), any: gives(F) || gives(PC_CROSS) };
+  });
+  const fills = found.some((f) => f.fill);
+  const flags = found.map((f) => (fills ? f.fill : f.any));
+  return { rows: flags.slice(0, inst.data.h), cols: flags.slice(inst.data.h) };
+}
+
+/** A clue in plain words: "3 side by side, a gap, then 1". `names` gives each number's colour in colour mode. */
+export function clueWords(clue: readonly number[], names?: readonly string[]): string {
+  if (clue.length === 0) return 'all empty';
+  return clue
+    .map((n, i) => {
+      const what = `${n}${names ? ` ${names[i]}` : ''}`;
+      if (i === 0) return n > 1 ? `${what} side by side` : what;
+      return names && names[i] !== names[i - 1] ? `then ${what}` : `a gap, then ${what}`;
+    })
+    .join(', ');
 }
 
 // ---------------------------------------------------------------------------

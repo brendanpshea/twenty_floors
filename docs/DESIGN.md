@@ -612,6 +612,17 @@ framed once. On the hero's turn the backed-off zoom returns, and the camera rece
 view the player has moved by hand is left alone during enemy turns. Skip speed and reduced motion cut instead of easing.
 Pause menu: "Reset camera view" restores the default zoom and recentres.
 
+Three rules keep what matters in sight:
+
+- **Treasure.** While exploring, the nearest unopened chest the hero has seen (9 cells, in line of sight) is held on screen
+  with the hero, or leaned toward when both do not fit (`src/game/lookAt.ts`, `CameraRig` `look`). Walking away from it, or
+  opening it, lets it go. The slide has a top speed (`exploreLookSpeed`), so it is never a jump. A view dragged by hand is
+  left alone until the next move.
+- **Panels.** "On screen" means the part no panel covers (`OffscreenMarks.safeRect`): the HUD bands, the tip banner and the
+  boss's card. On a phone on its side the view stands beside the hero panel rather than above it. A tip that comes up in a
+  fight over someone who was in view slides the camera until they are clear of it (`src/render/keepClear.ts`).
+- **The boss's card** stands at the left on wide screens, so the boss it names is in view beside it.
+
 ## Floor map
 
 A button beside the bag (V, or M outside a fight) opens a map of the ground the hero has seen, turned the way the camera

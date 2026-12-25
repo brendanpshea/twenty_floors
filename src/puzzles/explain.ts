@@ -42,9 +42,9 @@ export const EXPLAINERS: Record<PuzzleKind, Explainer> = {
   picturecross: {
     title: 'How a Picture Lock works',
     lines: [
-      'Each number is a run of filled tiles in its row or column, in order, with at least one empty tile between runs.',
-      'Fill the tiles you know are part of the picture and cross out the ones you know are empty. Drag to paint a line.',
-      'Start with a long run in a short line: it must cover the middle. Every board can be solved by logic alone.',
+      'Each number is a group of filled tiles side by side in its row or column. Several numbers are several groups, in order, with a gap between them.',
+      'Fill the tiles you know are part of the picture. When a row or column is finished, the lock crosses out the rest of it for you.',
+      'Start with the biggest numbers: a 4 in a row of 5 always covers the middle three tiles. On easier locks, green numbers show where something can be worked out now.',
     ],
   },
   potiondrop: {

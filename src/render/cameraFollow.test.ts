@@ -95,3 +95,31 @@ describe('exploration follow', () => {
     expect(rig.target.z).toBeCloseTo(44);
   });
 });
+
+describe('looking at a chest while exploring', () => {
+  it('brings the chest into view beside the hero, eases back without a jump when it is let go, and leaves a dragged view alone', () => {
+    const hero = new Vector3(40, 0, 40);
+    let chest: { x: number; z: number; y: number } | null = null;
+    const rig = rigWithHero(hero);
+    rig.setSoftFollow({ pos: (out) => !!out.copy(hero), box: () => ({ left: -0.8, right: 0.8, top: 0.6, bottom: -0.4 }), active: () => true, look: () => chest });
+    run(rig, 1);
+    const on = (x: number, z: number): boolean => {
+      const n = new Vector3(x, 0.5, z).project(rig.camera);
+      return Math.abs(n.x) <= 0.85 && n.y <= 0.65 && n.y >= -0.45;
+    };
+    const at = { x: 46, z: 46, y: 0.5 };
+    expect(on(at.x, at.z)).toBe(false);
+    chest = at;
+    run(rig, 1.5);
+    expect(on(at.x, at.z)).toBe(true);
+    expect(on(hero.x, hero.z)).toBe(true);
+    chest = null;
+    const before = rig.target.clone();
+    rig.update(1 / 60);
+    expect(rig.target.distanceTo(before)).toBeLessThan(0.5);
+    rig.focusOn(60, 60, true); // the player looks elsewhere
+    chest = at;
+    run(rig, 0.5);
+    expect(rig.target.x).toBeCloseTo(60, 5);
+  });
+});

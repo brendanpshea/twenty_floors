@@ -5,7 +5,7 @@ import { apply, generatePuzzle, hint, isSolved, mistakes, solve, start } from '.
 import { gradeResult } from './grading';
 import { F, U, X, cluesOfMask, countSolutions, l1Line, l2Line, rate, runsOf } from './nonogram';
 import type { Clues } from './nonogram';
-import { DENSITY, PIXEL_DENSITY, PICTURE_NAMES, PICTURE_SIDES, lineDone, lineDoneColor, nextDeduction, pictureColorMap, pictureCrossPar, pictureMask, pictureSide, tilesLeft } from './picturecross';
+import { DENSITY, PIXEL_DENSITY, PICTURE_NAMES, PICTURE_SIDES, READY_MAX_DIFFICULTY, clueWords, lineDone, lineDoneColor, nextDeduction, pictureColorMap, pictureCrossPar, pictureMask, pictureSide, readyLines, tilesLeft } from './picturecross';
 import { PICTURE_COLORS, PICTURE_COLOR_SIZES, PICTURE_MASKS, PICTURE_SIZES } from './pictureMasks';
 import { countColorSolutions } from './colornonogram';
 import type { CClues, CRun } from './colornonogram';
@@ -526,5 +526,65 @@ describe('difficulty mapping', () => {
       const r = rate(clues(inst));
       expect(r.level === 0 ? 3 : r.level).toBe(inst.data.level);
     }
+  });
+});
+
+describe('help for a newcomer', () => {
+  const linesOk = (s: PictureCrossState): void => {
+    const { w, h } = s.inst.data;
+    const check = (at: number[], clue: number[], colors?: number[]): void => {
+      const line = at.map((i) => s.cells[i] as number);
+      const done = s.inst.colors ? lineDoneColor(clue.map((n, j) => ({ n, c: colors?.[j] ?? 1 })), line) : lineDone(clue, line);
+      if (done) expect(line).not.toContain(U);
+    };
+    for (let r = 0; r < h; r++) check(Array.from({ length: w }, (_, c) => r * w + c), s.inst.data.rowClues[r] as number[], s.inst.data.rowColors?.[r]);
+    for (let c = 0; c < w; c++) check(Array.from({ length: h }, (_, r) => r * w + c), s.inst.data.colClues[c] as number[], s.inst.data.colColors?.[c]);
+  };
+
+  it('crosses out the rest of a line as it is finished (and a line with no number from the start), never a picture tile', () => {
+    for (const d of [1, 3, 5, 8, 10]) {
+      for (let seed = 1; seed <= 4; seed++) {
+        const inst = gen(seed, d);
+        let s = start(inst) as PictureCrossState;
+        linesOk(s);
+        for (const m of solve(inst)) {
+          s = apply(s, m) as PictureCrossState;
+          linesOk(s);
+          s.cells.forEach((v, i) => v === X && expect(inst.solution[i]).toBe(false));
+        }
+        expect(s.solved).toBe(true);
+        expect(mistakes(s)).toBe(0);
+      }
+    }
+  });
+
+  it('marks lines that hold a tile to work out, always at least one until an easy board is done, and none on hard boards', () => {
+    const inst = gen(3, 3);
+    let s = start(inst) as PictureCrossState;
+    const ready = readyLines(s)!;
+    ready.rows.forEach((on, r) => {
+      const line = s.cells.slice(r * inst.data.w, (r + 1) * inst.data.w);
+      const next = l2Line(inst.data.rowClues[r] as number[], line)!.line;
+      if (on) expect(next.some((v, i) => v !== U && line[i] === U)).toBe(true);
+    });
+    let lit = 0;
+    let steps = 0;
+    for (const m of solve(inst)) {
+      const now = readyLines(s)!;
+      steps++;
+      if ([...now.rows, ...now.cols].some(Boolean)) lit++;
+      s = apply(s, m) as PictureCrossState;
+    }
+    expect(lit).toBe(steps);
+    expect(readyLines(s)).toBeNull();
+    expect(readyLines(start(gen(3, READY_MAX_DIFFICULTY + 1)) as PictureCrossState)).toBeNull();
+  });
+
+  it('puts a clue in plain words', () => {
+    expect(clueWords([])).toBe('all empty');
+    expect(clueWords([1])).toBe('1');
+    expect(clueWords([3, 1])).toBe('3 side by side, a gap, then 1');
+    expect(clueWords([2, 4], ['red', 'blue'])).toBe('2 red side by side, then 4 blue');
+    expect(clueWords([2, 4], ['red', 'red'])).toBe('2 red side by side, a gap, then 4 red');
   });
 });
