@@ -15,7 +15,7 @@ import { PROP_TYPES, variantCount } from './props';
 import { hash2 } from './util';
 import { MODEL_PROPS, setPropModelsEnabled } from './propModels';
 import { createRenderer } from './index';
-import { SPELL_FX } from './spellFx';
+import { BIND_STATUS, SPELL_FX, bindOf } from './spellFx';
 import { LOOK_TUNING } from './creatureLook';
 import { SURFACE_TUNING } from './surfaceGen';
 
@@ -700,6 +700,7 @@ const fxTable = (): Record<string, () => Promise<unknown>> => {
     'mark-held': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['held'] })),
     'mark-confused': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['confused'] })),
     'mark-blinded': () => Promise.resolve(renderer.setEntityState(T, { statuses: ['blinded'] })),
+    'mark-guardians': () => Promise.resolve(renderer.setEntityState('hero', { statuses: ['guardians'] })),
     'mark-none': () => Promise.resolve(renderer.setEntityState(T, { statuses: [] })),
     'impact-0.3': imp(0.3),
     'impact-0.7': imp(0.7),
@@ -744,10 +745,15 @@ function spellTable(): Record<string, () => Promise<unknown>> {
       };
       continue;
     }
-    const area = id === 'fireball' || id === 'ice_storm' || id === 'flame_strike';
+    const area = ['fireball', 'ice_storm', 'flame_strike', 'entangle', 'web', 'binding_glyph', 'faerie_fire', 'sleep', 'hypnotic_pattern'].includes(id);
+    const bind = bindOf(id);
     out[`spell-${id}`] = () => {
       const t = monsters.get(T)!.cell;
       const cells = area ? fxCells('burst') : id === 'lightning_bolt' ? fxCells('line').concat([{ x: t.x + Math.sign(t.x - heroCell.x) * 2, y: t.y }]) : undefined;
+      if (bind && cells) {
+        renderer.setSpellGround?.('preview', { kind: bind, centre: t, cells });
+        renderer.setEntityState(T, { statuses: [BIND_STATUS[bind]] });
+      }
       return renderer.playEffect({ kind: 'spell', id, from: 'hero', on: T, ...(cells ? { cells } : {}), ...(id === 'chain_lightning' ? { hops: hopCells() } : {}) });
     };
   }

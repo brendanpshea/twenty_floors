@@ -4,7 +4,7 @@ import { deathDecalFor } from '../core/decals';
 import type { SfxId } from '../audio';
 import type { DamageType, EffectElement, GameEvent, GridPos, HazardView, LairMarkView, VisualEffect } from '../core/types';
 import { CellKind } from '../core/types';
-import { isSpellAction, kitOf } from '../rules';
+import { computeAreaCells, isSpellAction, kitOf } from '../rules';
 import { QUIET_CONDITIONS, capitalize, logLine } from './eventLog';
 import type { SessionCtx } from './floorState';
 import { getItem } from '../rules';
@@ -13,8 +13,9 @@ import { readTurn, turnSlice } from './cameraPlan';
 import type { ActionFrameRequest } from '../core/types';
 import { showTrap } from './traps';
 import { syncHazards } from './hazards';
+import { BindCovers } from './bindCovers';
 import { CAMERA_TUNING } from '../render/cameraTuning';
-import { CONDITION_STATUS, monsterSpellFx, spellFxOf, turnedMark, type StatusId } from '../render/spellFx';
+import { CONDITION_STATUS, areaSpellFx, bindOf, monsterSpellFx, spellFxOf, turnedMark, type StatusId } from '../render/spellFx';
 import { ENLARGE_SCALE, UNSEEN_VEIL, creatureById, lookOf, shownVisual, isEntityVisible, isSeen, setEntityVisible } from './floorState';
 
 /** Damage types that have a spell-hit sound of their own; the rest land as a blunt hit. */
@@ -311,11 +312,66 @@ export class Playback {
   }
 
   private clearStatuses(id?: string): void {
+    if (id) this.binds.free(id);
+    else this.binds.clear();
     for (const k of id ? [id] : [...this.statuses.keys()]) {
       if (!this.statuses.delete(k)) continue;
       const c = creatureById(this.ctx.state, k);
       this.ctx.deps.renderer.setEntityState(k, { statuses: c && !c.dead && turnedMark(c) ? ['turned'] : [] });
     }
+  }
+
+  /** The vines and webs on the floor and who they hold. */
+  private silent = false;
+  private readonly binds = new BindCovers({
+    show: (id, view) => this.ctx.deps.renderer.setSpellGround?.(id, view, this.silent),
+    hide: (id) => this.ctx.deps.renderer.setSpellGround?.(id, null),
+    mark: (id, status, on) => this.setStatus(id, status, on),
+  });
+
+  /**
+   * The cells an action covers. A monster's turn is over in the engine by the time it is played, so the engine (which answers for whoever's
+   * turn it is) no longer knows the action: then they are worked out from where the caster stands on the board.
+   */
+  private castCells(e: Extract<GameEvent, { type: 'actionUsed' }>, act: import('../core/types').ActionDef | undefined): GridPos[] {
+    if (!act || !e.point || act.targeting.kind !== 'point') return [];
+    const cells = this.ctx.areaCells?.(act.id, e.point) ?? [];
+    if (cells.length > 0) return cells;
+    const from = this.ctx.deps.renderer.entityCell?.(e.creatureId) ?? this.posOf(e.creatureId);
+    return from ? computeAreaCells(this.ctx.state.nav, from, e.point, act.targeting.range, act.targeting.area) : [];
+  }
+
+  /** A binding spell takes hold: its vines or web spread over the cells it covers (the target's own, for a web spat at one creature). */
+  private castBind(e: Extract<GameEvent, { type: 'actionUsed' }>, act: import('../core/types').ActionDef | undefined): void {
+    this.binds.close();
+    if (!act || !bindOf(act.id)) return;
+    const centre = e.point ?? (e.targetId ? this.posOf(e.targetId) : undefined);
+    if (!centre) return;
+    const cells = (e.point ? this.castCells(e, act) : [centre]).filter((c) => isSeen(this.ctx.state, c));
+    this.binds.cast(act.id, centre, cells);
+  }
+
+  /** A creature became Restrained, or free again: vines or webbing if a spell of that kind did it, else the plain shackles. */
+  private setRestrained(id: string, on: boolean): void {
+    if (on) this.setStatus(id, 'held', !this.binds.restrained(id));
+    else {
+      this.binds.free(id);
+      this.setStatus(id, 'held', false);
+    }
+  }
+
+  /** The lasting marker of a condition that came or went. */
+  private conditionMark(e: Extract<GameEvent, { type: 'conditionAdded' | 'conditionRemoved' }>): void {
+    const on = e.type === 'conditionAdded';
+    const status = CONDITION_STATUS[e.condition];
+    if (e.condition === 'restrained') this.setRestrained(e.creatureId, on);
+    else if (status) this.setStatus(e.creatureId, status, on);
+    else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
+  }
+
+  /** Spirit Guardians circle their caster until its concentration ends. */
+  private guardians(id: string, actionId: string): void {
+    if (actionId === 'spirit_guardians' || actionId.endsWith('_spirit_guardians')) this.setStatus(id, 'guardians', true);
   }
 
   /** Pause between two turns, shorter when many monsters act. */
@@ -353,6 +409,7 @@ export class Playback {
       switch (e.type) {
         case 'turnStart':
           this.pendingBlink = null;
+          this.binds.turnStart();
           state.shownActive = e.creatureId;
           break;
         case 'recharge':
@@ -360,6 +417,13 @@ export class Playback {
           break;
         case 'actionUsed':
           if (e.actionId === 'blink' || e.actionId === 'surge_step') this.pendingBlink = e.creatureId;
+          this.silent = true;
+          this.castBind(e, creatureById(state, e.creatureId)?.actions.find((a) => a.id === e.actionId));
+          this.silent = false;
+          this.guardians(e.creatureId, e.actionId);
+          break;
+        case 'feature':
+          if (e.id === 'concentrationEnd') this.setStatus(e.creatureId, 'guardians', false);
           break;
         case 'move': {
           if (e.path.length === 0) break;
@@ -394,8 +458,7 @@ export class Playback {
           break;
         case 'conditionAdded':
         case 'conditionRemoved':
-          if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, e.type === 'conditionAdded');
-          else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
+          this.conditionMark(e);
           break;
         case 'death':
           this.clearStatuses(e.creatureId);
@@ -502,6 +565,7 @@ export class Playback {
     const audio = deps.audio;
     // HOUSE RULE (flight): the model rises with Take Off and settles on Land or a fall.
     if (e.id === 'takeOff' || e.id === 'land' || e.id === 'fall') deps.renderer.setEntityState(e.creatureId, { aloft: e.id === 'takeOff' });
+    if (e.id === 'concentrationEnd') this.setStatus(e.creatureId, 'guardians', false);
     let sound = FEATURE_SOUND[e.id];
     if (e.id === 'slam') {
       // A pushed creature hit fire or spikes: the sound follows the damage that comes next.
@@ -617,8 +681,10 @@ export class Playback {
     if (act.effects?.includes('magicMissile') && e.targetId) {
       await this.fx({ kind: 'projectile', from: e.creatureId, to: e.targetId, shape: 'dart', element: 'force', hit: true, count: 3 });
     } else if (t.kind === 'point') {
-      const cells = e.point ? (this.ctx.areaCells?.(act.id, e.point) ?? []) : [];
-      if (cells.length > 0 && act.damage) await this.fx({ kind: 'area', origin: e.creatureId, cells, element });
+      const cells = this.castCells(e, act);
+      const own = areaSpellFx(act.id);
+      if (cells.length > 0 && own && e.point) await this.fx({ kind: 'spell', id: own, from: e.creatureId, on: e.point, cells });
+      else if (cells.length > 0 && act.damage) await this.fx({ kind: 'area', origin: e.creatureId, cells, element });
       else if (cells.length > 0) void this.fx({ kind: 'area', origin: e.creatureId, cells, element: 'arcane' });
     } else if (t.kind === 'creature' && act.damage && act.attack === undefined && e.targetId) {
       // A save spell or an auto-hit on one creature: the attack roll event never comes, so the effect is here.
@@ -911,10 +977,12 @@ export class Playback {
           audio.play('spellCast');
           const facing = e.point ?? (e.targetId ? this.posOf(e.targetId) : undefined);
           await this.ctx.guard(r.playAnim(e.creatureId, 'cast', facing ? { facing } : undefined), this.wait(1000));
-          const cells = e.point ? (this.ctx.areaCells?.(act.id, e.point) ?? []) : [];
-          const on = e.targetId ?? [state.player, state.companion?.creature, ...state.monsters.map((m) => m.creature)].find((c) => c && e.point && c.pos.x === e.point.x && c.pos.y === e.point.y)?.id ?? e.creatureId;
+          const cells = this.castCells(e, act);
+          const on = e.targetId ?? e.point ?? e.creatureId;
           await this.fx({ kind: 'spell', id: monsterFx, from: e.creatureId, on, ...(cells.length > 0 ? { cells } : {}) });
         }
+        this.castBind(e, act);
+        this.guardians(e.creatureId, e.actionId);
         break;
       }
       case 'smite': {
@@ -1014,6 +1082,7 @@ export class Playback {
         this.pendingBlink = null;
         this.blows.clear();
         this.pendingActor = null;
+        this.binds.turnStart();
         const prev = state.shownActive;
         if (prev && prev !== e.creatureId && state.entityVisible.has(prev)) r.setEntityState(prev, { selected: false });
         state.shownActive = e.creatureId;
@@ -1184,8 +1253,7 @@ export class Playback {
         break;
       }
       case 'conditionAdded':
-        if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, true);
-        else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
+        this.conditionMark(e);
         if (isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, capitalize(e.condition), 'info');
           if (!QUIET_CONDITIONS.has(e.condition)) {
@@ -1196,8 +1264,7 @@ export class Playback {
         this.ctx.hud();
         break;
       case 'conditionRemoved':
-        if (CONDITION_STATUS[e.condition]) this.setStatus(e.creatureId, CONDITION_STATUS[e.condition] as StatusId, false);
-        else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
+        this.conditionMark(e);
         if (!QUIET_CONDITIONS.has(e.condition) && isEntityVisible(state, e.creatureId)) {
           r.floatText(e.creatureId, `Not ${e.condition}`, 'info');
         }

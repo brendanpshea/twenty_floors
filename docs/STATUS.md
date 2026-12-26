@@ -1405,6 +1405,16 @@ Every spell a runed weapon or runed armor casts has its own look, from one data 
 - **Lasting markers.** `setEntityState(id, { statuses })` (src/render/statusMarks.ts, drawn on the entity root, shared geometry): held (shackle rings, from the `paralyzed` condition), blinded (dark veil), confused (coloured motes), Shield of Faith (gold ring), Agathys (icy wireframe shell), wards, and Blur (pulsing see-through figure) and Greater Invisibility (a third solid). The playback keeps them per creature and clears all of them at `combatEnd`. Bestow Curse and Command have a cast effect only (the engine has no condition event for them).
 - **Preview.** `dev/render-preview.html?fx=spell-fireball`, `armor-blur`, `mark-held` ... (every table entry is in the gallery; `&at=0.4` steps the effect clock to a frame).
 
+## Binding spells on the floor (26 December 2026)
+
+Entangle, Web and Binding Glyph now show where they are and whom they hold.
+
+- **Cast.** New impacts in `SPELL_FX`: `roots` (Entangle: tendrils and earth burst from every cell, middle outward), `webbing` (Web), `motes` (Sleep, Hypnotic Pattern, Faerie Fire, Binding Glyph: drifting lights over the area). Enemy area spells used to play with no cells, because the engine answers `areaCells` for the *current* turn and a monster's turn is already over when it is played back; `Playback.castCells` works them out from where the caster stands on the board. Hero and item area spells with their own look (`areaSpellFx`) play it instead of the plain flash.
+- **Floor.** `SpellGround` (src/render/spellGround.ts, `renderer.setSpellGround`): instanced vine clumps, a web clipped to its cells, a rune circle. They grow from the middle and wither when removed; no sway with reduced motion.
+- **Who is held.** `BindCovers` (src/game/bindCovers.ts) gives a creature that becomes Restrained right after the cast the vines or webbing (`vines`, `webbed` in statusMarks.ts, geometry in wraps.ts); any other Restrained keeps the shackles. The cover stands while it holds someone, or for two turns if it caught nobody: in the rules the ground itself does nothing after the cast (Entangle's difficult terrain, `entangleTerrain`, is not implemented).
+- **Spirit Guardians** circle their caster on the edge of the 15 feet they guard until concentration ends.
+- **Preview.** `dev/render-preview.html?fx=spell-entangle&at=2`, `spell-web`, `spell-binding_glyph`, `mark-guardians`.
+
 ## Enemy visibility (29 November 2026)
 
 Living enemies get a faint red ring at their feet (hidden while the red target ring shows, and once dead) and are drawn

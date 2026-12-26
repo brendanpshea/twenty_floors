@@ -14,6 +14,7 @@ import type {
   TrapView,
   SearchMarkView,
   HazardView,
+  SpellGroundView,
   VisualEffect,
   VisualSpec,
 } from '../core/types';
@@ -42,6 +43,7 @@ import { TrapMarkers } from './traps';
 import { SearchMarkers } from './searchMarks';
 import { LockedGate } from './gate';
 import { HazardMarkers } from './hazards';
+import { SpellGround } from './spellGround';
 import { ModelCache } from './modelCache';
 import { setCreatureLookQuality, setCreatureLookTime, setCreatureLookTouch, setCreatureLookViewport } from './creatureLook';
 import { disableOcclusion, occScale, updateOcclusion } from './occlusion';
@@ -118,6 +120,7 @@ class RendererImpl implements RendererWithDebug {
   private readonly searchMarkers = new SearchMarkers();
   private readonly gate = new LockedGate();
   private readonly hazardMarkers = new HazardMarkers();
+  private readonly spellGround = new SpellGround();
   private readonly entityGroup = new Group();
   private readonly fxGroup = new Group();
   private readonly propsGroup = new Group();
@@ -189,7 +192,7 @@ class RendererImpl implements RendererWithDebug {
     } catch {
       /* keep the touch default */
     }
-    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.searchMarkers.group, this.gate.group);
+    this.scene.add(this.propsGroup, this.entityGroup, this.fxGroup, this.markers.group, this.trapMarkers.group, this.hazardMarkers.group, this.spellGround.group, this.searchMarkers.group, this.gate.group);
     this.entities = new EntityManager({
       group: this.entityGroup,
       groundAt: (x, y) => this.groundAt(x, y),
@@ -218,6 +221,7 @@ class RendererImpl implements RendererWithDebug {
       decal: (id, x, z, scale) => this.addDecal(id as DecalId, { x: Math.floor(x / CELL), y: Math.floor(z / CELL) }, scale),
     });
     this.entities.reducedMotion = this.effects.reducedMotion;
+    this.spellGround.reducedMotion = this.effects.reducedMotion;
     this.fxGroup.add(this.effects.group);
     this.highlights = new Highlights(this.fxGroup);
 
@@ -423,6 +427,7 @@ class RendererImpl implements RendererWithDebug {
     this.mapSize.h = plan.height;
     this.trapMarkers.clear();
     this.hazardMarkers.clear();
+    this.spellGround.clear();
     this.searchMarkers.clear();
     this.gate.clear();
     const look = lookFor(plan);
@@ -956,6 +961,12 @@ class RendererImpl implements RendererWithDebug {
     this.hazardMarkers.remove(id);
   }
 
+  /** The vines, web or glyph of a binding spell over its cells; null lets it wither. */
+  setSpellGround(id: string, view: SpellGroundView | null, instant = false): void {
+    if (view) this.spellGround.set(id, view, (x, y) => this.groundAt(x, y), instant);
+    else this.spellGround.remove(id);
+  }
+
   /** A vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
   hazardEffect(fx: 'ventErupt' | 'collapse' | 'iceBreak', cells: GridPos[], opts: { element?: string } = {}): Promise<void> {
     return this.hazardMarkers.effect(fx, cells, opts, (x, y) => this.groundAt(x, y));
@@ -972,6 +983,7 @@ class RendererImpl implements RendererWithDebug {
     this.entities.setSpeed(k);
     this.effects.setSpeed(k);
     this.hazardMarkers.setSpeed(k);
+    this.spellGround.setSpeed(k);
     this.floatSpeed = k;
   }
 
@@ -1023,6 +1035,7 @@ class RendererImpl implements RendererWithDebug {
     this.searchMarkers.dispose();
     this.gate.dispose();
     this.hazardMarkers.dispose();
+    this.spellGround.dispose();
     this.lighting.dispose();
     this.models.dispose();
     this.gl.dispose();
@@ -1153,6 +1166,7 @@ class RendererImpl implements RendererWithDebug {
     this.searchMarkers.update(this.time);
     this.gate.update(this.time);
     this.hazardMarkers.update(this.time);
+    this.spellGround.update(dt, this.time);
     if (this.hoverPending) this.processHover();
     if (this.fightIds) this.keepClear();
     if (this.marks?.active) this.updateMarks();

@@ -1555,6 +1555,8 @@ export class Effects {
     switch (spec.impact) {
       case 'column': return (spec.element === 'radiant' && spec.tint ? 0.85 : 0.55) + big;
       case 'chains': return 0.85 + big;
+      case 'roots': case 'motes': return 1.1;
+      case 'webbing': return 0.6;
       case 'swirl': return 0.8;
       case 'veil': return 0.75;
       case 'sphere': return 0.6 + big;
@@ -2144,6 +2146,75 @@ export class Effects {
         if (first) {
           wave(Math.round(10 * dens) + 3, 2.2, 1, 0.35, 3, 1.5);
           this.glows.emit(x, y, z, 0, 0, 0, 0.3, cr * 0.8, cg * 0.7, cb * 0.4);
+        }
+        break;
+      }
+      case 'roots':
+      case 'webbing':
+      case 'motes': {
+        // Cell by cell, from the middle outward; on one creature (no area) round its feet.
+        const n = Math.max(1, s.cn);
+        const speed = spec.impact === 'webbing' ? 0.18 : spec.impact === 'roots' ? 0.36 : 0.3;
+        const low = this.caps.density < 0.5;
+        if (first) {
+          if (spec.impact === 'roots' && !this.reduced && this.caps.secondary) this.host.shake(0.09);
+          if (spec.impact === 'webbing') wave(Math.round(14 * dens) + 4, 3, 1.4, 0.45, 4, 1.5);
+        }
+        for (let i = 0; i < n; i++) {
+          const cx = s.cn > 0 ? s.cx[i]! : x;
+          const cz = s.cn > 0 ? s.cz[i]! : z;
+          const t0 = s.cn > 0 ? (s.cd[i]! / Math.max(0.01, s.cxm)) * speed : 0;
+          const q = tt - t0;
+          if (q < 0) continue;
+          this.spellColor(s, i + 3, col);
+          const r1 = col[0]!, g1 = col[1]!, b1 = col[2]!;
+          if (!s.cdone[i]) {
+            s.cdone[i] = 1;
+            if (spec.impact === 'roots') {
+              // Earth and torn leaves thrown up.
+              const k = low ? 1 : 3;
+              for (let j = 0; j < k; j++) {
+                const a = rnd() * Math.PI * 2;
+                this.sparks.emit(cx + Math.cos(a) * 0.4, g + 0.1, cz + Math.sin(a) * 0.4, Math.cos(a) * 1.4, 2 + rnd() * 1.8, Math.sin(a) * 1.4, 0.6, j ? 0.5 : r1, j ? 0.34 : g1, j ? 0.14 : b1, 7, 0.6);
+              }
+            } else if (spec.impact === 'motes') {
+              const k = low ? 1 : big ? 4 : 3;
+              for (let j = 0; j < k; j++) {
+                this.spellColor(s, i * 5 + j, col);
+                this.sparks.emit(cx + (rnd() - 0.5) * CELL * 0.8, g + 0.1 + rnd() * 0.5, cz + (rnd() - 0.5) * CELL * 0.8, (rnd() - 0.5) * 0.3, 0.6 + rnd() * 0.9, (rnd() - 0.5) * 0.3, 0.9 + rnd() * 0.5, col[0]!, col[1]!, col[2]!, 0, 0.3);
+              }
+            }
+          }
+          const u = q / (spec.impact === 'webbing' ? 0.35 : spec.impact === 'roots' ? 0.5 : 0.75);
+          if (u >= 1) continue;
+          const f = Math.sin(Math.PI * Math.min(1, u * 1.1)) * gain;
+          const k = spec.impact === 'motes' ? 0.34 : 0.26;
+          this.addFlash(cx, g + 0.06, cz, CELL * 0.96, r1 * k * f, g1 * k * f, b1 * k * f);
+          if (spec.impact === 'roots') {
+            // Tendrils lash up out of the floor and drop back into the vines that stay.
+            const lash = low ? 1 : 2;
+            const up = Math.sin(Math.PI * Math.min(1, u)) * (1.1 + hash(i, 21) * 0.9);
+            for (let j = 0; j < lash; j++) {
+              const a = hash(i * 3 + j, 22) * Math.PI * 2;
+              const bx = cx + Math.cos(a) * 0.55;
+              const bz = cz + Math.sin(a) * 0.55;
+              const wob = Math.sin(q * 16 + i + j * 2) * 0.18;
+              const mx = bx + wob;
+              const mz = bz - wob * 0.6;
+              this.addSolid(bx, g, bz, mx, g + up * 0.55, mz, 0.1, 0.2, 0.36, 0.1);
+              this.addSolid(mx, g + up * 0.55, mz, mx - Math.cos(a) * 0.4 * u, g + up, mz - Math.sin(a) * 0.4 * u, 0.055, 0.45, 0.75, 0.22);
+            }
+          }
+        }
+        if (spec.impact === 'webbing' && v < 0.6) {
+          const R = (s.cn > 0 ? s.cxm + CELL * 0.4 : 1.1) * Math.min(1, tt / 0.16);
+          const f = (1 - v / 0.6) * gain;
+          const N = low ? 6 : 14;
+          for (let i = 0; i < N; i++) {
+            const a = (i / N) * Math.PI * 2 + hash(i, 31) * 0.3;
+            const L = R * (0.7 + hash(i, 32) * 0.3);
+            this.addSeg(x, g + 0.5, z, x + Math.cos(a) * L, g + 0.15, z + Math.sin(a) * L, 0.045, cr * f * 0.8, cg * f * 0.8, cb * f * 0.8);
+          }
         }
         break;
       }

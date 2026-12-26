@@ -2217,6 +2217,13 @@ export interface ThreatMark {
   name?: string;
 }
 
+/** What a binding spell leaves on the floor while it holds someone (see Renderer3D.setSpellGround): vines, a web, a burning circle. */
+export interface SpellGroundView {
+  kind: 'vines' | 'web' | 'glyph';
+  centre: GridPos;
+  cells: GridPos[];
+}
+
 /** How a floor hazard is drawn (see Renderer3D.setHazard). */
 export interface HazardView {
   kind: 'vent' | 'crack' | 'thinIce' | 'slime' | 'mark';
@@ -2363,6 +2370,8 @@ export interface Renderer3D {
   setHazard?(id: string, cell: GridPos, view: HazardView): void;
   /** Take a hazard marker away. */
   removeHazard?(id: string): void;
+  /** Spread the vines, web or glyph of a binding spell over its cells (`instant`: full grown at once), or let it wither (null). */
+  setSpellGround?(id: string, view: SpellGroundView | null, instant?: boolean): void;
   /** One-shot hazard effects: a vent erupting, a tile dropping away, ice breaking. Resolves when the main beat lands. */
   /** A Death Throe: the creature glows `color` (0xRRGGBB) for `seconds`, then fades. */
   pulseEntity?(id: string, color: number, seconds: number): void;

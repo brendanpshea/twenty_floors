@@ -1,4 +1,4 @@
-import type { Condition, EffectElement } from '../core/types';
+import type { Condition, EffectElement, SpellGroundView } from '../core/types';
 
 /**
  * The look of every spell a runed weapon or runed armor casts, as data: how it travels from the caster, what it does on arrival, and the
@@ -48,6 +48,12 @@ export type SpellImpact =
   | 'cloud'
   | 'veil'
   | 'chains'
+  /** Vines burst out of every cell of the area, from the middle outward (Entangle). */
+  | 'roots'
+  /** White strands shoot from the middle to the edges of the area (Web). */
+  | 'webbing'
+  /** Slow motes of light well up from every cell of the area (Sleep, Hypnotic Pattern, Faerie Fire). */
+  | 'motes'
   | 'swirl'
   | 'claw'
   | 'slash'
@@ -59,8 +65,8 @@ export type SpellImpact =
   | 'fade';
 
 /** Lasting markers a creature can wear (see STATUS_IDS). */
-export type StatusId = 'held' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward' | 'outlined' | 'turned';
-export const STATUS_IDS: readonly StatusId[] = ['held', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward', 'outlined', 'turned'];
+export type StatusId = 'held' | 'vines' | 'webbed' | 'guardians' | 'blinded' | 'confused' | 'faith' | 'agathys' | 'blur' | 'invisible' | 'ward' | 'outlined' | 'turned';
+export const STATUS_IDS: readonly StatusId[] = ['held', 'vines', 'webbed', 'guardians', 'blinded', 'confused', 'faith', 'agathys', 'blur', 'invisible', 'ward', 'outlined', 'turned'];
 
 export interface SpellFx {
   travel: SpellTravel;
@@ -139,12 +145,15 @@ export const SPELL_FX: Readonly<Record<string, SpellFx>> = {
   greater_invisibility: { travel: 'none', impact: 'fade', element: 'arcane', tint: [0.6, 0.85, 1], big: true, mark: 'invisible' },
   death_ward: { travel: 'none', impact: 'rise', element: 'holy', tint: GOLD, big: true },
   freedom_of_movement: { travel: 'none', impact: 'ring', element: 'heal', tint: [0.6, 1, 0.8] },
-  // ---- monster support spells (see MONSTER_SPELL_FX): Faerie Fire outlines, Bless lifts, Bane weighs down, Web and Entangle bind
-  faerie_fire: { travel: 'none', impact: 'ring', element: 'psychic', tint: [0.85, 0.5, 1], mark: 'outlined' },
+  // ---- support and control spells: Faerie Fire outlines, Bless lifts, Bane weighs down, Web and Entangle bind (see BINDS), Sleep lulls
+  faerie_fire: { travel: 'none', impact: 'motes', element: 'psychic', tint: [0.85, 0.5, 1], mark: 'outlined' },
   bane: { travel: 'orb', impact: 'sink', element: 'necrotic', tint: [0.6, 0.35, 0.8] },
   bless: { travel: 'none', impact: 'rise', element: 'radiant', tint: GOLD },
-  web: { travel: 'none', impact: 'chains', element: 'physical', tint: WHITE, mark: 'held' },
-  entangle: { travel: 'none', impact: 'chains', element: 'poison', tint: [0.45, 0.85, 0.3], mark: 'held' },
+  web: { travel: 'lob', impact: 'webbing', element: 'physical', tint: WHITE, mark: 'webbed' },
+  entangle: { travel: 'none', impact: 'roots', element: 'poison', tint: [0.45, 0.85, 0.3], big: true, mark: 'vines' },
+  binding_glyph: { travel: 'none', impact: 'motes', element: 'fire', tint: [1, 0.6, 0.2], mark: 'held' },
+  sleep: { travel: 'none', impact: 'motes', element: 'psychic', tint: [0.5, 0.6, 1] },
+  hypnotic_pattern: { travel: 'none', impact: 'motes', element: 'psychic', rainbow: true, big: true },
   // ---- reactions of the armor
   /** Death Ward saves the wearer: a column of light. */
   death_ward_save: { travel: 'none', impact: 'column', element: 'holy', tint: GOLD, big: true },
@@ -177,5 +186,19 @@ export const CONDITION_STATUS: Readonly<Partial<Record<Condition, StatusId>>> = 
 };
 
 /** Monster actions that play a spell look of their own when cast (by action id; the creature's turn shows the cast, then this). */
-export const MONSTER_SPELL_FX: ReadonlySet<string> = new Set(['faerie_fire', 'bane', 'bless', 'web', 'entangle', 'hold_person', 'command']);
+export const MONSTER_SPELL_FX: ReadonlySet<string> = new Set(['faerie_fire', 'bane', 'bless', 'web', 'entangle', 'binding_glyph', 'sleep', 'hold_person', 'command']);
 export const monsterSpellFx = (actionId: string): string | undefined => (MONSTER_SPELL_FX.has(actionId) ? actionId : undefined);
+
+/** Hero and companion spells cast over an area (`spell_<id>`, `itemspell_<item>_<id>`) that play their own look instead of the plain flash over the cells. */
+const AREA_CASTS: ReadonlySet<string> = new Set(['entangle', 'web', 'faerie_fire', 'sleep', 'hypnotic_pattern', 'fireball', 'ice_storm', 'flame_strike']);
+export function areaSpellFx(actionId: string): string | undefined {
+  if (!actionId.startsWith('spell_') && !actionId.startsWith('itemspell_')) return undefined;
+  for (const id of AREA_CASTS) if (actionId.endsWith(`_${id}`)) return id;
+  return undefined;
+}
+
+/** Actions that bind who they catch and leave something on the floor while they do (src/game/bindCovers.ts). */
+const BINDS: Readonly<Record<string, SpellGroundView['kind']>> = { entangle: 'vines', web: 'web', binding_glyph: 'glyph' };
+export const bindOf = (actionId: string): SpellGroundView['kind'] | undefined => BINDS[areaSpellFx(actionId) ?? actionId];
+/** What a creature held by such a spell wears. */
+export const BIND_STATUS: Readonly<Record<SpellGroundView['kind'], StatusId>> = { vines: 'vines', web: 'webbed', glyph: 'held' };
