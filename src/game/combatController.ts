@@ -44,6 +44,7 @@ import { buildObjective } from '../rules/objectives';
 import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
+import { offerMercy } from './mercy';
 import { CAGE_BREAK_FLAG } from '../rules/cage';
 import { afterFightAlly, openCarrier, parleyAllies, placeAlly, runParley } from './parley';
 import { brawlers, runDisguiseTalk, settleBrawl, talkEligible, wakeIgnored } from './disguiseTalk';
@@ -268,7 +269,7 @@ export class CombatController {
     const preparedNow = state.prepared;
     state.prepared = []; // used up by this fight
     const escape = escapeSpec(state, monsters);
-    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, exit: state.plan.entrance, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}), ...(escape ? { escape } : {}) });
+    const combat = createCombat(fighters, state.nav, rng, { depth: state.depth, exit: state.plan.entrance, traps: state.traps, intimidationDc: perksOf(state.pc).intimidationDc, morale: true, heroStealth: heroVanishStealth(state.pc), ...(objective ? { objective } : {}), ...(escape ? { escape } : {}) });
     this.combat = combat;
     state.shownHp.clear();
     state.shownDead.clear();
@@ -588,6 +589,7 @@ export class CombatController {
       this.ctx.prompt('Short rest anywhere safe, twice. Campfires fully heal, once each.', 9000);
     }
     this.onEnded();
+    await offerMercy(this.ctx, fought);
   }
 
   // --------------------------------------------------------------- input
@@ -795,7 +797,13 @@ export class CombatController {
         this.cancel();
         return;
       }
-      actionId = this.selectedActionId === SHOVE_PUSH_ID ? SHOVE_TRIP_ID : SHOVE_PUSH_ID;
+      const pushing = this.selectedActionId === SHOVE_PUSH_ID;
+      // Push is a bonus action and Trip an attack: with only one of the two left, the button aims that one.
+      if (pushing && !combat.canUse(SHOVE_TRIP_ID).ok) {
+        this.cancel();
+        return;
+      }
+      actionId = pushing || (!combat.canUse(SHOVE_PUSH_ID).ok && combat.canUse(SHOVE_TRIP_ID).ok) ? SHOVE_TRIP_ID : SHOVE_PUSH_ID;
       if (!combat.availableActions().some((x) => x.id === actionId)) return;
       const check = combat.canUse(actionId);
       if (!check.ok) {

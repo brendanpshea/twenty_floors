@@ -1,3 +1,4 @@
+import { hasFlag } from '../rules/util';
 import { Rng, floorSeed } from '../core/rng';
 import { floorEpitaph } from '../data/monsterLore';
 import { isSummon } from '../rules/summon';
@@ -638,7 +639,7 @@ export class FloorSession {
     }
     for (const m of st.monsters) {
       const c = m.creature;
-      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0, searchable: st.caches.some((b) => b.monsterId === c.id && !b.searched) });
+      if (c.dead || c.hp <= 0) r.setEntityState(c.id, { dead: true, hpFraction: 0, ...(hasFlag(c, 'fled') ? { visible: false } : {}), searchable: st.caches.some((b) => b.monsterId === c.id && !b.searched) });
       else if (c.hp < c.maxHp) r.setEntityState(c.id, { hpFraction: c.hp / c.maxHp });
     }
     r.setEntityState('player', { hpFraction: st.player.maxHp > 0 ? st.player.hp / st.player.maxHp : 1 });
@@ -950,7 +951,9 @@ export class FloorSession {
     for (const m of state.monsters) {
       // A creature down in a pit stays out of sight, whatever the fog says.
       if (state.fallen.has(m.creature.id)) continue;
-      const seenNow = isSeen(state, m.creature.pos);
+      // One that broke and ran is gone, once its flight has been shown.
+      const ran = hasFlag(m.creature, 'fled') && (this.combat.combat === null || state.shownDead.has(m.creature.id));
+      const seenNow = !ran && isSeen(state, m.creature.pos);
       setEntityVisible(this.ctx, m.creature.id, seenNow);
       // SCOUT: a group that is only heard shows as a faint silhouette in the fog (the fog itself is not lifted).
       const ghost = !seenNow && state.scouted.has(m.roomId) && !m.creature.dead && m.creature.hp > 0;

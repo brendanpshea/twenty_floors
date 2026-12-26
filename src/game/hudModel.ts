@@ -1,7 +1,7 @@
 import { Rng } from '../core/rng';
 import { hpBand } from '../core/hpBand';
 import type { ActionDef, CombatApi, HudFeatureSource, Condition, Creature, Hazard, HelpMode, HudAction, HudInitiativeEntry, HudModel } from '../core/types';
-import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, coverFor, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
+import { GROUP_INITIATIVE_MIN, bondHeroLevel, getItem, itemEffectLines, timedView, advise, adviseExplore, SHOVE_PUSH_ID, SHOVE_TRIP_ID, attacksLeft, companionPrayer, concentratingOn, TERRAIN_TUNING, coverFor, isFlanking, creatureTactic, pushPreview, getCreationOptions, getSpell, isHiddenResource, isSlotKey, recallBlock, recallCostText, recallFeature, slotCounts, slotsLeft, riderHint, longRestGain, outOfCombatSpells, healOptions, prepOptions, preparedNames,  shortRestGain, spellPoolKey, syncFromCreature } from '../rules';
 import { featPools } from '../rules/character';
 import { isSummon } from '../rules/summon';
 import { epitaphInfo, pickEpitaph } from '../data/monsterLore';
@@ -207,8 +207,8 @@ export function mergeShove(actions: HudAction[], selectedActionId: string | null
     id: SHOVE_ID,
     name: pushing ? 'Shove: Push' : tripping ? 'Shove: Trip' : 'Shove',
     description:
-      'Replaces one attack. Target (up to one size larger) makes a Strength or Dexterity save or is pushed one cell. Press again for Prone.',
-    cost: 'action',
+      'Push: a bonus action. Target (up to one size larger) makes a Strength or Dexterity save or is pushed one cell. Press again for Trip, which replaces one attack and knocks it Prone.',
+    cost: tripping || (!pushing && push?.enabled === false && trip?.enabled) ? 'action' : (push ?? base).cost,
     enabled: (push?.enabled ?? false) || (trip?.enabled ?? false),
     selected: pushing || tripping,
   };
@@ -538,6 +538,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
       // Cover against the hero from where the hero stands, and how the monster fights.
       const cv = coverFor(state.nav, combat.creatures(), player.pos, target.pos, [player.id, target.id]);
       t.cover = cv >= 5 ? 5 : cv >= 2 ? 2 : 0;
+      if (isFlanking(player, target, combat.creatures())) t.flanked = TERRAIN_TUNING.flankBonus;
       const tactic = creatureTactic(target);
       if (tactic) t.tactic = tactic;
       if (selectedActionId) {

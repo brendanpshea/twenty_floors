@@ -252,7 +252,7 @@ function fight(
     : undefined;
   const allies = (parley?.allies ?? []).filter((a) => !a.dead && a.hp > 0);
   if (!parley?.keepPos) for (const a of allies) a.pos = cellBeside(at, nav, [at, ...monsters.map((m) => m.pos), ...objects.map((o) => o.pos), ...(companion ? [companion.pos] : [])]);
-  const combat = createCombat(companion ? [hero, companion, ...allies, ...monsters, ...objects] : [hero, ...allies, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
+  const combat = createCombat(companion ? [hero, companion, ...allies, ...monsters, ...objects] : [hero, ...allies, ...monsters, ...objects], nav, rng, { depth, intimidationDc: perksOf(pc).intimidationDc, morale: true, heroStealth: heroVanishStealth(pc), ...(objective ? { objective } : {}) });
   const driver = createPartyDriver(party?.stance ?? 'close', policy);
   const contest = contestBeginOptions(rng.fork('stealth'), pc, hero, monsters, MONSTERS, monsters.some((m) => m.resources['_boss'] !== undefined), companion ? [companion.id] : []);
   const events: GameEvent[] = [

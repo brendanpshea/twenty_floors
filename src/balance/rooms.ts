@@ -164,7 +164,7 @@ function fightRoom(
   const escaper = ESCAPES.enabled
     ? monsters.find((m) => (m.resources['_mistyEscape']?.current ?? 0) > 0 && m.resources['_boss'] !== undefined) ?? (room.role !== 'boss' ? monsters.find((m) => (m.resources['dimensionDoor']?.current ?? 0) > 0) : undefined)
     : undefined;
-  const combat = createCombat(companion ? [hero, companion, ...monsters, ...objs] : [hero, ...monsters, ...objs], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc), ...(escaper ? { escape: { id: escaper.id, kind: escaper.resources['_mistyEscape'] ? 'vampire' as const : 'keyholder' as const } } : {}) });
+  const combat = createCombat(companion ? [hero, companion, ...monsters, ...objs] : [hero, ...monsters, ...objs], nav, rng, { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, morale: true, heroStealth: heroVanishStealth(pc), ...(escaper ? { escape: { id: escaper.id, kind: escaper.resources['_mistyEscape'] ? 'vampire' as const : 'keyholder' as const } } : {}) });
   const driver = createPartyDriver(stance, policy);
   const events: GameEvent[] = [
     ...combat.begin({
@@ -191,7 +191,7 @@ function fightRoom(
     else escaper.hp = Math.min(escaper.maxHp, escaper.hp + Math.round(escaper.maxHp * ESCAPES.keyholder.shortRestShare));
     escaper.pos = doorwayCell(plan, nav, room, [hero.pos]);
     hero.conditions = [];
-    const second = createCombat(companion ? [hero, companion, escaper] : [hero, escaper], nav, rng.fork('second'), { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, heroStealth: heroVanishStealth(pc) });
+    const second = createCombat(companion ? [hero, companion, escaper] : [hero, escaper], nav, rng.fork('second'), { depth: plan.depth, intimidationDc: perksOf(pc).intimidationDc, morale: true, heroStealth: heroVanishStealth(pc) });
     events.push(...second.begin({}));
     guard = 0;
     while (!second.isOver) {

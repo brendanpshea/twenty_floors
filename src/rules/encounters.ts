@@ -1,3 +1,4 @@
+import { quicken } from './morale';
 import { applyBossKit, bossKitFor, toughenLateBoss, type BossKit } from './bossKits';
 import { lairSpec } from '../core/lair';
 import { nameBoss } from './bossNames';
@@ -655,6 +656,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         seen.set(p.def.id, k + 1);
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;
       }
+      quicken(creature, p.boss);
       out.push({ creature, roomId, ...(swarmRoom ? { swarm: true } : {}), ...(p.screen ? { screen: p.screen } : {}) });
     });
   }

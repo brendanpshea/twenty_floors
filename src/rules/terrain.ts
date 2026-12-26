@@ -1,6 +1,7 @@
 import type { Creature, DamageType, GridPos, Hazard, NavGrid, Size } from '../core/types';
 import { iceColdDice, ventDice } from '../core/hazards';
-import { isAlive } from './util';
+import { isIncapacitated } from './conditions';
+import { areAllies, isAlive } from './util';
 
 /**
  * Terrain rules shared by the combat engine and the AIs (so what the AI plans is what the engine does):
@@ -43,16 +44,19 @@ export const TERRAIN_TUNING = {
   chasmDoubleFrom: 4,
   /** The target of a shove has disadvantage on its save when an ally of the shover is next to it or it is Prone. */
   shoveHelpAdvantage: false,
-  /** The hero's Shove is a bonus action (once per turn) instead of replacing an attack. */
-  shoveBonusAction: false,
+  /** HOUSE RULE: the hero's Shove (Push) is a bonus action (once per turn) instead of replacing an attack. Trip still replaces one. */
+  shoveBonusAction: true,
   /** A minion (role 'minion' or CR below a quarter of the depth) pushed into a fall or lava is simply removed. */
   minionsDieInFall: false,
   /** Cover bonuses to AC and Dexterity saves (2 and 5 in the SRD) and the bonus to hit from 2+ elevation steps above (1 today). */
   coverHalf: 2,
   coverThreeQuarters: 5,
   heightBonus: 1,
-  /** A melee attacker has advantage when an ally of its side stands directly opposite the target (2014 optional rule). */
-  flanking: false,
+  /**
+   * HOUSE RULE (flanking): a melee attacker has this bonus to hit while an ally of its side stands directly opposite the target. Both sides have it, so a
+   * doorway or a wall at the back is worth something. A flat bonus and not the 2014 optional rule's advantage, which would swallow every other source of it.
+   */
+  flankBonus: 2,
 };
 
 /** Dice of a fall (`kind` 'fall': 2d6 per depth up to 20d6) or of lava (`kind` 'lava', the default: 1d6 per depth) for a floor depth. */
@@ -357,4 +361,12 @@ export function flightPath(nav: NavGrid, from: GridPos, to: GridPos, maxCost: nu
     frontier = next;
   }
   return null;
+}
+
+/** An able ally of `att` stands directly opposite `tgt` (both next to it). */
+export function isFlanking(att: Creature, tgt: Creature, all: readonly Creature[]): boolean {
+  if (Math.max(Math.abs(att.pos.x - tgt.pos.x), Math.abs(att.pos.y - tgt.pos.y)) !== 1) return false;
+  const x = 2 * tgt.pos.x - att.pos.x;
+  const y = 2 * tgt.pos.y - att.pos.y;
+  return all.some((o) => o !== att && o.pos.x === x && o.pos.y === y && isAlive(o) && !isIncapacitated(o) && areAllies(o, att));
 }

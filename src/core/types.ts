@@ -1948,8 +1948,11 @@ export type GameEvent =
    * 'fight' (the fight ended). No body, no loot, no experience.
    */
   | { type: 'dismiss'; creatureId: string; reason: 'slain' | 'concentration' | 'summoner' | 'fight' | 'broken' | 'hatched'; at: GridPos }
-  /** A creature leaves the fight alive: 'door' (Dimension Door or Teleport) or 'mist' (a vampire's Misty Escape). The game layer sets it down elsewhere when the fight ends. */
-  | { type: 'escape'; creatureId: string; kind: 'door' | 'mist' | 'banish'; at: GridPos }
+  /**
+   * A creature leaves the fight alive: 'door' (Dimension Door or Teleport) or 'mist' (a vampire's Misty Escape); the game layer sets it down elsewhere when
+   * the fight ends. 'flee' and 'crumble' (morale, src/rules/morale.ts) are for good: it counts as defeated, without a body.
+   */
+  | { type: 'escape'; creatureId: string; kind: 'door' | 'mist' | 'banish' | 'flee' | 'crumble'; at: GridPos }
   /** A Death Throe: the creature glows `element` for a beat, then bursts over `cells` (the damage events follow). */
   | {
       type: 'deathBurst';
@@ -2571,6 +2574,8 @@ export interface HudModel {
     lore?: { text: string; attribution: string; original?: string };
     /** Whose side it is on; the panel reads as friendly for 'ally' and 'player'. */
     faction?: Faction;
+    /** An ally stands on its far side: the hero's melee attacks have the flanking bonus. */
+    flanked?: number;
     /** Cover it has against the hero from where the hero stands: the bonus to its AC and Dexterity saves. */
     cover?: 0 | 2 | 5;
     /**

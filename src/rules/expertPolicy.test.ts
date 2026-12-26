@@ -89,10 +89,10 @@ describe('expert hero policy', () => {
     expect(ev.some((e) => e.type === 'hazard')).toBe(true);
   });
 
-  it('does not bother at depth 1 when its sword does more', () => {
+  it('at depth 1 a push never costs it its sword blow', () => {
     const nav = arena({ chasms: [at(8, 5)] });
     const { play } = heroTurn([hero(6, 5), foe('f', 7, 5, undefined, { hp: 200 })], nav, 1);
-    expect(used(play())).not.toContain('shove_push');
+    expect(used(play())).toContain('atk_longsword');
   });
 
   it('steps round to the far side of an enemy at the edge to push it in', () => {

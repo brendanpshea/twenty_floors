@@ -1,4 +1,5 @@
 import { sparesDowned } from './sparing';
+import { breaking, isFearless } from './morale';
 import type { Rng } from '../core/rng';
 import type {
   Ability,
@@ -69,7 +70,7 @@ import { ESCAPES, type EscapeSpec } from './escape';
 import { OBJECTIVES, RING_ID, RITUAL_ELEMENT, RITUAL_SPIRITS, TOPPLE_ID, type ObjectiveSpec, type ObjectiveView } from './objectives';
 import { OBJECT_TUNING, objectKind } from '../core/objects';
 import { anchorBoon, burstSpec, releasedCreature } from './objects';
-import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, fallDice, planPush, slamDice } from './terrain';
+import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, isFlanking, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
 const attackReaders = new WeakMap<CombatApi, () => number>();
@@ -166,6 +167,8 @@ export interface CombatOptions {
   escape?: EscapeSpec;
   /** The floor's way out (its entrance): where a creature charmed by Suggestion walks to, and leaves the dungeon from. Omitted: it just walks away from the party. */
   exit?: GridPos;
+  /** The enemies may break and run (src/rules/morale.ts). Omitted: they fight to the last. */
+  morale?: boolean;
 }
 
 /**
@@ -253,9 +256,10 @@ function canBreakFree(c: Creature): boolean {
 }
 
 /** The creature's action with this id, including the generated Break Free while it is restrained. */
-/** Experiment: the hero's Shove as a bonus action (TERRAIN_TUNING.shoveBonusAction). */
+/** HOUSE RULE: the hero's Shove (Push) is a bonus action (TERRAIN_TUNING.shoveBonusAction). */
 function shoveFor(c: Creature, a: ActionDef): ActionDef {
-  return TERRAIN_TUNING.shoveBonusAction && c.faction === 'player' ? { ...a, cost: 'bonus' } : a;
+  if (!TERRAIN_TUNING.shoveBonusAction || c.faction !== 'player' || a.id !== SHOVE_PUSH_ID) return a;
+  return { ...a, cost: 'bonus', description: a.description.replace('Replace one attack: the', 'Bonus action: the') };
 }
 
 export function findAction(c: Creature, id: string): ActionDef | undefined {
@@ -1627,12 +1631,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       } else if (isWeaponAttack(a) && isAlive(byId.get(swornId) as Creature)) dis = true;
     }
     if (packTacticsActive(att, tgt)) adv = true;
-    // Experiment (2014 optional rule, not in SRD 5.2.1): flanking gives a melee attacker advantage.
-    if (TERRAIN_TUNING.flanking && melee && d <= 1) {
-      const ox = 2 * tgt.pos.x - att.pos.x;
-      const oy = 2 * tgt.pos.y - att.pos.y;
-      if (all.some((o) => o !== att && isAlive(o) && !isIncapacitated(o) && areAllies(o, att) && o.pos.x === ox && o.pos.y === oy)) adv = true;
-    }
+    // HOUSE RULE (flanking, TERRAIN_TUNING.flankBonus).
+    if (melee && !isObject(tgt) && isFlanking(att, tgt, all)) bonus += TERRAIN_TUNING.flankBonus;
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
     // Reckless Attack: advantage on its own melee weapon attacks, and attacks against it have advantage, until its next turn.
     if (recklessOn.has(att.id) && melee && isWeaponLike(a)) adv = true;
@@ -5119,8 +5119,26 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!hasFlag(c, 'unseen')) feature(c, 'unseenEnd', 'Spotted', {});
   }
 
+  /** HOUSE RULE (morale, src/rules/morale.ts): the enemies whose nerve breaks leave the fight. They count as defeated. */
+  function rout(): void {
+    if (!options.morale) return;
+    const { who, scatter } = breaking(all);
+    if (who.length === 0) return;
+    log(scatter ? 'Their master is dead. The rest scatter!' : who.length === 1 ? `${(who[0] as Creature).name} breaks and runs!` : 'Their nerve breaks. They run!');
+    for (const c of who) {
+      if (!isAlive(c)) continue;
+      c.resources['_fled'] = flagPool('fled');
+      endConcentration(c, 'left');
+      dismissSummonsOf(c.id, 'summoner');
+      c.hp = 0;
+      c.dead = true;
+      emit({ type: 'escape', creatureId: c.id, kind: isFearless(c) ? 'crumble' : 'flee', at: { x: c.pos.x, y: c.pos.y } });
+    }
+  }
+
   function checkOver(): boolean {
     if (over) return true;
+    rout();
     // The fight is lost when the HERO falls (after Last Stand), even if an ally still stands.
     // HOUSE RULE: a petrified creature stays petrified until the fight ends (there is no Greater Restoration in the game), so
     // it counts as out of the fight, on either side: a fight where the hero is dead or petrified is lost, and one where every

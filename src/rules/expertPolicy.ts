@@ -581,7 +581,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
     }
     const outnumbered = enemies.filter((e) => !isRangedEnemy(e)).length >= 3;
 
-    // Experiment variants: a Shove that is a bonus action is made on top of the attacks, and flanking is worth a step.
+    // The bonus-action Shove is made on top of the attacks, and flanking is worth a step.
     if (TERRAIN_TUNING.shoveBonusAction && o.shoveAction && !turn.bonusUsed && combat.canUse(SHOVE_PUSH_ID).ok) {
       let pick: { id: string; v: number } | undefined;
       for (const id of combat.validTargets(SHOVE_PUSH_ID)) {
@@ -592,7 +592,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
       }
       if (pick) return { type: 'action', actionId: SHOVE_PUSH_ID, targetId: pick.id };
     }
-    if (TERRAIN_TUNING.flanking && !turn.actionUsed && turn.movementLeft > 0) {
+    if (TERRAIN_TUNING.flankBonus > 0 && !turn.actionUsed && turn.movementLeft > 0) {
       const flank = flankStep(ctx);
       if (flank) return flank;
     }

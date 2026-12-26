@@ -224,6 +224,8 @@ export class Hud {
   private readonly targetLore = h('figure', 'tf-target-lore');
   private readonly targetHit = h('div', 'tf-target-hit');
   private readonly targetTags = h('div', 'tf-target-tags');
+  private readonly flankChip = h('span', 'tf-tag-chip tf-tag-chip--flank');
+  private readonly flankText = h('span', '');
   private readonly coverChip = h('span', 'tf-tag-chip tf-tag-chip--cover');
   private readonly coverText = h('span', 'tf-cover-full');
   private readonly coverShort = h('span', 'tf-cover-short');
@@ -478,7 +480,9 @@ export class Hud {
       const t = this.tacticKey ? TACTICS[this.tacticKey] : undefined;
       return t ? { title: t.label, body: t.tip } : null;
     });
-    this.targetTags.append(this.coverChip, this.tacticChip);
+    this.flankChip.append(createIcon('melee'), this.flankText);
+    this.tip.attach(this.flankChip, () => ({ title: 'Flanked', body: 'An ally stands on its far side. Your melee attacks hit more easily.' }));
+    this.targetTags.append(this.flankChip, this.coverChip, this.tacticChip);
     this.pushLine.append(createIcon('warn'), this.pushText);
     this.hitLabel.append(termSpan('Hit chance', 'hit chance'));
     this.targetHit.append(this.hitLabel, this.hitVal);
@@ -1331,7 +1335,10 @@ export class Hud {
       setText(this.tacticText, TACTICS[tac].label);
       swapIcon(this.tacticIcon, TACTICS[tac].icon);
     }
-    this.targetTags.hidden = cover === 0 && !tac;
+    const flanked = !friendly ? (t.flanked ?? 0) : 0;
+    this.flankChip.hidden = flanked === 0;
+    if (flanked) setText(this.flankText, `Flanked +${flanked}`);
+    this.targetTags.hidden = cover === 0 && !tac && !flanked;
     const push = !friendly ? t.pushInto : undefined;
     const rune = !friendly ? t.rune : undefined;
     this.pushLine.hidden = (!push || push.hazard === 'none') && !rune;

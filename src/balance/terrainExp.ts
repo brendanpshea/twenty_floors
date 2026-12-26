@@ -19,7 +19,7 @@ export const VARIANTS: Record<string, Partial<typeof TERRAIN_TUNING>> = {
   bonus: { shoveBonusAction: true },
   minions: { minionsDieInFall: true },
   cover: { coverHalf: 3, coverThreeQuarters: 6, heightBonus: 2 },
-  flank: { flanking: true },
+  flank: { flankBonus: 2 },
 };
 
 const DEFAULTS = { ...TERRAIN_TUNING };

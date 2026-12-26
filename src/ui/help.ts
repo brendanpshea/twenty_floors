@@ -164,7 +164,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['shove', 'cover'],
     title: 'Terrain and traps',
-    text: 'Shove enemies off edges. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand.',
+    text: 'Shove enemies off edges (a bonus action). Flank with your companion for +2 to hit. Fell the leader and the rest soon run. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand.',
   },
   {
     icons: ['fire', 'shove'],

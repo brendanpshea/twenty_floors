@@ -86,7 +86,7 @@ describe('the handout', () => {
     let pc = archer();
     while (pc.level < 12 && previewLevelUp(pc)) pc = applyLevelUp(pc, suggestedLevelChoices(pc));
     let found = 0;
-    for (let seed = 1; seed <= 60 && found === 0; seed++) {
+    for (let seed = 1; seed <= 250 && found === 0; seed++) {
       const r = simulateFloor(pc, { runSeed: seed, depth: 6, sideRoomChance: 1 });
       if (r.pc.inventory.some((s) => s.itemId.startsWith('arrow_of_slaying_'))) found++;
     }

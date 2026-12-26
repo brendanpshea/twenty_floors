@@ -368,6 +368,8 @@ function positionScore(ctx: Ctx, p: GridPos, cost: number, range: number): numbe
       else s -= d * 0.5;
     } else if (canStrike) s += 7;
   }
+  // Opposite the hero across an enemy: both have the flanking bonus.
+  if (stance !== 'back' && hero && enemies.some((e) => chebyshev(p, e.pos) === 1 && hero.pos.x === 2 * e.pos.x - p.x && hero.pos.y === 2 * e.pos.y - p.y)) s += 3;
   // Not stepping on a cell next to a drop or in a doorway matters most beside the hero.
   return s;
 }
@@ -456,6 +458,7 @@ function blinkPlay(ctx: Ctx): Command | null {
       if (isChokepoint(nav, p)) score -= 6;
       if (isChasmEdge(nav, p)) score -= 5;
       if (hero) score -= Math.max(0, chebyshev(p, hero.pos) - 2) * 2;
+      if (hero && hero.pos.x === 2 * target.pos.x - p.x && hero.pos.y === 2 * target.pos.y - p.y) score += 4;
       // Fewer other enemies around the landing cell.
       score -= enemies.filter((e) => e !== target && chebyshev(e.pos, p) <= 1).length * 3;
       if (!best || score > best.score) best = { pos: p, score };

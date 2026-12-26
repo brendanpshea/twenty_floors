@@ -369,6 +369,16 @@ only once noticed (and seen through the fog); a tile that shudders and drops, th
 a dark ragged pit; ice shards and a splash, then open water. A snapshot stores
 what was noticed and what is gone (`FloorBase.hazards`).
 
+### Short, sharp fights (HOUSE RULES)
+
+Measured before (26 December 2026, bot hero): 7 to 11 rounds a fight, over two thirds of the hero's actions the same weapon attack, the last 2 to 4 rounds without a scratch. Four rules in `src/rules/morale.ts` and `src/rules/terrain.ts`:
+
+- **Pace.** Placed enemies have fewer hit points than their stat block and hit harder (`PACE`, applied by `quicken` as a floor's enemies are placed, after the boss rules).
+- **Morale** (`MORALE`, `breaking`). A group runs when it is down to a quarter of its hit points, or to half once its leader has fallen (a creature with the leader tactic). Undead, constructs, oozes and plants do not run. Nobody runs while the floor's boss stands; when it falls everyone else scatters, the fearless included. Whoever runs counts as defeated (a key is dropped) but leaves no body to search. Switched on by the game with `CombatOptions.morale`; a bare engine fight is to the last.
+- **Mercy** (`src/game/mercy.ts`). The first time on a floor that foes who can speak run, the last one begs (never after the boss fight): take its purse, or ask where the others are (every group shows on the map, as if scouted).
+- **Flanking** (`TERRAIN_TUNING.flankBonus`): +2 to hit in melee with an ally directly opposite the target, for both sides. The companion looks for the far side.
+- **Push is a bonus action** for the hero (`shoveBonusAction`); Trip still replaces an attack.
+
 ### Fight objectives (floors 3+, HOUSE RULES)
 
 Now and then a fight is more than "drop every enemy to 0 HP". An objective is a small clock on one ordinary combat room: it ticks once a round on the same Initiative count-20 pseudo-turn as a boss's lair actions (a chip on the initiative strip, a one-round telegraph, a banner on the first round and a line from the companion in its own voice), and it has its own ways to end. One table, `OBJECTIVES` in `src/rules/objectives.ts` (`mode: 'off'` plans none: the measurement reference). A floor plans them from its seed (`planObjectives`): a room is eligible when it is a combat room (not the boss's or the entrance) with two or more creatures and nobody boss-marked, from floor 3, never on the dragon's lair; each eligible room rolls `chance` 0.28 and then a kind it can do. The fight takes its spec when it begins (`buildObjective`), so a replay from a snapshot is the same fight. Two kinds:

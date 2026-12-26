@@ -1,3 +1,4 @@
+import { hasFlag } from '../rules/util';
 import type { GameEvent, GridPos } from '../core/types';
 import {
   CACHE_RULE,
@@ -137,7 +138,7 @@ export function lookForCaches(ctx: SessionCtx): void {
  */
 export function markBodies(ctx: SessionCtx, fought: readonly string[]): void {
   const { state } = ctx;
-  const fallen = state.monsters.filter((m) => fought.includes(m.creature.id) && (m.creature.dead || m.creature.hp <= 0) && !state.caches.some((c) => c.monsterId === m.creature.id));
+  const fallen = state.monsters.filter((m) => fought.includes(m.creature.id) && (m.creature.dead || m.creature.hp <= 0) && !hasFlag(m.creature, 'fled') && !state.caches.some((c) => c.monsterId === m.creature.id));
   const have = state.caches.filter((c) => c.kind === 'body').length;
   let room = Math.min(CACHE_RULE.bodiesPerFight, CACHE_RULE.bodySlots - have);
   const picks = pickBodies(

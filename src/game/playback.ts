@@ -369,6 +369,49 @@ export class Playback {
     else if (e.condition === 'charmed') this.refreshTurned(e.creatureId);
   }
 
+  /** Nerve broken (src/rules/morale.ts): the creature runs a few steps from the hero and is gone; a mindless one falls to dust. Several go nearly at once. */
+  private async playRout(id: string, kind: 'flee' | 'crumble', at: GridPos): Promise<void> {
+    const { deps, state } = this.ctx;
+    const r = deps.renderer;
+    this.clearStatuses(id);
+    state.shownDead.add(id);
+    state.shownHp.set(id, 0);
+    r.setEntityState(id, { selected: false, targetable: false });
+    const gone = (): void => {
+      r.setEntityState(id, { dead: true, visible: false });
+      state.entityVisible.set(id, false);
+    };
+    if (isEntityVisible(state, id)) {
+      r.floatText(id, kind === 'flee' ? 'Flees!' : 'Crumbles', 'info');
+      if (kind === 'crumble') void this.fx({ kind: 'aura', on: id, style: 'debuff' });
+      const path = kind === 'flee' ? this.runFrom(at) : [];
+      void this.ctx.guard(Promise.all([path.length > 0 ? r.moveEntity(id, path) : undefined, deps.delay(this.wait(600, 0.3))]), this.wait(2500)).then(gone, gone);
+      await deps.delay(this.wait(220, 0.3));
+    } else gone();
+    this.ctx.hud();
+  }
+
+  /** Up to four steps that each lead farther from the hero. */
+  private runFrom(at: GridPos): GridPos[] {
+    const { nav, player } = this.ctx.state;
+    const far = (p: GridPos): number => Math.hypot(p.x - player.pos.x, p.y - player.pos.y);
+    const path: GridPos[] = [];
+    let p = at;
+    for (let i = 0; i < 4; i++) {
+      let best = p;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const q = { x: p.x + dx, y: p.y + dy };
+          if (nav.inBounds(q) && nav.isWalkable(q) && Number.isFinite(nav.stepCost(p, q)) && far(q) > far(best)) best = q;
+        }
+      }
+      if (best === p) break;
+      path.push(best);
+      p = best;
+    }
+    return path;
+  }
+
   /** Spirit Guardians circle their caster until its concentration ends. */
   private guardians(id: string, actionId: string): void {
     if (actionId === 'spirit_guardians' || actionId.endsWith('_spirit_guardians')) this.setStatus(id, 'guardians', true);
@@ -1376,6 +1419,10 @@ export class Playback {
         break;
       }
       case 'escape': {
+        if (e.kind === 'flee' || e.kind === 'crumble') {
+          await this.playRout(e.creatureId, e.kind, e.at);
+          break;
+        }
         // Out of the fight alive: the same vanish, no body. The creature stays on the floor (it is set down elsewhere when the fight ends).
         this.clearStatuses(e.creatureId);
         state.shownDead.add(e.creatureId);
