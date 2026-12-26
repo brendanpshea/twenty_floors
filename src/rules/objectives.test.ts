@@ -336,6 +336,7 @@ describe('planning', () => {
           expect(a.plan.rooms.find((r) => r.id === roomId)?.neighbors).toContain(p.joinRoom);
           expect(a.placed.some((m) => m.roomId === p.joinRoom)).toBe(true);
           expect(a.plan.rooms.find((r) => r.id === p.joinRoom)?.role).toBe('combat');
+          if (p.lookouts) continue;
           // The gong is `gongMin` to `gongMax` (12 to 16) walking steps from the runner.
           const runner = here.find((m) => m.creature.id === p.runnerId)!.creature;
           const path = a.nav.findPath(runner.pos, p.gong);
@@ -353,6 +354,7 @@ describe('planning', () => {
       const a = planFor(f);
       rooms += new Set(a.placed.filter((m) => a.plan.rooms.find((r) => r.id === m.roomId)?.role === 'combat').map((m) => m.roomId)).size;
       for (const p of a.plans.values()) {
+        if (p.kind === 'alarm' && p.lookouts) continue; // src/rules/lookouts.test.ts
         withObj++;
         kinds[p.kind]++;
       }
@@ -368,7 +370,7 @@ describe('planning', () => {
     for (const f of floors.filter((x) => x.depth >= 3 && x.depth < 20)) {
       const { plan, nav, placed, plans } = planFor(f);
       for (const [roomId, p] of plans) {
-        if (p.kind !== 'alarm') continue;
+        if (p.kind !== 'alarm' || p.lookouts) continue;
         const fighting = placed.filter((m) => m.roomId === roomId);
         const spec = buildObjective(plan, nav, plans, fighting, placed, () => false);
         expect(spec?.kind).toBe('alarm');

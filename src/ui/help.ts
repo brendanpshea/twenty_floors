@@ -174,7 +174,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['eye', 'shove'],
     title: 'Fight goals',
-    text: 'Some fights have a clock, shown as a chip in the turn order. A chanting caster finishes its ritual unless you kill it, hurt it so the chant slips, hold it, or knock over its focus (an action next to it). A runner rings a gong to call the next room: stop it first.',
+    text: 'Some fights have a clock, shown as a chip in the turn order. A chanting caster finishes its ritual unless you kill it, hurt it so the chant slips, hold it, or knock over its focus (an action next to it). A runner rings a gong to call the next room: stop it first. Lookouts are weak, but they all run for help at once: let one through and the next room joins the fight.',
   },
   {
     icons: ['role-healer', 'stance-focus'],

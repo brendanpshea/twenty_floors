@@ -48,9 +48,9 @@ export interface SwarmTuning {
 
 export const SWARM_TUNING: SwarmTuning = {
   enabled: true,
-  chance: 1 / 6,
+  chance: 1 / 10,
   fromDepth: 2,
-  maxPerFloor: 2,
+  maxPerFloor: 1,
   minCount: 5,
   maxCount: 10,
   crFraction: 0.5,

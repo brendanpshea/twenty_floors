@@ -285,7 +285,7 @@ function fight(
     }
     events.push(...driver.playTurn(combat, nav));
   }
-  if (DEBUG_EVENTS && DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
+  if (DEBUG_EVENTS && DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight${monsters.some((m) => m.resources['_boss'] !== undefined) ? ' (boss)' : ''} vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);
   if (combat.winner === 'player') return finish(true);
   let killer = 'unknown';
   if (DEBUG_EVENTS && !DEBUG_ALL) DEBUG_EVENTS.push({ type: 'log', text: `--- fight vs ${monsters.map((m) => m.name).join(', ')}` } as GameEvent, ...events);

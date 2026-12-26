@@ -39,7 +39,9 @@ describe('room composition audit', () => {
   });
 
   it('does not repeat one arrangement through a floor', () => {
-    for (const s of sums) expect(s.repeated, `${s.theme} repeated`).toBeLessThanOrEqual(0.45);
+    // Over four seeds: one floor of each is a handful of rooms.
+    const many = summarize(sweep(ALL_THEMES, [1, 2, 3, 4], [0, 1, 2, 3]).map((r) => r.score));
+    for (const s of many) expect(s.repeated, `${s.theme} repeated`).toBeLessThanOrEqual(0.45);
   });
 });
 

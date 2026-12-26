@@ -21,6 +21,8 @@ export interface CasterScreenTuning {
   fromDepth: number;
   /** At most this many on a floor. */
   maxPerFloor: number;
+  /** The caster is worth at least this share of the floor's budget. */
+  casterFloorFactor: number;
   /** The screen has this many members (the caster not counted). */
   minScreen: number;
   maxScreen: number;
@@ -38,8 +40,9 @@ export interface CasterScreenTuning {
 
 export const CASTER_SCREEN: CasterScreenTuning = {
   enabled: true,
-  chance: 1 / 8,
+  chance: 1 / 10,
   fromDepth: 3,
+  casterFloorFactor: 0.12,
   maxPerFloor: 1,
   minScreen: 3,
   maxScreen: 8,

@@ -6,7 +6,7 @@
 import { writeFileSync } from 'node:fs';
 import { describe, it } from 'vitest';
 import { MONSTERS } from '../data/monsters';
-import { ENCOUNTER_TUNING, borrowedBosses, levelBudgetAt } from '../rules/encounters';
+import { ENCOUNTER_TUNING, borrowedBosses, fewFactorAt, levelBudgetAt } from '../rules/encounters';
 import { LAIR_TUNING } from '../core/lair';
 import type { ThemeId } from '../core/types';
 
@@ -54,11 +54,11 @@ describe.runIf(process.env['GEN_MONSTER_FLOORS'])('monster floors', () => {
       );
       if (eligible.length === 0) continue;
       const budget = levelBudgetAt(depth, theme);
-      const affordable = eligible.filter((m) => m.xp <= budget * t.soloFactor * t.castBudgetFactor);
+      const affordable = eligible.filter((m) => m.xp <= budget * fewFactorAt(depth) * t.soloFactor * t.castBudgetFactor);
       const cheapest = Math.min(...eligible.map((m) => m.xp));
       const inReach = affordable.length > 0 ? affordable : eligible.filter((m) => m.xp === cheapest);
       const minCr = Math.floor(depth * t.minCrPerDepth);
-      const worth = budget * t.soloFactor * t.castFloorFactor;
+      const worth = budget * fewFactorAt(depth) * t.soloFactor * t.castFloorFactor;
       const strong = inReach.filter((m) => m.cr >= minCr && m.xp >= worth);
       const fallback = inReach.filter((m) => m.cr >= minCr);
       const regular = strong.length > 0 ? strong : fallback.length > 0 ? fallback : inReach;

@@ -1,4 +1,5 @@
 import { quicken } from './morale';
+import { LOOKOUTS, canPostLookouts, lookoutKinds, pickLookouts } from './lookouts';
 import { applyBossKit, bossKitFor, toughenLateBoss, type BossKit } from './bossKits';
 import { lairSpec } from '../core/lair';
 import { nameBoss } from './bossNames';
@@ -21,11 +22,19 @@ export interface PlacedMonster {
   swarm?: boolean;
   /** Part of a caster-screen room (src/rules/casterScreen.ts): the caster or one of the creatures in front of it. */
   screen?: 'caster' | 'screen';
+  /** One of a room's lookouts, who run for help (src/rules/lookouts.ts). */
+  lookout?: boolean;
 }
 
 export interface EncounterTuning {
   budgetByLevel: number[];
   soloFactor: number;
+  /**
+   * HOUSE RULE (fewer, more dangerous enemies): the budget of an ordinary room as a multiple of the tuned one, by depth (last value repeats).
+   * The tuned budgets were found with groups of three to five; one or two strong creatures are weaker than their XP says (fewer turns),
+   * except against a hero of the first levels, whom a single brute can fell. Crowds (swarms, caster screens) keep the tuned budget.
+   */
+  fewFactor: number[];
   roomRoleFactor: { entrance: number; combat: number; treasure: number; passage: number; boss: number };
   perDistance: number;
   distanceBase: number;
@@ -141,6 +150,7 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   soloFactor: 1,
   /** Budget multiplier by room role. 0 = never spawn. */
   roomRoleFactor: { entrance: 0, combat: 1, treasure: 0.75, passage: 0.5, boss: 0.3 },
+  fewFactor: [1, 0.75, 0.8, 1.3, 1.35, 1.1, 1.5, 2, 1.4, 1.6, 1.7, 2, 2, 2, 2, 2.2, 1.8, 2.5, 2.2, 2],
   /** Budget grows by this much per room-graph step from the entrance... */
   perDistance: 0.08,
   /** ...starting from this base multiplier, capped at distanceCap. */
@@ -149,13 +159,13 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   /** A group may overshoot its budget by this fraction (the first monster may always be at most 1.5x). */
   overshoot: 1.1,
   firstOvershoot: 2.2,
-  maxMonstersPerRoom: [4, 4, 4, 5, 5, 5, 5, 5, 5, 6],
+  // HOUSE RULE (docs/DESIGN.md, "Short, sharp fights"): fewer, more dangerous enemies. Crowds are the rare swarm and caster-screen rooms.
+  maxMonstersPerRoom: [2],
   /** At most this many monsters with CR above the hero's level per room. */
   maxOverLevel: 1,
   heavyAtLevelUpTo: 3,
   maxBossMinions: [1, 2, 2, 2, 2, 3, 3, 3, 3, 4],
-  // Floors 1-3: more, smaller fights (was 1.8, 2.1, 2.3 with fewer combat rooms).
-  minMonstersPerRoom: [1.2, 1.6, 1.8, 3, 3, 3, 3.5],
+  minMonstersPerRoom: [1.2],
   topUpLimit: 1.8,
   bossMinionChance: [0.25, 0.8, 0.8, 0.4, 0.6, 1],
   /** Selection weight by role. */
@@ -163,14 +173,15 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   minCrPerDepth: 0.25,
   bossCrBand: [0.5, 0.75],
   maxCastSize: 4,
-  castBudgetFactor: 1.5,
-  castFloorFactor: 0.12,
+  castBudgetFactor: 2.2,
+  castFloorFactor: 0.28,
   eliteBossFromDepth: 4,
   eliteBossCr: 0.8,
   // Casts are chosen by CR for the floor, not listed per depth, so a theme can appear anywhere.
   // The Scaleborn (src/data/monsters/scaleborn.ts, CR 3 to 7) wait for the floor that matches their CR: they join the peaks, ruin, hell and (the Stalker) ice casts from there.
   // The Priest (CR 2, two radiant bolts a turn, Spirit Guardians) joined the crypt and hell casts as a controller: a level 2 hero cannot take a lone Priest in an ordinary room (floor 2 crypt: a third of those rooms killed the hero), so it waits for floor 4.
-  monsterMinDepth: { priest: 4, rimescale_stalker: 5, venomscale_whisperer: 8, cinderscale_ravager: 10, stormscale_windfist: 12, mirescale_bloodcaller: 14 },
+  // The Lich is only ever a floor's own boss, never an elite of an ordinary room.
+  monsterMinDepth: { lich: 21, priest: 4, rimescale_stalker: 5, venomscale_whisperer: 8, cinderscale_ravager: 10, stormscale_windfist: 12, mirescale_bloodcaller: 14 },
   // Re-tune (real engine, expert hero + companion): a pack of fire-breathing hounds kills a level 12+ party even at a tenth of the budget.
   monsterMaxDepth: { hell_hound: 11 },
   // The fixed run's boss order: on the second floor of a two-floor theme both bosses can fit the
@@ -191,18 +202,19 @@ export const ENCOUNTER_TUNING: EncounterTuning = {
   // window of any floor that theme can take, so they serve as boss-room escorts instead (flavour first: kobolds for dragons, retainers for bandit chiefs).
   escortExtras: {
     crypt: ['skeleton', 'zombie', 'cultist', 'swarm_of_bats'],
-    depths: ['stirge', 'animated_flying_sword'],
+    depths: ['stirge', 'animated_flying_sword', 'darkmantle'],
     sewers: ['giant_frog'],
     marsh: ['crocodile', 'stirge'],
     drowned: ['crocodile', 'merrow', 'sea_hag', 'specter'],
     fungal: ['violet_fungus'],
+    library: ['rug_of_smothering', 'doppelganger'],
     forest: ['satyr'],
     hold: ['scout', 'bandit', 'guard', 'hobgoblin_warrior', 'worg'],
     foundry: ['magma_mephit', 'animated_flying_sword', 'azer_sentinel'],
     ice: ['ice_mephit', 'white_dragon_wyrmling', 'polar_bear', 'saber_toothed_tiger'],
-    hell: ['cultist', 'imp', 'bearded_devil'],
+    hell: ['cultist', 'imp', 'bearded_devil', 'hell_hound', 'barbed_devil', 'vrock'],
     necropolis: ['skeleton', 'zombie', 'specter', 'shadow', 'cultist', 'animated_armor'],
-    peaks: ['giant_goat', 'giant_eagle', 'harpy', 'hippogriff', 'giant_vulture'],
+    peaks: ['giant_goat', 'giant_eagle', 'harpy', 'hippogriff', 'giant_vulture', 'griffon'],
   },
   escortExtraChance: 0.2,
   escortExtraStrongFrom: 15,
@@ -231,6 +243,12 @@ export function levelBudgetAt(depth: number, theme?: ThemeId): number {
   if (own !== undefined) return own * scale;
   const table = ENCOUNTER_TUNING.budgetByLevel;
   return (table[Math.min(Math.max(depth, 1), table.length) - 1] as number) * scale;
+}
+
+/** The budget multiple of a room with few monsters (ENCOUNTER_TUNING.fewFactor). */
+export function fewFactorAt(depth: number): number {
+  const t = ENCOUNTER_TUNING.fewFactor;
+  return t[Math.min(Math.max(depth, 1), t.length) - 1] as number;
 }
 
 export function minMonstersAt(depth: number): number {
@@ -499,12 +517,13 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
   );
   // Leave out what the floor cannot afford yet, unless the theme has nothing cheaper...
   const levelBudget = levelBudgetAt(plan.depth, plan.theme);
-  const affordable = eligible.filter((m) => m.xp <= levelBudget * t.soloFactor * t.castBudgetFactor);
+  const few = fewFactorAt(plan.depth);
+  const affordable = eligible.filter((m) => m.xp <= levelBudget * few * t.soloFactor * t.castBudgetFactor);
   const cheapest = Math.min(...eligible.map((m) => m.xp));
   const inReach = affordable.length > 0 ? affordable : eligible.filter((m) => m.xp === cheapest);
   // ...and what the floor has outgrown, unless it has nothing stronger.
   const minCr = Math.floor(plan.depth * t.minCrPerDepth);
-  const worth = levelBudget * t.soloFactor * t.castFloorFactor;
+  const worth = levelBudget * few * t.soloFactor * t.castFloorFactor;
   const strong = inReach.filter((m) => m.cr >= minCr && m.xp >= worth);
   const fallback = inReach.filter((m) => m.cr >= minCr);
   let regular = strong.length > 0 ? strong : fallback.length > 0 ? fallback : inReach;
@@ -527,9 +546,12 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
   let swarmRooms = 0;
   // HOUSE RULE caster screens (src/rules/casterScreen.ts): the support casters and the weak kinds the floor may field, and how many rooms already are one.
   const screenOn = CASTER_SCREEN.enabled && plan.depth >= CASTER_SCREEN.fromDepth;
-  const screenCasterKinds = screenOn ? screenCasters(eligible, plan.depth, levelBudget, t.castFloorFactor) : [];
+  const screenCasterKinds = screenOn ? screenCasters(eligible, plan.depth, levelBudget, CASTER_SCREEN.casterFloorFactor) : [];
   const screenKinds = screenCasterKinds.length > 0 ? screenKindsOf(eligible, plan.depth) : [];
   let screenRooms = 0;
+  // HOUSE RULE lookouts (src/rules/lookouts.ts): weak foes who run for the next room.
+  const runKinds = LOOKOUTS.enabled && plan.depth >= LOOKOUTS.fromDepth ? lookoutKinds(eligible, regular) : [];
+  const posted = new Set<number>();
 
   const roomIds = [...new Set(plan.spawns.map((s) => s.roomId))].sort((a, b) => a - b);
   for (const roomId of roomIds) {
@@ -539,6 +561,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     const bossSlots = plan.spawns.filter((s) => s.roomId === roomId && s.role === 'boss');
     const placements: { def: MonsterDef; slot: SpawnSlot; boss?: boolean; screen?: 'caster' | 'screen' }[] = [];
     let swarmRoom = false;
+    let lookoutRoom = false;
 
     let bossDef: MonsterDef | undefined;
     if (room.role === 'boss' || bossSlots.length > 0) {
@@ -581,7 +604,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
     } else if (monsterSlots.length > 0 && regular.length > 0) {
       const budget = roomBudget(plan.depth, room.role, room.distanceFromEntrance, plan.theme);
       if (budget > 0) {
-        let group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget, plan.depth, rng, { theme: plan.theme, used });
+        let group = pickGroup(regular, Math.min(maxMonstersAt(plan.depth), monsterSlots.length), budget * few, plan.depth, rng, { theme: plan.theme, used });
         let slots = monsterSlots;
         // The usual group is always rolled (so the floor's other rooms are the same with swarms on or off); a swarm replaces it. Own dice throughout.
         if (room.role === 'combat' && swarmKinds.length > 0 && swarmRooms < SWARM_TUNING.maxPerFloor) {
@@ -622,6 +645,16 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
             }
           }
         }
+        // Rolled (and counted) even where a crowd took the room, so the floor's other rooms are the same with crowds on or off.
+        if (runKinds.length > 0 && posted.size < LOOKOUTS.maxPerFloor && canPostLookouts(plan, roomId, posted)) {
+          const dice = rng.fork(`lookouts:${roomId}`);
+          const pick = dice.chance(LOOKOUTS.chance) ? pickLookouts(runKinds, monsterSlots.length, dice) : [];
+          if (pick.length > 0) posted.add(roomId);
+          if (pick.length > 0 && !placed && !swarmRoom) {
+            group = pick;
+            lookoutRoom = true;
+          }
+        }
         if (!placed) {
           const groupSlots = assignSlots(group, slots);
           group.forEach((def, i) => placements.push({ def, slot: groupSlots[i] as SpawnSlot }));
@@ -657,7 +690,7 @@ export function buildEncounters(plan: FloorPlan, monsters: MonsterDef[], rng: Rn
         creature.name = `${p.def.name} ${String.fromCharCode(65 + k)}`;
       }
       quicken(creature, p.boss);
-      out.push({ creature, roomId, ...(swarmRoom ? { swarm: true } : {}), ...(p.screen ? { screen: p.screen } : {}) });
+      out.push({ creature, roomId, ...(swarmRoom ? { swarm: true } : {}), ...(p.screen ? { screen: p.screen } : {}), ...(lookoutRoom ? { lookout: true } : {}) });
     });
   }
   return out;

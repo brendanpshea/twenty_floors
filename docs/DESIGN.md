@@ -371,9 +371,12 @@ what was noticed and what is gone (`FloorBase.hazards`).
 
 ### Short, sharp fights (HOUSE RULES)
 
-Measured before (26 December 2026, bot hero): 7 to 11 rounds a fight, over two thirds of the hero's actions the same weapon attack, the last 2 to 4 rounds without a scratch. Four rules in `src/rules/morale.ts` and `src/rules/terrain.ts`:
+Measured before (26 December 2026, bot hero): 7 to 11 rounds a fight, over two thirds of the hero's actions the same weapon attack, the last 2 to 4 rounds without a scratch. The rules (`src/rules/encounters.ts`, `lookouts.ts`, `morale.ts`, `terrain.ts`):
 
-- **Pace.** Placed enemies have fewer hit points than their stat block and hit harder (`PACE`, applied by `quicken` as a floor's enemies are placed, after the boss rules).
+- **Fewer, more dangerous enemies.** An ordinary room holds one or two creatures (`maxMonstersPerRoom`, was four to six), drawn from the upper part of what the floor can field (`castFloorFactor`, `castBudgetFactor`), and buys `fewFactor` times the tuned XP budget by depth: strong creatures have fewer hit points and fewer turns for their XP than a group, except against a hero of the first levels. Every ordinary enemy is its stat block. Crowds (swarms, caster screens) are rare: one room in ten, one of each a floor at most, at their old budget.
+- **Lookouts** (`LOOKOUTS`, floors 3+, up to two rooms a floor). Two weak foes who can speak, next to an ordinary fight. Both run for the next room from their first turn (an alarm on foot, `src/rules/objectives.ts`): stop them both and the room was easy; let one shout and up to four of that room's fighters come in a round later. They do not rout while they run.
+- **Boss pace** (`PACE`, `quicken`). Only the floor's boss is adjusted: 80% of its hit points, 135% of its damage, on top of the boss rules. Without it boss fights ran 10 to 22 rounds on some floors.
+- An earlier version (75% hit points and 135% damage for everyone) measured the same length and clears with 3.3 enemies a fight against 2.0; it was dropped because it changed the stat blocks.
 - **Morale** (`MORALE`, `breaking`). A group runs when it is down to a quarter of its hit points, or to half once its leader has fallen (a creature with the leader tactic). Undead, constructs, oozes and plants do not run. Nobody runs while the floor's boss stands; when it falls everyone else scatters, the fearless included. Whoever runs counts as defeated (a key is dropped) but leaves no body to search. Switched on by the game with `CombatOptions.morale`; a bare engine fight is to the last.
 - **Mercy** (`src/game/mercy.ts`). The first time on a floor that foes who can speak run, the last one begs (never after the boss fight): take its purse, or ask where the others are (every group shows on the map, as if scouted).
 - **Flanking** (`TERRAIN_TUNING.flankBonus`): +2 to hit in melee with an ally directly opposite the target, for both sides. The companion looks for the far side.

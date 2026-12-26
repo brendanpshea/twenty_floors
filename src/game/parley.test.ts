@@ -85,10 +85,10 @@ describe('parley flow', () => {
     expect(hasKey(f.st.pc)).toBe(false);
     const c = f.combat.combat!;
     expect(c.surprised).toContain('player');
-    const first = c.creature(c.order[0] as string)!;
-    expect(first.faction).toBe('enemy');
     const heroAt = c.order.indexOf('player');
-    for (const id of c.order.slice(0, heroAt)) expect(c.creature(id)?.faction).toBe('enemy');
+    const foesAt = c.order.flatMap((id, i) => (c.creature(id)?.faction === 'enemy' ? [i] : []));
+    expect(foesAt.length).toBeGreaterThan(0);
+    for (const i of foesAt) expect(i).toBeLessThan(heroAt);
     // The foes' side is the whole group.
     expect(c.creature(f.carrier.creature.id)?.faction).toBe('enemy');
   });

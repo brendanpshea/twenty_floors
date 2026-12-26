@@ -76,7 +76,8 @@ describe('half-caster HUD', () => {
     s.handleIntent({ type: 'setRiderPolicy', riderId: 'smite', policy: 'always' });
     s.handleIntent({ type: 'setRiderPolicy', riderId: 'mark', policy: 'always' });
     const st = s.state;
-    const mon = st.monsters[0] as NonNullable<(typeof st.monsters)[number]>;
+    // A fight that stands its ground (no lookouts, who run).
+    const mon = st.monsters.find((m) => !st.objectives.has(m.roomId)) as NonNullable<(typeof st.monsters)[number]>;
     for (const m of st.monsters) m.creature.hp = m.creature.maxHp = 400;
     const around = [-1, 0, 1].flatMap((dx) => [-1, 0, 1].map((dy) => ({ x: mon.creature.pos.x + dx, y: mon.creature.pos.y + dy })));
     const at = around.find((c) => (c.x !== mon.creature.pos.x || c.y !== mon.creature.pos.y) && st.nav.isWalkable(c) && !st.monsters.some((m) => m.creature.pos.x === c.x && m.creature.pos.y === c.y));
@@ -85,6 +86,9 @@ describe('half-caster HUD', () => {
     h.renderer.placeEntity('player', at as { x: number; y: number });
     void s.combat.begin(st.monsters.filter((m) => m.roomId === mon.roomId));
     expect(await until(() => s.combat.playerTurn)).toBe(true);
+    // Slots are for the riders here: the bot would spend them all on bolts against some foes.
+    const me = s.combat.combat!.creature('player')!;
+    me.actions = me.actions.filter((x) => !x.id.includes('guiding_bolt'));
     for (let i = 0; i < 12 && s.state.mode === 'combat' && !s.finished; i++) {
       if (s.combat.playerTurn) await s.combat.autoAct();
       else await until(() => s.combat.playerTurn || s.state.mode !== 'combat' || s.finished, 20000);

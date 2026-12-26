@@ -269,7 +269,7 @@ export class FloorSession {
     dressEncounters(plan, placed.map((p) => ({ roomId: p.roomId, def: monsterDef(p.creature.defId), pos: p.creature.pos })));
     // Fight objectives (src/rules/objectives.ts): fixed by the floor's seed; their places get a mark on the floor.
     const objectives = planObjectives(plan, placed, (c) => monsterDef(c.defId), nav, floorRng.fork('objectives'));
-    dressObjectives(plan, [...objectives.values()].map((o) => ({ kind: o.kind, cell: o.kind === 'ritual' ? o.focus : o.gong })));
+    dressObjectives(plan, [...objectives.values()].filter((o) => o.kind === 'ritual' || !o.lookouts).map((o) => ({ kind: o.kind, cell: o.kind === 'ritual' ? o.focus : o.gong })));
     // The vampire boss's coffin (src/rules/escape.ts): fixed by the seed, drawn on the floor.
     const escape = planVampire(plan, nav, placed, floorRng.fork('escape'));
     const pc = enterFloor(run.pc);

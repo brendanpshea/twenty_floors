@@ -580,10 +580,10 @@ function chooseCommandInner(combat: CombatApi, nav: NavGrid): Command {
   return { type: 'move', path: walk };
 }
 
-/** The alarm's runner Dashes for the gong, and rings it (an action) when it started its turn next to it. Null for everyone else. */
+/** The alarm's runner (or each lookout) Dashes for the gong (or the next room), and rings it (an action) when it started its turn next to it. Null for everyone else. */
 function runnerCommand(combat: CombatApi, nav: NavGrid, c: Creature, occupied: (p: GridPos) => boolean): Command | null {
   const o = combat.objective;
-  if (!o || o.kind !== 'alarm' || o.priorityIds[0] !== c.id) return null;
+  if (!o || o.kind !== 'alarm' || !o.priorityIds.includes(c.id)) return null;
   const end: Command = { type: 'endTurn' };
   if (combat.canUse(RING_ID).ok) return { type: 'action', actionId: RING_ID };
   const gong = o.cell;

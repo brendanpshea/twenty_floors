@@ -94,7 +94,7 @@ describe('fight objectives in the game', () => {
     for (let seed = 1; seed <= 300 && !found; seed++) {
       const probe = await enter(seed, 4);
       for (const [id, p] of probe.s.state.objectives) {
-        if (p.kind !== 'alarm') continue;
+        if (p.kind !== 'alarm' || p.lookouts) continue;
         const f = await startFight(seed, 4, id);
         if (f.s.combat.combat?.objective?.kind === 'alarm') {
           found = f;

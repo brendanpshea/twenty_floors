@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { Creature, DamageType, FloorPlan, GridPos, MonsterDef, NavGrid, ThemeId } from '../core/types';
 import type { TemplateId } from './summon';
 import { CellKind } from '../core/types';
+import { LOOKOUTS } from './lookouts';
 import { summarize, tacticOf } from './tactics';
 
 /**
@@ -67,7 +68,8 @@ export type RitualConsequence = 'summon' | 'heal' | 'blast';
 /** What the floor decides about one room (stored per floor; nothing about a fight's state). */
 export type ObjectivePlan =
   | { kind: 'ritual'; roomId: number; chanterId: string; focus: GridPos; consequence: RitualConsequence }
-  | { kind: 'alarm'; roomId: number; runnerId: string; gong: GridPos; joinRoom: number };
+  /** `lookouts`: an alarm on foot (src/rules/lookouts.ts). All of them run, there is no gong, and `gong` is where the next room hears them. */
+  | { kind: 'alarm'; roomId: number; runnerId: string; gong: GridPos; joinRoom: number; lookouts?: string[] };
 
 /** What the combat engine runs (`CombatOptions.objective`). */
 export type ObjectiveSpec =
@@ -76,6 +78,8 @@ export type ObjectiveSpec =
       kind: 'alarm';
       runnerId: string;
       gong: GridPos;
+      /** Everyone who runs, when it is lookouts and not one runner to a gong. */
+      lookouts?: string[];
       /** Creatures that come when it rings (still in their own room until then). */
       joiners: Creature[];
       /** Where each comes in (cells of the fight room by a door). */
@@ -134,6 +138,7 @@ export const objectiveCreatureId = (p: ObjectivePlan): string => (p.kind === 'ri
 interface Placed {
   creature: Creature;
   roomId: number;
+  lookout?: boolean;
 }
 
 /** A boss-marked creature, or one that wears a boss kit. */
@@ -149,7 +154,8 @@ const sameCell = (a: GridPos, b: GridPos): boolean => a.x === b.x && a.y === b.y
  */
 export function planObjectives(plan: FloorPlan, placed: readonly Placed[], defOf: (c: Creature) => MonsterDef | undefined, nav: NavGrid, rng: Rng): Map<number, ObjectivePlan> {
   const out = new Map<number, ObjectivePlan>();
-  if (OBJECTIVES.mode === 'off' || plan.depth < OBJECTIVES.minFloor || plan.lair) return out;
+  if (OBJECTIVES.mode === 'off' || plan.lair) return out;
+  const early = plan.depth < OBJECTIVES.minFloor;
   const alive = (m: Placed): boolean => !m.creature.dead && m.creature.hp > 0;
   const rooms = [...new Set(placed.map((m) => m.roomId))].sort((a, b) => a - b);
   for (const roomId of rooms) {
@@ -158,6 +164,14 @@ export function planObjectives(plan: FloorPlan, placed: readonly Placed[], defOf
     const here = placed.filter((m) => m.roomId === roomId && alive(m));
     if (here.length < 2 || here.some((m) => isBossy(m.creature))) continue;
     const dice = rng.fork(`room:${roomId}`);
+    const posted = here.filter((m) => m.lookout === true);
+    if (posted.length > 0) {
+      const joinRoom = joinRoomFor(plan, placed, room.id);
+      const out1 = joinRoom === undefined ? undefined : wayOut(plan, nav, posted, joinRoom);
+      if (joinRoom !== undefined && out1) out.set(roomId, { kind: 'alarm', roomId, runnerId: (posted[0] as Placed).creature.id, gong: out1, joinRoom, lookouts: posted.map((m) => m.creature.id) });
+      continue;
+    }
+    if (early) continue;
     const roll = dice.next();
     const pickRoll = dice.next();
     const consRoll = dice.next();
@@ -204,6 +218,17 @@ export function planObjectives(plan: FloorPlan, placed: readonly Placed[], defOf
   return out;
 }
 
+/** Where lookouts get help: on their way into the next room, far enough off that the heroes have a turn or two to stop them. */
+function wayOut(plan: FloorPlan, nav: NavGrid, posted: readonly Placed[], joinRoom: number): GridPos | undefined {
+  const goal = plan.rooms.find((r) => r.id === joinRoom)?.center;
+  const from = posted.map((m) => ({ m, path: goal ? nav.findPath(m.creature.pos, goal) : null })).filter((x) => x.path !== null && x.path.length > 0);
+  from.sort((a, b) => (a.path as GridPos[]).length - (b.path as GridPos[]).length);
+  const path = from[0]?.path;
+  if (!path) return undefined;
+  const cell = path.find((p, i) => i + 1 >= LOOKOUTS.steps && plan.roomIds[p.y * plan.width + p.x] === joinRoom) ?? path[path.length - 1];
+  return cell ? { x: cell.x, y: cell.y } : undefined;
+}
+
 /** The nearest neighbouring combat room (not the boss's) with a living encounter of its own and nobody boss-marked in it. */
 function joinRoomFor(plan: FloorPlan, placed: readonly Placed[], roomId: number): number | undefined {
   const room = plan.rooms.find((r) => r.id === roomId);
@@ -214,7 +239,7 @@ function joinRoomFor(plan: FloorPlan, placed: readonly Placed[], roomId: number)
     const n = plan.rooms.find((r) => r.id === nid);
     if (!n || n.role !== 'combat') continue;
     const there = placed.filter((m) => m.roomId === nid && !m.creature.dead && m.creature.hp > 0);
-    if (there.length === 0 || there.some((m) => isBossy(m.creature))) continue;
+    if (there.length === 0 || there.some((m) => m.lookout) || there.some((m) => isBossy(m.creature))) continue;
     const d = cheb(room.center, n.center);
     if (!best || d < best.d) best = { id: nid, d };
   }
@@ -282,7 +307,9 @@ export function buildObjective(
   for (const roomId of [...rooms].sort((a, b) => a - b)) {
     const op = plans.get(roomId);
     if (!op) continue;
-    const mine = fighting.find((m) => m.creature.id === objectiveCreatureId(op));
+    const able = (m: Placed): boolean => !m.creature.dead && m.creature.hp > 0 && !fought(m.creature);
+    const lookouts = op.kind === 'alarm' && op.lookouts ? fighting.filter((m) => op.lookouts?.includes(m.creature.id) && able(m)) : [];
+    const mine = lookouts[0] ?? fighting.find((m) => m.creature.id === objectiveCreatureId(op));
     if (!mine || mine.creature.dead || mine.creature.hp <= 0 || fought(mine.creature)) continue;
     if (op.kind === 'ritual') {
       if (!sameCell(mine.creature.pos, op.focus)) continue;
@@ -292,7 +319,7 @@ export function buildObjective(
     const joiners = all.filter((m) => m.roomId === op.joinRoom && !m.creature.dead && m.creature.hp > 0 && !fought(m.creature)).map((m) => m.creature);
     if (joiners.length === 0 || joiners.some(isBossy)) continue;
     const take = joiners.slice(0, OBJECTIVES.alarm.maxJoin);
-    return { kind: 'alarm', runnerId: op.runnerId, gong: { ...op.gong }, joiners: take, entries: entryCells(plan, nav, roomId, take), delay: OBJECTIVES.alarm.delay };
+    return { kind: 'alarm', runnerId: mine.creature.id, ...(lookouts.length > 0 ? { lookouts: lookouts.map((m) => m.creature.id) } : {}), gong: { ...op.gong }, joiners: take, entries: entryCells(plan, nav, roomId, take), delay: OBJECTIVES.alarm.delay };
   }
   return null;
 }

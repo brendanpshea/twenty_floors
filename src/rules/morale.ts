@@ -8,18 +8,20 @@ import { creatureTactic } from './tactics';
 /**
  * HOUSE RULES that keep fights short and worth thinking about (docs/DESIGN.md, "Short, sharp fights"):
  *
- *  - PACE: every enemy has fewer hit points than its stat block and hits harder, so a fight is decided in fewer, weightier turns.
+ *  - PACE: the floor's boss has fewer hit points and hits harder, so its fight is decided in fewer, weightier turns. Every other enemy is its
+ *    stat block; ordinary fights are short because they are fewer, stronger creatures (ENCOUNTER_TUNING) or lookouts (src/rules/lookouts.ts).
  *  - MORALE: a fight that is won ends. A group breaks and runs when it is down to a quarter of its hit points, or to half once its leader
  *    has fallen. Creatures without fear (undead, constructs, oozes, plants) fight on, and nobody runs while the floor's boss stands; when
  *    the boss falls the rest scatter at once, the fearless included (what held them is gone).
  */
 export const PACE = {
   enabled: true,
-  /** Hit points as a share of the stat block (or of what the boss rules made of it). */
-  hp: 0.75,
+  /** Hit points and damage of an ordinary enemy, as a share of its stat block. */
+  hp: 1,
+  damage: 1,
+  /** The same for the boss, on top of the boss rules. */
   bossHp: 0.8,
-  /** Damage as a share of the stat block. */
-  damage: 1.35,
+  bossDamage: 1.35,
 };
 
 export const MORALE = {
@@ -28,7 +30,7 @@ export const MORALE = {
   leaderlessAt: 0.5,
 };
 
-/** Fewer hit points, heavier blows. Applied once to each placed enemy, after the boss rules. */
+/** Fewer hit points, heavier blows (the boss, as tuned). Applied once to each placed enemy, after the boss rules. */
 export function quicken(c: Creature, boss = false): void {
   if (!PACE.enabled) return;
   c.maxHp = Math.max(1, Math.round(c.maxHp * (boss ? PACE.bossHp : PACE.hp)));
@@ -36,7 +38,7 @@ export function quicken(c: Creature, boss = false): void {
   c.actions = c.actions.map((a) => {
     const first = a.damage?.[0];
     if (!first) return a;
-    const extra = Math.round((a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) * (PACE.damage - 1));
+    const extra = Math.round((a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) * ((boss ? PACE.bossDamage : PACE.damage) - 1));
     return extra <= 0 ? a : { ...a, damage: (a.damage ?? []).map((p, i) => (i === 0 ? { ...p, dice: withModifier(p.dice, extra) } : p)) };
   });
 }

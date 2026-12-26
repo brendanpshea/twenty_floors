@@ -41,7 +41,7 @@ const ALL = floors();
 const swarmRoomsOf = (f: Floor): number[] => [...new Set(f.placed.filter((p) => p.swarm).map((p) => p.roomId))];
 
 describe('swarm rooms (house rule)', () => {
-  it('happen about one combat room in six where the floor has weak kinds, never on floor 1, at most two a floor', () => {
+  it('happen in about one combat room in ten where the floor has weak kinds, never on floor 1, at most one a floor', () => {
     let combat = 0;
     let swarms = 0;
     for (const f of ALL) {
@@ -50,9 +50,9 @@ describe('swarm rooms (house rule)', () => {
       combat += f.plan.rooms.filter((r) => r.role === 'combat').length;
       swarms += swarmRoomsOf(f).length;
     }
-    expect(swarms).toBeGreaterThan(40);
-    expect(swarms / combat).toBeGreaterThan(0.03);
-    expect(swarms / combat).toBeLessThan(0.17);
+    expect(swarms).toBeGreaterThan(25);
+    expect(swarms / combat).toBeGreaterThan(0.015);
+    expect(swarms / combat).toBeLessThan(0.1);
   });
 
   it('never in the boss room or the entrance; 5 to 10 members; every member inside its room on a free cell, no two on one cell', () => {

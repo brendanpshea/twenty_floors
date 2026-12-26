@@ -76,11 +76,13 @@ describe('morale', () => {
 });
 
 describe('pace', () => {
-  it('fewer hit points, heavier blows, once', () => {
+  it('an ordinary enemy is its stat block; the boss has fewer hit points and hits harder', () => {
     const plain = mob('ogre', 'a');
     const quick = mob('ogre', 'b');
     quicken(quick);
-    expect(quick.maxHp).toBe(Math.round(plain.maxHp * PACE.hp));
+    expect(quick).toEqual({ ...plain, id: quick.id, name: quick.name });
+    quicken(quick, true);
+    expect(quick.maxHp).toBe(Math.round(plain.maxHp * PACE.bossHp));
     expect(quick.hp).toBe(quick.maxHp);
     const hit = (c: Creature): number => averageDice(c.actions.find((a) => a.attack && a.damage)!.damage![0]!.dice);
     expect(hit(quick)).toBeGreaterThan(hit(plain));

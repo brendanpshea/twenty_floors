@@ -1073,7 +1073,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   let ringOk = false;
   const objOver = (): boolean => obj.phase === 'over';
   const objChanter = (): Creature | undefined => (objSpec?.kind === 'ritual' ? byId.get(objSpec.chanterId) : undefined);
-  const objRunner = (): Creature | undefined => (objSpec?.kind === 'alarm' ? byId.get(objSpec.runnerId) : undefined);
+  /** Who still runs for the alarm: the one runner, or every lookout that can. */
+  const objRunners = (): Creature[] => (objSpec?.kind === 'alarm' ? (objSpec.lookouts ?? [objSpec.runnerId]).map((id) => byId.get(id)).filter((c): c is Creature => c !== undefined && isAlive(c) && !hasCondition(c, 'petrified')) : []);
+  const onFoot = (): boolean => objSpec?.kind === 'alarm' && objSpec.lookouts !== undefined;
 
   function objectiveText(): { chip: string; tip: string } | undefined {
     if (!objSpec) return undefined;
@@ -1087,9 +1089,10 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       }
       return { chip: `Ritual 0/${n}`, tip: `${c.name}'s chant is broken. It begins again if it can still chant.` };
     }
-    const r = objRunner();
+    if (obj.phase === 'ringing') return onFoot() ? { chip: 'Help!', tip: 'A lookout got through. More foes are coming in at the doors.' } : { chip: 'Alarm!', tip: 'The gong has rung. More foes are coming in at the doors.' };
+    const r = objRunners()[0];
     if (!r) return undefined;
-    if (obj.phase === 'ringing') return { chip: 'Alarm!', tip: 'The gong has rung. More foes are coming in at the doors.' };
+    if (onFoot()) return { chip: `Lookouts ${objRunners().length}`, tip: 'They run to the next room for help. Kill, bind or block every one of them and nobody comes.' };
     return { chip: 'Alarm', tip: `${r.name} runs for the gong. Kill, bind or block it before it rings.` };
   }
 
@@ -1097,8 +1100,9 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!objSpec || !began || over || obj.phase === 'over' || lairSlot === undefined) return undefined;
     const text = objectiveText();
     if (!text) return undefined;
-    const prime = objSpec.kind === 'ritual' ? objChanter() : obj.phase === 'run' ? objRunner() : undefined;
-    return { kind: objSpec.kind, chip: text.chip, tip: text.tip, at: lairSlot, priorityIds: prime && isAlive(prime) ? [prime.id] : [], warning: lairPending !== undefined, cell: objSpec.kind === 'ritual' ? objSpec.focus : objSpec.gong };
+    const chanter = objChanter();
+    const prime = objSpec.kind === 'ritual' ? (chanter && isAlive(chanter) ? [chanter] : []) : obj.phase === 'run' ? objRunners() : [];
+    return { kind: objSpec.kind, chip: text.chip, tip: text.tip, at: lairSlot, priorityIds: prime.map((c) => c.id), warning: lairPending !== undefined, cell: objSpec.kind === 'ritual' ? objSpec.focus : objSpec.gong };
   }
 
   /** The objective is finished: stopped, or done. Clears what it had marked on the board. */
@@ -1163,8 +1167,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (obj.phase === 'chant' && (isIncapacitated(c) || chanterBound(c))) endConcentration(c, chanterBound(c) ? 'held fast' : 'incapacitated');
       return;
     }
-    const r = objRunner();
-    if (obj.phase === 'run' && (!r || !isAlive(r) || hasCondition(r, 'petrified'))) objEnd('The runner falls. The alarm is stopped.', 'ended');
+    if (obj.phase === 'run' && objRunners().length === 0) objEnd(onFoot() ? 'No lookout is left to call for help.' : 'The runner falls. The alarm is stopped.', 'ended');
   }
 
   /** The chanter's own turn is spent chanting (true), or the chant is begun again if it was broken and the chanter can still chant. */
@@ -1198,13 +1201,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       log(`${c.name} begins to chant. Stop the chant!`);
       emit({ type: 'objective', fx: 'start', kind: 'ritual', text: 'Stop the chant!', at: { ...objSpec.focus } });
     } else {
-      const r = objRunner();
-      if (!r || !isAlive(r)) {
+      const r = objRunners()[0];
+      if (!r) {
         obj.phase = 'over';
         return;
       }
-      log(`${r.name} runs for the gong!`);
-      emit({ type: 'objective', fx: 'start', kind: 'alarm', text: `${r.name} runs for the gong!`, at: { ...objSpec.gong } });
+      const line = onFoot() ? 'Lookouts! They run for help!' : `${r.name} runs for the gong!`;
+      log(line);
+      emit({ type: 'objective', fx: 'start', kind: 'alarm', text: line, at: { ...objSpec.gong } });
     }
   }
 
@@ -1326,8 +1330,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     if (!objSpec || objSpec.kind !== 'alarm' || obj.phase !== 'run') return;
     obj.phase = 'ringing';
     obj.ringRound = round;
-    log(`${c.name} strikes the gong! Help is coming.`);
-    emit({ type: 'objective', fx: 'ring', kind: 'alarm', text: 'Alarm!', at: { ...objSpec.gong } });
+    log(onFoot() ? `${c.name} shouts into the next room! Help is coming.` : `${c.name} strikes the gong! Help is coming.`);
+    emit({ type: 'objective', fx: 'ring', kind: 'alarm', text: onFoot() ? 'Help!' : 'Alarm!', at: { ...objSpec.gong } });
   }
 
   // ------------------------------------------------------------------ escapes (src/rules/escape.ts)
@@ -1354,7 +1358,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** The runner may ring the gong from a cell next to it (or on it). */
   function canRing(c: Creature): boolean {
     // The runner must start its turn at the gong: the turn it arrives is spent arriving.
-    return objSpec?.kind === 'alarm' && obj.phase === 'run' && c.id === objSpec.runnerId && ringOk && chebyshev(c.pos, objSpec.gong) <= 1;
+    return objSpec?.kind === 'alarm' && obj.phase === 'run' && (objSpec.lookouts ?? [objSpec.runnerId]).includes(c.id) && ringOk && chebyshev(c.pos, objSpec.gong) <= 1;
   }
 
   function toppleFocus(c: Creature): void {
@@ -5122,6 +5126,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   /** HOUSE RULE (morale, src/rules/morale.ts): the enemies whose nerve breaks leave the fight. They count as defeated. */
   function rout(): void {
     if (!options.morale) return;
+    // Lookouts already run, and mean to come back with help.
+    if (onFoot() && (obj.phase === 'run' || obj.phase === 'ringing')) return;
     const { who, scatter } = breaking(all);
     if (who.length === 0) return;
     log(scatter ? 'Their master is dead. The rest scatter!' : who.length === 1 ? `${(who[0] as Creature).name} breaks and runs!` : 'Their nerve breaks. They run!');
@@ -5255,7 +5261,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     // A chanter's turn is its chant (src/rules/objectives.ts).
     if (objSpec !== undefined && chantTurn(c)) return false;
     objSync();
-    ringOk = objSpec?.kind === 'alarm' && c.id === objSpec.runnerId && chebyshev(c.pos, objSpec.gong) <= 1;
+    ringOk = objSpec?.kind === 'alarm' && (objSpec.lookouts ?? [objSpec.runnerId]).includes(c.id) && chebyshev(c.pos, objSpec.gong) <= 1;
     for (const cond of c.conditions.filter((x) => x.condition === 'dodging')) removeCondition(c, cond);
     emit({ type: 'turnStart', creatureId: c.id });
     settleAloft();
