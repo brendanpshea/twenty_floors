@@ -33,6 +33,8 @@ describe('hero body by outfit', () => {
   it('follows gear changes', () => {
     expect(heroBody(pc('human', { armor: 'chain_mail', mainHand: 'longsword' }))).toBe('hero_knight');
     expect(heroBody(pc('human', { armor: 'leather', mainHand: 'longsword' }))).toBe('hero_rogue');
+    const fiend = pc('human', { armor: 'leather', mainHand: 'quarterstaff' });
+    expect(heroBody({ ...fiend, build: { ...fiend.build, classId: 'warlock', choices: { subclass: 'fiend' } } })).toBe('hero_mage'); // robes over the leather
     expect(heroBody(pc('human', { armor: 'hide', mainHand: 'longsword' }))).toBe('hero_barbarian');
     expect(heroBody(pc('human', { mainHand: 'greataxe' }))).toBe('hero_barbarian');
     expect(heroBody(pc('human', { mainHand: 'quarterstaff' }))).toBe('hero_mage');

@@ -80,6 +80,8 @@ describe('parley flow', () => {
 
   it('loss: no key, the fight starts at once and every foe acts before the hero (a free surprise round)', async () => {
     const f = await parleyFloor({ parley: { choice: ['play'], result: [{ solved: false, hintsUsed: 0, seconds: 30, backedOut: false }] } }, true);
+    // A hero with no way with words: the check that would spare it the surprise cannot succeed.
+    f.st.pc.build = { ...f.st.pc.build, skills: [], baseAbilities: { ...f.st.pc.build.baseAbilities, cha: -20 } };
     await f.combat.begin([f.carrier, ...f.others]);
     expect(f.st.parley?.phase).toBe('lost');
     expect(hasKey(f.st.pc)).toBe(false);

@@ -18,8 +18,8 @@ function floors(): { plan: FloorPlan; theme: ThemeId; depth: number }[] {
 const all = floors();
 
 describe('trap counts', () => {
-  it('floor 1: one; floors 2-8: one or two; deeper: two or three', () => {
-    expect([1, 2, 8, 9, 20].map(trapCountRange)).toEqual([[1, 1], [1, 2], [1, 2], [2, 3], [2, 3]]);
+  it('floor 1: one; floors 2-4: one or two; to 8: two or three; deeper: three or four', () => {
+    expect([1, 2, 8, 9, 20].map(trapCountRange)).toEqual([[1, 1], [1, 2], [2, 3], [3, 4], [3, 4]]);
     for (const { plan, depth } of all) {
       const [lo, hi] = trapCountRange(depth);
       for (let attempt = 0; attempt < 4; attempt++) {

@@ -6,7 +6,7 @@ import { trapsForDepth, type TrapId } from '../data/traps';
  * Trap placement: a step after floor generation. The layout is never touched; traps are rolled from their own rng stream
  * (the game forks the floor's rng with the attempt number, so dying and retrying re-rolls the traps and keeps the floor).
  *
- * Rules: one trap on floor 1, one or two on floors 2-8, two or three deeper. Mostly in passages, corridors and doorways,
+ * Rules: one trap on floor 1, one or two on floors 2-4, two or three on 5-8, three or four deeper. Mostly in passages, corridors and doorways,
  * some inside ordinary rooms. Never in the entrance room or the boss room, on the stairs, near the hero's start, on or next to a
  * rest site or a chest, on a monster's post, on a prop, or on water or a drop. Traps keep their distance from each other.
  */
@@ -19,8 +19,9 @@ export interface TrapSpot {
 /** How many traps a floor gets, as [min, max]. */
 export function trapCountRange(depth: number): [number, number] {
   if (depth <= 1) return [1, 1];
-  if (depth <= 8) return [1, 2];
-  return [2, 3];
+  if (depth <= 4) return [1, 2];
+  if (depth <= 8) return [2, 3];
+  return [3, 4];
 }
 
 /** Cells nearer than this to the entrance, a chest or a rest site are never trapped. */
@@ -73,6 +74,7 @@ export function placeTraps(plan: FloorPlan, rng: Rng): TrapSpot[] {
   const roomShare = tomb ? 0.12 : ROOM_SHARE;
   const pool = trapCandidates(plan);
   const kinds = trapsForDepth(plan.depth).map((d) => d.id);
+  const weight = new Map(trapsForDepth(plan.depth).map((d) => [d.id, d.weight ?? 1]));
   const out: TrapSpot[] = [];
   const used = new Set<TrapId>();
   const far = (p: GridPos): boolean => out.every((t) => cheb(t.pos, p) >= MIN_SPACING);
@@ -89,7 +91,8 @@ export function placeTraps(plan: FloorPlan, rng: Rng): TrapSpot[] {
     }
     if (!pos) break;
     const fresh = kinds.filter((k) => !used.has(k));
-    const kind = rng.pick(fresh.length > 0 ? fresh : kinds);
+    const from = fresh.length > 0 ? fresh : kinds;
+    const kind = rng.weighted(from, from.map((k) => weight.get(k) ?? 1));
     used.add(kind);
     out.push({ kind, pos });
   }

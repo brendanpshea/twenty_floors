@@ -390,21 +390,20 @@ at the gear schedule's levels (read from `GEAR_SCHEDULE`):
 | Step | Gate (hero level) | Price |
 |---|---|---|
 | Armor tier: heavy chain mail, splint, plate; medium scale mail, breastplate, half plate | 3, 5 (light: leather to studded leather 3) | SRD list price difference: splint 125, plate 1300; breastplate 350, half plate 350; studded 35. The armor's +N is kept |
-| Weapon +1 / +2 / +3 | 4 / 9 / 15 | 1100 / 3800 / 8800 |
-| Armor +1 / +2 / +3 | 5 / 10 / 16 | 1900 / 5000 / 10000 |
-| Shield +1 / +2 / +3 | 8 / 13 / 18 (the schedule stops at +2) | 900 / 2800 / 6800 |
+| Weapon +1 / +2 / +3 | 4 / 9 / 15 | 1100 / 2900 / 6200 |
+| Armor +1 / +2 / +3 | 5 / 10 / 16 | 1900 / 3800 / 7000 |
+| Shield +1 / +2 / +3 | 8 / 13 / 18 (the schedule stops at +2) | 900 / 2200 / 5000 |
 
 Prices sit in the SRD rarity bands scaled to this game's gold (a +1 weapon or
 shield is uncommon, +2 rare, +3 very rare; +1 armor rare, +2 very rare, +3
 legendary), and Haggling applies. The arithmetic (`src/balance/smithEconomy.ts`):
-floor f pays `floorReward(f)` 250 + 125 f plus about one chest 75 + 51 f, so
-the hub before floor N has had 325 (N-1) + 88 (N-1) N gold (2031 before floor 4,
-3060 before 5, 8936 before 9, 17628 before 13, 25995 before 16), less one potion
-a floor (`potionSpend`) = 19545 spendable before floor 16. The whole heavy
-schedule costs 18325 (armor) + 13700 (weapon) + 3700 (shield) = 35725, about 1.8
-times that: spending everything keeps a hero on the schedule in about two slots of
-three at each gate (the armor and the weapon, the shield a step behind), and chest
-finds cover the rest. `economy.test.ts` checks it.
+floor f pays `floorReward(f)` 250 + 175 f plus about one chest 75 + 51 f, so
+the hub before floor N has had 325 (N-1) + 113 (N-1) N gold (2331 before floor 4,
+3560 before 5, 21528 before 13, 31995 before 16), less one potion a floor
+(`potionSpend`). The whole heavy schedule costs 14125 (armor) + 10200 (weapon) +
+3100 (shield) = 27425: a hero who buys nothing else can about keep up, and one who
+buys the one-use wares is a step behind somewhere. Raised on 27 December 2026: heroes
+who paid for their gear cleared 13 points fewer floors than the harness heroes who got it free. `economy.test.ts` checks it.
 
 Each upgrade is previewed (old, new, price, AC or attack change, gold left) and
 confirmed (Enter or tap; Esc cancels). **Selling**: any weapon, armor, shield or

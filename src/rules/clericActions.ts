@@ -2,7 +2,7 @@ import type { Ability, AbilityScores, ActionDef, PlayerCharacter, ResourcePool }
 import { sparkDice } from '../data/cleric';
 import { withModifier } from './dice';
 import { casterFor, getSpell, isSpellAction, spellToAction } from './spells';
-import { abilityMod } from './util';
+import { abilityMod, blessedDice } from './util';
 
 /**
  * Cleric class actions (src/data/cleric.ts): the Channel Divinity options Divine Spark (heal or harm), Turn Undead (with Sear Undead) and,
@@ -29,6 +29,11 @@ export function addClericActions(pc: PlayerCharacter, abilities: AbilityScores, 
       if (!isSpellAction(a) || !a.damage || a.damage.length === 0 || a.uses !== undefined || a.slot !== undefined) continue;
       a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, wis) } : d));
       a.description += ` HOUSE RULE: +${wis} damage from your Wisdom.`;
+      if (flags.includes('dawnStrike')) {
+        const extra = blessedDice((f) => flags.includes(f));
+        a.damage.push({ dice: extra, type: 'fire' });
+        a.description += ` Blessed Strikes: +${extra} fire.`;
+      }
     }
   }
   if (!resources['channelDivinity']) return;

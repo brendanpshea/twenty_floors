@@ -164,7 +164,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['shove', 'cover'],
     title: 'Terrain and traps',
-    text: 'Shove enemies off edges (a bonus action). Flank with your companion for +2 to hit. Fell the leader and the rest soon run. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand.',
+    text: 'Shove enemies off edges (a bonus action). Flank with your companion for +2 to hit. Fell the leader and the rest soon run. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand. Magic glyphs yield to Arcana, Religion or a spellcaster.',
   },
   {
     icons: ['fire', 'shove'],
@@ -189,12 +189,12 @@ const SECTIONS: Section[] = [
   {
     icons: ['up', 'coin'],
     title: 'Levels, apothecary and smith',
-    text: 'Clear a floor to level up. Between floors the apothecary sells potions and one curio; the smith upgrades the plain gear you own, for gold, and buys spares at half value. Better gear is mostly found in chests.',
+    text: 'Clear a floor to level up. Between floors the apothecary sells potions, scrolls, Bottled Rest and one curio; the smith upgrades the plain gear you own, for gold, and buys spares at half value. Better gear is mostly found in chests.',
   },
   {
     icons: ['eye'],
-    title: 'Int and Cha',
-    text: 'Int: more time on locks. Cha: shop discount, and scares followers when their leader falls.',
+    title: 'Skills pay',
+    text: 'Foes who have not seen you can be talked to, once: pass, send them off, or recruit one. Persuasion, Deception or Intimidation does it, Animal Handling for beasts, and also lowers prices. Investigation and Perception find more. Int gives more time on locks.',
   },
 ];
 

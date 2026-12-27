@@ -684,3 +684,27 @@ The last-used input (`<html data-input>`) decides hints: key badges and
 ### Traps out of combat (HOUSE RULE)
 
 Conditions mean nothing when no one has a turn to spend, so out of a fight a trap only deals damage. The Falling Net becomes a weighted net (Dex save or 2d6 / 4d6 / 8d6 / 12d6 bludgeoning by tier); in a fight it still restrains (SRD). The rolling stone's Prone is likewise skipped out of a fight. A few traps rarely leave a short condition on the hero (`TRAP_LINGER` in `src/data/traps.ts`: net 12% Slowed for 5 rounds, poisoned darts 15% Poisoned for 10 rounds). It does not tick while exploring, survives potions and gear changes, runs out in the next fight, and any rest clears it. A failed disarm check always sets the trap off on the disarmer (no retry); this also applies to rigged caches.
+
+### Skills that pay (HOUSE RULE)
+
+The fighter wins with armor and three swings a turn. Every other hero gets some of that back from its skills. The numbers live next to each rule.
+
+- **Talking** (`src/rules/disguise.ts`, `PLAIN_TALK`). Any hero may try once to talk to a group that has not noticed it: let me pass, clear out, or join me. The skill is the best of Persuasion, Deception and Intimidation, or Insight if trained (`socialSkill`). A recruit is the strongest of the group, fights until the floor ends (one a floor), and the rest leave. Miss the DC by 5 and they strike first. A group of beasts is handled with Animal Handling. The Warlock's false face keeps its own asks and second try. A talker that offers a parley game is left to its game.
+- **Prices** (`src/rules/perks.ts`). 3% off a point of the social skill, at most 35%. A bonus of +6 opens the smith's steps and the caster wares a level early, +9 two levels early.
+- **Searching** (`src/rules/search.ts`). The best of Investigation and Perception. Beat the DC by 5 for half as much gold again and a chance of an extra item, by 10 for double gold and a better chance.
+- **Parley and cages.** A high social check brings a gift with a win and takes away the surprise round after a loss; the ally has more hit points. Any hero may calm a caged beast.
+- **Mind traps** (`src/data/traps.ts`). Dread (Wisdom), maze (Intelligence) and soul (Charisma) glyphs. Disarmed with Arcana, Religion or a casting class.
+
+### Wares for sale (HOUSE RULE)
+
+`src/data/wares.ts`, always on the apothecary's shelf from floor 2 (`staplesAt`), beside the rotating potions:
+
+- **Bottled Rest** (200): the benefits of a short rest at once, between fights. Once until the next long rest.
+- **Spell Scrolls** (120 to 1600): two kinds a visit out of the four strongest sold at that depth, seeded by the run. SRD save DC and attack; a casting class or Arcana uses the hero's own when better. Anyone can read one.
+- **Potion of Death Ward** from floor 9.
+- **Caster wares**: the next Rod of the Pact Keeper for a Fiend Warlock, the next Ring of Protection for a Cleric (`casterWare`), when the smith would open the same +N to a fighter.
+
+### Casters on their own (HOUSE RULES)
+
+- Fiend Warlock: **Infernal Mantle** (level 1: Armor Class 13 + Charisma in no or light armor, plus the armor's magic bonus), **Magical Cunning** (level 2, plays itself after a fight that leaves no Pact slots; both patrons), **Dark One's Own Luck** (level 6: once per long rest, up again with half its hit points instead of falling).
+- Cleric: Blessed Strikes also on damaging cantrips, 1d8 at 7, 2d8 at 11, 3d8 at 16; **Divine Intervention** (level 10) is the same rescue as Dark One's Own Luck (`RESCUE_POOL`).

@@ -33,8 +33,8 @@ describe('disguise talk in the balance harness', () => {
     run(24);
     expect(TALK_STATS['talks'] ?? 0).toBeGreaterThan(0);
     const before = TALK_STATS['talks'] ?? 0;
-    DISGUISE_CONTROL.mode = 'off';
     const { pc } = arriveAt(5);
+    DISGUISE_CONTROL.mode = 'off'; // (arriveAt sets it from the harness knobs)
     simulateFloor(pc, { runSeed: 31000, depth: 5 });
     expect(TALK_STATS['talks'] ?? 0).toBe(before);
   });

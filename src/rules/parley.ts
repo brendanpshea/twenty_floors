@@ -31,7 +31,21 @@ export const PARLEY_TUNING = {
   allyLeavesAt: 0,
   /** A multiplier on the ally's hit points when it joins. */
   allyHp: 1,
+  /**
+   * The hero's social skill (perks.ts `socialSkill`): each point gives the talker that joins `allyHpPerPoint` more hit points. After a lost game one
+   * check against `graceDc` + floor / 4 keeps the peace long enough to draw: no surprise round. A won game against `giftDc` + floor / 4 brings a gift (a consumable).
+   */
+  allyHpPerPoint: 0.04,
+  graceDc: 11,
+  giftDc: 14,
 };
+
+/** The social check after a parley (see PARLEY_TUNING): 'grace' after a loss, 'gift' after a win. */
+export function parleyCheck(rng: Rng, bonus: number, depth: number, kind: 'grace' | 'gift'): { total: number; dc: number; success: boolean } {
+  const dc = (kind === 'grace' ? PARLEY_TUNING.graceDc : PARLEY_TUNING.giftDc) + Math.floor(depth / 4);
+  const total = rng.die(20) + bonus;
+  return { total, dc, success: total >= dc };
+}
 
 /** Test and measurement control, like KIT_CONTROL: 'auto' rolls from the seed, 'on' makes every floor with a foe-carried key a parley floor, 'off' none. */
 export const PARLEY_CONTROL: { mode: 'auto' | 'on' | 'off' } = { mode: 'auto' };
@@ -122,13 +136,15 @@ export function planParleyCarrier(plan: FloorPlan, placed: PlacedMonster[], defs
   return fresh.id;
 }
 
-/** The talker becomes the hero's ally for the rest of the floor. Mutates and returns it. */
-export function makeParleyAlly(c: Creature): Creature {
+/** The talker becomes the hero's ally for the rest of the floor, heartier for a hero good with people (`social`). Mutates and returns it. */
+export function makeParleyAlly(c: Creature, social = 0): Creature {
   c.faction = 'ally';
   c.resources[PARLEY_FLAG] = flagPool('parley');
-  if (PARLEY_TUNING.allyHp !== 1) {
-    c.maxHp = Math.max(1, Math.round(c.maxHp * PARLEY_TUNING.allyHp));
-    c.hp = Math.min(c.hp, c.maxHp);
+  const hp = PARLEY_TUNING.allyHp * (1 + PARLEY_TUNING.allyHpPerPoint * Math.max(0, social));
+  if (hp !== 1) {
+    const full = c.hp >= c.maxHp;
+    c.maxHp = Math.max(1, Math.round(c.maxHp * hp));
+    c.hp = full ? c.maxHp : Math.min(c.hp, c.maxHp);
   }
   return c;
 }

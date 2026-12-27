@@ -109,10 +109,26 @@ export interface SearchRoll {
   success: boolean;
 }
 
-/** The hero's Intelligence (Investigation) bonus: Intelligence modifier plus proficiency when trained (double with expertise). */
-export function investigationBonus(pc: PlayerCharacter): number {
-  return abilityMod(effectiveAbilities(pc).int) + skillProficiency(pc, 'investigation');
+/**
+ * The hero's bonus to a search: Intelligence (Investigation) or, when better, Wisdom (Perception), like the passive score that notices
+ * traps and caches (HOUSE RULE). Proficiency when trained, double with expertise.
+ */
+export function searchSkill(pc: PlayerCharacter): { bonus: number; skill: 'Investigation' | 'Perception' } {
+  const ab = effectiveAbilities(pc);
+  const inv = abilityMod(ab.int) + skillProficiency(pc, 'investigation');
+  const per = abilityMod(ab.wis) + skillProficiency(pc, 'perception');
+  return inv >= per ? { bonus: inv, skill: 'Investigation' } : { bonus: per, skill: 'Perception' };
 }
+export const investigationBonus = (pc: PlayerCharacter): number => searchSkill(pc).bonus;
+
+/** HOUSE RULE: a search that beats its DC by this much turns up more: extra gold and a chance of one more consumable. */
+export const SEARCH_EDGE: readonly { by: number; gold: number; item: number }[] = [
+  { by: 5, gold: 1.5, item: 0.25 },
+  { by: 10, gold: 2, item: 0.5 },
+];
+
+/** What a search by this margin adds (the gold factor and the chance of one more consumable). */
+export const searchEdge = (margin: number): { gold: number; item: number } => SEARCH_EDGE.reduce<{ gold: number; item: number }>((v, e) => (margin >= e.by ? e : v), { gold: 1, item: 0 });
 
 /** One search: Investigation against the cache's DC. A natural 20 always finds everything; a natural 1 never does. */
 export function rollSearch(pc: PlayerCharacter, dc: number, rng: Rng): SearchRoll {
@@ -154,9 +170,17 @@ export function cacheFind(depth: number, rng: Rng, o: { kind: 'cache' | 'body'; 
   return { gold: Math.max(1, Math.round(gold)), items };
 }
 
-/** What a search finds: everything on a success, the gold alone on a failure. */
-export function foundBy(find: Find, success: boolean): Find {
-  return success ? find : { gold: find.gold, items: [] };
+/** What a search finds: everything on a success (and more on a very good one, SEARCH_EDGE), the gold alone on a failure. */
+export function foundBy(find: Find, success: boolean, more?: { margin: number; depth: number; rng: Rng }): Find {
+  if (!success) return { gold: find.gold, items: [] };
+  const edge = more ? searchEdge(more.margin) : { gold: 1, item: 0 };
+  if (!more || edge.gold <= 1) return find;
+  const items = [...find.items];
+  if (more.rng.chance(edge.item)) {
+    const extra = drawConsumable(more.depth, more.rng, CACHE_RULE.healingShare);
+    if (extra) items.push(extra);
+  }
+  return { gold: Math.round(find.gold * edge.gold), items };
 }
 
 // ---------------------------------------------------------------------- traps

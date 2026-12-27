@@ -64,7 +64,7 @@ export function curves(): { floor: number; gold: number }[] {
 }
 
 describe('economy', () => {
-  it('the gold of the floors, spent all at the smith, keeps a hero on the gear schedule in about two of three slots', () => {
+  it('the gold of the floors, spent all at the smith, keeps a hero on the gear schedule or a step behind', () => {
     const report = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['ECONOMY_REPORT'];
     for (const kit of ['a', 'c']) {
       let on = 0;
@@ -77,14 +77,14 @@ describe('economy', () => {
         // Never far behind: one step in any slot at most.
         expect(r.behind, `kit ${kit} floor ${depth}`).toBeLessThanOrEqual(1);
       }
-      // Between a half and 95% of the slot-floors on schedule (about two of three, the rest from chest finds).
+      // Nearly on schedule when the smith gets every coin: the one-use wares, the curio and a caster's Rod or Ring are what it goes without.
       expect(on / of, `kit ${kit}`).toBeGreaterThan(0.5);
-      expect(on / of, `kit ${kit}`).toBeLessThan(0.95);
+      expect(on / of, `kit ${kit}`).toBeLessThan(1);
     }
     expect(ECONOMY.rewardBase).toBeGreaterThan(0);
   });
 
-  it('the whole schedule costs about one and four-fifths times the gold left after potions (two slots of three by level 16)', () => {
+  it('the whole schedule costs a little more than the gold left after potions', () => {
     // Heavy armor, sword and shield: tiers by list price differences, enchantments by the smith's price list.
     const tiers = (getItem('plate')?.cost ?? 0) - (getItem('chain_mail')?.cost ?? 0);
     const sum = (a: number[], n: number): number => a.slice(0, n).reduce((x, y) => x + y, 0);
@@ -99,7 +99,7 @@ describe('economy', () => {
     }
     const spendable = gold - potions;
     expect(armor + weapon + shield, 'all three slots by level 16').toBeGreaterThan(spendable);
-    expect(armor + weapon + shield, 'but not out of reach').toBeLessThan(spendable * 1.95);
+    expect(armor + weapon + shield, 'but not out of reach').toBeLessThan(spendable * 1.3);
     // Armor and weapon alone are within seven tenths over the spendable gold (the Haggling discount and what a hero skips close the gap).
     expect(armor + weapon, 'armor and weapon by level 16').toBeLessThan(spendable * 1.7);
     expect(curves()[15]!.gold).toBeGreaterThan(spendable);

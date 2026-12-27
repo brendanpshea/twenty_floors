@@ -24,7 +24,9 @@ import type {
   ResourcePool,
   Skill,
 } from '../core/types';
-import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId } from '../data/magicItems';
+import { GEAR_SCHEDULE } from './gearSchedule';
+import { BOTTLED_REST, SCROLLS, scrollId } from '../data/wares';
+import { COLLAR_DAMAGE_TYPES, collarId, parseCollarId, ringProtectionId, rodId } from '../data/magicItems';
 import { MONSTERS } from '../data/monsters';
 import { getBuff } from '../data/buffs';
 import { FORM_SPELL_IDS, formDef, formSpecOf } from '../data/shapeForms';
@@ -52,7 +54,7 @@ import { RUNE_REST_DIE, runePoolKey } from '../data/runedWeapons';
 import { runeArmorPoolKey } from '../data/runedArmor';
 import { FEAT_PREFIX, asiKeys, featBonusAbility, featFlagsOf, featIdOf, featOffers, featSaves, featStyles, getFeat, hasFeat, isLevelPickKey, suggestedFeatIds, validateLevelPicks } from './feats';
 import { averageDice, rollDice, withModifier } from './dice';
-import { FIENDISH_VIGOR_TEMP, PACT_BLADE, eldritchBlastBeams, fiendResistance, hasInvocation, hasLessonTough, invocationAvailable, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
+import { FIENDISH_VIGOR_TEMP, hasInfernalMantle, PACT_BLADE, eldritchBlastBeams, fiendResistance, hasInvocation, hasLessonTough, invocationAvailable, invocationsKnown, warlockChoiceFlags } from '../data/warlock';
 import { BRAND_POOL, BLADE_TUNING } from '../data/boundBlade';
 import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
@@ -361,6 +363,8 @@ export function computeAc(pc: PlayerCharacter): number {
   if (!armor && (pc.resources['_mageArmor']?.current ?? 0) > 0) ac = 13 + dex;
   // Warlock invocation Armor of Shadows: Mage Armor at will, so an unarmored warlock always has the 13 + Dexterity base.
   if (!armor && hasInvocation(pc.build.choices, 'armor_of_shadows')) ac = Math.max(ac, 13 + dex);
+  // HOUSE RULE (Fiend Patron, src/data/warlock.ts Infernal Mantle): with no armor or light armor the base AC is at least 13 + Charisma (and the +N of the light armor, so the smith has something to sell it).
+  const mantle = hasInfernalMantle(pc.build.classId, pc.build.choices) && (!armor || armor.category === 'light') ? 13 + abilityMod(effectiveAbilities(pc).cha) + (armor && pc.equipped.armor ? getItem(pc.equipped.armor)?.magicBonus ?? 0 : 0) : 0;
   // Robe of the Archmagi (HOUSE RULE: also over light armor, so a leather-clad Warlock can wear it): base AC 15 + Dexterity.
   const robe = creaturePassives(pc).reduce((n, p) => Math.max(n, p.type === 'unarmoredBaseAc' ? p.ac : 0), 0);
   if (robe && (!armor || armor.category === 'light')) ac = Math.max(ac, robe + dex + (armor && fightingStyles(pc).includes('defense') ? 1 : 0));
@@ -370,6 +374,8 @@ export function computeAc(pc: PlayerCharacter): number {
     if (fightingStyles(pc).includes('defense')) ac += 1;
     ac += (pc.equipped.armor ? getItem(pc.equipped.armor)?.magicBonus : 0) ?? 0;
   }
+  // The Robe of the Archmagi raises the Mantle too: 15 + Charisma.
+  ac = Math.max(ac, mantle, mantle && robe ? mantle - 13 + robe : 0);
   const shield = pc.equipped.offHand ? getItem(pc.equipped.offHand) : undefined;
   if (shield?.kind === 'shield') ac += (shield.shieldBonus ?? 2) + (shield.magicBonus ?? 0);
   // Twin Blades: +1 AC while a weapon is wielded in each hand.
@@ -767,7 +773,7 @@ export function quickSlotIds(pc: PlayerCharacter): string[] {
   const carried = (id: string): boolean => getItem(id)?.consumable !== undefined && pc.inventory.some((s) => s.itemId === id && s.quantity > 0);
   const chosen = pc.quick;
   if (chosen) return chosen.filter(carried).slice(0, QUICK_SLOTS);
-  return pc.inventory.filter((s) => carried(s.itemId)).map((s) => s.itemId).slice(0, QUICK_SLOTS);
+  return pc.inventory.filter((s) => carried(s.itemId) && getItem(s.itemId)?.consumable?.effect !== 'rest').map((s) => s.itemId).slice(0, QUICK_SLOTS);
 }
 
 /** Put a consumable in a quick slot (0-3), or empty the slot with null. The other slots keep what they hold. */
@@ -819,6 +825,15 @@ function grantItemSpells(pc: PlayerCharacter, abilities: AbilityScores, actions:
     const old = pc.resources[key];
     resources[key] = { name: `${item.name}: ${spell.name}`, current: old ? Math.min(old.current, p.charges) : p.charges, max: p.charges, refresh: 'longRest' };
   }
+}
+
+/** The hero's own spell numbers, for reading a scroll: a casting class, or training in Arcana (Intelligence, HOUSE RULE). The best of the two; undefined: neither. */
+function scrollCaster(pc: PlayerCharacter, abilities: AbilityScores): { mod: number; attack: number; dc: number } | undefined {
+  const mods = [classOf(pc.build).castingAbility, pc.build.skills.includes('arcana') ? ('int' as Ability) : undefined].filter((a): a is Ability => a !== undefined).map((a) => abilityMod(abilities[a]));
+  if (mods.length === 0) return undefined;
+  const mod = Math.max(...mods);
+  const pb = proficiencyForLevel(pc.level);
+  return { mod, attack: pb + mod, dc: 8 + pb + mod };
 }
 
 /** Resource-pool key of a summon item's use (once a floor, or its single use). Never refilled by a rest. */
@@ -1138,6 +1153,17 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
     if (!item?.consumable || stack.quantity <= 0 || !quick.includes(item.id)) continue;
     const key = `item:${item.id}`;
     resources[key] = { name: item.name, current: stack.quantity, max: stack.quantity, refresh: 'longRest' };
+    if (item.consumable.effect === 'rest') continue; // Bottled Rest: between fights only
+    if (item.consumable.effect === 'scroll') {
+      const spell = getSpell(item.consumable.spellId);
+      if (!spell) continue;
+      const own = scrollCaster(pc, abilities);
+      const dc = Math.max(item.consumable.dc, own?.dc ?? 0);
+      const bonus = Math.max(item.consumable.attack, own?.attack ?? 0);
+      const base = spellToAction(spell, { ...casterFor('int', abilities, pc.level), mod: own?.mod ?? 0, attack: bonus, dc });
+      actions.push({ ...base, id: itemSpellActionId(item.id, spell.id), name: item.name, uses: { resource: key, amount: 1 }, description: `${base.description.replace(' Once per long rest.', '')} The scroll is used up.` });
+      continue;
+    }
     const dust = item.consumable.effect === 'timed' ? item.consumable.passives.find((p) => p.type === 'revealInvisible') : undefined;
     if (dust && dust.type === 'revealInvisible') {
       // Dust of Appearance: thrown at a point within 20 ft, a 10-ft cloud (combat.ts plays `dustReveal`).
@@ -1752,6 +1778,28 @@ export function applyFightRegen(pc: PlayerCharacter, rng: Rng): { pc: PlayerChar
   return { pc: next, healed };
 }
 
+/** Magical Cunning was used since the last long rest (max 0: a long rest clears it). */
+const CUNNING_KEY = '_magicalCunning';
+
+/**
+ * Magical Cunning (SRD 5.2, Warlock level 2), played by itself (HOUSE RULE: no minute-long rite to click): after a fight won with no Pact slot left,
+ * half of them (rounded up) come back, once per long rest. All of them from level 20 (Eldritch Master).
+ */
+export function magicalCunning(pc: PlayerCharacter): { pc: PlayerCharacter; slots: number } {
+  if (pc.build.classId !== 'warlock' || pc.level < 2 || pc.hp <= 0 || (pc.resources[CUNNING_KEY]?.current ?? 0) > 0) return { pc, slots: 0 };
+  const pools = Object.entries(pc.resources).filter(([k, p]) => /^slot\d$/.test(k) && p.max > 0);
+  if (pools.length === 0 || pools.some(([, p]) => p.current > 0)) return { pc, slots: 0 };
+  const next = clone(pc);
+  let slots = 0;
+  for (const [k] of pools) {
+    const p = next.resources[k] as ResourcePool;
+    p.current = pc.level >= 20 ? p.max : Math.ceil(p.max / 2);
+    slots += p.current;
+  }
+  next.resources[CUNNING_KEY] = { name: 'Magical Cunning', current: 1, max: 0, refresh: 'longRest' };
+  return { pc: next, slots };
+}
+
 /** Rally: the temporary hit points a rest (and the start of a run) gives the hero and the companion: level + the better of Wisdom or Charisma modifier (at least 1). 0 without the feat. */
 export function rallyTempHp(pc: PlayerCharacter): number {
   if (!hasFeat(pc.build, 'rally')) return 0;
@@ -1792,7 +1840,7 @@ export function enterFloor(pc: PlayerCharacter): PlayerCharacter {
 /** Gold for clearing a floor. */
 /** Economy tuning (mutable for the balance harness). */
 // Gold is for the smith's upgrades (SMITH in rules/smith.ts) and potions: cumulative gold covers about two of the three gear slots of the schedule (src/balance/economy.test.ts, smithEconomy.ts).
-export const ECONOMY = { rewardBase: 250, rewardPerDepth: 125 };
+export const ECONOMY = { rewardBase: 250, rewardPerDepth: 175 };
 
 export function floorReward(depth: number): number {
   return ECONOMY.rewardBase + ECONOMY.rewardPerDepth * depth;
@@ -1819,7 +1867,7 @@ export const ITEM_GATING = {
   cheapElixirCost: 100,
   /** The chance that a boss chest holds a magic find at silver (gold 1.5 times, bronze half), from the gated depth. Boss chests are where the powerful items are. */
   bossChestMagicChance: 0.75,
-  shopMaxItems: 12,
+  shopMaxItems: 16,
   /** The apothecary's rotating curio: one magic item per visit (never legendary, never plain +N gear), priced at list, at most this many times the floor reward. Seeded per run and depth. */
   curioCostFactor: 4,
   /** Weight of a weapon, armor or shield with its own magic (runed gear, hundreds of kinds) next to a wondrous item (weight 1) in the curio draw. */
@@ -1956,6 +2004,33 @@ export function curioFor(depth: number, runSeed: number): ItemDef | undefined {
  * potions and oils), for a bow hero from floor 5 two Arrows of Slaying, and ONE rotating curio (`curioFor`). No standard weapons, armor
  * or shields and no +N gear: gear is found, or upgraded at the smith (rules/smith.ts). Deterministic per depth (and run, for the curio).
  */
+/**
+ * Caster wares (HOUSE RULE): what the smith's +N weapon is to a fighter. The apothecary sells the next Rod of the Pact Keeper to a Warlock (not the
+ * Bound Blade, who has the smith) and the next Ring of Protection to a Cleric, at the levels the schedule opens a +1, +2 and +3 weapon (or earlier to
+ * a good customer, perks.ts `tradeLevels`), one tier at a time. Without it the classes with the best prices had nothing to spend gold on.
+ */
+export function casterWare(pc: PlayerCharacter): ItemDef | undefined {
+  const cls = pc.build.classId;
+  if (cls !== 'cleric' && (cls !== 'warlock' || pc.build.choices['subclass'] === 'bound_blade')) return undefined;
+  const idOf = cls === 'cleric' ? ringProtectionId : rodId;
+  const tier = ([3, 2, 1] as const).find((t) => pc.inventory.some((s) => s.itemId === idOf(t) && s.quantity > 0)) ?? 0;
+  const next = (tier + 1) as 1 | 2 | 3;
+  const from = GEAR_SCHEDULE.weaponBonus[tier]?.[0];
+  return from !== undefined && pc.level >= from - perksOf(pc).haggle.early ? getItem(idOf(next)) : undefined;
+}
+
+/**
+ * The wares always on the shelf (src/data/wares.ts), beside the rotating potions: Bottled Rest from floor 2, two Spell Scrolls (from the four
+ * strongest kinds sold at this depth, seeded by the run) and, once rare potions are sold, a Potion of Death Ward.
+ */
+export function staplesAt(depth: number, runSeed = 0): ItemDef[] {
+  if (depth < 2) return [];
+  const kinds = SCROLLS.filter((s) => depth >= s.from).slice(-4);
+  const scrolls = pickSome([...kinds], 2, new Rng(hashSeed(runSeed, `scrolls:${depth}`))).map((s) => scrollId(s.spellId));
+  const ward = depth >= (ITEM_GATING.wonderMinDepth.rare ?? 99) ? ['potion_of_death_ward'] : [];
+  return [BOTTLED_REST, ...scrolls, ...ward].map((id) => getItem(id)).filter((i): i is ItemDef => i !== undefined);
+}
+
 export function shopStock(depth: number, pc?: PlayerCharacter, runSeed = 0): ItemDef[] {
   const g = ITEM_GATING;
   const rng = new Rng(hashSeed(depth, 'shop'));
@@ -1972,6 +2047,9 @@ export function shopStock(depth: number, pc?: PlayerCharacter, runSeed = 0): Ite
     const types = pickSome(all.filter((i) => i.slayingArrow), ARROW_RULE.shopKinds, new Rng(hashSeed(runSeed, `arrows:${depth}`)));
     out.push(...types.sort((x, y) => x.id.localeCompare(y.id)));
   }
+  out.push(...staplesAt(depth, runSeed));
+  const ware = pc ? casterWare(pc) : undefined;
+  if (ware) out.push(ware);
   const curio = curioFor(depth, runSeed);
   if (curio && !pc?.inventory.some((s) => s.itemId === curio.id && s.quantity > 0)) out.push(curio);
   const wonderCap = floorReward(depth) * g.shopWonderCostFactor;
@@ -2179,6 +2257,9 @@ export function equipItem(pc: PlayerCharacter, itemId: string, opts: RestOpts = 
  * character and the hit points actually restored. Throws if the character
  * does not own the item, it is not a consumable, or there is nothing to heal.
  */
+/** Bottled Rest was drunk since the last long rest (max 0: a long rest clears it). */
+const BOTTLED_KEY = '_bottledRest';
+
 export function useConsumable(pc: PlayerCharacter, itemId: string, rng: Rng): { pc: PlayerCharacter; healed: number } {
   const item = requireItem(itemId);
   if (!item.consumable) throw new Error(`${item.name} cannot be used`);
@@ -2196,6 +2277,18 @@ export function useConsumable(pc: PlayerCharacter, itemId: string, rng: Rng): { 
     s2.quantity -= 1;
     used.inventory = used.inventory.filter((x) => x.quantity > 0);
     return { pc: used, healed: 0 };
+  }
+  if (effect.effect === 'scroll') throw new Error('Read it in a fight.');
+  if (effect.effect === 'rest') {
+    if ((pc.resources[BOTTLED_KEY]?.current ?? 0) > 0) throw new Error('It works once until your next Long Rest.');
+    const gain = shortRestGain(pc);
+    if (!gain.hp && !gain.resources) throw new Error('You do not need it now.');
+    const r = takeShortRest(pc, rng);
+    r.pc.resources[BOTTLED_KEY] = { name: 'Bottled Rest', current: 1, max: 0, refresh: 'longRest' };
+    const s3 = r.pc.inventory.find((x) => x.itemId === itemId) as ItemStack;
+    s3.quantity -= 1;
+    r.pc.inventory = r.pc.inventory.filter((x) => x.quantity > 0);
+    return { pc: r.pc, healed: r.healed };
   }
   if (pc.hp >= pc.maxHp) throw new Error('Already at full health');
   const next = clone(pc);

@@ -6,7 +6,8 @@ import { autoFailsSave, saveMode } from './conditions';
 import type { RollMode } from './conditions';
 import { averageDice, rollDice } from './dice';
 import { skillProficiency } from './expertise';
-import { abilityMod } from './util';
+import { classFor } from './classes';
+import { abilityMod, proficiencyForLevel } from './util';
 
 /**
  * Trap rules (data in src/data/traps.ts). A trap is a plain object that lives on the floor: hidden until the hero's passive
@@ -65,6 +66,10 @@ export function liveTrapAt(traps: readonly TrapInstance[] | undefined, p: GridPo
 const lower = (s: string): string => s.toLowerCase();
 const withArticle = (s: string): string => `${/^[aeiou]/i.test(s) ? 'an' : 'a'} ${lower(s)}`;
 
+/** The ability a trap's save uses. */
+export const trapAbility = (kind: TrapId): Ability => trapDef(kind).ability ?? 'dex';
+const SAVE_NAMES: Partial<Record<Ability, string>> = { dex: 'Dex', wis: 'Wis', int: 'Int', cha: 'Cha' };
+
 /** The effect in a few words (hover text, the walk-over question). */
 export function trapEffectText(t: TrapInstance): string {
   const def = trapDef(t.kind);
@@ -81,7 +86,7 @@ export function trapEffectText(t: TrapInstance): string {
     case 'rollingStone':
       return `Dex DC ${tier.dc} or ${tier.dice} damage and Prone`;
     default:
-      return `Dex DC ${tier.dc}, ${tier.dice} ${t.damageType}${def.halfOnSave ? ', half on a save' : ''}`;
+      return `${SAVE_NAMES[trapAbility(t.kind)]} DC ${tier.dc}, ${tier.dice} ${t.damageType}${def.halfOnSave ? ', half on a save' : ''}`;
   }
 }
 
@@ -107,12 +112,12 @@ export function trapAverageDamage(t: TrapInstance): number {
   }
 }
 
-/** Chance (0..1) that a creature with this Dexterity save bonus fails the trap's save (1 when there is none). */
-export function trapFailChance(t: TrapInstance, dexSaveBonus: number): number {
+/** Chance (0..1) that a creature with this save bonus (of trapAbility) fails the trap's save (1 when there is none). */
+export function trapFailChance(t: TrapInstance, saveBonus: number): number {
   const def = trapDef(t.kind);
   if (!def.save) return 1;
   const dc = trapTier(t).dc;
-  const pass = Math.min(0.95, Math.max(0.05, (21 - (dc - dexSaveBonus)) / 20));
+  const pass = Math.min(0.95, Math.max(0.05, (21 - (dc - saveBonus)) / 20));
   return 1 - pass;
 }
 
@@ -147,6 +152,8 @@ export interface DisarmResult {
   bonus: number;
   total: number;
   dc: number;
+  /** The skill used. */
+  skill: string;
   /** 'success': the trap is removed. 'trigger': any failure sets it off on the hero (HOUSE RULE). */
   outcome: 'success' | 'trigger';
 }
@@ -156,13 +163,28 @@ export function disarmBonus(pc: PlayerCharacter): number {
   return abilityMod(effectiveAbilities(pc).dex) + skillProficiency(pc, 'sleightOfHand');
 }
 
-/** One disarm attempt (house rule, see src/data/traps.ts): Sleight of Hand against the trap's DC. Mutates nothing. */
+/**
+ * The hero's best way to disarm this trap: Sleight of Hand, or on a magic glyph Arcana or Religion (Intelligence) or the hero's own
+ * spellcasting (casting ability plus proficiency), whichever is highest (HOUSE RULE).
+ */
+export function disarmSkill(t: Pick<TrapInstance, 'kind'>, pc: PlayerCharacter): { bonus: number; skill: string } {
+  const ways = [{ bonus: disarmBonus(pc), skill: 'Sleight of Hand' }];
+  if (trapDef(t.kind).glyph) {
+    const ab = effectiveAbilities(pc);
+    ways.push({ bonus: abilityMod(ab.int) + skillProficiency(pc, 'arcana'), skill: 'Arcana' }, { bonus: abilityMod(ab.int) + skillProficiency(pc, 'religion'), skill: 'Religion' });
+    const casting = classFor(pc.build)?.castingAbility;
+    if (casting) ways.push({ bonus: abilityMod(ab[casting]) + proficiencyForLevel(pc.level), skill: 'Spellcasting' });
+  }
+  return ways.reduce((b, w) => (w.bonus > b.bonus ? w : b));
+}
+
+/** One disarm attempt (house rule, see src/data/traps.ts): the best skill for it (disarmSkill) against the trap's DC. Mutates nothing. */
 export function rollDisarm(t: TrapInstance, pc: PlayerCharacter, rng: Rng): DisarmResult {
   const dc = trapDef(t.kind).disarmDc;
-  const bonus = disarmBonus(pc);
+  const { bonus, skill } = disarmSkill(t, pc);
   const d20 = rng.die(20);
   const total = d20 + bonus;
-  return { d20, bonus, total, dc, outcome: total >= dc ? 'success' : 'trigger' };
+  return { d20, bonus, total, dc, skill, outcome: total >= dc ? 'success' : 'trigger' };
 }
 
 // ------------------------------------------------------------------ setting it off
@@ -275,6 +297,17 @@ export function springTrap(t: TrapInstance, victim: Creature, io: TrapIO, headin
       io.note(`${n} dart${n === 1 ? '' : 's'} hit ${victim.name}.`);
       io.damage(victim, total, t.damageType);
       lingers(victim);
+      break;
+    }
+    case 'dreadGlyph':
+    case 'mazeGlyph':
+    case 'soulGlyph': {
+      io.note(`The ${lower(t.name)} flares!`);
+      // The mind, not the body: Evasion and the like (`areaDamage`) do not help.
+      const amount = io.roll(tier.dice);
+      const saved = io.save(victim, trapAbility(t.kind), tier.dc, t.pos);
+      io.damage(victim, saved ? Math.floor(amount / 2) : amount, t.damageType);
+      if (!saved) lingers(victim);
       break;
     }
     default: {

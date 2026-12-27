@@ -20,12 +20,13 @@ describe('lock bonus (Int)', () => {
 });
 
 describe('Haggling (Cha)', () => {
-  it('is 2.5% per point of Cha modifier plus proficiency when trained, capped at 25%, minimum 0', () => {
-    expect(haggleDiscount(2, 2, false)).toBeCloseTo(0.05);
-    expect(haggleDiscount(2, 2, true)).toBeCloseTo(0.1);
+  it('is 3% per point of Cha modifier plus proficiency when trained, capped at 35%, minimum 0', () => {
+    expect(haggleDiscount(2, 2, false)).toBeCloseTo(0.06);
+    expect(haggleDiscount(2, 2, true)).toBeCloseTo(0.12);
     expect(haggleDiscount(-1, 2, false)).toBe(0);
     expect(haggleDiscount(-2, 2, true)).toBe(0);
-    expect(haggleDiscount(5, 6, true)).toBe(0.25);
+    expect(haggleDiscount(5, 6, true)).toBe(0.33);
+    expect(haggleDiscount(7, 6, true)).toBe(0.35);
   });
 
   it('rounds prices to whole gold and leaves undiscounted prices alone', () => {

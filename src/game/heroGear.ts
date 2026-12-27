@@ -1,3 +1,4 @@
+import { hasInfernalMantle } from '../data/warlock';
 import type { HeroDress, ItemDef, ItemRarity, PlayerCharacter, VisualPart } from '../core/types';
 import { getItem } from '../rules/items';
 
@@ -71,12 +72,14 @@ const isTwoHanded = (id: string | undefined): boolean => !!id && !!getItem(id)?.
 type Equipped = Pick<PlayerCharacter, 'equipped'>['equipped'];
 
 /** Body by outfit, read from the gear so it follows equipment changes: a bow in the ranged slot -> the archer; a weapon in each hand -> the two-knife rogue rig; metal armour -> knight; hide -> furs; leathers -> rogue; none -> robes for a caster, furs for a two-handed brawler, leathers otherwise. */
-export function heroBody(pc: Pick<PlayerCharacter, 'equipped'>): HeroBody | 'hero_rogue_bow' {
+export function heroBody(pc: Pick<PlayerCharacter, 'equipped'> & { build?: Partial<PlayerCharacter['build']> }): HeroBody | 'hero_rogue_bow' {
   const eq = pc.equipped;
   if (hasBowIn(eq)) return 'hero_rogue_bow';
   // Two blades: the rogue rig carries a knife in each hand, whatever the armour (metal is painted on).
   if (eq.offHand && getItem(eq.offHand)?.kind === 'weapon') return 'hero_rogue';
-  const style = armorStyle(eq.armor);
+  // The Fiend's Warlock wears its robes over the leather.
+  const robed = !!pc.build?.classId && hasInfernalMantle(pc.build.classId, pc.build.choices) && getItem(eq.armor ?? '')?.armor?.category === 'light';
+  const style = robed ? 'none' : armorStyle(eq.armor);
   if (METAL.has(style)) return 'hero_knight';
   if (style === 'hide') return 'hero_barbarian';
   if (style !== 'none') return 'hero_rogue';

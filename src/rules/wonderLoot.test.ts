@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../core/rng';
-import { ITEM_GATING, chestLoot, curioFor, floorReward, isWonder, shopStock, wondersAt } from './character';
+import { ITEM_GATING, chestLoot, curioFor, floorReward, isWonder, shopStock, staplesAt, wondersAt } from './character';
 import { isPlainBonus } from './plainGear';
 import { getItem, itemCatalog } from './items';
 import { presetHero } from './testing/heroes';
@@ -39,7 +39,8 @@ describe('magic items in the real catalog, shops and chests', () => {
         expect(stock.length, `${preset} ${d}`).toBeLessThanOrEqual(ITEM_GATING.shopMaxItems);
         const potions = stock.filter((i) => i.kind === 'consumable');
         expect(potions.filter((i) => i.consumable?.effect === 'heal').length).toBeLessThanOrEqual(ITEM_GATING.shopPotionKinds);
-        const others = potions.filter((i) => i.consumable?.effect === 'timed');
+        const staples = new Set(staplesAt(d).map((i) => i.id));
+        const others = potions.filter((i) => i.consumable?.effect === 'timed' && !staples.has(i.id));
         expect(others.length).toBeLessThanOrEqual(ITEM_GATING.shopElixirSlots);
         if (d < ITEM_GATING.cheapElixirMinDepth) expect(others.length).toBe(0);
         else expect(others.length).toBeGreaterThan(0);

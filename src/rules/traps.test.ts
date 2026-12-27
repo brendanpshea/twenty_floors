@@ -78,18 +78,21 @@ describe('trap tiers by depth (SRD 5.2.1)', () => {
     expect(trapTier(trap('rollingStone', 1, 1, 12))).toMatchObject({ dc: 15, dice: '10d10', cells: 12 });
     expect(() => trapTier(trap('rollingStone', 1, 1, 3))).toThrow();
     expect(TRAPS.map((t) => t.id as string)).not.toContain('poisonedNeedle');
-    expect(trapsForDepth(1)).toHaveLength(6);
-    expect(trapsForDepth(20)).toHaveLength(7);
+    expect(trapsForDepth(1)).toHaveLength(9); // six SRD ones and the three glyphs
+    expect(trapsForDepth(20)).toHaveLength(10);
   });
 
-  it('detect DCs are the SRD ones (11 for the wire traps, 15 for the rest)', () => {
+  it('detect DCs are the SRD ones (11 for the wire traps, 15 for the rest; 14 for the glyphs of our own)', () => {
     expect(Object.fromEntries(TRAPS.map((t) => [t.id, t.detectDc]))).toEqual({
       collapsingRoof: 11,
+      dreadGlyph: 14,
       fallingNet: 11,
       fireStatue: 15,
       hiddenPit: 15,
+      mazeGlyph: 14,
       poisonedDarts: 15,
       rollingStone: 15,
+      soulGlyph: 14,
       spikedPit: 15,
     });
   });

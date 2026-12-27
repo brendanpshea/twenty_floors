@@ -121,12 +121,12 @@ describe('invocations', () => {
     expect(invocationsKnown(warlock(5).build.choices).length).toBeGreaterThan(l2.length);
   });
 
-  it('Armor of Shadows gives an unarmored warlock 13 + Dexterity, with no cast', () => {
+  it('Infernal Mantle: the Fiend has 13 + Charisma in no or light armor, plus the +N of the armor', () => {
     const pc = warlock(2, 'a');
-    expect(hasInvocation(pc.build.choices, 'armor_of_shadows')).toBe(true);
-    const h = toCreature(pc, HERO_AT);
-    const dex = Math.floor((h.abilities.dex - 10) / 2);
-    expect(h.ac).toBe(13 + dex);
+    const cha = Math.floor((toCreature(pc, HERO_AT).abilities.cha - 10) / 2);
+    expect(toCreature(pc, HERO_AT).ac).toBe(13 + cha);
+    expect(toCreature({ ...pc, equipped: { mainHand: 'quarterstaff' } }, HERO_AT).ac).toBe(13 + cha);
+    expect(toCreature({ ...pc, equipped: { ...pc.equipped, armor: 'leather_plus1' } }, HERO_AT).ac).toBe(14 + cha);
   });
 
   it('Eldritch Mind gives advantage on concentration saves (steadyFocus)', () => {
@@ -245,9 +245,9 @@ describe('default invocation picks', () => {
   it('Lessons (Hardy) at 1, Agonizing Blast + Armor of Shadows at 2, Binding Blast + Eldritch Mind at 5, never Repelling Blast early', () => {
     for (const kit of ['a', 'b']) {
       expect(invocationsKnown(warlock(1, kit).build.choices)).toEqual([lessonId('tough')]);
-      expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual([lessonId('tough'), 'agonizing_blast', 'armor_of_shadows']);
+      expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual([lessonId('tough'), 'agonizing_blast', 'binding_blast']);
       const l5 = invocationsKnown(warlock(5, kit).build.choices);
-      expect(l5).toEqual([lessonId('tough'), 'agonizing_blast', 'armor_of_shadows', 'binding_blast', 'eldritch_mind']);
+      expect(l5).toEqual([lessonId('tough'), 'agonizing_blast', 'binding_blast', 'eldritch_mind', 'fiendish_vigor']);
       expect(l5).not.toContain('repelling_blast');
       expect(invocationsKnown(warlock(18, kit).build.choices)).toHaveLength(10);
       expect(validateBuild(warlock(18, kit).build)).toEqual([]);

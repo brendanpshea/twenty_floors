@@ -42,6 +42,13 @@ points at 40 to 60 runs a cell.
 | `SMITH_FIT=1` | `smith_fit.test.ts` | Scheduled gear against smith-bought gear | `SMITH_FLOORS`, `SMITH_RUNS` (12), `FIT_SMITH=1`, `SMITH_OUT` | minutes | STATUS.md |
 | `AUDIT_OUT=<file>` | `src/gen/audit.report.test.ts` | Generator audit of every floor shape | n/a | minutes | n/a |
 
+**Skills and real gold (27 December 2026).** `FIT_SKILLS=1` makes the hero's skills and purse count: searches and prices decide the gold, the gold buys the gear
+(smith, Rod or Ring) and the one-use wares, and those are carried in. Every hero talks, visits cages and rolls its searches in the harness either way; `FIT_NO_TALK=1`
+and `FIT_NO_CAGES=1` turn those off. Use it, not the free gear schedule, for any comparison between classes: `GRIND=1 FIT_SKILLS=1 GR_POL=expert FIT_CLASS=... GR_D=... GR_RUNS=16`.
+First-try clears by the expert bot, mean of floors 1 to 19, 12 runs a floor (about 4 points of noise): Fighter 68, Bound Blade 72, Paladin 59, Wizard Knight 55,
+Cleric 54, Fiend Warlock 53, Ranger 45. After that floors 5, 10, 11, 13, 16, 18 and 19 were eased (`depthScale`, `PACE.bossDamageAt`) and measured alone: on average 76, 33, 42, 41, 42, 59
+and 27. Still weak: the Ranger's bosses on 10, 13 and 19, the Fiend on 10, 13 and 16, floor 19 for most.
+
 Other switches: `COMPOSE_OFF` (set dressing off for a comparison), `TACTIC_REPORT`, `SWEEP`, `SPELL_N`, `TEMP` (where shards write).
 
 ## Escapes, objectives and objects (3 December 2026)

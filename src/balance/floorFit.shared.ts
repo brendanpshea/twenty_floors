@@ -6,11 +6,12 @@ import { applyRally, companionFeats, addTimedEffect, bondHeroLevel, ENCOUNTER_TU
 import { clericBuild, paladinBuild, rangerBuild, warlockBuild, wizardKnightBuild, heroBuild } from './builds';
 import { scheduleGear, simulateFloor } from './index';
 import { fitSmith } from './run';
-import { withSmithGear } from './smithEconomy';
+import { arrivalPotions, fitSkills, withBoughtWare, withSmithGear } from './smithEconomy';
 import { ATTUNEMENT_LIMIT } from '../core/types';
 import { GEAR_SCHEDULE } from '../rules/gearSchedule';
 import { getItem } from '../rules/items';
-import { DISGUISE_CONTROL, DISGUISE_TUNING } from '../rules/disguise';
+import { SKILL_SIM } from './floor';
+import { DISGUISE_CONTROL, DISGUISE_TUNING, PLAIN_TALK } from '../rules/disguise';
 import { BLADE_TUNING } from '../data/boundBlade';
 import { BLADE_BOT } from '../rules/warlockPolicy';
 
@@ -70,7 +71,9 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   if (fitMark === 'off' || fitMark === 'smart' || fitMark === 'always') pc = { ...pc, riderPolicy: { ...(pc.riderPolicy ?? {}), mark: fitMark } };
   // FIT_SMITH=1: the plain gear is what the smith's gold bought on the way (withSmithGear); the schedule gives only its treasure.
   if (fitSmith()) pc = withSmithGear(pc, depth);
+  const bought = pc.inventory.map((s) => s.itemId);
   pc = scheduleGear(pc);
+  if (fitSkills()) pc = withBoughtWare(pc, bought);
   if (fitFly === 'boots' && depth >= 3 && pc.build.classId === 'warlock') {
     // The boots take the feet slot and the third attunement (the last one the schedule worn is given up: `dropped` is printed by the report).
     const attuned = (pc.attuned ?? []).slice(0, 2);
@@ -91,6 +94,9 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // FIT_NO_DISGUISE=1 turns the talk off (the comparison).
   const env0 = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
   DISGUISE_CONTROL.mode = env0['FIT_NO_DISGUISE'] ? 'off' : 'auto';
+  // FIT_NO_TALK=1: no plain talk (every class but the Warlock). FIT_NO_CAGES=1: locked cages are left alone.
+  PLAIN_TALK.enabled = !env0['FIT_NO_TALK'];
+  SKILL_SIM.cages = !env0['FIT_NO_CAGES'];
   // FIT_TALK_TIERS=0,3,6 and FIT_TALK_NOISE=8 (experiments): the ask tiers (ignore, leave, attack) and the wake-up range of an ignored group.
   if (env0['FIT_TALK_TIERS']) {
     const [i, l, at] = env0['FIT_TALK_TIERS'].split(',').map(Number);
@@ -102,7 +108,7 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   if (fitAc) pc = addTimedEffect(pc, { id: 'fit_ac', name: 'Fit AC', passives: [{ type: 'acBonus', amount: fitAc }], fightsLeft: 9999 });
   // What the hub's autoShop leaves a hero with: four of the best healing potion on sale at this depth (the starting two on floor 1).
   const potion = depth > 1 && !(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_POTIONS'] ? bestPotion(shopStock(depth, pc)) : undefined;
-  if (potion) pc = { ...pc, inventory: [...pc.inventory.filter((s) => !s.itemId.startsWith('potion')), { itemId: potion.id, quantity: 4 }] };
+  if (potion) pc = { ...pc, inventory: [...pc.inventory.filter((s) => !s.itemId.startsWith('potion')), { itemId: potion.id, quantity: fitSkills() ? arrivalPotions(pc, depth) : 4 }] };
   if (pc.level < COMPANION_JOIN_LEVEL) return { pc };
   return { pc, companion: withScheduledCollar(companionLongRest({ id: companionId, hp: 1, resources: {}, stance: 'close' }, requireCompanion(companionId), bondHeroLevel(pc), companionFeats(pc)), depth) };
 }

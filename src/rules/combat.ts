@@ -50,7 +50,7 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
-import { DOMINATED_FLAG, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
+import { DOMINATED_FLAG, RESCUE_POOL, blessedDice, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
 import { FLIGHT, atHeight, isAloft, meleeBlocked } from './flight';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
@@ -2163,6 +2163,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       survived = true;
       feature(target, 'relentlessEndurance', 'Relentless Endurance');
       log(`Relentless Endurance! ${target.name} survives at 1 HP.`);
+    }
+    // HOUSE RULE: Divine Intervention (Cleric 10) and Dark One's Own Luck (Fiend Warlock 6): once per long rest, back up with half its hit points.
+    const rescue = target.resources[RESCUE_POOL];
+    if (target.hp === 0 && !survived && target.faction === 'player' && rescue && rescue.current > 0) {
+      rescue.current -= 1;
+      target.hp = Math.max(1, Math.floor(target.maxHp / 2));
+      survived = true;
+      feature(target, 'rescue', rescue.name);
+      log(`${rescue.name}! ${target.name} rises with ${target.hp} hit points.`);
     }
     // HOUSE RULE "Last Stand": once per floor the hero drops to 1 HP instead of 0 (replaces death saves).
     let lastStand = false;
@@ -4634,8 +4643,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
       // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
       if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
-      // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE): +1d8 fire on a weapon hit (2d8 from level 14).
-      if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, hasFlag(att, 'dawnStrike2') ? '2d8' : '1d8', { crit }).total });
+      // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE): +1d8 fire on a weapon hit (2d8 from level 11, 3d8 from 16).
+      if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, blessedDice((f) => hasFlag(att, f)), { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = markRides(att, a) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);

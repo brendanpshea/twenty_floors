@@ -99,8 +99,8 @@ function groupNear(f: Floor, o: ObjectState): MonsterState[] {
 }
 
 describe('cage rules', () => {
-  it('the DCs and the hero numbers: lock 15 (Thieves Tools by background), bars 20, calm 15 or Int, befriend 20', () => {
-    expect([CAGE.lockDc, CAGE.forceDc, CAGE.calmDc, CAGE.befriendDc, CAGE.jamBy]).toEqual([15, 20, 15, 20, 5]);
+  it('the DCs and the hero numbers: lock 15 (Thieves Tools by background), bars 20, calm 13 or Int, befriend 17', () => {
+    expect([CAGE.lockDc, CAGE.forceDc, CAGE.calmDc, CAGE.befriendDc, CAGE.jamBy]).toEqual([15, 20, 13, 17, 5]);
     const plain = hero(rangerBuild('a'), 5);
     const thief = hero(rangerBuild('a', 'human', undefined, 'criminal'), 5);
     expect(hasThievesTools(plain)).toBe(false);
@@ -109,8 +109,8 @@ describe('cage rules', () => {
     expect(lockBonus(thief) - lockBonus(plain)).toBe(3);
     expect(handlingBonus(plain)).toBeGreaterThanOrEqual(1);
     expect(forceBonus(plain)).toBeLessThan(handlingBonus(plain) + 5);
-    expect(calmDc(['wolf'])).toBe(15);
-    expect(calmDc(['giant_ape'])).toBe(15);
+    expect(calmDc(['wolf'])).toBe(13);
+    expect(calmDc(['giant_ape'])).toBe(13);
     expect(checkOdds(5, 15)).toBeCloseTo(0.55, 5);
     expect(checkOdds(5, 15, 'advantage')).toBeGreaterThan(0.55);
     expect(checkOdds(5, 15, 'disadvantage')).toBeLessThan(0.55);

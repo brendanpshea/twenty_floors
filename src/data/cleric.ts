@@ -9,12 +9,13 @@
  * Burst, Warding Flare). Spiritual Weapon is a summon that fights on its own (src/rules/spiritWeapon.ts).
  *
  * HOUSE RULE: the SRD Divine Order picks (Protector, Thaumaturge) are stored under the creation screen's style slot ('fightingStyle'),
- * because the kit follows it. Not yet automated: Divine Intervention and Greater Divine Intervention (levels 10 and 20), Improved
+ * because the kit follows it. Not yet automated: Greater Divine Intervention (level 20; Divine Intervention is a HOUSE RULE rescue, RESCUE_POOL in src/rules/util.ts), Improved
  * Blessed Strikes' healing half, the spell choices (the list below is fixed), and the SRD spells the engine lacks (Beacon of Hope,
  * Revivify, Guardian of Faith and the level 6+ list).
  */
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit, SubclassCasting } from '../rules/classes';
+import { RESCUE_POOL } from '../rules/util';
 import { FULL_CASTER_SLOTS } from './spellSlots';
 import { CLERIC_FORM } from './shapeForms';
 
@@ -107,11 +108,12 @@ const FEATURES: ClassFeature[] = [
   { level: 5, name: 'Sear Undead', summary: 'When you Turn Undead, the undead that fail also take radiant damage (Wisdom modifier d8s).' },
   { level: 6, name: 'Improved Warding Flare', summary: 'Warding Flare uses come back on a short rest (SRD), and each use gives temporary hit points: 2d6 + Wisdom modifier + cleric level (HOUSE RULE).', subclass: DAWNFIRE },
   // HOUSE RULE: the SRD makes Blessed Strikes a choice (Divine Strike or Potent Spellcasting); the Dawnfire cleric gets both, with fire.
-  { level: 7, name: 'Blessed Strikes', summary: 'Weapon hits deal an extra 1d8 fire damage (your cantrips already add Wisdom, a HOUSE RULE from level 1).' },
+  { level: 7, name: 'Blessed Strikes', summary: 'HOUSE RULE: weapon hits and damaging cantrips deal an extra 1d8 fire damage.' },
   { level: 8, ...ASI_FEATURE },
-  { level: 10, name: 'Divine Intervention', summary: 'Not yet in play: the SRD feature (cast any Cleric spell of level 5 or lower for free) is not automated.' },
+  { level: 10, name: 'Divine Intervention', summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your god lifts you up with half your hit points instead.' },
+  // HOUSE RULE: the SRD improves Blessed Strikes once, at 14. The Cleric's one attack a turn fell far behind the martial classes' three.
+  { level: 11, name: 'Improved Blessed Strikes', summary: 'HOUSE RULE: the extra fire damage becomes 2d8, and 3d8 at level 16.' },
   { level: 12, ...ASI_FEATURE },
-  { level: 14, name: 'Improved Blessed Strikes', summary: 'The extra fire damage of weapon hits becomes 2d8.' },
   { level: 16, ...ASI_FEATURE },
   { level: 17, name: 'Dawn Wyrm Form', summary: 'HOUSE RULE (our own domain spell): with a 9th-level slot, take the form of an adult gold dragon: claws and a fire breath, its hit points as temporary hit points, your own mind. No spells in the form; Channel Divinity and Warding Flare still work.', subclass: DAWNFIRE },
   { level: 17, name: 'Corona of Light', summary: 'HOUSE RULE: your fire and radiant spells and Dawnfire Burst have their save DC raised by 2.', subclass: DAWNFIRE },
@@ -126,7 +128,8 @@ const FLAGS: Array<[level: number, flag: string, subclass?: string]> = [
   [6, 'improvedFlare', DAWNFIRE],
   [1, 'potentCantrips'],
   [7, 'dawnStrike'],
-  [14, 'dawnStrike2'],
+  [11, 'dawnStrike2'],
+  [16, 'dawnStrike3'],
   [17, 'corona', DAWNFIRE],
 ];
 
@@ -191,7 +194,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
         abilities: abilities({ wis: 15, con: 14, str: 13, cha: 12, dex: 10, int: 8 }),
         choices: { fightingStyle: 'protector', startingKit: 'a' },
         abilityPriority: ['con', 'wis', 'str'],
-        skills: ['medicine', 'insight'],
+        skills: ['insight', 'religion'],
       },
       {
         id: 'cleric_thaumaturge',
@@ -200,7 +203,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
         abilities: abilities({ wis: 15, con: 14, dex: 13, str: 12, cha: 10, int: 8 }),
         choices: { fightingStyle: 'thaumaturge', startingKit: 'b' },
         abilityPriority: ['con', 'wis', 'dex'],
-        skills: ['medicine', 'insight'],
+        skills: ['insight', 'religion'],
       },
     ],
     maxLevel: CLERIC_MAX_LEVEL,
@@ -231,6 +234,7 @@ export function buildCleric(h: ClericHelpers): ClassDef {
         const uses = level >= 12 ? 5 : level >= 8 ? 4 : 3;
         out['wardingFlare'] = { name: 'Warding Flare', current: uses, max: uses, refresh: level >= 6 ? 'shortRest' : 'longRest' };
       }
+      if (level >= 10) out[RESCUE_POOL] = { name: 'Divine Intervention', current: 1, max: 1, refresh: 'longRest' };
       return out;
     },
     shortRestRecovery: { channelDivinity: 1 },

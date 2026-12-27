@@ -3,8 +3,11 @@ import type { GridPos, ParleyOfferInfo, ParleyRequest, PuzzleResult } from '../c
 import { MAX_ISLANDERS, makeKnights, promptFor, type KnightsPuzzle } from '../puzzles/knights';
 import { makeChess, promptFor as chessPrompt, TYPE_LABEL, type ChessPuzzle } from '../puzzles/chess';
 import { nextDifficulty, updateSkill } from '../puzzles/skill';
-import { PACK_NAMES, PARLEY_TUNING, isParleyAlly, allyLeaves, chessParleyLine, parleyGame, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine, type ParleyGame } from '../rules/parley';
+import { PACK_NAMES, PARLEY_TUNING, isParleyAlly, parleyCheck, allyLeaves, chessParleyLine, parleyGame, botWinChance, makeParleyAlly, parleyLine, parleyLoseLine, parleyWinLine, type ParleyGame } from '../rules/parley';
 import { familyOf, generateName, shortName, type BossFamily } from '../rules/bossNames';
+import { CHEST_RULE, drawConsumable, effectiveAbilities, syncFromCreature } from '../rules/character';
+import { getItem } from '../rules/items';
+import { socialSkill } from '../rules/perks';
 import { cellDistance } from './fog';
 import { giveKey } from './lock';
 import { Prefs } from './prefs';
@@ -149,27 +152,42 @@ export async function runParley(ctx: SessionCtx, monsters: MonsterState[]): Prom
     const result: PuzzleResult = { outcome: r.solved ? 'solved' : 'failed', grade, seconds: r.seconds, mistakes: r.solved ? 0 : 1, hintsUsed: r.hintsUsed, moves: 0, paceGrade: grade };
     ctx.setPuzzleSkill(updateSkill(ctx.puzzleSkill(), game, difficulty, result));
   }
+  const social = socialSkill(state.pc, effectiveAbilities(state.pc));
+  const word = social.skill.charAt(0).toUpperCase() + social.skill.slice(1);
   if (win) {
     parley.phase = 'won';
-    joinHero(ctx, carrier);
+    joinHero(ctx, carrier, social.bonus);
     ctx.say(`${shortName(c)} yields. ${parleyWinLine(seed)}`);
     ctx.say('You get the key. It joins you for this floor.');
     giveKey(ctx);
+    const gift = parleyCheck(state.floorRng.fork('parley:gift'), social.bonus, state.depth, 'gift');
+    const item = gift.success ? drawConsumable(state.depth, state.floorRng.fork('parley:item'), CHEST_RULE.healingShare) : null;
+    if (item) {
+      const next = syncFromCreature(state.pc, state.player);
+      const stack = next.inventory.find((x) => x.itemId === item.itemId);
+      if (stack) stack.quantity += item.quantity;
+      else next.inventory.push({ ...item });
+      state.pc = next;
+      ctx.rebuildPlayer();
+      ctx.say(`It likes you (${word} ${gift.total} vs DC ${gift.dc}). A gift: ${getItem(item.itemId)?.name ?? item.itemId}.`);
+    }
     ctx.barks?.parley('win');
     ctx.hud();
     return { monsters: monsters.filter((m) => m !== carrier) };
   }
   parley.phase = 'lost';
-  parley.surprise = true;
+  const grace = parleyCheck(state.floorRng.fork('parley:grace'), social.bonus, state.depth, 'grace');
+  parley.surprise = !grace.success;
   ctx.say(`${shortName(c)}: "${parleyLoseLine(seed)}"`);
+  if (grace.success) ctx.say(`You keep it talking and draw your weapon (${word} ${grace.total} vs DC ${grace.dc}). No surprise.`);
   ctx.barks?.parley('lose');
   return { monsters };
 }
 
 /** The talker becomes the hero's ally: its creature changes side, its figure is drawn again as one of the party and stands beside the hero. */
-function joinHero(ctx: SessionCtx, m: MonsterState): void {
+export function joinHero(ctx: SessionCtx, m: MonsterState, social = 0): void {
   const { state, deps } = ctx;
-  const c = makeParleyAlly(m.creature);
+  const c = makeParleyAlly(m.creature, social);
   deps.renderer.removeEntity(c.id);
   const spot = allySpot(ctx, c.pos);
   if (spot) c.pos = spot;

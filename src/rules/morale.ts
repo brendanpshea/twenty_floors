@@ -22,6 +22,8 @@ export const PACE = {
   /** The same for the boss, on top of the boss rules. */
   bossHp: 0.8,
   bossDamage: 1.35,
+  /** Floors whose boss needs no such push: with the gear a hero can really pay for, most classes won these fewer than one time in three. */
+  bossDamageAt: { 10: 1.15, 11: 1.1, 13: 1.1, 16: 1, 19: 1 } as Record<number, number>,
 };
 
 export const MORALE = {
@@ -31,14 +33,15 @@ export const MORALE = {
 };
 
 /** Fewer hit points, heavier blows (the boss, as tuned). Applied once to each placed enemy, after the boss rules. */
-export function quicken(c: Creature, boss = false): void {
+export function quicken(c: Creature, boss = false, depth = 0): void {
   if (!PACE.enabled) return;
+  const damage = boss ? (PACE.bossDamageAt[depth] ?? PACE.bossDamage) : PACE.damage;
   c.maxHp = Math.max(1, Math.round(c.maxHp * (boss ? PACE.bossHp : PACE.hp)));
   c.hp = c.maxHp;
   c.actions = c.actions.map((a) => {
     const first = a.damage?.[0];
     if (!first) return a;
-    const extra = Math.round((a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) * ((boss ? PACE.bossDamage : PACE.damage) - 1));
+    const extra = Math.round((a.damage ?? []).reduce((n, p) => n + averageDice(p.dice), 0) * (damage - 1));
     return extra <= 0 ? a : { ...a, damage: (a.damage ?? []).map((p, i) => (i === 0 ? { ...p, dice: withModifier(p.dice, extra) } : p)) };
   });
 }

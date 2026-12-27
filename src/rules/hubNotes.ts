@@ -15,6 +15,8 @@ export function itemEffectLines(item: ItemDef): string[] {
   const lines = (item.passives ?? []).map((p) => describeEffectLine(p, spellName)).filter((t) => t !== '');
   const c = item.consumable;
   if (c?.effect === 'heal') lines.push(`Heals ${c.dice}`);
+  if (c?.effect === 'scroll') lines.push(`One casting of ${spellName(c.spellId)}, save DC ${c.dc} (or yours, if better, with a casting class or Arcana)`);
+  if (c?.effect === 'rest') lines.push('A Short Rest at once, once until your next Long Rest');
   if (c?.effect === 'timed') {
     lines.push(`Lasts ${c.fights === 1 ? 'this fight' : `${c.fights} fights`}`);
     if (c.hover) lines.push('Narrow flight');

@@ -640,7 +640,7 @@ export function buildHub(
       chip.setAttribute('aria-label', `Haggling: ${model.haggle.percent}% off. ${model.haggle.tooltip}`);
       s.el.querySelector('.tf-panel-title')?.append(' ', chip);
     }
-    s.body.append(h('p', 'tf-hint', 'Potions, oils and arrows. Gear is found in the dungeon or upgraded at the smith.'));
+    s.body.append(h('p', 'tf-hint', 'Potions, scrolls and arrows. Gear is found in the dungeon or upgraded at the smith.'));
     if (model.shop.length === 0) s.body.append(h('p', 'tf-hint', 'Nothing for sale.'));
     const sorted = model.shop.map((e, i) => ({ e, i, r: shopRank(e) })).sort((a, b) => a.r - b.r || a.i - b.i);
     const hiddenCount = sorted.filter((x) => x.r >= 5).length;

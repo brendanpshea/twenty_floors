@@ -49,7 +49,7 @@ export class TalkOfferCard {
     }
     card.append(list);
     const risk = Math.round(info.risk * 100);
-    card.append(h('div', 'tf-talk-risk', `If you fail, they may see through you (${risk}%) and strike first.${info.fails > 0 ? ' Each failed ask makes the next harder.' : ''}`));
+    card.append(h('div', 'tf-talk-risk', info.plain ? `If you fail, they fight, and may strike first (${risk}%).` : `If you fail, they may see through you (${risk}%) and strike first.${info.fails > 0 ? ' Each failed ask makes the next harder.' : ''}`));
     const btns = h('div', 'tf-bi-btns');
     const back = h('button', 'tf-btn tf-btn--small', 'Back off') as HTMLButtonElement;
     back.type = 'button';

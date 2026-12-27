@@ -142,10 +142,12 @@ describe('disguise talk flow', () => {
     expect(f.combat.combat === null || samePos(f.st.player.pos, from)).toBe(true);
   });
 
-  it('only a Warlock with Mask of Many Faces is offered the talk; mindless, boss and big-companion cases are not', async () => {
+  it('every hero is offered a talk, the plain one without the mask; mindless and boss groups are not', async () => {
     const fighter = await enter(quickCharacter(5), { talk: { choice: [] } });
     await fighter.combat.begin(groups(fighter.st).a);
-    expect(fighter.h.ui.talkOffers).toHaveLength(0);
+    expect(fighter.h.ui.talkOffers).toHaveLength(1);
+    expect(fighter.h.ui.talkOffers[0]?.plain).toBe(true);
+    expect(fighter.h.ui.talkOffers[0]?.asks.map((x) => x.ask)).toEqual(['ignore', 'leave', 'join']);
     const plain = await enter(warlock(false), { talk: { choice: [] } });
     await plain.combat.begin(groups(plain.st).a);
     expect(plain.h.ui.talkOffers).toHaveLength(0);
@@ -167,7 +169,7 @@ describe('disguise talk flow', () => {
     const f = await enter(warlock(), { talk: { choice: [{ kind: 'fight' }] } });
     await f.combat.begin(groups(f.st).a);
     const info = f.h.ui.talkOffers[0];
-    expect(info?.asks.map((x) => x.ask)).toEqual(['ignore', 'leave', 'attack']);
+    expect(info?.asks.map((x) => x.ask)).toEqual(['ignore', 'leave', 'join', 'attack']);
     const ch = info?.asks.map((x) => x.chance) ?? [];
     expect(ch[0]).toBeGreaterThanOrEqual(ch[1] as number);
     expect(ch[1]).toBeGreaterThanOrEqual(ch[2] as number);

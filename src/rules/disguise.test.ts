@@ -57,18 +57,18 @@ describe('disguise parley rules', () => {
   });
 
   it('DC: 15 or the best Intelligence, plus 0 / 5 / 6 by ask, plus 5 a failure', () => {
-    const dim = [mk('goblin', 8)];
+    const dim = [mk('goblin_warrior', 8)];
     expect(talkDc(dim, 'ignore', 0)).toBe(15);
     expect(talkDc(dim, 'leave', 0)).toBe(20);
     expect(talkDc(dim, 'attack', 0)).toBe(21);
     expect(talkDc(dim, 'ignore', 1)).toBe(20);
-    expect(talkDc([mk('goblin', 8), mk('goblin', 18)], 'ignore', 0)).toBe(18);
-    expect(talkDc([mk('goblin', 18)], 'attack', 1)).toBe(29);
+    expect(talkDc([mk('goblin_warrior', 8), mk('goblin_warrior', 18)], 'ignore', 0)).toBe(18);
+    expect(talkDc([mk('goblin_warrior', 18)], 'attack', 1)).toBe(29);
   });
 
   it('who cannot be talked to: mindless, oozes, constructs, beasts, silent undead, Truesight, bosses', () => {
-    expect(noTalkReason(mk('goblin', 10), def('goblin'))).toBeNull();
-    expect(noTalkReason(mk('goblin', 3), def('goblin'))).toBe('mindless');
+    expect(noTalkReason(mk('goblin_warrior', 10), def('goblin'))).toBeNull();
+    expect(noTalkReason(mk('goblin_warrior', 3), def('goblin'))).toBe('mindless');
     const types = new Set(['ooze', 'construct', 'beast', 'plant', 'elemental']);
     const seen = new Set<string>();
     for (const d of MONSTERS) {
@@ -81,13 +81,13 @@ describe('disguise parley rules', () => {
     expect(noTalkReason(mk(zombie.id, 12), zombie)).toBe('mindless');
     const seer = MONSTERS.find((d) => d.id === 'erinyes') ?? MONSTERS.find((d) => d.id === 'glabrezu');
     if (seer) expect(noTalkReason(mk(seer.id, 12), seer)).toBe('truesight');
-    const boss = mk('goblin', 10);
+    const boss = mk('goblin_warrior', 10);
     boss.resources['_boss'] = { name: 'boss', current: 0, max: 0, refresh: 'longRest' };
     expect(noTalkReason(boss, def('goblin'))).toBe('boss');
   });
 
   it('a group is talkable only when every member is, none has fought the hero, and none was talked to', () => {
-    const g = [mk('goblin', 10), mk('goblin', 10)].map((creature) => ({ creature, def: def('goblin') }));
+    const g = [mk('goblin_warrior', 10), mk('goblin_warrior', 10)].map((creature) => ({ creature, def: def('goblin') }));
     expect(groupTalkable(g, () => false)).toBe(true);
     expect(groupTalkable(g, (c) => c === g[0]?.creature)).toBe(false);
     (g[1] as { creature: Creature }).creature.resources[TALKED_FLAG] = { name: 't', current: 0, max: 0, refresh: 'longRest' };
@@ -97,7 +97,7 @@ describe('disguise parley rules', () => {
 
   it('odds fall as the ask gets harder; a plain check has no automatic hit', () => {
     const pc = warlock();
-    const g = [mk('goblin', 10)];
+    const g = [mk('goblin_warrior', 10)];
     const p = (['ignore', 'leave', 'attack'] as const).map((a) => askChance(pc, g, a, 0));
     expect(p[0]).toBeGreaterThanOrEqual(p[1] as number);
     expect(p[1]).toBeGreaterThanOrEqual(p[2] as number);
@@ -109,7 +109,7 @@ describe('disguise parley rules', () => {
 
   it('a failed ask is answered by an Investigation check against the spell save DC', () => {
     const pc = warlock();
-    const g = [mk('goblin', 14)]; // +2
+    const g = [mk('goblin_warrior', 14)]; // +2
     const dc = disguiseSaveDc(pc);
     const fail = rollTalk(stub(1, dc - 2), pc, g, 'ignore', 0);
     expect(fail.success).toBe(false);
@@ -121,7 +121,7 @@ describe('disguise parley rules', () => {
 
   it('one more try only: the bot stops after two failures, and when found out', () => {
     const pc = warlock();
-    const g = [mk('goblin', 10)];
+    const g = [mk('goblin_warrior', 10)];
     const t = botTalk(stub(1, 1, 1, 1), pc, g, true);
     expect(t.rolls.length).toBeLessThanOrEqual(2);
     expect(['fight', 'found']).toContain(t.outcome);
@@ -129,7 +129,7 @@ describe('disguise parley rules', () => {
 
   it('the bot declines when the odds are hopeless', () => {
     const pc = warlock();
-    expect(botAsk(pc, [mk('goblin', 30)], true, 1)).toBeNull();
+    expect(botAsk(pc, [mk('goblin_warrior', 30)], true, 1)).toBeNull();
   });
 
   it('nearest group and noise range (8 cells)', () => {

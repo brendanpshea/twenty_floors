@@ -1,8 +1,14 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
-import { PARLEY_CONTROL, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, planParleyCarrier } from '../rules/parley';
+import { PARLEY_CONTROL, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyCheck, planParleyCarrier } from '../rules/parley';
 import { newSkill, nextDifficulty } from '../puzzles/skill';
-import { BRAWL_FLAG, IGNORED_FLAG, botTalk, canDisguise, groupTalkable, nearestOtherGroup, wakesFor } from '../rules/disguise';
-import { setQuickSlot } from '../rules/character';
+import { BRAWL_FLAG, IGNORED_FLAG, botTalk, recruitOf, talkMode, talkSkill, groupTalkable, nearestOtherGroup, wakesFor } from '../rules/disguise';
+import { CHEST_RULE, drawConsumable, effectiveAbilities, setQuickSlot } from '../rules/character';
+import { socialSkill } from '../rules/perks';
+import { CAGE, befriendDc, botCageStep, cageSaveDc, cageSpell, captiveFor, friendshipOdds, handlingBonus, handlingMode, heldDefs, newCage, prisonerReward, rollCheck, rollPick, forceBonus } from '../rules/cage';
+import { foundBy, heroNoticeScore, rollSearch } from '../rules/search';
+import { spendSlot } from '../rules/slots';
+import { instantiateMonster } from '../rules/monster';
+import { abilityMod, isParleyAlly } from '../rules/util';
 import { placeObjects } from '../gen/objects';
 import { instantiateObject } from '../rules/objects';
 import { buildObjective, planObjectives, type ObjectiveSpec } from '../rules/objectives';
@@ -11,7 +17,7 @@ import { arrowFor, floorArrow, usesBow } from '../rules/arrows';
 import { autoPrepare, preparedPlanner } from '../rules/prepare';
 import { contestBeginOptions, heroTrapSense, heroVanishStealth } from '../rules/stealth';
 import { trapDef } from '../data/traps';
-import { createTrap, plainSaveBonus, trapAverageDamage, trapFailChance, type TrapInstance } from '../rules/traps';
+import { createTrap, plainSaveBonus, trapAverageDamage, trapAbility, trapFailChance, type TrapInstance } from '../rules/traps';
 import { HAZARD_TUNING, noticeDc } from '../core/hazards';
 import { Rng, floorSeed, hashSeed } from '../core/rng';
 import { themeForDepth } from '../core/themes';
@@ -46,6 +52,7 @@ import {
   withScheduledCollar,
   shortRestGain,
   takeShortRest,
+  magicalCunning,
   isDispersed,
   syncCompanion,
   syncFromCreature,
@@ -71,6 +78,15 @@ export const FLOOR_OBJECTS: { enabled: boolean; stats: Record<string, number> } 
 export function resetObjectStats(): void {
   FLOOR_OBJECTS.stats = {};
 }
+/**
+ * What the hero's skills did over the floors simulated (the balance scripts read and clear it): caches missed, searched and searched well, beasts
+ * befriended, prisoners freed, parley gifts and surprise rounds talked away, traps spotted. `SKILL_SIM` switches cages off for a comparison.
+ */
+export const SKILL_STATS: Record<string, number> = {};
+export const SKILL_SIM = { cages: true };
+const tally = (key: string, n = 1): void => {
+  SKILL_STATS[key] = (SKILL_STATS[key] ?? 0) + n;
+};
 const bump = (key: string, n = 1): void => {
   FLOOR_OBJECTS.stats[key] = (FLOOR_OBJECTS.stats[key] ?? 0) + n;
 };
@@ -266,7 +282,7 @@ function fight(
   let rounds = 0;
   const finish = (won: boolean, killer?: string): FightOutcome => {
     if (objects.length > 0) tallyObjects(events, objects, companion?.id);
-    const out: FightOutcome = { pc: syncFromCreature(pc, hero), won, heroPos: hero.pos };
+    const out: FightOutcome = { pc: magicalCunning(syncFromCreature(pc, hero)).pc, won, heroPos: hero.pos };
     // The hero's summon spells last up to an hour: 3 fights.
     const kept = carryOver(combat.creatures());
     if (kept) out.pc.summons = kept;
@@ -371,27 +387,34 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const careless = opts.careless === true;
   const parleyCarrier = plan.parley ? planParleyCarrier(plan, placed, MONSTERS) : null;
   let parleyDone = false;
-  let allyCreature: Creature | undefined;
+  /** Everyone who joined the hero on this floor: the talker of a won parley, befriended beasts. */
+  let joined: Creature[] = [];
+  let recruited = false;
   // The floor's traps for this attempt: the same roll as the game's (floor rng forked with the attempt number).
   const traps: TrapInstance[] = placeTraps(plan, new Rng(floorSeed(runSeed, depth)).fork(`traps:${opts.attempt ?? 0}:place`)).map((s, i) => createTrap(`trap_${i}`, s.kind, s.pos, depth, plan.theme));
   const crossed = new Set<string>();
   /**
    * Cheap trap model: a trap on the route that the hero's passive Perception does not reach costs the hero
-   * P(fail the Dexterity save) x average damage (rounded), once. A spotted trap is walked around or disarmed: no cost.
+   * P(fail its save) x average damage (rounded), once. A spotted trap is walked around or disarmed: no cost.
    * Fairness (as in the game): the hero is never taken to 0 by a trap, it is left on 1 HP at worst.
    */
   const crossTrap = (p: GridPos): void => {
     const t = traps.find((x) => !crossed.has(x.id) && x.pos.x === p.x && x.pos.y === p.y);
     if (!t) return;
     crossed.add(t.id);
-    if (heroTrapSense(cur).passive >= trapDef(t.kind).detectDc) return;
-    const dex = plainSaveBonus(toCreature(cur, p), 'dex');
-    const loss = Math.round(trapFailChance(t, dex) * trapAverageDamage(t));
+    if (heroTrapSense(cur).passive >= trapDef(t.kind).detectDc) {
+      tally('trapSpotted');
+      return;
+    }
+    tally('trapHit');
+    const fail = trapFailChance(t, plainSaveBonus(toCreature(cur, p), trapAbility(t.kind)));
+    // A magic glyph does half on a save (it is meant to hurt the unready, not to spare the ready).
+    const loss = Math.round((trapDef(t.kind).glyph ? (1 + fail) / 2 : fail) * trapAverageDamage(t));
     result.trapsHit = (result.trapsHit ?? 0) + 1;
     result.trapDamage = (result.trapDamage ?? 0) + Math.min(loss, Math.max(0, cur.hp - 1));
     cur = { ...cur, hp: Math.max(1, cur.hp - loss) };
   };
-  const alive = (m: PlacedMonster): boolean => !m.creature.dead && m.creature.hp > 0;
+  const alive = (m: PlacedMonster): boolean => !m.creature.dead && m.creature.hp > 0 && !isParleyAlly(m.creature); // (a recruit or won talker is no foe)
   const cheb = (p: GridPos, q: GridPos): number => Math.max(Math.abs(p.x - q.x), Math.abs(p.y - q.y));
 
   /** The game's fight trigger: standing in a room with living monsters, or within 7 walking cells of one with line of sight. */
@@ -492,7 +515,18 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   castBuffs();
   /** Short rest anywhere between fights (the route is out of enemy view): worthwhile when hurt or resources are spent. */
   const maybeShortRest = (): void => {
-    if (shortRestsLeft <= 0) return;
+    if (shortRestsLeft <= 0) {
+      // Bottled Rest: when the short rests are gone and the hero is hurt or out of its short-rest powers.
+      if (!cur.inventory.some((s) => s.itemId === 'bottled_rest' && s.quantity > 0)) return;
+      const g = shortRestGain(cur);
+      if (!(g.resources || (g.hp && cur.hp / cur.maxHp < 0.5))) return;
+      try {
+        cur = useConsumable(cur, 'bottled_rest', rng).pc;
+      } catch {
+        // drunk already since the last long rest
+      }
+      return;
+    }
     const frac = cur.hp / cur.maxHp;
     const gain = shortRestGain(cur);
     // The companion rests with the hero (a short rest heals it to full); a dispersed one does not come back for it.
@@ -567,10 +601,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         return true;
       }
       at = freeCell(at, group);
-      // Disguise talk (src/rules/disguise.ts; Warlock with Mask of Many Faces): a group that has not noticed the hero may be talked round before the fight.
+      // A Potion of Death Ward is kept for the boss.
+      if (group.some((m) => m.creature.resources['_boss'] !== undefined) && cur.inventory.some((s) => s.itemId === 'potion_of_death_ward' && s.quantity > 0)) cur = useConsumable(cur, 'potion_of_death_ward', rng).pc;
+      // Talk (src/rules/disguise.ts: the Warlock's false face, everyone else's plain talk): a group that has not noticed the hero may be talked round before the fight.
       let brawl: PlacedMonster[] | undefined;
       let found = false;
-      if (canDisguise(cur) && group.every((m) => !fought.has(m.creature.id)) && groupTalkable(group.map((m) => ({ creature: m.creature, def: MONSTERS.find((d) => d.id === m.creature.defId) })), (c) => fought.has(c.id))) {
+      const mode = talkMode(cur, group.map((m) => m.creature));
+      // Plain talk leaves the floor's talker to its game, as in the game (src/game/disguiseTalk.ts).
+      if (mode !== null && !(mode !== 'disguise' && parleyCarrier && !parleyDone && group.some((m) => m.creature.id === parleyCarrier)) && group.every((m) => !fought.has(m.creature.id)) && groupTalkable(group.map((m) => ({ creature: m.creature, def: MONSTERS.find((d) => d.id === m.creature.defId) })), (c) => fought.has(c.id))) {
         const mine = new Set(group.map((m) => m.creature.id));
         const others = new Map<number, PlacedMonster[]>();
         for (const m of placed) {
@@ -583,7 +621,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         const gc = { x: Math.round(group.reduce((a, m) => a + m.creature.pos.x, 0) / group.length), y: Math.round(group.reduce((a, m) => a + m.creature.pos.y, 0) / group.length) };
         const tkey = nearestOtherGroup(gc, cand);
         const target = cand.find((c) => c.key === tkey);
-        const talk = botTalk(rng.fork(`disguise:${talkNo++}`), cur, group.map((m) => m.creature), target !== undefined);
+        const talk = botTalk(rng.fork(`disguise:${talkNo++}`), cur, group.map((m) => m.creature), target !== undefined, !recruited);
         TALK_STATS['talks'] = (TALK_STATS['talks'] ?? 0) + 1;
         TALK_STATS[talk.outcome] = (TALK_STATS[talk.outcome] ?? 0) + 1;
         for (const m of group) m.creature.resources['_talked'] = { name: 'talked', current: 0, max: 0, refresh: 'longRest' };
@@ -592,8 +630,14 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
           upkeep(group[0]?.roomId);
           continue;
         }
-        if (talk.outcome === 'leave') {
+        if (talk.outcome === 'leave' || talk.outcome === 'join') {
+          const ally = talk.outcome === 'join' ? recruitOf(group) : undefined;
+          if (ally) {
+            recruited = true;
+            joined.push(makeParleyAlly(ally.creature, talkSkill(cur, group.map((m) => m.creature)).bonus));
+          }
           for (const m of group) {
+            if (m === ally) continue;
             m.creature.hp = 0;
             m.creature.dead = true;
           }
@@ -646,21 +690,29 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         result.parley = win ? 'won' : 'lost';
         if (win) {
           const m = group.find((x) => x.creature.id === parleyCarrier) as PlacedMonster;
-          allyCreature = makeParleyAlly(m.creature);
+          const social = socialSkill(cur, effectiveAbilities(cur)).bonus;
+          joined.push(makeParleyAlly(m.creature, social));
+          if (parleyCheck(rng.fork('parley:gift'), social, depth, 'gift').success) {
+            tally('parleyGift');
+            takeItem(drawConsumable(depth, rng.fork('parley:item'), CHEST_RULE.healingShare));
+          }
           foes = group.filter((x) => x !== m);
-        } else foesFirst = true;
+        } else {
+          foesFirst = !parleyCheck(rng.fork('parley:grace'), socialSkill(cur, effectiveAbilities(cur)).bonus, depth, 'grace').success;
+          if (!foesFirst) tally('parleyGrace');
+        }
       }
       if (found) foesFirst = true;
       const out = foes.length === 0 && !foesFirst
         ? ({ pc: cur, won: true, heroPos: at } as FightOutcome)
-        : fight(cur, foes.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects, { allies: [...(allyCreature ? [allyCreature] : []), ...(brawl ?? []).map((m) => m.creature)], foesFirst, ...(brawl ? { keepPos: true } : {}) });
+        : fight(cur, foes.map((m) => m.creature), nav, at, policy, rng, party, depth, objective, fightObjects, { allies: [...joined, ...(brawl ?? []).map((m) => m.creature)], foesFirst, ...(brawl ? { keepPos: true } : {}) });
       // The brawlers that lived are foes again (they fought the hero's fight: alerted).
       for (const m of placed) {
         if (m.creature.resources[BRAWL_FLAG] === undefined) continue;
         delete m.creature.resources[BRAWL_FLAG];
         if (alive(m)) m.creature.faction = 'enemy';
       }
-      if (allyCreature && allyLeaves(allyCreature)) allyCreature = undefined;
+      joined = joined.filter((a) => !a.dead && a.hp > 0 && !allyLeaves(a));
       result.log.push({ roomId: group[0]?.roomId ?? -1, role, monsters: group.map((m) => m.creature.defId), hpBefore, won: out.won });
       cur = out.pc;
       if (party && out.companion) party.state = out.companion;
@@ -675,6 +727,87 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
     }
     return true;
   };
+
+  /** An item found: a consumable goes in the pack (a healing potion is one the bot drinks; the rest count as found). */
+  function takeItem(stack: { itemId: string; quantity: number } | null): void {
+    if (!stack) return;
+    for (let k = 0; k < stack.quantity; k++) cur = addPotion(cur);
+    potionsFound += stack.quantity;
+  }
+  const nCaches = plan.caches?.length ?? 0;
+  const searched = new Set<number>();
+  const palPassive = compDef ? (compDef.base.passivePerception ?? 10 + abilityMod(compDef.base.abilities.wis)) : -1;
+  const roomAt = (p: GridPos): number => plan.roomIds[p.y * plan.width + p.x] as number;
+  /** The caches of a room (or, with no room, all that are left, in the passages): noticed by the hero's or the companion's passive score, then searched with one roll, as in the game. */
+  function searchRoom(roomId?: number): void {
+    (plan.caches ?? []).forEach((c, i) => {
+      if (searched.has(i) || (roomId !== undefined ? roomAt(c.pos) !== roomId : roomAt(c.pos) >= 0)) return;
+      searched.add(i);
+      if (Math.max(heroNoticeScore(cur), palPassive) < c.dc) return tally('cacheMissed');
+      const r = new Rng(hashSeed(floorSeed(runSeed, depth), `cachesim:${i}:${opts.attempt ?? 0}`));
+      const roll = rollSearch(cur, c.dc, r);
+      tally(!roll.success ? 'cachePoor' : roll.total - roll.dc >= 5 ? 'cacheGreat' : 'cacheGood');
+      const find = foundBy(cacheFind(depth, r, { kind: 'cache', caches: nCaches }), roll.success, { margin: roll.total - roll.dc, depth, rng: r });
+      result.chestGold += find.gold;
+      cur = { ...cur, gold: cur.gold + find.gold };
+      for (const s of find.items) takeItem(s);
+    });
+  }
+  /** The locked cages of a room, played by the game's own bot rule (src/rules/cage.ts): a beast made a friend joins for the floor, a prisoner pays. */
+  function visitCages(roomId: number): void {
+    if (!SKILL_SIM.cages) return;
+    for (const o of floorObjects) {
+      const c = o.creature;
+      if (o.roomId !== roomId || c.object?.kind !== 'cage' || c.dead || c.hp <= 0) continue;
+      const holds = c.object.holds ?? [];
+      const captive = captiveFor(plan.seed, c.id, plan.theme);
+      const cage = newCage(captive);
+      const r = new Rng(hashSeed(floorSeed(runSeed, depth), `cagesim:${c.id}:${opts.attempt ?? 0}`));
+      tally('cages');
+      const pay = (id: 'animal_friendship' | 'knock'): boolean => {
+        const s = cageSpell(cur, id);
+        if (!s.ok) return false;
+        const next = { ...cur, resources: JSON.parse(JSON.stringify(cur.resources)) as typeof cur.resources };
+        if (s.slot !== null) spendSlot(next.resources, s.slot);
+        cur = next;
+        return true;
+      };
+      let open = false;
+      for (let n = 0; n < 12 && !open; n++) {
+        const step = botCageStep(cur, cage, captive ? [] : holds);
+        if (!step) break;
+        if (step === 'speak') cage.speak = true;
+        else if (step === 'friendship') {
+          cage.friendshipTried = true;
+          const save = heldDefs(holds).reduce((m, d) => Math.max(m, abilityMod(d.abilities.wis) + (d.saveProficiencies.includes('wis') ? d.proficiencyBonus : 0)), -5);
+          if (friendshipOdds(cur, holds) !== null && pay('animal_friendship') && !rollCheck(r, save, cageSaveDc(cur)).success) cage.mood = 'friend';
+        } else if (step === 'befriend') {
+          cage.befriendTried = true;
+          if (rollCheck(r, handlingBonus(cur), befriendDc(holds), handlingMode(cage)).success) cage.mood = 'friend';
+        } else if (step === 'pick') {
+          const p = rollPick(r, cur, cage);
+          cage.picks++;
+          if (p.success) open = true;
+          else if (p.jammed) cage.status = 'jammed';
+        } else if (step === 'force') {
+          cage.forces++;
+          open = rollCheck(r, forceBonus(cur), CAGE.forceDc).success;
+        } else open = step === 'break' || pay('knock');
+      }
+      if (!open) continue;
+      c.dead = true;
+      c.hp = 0;
+      if (captive) {
+        tally('prisoners');
+        const gift = prisonerReward(plan.seed, c.id, depth);
+        if (gift.kind === 'potion') takeItem({ itemId: gift.itemId, quantity: 1 });
+        if (gift.kind === 'gold') result.chestGold += gift.gold;
+      } else {
+        tally('beasts');
+        for (const [i, d] of heldDefs(holds).entries()) joined.push(makeParleyAlly(instantiateMonster(d, `${c.id}_f${i}`, { ...c.pos }), handlingBonus(cur)));
+      }
+    }
+  }
 
   for (const id of order) {
     const room = plan.rooms.find((r) => r.id === id) as Room;
@@ -691,6 +824,10 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       result.bossEntryHp = cur.hp / cur.maxHp;
     }
     if (!walkTo(room.center, room.role)) return finishWith(result, cur, startPotions, potionsFound, party);
+    if (room.role !== 'boss') {
+      searchRoom(id);
+      visitCages(id);
+    }
     if (room.role === 'treasure') {
       // The chests also give up the locked room's share of the gold (src/rules/vault.ts).
       const share = ((plan.caches?.length ?? 0) > 0 ? CACHE_RULE.goldShare : 0) + (plan.lock?.kind === 'vault' ? VAULT_RULE.goldShare : 0);
@@ -709,10 +846,10 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       }
     }
   }
-  // The floor's searchable caches and two fallen foes, searched (what an autoplayed or careful hero does): the gold and potion the chests gave up.
-  const nCaches = plan.caches?.length ?? 0;
+  // The caches in the passages and two fallen foes, searched at the end: the gold and potion the chests gave up. (A room's caches are searched on the way, those of rooms not visited are missed.)
+  searchRoom();
   if (nCaches > 0) {
-    const finds = [...Array.from({ length: nCaches }, () => ({ kind: 'cache' as const })), ...Array.from({ length: 2 }, () => ({ kind: 'body' as const }))];
+    const finds = Array.from({ length: 2 }, () => ({ kind: 'body' as const }));
     for (const f of finds) {
       const find = cacheFind(depth, rng.fork('cachefind'), { kind: f.kind, caches: nCaches });
       result.chestGold += find.gold;

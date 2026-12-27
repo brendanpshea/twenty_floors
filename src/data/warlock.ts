@@ -15,11 +15,14 @@
  *  - Hex: the Hex spell is a rider (like Hunter's Mark): the first attack of a fight casts it, as a bonus action, with the lowest Pact slot,
  *    unless the fight is easy; it moves to a new target when its target dies (bonus action). No ability-check disadvantage.
  *  - Mystic Arcanum: only the 9th-level spell (Shapechange, with a list of fiendish forms) is played, from level 17; the 6th to 8th-level ones are not.
- *  - Not played: Magical Cunning, Dark One's Own Luck, Hurl Through Hell, Eldritch Master, the Pact
+ *  - Magical Cunning plays itself (character.ts `magicalCunning`). Infernal Mantle (HOUSE RULE): see `hasInfernalMantle`.
+ *  - Dark One's Own Luck is a HOUSE RULE rescue (RESCUE_POOL).
+ *  - Not played: Hurl Through Hell, Eldritch Master, the Pact
  *    boons (Blade, Chain, Tome), and most invocations.
  */
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
+import { RESCUE_POOL } from '../rules/util';
 import { WARLOCK_FORMS } from './shapeForms';
 import { BLADE_TUNING, BLADE_ABILITIES, BLADE_FEATURES, BLADE_KIT, BOUND_BLADE, bladeFlags, bladeOrder, bladePrepared, bladeResources } from './boundBlade';
 
@@ -82,7 +85,7 @@ const LESSON_FLAGS: Record<string, string> = { alert: 'alert', savage_attacker: 
 export const INVOCATIONS: readonly InvocationDef[] = [
   { id: lessonId('tough'), name: 'Lessons of the First Ones (Hardy)', minLevel: 1, summary: `Gain an origin feat. ${LESSON_FEATS[0]?.summary}` },
   { id: 'agonizing_blast', name: 'Agonizing Blast', minLevel: 2, summary: 'Add your Charisma modifier to the damage of each Eldritch Blast beam.' },
-  { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier.' },
+  { id: 'armor_of_shadows', name: 'Armor of Shadows', minLevel: 1, summary: 'Mage Armor on yourself, at will: with no armor your Armor Class is 13 + your Dexterity modifier. (Of no use to the Fiend Patron, whose Mantle is better.)' },
   { id: 'binding_blast', name: 'Binding Blast', minLevel: 2, summary: 'HOUSE RULE: once per turn, when Eldritch Blast hits a creature, its speed drops by 10 feet until the start of your next turn (it does not stack).' },
   { id: 'eldritch_mind', name: 'Eldritch Mind', minLevel: 1, summary: 'Advantage on the Constitution saves that keep your concentration (Hex).' },
   { id: 'fiendish_vigor', name: 'Fiendish Vigor', minLevel: 2, summary: 'False Life at will: you start every fight with 12 temporary hit points.' },
@@ -120,6 +123,12 @@ export const MASK_OF_MANY_FACES: InvocationDef = {
 };
 /** The invocations a Warlock of this level has for free, on top of the picks. */
 export const freeInvocations = (level: number): InvocationDef[] => (level >= MASK_OF_MANY_FACES.minLevel ? [MASK_OF_MANY_FACES] : []);
+
+/**
+ * Infernal Mantle (HOUSE RULE, Fiend Patron, level 1): with no armor or light armor the Warlock's base Armor Class is 13 + Charisma. The Fiend had the lowest
+ * Armor Class and hit points of all the heroes, alone on a floor made for a fighter, and nothing in its kit raised either.
+ */
+export const hasInfernalMantle = (classId: string, choices: Record<string, string> | undefined): boolean => classId === 'warlock' && choices?.['subclass'] !== BOUND_BLADE;
 
 export const invocationKey = (n: number): string => `invocation${n}`;
 const INVOCATION_KEY = /^invocation\d+$/;
@@ -243,12 +252,15 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: 'Point-Blank Pact', summary: 'HOUSE RULE: your ranged spell attacks (Eldritch Blast...) have no disadvantage from a hostile creature within 5 feet of you.' },
   { level: 1, name: 'Dark Vigil', summary: 'Cast protective spells before a fight.', precast: true },
   { level: 1, name: 'Hex', summary: 'Your first attack in a fight marks a foe with a Pact slot: +1d6 necrotic on every hit against it. It moves to a new foe when the first falls.', rider: HEX },
-  { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Lessons of the First Ones, Armor of Shadows or Eldritch Mind). Two more at level 2 (Agonizing Blast...), two at level 5, then one at levels 7, 9, 12, 15 and 18.' },
+  { level: 1, name: 'Eldritch Invocations', summary: 'Choose a magical gift now (Lessons of the First Ones or Eldritch Mind). Two more at level 2 (Agonizing Blast...), two at level 5, then one at levels 7, 9, 12, 15 and 18.' },
+  { level: 1, name: 'Infernal Mantle', summary: 'HOUSE RULE: in no armor or light armor, your Armor Class is 13 + your Charisma modifier (plus the armor\'s magic bonus).', subclass: 'fiend' },
+  { level: 2, name: 'Magical Cunning', summary: 'After a fight that leaves you with no Pact slots, half of them come back. Once per long rest.' },
   { level: 2, name: 'Mask of Many Faces', summary: MASK_OF_MANY_FACES.summary },
   { level: 3, name: 'Fiend Patron', summary: 'A bargain with a creature of fire and shadow. Burning Hands, Command and Scorching Ray are always ready, Fireball from level 5.', subclass: 'fiend' },
   { level: 3, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
   { level: 4, ...ASI_FEATURE },
   { level: 5, name: 'Second Beam', summary: 'Eldritch Blast fires two beams.' },
+  { level: 6, name: "Dark One's Own Luck", summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your patron lifts you up with half your hit points instead.', subclass: 'fiend' },
   { level: 8, ...ASI_FEATURE },
   { level: 10, name: 'Fiendish Resilience', summary: 'Choose a damage type: you resist it for good.', subclass: 'fiend' },
   { level: 11, name: 'Third Beam', summary: 'Eldritch Blast fires three beams.' },
@@ -268,12 +280,13 @@ const KITS: StartingKit[] = [
   {
     id: 'a',
     name: 'Robes and Staff',
-    description: 'A quarterstaff and a dagger, no armor. With Armor of Shadows the robes turn blades like leather.',
+    description: 'Robes over leather, a quarterstaff and a dagger.',
     items: [
+      { itemId: 'leather', quantity: 1 },
       { itemId: 'quarterstaff', quantity: 1 },
       { itemId: 'dagger', quantity: 1 },
     ],
-    equipped: { mainHand: 'quarterstaff' },
+    equipped: { armor: 'leather', mainHand: 'quarterstaff' },
     masteredKinds: [],
   },
   {
@@ -314,7 +327,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
     // The picks already known are taken out of the options when the slot is offered, and so are those whose prerequisite is not known (character.ts levelSlots).
     // The Fiend takes the list in its order; the Bound Blade has its own slot with the pact invocations first (a default pick takes the first one offered).
     const opts = INVOCATIONS.filter((x) => x.minLevel <= level).map(optionOf);
-    const slot: ChoiceSlot = { key: invocationKey(i + 1), name: 'Eldritch Invocation', group: 'invocation', subclass: 'fiend', options: opts };
+    const slot: ChoiceSlot = { key: invocationKey(i + 1), name: 'Eldritch Invocation', group: 'invocation', subclass: 'fiend', options: opts.filter((o) => o.id !== 'armor_of_shadows') }; // the Mantle is better
     const blade: ChoiceSlot = { ...slot, subclass: BOUND_BLADE, options: bladeOrder(opts) };
     levelChoices[level] = [...(levelChoices[level] ?? []), slot, blade];
   });
@@ -339,7 +352,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       {
         id: 'warlock_shadow',
         name: 'Shadow Caster',
-        description: 'No armor, Hardy, Armor of Shadows from level 2. Eldritch Blast from afar, Hex on the toughest foe.',
+        description: 'Robes over leather, and Hardy. Eldritch Blast from afar, Hex on the toughest foe.',
         abilities: abilities({ cha: 15, con: 14, dex: 13, wis: 12, int: 10, str: 8 }),
         choices: { startingKit: 'a', invocation1: lessonId('tough') },
         abilityPriority: ['cha', 'con', 'dex'],
@@ -379,7 +392,10 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
       ...(level >= 17 ? { [ARCANUM_9]: { name: 'Mystic Arcanum (9th)', current: 1, max: 1, refresh: 'longRest' } } : {}),
     }),
     shortRestRecovery: {},
-    subclassResources: { [BOUND_BLADE]: bladeResources },
+    subclassResources: {
+      [BOUND_BLADE]: bladeResources,
+      fiend: (level) => (level >= 6 ? { [RESCUE_POOL]: { name: "Dark One's Own Luck", current: 1, max: 1, refresh: 'longRest' } } : ({} as Record<string, ResourcePool>)),
+    },
     subclassCasting: { [BOUND_BLADE]: { castingAbility: 'cha', spellSlots: PACT_SLOTS, preparedSpells: bladePrepared(WARLOCK_PREPARED) } },
     flagsAt: (level, subclass = 'fiend') => (subclass === BOUND_BLADE ? bladeFlags(level) : level >= 3 ? ['pointBlank', 'darkOnesBlessing'] : ['pointBlank']),
     weaponMasteriesAt: () => 0,

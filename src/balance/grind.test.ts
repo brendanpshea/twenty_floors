@@ -5,7 +5,7 @@ import { CASTER_SCREEN } from '../rules/casterScreen';
 import { MORALE, PACE } from '../rules/morale';
 import { LOOKOUTS } from '../rules/lookouts';
 import { SWARM_TUNING } from '../rules/swarm';
-import { setDebugEvents } from './floor';
+import { SKILL_STATS, TALK_STATS, setDebugEvents } from './floor';
 import { measureFloor } from './floorFit.shared';
 type Ev = GameEvent & { text?: string };
 const env = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env ?? {};
@@ -28,6 +28,7 @@ it.skipIf(!env['GRIND'])('REPORT grind', () => {
   for (const pol of (env['GR_POL'] ?? 'expert,naive').split(',')) for (const d of (env['GR_D'] ?? '3,6,9').split(',').map(Number)) {
     const all: GameEvent[] = [];
     setDebugEvents(all, true);
+    for (const t of [SKILL_STATS, TALK_STATS]) for (const k of Object.keys(t)) delete t[k];
     const r = measureFloor(d, (ENCOUNTER_TUNING.depthScale[d - 1] ?? 1) * MULT, RUNS, 7000 + d, pol, env['GR_KIT'] ?? 'a');
     setDebugEvents(undefined);
     const fights: Ev[][] = [];
@@ -54,6 +55,6 @@ it.skipIf(!env['GRIND'])('REPORT grind', () => {
       rounds += R; mop += R - last; if (R >= 6) long++;
     }
     const p = (x: number, y: number) => Math.round((100 * x) / y) + '%';
-    console.log(`${env['FIT_CLASS'] || 'fighter'} ${env['GR_NAME'] ?? (env['GR_OLD'] ? 'old' : env['GR_PACE'] ?? 'new')} ${pol} f${d}: clear ${r.clears}/${r.runs} (boss ${r.bossDeaths} room ${r.roomDeaths}); foes ${(foes / n).toFixed(1)}; hurt/fight ${(hurt / n).toFixed(0)}; lookouts ${posts} help came ${came}; rounds ${(rounds / n).toFixed(1)}; boss ${(bossRounds / Math.max(1, bosses)).toFixed(1)}; 6+ ${p(long, n)}; after last hurt ${(mop / n).toFixed(1)}; routs ${p(rout, n)}; turns/floor ${(turns / RUNS).toFixed(0)}; atk ${p(atk, acts)} shove ${p(push, acts)}`);
+    console.log(`${env['FIT_CLASS'] || 'fighter'} ${env['GR_NAME'] ?? (env['GR_OLD'] ? 'old' : env['GR_PACE'] ?? 'new')} ${pol} f${d}: clear ${r.clears}/${r.runs} (boss ${r.bossDeaths} room ${r.roomDeaths}); foes ${(foes / n).toFixed(1)}; hurt/fight ${(hurt / n).toFixed(0)}; lookouts ${posts} help came ${came}; rounds ${(rounds / n).toFixed(1)}; boss ${(bossRounds / Math.max(1, bosses)).toFixed(1)}; 6+ ${p(long, n)}; after last hurt ${(mop / n).toFixed(1)}; routs ${p(rout, n)}; turns/floor ${(turns / RUNS).toFixed(0)}; atk ${p(atk, acts)} shove ${p(push, acts)}; skills ${JSON.stringify({ ...SKILL_STATS, ...TALK_STATS })}`);
   }
 }, 600000);

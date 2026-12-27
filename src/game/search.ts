@@ -16,8 +16,11 @@ import {
   noticed,
   oneShot,
   pickBodies,
+  disarmSkill,
   rollDisarm,
   rollSearch,
+  searchEdge,
+  searchSkill,
   syncFromCreature,
   trapDefOf,
   type TrapInstance,
@@ -198,13 +201,13 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
     const dc = trapDefOf(trap).disarmDc;
     const answer = await deps.ui.confirm({
       title: `Trapped ${c.label}`,
-      lines: [cacheTrapText(trap), `Disarm: Sleight of Hand DC ${dc}. Fail and it goes off.`],
+      lines: [cacheTrapText(trap), `Disarm: ${disarmSkill(trap, state.pc).skill} DC ${dc}. Fail and it goes off.`],
       confirmLabel: 'Disarm',
       cancelLabel: 'Leave',
     });
     if (!answer.ok || state.finished) return false;
     const r = rollDisarm(trap, syncFromCreature(state.pc, state.player), state.trapRng.fork(`disarm:${trap.id}:${hooks.nextDisarm()}`));
-    const roll = `Sleight of Hand ${r.total} vs DC ${r.dc}`;
+    const roll = `${r.skill} ${r.total} vs DC ${r.dc}`;
     if (r.outcome === 'trigger') {
       ctx.say(`The trap goes off (${roll}).`);
       await springOnWalker(ctx, (e) => hooks.play(e), trap, state.player, { x: c.pos.x - state.player.pos.x, y: c.pos.y - state.player.pos.y });
@@ -224,7 +227,8 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
   }
 
   const roll = rollSearch(syncFromCreature(state.pc, state.player), c.dc, state.floorRng.fork(`search:${c.id}`));
-  const find = foundBy(findOf(state, c), roll.success);
+  const find = foundBy(findOf(state, c), roll.success, { margin: roll.total - roll.dc, depth: state.depth, rng: state.floorRng.fork(`searchmore:${c.id}`) });
+  const skill = searchSkill(state.pc).skill;
   // Boss kit: the bane is always found (the plan made the cache plain to see), and its note says what it is for.
   if (c.bane) find.items = [...find.items, { itemId: c.bane.item, quantity: 1 }];
   c.searched = true;
@@ -242,7 +246,7 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
   ctx.rebuildPlayer();
   deps.audio.play('coins');
   deps.renderer.floatText(c.pos, `+${find.gold} gold`, 'info');
-  ctx.say(`Found: ${names.join(', ')} (Investigation ${roll.total} vs DC ${roll.dc}).${roll.success ? '' : ' Nothing else turned up.'}`);
+  ctx.say(`Found: ${names.join(', ')} (${skill} ${roll.total} vs DC ${roll.dc}).${!roll.success ? ' Nothing else turned up.' : searchEdge(roll.total - roll.dc).gold > 1 ? ' A thorough search: you find extra.' : ''}`);
   const kit = c.bane ? getKit(c.bane.kit) : undefined;
   if (kit) ctx.say(`A note is tied to it: "${kit.hint}"`);
   deps.ui.loot({ source: 'found', gold: find.gold, items: find.items.map((i) => ({ itemId: i.itemId, quantity: i.quantity })) });

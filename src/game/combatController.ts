@@ -23,6 +23,7 @@ import {
   syncCompanion,
   syncFromCreature,
   applyFightRegen,
+  magicalCunning,
   perksOf,
   carryOver,
 } from '../rules';
@@ -559,6 +560,12 @@ export class CombatController {
       state.pc = regen.pc;
       this.ctx.rebuildPlayer();
       this.ctx.say(`${state.pc.build.name} regenerates ${regen.healed} hit point${regen.healed === 1 ? '' : 's'}.`);
+    }
+    const cunning = magicalCunning(state.pc);
+    if (cunning.slots > 0) {
+      state.pc = cunning.pc;
+      this.ctx.rebuildPlayer();
+      this.ctx.say(`Magical Cunning: ${cunning.slots} Pact slot${cunning.slots === 1 ? '' : 's'} back.`);
     }
     if (comp) this.syncCompanionAfterFight();
     if (state.parley) state.parley.surprise = false;

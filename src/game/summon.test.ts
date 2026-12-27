@@ -53,7 +53,7 @@ describe('a summon in the game', () => {
     st.player.actions.push(callSpirit);
     st.player.resources['summon:test'] = { name: 'Gem', current: 1, max: 1, refresh: 'floor' };
     void s.combat.begin(room);
-    expect(await until(() => s.combat.playerTurn || s.combat.combat === null || s.combat.combat.isOver)).toBe(true);
+    expect(await until(() => s.combat.playerTurn)).toBe(true);
 
     void s.combat.selectAction('summon_test');
     expect(await until(() => st.summons.length > 0)).toBe(true);

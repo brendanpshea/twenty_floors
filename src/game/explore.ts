@@ -32,6 +32,7 @@ import {
   useConsumable,
   syncFromCreature,
   takeShortRest,
+  disarmSkill,
   rollDisarm,
   trapEffectText,
   type TrapInstance,
@@ -751,7 +752,7 @@ export class Explore {
   }
 
   /**
-   * "Disarm (Sleight of Hand DC 15)?" then one Sleight of Hand check. Success removes the trap. HOUSE RULE: any failure sets it off
+   * "Disarm (Sleight of Hand DC 15)?" then one check of the best skill for it (disarmSkill). Success removes the trap. HOUSE RULE: any failure sets it off
    * on the hero. Out of a fight only; the bot never tries.
    */
   async disarm(trapId: string): Promise<void> {
@@ -760,15 +761,16 @@ export class Explore {
     if (!trap || trap.spent || state.mode !== 'explore' || state.finished || deps.options.autoplay) return;
     if (cellDistance(state.player.pos, trap.pos) > 1) return;
     const dc = trapDef(trap.kind).disarmDc;
+    const skill = disarmSkill(trap, state.pc).skill;
     const answer = await deps.ui.confirm({
-      title: `Disarm (Sleight of Hand DC ${dc})?`,
+      title: `Disarm (${skill} DC ${dc})?`,
       lines: [`${trap.name}: ${trapEffectText(trap)}.`, 'Fail and it goes off.'],
       confirmLabel: 'Disarm',
       cancelLabel: 'Leave it',
     });
     if (!answer.ok || state.finished) return;
     const r = rollDisarm(trap, syncFromCreature(state.pc, state.player), state.trapRng.fork(`disarm:${trap.id}:${this.disarms++}`));
-    const roll = `Sleight of Hand ${r.total} vs DC ${r.dc}`;
+    const roll = `${r.skill} ${r.total} vs DC ${r.dc}`;
     if (r.outcome === 'success') {
       state.traps.splice(state.traps.indexOf(trap), 1);
       showTrap(this.ctx, trap, true);
@@ -1138,6 +1140,9 @@ export class Explore {
       const fights = item.consumable.fights;
       deps.renderer.floatText('player', item.name, 'info');
       this.ctx.say(`${result.pc.build.name} drinks ${item.name}. Lasts ${fights === 1 ? 'this fight' : `${fights} fights`}.`);
+    } else if (item.consumable.effect === 'rest') {
+      if (result.healed > 0) deps.renderer.floatText('player', `+${result.healed}`, 'heal');
+      this.ctx.say(`${result.pc.build.name} drinks ${item.name}: a short rest in one swallow.`);
     } else {
       const gained = result.pc.hp - before;
       deps.audio.play('heal', { delay: 0.25 });

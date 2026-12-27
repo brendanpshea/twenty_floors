@@ -16,6 +16,7 @@ import { plainGearId, plainGearOf } from './plainGear';
  *    light leather, studded leather. The price is the difference of the SRD list prices of the two armors (a hero who finds plate +1
  *    pays nothing to "tier" it: it is at the top).
  *  - bonus: +1, +2, +3 on a weapon, armor or shield.
+ * A hero with a way with people (perks.ts `tradeLevels`) gets each step a level or two early.
  * The level gates are the gear schedule's (GEAR_SCHEDULE: the balance fit's design), so a hero who spends everything is where the
  * schedule says, or a step behind. The shield's +3 is beyond the schedule (it stops at +2): it opens at SHIELD_PLUS3_LEVEL.
  */
@@ -38,9 +39,9 @@ export const SMITH = {
    * to this game's gold (the arithmetic is in src/balance/smithEconomy.ts).
    */
   price: {
-    weapon: [1100, 3800, 8800],
-    armor: [1900, 5000, 10000],
-    shield: [900, 2800, 6800],
+    weapon: [1100, 2900, 6200],
+    armor: [1900, 3800, 7000],
+    shield: [900, 2200, 5000],
   } as Record<'weapon' | 'armor' | 'shield', number[]>,
   /** Gold per list gold of an item it buys: half its value. */
   sellShare: 0.5,
@@ -123,7 +124,7 @@ function changeText(pc: PlayerCharacter, from: ItemDef, step: Step, slot?: GearS
 
 /** Everything the smith can say about the hero's gear: the upgrades, the gear it cannot change, and what it buys. */
 export function smithModel(pc: PlayerCharacter): SmithModel {
-  const haggle = perksOf(pc).haggle.discount;
+  const { discount: haggle, early } = perksOf(pc).haggle;
   const entries: SmithEntry[] = [];
   const notes: SmithNote[] = [];
   const noted = new Set<string>();
@@ -146,7 +147,8 @@ export function smithModel(pc: PlayerCharacter): SmithModel {
       }
       continue;
     }
-    for (const st of steps) {
+    for (const st0 of steps) {
+      const st = { ...st0, needLevel: Math.max(1, st0.needLevel - early) };
       const price = discountedPrice(st.list, haggle);
       const e: SmithEntry = {
         key: `${slot ?? 'pack'}:${id}:${st.step}`,
@@ -264,12 +266,16 @@ export function sellItem(pc: PlayerCharacter, itemId: string, confirm = false): 
 export function smithAutoBuy(pc: PlayerCharacter, keep = 0): { pc: PlayerCharacter; bought: string[] } {
   // Armor, then the weapon the hero fights with (a bow for an archer), then its other weapons, then the shield.
   const mainSlot = usesBow(pc) ? 'ranged' : 'mainHand';
-  const rank = (e: SmithEntry): number => (e.slot === 'armor' ? 0 : e.slot === mainSlot ? 1 : getItem(e.itemId)?.kind === 'shield' ? 3 : 2);
+  // A Cleric leans on its spells: the shield before the mace. The Fiend Warlock does not fight with a weapon at all.
+  const cls = pc.build.classId;
+  const unarmed = cls === 'warlock' && pc.build.choices['subclass'] !== 'bound_blade';
+  const isWeapon = (e: SmithEntry): boolean => getItem(e.itemId)?.kind === 'weapon';
+  const rank = (e: SmithEntry): number => (e.slot === 'armor' ? 0 : getItem(e.itemId)?.kind === 'shield' ? (cls === 'cleric' ? 1 : 4) : e.slot === mainSlot ? 2 : 3);
   let cur = pc;
   const bought: string[] = [];
   for (let guard = 0; guard < 40; guard++) {
     const pick = smithModel(cur)
-      .entries.filter((e) => e.ok && e.slot !== undefined && e.price <= cur.gold - keep)
+      .entries.filter((e) => e.ok && e.slot !== undefined && !(unarmed && isWeapon(e)) && e.price <= cur.gold - keep)
       .sort((a, b) => rank(a) - rank(b) || (a.step === b.step ? 0 : a.step === 'tier' ? -1 : 1) || a.price - b.price)[0];
     if (!pick) break;
     cur = smithUpgrade(cur, pick.itemId, pick.step, pick.slot);

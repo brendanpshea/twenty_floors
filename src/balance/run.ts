@@ -38,13 +38,14 @@ import {
 } from '../rules';
 import { Rng, hashSeed } from '../core/rng';
 import { simulateFloor, type FloorOptions } from './floor';
+import { fitSkills } from './smithEconomy';
 
 const MAX_POTIONS = 6;
 const MAX_ATTEMPTS = 8;
 
-/** FIT_SMITH=1: the harness hero buys smith upgrades with the gold it would have, instead of getting the schedule's plain gear for free. */
+/** FIT_SMITH=1 (or FIT_SKILLS=1, smithEconomy.ts): the harness hero buys smith upgrades with the gold it would have, instead of getting the schedule's plain gear for free. */
 export function fitSmith(): boolean {
-  return !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SMITH'];
+  return !!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_SMITH'] || fitSkills();
 }
 
 /**

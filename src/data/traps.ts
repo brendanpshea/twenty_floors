@@ -21,12 +21,15 @@ import type { DamageType, ThemeId } from '../core/types';
  *   Other conditions (the stone's Prone) are not applied out of combat either.
  * - Lingering effects: HOUSE RULE (TRAP_LINGER). A few traps, rarely, leave a short condition on the hero that rides into the next
  *   fight (Poisoned darts, a Slowed limb from the net). It runs out after a few rounds of that fight, or at any rest.
+ * - Glyphs: HOUSE RULE, after the SRD's Glyph of Warding. Three warding glyphs that strike the mind: the Glyph of Dread (Wisdom), the Glyph
+ *   of Mazes (Intelligence, and it can leave the hero slowed) and the Glyph of Binding (Charisma). They hit only the creature on them, half on a
+ *   save. They are unpicked with Arcana, Religion or the hero's own spellcasting, whichever is best (or Sleight of Hand, src/rules/traps.ts).
  * - Disarm: HOUSE RULE. The SRD disarms by cutting a wire, wedging a spike or defacing a glyph, with no check. Here that is one
  *   Dexterity (Sleight of Hand) check against the trap's own detect DC, and a failed check sets the trap off on the
  *   disarmer (no second try).
  */
 
-export type TrapId = 'collapsingRoof' | 'fallingNet' | 'fireStatue' | 'hiddenPit' | 'poisonedDarts' | 'rollingStone' | 'spikedPit';
+export type TrapId = 'dreadGlyph' | 'mazeGlyph' | 'soulGlyph' | 'collapsingRoof' | 'fallingNet' | 'fireStatue' | 'hiddenPit' | 'poisonedDarts' | 'rollingStone' | 'spikedPit';
 
 /** One SRD level tier of a trap. */
 export interface TrapTier {
@@ -57,6 +60,7 @@ export interface TrapLinger {
 
 /** Which traps linger, and how often. About one trap in eight that hurts the hero out of combat leaves something behind. */
 export const TRAP_LINGER: Partial<Record<TrapId, TrapLinger>> = {
+  mazeGlyph: { chance: 0.15, condition: 'slowed', rounds: 5, text: 'Your thoughts drag. You are slowed.' },
   fallingNet: { chance: 0.12, condition: 'slowed', rounds: 5, text: 'You are bruised and slowed.' },
   poisonedDarts: { chance: 0.15, condition: 'poisoned', rounds: 10, text: 'The poison lingers. You are poisoned.' },
 }
@@ -69,8 +73,13 @@ export interface TrapDef {
   damageType: DamageType;
   /** What the creature that sets it off is up against. */
   shape: 'self' | 'burst' | 'cone' | 'line';
-  /** The save the victims make (Dexterity), or none. */
+  /** Whether the victims make a save (Dexterity unless `ability` says otherwise). */
   save: boolean;
+  ability?: 'wis' | 'int' | 'cha';
+  /** A magic glyph: Arcana, Religion or spellcasting can unpick it. */
+  glyph?: boolean;
+  /** How often it is drawn against the other traps (1). */
+  weight?: number;
   halfOnSave: boolean;
   /** The condition a failed save puts on the victim. */
   condition?: 'restrained' | 'prone';
@@ -87,7 +96,34 @@ export interface TrapDef {
   tiers: readonly (TrapTier | null)[];
 }
 
+const glyph = (id: TrapId, name: string, ability: 'wis' | 'int' | 'cha', damageType: DamageType, blurb: string): TrapDef => ({
+  id,
+  name,
+  minDepth: 1,
+  damageType,
+  shape: 'self',
+  save: true,
+  ability,
+  glyph: true,
+  weight: 1.5,
+  halfOnSave: true,
+  charges: 1,
+  pit: false,
+  detectDc: 14,
+  disarmDc: 14,
+  blurb,
+  tiers: [
+    { dc: 13, dice: '2d10' },
+    { dc: 15, dice: '4d10' },
+    { dc: 16, dice: '10d10' },
+    { dc: 17, dice: '16d10' },
+  ],
+});
+
 export const TRAPS: readonly TrapDef[] = [
+  glyph('dreadGlyph', 'Glyph of Dread', 'wis', 'psychic', 'A rune fills your head with terror.'),
+  glyph('mazeGlyph', 'Glyph of Mazes', 'int', 'psychic', 'A rune twists your thoughts in knots.'),
+  glyph('soulGlyph', 'Glyph of Binding', 'cha', 'force', 'A rune tears at your very self.'),
   {
     id: 'collapsingRoof',
     name: 'Collapsing Roof',

@@ -1235,7 +1235,11 @@ export interface ItemDef {
         effect: 'heal';
         dice: Dice;
       }
-    | { effect: 'timed'; passives: PassiveEffect[]; fights: number; hover?: boolean };
+    | { effect: 'timed'; passives: PassiveEffect[]; fights: number; hover?: boolean }
+    /** A Spell Scroll: one casting in a fight, with the scroll's save DC and attack bonus (src/data/wares.ts). */
+    | { effect: 'scroll'; spellId: string; dc: number; attack: number }
+    /** Bottled Rest: a Short Rest at once, between fights. */
+    | { effect: 'rest' };
 }
 
 // ---------------------------------------------------------------------------
@@ -3075,9 +3079,11 @@ export interface TalkOfferInfo {
   name: string;
   typeLabel: string;
   line: string;
-  asks: { ask: 'ignore' | 'leave' | 'attack'; label: string; /** What it does, one short line. */ hint: string; /** Chance of success, 0..1. */ chance: number; dc: number }[];
+  asks: { ask: 'ignore' | 'leave' | 'join' | 'attack'; label: string; /** What it does, one short line. */ hint: string; /** Chance of success, 0..1. */ chance: number; dc: number }[];
   /** Chance a failed ask is seen through, 0..1. */
   risk: number;
+  /** Plain talk (no disguise): one try, and a bad miss lets them strike first. */
+  plain?: boolean;
   /** Failed asks so far on this group. */
   fails: number;
   companion?: { id: string; name: string };
@@ -3108,7 +3114,7 @@ export interface CageOfferInfo {
   }[];
 }
 export type CageChoice = { kind: 'do'; id: CageOptionId } | { kind: 'leave' };
-export type TalkChoice = { kind: 'ask'; ask: 'ignore' | 'leave' | 'attack' } | { kind: 'fight' } | { kind: 'back' };
+export type TalkChoice = { kind: 'ask'; ask: 'ignore' | 'leave' | 'join' | 'attack' } | { kind: 'fight' } | { kind: 'back' };
 
 /** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */
 export interface ParleyOfferInfo {

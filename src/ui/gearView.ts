@@ -48,6 +48,8 @@ export function itemStat(item: ItemDef): string {
   }
   if (item.shieldBonus !== undefined) return `Shield · +${item.shieldBonus} AC`;
   if (item.consumable?.effect === 'heal') return `Restores ${item.consumable.dice} hit points`;
+  if (item.consumable?.effect === 'scroll') return 'One casting, in a fight';
+  if (item.consumable?.effect === 'rest') return 'A Short Rest at once';
   if (item.consumable?.effect === 'timed') return `Lasts ${item.consumable.fights} fight${item.consumable.fights === 1 ? '' : 's'}`;
   return '';
 }
@@ -355,7 +357,7 @@ export class GearView {
           actions.append(read);
         }
       }
-      if (def?.consumable && model.canDrink) {
+      if (def?.consumable && def.consumable.effect !== 'scroll' && model.canDrink) {
         const heal = def.consumable.effect === 'heal';
         const drink = button('tf-btn tf-btn--small tf-btn--accent', 'Drink', () => intent({ type: 'drink', itemId: st.itemId }), `Drink ${nameOf(st.itemId)}`);
         drink.dataset['key'] = `drink-${st.itemId}`;

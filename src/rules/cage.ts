@@ -17,9 +17,9 @@ import { abilityMod, proficiencyForLevel } from './util';
  *   Force it       SRD: Strength (Athletics) check, DC 20, to bend the bars. HOUSE RULE: two tries, loud (see NOISE).
  *   Break it       HOUSE RULE: smash it open at once. The beast comes out hostile, but the hero's side acts first (the stealth Ambush turn). Loud.
  *   Knock          SRD (2nd level): the lock opens, no roll. SRD: it makes a loud knock, audible 300 ft: loud. The beast inside is still hostile.
- *   Calm           SRD Influence: Wisdom (Animal Handling) vs DC 15 or the beast's Intelligence, whichever is higher. A calm beast leaves the floor when the cage
+ *   Calm           SRD Influence: Wisdom (Animal Handling) vs DC 13 (HOUSE RULE; the SRD's is 15) or the beast's Intelligence, whichever is higher. A calm beast leaves the floor when the cage
  *                  is opened QUIETLY (the lock picked); a loud opening startles it into a fight. One try.
- *   Befriend       HOUSE RULE: Animal Handling vs DC 20, one try. The beast joins the hero for the rest of the floor (the parley ally, src/rules/parley.ts).
+ *   Befriend       HOUSE RULE: Animal Handling vs DC 17, one try. The beast joins the hero for the rest of the floor (the parley ally, src/rules/parley.ts), heartier the better the hero handles animals.
  *   Animal Friendship (SRD 1st level, Ranger): a beast of Intelligence 3 or less makes a Wisdom save against the spell save DC; charmed, it joins as above.
  *                  HOUSE RULE: the caged group acts as one (one save for all). Uses a slot.
  *   Speak with Animals (SRD 1st level ritual, Ranger): no slot. HOUSE RULE: Advantage on Calm and Befriend, and the beast tells one thing about the floor.
@@ -29,8 +29,8 @@ import { abilityMod, proficiencyForLevel } from './util';
 export const CAGE = {
   lockDc: 15,
   forceDc: 20,
-  calmDc: 15,
-  befriendDc: 20,
+  calmDc: 13,
+  befriendDc: 17,
   /** A pick that misses by this much jams the lock. */
   jamBy: 5,
   /** Tries to bend the bars. */
@@ -183,12 +183,12 @@ export function prisonerReward(seed: number, objectId: string, depth: number): {
 // ------------------------------------------------------------------ the bot
 
 /**
- * What the ranger bot does at a cage; every other class leaves cages alone. A beast cage: Speak with Animals if it can, then Animal Friendship (a beast of
+ * What the bot does at a cage. A beast cage: Speak with Animals if it can, then Animal Friendship (a beast of
  * Intelligence 3 or less), else Befriend when the odds are fair; once the beast is a friend it opens the lock (the quiet way, else Knock, else Break).
  * A prisoner cage: pick the lock when the odds are fair. Null: leave it.
  */
 export function botCageStep(pc: PlayerCharacter, c: CageRuntime, holds: readonly string[]): 'speak' | 'friendship' | 'befriend' | 'pick' | 'knock' | 'force' | 'break' | null {
-  if (pc.build.classId !== 'ranger' || c.status === 'open') return null;
+  if (c.status === 'open') return null;
   const open = (): 'pick' | 'knock' | 'force' | 'break' | null => {
     if (c.status === 'locked' && pickOdds(pc, c) >= 0.3) return 'pick';
     if (cageSpell(pc, 'knock').ok) return 'knock';

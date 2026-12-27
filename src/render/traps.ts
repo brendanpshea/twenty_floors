@@ -22,6 +22,9 @@ interface Item {
   disposables: { dispose(): void }[];
 }
 
+/** The magic glyphs keep a colour of their own, whatever they do: dread violet, maze blue, soul rose. */
+const GLYPH_TINT: Partial<Record<TrapView['kind'], number>> = { dreadGlyph: 0xb67aff, mazeGlyph: 0x5ec8ff, soulGlyph: 0xff6ca8 };
+
 /**
  * Markers for spotted traps (and sprung ones): a faint rune ring on the floor cell, tinted by the trap's damage type, with a
  * small low-poly icon (a lid, a tripwire between two posts, a pressure plate). A sprung trap shows its open pit or a scorch.
@@ -36,7 +39,7 @@ export class TrapMarkers {
     const g = new Group();
     g.position.set(cell.x * CELL + CELL / 2, ground + 0.03, cell.y * CELL + CELL / 2);
     const disposables: { dispose(): void }[] = [];
-    const tint = TINT[view.damageType] ?? NEUTRAL;
+    const tint = GLYPH_TINT[view.kind] ?? TINT[view.damageType] ?? NEUTRAL;
     const keep = <T extends BufferGeometry | Material>(o: T): T => {
       disposables.push(o);
       return o;
@@ -96,6 +99,15 @@ export class TrapMarkers {
       else gb.box(0.8, 0.025, 0.025, tint, { y: 0.05, x: 0.3, z: 0.2, ry: 0.5 });
       if (view.kind === 'collapsingRoof' && view.sprung) for (const [x, z, s] of [[-0.3, -0.2, 0.3], [0.3, 0.25, 0.25], [0.1, -0.4, 0.2]] as const) gb.box(s, s * 0.7, s, 0x6a625a, { x, z, y: s * 0.35, ry: x * 3 });
       if (view.kind === 'fallingNet' && view.sprung) gb.box(1.5, 0.04, 1.5, 0x8a7a58, { y: 0.05 });
+    } else if (view.kind === 'dreadGlyph' || view.kind === 'mazeGlyph' || view.kind === 'soulGlyph') {
+      // A magic glyph: a floating shard over the rune, broken once it has flared.
+      if (!view.sprung) {
+        const shard = new GeoBuilder();
+        shard.cone(0.2, 0.42, 4, tint, { y: 0.66 });
+        shard.cone(0.2, 0.42, 4, tint, { y: 0.45, rx: Math.PI, shade: 0.75 });
+        const lit = shard.build();
+        if (lit) add(lit, new MeshBasicMaterial({ vertexColors: true })); // it gives its own light
+      } else for (const [x, z] of [[-0.2, 0.1], [0.22, -0.12], [0.05, 0.28]] as const) gb.box(0.12, 0.05, 0.12, 0x4a4456, { x, z, y: 0.03, ry: x * 4 });
     } else {
       // A pressure plate: a low slab, pressed in once sprung.
       gb.box(1.0, view.sprung ? 0.03 : 0.07, 1.0, view.sprung ? 0x4a4440 : 0x8a8478, { y: view.sprung ? 0.015 : 0.035 });

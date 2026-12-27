@@ -180,6 +180,8 @@ function armor(id: string, base: string): ItemIconName | undefined {
 export function itemIconFor(item: IconSource): ItemIconName | undefined {
   const base = item.baseId ?? item.id;
   if (item.id.startsWith('arrow_of_slaying')) return 'quiver';
+  if (item.id.startsWith('scroll_')) return 'scroll';
+  if (item.id === 'bottled_rest') return 'potion_moon';
   if (item.kind === 'consumable') return potion(item.id);
   if (item.kind === 'wondrous') return wondrous(item.id, item.slot);
   if (item.kind === 'shield') {

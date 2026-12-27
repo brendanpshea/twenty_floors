@@ -360,7 +360,7 @@ async function openCage(ctx: SessionCtx, o: ObjectState, how: CageHow, tools: Ca
 /** The beast becomes the hero's ally for the floor (the parley ally: it follows, fights, and is gone when the floor ends). */
 function joinHero(ctx: SessionCtx, m: MonsterState): void {
   const { state, deps } = ctx;
-  const c = makeParleyAlly(m.creature);
+  const c = makeParleyAlly(m.creature, handlingBonus(syncFromCreature(state.pc, state.player)));
   deps.renderer.removeEntity(c.id);
   const spot = allySpot(ctx, c.pos);
   if (spot) c.pos = spot;
