@@ -110,7 +110,7 @@ const FEATURES: ClassFeature[] = [
   // HOUSE RULE: the SRD makes Blessed Strikes a choice (Divine Strike or Potent Spellcasting); the Dawnfire cleric gets both, with fire.
   { level: 7, name: 'Blessed Strikes', summary: 'HOUSE RULE: weapon hits and damaging cantrips deal an extra 1d8 fire damage.' },
   { level: 8, ...ASI_FEATURE },
-  { level: 10, name: 'Divine Intervention', summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your god lifts you up with half your hit points instead.' },
+  { level: 10, name: 'Divine Intervention', summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your god lifts you up with half your hit points instead. It breaks petrification too.' },
   // HOUSE RULE: the SRD improves Blessed Strikes once, at 14. The Cleric's one attack a turn fell far behind the martial classes' three.
   { level: 11, name: 'Improved Blessed Strikes', summary: 'HOUSE RULE: the extra fire damage becomes 2d8, and 3d8 at level 16.' },
   { level: 12, ...ASI_FEATURE },

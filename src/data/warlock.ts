@@ -261,7 +261,7 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
   { level: 4, ...ASI_FEATURE },
   { level: 5, name: 'Second Beam', summary: 'Eldritch Blast fires two beams.' },
-  { level: 6, name: "Dark One's Own Luck", summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your patron lifts you up with half your hit points instead.', subclass: 'fiend' },
+  { level: 6, name: "Dark One's Own Luck", summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your patron lifts you up with half your hit points instead. It breaks petrification too.', subclass: 'fiend' },
   { level: 8, ...ASI_FEATURE },
   { level: 10, name: 'Fiendish Resilience', summary: 'Choose a damage type: you resist it for good.', subclass: 'fiend' },
   { level: 11, name: 'Third Beam', summary: 'Eldritch Blast fires three beams.' },
@@ -314,7 +314,7 @@ export interface WarlockHelpers {
   epicBoon: ChoiceSlot;
 }
 
-const RESIST_TYPES: ChoiceOption[] = (['fire', 'cold', 'poison', 'necrotic', 'lightning', 'acid'] as const).map((t) => ({
+const RESIST_TYPES: ChoiceOption[] = (['bludgeoning', 'slashing', 'piercing', 'fire', 'cold', 'lightning', 'poison', 'necrotic', 'acid', 'radiant', 'psychic', 'thunder'] as const).map((t) => ({
   id: t,
   name: t[0]?.toUpperCase() + t.slice(1),
   description: `Resist ${t} damage.`,

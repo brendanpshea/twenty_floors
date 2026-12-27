@@ -88,7 +88,9 @@ export function clericCommand(combat: CombatApi, c: Creature): Command | null {
     }
     const turnable = near(6).filter((h) => ['undead', 'fiend'].includes(typeOf(h) ?? ''));
     const turn1 = get('turn_undead');
-    if (turn1 && combat.round <= 3 && (turnable.length >= 2 || turnable.some((h) => roleOf(h) === 'boss' || roleOf(h) === 'elite')) && turnable.some((h) => !h.conditions.some((x) => x.condition === 'frightened'))) return cmd(turn1);
+    // Not on foes that will shrug it off (a Marilith's Magic Resistance), nor in place of the dragon's breath and claws.
+    const cowed = (h: Creature): boolean => (combat.hitChance('turn_undead', h.id) ?? 0.5) >= 0.45;
+    if (turn1 && !c.resources['_polymorph'] && turnable.some(cowed) && combat.round <= 3 && (turnable.length >= 2 || turnable.some((h) => roleOf(h) === 'boss' || roleOf(h) === 'elite')) && turnable.some((h) => !h.conditions.some((x) => x.condition === 'frightened'))) return cmd(turn1);
     // A wounded companion with no Healing Word at hand, or a boss when the slots are gone: Divine Spark.
     const spark = get('divine_spark_heal');
     const hurt = combat.creatures().find((o) => o !== c && isAlive(o) && areAllies(c, o) && !isSummon(o) && o.hp <= o.maxHp * 0.35);

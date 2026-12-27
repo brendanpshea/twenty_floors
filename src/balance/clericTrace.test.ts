@@ -13,7 +13,8 @@ it.skipIf(!env['CLERIC_TRACE'])('trace', () => {
   const { pc, companion } = arriveAt(depth, 'a');
   const c = toCreature(pc, { x: 0, y: 0 });
   console.log('hero', pc.level, pc.maxHp, 'AC', c.ac, 'equipped', JSON.stringify(pc.equipped), 'slots', JSON.stringify(Object.entries(pc.resources).filter(([k]) => k.startsWith('slot')).map(([k, v]) => k + v.current)));
-  for (let seed = 30000; seed < 30000 + Number(env['TRACE_RUNS'] ?? 4); seed++) {
+  const seed0 = Number(env['TRACE_SEED0'] ?? 30000);
+  for (let seed = seed0; seed < seed0 + Number(env['TRACE_RUNS'] ?? 4); seed++) {
     const evs: unknown[] = [];
     setDebugEvents(evs as never, true);
     const r = simulateFloor(pc, { runSeed: seed, depth, policy: expertPolicy, ...(companion ? { companion: { id: 'blink_dog', stance: 'close', state: companion } } : {}) });

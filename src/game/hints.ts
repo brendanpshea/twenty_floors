@@ -171,7 +171,7 @@ export const HINTS: HintDef[] = [
     id: 'lastStand',
     kind: 'concept',
     combat: true,
-    text: () => 'Last Stand: you survived at 1 HP. It returns next floor.',
+    text: () => 'Last Stand saved you. It returns next floor.',
     anchor: 'player',
     when: (c) => c.state.noticed.has('lastStand'),
     done: () => false,

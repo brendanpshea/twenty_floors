@@ -87,7 +87,11 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   const paladin = paladinUpkeep(combat, c, needsHeal);
   if (paladin) return paladin;
   if (needsHeal && combat.canUse('second_wind').ok) return { type: 'action', actionId: 'second_wind' };
-  if (needsHeal && combat.canUse('spell_healing_word').ok && !(c.resources['_cleric'] && c.hp > c.maxHp * 0.3 && slotsLeft(c.resources) <= 1)) return { type: 'action', actionId: 'spell_healing_word', targetId: c.id };
+  // Both are bonus actions: a potion that heals more goes first, the Word when the potions are gone.
+  const word = c.actions.find((a) => a.id === 'spell_healing_word');
+  const wordAvg = word?.heal ? averageDice(word.heal) : 0;
+  const potion = c.actions.some((a) => a.id.startsWith('drink_') && a.heal && averageDice(a.heal) > wordAvg * 1.5 && missing >= averageDice(a.heal) * 0.6 && combat.canUse(a.id).ok);
+  if (needsHeal && !potion && combat.canUse('spell_healing_word').ok && !(c.resources['_cleric'] && c.hp > c.maxHp * 0.3 && slotsLeft(c.resources) <= 1)) return { type: 'action', actionId: 'spell_healing_word', targetId: c.id };
   const cleric = clericCommand(combat, c);
   if (cleric) return cleric;
   // A healing potion (a bonus action): below half health or when the next round could kill. The potion that fills the gap best is
@@ -123,7 +127,9 @@ export function heroUpkeep(combat: CombatApi, c: Creature): Command | null {
   const castsFree =
     (c.resources['_cleric'] !== undefined && combat.canUse('spell_sacred_flame').ok && combat.validTargets('spell_sacred_flame').length > 0) ||
     (c.defId === 'warlock' && combat.canUse('spell_eldritch_blast').ok && combat.validTargets('spell_eldritch_blast').length > 0);
-  if (!castsFree && combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
+  // A hero with more than one attack swings from inside the grip when it still hits often enough: an escape costs the whole action, and a Marilith grabs again.
+  const swings = (c.resources['_attacks']?.current ?? 1) >= 2 && c.actions.some((a) => a.attack && a.cost === 'action' && a.id.startsWith('atk_') && combat.canUse(a.id).ok && combat.validTargets(a.id).some((id) => (combat.hitChance(a.id, id) ?? 0) >= 0.3));
+  if (!castsFree && !swings && combat.canUse('break_free').ok) return { type: 'action', actionId: 'break_free' };
   // Two-weapon fighting: the off-hand attack follows a main-hand Light attack (a free action with Nick, else the bonus action).
   // The Scimitar of Speed's own Bonus Action attack (no main-hand attack needed) is made the same way.
   for (const off of c.actions.filter((a) => a.effects?.includes('offhand') || a.effects?.includes('bonusAttack'))) {
@@ -219,7 +225,7 @@ function paladinUpkeep(combat: CombatApi, c: Creature, needsHeal: boolean): Comm
   const unholy = hostiles.filter((h) => ['undead', 'fiend'].includes(MONSTERS.find((m) => m.id === h.defId)?.type ?? '') && Math.max(Math.abs(h.pos.x - c.pos.x), Math.abs(h.pos.y - c.pos.y)) <= 6);
   const bigUnholy = unholy.some((h) => ['elite', 'boss'].includes(MONSTERS.find((m) => m.id === h.defId)?.role ?? ''));
   const unholyFight = unholy.length >= 2 || bigUnholy;
-  if (combat.round <= 2 && unholyFight && !combat.turn.actionUsed && unholy.some((h) => !h.conditions.some((x) => x.condition === 'frightened' && x.sourceId === c.id)) && combat.canUse('turn_the_unholy').ok) {
+  if (combat.round <= 2 && unholyFight && !combat.turn.actionUsed && unholy.some((h) => !h.conditions.some((x) => x.condition === 'frightened' && x.sourceId === c.id) && (combat.hitChance('turn_the_unholy', h.id) ?? 0.5) >= 0.45) && combat.canUse('turn_the_unholy').ok) {
     return { type: 'action', actionId: 'turn_the_unholy' };
   }
   const sacredSpare = !unholyFight || (c.resources['channelDivinity']?.current ?? 0) >= 2;

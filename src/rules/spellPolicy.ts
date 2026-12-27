@@ -3,7 +3,7 @@ import { isArcher } from './archer';
 import { MONSTERS } from '../data/monsters';
 import { damageAgainst } from './ai';
 import { averageDice } from './dice';
-import { concentratingOn, isSpellAction } from './spells';
+import { concentratingOn, fxVal, isSpellAction } from './spells';
 import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { warlockCommand } from './warlockPolicy';
 import { slotsLeft } from './slots';
@@ -72,6 +72,15 @@ function itemSpellCommand(combat: CombatApi, c: Creature): Command | null {
     if (!combat.canUse(w.id).ok) continue;
     for (const id of combat.validTargets(w.id)) baseline = Math.max(baseline, expected(combat, w, combat.creature(id) as Creature));
   }
+  // A caster's cantrip is its weapon (every beam of an Eldritch Blast): a wand must beat that too.
+  for (const w of c.actions) {
+    if (!isSpellAction(w) || w.uses || w.slot || w.cost !== 'action' || w.id.startsWith('itemspell_') || !(w.attack || w.save) || w.targeting.kind !== 'creature' || !combat.canUse(w.id).ok) continue;
+    const beams = parseInt(fxVal(w, 'beams') ?? '1', 10);
+    for (const id of combat.validTargets(w.id)) baseline = Math.max(baseline, beams * expected(combat, w, combat.creature(id) as Creature));
+  }
+  // An item's control spell never replaces a concentration worth keeping (a called spirit, a conjuration).
+  const held = concentratingOn(c);
+  const holding = held !== null && !/mark|hex/i.test(held);
   type Pick = { a: ActionDef; t?: Creature; point?: GridPos; score: number };
   let best: Pick | undefined;
   const consider = (p: Pick): void => {
@@ -91,6 +100,7 @@ function itemSpellCommand(combat: CombatApi, c: Creature): Command | null {
       continue;
     }
     const control = a.applies !== undefined || fx.includes('web') || a.id.endsWith('_web') || a.id.endsWith('_hold_person') || a.id.endsWith('_wall_of_fire');
+    if (control && !a.damage && holding) continue;
     if (a.targeting.kind === 'point') {
       const range0 = a.targeting.range === 0;
       const centers: GridPos[] = range0 && a.targeting.area.shape === 'sphere' ? [c.pos] : hostiles.map((h) => h.pos);
@@ -388,7 +398,9 @@ export function spellCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Com
         if (friendInside(combat, c, cells)) continue;
         const inside = hostiles.filter((h) => cells.some((q) => q.x === h.pos.x && q.y === h.pos.y));
         // A level 3 or higher slot goes on a group of three or more (two when a boss is among them).
-        const need = a.slot && a.slot.level >= 3 && !inside.some((h) => h.level >= 1) ? 3 : 2;
+        // A Cleric with slots to spare burns a lone big foe too: nothing else it has uses them.
+        const lone = c.resources['_cleric'] !== undefined && slotsLeft(c.resources) >= 5 && inside.some((h) => h.resources['_boss'] !== undefined || roleOfDef(h) === 'elite');
+        const need = lone ? 1 : a.slot && a.slot.level >= 3 && !inside.some((h) => h.level >= 1) ? 3 : 2;
         if (inside.length < need) continue;
         const score = inside.reduce((s, h) => s + expected(combat, a, h), 0);
         if (score > baseline * lost * 1.1) consider({ a, point: p, score });

@@ -5525,6 +5525,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
         // Second failure of a two-stage effect (Petrifying Gaze): the condition becomes the worse one, with no further save.
         const next = cond.thenOnFail.condition;
         removeCondition(c, cond);
+        // HOUSE RULE: stone ends the fight for the hero at any health, so what saves it from 0 hit points answers this too: the caster's rescue, else Last Stand.
+        const saver = next === 'petrified' && c.faction === 'player' ? [RESCUE_POOL, 'lastStand'].find((k) => (c.resources[k]?.current ?? 0) > 0) : undefined;
+        if (saver) {
+          const pool = c.resources[saver] as { current: number; name: string };
+          pool.current -= 1;
+          feature(c, saver, pool.name);
+          log(`${pool.name}! ${c.name} shakes off the stone.`);
+          continue;
+        }
         if (!immuneTo(c, next, cond.sourceId !== undefined ? byId.get(cond.sourceId) : undefined)) {
           c.conditions.push(makeCondition(next, null, cond.sourceId));
           emit({ type: 'conditionAdded', creatureId: c.id, condition: next });
