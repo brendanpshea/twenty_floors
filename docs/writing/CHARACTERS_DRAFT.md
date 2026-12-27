@@ -1,6 +1,7 @@
 # Characters in the dungeon: fifth draft
 
-Built so far: the conversation card, the three quests and Philon (docs/DESIGN.md, "Characters"). The others are text and design only.
+Built so far: the conversation card, the three quests, Philon, Nasir and Vaf (docs/DESIGN.md, "Characters"). Their lines in the game are
+the ones in `src/data/characters`, which have moved on a little from these. Quill is text and design only.
 
 ## The idea
 A character is a break between fights: half a minute, a laugh, and a decision about where to go next on this floor.

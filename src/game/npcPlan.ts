@@ -1,15 +1,18 @@
 import { Rng, hashSeed } from '../core/rng';
 import { CellKind, type GridPos, type StoryProgress } from '../core/types';
-import { LANDLORD, characterDef, type CharacterDef, type Meeting, type QuestKind } from '../data/characters';
+import { characterDef, type CharacterDef, type Meeting, type NamedFoe, type QuestKind } from '../data/characters';
 import { MONSTERS } from '../data/monsters';
 import { stillConnected } from '../gen/hazards';
 import { floodReach } from '../gen/nav';
 import { compass } from '../rules/cage';
 import { CHARACTER_RULE, characterFor } from '../rules/characters';
 import { HANDED_TYPES, pluralName } from '../rules/foeWords';
+import { baneForFloor, kitOf } from '../rules/bossKits';
+import { getItem } from '../rules/items';
 import { ENCOUNTER_TUNING } from '../rules/encounters';
 import { theName } from '../rules/bossNames';
 import { instantiateMonster } from '../rules/monster';
+import { isParleyAlly } from '../rules/parley';
 import { instantiateObject } from '../rules/objects';
 import { newCage } from '../rules/cage';
 import { escaperId } from './escape';
@@ -43,6 +46,11 @@ export interface NpcState {
   told: string;
   /** What it answered about the floor (it says the same again). */
   floorLine?: string;
+  /** Wares still free to take from its table, and those gone from it. */
+  picks: number;
+  sold: string[];
+  /** The hero robbed it: it fights, and the run sees no more of it. */
+  crossed: boolean;
   quest: {
     kind: QuestKind;
     status: QuestStatus;
@@ -60,8 +68,8 @@ export interface NpcState {
 
 export const QUEST_CHEST_ID = 'chest_quest';
 export const QUEST_CAGE_ID = 'cage_quest';
-/** What stands in for a prisoner of the cage that is a character of its own. */
-export const BOY = { name: 'The boy', face: 'hero_human_5', visual: { model: 'hero_rogue', scale: 0.72, skin: 0xe8b48c, folk: { kind: 'human' as const, skin: 0xe8b48c, hair: 0x5a3a22, style: 'short' as const }, hide: ['Cape', 'Hood', 'Knife', 'Crossbow', 'Throwable'] } };
+/** The character a creature on the floor is (it fights the hero, or walks along), or undefined. */
+export const characterOf = (c: { id: string }): CharacterDef | undefined => (c.id.startsWith('npc_') ? characterDef(c.id.slice(4)) : undefined);
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
@@ -143,7 +151,7 @@ export function planNpc(state: FloorState, story: StoryProgress | undefined, for
   }
   if (!pos) return null;
 
-  const quest = setQuest(state, lines.quest.kind, rng, pos, roomId, usable.filter((r) => r.role !== 'entrance' && r.id !== roomId).map((r) => r.id));
+  const quest = setQuest(state, lines.quest.kind, lines.quest.foe, rng, pos, roomId, usable.filter((r) => r.role !== 'entrance' && r.id !== roomId).map((r) => r.id));
   if (!quest) return null;
   const roomWords = (p: GridPos): string => `the room to the ${compass(pos as GridPos, p)}`;
   const inQuest = inRoom(quest.roomId);
@@ -155,6 +163,8 @@ export function planNpc(state: FloorState, story: StoryProgress | undefined, for
   };
   const boss = state.monsters.find((m) => m.boss);
   const target = state.monsters.find((m) => m.creature.id === quest.targetId);
+  const kit = boss ? kitOf(boss.creature) : undefined;
+  const bane = boss && kit ? getItem(baneForFloor(plan.seed, kit, boss.creature.defId))?.name : undefined;
   const words: Record<string, string> = {
     room: roomWords(quest.pos),
     foes: groupName(inQuest),
@@ -163,12 +173,13 @@ export function planNpc(state: FloorState, story: StoryProgress | undefined, for
     kicker: groups[0] ? oneOf(groups[0]) : 'Somebody',
     dir: compass(pos, plan.exit),
     boss: boss ? cap(lower(theName(boss.creature)).startsWith('the ') ? theName(boss.creature).toLowerCase() : theName(boss.creature)) : '',
+    bane: bane ? `${/^[aeiou]/i.test(bane) ? 'an' : 'a'} ${bane}` : '',
     bailiffs: quest.bailiff ? pluralName(MONSTERS.find((d) => d.id === quest.bailiff)?.name ?? 'friend') : 'friends',
   };
-  return { def: who.def, meeting: who.meeting, lines, pos, roomId, words, talked: false, gone: false, asked: new Set(), told: '', quest };
+  return { def: who.def, meeting: who.meeting, lines, pos, roomId, words, talked: false, gone: false, asked: new Set(), told: '', picks: 0, sold: [], crossed: false, quest };
 }
 
-function setQuest(state: FloorState, kind: QuestKind, rng: Rng, npc: GridPos, npcRoom: number, rooms: number[]): NpcState['quest'] | null {
+function setQuest(state: FloorState, kind: QuestKind, foe: NamedFoe | undefined, rng: Rng, npc: GridPos, npcRoom: number, rooms: number[]): NpcState['quest'] | null {
   const { plan } = state;
   const members = (id: number): MonsterState[] => state.monsters.filter((m) => m.roomId === id);
   const made = (roomId: number, pos: GridPos, targetId: string, more: { bailiff?: string } = {}): NpcState['quest'] => ({ kind, status: 'new', settled: false, roomId, pos: { ...pos }, targetId, debt: 'none', ...more });
@@ -178,22 +189,28 @@ function setQuest(state: FloorState, kind: QuestKind, rng: Rng, npc: GridPos, np
   const pool = rng.shuffle([...(plain.length > 0 ? plain : guarded)]);
 
   if (kind === 'kill') {
-    for (const id of pool) {
+    if (!foe) return null;
+    // One of the floor's own takes the name: somebody with hands, where there is such a group; else (and for a dead man) an undead stands in.
+    const leadOf = (id: number): MonsterState => members(id).reduce((b, m) => (strength(m) > strength(b) ? m : b));
+    const first = foe.undead ? pool : [...pool].sort((a, b) => Number(handed(leadOf(b))) - Number(handed(leadOf(a))));
+    for (const id of first) {
       const group = members(id);
-      const lead = group.reduce((b, m) => (strength(m) > strength(b) ? m : b));
-      if (state.escape && escaperId(state.escape) === lead.creature.id) continue;
-      const def = landlordDef(state, lead);
-      if (!def) continue;
-      const c = instantiateMonster(def, lead.creature.id, { ...lead.creature.pos });
-      c.name = LANDLORD.name;
-      c.epithet = LANDLORD.name;
+      const lead = leadOf(id);
+      if ((state.escape && escaperId(state.escape) === lead.creature.id) || state.lock?.carrierId === lead.creature.id) continue;
+      if (foe.undead || !handed(lead)) {
+        const def = deadDef(state, lead);
+        if (!def) continue;
+        lead.creature = instantiateMonster(def, lead.creature.id, { ...lead.creature.pos });
+        lead.def = def;
+      }
+      const c = lead.creature;
+      c.name = foe.name;
+      c.epithet = foe.name;
       c.maxHp = Math.round(c.maxHp * CHARACTER_RULE.foeHp);
       c.hp = c.maxHp;
       const mates = group.filter((m) => m !== lead);
       const weakest = (list: MonsterState[]): MonsterState | undefined => list.filter((m) => !m.boss).reduce<MonsterState | undefined>((b, m) => (!b || strength(m) < strength(b) ? m : b), undefined);
-      const bailiff = (weakest(mates.filter(handed)) ?? weakest(state.monsters.filter((m) => m !== lead && handed(m))) ?? weakest(state.monsters.filter((m) => m !== lead)))?.creature.defId;
-      lead.creature = c;
-      lead.def = def;
+      const bailiff = foe.bargains ? (weakest(mates.filter(handed)) ?? weakest(state.monsters.filter((m) => m !== lead && handed(m))) ?? weakest(state.monsters.filter((m) => m !== lead)))?.creature.defId : undefined;
       return made(id, c.pos, c.id, bailiff ? { bailiff } : {});
     }
     return null;
@@ -235,8 +252,15 @@ function detour(state: FloorState, id: number, len: (a: GridPos, b: GridPos) => 
   return c ? len(state.plan.entrance, c) + len(c, state.plan.exit) : 0;
 }
 
+/** The kind of creature that comes to a robbed character's help: the strongest of the floor's own with hands, else of any (never the boss, nor a named foe). */
+export function guardKind(state: FloorState): MonsterState['def'] {
+  const own = state.monsters.filter((m) => !m.boss && !m.creature.epithet && !isParleyAlly(m.creature) && m.def && !/swarm/i.test(m.def.name));
+  const pool = own.some(handed) ? own.filter(handed) : own;
+  return pool.reduce<MonsterState | undefined>((b, m) => (!b || strength(m) > strength(b) ? m : b), undefined)?.def;
+}
+
 /** The dead man who stands in for the strongest of a group: an undead of about its strength, one of this floor's own if there is one. */
-function landlordDef(state: FloorState, lead: MonsterState): MonsterState['def'] {
+function deadDef(state: FloorState, lead: MonsterState): MonsterState['def'] {
   const want = strength(lead);
   const depth = state.depth;
   const ok = MONSTERS.filter((d) => d.type === 'undead' && d.size === 'medium' && !/swarm|shadow|ghost|specter|wisp|wraith|mummy/i.test(d.id) && depth >= (ENCOUNTER_TUNING.monsterMinDepth[d.id] ?? 1) && d.xp <= want * 1.5);

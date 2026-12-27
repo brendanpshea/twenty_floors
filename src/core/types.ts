@@ -1684,7 +1684,7 @@ export interface VictorySummary {
 export interface CharacterStory {
   met: number;
   shown: number;
-  ends: ('none' | 'done' | 'refused' | 'failed')[];
+  ends: ('none' | 'done' | 'refused' | 'failed' | 'crossed')[];
 }
 /** By character id (src/data/characters). */
 export type StoryProgress = Record<string, CharacterStory>;
@@ -2915,7 +2915,7 @@ export type GearIntent = Extract<HubIntent, { type: 'equip' | 'unequip' | 'attun
 /** One pickup batch, for the loot pop-up. The log line is separate. */
 export interface LootEvent {
   /** Where it came from: an ordinary chest, the boss's hoard, or something else found. */
-  source: 'chest' | 'boss' | 'found' | 'vault' | 'key';
+  source: 'chest' | 'boss' | 'found' | 'vault' | 'key' | 'gift';
   gold: number;
   items: { itemId: string; quantity: number }[];
 }

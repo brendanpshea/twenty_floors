@@ -440,7 +440,7 @@ or red (foe) ring and a letter badge so who is who is never in doubt. The win an
   ('auto', 'on', 'off') forces it for tests; `parleyFloors.test.ts` (`PARLEYFLOORS=1`) compares parley floors with the same floors under a bane.
 
 ### Characters (floors 2-19, HOUSE RULE)
-Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and every line it says is data (`src/data/characters`); so far there is one, Philon.
+Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and every line it says is data (`src/data/characters`): Philon, Nasir and Vaf. A run draws two of them from its seed.
 
 - **When.** Each character's three meetings fall on floors drawn from the run's seed (`src/rules/characters.ts`), never on a parley floor. The run (and its save) remembers which
   meetings were had and how each quest ended; the next meeting has a question about it. A character walked past turns up again as if for the first time.
@@ -454,6 +454,12 @@ Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and ever
 - **Talk a while** holds the questions with no use in play. Which have been asked is kept on the device over all runs, and new ones come first.
 - **Philon.** (1) His landlord has the key to his chains: fight, pay 0.6 of a chest's gold, or promise to pay, in which case he waits at the stairs with two bailiffs and wants half as much
   again. Freed, Philon can come along until the stairs. (2) A boy in a cage; the reward is a purse. (3) His lamp; the reward is every trap on the floor shown and a consumable, and he leaves.
+- **Nasir** sells three things from his table at the apothecary's prices (a curio among them from the second meeting). (1) His order book; the reward is one thing from the table.
+  (2) Pip in a cage; the same again. (3) Auntie Cudgel, one of the floor's own under that name; the reward is a magic item that suits the hero.
+- **Vaf** (1) wants the last page of his book; the reward is his bookmark, the strongest Spell Scroll of the depth. (2) Shirin in a cage; the reward is one more Short Rest on the floor.
+  (3) The Critic, a named foe; freed, he comes along until the stairs.
+- **Crossing one.** Nasir's cashbox and a page of Vaf's books can be taken, after one plain warning whose button says he will fight. The hero keeps the thing; he fights at once (Nasir with two
+  of the floor's own creatures), and the run sees no more of him.
 - The bot meets nobody, so the balance tables are without characters.
 - Try one with `?npc=philon:2&depth=9`.
 

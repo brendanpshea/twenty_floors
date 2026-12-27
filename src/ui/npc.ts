@@ -3,7 +3,7 @@ import './npc.css';
 import type { NpcTalkInfo } from '../core/types';
 import { h } from './dom';
 import { createIcon } from './icons';
-import { ensureMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
+import { ensureMonsterAtlas, loadMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
 import { portraitEl } from './portraits';
 
 /**
@@ -29,7 +29,11 @@ export class NpcCard {
     const port = h('div', `tf-bi-port${info.ghost ? ' tf-npc-ghost' : ''}`);
     const mp = h('div', 'tf-mport');
     if (info.face) port.append(portraitEl(info.face, 72));
-    else if (info.defId && setMonsterPortrait(mp, info.defId, info.key, info.depth, 'target')) port.append(mp);
+    else if (info.defId && setMonsterPortrait(mp, info.defId, info.key, info.depth, 'target')) {
+      // It may be a creature of another depth: its own sheet, not only this floor's.
+      void loadMonsterAtlas(Number(mp.dataset['matlas']));
+      port.append(mp);
+    }
     else port.append(h('div', 'tf-bi-letter', info.name.charAt(0)));
     const names = h('div', 'tf-bi-names');
     names.append(h('div', 'tf-bi-name', info.name), h('div', 'tf-bi-type', info.role));
@@ -59,7 +63,8 @@ export class NpcCard {
         b.classList.add('is-off');
       } else {
         b.addEventListener('click', () => finish(o.id));
-        if (!first && !o.asked) first = b;
+        // Never on a choice that starts a fight: a key held down must not make it.
+        if (!first && !o.asked && o.kind !== 'warn') first = b;
       }
       list.append(b);
     }

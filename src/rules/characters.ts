@@ -12,6 +12,8 @@ export const CHARACTER_RULE = {
   enabled: true,
   minFloor: 2,
   maxFloor: 19,
+  /** How many of the characters a run draws. */
+  perRun: 2,
   /** The landlord's price, as a share of the floor's chest gold, and what it grows to when the hero promised to pay later. */
   payShare: 0.6,
   lateFee: 1.5,
@@ -19,10 +21,18 @@ export const CHARACTER_RULE = {
   purseShare: 0.4,
   /** A named foe's hit points over the creature it stands in for. */
   foeHp: 1.25,
+  /** Nasir's cashbox, as a share of the floor's chest gold. */
+  cashShare: 1,
 };
 
 const newStory = (): CharacterStory => ({ met: 0, shown: 0, ends: [] });
 export const storyOf = (p: StoryProgress | undefined, id: string): CharacterStory => p?.[id] ?? newStory();
+
+/** The characters of a run: some of them, drawn from its seed, and any its story has already begun with. */
+export function castOf(runSeed: number, story?: StoryProgress): CharacterDef[] {
+  const drawn = new Rng(hashSeed(runSeed, 'characters')).shuffle([...CHARACTERS]).slice(0, CHARACTER_RULE.perRun);
+  return CHARACTERS.filter((c) => drawn.includes(c) || story?.[c.id] !== undefined);
+}
 
 /** The floors on which a character's meetings fall due in this run. */
 export function dueFloors(runSeed: number, def: CharacterDef): number[] {
@@ -34,11 +44,14 @@ export function dueFloors(runSeed: number, def: CharacterDef): number[] {
 export function characterFor(runSeed: number, plan: Pick<FloorPlan, 'depth' | 'theme' | 'lair' | 'parley'>, story: StoryProgress | undefined): { def: CharacterDef; meeting: number } | null {
   if (!CHARACTER_RULE.enabled || plan.depth < CHARACTER_RULE.minFloor || plan.depth > CHARACTER_RULE.maxFloor) return null;
   if (plan.lair || plan.theme === 'lair' || plan.parley) return null;
-  for (const def of CHARACTERS) {
+  // Two due at once: the one that has waited longest, and the other on the next floor.
+  const waiting = castOf(runSeed, story).flatMap((def) => {
     const s = storyOf(story, def.id);
-    const due = dueFloors(runSeed, def).filter((f) => f <= plan.depth).length;
-    if (due > s.shown && s.met < def.meetings.length) return { def, meeting: s.met + 1 };
-  }
+    const since = dueFloors(runSeed, def)[s.shown];
+    return since !== undefined && since <= plan.depth && s.met < def.meetings.length && !s.ends.includes('crossed') ? [{ def, meeting: s.met + 1, since }] : [];
+  });
+  waiting.sort((a, b) => a.since - b.since);
+  if (waiting[0]) return { def: waiting[0].def, meeting: waiting[0].meeting };
   return null;
 }
 
@@ -49,7 +62,7 @@ export function rememberMeeting(p: StoryProgress | undefined, id: string, talked
   return { ...(p ?? {}), [id]: next };
 }
 
-const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed'];
+const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed', 'crossed'];
 
 /** The story of a save, or undefined when it is absent or damaged (the characters then start afresh). */
 export function validStory(v: unknown): StoryProgress | undefined {

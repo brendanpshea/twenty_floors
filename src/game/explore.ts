@@ -524,7 +524,7 @@ export class Explore {
     if (this.occupied || this.ctx.state.mode !== 'explore') return;
     this.puzzleOpen = true;
     try {
-      await runNpc(this.ctx);
+      await runNpc(this.ctx, { beginCombat: (m) => this.hooks.beginCombat(m), ...(this.hooks.alert ? { alert: this.hooks.alert } : {}) });
     } finally {
       this.puzzleOpen = false;
     }

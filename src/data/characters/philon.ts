@@ -13,6 +13,7 @@ export const PHILON: CharacterDef = {
   seen: 'An old man you can see through lifts one hand, as if asking permission.',
   face: 'hero_human_6',
   ghost: true,
+  allyId: 'specter',
   visual: {
     model: 'hero_mage',
     scale: 1.1,
@@ -31,6 +32,7 @@ export const PHILON: CharacterDef = {
   meetings: [
     {
       greeting: "Good evening. I'm sorry about the chains. I've tried carrying them, but then I have to tiptoe, and people seem to find that worse.",
+      knows: 'finds',
       floor: {
         all: "I've put my head through most of the walls. There's a chest nobody has found in {chest}, and I'd mind my feet in {trap}.",
         some: "I've put my head through most of the walls. There's a chest nobody has found in {chest}.",
@@ -44,6 +46,10 @@ export const PHILON: CharacterDef = {
       ],
       quest: {
         kind: 'kill',
+        foe: { name: 'The Landlord', undead: true, bargains: true },
+        reward: 'ally',
+        met: 'The Landlord had a small key on his belt. It fits no door you have seen. It might fit a chain.',
+        tell: 'I have your key.',
         goal: "Get the key from Philon's landlord",
         back: 'Tell Philon he is free',
         ask: "My landlord has the key to these. He's dead as well, but he still collects. He's in {room}{with}, and he'll say I owe him two hundred years.",
@@ -61,6 +67,7 @@ export const PHILON: CharacterDef = {
     },
     {
       greeting: "Oh, how nice! I didn't scream, did you notice? You came round the corner so suddenly. You do rather loom.",
+      knows: 'stairs',
       floor: {
         all: 'The stairs are {dir} of here. {boss} sleeps in front of them. I asked very nicely, and was told a word I had to look up.',
         none: "The stairs are {dir} of here. There's nothing in the way now. It's very quiet. I hope nobody minds.",
@@ -78,6 +85,15 @@ export const PHILON: CharacterDef = {
       },
       quest: {
         kind: 'rescue',
+        captive: {
+          face: 'hero_human_5',
+          visual: { model: 'hero_rogue', scale: 0.72, skin: 0xe8b48c, folk: { kind: 'human', skin: 0xe8b48c, hair: 0x5a3a22, style: 'short' }, hide: ['Cape', 'Hood', 'Knife', 'Crossbow', 'Throwable'] },
+          inside: 'A boy sits inside, sorting pebbles by size.',
+          out: 'The boy climbs out and pockets his pebbles. "Thanks! I have to go, or there\'ll be no supper."',
+        },
+        reward: 'purse',
+        met: 'The boy runs for the way out, and is very quiet about it.',
+        tell: 'The boy is out.',
         goal: 'Free the boy in the cage',
         back: 'Tell Philon the boy is safe',
         ask: "There's a boy in a cage in {room}. I told {foes} I objected. I said it twice. They walked through me, and somebody sneezed.",
@@ -94,6 +110,7 @@ export const PHILON: CharacterDef = {
     },
     {
       greeting: "I shouted at someone! {kicker} was kicking a bucket about at bedtime. I said, 'Stop that!' And it stopped. I had to go and sit in a wall.",
+      knows: 'foes',
       floor: {
         all: "I've been through every wall to count them. There are {n} lots of them left, and I've put them all on your map. Only two noticed me.",
         none: "I've been through every wall, and there's nobody left. You must be tired. Do sit down, if you can find something that isn't sticky.",
@@ -111,6 +128,9 @@ export const PHILON: CharacterDef = {
       },
       quest: {
         kind: 'fetch',
+        reward: 'traps',
+        met: 'a plain clay lamp with a thumbprint in the handle',
+        tell: 'Is this your lamp?',
         goal: "Find Philon's clay lamp",
         back: 'Take Philon his lamp',
         ask: "My lamp is in {room}, if nobody's thrown it out. It's a plain thing. It has my thumbprint in the handle, from before it was fired.",
