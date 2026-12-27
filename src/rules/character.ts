@@ -1095,15 +1095,15 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       effects: ['brand'],
     });
   }
-  // Tireless (Ranger 10): a Magic action for temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
+  // Tireless (Ranger 10; HOUSE RULE: a bonus action, and the Ranger's level on top):  temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
   if (resources['tireless']) {
-    const dice = `1d8${abilityMod(abilities.wis) >= 0 ? '+' : ''}${abilityMod(abilities.wis) === 0 ? '' : abilityMod(abilities.wis)}`;
+    const dice = `1d8+${Math.max(1, abilityMod(abilities.wis) + pc.level)}`;
     actions.push({
       id: 'tireless',
       name: 'Tireless',
-      description: `Action: gain ${dice} temporary hit points.`,
+      description: `Bonus action: gain ${dice} temporary hit points.`,
       icon: 'heal',
-      cost: 'action',
+      cost: 'bonus',
       targeting: { kind: 'self' },
       uses: { resource: 'tireless', amount: 1 },
       effects: ['falseLife', `tempHp:${dice}`],

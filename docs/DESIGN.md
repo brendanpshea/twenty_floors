@@ -707,4 +707,6 @@ The fighter wins with armor and three swings a turn. Every other hero gets some 
 ### Casters on their own (HOUSE RULES)
 
 - Fiend Warlock: **Infernal Mantle** (level 1: Armor Class 13 + Charisma in no or light armor, plus the armor's magic bonus), **Magical Cunning** (level 2, plays itself after a fight that leaves no Pact slots; both patrons), **Dark One's Own Luck** (level 6: once per long rest, up again with half its hit points instead of falling).
+- Fiend, first floor: **Dark One's Blessing** from level 1 (SRD: 3), and Agonizing Blast can be taken at level 1 (SRD: 2; the default pick, Hardy comes at 2).
+- Ranger: **Second Nature** (level 9: Hunter's Mark needs no concentration, so it stands beside a conjuration), **Tireless** (10) is a bonus action and adds the Ranger's level, Colossus Slayer deals 2d8 from 13, and **Master Hunter** (18) is a third attack.
 - Cleric: Blessed Strikes also on damaging cantrips, 1d8 at 7, 2d8 at 11, 3d8 at 16; **Divine Intervention** (level 10) is the same rescue as Dark One's Own Luck (`RESCUE_POOL`).

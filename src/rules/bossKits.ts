@@ -677,8 +677,8 @@ export const LATE_BOSS = {
     mummy_lord: 0.15, 'mummy_lord@14': 0, 'mummy_lord@15': 0, 'mummy_lord@16': 0.1,
     lich: 0.6,
   } as Record<string, number>,
-  /** Effective floors past 9 by depth (the bump is linear in this; the golem floors 10-13 need more than one a floor). */
-  steps: { 10: 12, 11: 12, 12: 18, 13: 15, 14: 6, 15: 8.5, 16: 10.5, 17: 8.5, 18: 7.5, 19: 11 } as Record<number, number>,
+  /** Effective floors past 9 by depth (the bump is linear in this; the golem floors 10-13 need more than one a floor). 10, 11, 13 and 19 lowered on 27 December 2026, for heroes who pay for their gear. */
+  steps: { 10: 8, 11: 8.5, 12: 18, 13: 12, 14: 6, 15: 8.5, 16: 10.5, 17: 8.5, 18: 7.5, 19: 7 } as Record<number, number>,
 };
 
 export function toughenLateBoss(boss: Creature, depth: number): void {

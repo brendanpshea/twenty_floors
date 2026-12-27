@@ -3,6 +3,7 @@ import type { GameEvent } from '../core/types';
 import { ENCOUNTER_TUNING, TERRAIN_TUNING } from '../rules';
 import { CASTER_SCREEN } from '../rules/casterScreen';
 import { MORALE, PACE } from '../rules/morale';
+import { LATE_BOSS } from '../rules/bossKits';
 import { LOOKOUTS } from '../rules/lookouts';
 import { SWARM_TUNING } from '../rules/swarm';
 import { SKILL_STATS, TALK_STATS, setDebugEvents } from './floor';
@@ -14,7 +15,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
  * How long and how samey fights are (opt-in: GRIND=1): rounds a fight, fights of 6 rounds or more, rounds after the hero was last hurt, fights that end in a
  * rout, hero turns a floor, and the share of weapon attacks. GR_D floors, GR_RUNS (12), GR_POL (expert,naive), GR_OLD=1 (without the pace, morale, flanking
  * and bonus-action push rules), GR_PACE (JSON over PACE), FIT_CLASS, GR_TUNE (JSON over
- * ENCOUNTER_TUNING), GR_NOCROWD=1 (no swarms or caster screens), GR_MULT (room budget), GR_LOOK (JSON over LOOKOUTS), GR_NAME (label).
+ * ENCOUNTER_TUNING), GR_NOCROWD=1 (no swarms or caster screens), GR_MULT (room budget), GR_STEPS (JSON over the late-boss steps), GR_LOOK (JSON over LOOKOUTS), GR_NAME (label).
  */
 it.skipIf(!env['GRIND'])('REPORT grind', () => {
   const RUNS = Number(env['GR_RUNS'] ?? 12);
@@ -24,6 +25,7 @@ it.skipIf(!env['GRIND'])('REPORT grind', () => {
   if (env['GR_TUNE']) Object.assign(ENCOUNTER_TUNING, JSON.parse(env['GR_TUNE']));
   if (env['GR_NOCROWD']) { SWARM_TUNING.enabled = false; CASTER_SCREEN.enabled = false; }
   if (env['GR_LOOK']) Object.assign(LOOKOUTS, JSON.parse(env['GR_LOOK']));
+  if (env['GR_STEPS']) Object.assign(LATE_BOSS.steps, JSON.parse(env['GR_STEPS']));
   const MULT = Number(env['GR_MULT'] ?? 1);
   for (const pol of (env['GR_POL'] ?? 'expert,naive').split(',')) for (const d of (env['GR_D'] ?? '3,6,9').split(',').map(Number)) {
     const all: GameEvent[] = [];

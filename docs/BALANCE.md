@@ -49,6 +49,11 @@ First-try clears by the expert bot, mean of floors 1 to 19, 12 runs a floor (abo
 `PACE.bossDamageAt`): Bound Blade 76, Fighter 71, Paladin 64, Cleric 62, Fiend Warlock 62, Wizard Knight 60, Ranger 47; all builds 63. Weakest floors, all builds: 19 (26),
 10 (40), 16 (43), 11 (44), 13 (49). Weak cells: the Ranger on 10, 11, 13, 15, 16 and 19, the Fiend on 1, 10, 16 and 19, the Cleric and Paladin on 19.
 
+Second pass the same day (Ranger, floor 19, the Fiend's first floor; 16 runs a floor): the late-boss ramp `LATE_BOSS.steps` was cut on floors 10 (12 to 8), 11 (12 to 8.5), 13 (15 to 12)
+and 19 (11 to 7), and floor 19's `depthScale` from 1.08 to 0.76 (lighter escorts for its boss). Ranger 68 (was 47). All builds together: floors 11 and 13 about 57 and 64, floor 19 about 61
+(was 26; Fighter and Bound Blade 87, Cleric and Paladin 31). Fiend on floor 1: 52 over 60 runs (was 25). Floor 10 measured 56 with the Fiend at 25 to 31; its other weak floor is 16.
+`GR_STEPS` (JSON) tries other late-boss steps in `grind.test.ts`.
+
 Other switches: `COMPOSE_OFF` (set dressing off for a comparison), `TACTIC_REPORT`, `SWEEP`, `SPELL_N`, `TEMP` (where shards write).
 
 ## Escapes, objectives and objects (3 December 2026)

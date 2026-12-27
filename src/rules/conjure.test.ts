@@ -152,7 +152,7 @@ describe('Conjure Woodland Beings', () => {
   });
 });
 
-describe("Hunter's Mark and the conjurations (both concentration)", () => {
+describe("Hunter's Mark and the conjurations", () => {
   const markSet = (ev: GameEvent[]): boolean => ev.some((e) => e.type === 'mark' && e.state === 'set');
   const attack = (f: Fight): GameEvent[] => {
     const a = f.h.actions.find((x) => x.attack && x.targeting.kind === 'creature' && f.combat.canUse(x.id).ok && f.combat.validTargets(x.id).includes('f0'));
@@ -160,14 +160,14 @@ describe("Hunter's Mark and the conjurations (both concentration)", () => {
     return run(f, { type: 'action', actionId: (a as { id: string }).id, targetId: 'f0' });
   };
 
-  it('no mark is cast while Conjure Woodland Beings is up', () => {
-    const f = setup(13, [{ x: 4, y: 4 }]);
-    cast(f, 'spell_conjure_woodland_beings');
+  it('Second Nature (9): the mark needs no concentration and stands beside Conjure Animals', () => {
+    const f = setup(9, [{ x: 4, y: 4 }]);
+    cast(f, 'spell_conjure_animals', { x: 3, y: 3 });
     run(f, { type: 'endTurn' });
     until(f, 'player');
     const ev = attack(f);
-    expect(markSet(ev)).toBe(false);
-    expect(concentratingOn(f.h)).toBe('Conjure Woodland Beings');
+    expect(markSet(ev)).toBe(true);
+    expect(concentratingOn(f.h)).toBe('Conjure Animals');
   });
 
   it('with no concentration the mark is used as before', () => {

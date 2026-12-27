@@ -2859,11 +2859,12 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const cast = markCast(rs.def, rs.policy, {
       resources: att.resources,
       trivialFight: trivialFight(foes, perAttack * attackBudget(att) * 0.75),
-      concentratingOther: conc.has(att.id),
+      concentratingOther: conc.has(att.id) && !hasFlag(att, 'markFree'),
     });
     if (!cast) return;
     payRider(att, rs, cast);
-    beginConcentration(
+    // Second Nature (Ranger 9): the mark needs no concentration, so it stands beside a conjuration.
+    if (!hasFlag(att, 'markFree')) beginConcentration(
       att,
       undefined,
       spell,
@@ -4667,7 +4668,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
         colossusUsed.set(att.id, turnKey());
-        parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, '1d8', { crit }).total });
+        parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, hasFlag(att, 'colossusSlayer2') ? '2d8' : '1d8', { crit }).total });
         feature(att, 'colossusSlayer', 'Colossus Slayer', { targetId: tgt.id });
       }
       // Guarded Mind: a creature hit with a weapon has disadvantage on its next concentration save (the one this hit may cause too),

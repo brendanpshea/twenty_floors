@@ -242,12 +242,12 @@ describe('Fiend Patron', () => {
 });
 
 describe('default invocation picks', () => {
-  it('Lessons (Hardy) at 1, Agonizing Blast + Armor of Shadows at 2, Binding Blast + Eldritch Mind at 5, never Repelling Blast early', () => {
+  it('Agonizing Blast at 1, Lessons (Hardy) + Binding Blast at 2, Eldritch Mind + Fiendish Vigor at 5, never Repelling Blast early', () => {
     for (const kit of ['a', 'b']) {
-      expect(invocationsKnown(warlock(1, kit).build.choices)).toEqual([lessonId('tough')]);
-      expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual([lessonId('tough'), 'agonizing_blast', 'binding_blast']);
+      expect(invocationsKnown(warlock(1, kit).build.choices)).toEqual(['agonizing_blast']);
+      expect(invocationsKnown(warlock(2, kit).build.choices)).toEqual(['agonizing_blast', lessonId('tough'), 'binding_blast']);
       const l5 = invocationsKnown(warlock(5, kit).build.choices);
-      expect(l5).toEqual([lessonId('tough'), 'agonizing_blast', 'binding_blast', 'eldritch_mind', 'fiendish_vigor']);
+      expect(l5).toEqual(['agonizing_blast', lessonId('tough'), 'binding_blast', 'eldritch_mind', 'fiendish_vigor']);
       expect(l5).not.toContain('repelling_blast');
       expect(invocationsKnown(warlock(18, kit).build.choices)).toHaveLength(10);
       expect(validateBuild(warlock(18, kit).build)).toEqual([]);
@@ -256,23 +256,22 @@ describe('default invocation picks', () => {
 });
 
 describe('Lessons of the First Ones (Hardy)', () => {
-  it('adds 2 hit points at every level', () => {
-    for (const level of [1, 2, 5, 8]) {
-      const pc = warlock(level, 'a');
-      const con = Math.floor((finalAbilities(pc.build).con - 10) / 2);
-      const sp = createCharacter(warlockBuild('a')).maxHp - (8 + con + 2);
-      expect(pc.maxHp).toBe(level * (8 + con + 2) + sp * level);
-    }
-  });
-  it('level 1 hit points include +2', () => {
-    const noTough = createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } });
-    expect(createCharacter(warlockBuild('a')).maxHp - noTough.maxHp).toBe(2);
+  const first = (id: string) => createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: id } });
+  it('level 1 hit points include +2, and each later level adds 2', () => {
+    let hardy = first(lessonId('tough'));
+    let plain = first('eldritch_mind');
+    expect(hardy.maxHp - plain.maxHp).toBe(2);
+    hardy = applyLevelUp(hardy, { invocation2: 'agonizing_blast', invocation3: 'eldritch_spear' });
+    plain = applyLevelUp(plain, { invocation2: 'agonizing_blast', invocation3: 'eldritch_spear' });
+    expect(hardy.maxHp - plain.maxHp).toBe(4);
   });
   it('taking it later adds 2 for every level already taken', () => {
-    let pc = createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } });
-    pc = applyLevelUp(pc, { invocation2: 'agonizing_blast', invocation3: lessonId('tough') });
-    const plain = applyLevelUp(createCharacter({ ...warlockBuild('a'), choices: { ...warlockBuild('a').choices, invocation1: 'armor_of_shadows' } }), { invocation2: 'agonizing_blast', invocation3: 'eldritch_spear' });
+    const pc = applyLevelUp(first('agonizing_blast'), { invocation2: lessonId('tough'), invocation3: 'eldritch_spear' });
+    const plain = applyLevelUp(first('agonizing_blast'), { invocation2: 'eldritch_mind', invocation3: 'eldritch_spear' });
     expect(pc.maxHp - plain.maxHp).toBe(2 * 2);
+  });
+  it("the Fiend has Dark One's Blessing from level 1", () => {
+    expect(hasFlag(toCreature(warlock(1, 'a'), HERO_AT), 'darkOnesBlessing')).toBe(true);
   });
 });
 

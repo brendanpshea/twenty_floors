@@ -106,6 +106,7 @@ describe('Ranger class data', () => {
     }
     expect(RANGER.attacksAt?.(4)).toBe(1);
     expect(RANGER.attacksAt?.(5)).toBe(2);
+    expect([17, 18].map((l) => RANGER.attacksAt?.(l))).toEqual([2, 3]);
     expect(RANGER_LEVELS[19]?.proficiencyBonus).toBe(6);
   });
 
@@ -181,14 +182,14 @@ describe("Hunter's Mark (Favored Enemy)", () => {
     expect(ofType(ev, 'damage').find((d) => d.damageType === 'force')?.amount).toBe(6);
   });
 
-  it('the die is a d6 until Foe Slayer, then a d10; Relentless Hunter makes it unbreakable', () => {
+  it('the die is a d6 until Foe Slayer, then a d10; from level 9 it needs no concentration', () => {
     const dice = (level: number): string => {
       const e = ridersAt(RANGER, level).find((r) => r.id === 'mark')?.effect;
       return e && e.kind === 'mark' ? e.dice : '';
     };
     expect([dice(1), dice(19), dice(20)]).toEqual(['1d6', '1d6', '1d10']);
-    expect(hasFlag(toCreature(ranger(12), HERO_AT), 'markUnbreakable')).toBe(false);
-    expect(hasFlag(toCreature(ranger(13), HERO_AT), 'markUnbreakable')).toBe(true);
+    expect(hasFlag(toCreature(ranger(8), HERO_AT), 'markFree')).toBe(false);
+    expect(hasFlag(toCreature(ranger(9), HERO_AT), 'markFree')).toBe(true);
     // At 20 the hit gains up to a d10 (scripted 9).
     const f = fight(always(ranger(20)));
     const ev = swing(f, 'f0', [15, 15, 5, 9]);
@@ -337,9 +338,9 @@ describe('other ranger features', () => {
     f.rng.queue = [8];
     const ev = f.combat.execute({ type: 'action', actionId: 'tireless' });
     expect(ev.length).toBeGreaterThan(0);
-    expect(f.h.tempHp).toBeGreaterThanOrEqual(8);
+    expect(f.h.tempHp).toBeGreaterThanOrEqual(18); // the die and the level
     expect(f.h.resources['tireless']?.current).toBe(2);
-    expect(f.combat.turn.actionUsed).toBe(true);
+    expect(f.combat.turn).toMatchObject({ actionUsed: false, bonusUsed: true });
   });
 
   it("Nature's Veil (14): Invisible until the end of the next turn", () => {

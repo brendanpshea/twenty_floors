@@ -7,7 +7,7 @@ import { concentratingOn, isSpellAction } from './spells';
 import { powerWordCommand, summonSpellCommand } from './castPolicy';
 import { warlockCommand } from './warlockPolicy';
 import { slotsLeft } from './slots';
-import { areAllies, areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, hasFlag, isAlive } from './util';
 
 /**
  * The scripted hero's use of spells (Magic Initiate): ranged cantrips while closing or when they beat the
@@ -264,7 +264,21 @@ function preBuffCommand(combat: CombatApi, c: Creature, hostiles: Creature[], na
   return null;
 }
 
+/**
+ * The Ranger's bonus actions in a hard fight: Nature's Veil (Invisible) when a foe can strike it, else Tireless while it has no temporary hit
+ * points. The first round's bonus action is Hunter's Mark's.
+ */
+function rangerBonusCommand(combat: CombatApi, c: Creature): Command | null {
+  if (c.defId !== 'ranger' || combat.ambushTurn || combat.round < 2 || combat.turn.bonusUsed) return null;
+  if (!isHardFight(combat.creatures().filter((o) => isAlive(o) && areHostile(c, o)))) return null;
+  if (!hasFlag(c, 'unseen') && combat.canUse('nature_veil').ok) return { type: 'action', actionId: 'nature_veil' };
+  if (c.tempHp <= 0 && c.hp < c.maxHp * 0.85 && combat.canUse('tireless').ok) return { type: 'action', actionId: 'tireless' };
+  return null;
+}
+
 export function spellCommand(combat: CombatApi, c: Creature, nav?: NavGrid): Command | null {
+  const stalk = rangerBonusCommand(combat, c);
+  if (stalk) return stalk;
   const viaItem = itemSpellCommand(combat, c);
   if (viaItem) return viaItem;
   // The Warlock has its own few Pact slots to plan (src/rules/warlockPolicy.ts).

@@ -22,7 +22,7 @@ export interface RangerFeature {
 export interface RangerLevel {
   level: number;
   proficiencyBonus: number;
-  /** Attacks with one Attack action (Extra Attack at 5). */
+  /** Attacks with one Attack action (Extra Attack at 5, a third at 18). */
   attacks: number;
   /** Favored Enemy: casts of Hunter's Mark without a slot per long rest. */
   freeMarks: number;
@@ -61,17 +61,19 @@ const FEATURES: Record<number, RangerFeature[]> = {
   6: [{ name: 'Roving', summary: '+10 ft speed while not in heavy armor.' }],
   7: [{ name: 'Hunter: Multiattack Defense', summary: 'When a creature hits you, its other attacks against you this turn have disadvantage.', subclass: 'hunter' }],
   8: [ASI],
-  9: [{ name: 'Expertise', summary: 'Expertise in two more skills (Perception, Survival).' }],
-  10: [{ name: 'Tireless', summary: 'Action: gain 1d8 + Wisdom temporary hit points. Three uses per long rest.' }],
+  // HOUSE RULE (not in the SRD): the Ranger's best spells and its mark fought over the one concentration.
+  9: [{ name: 'Second Nature', summary: "Hunter's Mark needs no concentration: keep it up beside a conjuration." }, { name: 'Expertise', summary: 'Expertise in two more skills (Perception, Survival).' }],
+  10: [{ name: 'Tireless', summary: 'Bonus action: gain 1d8 + Wisdom + your Ranger level temporary hit points. Three uses per long rest.' }],
   // HOUSE RULE "Beast Bond" (not in the SRD): see bondLevelAt in src/rules/companion.ts.
   11: [{ name: 'Beast Bond', summary: 'Your companion gains a level with each of yours.' }, { name: "Hunter: Superior Hunter's Prey", summary: "Once per turn, Hunter's Mark damage also hits another creature within 30 ft of the first.", subclass: 'hunter' }],
   12: [ASI],
-  13: [{ name: 'Relentless Hunter', summary: "Damage cannot break your concentration on Hunter's Mark." }],
+  13: [{ name: 'Relentless Hunter', summary: 'Colossus Slayer deals 2d8.' }],
   14: [{ name: "Nature's Veil", summary: 'Bonus action: Invisible until the end of your next turn. Three uses per long rest.' }],
   15: [{ name: "Hunter: Superior Hunter's Defense", summary: 'Reaction: halve the damage of one hit against you.', subclass: 'hunter' }],
   16: [ASI],
   17: [{ name: 'Precise Hunter', summary: "Advantage on attacks against the creature marked by Hunter's Mark." }],
-  18: [],
+  // HOUSE RULE: the SRD's Feral Senses has nothing to do here.
+  18: [{ name: 'Master Hunter', summary: 'Attack three times with the Attack action.' }],
   19: [{ name: 'Epic Boon', summary: 'Boon of Combat Prowess, or an Ability Score Improvement.' }],
   20: [{ name: 'Foe Slayer', summary: "Hunter's Mark damage becomes 1d10." }],
 };
@@ -81,7 +83,8 @@ const FLAGS: Record<number, string[]> = {
   6: ['roving'],
   7: ['multiattackDefense'],
   11: ['superiorPrey'],
-  13: ['markUnbreakable'],
+  9: ['markFree'],
+  13: ['colossusSlayer2'],
   15: ['superiorDefense'],
   17: ['preciseHunter'],
 };
@@ -99,7 +102,7 @@ export const RANGER_LEVELS: readonly RangerLevel[] = Array.from({ length: RANGER
   return {
     level,
     proficiencyBonus: 2 + Math.floor((level - 1) / 4),
-    attacks: step(level, [[1, 1], [5, 2]]),
+    attacks: step(level, [[1, 1], [5, 2], [18, 3]]),
     freeMarks: step(level, [[1, 2], [5, 3], [9, 4], [13, 5], [17, 6]]),
     preparedSpells: step(level, [[1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [7, 7], [9, 9], [11, 10], [13, 11], [15, 12], [17, 14], [19, 15]]),
     tirelessUses: level >= 10 ? 3 : 0,
