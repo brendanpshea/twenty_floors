@@ -1,6 +1,7 @@
 import { hashSeed } from '../core/rng';
 import type { CombatApi, Command, CompanionStance, CompanionState, Creature, FloorPlan, PlayerCharacter, PlayerSkill, PuzzleKind, RiderPolicy, SaveSlot } from '../core/types';
 import type { PrepEntry, TrapInstance } from '../rules';
+import type { NpcBits } from './npc';
 import { resumeKey } from './deps';
 import type { StorageLike } from './deps';
 
@@ -68,6 +69,8 @@ export interface FloorBase {
   escape?: [number, number];
   /** The parley: [phase (0 open, 1 declined, 2 won, 3 lost), surprise]. Absent when the floor has none (and in older snapshots). The talker's own changes (it is an ally once won) are in `monsters`. */
   parley?: [number, number];
+  /** The floor's character (src/game/npc.ts `npcBits`). Absent when the floor has none (and in older snapshots: such a floor then has none either). */
+  npc?: NpcBits;
   /** Attackable objects: hit points left by index in placement order (0 = broken). Absent in older snapshots. */
   objects?: number[];
   /** Locked cages by object index (src/rules/cage.ts `cageBits`): [status, mood, tries, picks, forces, rolls]. Absent in older snapshots. */

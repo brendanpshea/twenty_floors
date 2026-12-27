@@ -5,10 +5,10 @@ import { actionFor } from '../input/keymap';
 import { button, h } from './dom';
 
 const LABEL: Record<MapMarkKind, string> = {
-  hero: 'You', companion: 'Companion', stairs: 'Stairs', stairsShut: 'Sealed stairs', chest: 'Chest', campfire: 'Campfire', lock: 'Locked door', cache: 'To search', trap: 'Trap', foe: 'Foe', unexplored: 'Unexplored',
+  npc: 'Someone to talk to', quest: 'Your quest', hero: 'You', companion: 'Companion', stairs: 'Stairs', stairsShut: 'Sealed stairs', chest: 'Chest', campfire: 'Campfire', lock: 'Locked door', cache: 'To search', trap: 'Trap', foe: 'Foe', unexplored: 'Unexplored',
 };
 const COLOUR: Record<MapMarkKind, string> = {
-  hero: '#fff3d0', companion: '#66cfc1', stairs: '#8fd46a', stairsShut: '#8c8674', chest: '#efc25a', campfire: '#ff8a3c', lock: '#d9b45a', cache: '#c9a0ff', trap: '#ff6a5a', foe: '#e24a50', unexplored: '#9fc4ff',
+  npc: '#9fd0ff', quest: '#ffd84a', hero: '#fff3d0', companion: '#66cfc1', stairs: '#8fd46a', stairsShut: '#8c8674', chest: '#efc25a', campfire: '#ff8a3c', lock: '#d9b45a', cache: '#c9a0ff', trap: '#ff6a5a', foe: '#e24a50', unexplored: '#9fc4ff',
 };
 const CELL_COLOUR = ['', '#5b5344', '#2b2633', '#2f5a72', '#0d0b12'];
 
@@ -45,6 +45,14 @@ function drawMark(g: CanvasRenderingContext2D, kind: MapMarkKind, x: number, y: 
       break;
     case 'cache':
       poly([[0, -1], [0.8, 0], [0, 1], [-0.8, 0]]);
+      break;
+    case 'npc':
+      // A speech bubble.
+      poly([[-1, -0.9], [1, -0.9], [1, 0.4], [0, 0.4], [-0.5, 1.1], [-0.5, 0.4], [-1, 0.4]]);
+      break;
+    case 'quest':
+      // A flag.
+      poly([[-0.7, -1.2], [1.1, -0.6], [-0.3, 0], [-0.3, 1.2], [-0.7, 1.2]]);
       break;
     case 'unexplored':
       g.font = `700 ${Math.round(r * 2.6)}px system-ui, sans-serif`;
@@ -145,7 +153,7 @@ export function buildFloorMap(m: FloorMapModel, done: (to: GridPos | null) => vo
   const close = button('tf-btn tf-btn--primary', 'Close', () => done(null));
   const foot = h('footer', 'tf-map-foot');
   foot.append(close, h('span', 'tf-map-note', `${usesPointer() ? 'Click' : 'Tap'} a place to walk there.`));
-  box.append(h('h1', 'tf-modal-title', m.title), canvas, legend, foot);
+  box.append(h('h1', 'tf-modal-title', m.title), ...(m.goal ? [h('p', 'tf-map-goal', m.goal)] : []), canvas, legend, foot);
   root.append(box);
 
   let view = mapView(m, 1, 1);

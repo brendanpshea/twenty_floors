@@ -80,6 +80,8 @@ function parseOptions(search: string): GameOptions {
   if (form) opts.form = form;
   const spell = q.get('spell');
   if (spell) opts.spell = spell;
+  const npc = /^([a-z_]+):([1-9])$/.exec(q.get('npc') ?? '');
+  if (npc) opts.npc = { id: npc[1] as string, meeting: Number(npc[2]) };
   const theme = q.get('theme');
   if (theme !== null && Object.hasOwn(THEMES, theme)) opts.theme = theme as ThemeId;
   return opts;

@@ -46,6 +46,7 @@ import { escapeSpec, escaperId, settleEscape } from './escape';
 import { markBodies } from './search';
 import { settleKey } from './lock';
 import { offerMercy } from './mercy';
+import { landlordAmong, landlordOffer, settleQuest } from './npc';
 import { CAGE_BREAK_FLAG } from '../rules/cage';
 import { afterFightAlly, openCarrier, parleyAllies, placeAlly, runParley } from './parley';
 import { brawlers, runDisguiseTalk, settleBrawl, talkEligible, wakeIgnored } from './disguiseTalk';
@@ -130,7 +131,10 @@ export class CombatController {
     let at = this.ctx.state.player.pos;
     try {
       // Disguise talk (Warlock only, src/game/disguiseTalk.ts): a group that has not noticed the hero may be talked round before the fight.
-      if (talkEligible(this.ctx, foes, (id) => this.alerted.has(id))) {
+      // Awaited only when he is there: every other fight begins in the same tick as before.
+      const due = landlordAmong(this.ctx, foes) ? await landlordOffer(this.ctx, foes) : null;
+      if (due) monsters = due;
+      else if (talkEligible(this.ctx, foes, (id) => this.alerted.has(id))) {
         const talk = await runDisguiseTalk(this.ctx, foes, { rng: this.ctx.state.floorRng.fork(`talk:${this.attempt}:${this.talkNo++}`), ...(this.retreat ? { retreat: this.retreat } : {}) });
         monsters = talk.monsters;
         if (talk.kind === 'brawl') {
@@ -577,6 +581,7 @@ export class CombatController {
     settleEscape(this.ctx);
     markBodies(this.ctx, fought);
     settleKey(this.ctx);
+    settleQuest(this.ctx);
     const sealedBefore = !state.stairsOpen;
     if (sealedBefore && !state.monsters.some((m) => m.boss && !m.creature.dead)) state.stairsOpen = true;
     if (sealedBefore && state.stairsOpen) {

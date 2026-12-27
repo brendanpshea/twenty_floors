@@ -1680,6 +1680,15 @@ export interface VictorySummary {
   victories: number;
 }
 
+/** What the run remembers of one character: meetings held, times it turned up, and how each meeting's quest ended. */
+export interface CharacterStory {
+  met: number;
+  shown: number;
+  ends: ('none' | 'done' | 'refused' | 'failed')[];
+}
+/** By character id (src/data/characters). */
+export type StoryProgress = Record<string, CharacterStory>;
+
 export interface SaveGame {
   version: 1;
   /** ISO time of the save (older saves have none). */
@@ -1702,6 +1711,8 @@ export interface SaveGame {
   stats?: RunStats;
   /** The themes of the run's floors, once the hero has taken a side stair (absent: the ones the run seed plans). */
   route?: ThemeId[];
+  /** The characters met so far (src/rules/characters.ts). Absent: none yet. */
+  story?: StoryProgress;
   /**
    * Saved in the hub between floors: `depth` is then the NEXT floor, `character` and `companion` are the hub's (cleared-floor
    * rewards already granted, purchases and gear changes made). Continue reopens the hub from here; nothing is granted again.
@@ -2317,7 +2328,7 @@ export interface Renderer3D {
       keyed?: boolean;
       /** Dragons: the breath weapon is recharged (the throat glow pulses) or spent. */
       breath?: boolean;
-      /** A round badge over an attackable object: 'hatch:3' (rounds left), 'hatch:!' (it will hatch in a fight), 'seal' (sealed) or 'anchor'; null removes it. */
+      /** A round badge over an attackable object: 'hatch:3' (rounds left), 'hatch:!' (it will hatch in a fight), 'seal' (sealed), 'anchor', 'quest' (the foe of a quest) or 'talk' (a character with something to say); null removes it. */
       badge?: string | null;
     },
   ): void;
@@ -2485,6 +2496,8 @@ export interface HudModel {
   floor: { depth: number; themeName: string };
   /** The key slot by the floor label: present while the floor has a shut lock; `held` once the hero has the key (gold), else an empty outline. */
   key?: { held: boolean };
+  /** The quest in hand (src/game/npc.ts): its goal, and whether it is met and only the telling is left. */
+  quest?: { text: string; met: boolean };
   player: {
     name: string;
     /** For the round portrait beside the name: the build's species and chosen face (absent in older saves). */
@@ -3047,6 +3060,12 @@ export interface GameUi {
   /** The locked cage card (src/game/cage.ts): what the hero may try, with the odds. Resolves with the choice; shown again after a try that leaves the cage shut. Optional: headless fakes skip it (the bot picks by rule). */
   cageOffer?(info: CageOfferInfo): Promise<CageChoice>;
   cageOfferEnd?(): void;
+  /**
+   * The conversation card (src/game/npc.ts): one line said, and what the hero may answer. Resolves with the id of the option chosen ('leave' for Escape). The card
+   * stays up between answers, until npcTalkEnd. Optional: without it no character turns up.
+   */
+  npcTalk?(info: NpcTalkInfo): Promise<string>;
+  npcTalkEnd?(): void;
   /** The knights and knaves puzzle of a parley, as a modal over the paused floor. Always resolves. */
   playParley?(req: ParleyRequest): Promise<ParleyResult>;
   /** The inn (a hub of the games on their own, from the title). Optional: headless fakes have none. */
@@ -3055,7 +3074,7 @@ export interface GameUi {
   showInnResult?(view: InnResultView): Promise<InnAfter>;
 }
 
-export type MapMarkKind = 'hero' | 'companion' | 'stairs' | 'stairsShut' | 'chest' | 'campfire' | 'lock' | 'cache' | 'trap' | 'foe' | 'unexplored';
+export type MapMarkKind = 'hero' | 'companion' | 'stairs' | 'stairsShut' | 'chest' | 'campfire' | 'lock' | 'cache' | 'trap' | 'foe' | 'unexplored' | 'npc' | 'quest';
 
 /** The floor map: only what the hero has seen (src/game/floorMap.ts builds it, src/ui/floorMap.ts draws it). */
 export interface FloorMapModel {
@@ -3067,6 +3086,8 @@ export interface FloorMapModel {
   /** Camera yaw in radians: the map is turned so that up on it is away from the camera. */
   yaw: number;
   marks: { kind: MapMarkKind; pos: GridPos }[];
+  /** The quest in hand, one line under the title. */
+  goal?: string;
 }
 
 /** What the disguise talk card shows (src/game/disguiseTalk.ts builds it, src/ui/talk.ts draws it). */
@@ -3088,11 +3109,42 @@ export interface TalkOfferInfo {
   fails: number;
   companion?: { id: string; name: string };
 }
+/** One thing the hero may say or do on the conversation card. */
+export interface NpcOption {
+  id: string;
+  label: string;
+  /** What it does, one short line (only where it does something). */
+  hint?: string;
+  /** 'ask' a question, 'act' something that changes the floor, 'warn' something that starts a fight, 'more' opens or closes the list of other questions. */
+  kind: 'ask' | 'act' | 'warn' | 'more';
+  /** Already asked: ticked. */
+  asked?: boolean;
+  /** Cannot be chosen now, and why. */
+  off?: string;
+}
+export interface NpcTalkInfo {
+  /** A painted face, or a monster's portrait. */
+  face?: string;
+  ghost?: boolean;
+  defId?: string;
+  key: string;
+  depth: number;
+  name: string;
+  role: string;
+  /** The hero's question this line answers. */
+  asked?: string;
+  line: string;
+  options: NpcOption[];
+  /** The last button: leaves the card. */
+  leave: string;
+}
 /** What the locked cage card shows (src/game/cage.ts builds it, src/ui/cage.ts draws it). */
-export type CageOptionId = 'pick' | 'force' | 'break' | 'knock' | 'calm' | 'befriend' | 'friendship' | 'speak';
+export type CageOptionId = 'key' | 'pick' | 'force' | 'break' | 'knock' | 'calm' | 'befriend' | 'friendship' | 'speak';
 export interface CageOfferInfo {
   /** The portrait: the first beast inside, or the prisoner. */
   defId: string;
+  /** A painted face instead (a prisoner of a quest). */
+  face?: string;
   key: string;
   depth: number;
   name: string;

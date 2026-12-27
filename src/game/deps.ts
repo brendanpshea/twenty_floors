@@ -1,7 +1,7 @@
 import { SHORT_RESTS_PER_LONG_REST } from '../core/types';
 import type { QualityController } from './quality';
 import type { GameAudio } from '../audio';
-import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, HubSave, PlayerCharacter, QualityLevel, RunStats, Renderer3D, ThemeId } from '../core/types';
+import type { SaveSlot, PlayerSkill, PuzzleKind, AnimationSpeed, CompanionStance, CompanionState, GameUi, HelpMode, HubSave, PlayerCharacter, QualityLevel, RunStats, Renderer3D, StoryProgress, ThemeId } from '../core/types';
 
 /** The slice of localStorage the game uses. */
 export interface StorageLike {
@@ -65,6 +65,8 @@ export interface GameOptions {
   puzzleLevel?: number;
   /** Monsters are spawned but never start a fight (?peace=1). For walking and looking at a floor. */
   peace?: boolean;
+  /** Force this meeting with a character on the dev start floor (?npc=philon:2). */
+  npc?: { id: string; meeting: number };
   /** Save slot of a dev or autoplay start (?slot=1|2|3); default 1. */
   slot?: SaveSlot;
 }
@@ -101,6 +103,8 @@ export interface RunState {
   puzzleSkill?: PlayerSkill;
   /** Boss chests opened since the last stat tome dropped: the pity counter of the run (absent: 0). It moves when a floor is cleared. */
   tomePity?: number;
+  /** The characters met so far (src/rules/characters.ts). */
+  story?: StoryProgress;
   /** What the run keeps count of for its victory screen (deaths, floors retried, time). */
   stats?: RunStats;
   /** The themes of all floors, once a side stair was taken (absent: the seed's plan). */
@@ -110,7 +114,7 @@ export interface RunState {
 }
 
 export type FloorOutcome =
-  | { type: 'cleared'; pc: PlayerCharacter; companion?: CompanionState; tomePity?: number }
+  | { type: 'cleared'; pc: PlayerCharacter; companion?: CompanionState; tomePity?: number; story?: StoryProgress }
   | { type: 'dead'; killedBy: string }
   | { type: 'saveQuit' }
   | { type: 'abandon' };
@@ -130,6 +134,8 @@ export function victoriesKey(slot: SaveSlot): string {
   return `twenty-floors.victories.${slot}`;
 }
 export const QUALITY_KEY = 'twenty-floors.quality';
+/** The "Talk a while" questions the player has asked, in any run (src/game/npc.ts): new ones are offered first. */
+export const ASKED_KEY = 'twenty-floors.asked';
 /** The player's puzzle rating, kept per device (it is the player's skill, not a hero's): a new run in any slot starts from it. */
 export const PUZZLE_SKILL_KEY = 'twenty-floors.puzzleSkill';
 export const SHORT_RESTS_PER_FLOOR = SHORT_RESTS_PER_LONG_REST;

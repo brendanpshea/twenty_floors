@@ -439,6 +439,24 @@ or red (foe) ring and a letter badge so who is who is never in doubt. The win an
 - The bot (autoplay and the balance harness) always plays, and wins with a chance from the puzzle level (`botWinChance`). `PARLEY_CONTROL.mode`
   ('auto', 'on', 'off') forces it for tests; `parleyFloors.test.ts` (`PARLEYFLOORS=1`) compares parley floors with the same floors under a bane.
 
+### Characters (floors 2-19, HOUSE RULE)
+Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and every line it says is data (`src/data/characters`); so far there is one, Philon.
+
+- **When.** Each character's three meetings fall on floors drawn from the run's seed (`src/rules/characters.ts`), never on a parley floor. The run (and its save) remembers which
+  meetings were had and how each quest ended; the next meeting has a question about it. A character walked past turns up again as if for the first time.
+- **Where.** `src/game/npcPlan.ts` adds the character and its quest to the finished floor plan: an empty room near the entrance, and a quest that can be reached. A floor with no room for
+  them has none.
+- **Quests** are always on the same floor, and any order works. *Kill*: the strongest of a group becomes the named foe. *Fetch*: the thing is with a foe that has hands, or in a chest off the
+  path. *Rescue*: a cage in a guarded room; the guards' key opens it once they are gone, and the lock and the bars can be tried as on any cage. Taking a quest marks it on the map. It fails
+  only when the hero takes the stairs with it undone, and the stairs warn first.
+- **Creatures come from the floor.** No line names a kind of monster outright; `{foes}`, `{holder}`, `{boss}` and the rest are filled from what stands there (`src/rules/foeWords.ts`), and a
+  test forbids monster names in the data.
+- **Talk a while** holds the questions with no use in play. Which have been asked is kept on the device over all runs, and new ones come first.
+- **Philon.** (1) His landlord has the key to his chains: fight, pay 0.6 of a chest's gold, or promise to pay, in which case he waits at the stairs with two bailiffs and wants half as much
+  again. Freed, Philon can come along until the stairs. (2) A boy in a cage; the reward is a purse. (3) His lamp; the reward is every trap on the floor shown and a consumable, and he leaves.
+- The bot meets nobody, so the balance tables are without characters.
+- Try one with `?npc=philon:2&depth=9`.
+
 ### Boss kits, names and the intro (HOUSE RULES)
 
 A floor's boss may roll one of thirteen kits (Berserker, Assassin, Grappler, Pack alpha, Warlord, Dark priest, Spirit guardian, Hexer, Monk master, Reckless brute, Duelist, Warded foe, Summoner) on 70% of floors from floor 3, and one consumable on the same floor, its bane, counters it; a boss with no kit has a creature bane. Floors 10 to 19 add a late-boss ramp and, for casters and fiends, a summon spell, a Power Word and Legendary Resistance; the lich has Shield, Counterspell and Misty Step. Every floor boss has a made-up name and an epithet and opens the fight with an intro card. All of it, with the tuning table (`KIT_TUNING`, `LATE_BOSS`), is in docs/BOSS_KITS.md; summons are in docs/SUMMONS.md and docs/SUMMON_SPELLS.md; the Scaleborn in docs/SCALEBORN.md.

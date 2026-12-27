@@ -1,6 +1,6 @@
 # Characters in the dungeon: fifth draft
 
-Text and design only; nothing here is built.
+Built so far: the conversation card, the three quests and Philon (docs/DESIGN.md, "Characters"). The others are text and design only.
 
 ## The idea
 A character is a break between fights: half a minute, a laugh, and a decision about where to go next on this floor.
@@ -33,6 +33,9 @@ Up to two more appear with the character's story, so there are never more than f
 - It is always optional. It never holds a quest, a reward or a warning, so a player who skips it misses only the company.
 - Two or three questions are open at each meeting. Some open only after another has been asked (marked ↳).
 - Questions asked are ticked off, and remembered in later runs, so a returning player sees the new ones first.
+
+**Creatures come from the floor.** No line names a kind of monster outright. `{foes}` and `{boss}` are filled in with what really lives on that floor,
+so nobody talks about ogres in a crypt full of skeletons. The exceptions are the character itself, and the dragon at the bottom, which is always there.
 
 The giver's lines also follow the quest: *offered, not done yet, done, refused, failed.*
 
@@ -100,7 +103,7 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 | 3 | What will you teach Pip? | "To count, and to say what's wrong with a thing before they've paid. I know. I don't know where I got it from. Turnips, probably." |
 
 ### If you rob him
-**Take the cashbox.** *Warning:* "I'd put that down. I've been robbed by professionals, and I'm still here. Have you wondered why?" *Then he and two ogres under the tablecloth fight you.*
+**Take the cashbox.** *Warning:* "I'd put that down. I've been robbed by professionals, and I'm still here. Have you wondered why?" *Then he and two {foes} from under the tablecloth fight you.*
 
 ---
 
@@ -128,7 +131,7 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 ### Second meeting: rescue
 **Greeting.** "Hello again! The floor gave way. I'd just got to a good part, so I didn't notice until the ceiling was different."
 
-**What do you know about this floor?** "There's a woman in {room} telling the ogres a story, so that they won't eat her. It's very good. I've been listening for nine nights."
+**What do you know about this floor?** "There's a woman in {room} telling the {foes} a story, so that they'll let her go. It's very good. I've been listening for nine nights."
 
 **Can I help?** "She stopped last night, in the middle of a shipwreck. I don't think she's finished the story. I think they've finished listening."
 
@@ -191,7 +194,7 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 
 **Why haven't you moved on?** "I did go and look. There's a light, and somebody holding the door. But there was a queue, and a lady behind me had been waiting since the plague."
 
-**Can I help?** "There's a boy in a cage in {room}. I told the guards I objected. I said it twice. They walked through me, and one of them sneezed."
+**Can I help?** "There's a boy in a cage in {room}. I told the {foes} I objected. I said it twice. They walked through me, and somebody sneezed."
 
 | | |
 |---|---|
@@ -199,7 +202,7 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 | Failed | "I ought to have shouted. I had the breath for it, in a manner of speaking. Next time I'll shout." |
 
 ### Third meeting: fetch
-**Greeting.** "I shouted at someone! He was kicking a rat. I said, 'Stop that!' And he *did*. I had to go and sit in a wall."
+**Greeting.** "I shouted at someone! One of the {foes} was kicking a bucket about at bedtime. I said, 'Stop that!' And it *stopped*. I had to go and sit in a wall."
 
 **What will you do now?** "I think I'll take my turn at the door. But I'd like to bring something. You shouldn't arrive at a place with your hands empty."
 

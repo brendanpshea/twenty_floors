@@ -59,6 +59,7 @@ const ICONS: Record<string, string> = {
   armor: '<path d="M8 3 L4 7 L6 11 L8 10 V21 H16 V10 L18 11 L20 7 L16 3 L14 5 H10 Z"/>',
   check: '<path d="M5 12.5 L10 17.5 L19 7"/>',
   chevron: '<path d="M6 9 L12 15 L18 9"/>',
+  flag: '<path d="M6 21 V4"/><path d="M6 4.5 H18 L15 8.5 L18 12.5 H6"/>',
   log: '<path d="M9 6 H20"/><path d="M9 12 H20"/><path d="M9 18 H20"/><path d="M4.5 6 V6.1"/><path d="M4.5 12 V12.1"/><path d="M4.5 18 V18.1"/>',
   rest: '<path d="M20 14 A8 8 0 1 1 10 4 A6 6 0 0 0 20 14 Z"/>',
   dice: '<rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1"/><circle cx="15" cy="15" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/>',

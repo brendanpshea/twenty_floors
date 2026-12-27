@@ -414,6 +414,7 @@ export class Game {
         ...(run.help ? { help: run.help } : {}),
         ...(run.route ? { route: run.route } : {}),
         ...(run.puzzleSkill ? { puzzleSkill: run.puzzleSkill } : {}),
+        ...((outcome.story ?? run.story) ? { story: (outcome.story ?? run.story) as NonNullable<RunState['story']> } : {}),
         ...((outcome.tomePity ?? run.tomePity ?? 0) > 0 ? { tomePity: outcome.tomePity ?? run.tomePity ?? 0 } : {}),
       };
       const travelling = outcome.companion ?? run.companion;
@@ -477,6 +478,7 @@ export class Game {
     if (next.stats) run.stats = next.stats;
     if (next.puzzleSkill) run.puzzleSkill = next.puzzleSkill;
     if (next.tomePity) run.tomePity = next.tomePity;
+    if (next.story) run.story = next.story;
     if (left.route) run.route = left.route;
     if (left.companion) run.companion = left.companion;
     return run;

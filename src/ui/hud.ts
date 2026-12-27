@@ -212,6 +212,8 @@ export class Hud {
   private portraitDepth = -1;
   private readonly targetName = h('div', 'tf-target-name');
   private readonly targetKind = h('div', 'tf-target-kind');
+  /** The quest in hand, by the floor label: gold once its goal is met. A tap opens the map, where it is marked. */
+  private readonly questSlot = h('button', 'tf-keyslot tf-questslot');
   /** "Key" badge on the card of the foe that carries the floor's key. */
   private readonly targetKey = h('span', 'tf-target-key');
   private readonly targetAc = h('div', 'tf-ac tf-ac--small');
@@ -409,7 +411,11 @@ export class Hud {
         ? { title: 'Key held', sub: "You have this floor's key. Use it on the locked door." }
         : { title: 'Key needed', sub: "This floor has a locked door. Earn its key: clear a guard room, or defeat the foe that carries it." },
     );
-    tl.append(this.floorLabel, this.keySlot);
+    this.questSlot.hidden = true;
+    this.questSlot.append(createIcon('flag'));
+    this.questSlot.addEventListener('click', () => this.openMap());
+    this.tip.attach(this.questSlot, () => ({ title: this.model?.quest?.met ? 'Quest: go back' : 'Quest', sub: `${this.model?.quest?.text ?? ''}.` }));
+    tl.append(this.floorLabel, this.keySlot, this.questSlot);
     const menu = h('button', 'tf-iconbtn tf-menu');
     menu.type = 'button';
     menu.setAttribute('aria-label', 'Menu');
@@ -1026,6 +1032,11 @@ export class Hud {
     setText(this.floorNum, `Floor ${m.floor.depth}`);
     setAttr(this.mapBtn, 'data-floor', String(m.floor.depth));
     setText(this.floorTheme, ` · ${m.floor.themeName}`);
+    // On a narrow phone the chip has no room: the map button wears the flag (npc.css).
+    setAttr(this.mapBtn, 'data-quest', m.quest ? (m.quest.met ? 'met' : 'on') : null);
+    this.questSlot.hidden = !m.quest;
+    this.questSlot.classList.toggle('is-held', m.quest?.met === true);
+    setAttr(this.questSlot, 'aria-label', m.quest ? `Quest: ${m.quest.text}` : null);
     this.keySlot.hidden = !m.key;
     this.keySlot.classList.toggle('is-held', m.key?.held === true);
     setAttr(this.keySlot, 'aria-label', m.key ? (m.key.held ? 'Floor key: held' : 'Floor key: not yet found') : null);

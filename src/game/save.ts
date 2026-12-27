@@ -2,6 +2,7 @@ import type { SaveSlot, SaveSlotView, CompanionState, HelpMode, PlayerSkill, Pla
 import { getCompanion, getItem, migrateEquipment, parseCollarId, sanitizeCompanionName } from '../rules';
 import { THEMES } from '../core/themes';
 import { getClass } from '../rules/classes';
+import { validStory } from '../rules/characters';
 import { validSkill } from '../puzzles/skill';
 import { LEGACY_SAVE_KEY, PUZZLE_SKILL_KEY, QUALITY_KEY, SAVE_SLOTS, resumeKey, slotKey, victoriesKey } from './deps';
 import { routeAfter, runThemes, validRoute } from './runPlan';
@@ -73,6 +74,9 @@ export function parseSave(raw: string | null): SaveGame | null {
     const rating = (data as { puzzleSkill?: unknown })['puzzleSkill'];
     if (!validSkill(rating)) delete save.puzzleSkill;
     if (!finite(save.tomePity) || save.tomePity < 0) delete save.tomePity;
+    const story = validStory((data as { story?: unknown })['story']);
+    if (story) save.story = story;
+    else delete save.story;
     // A finished run (victory) is never resumed: it counts as no save at all.
     if ((data as { victory?: unknown })['victory'] === true) return null;
     const stats = validStats((data as { stats?: unknown })['stats']);
@@ -114,6 +118,7 @@ export function writeSave(storage: StorageLike, run: RunState): void {
   if (run.help) save.help = run.help;
   if (run.puzzleSkill) save.puzzleSkill = run.puzzleSkill;
   if (run.tomePity) save.tomePity = run.tomePity;
+  if (run.story) save.story = run.story;
   if (run.stats) save.stats = run.stats;
   if (run.route) save.route = [...run.route];
   if (run.hub) save.hub = { cleared: run.hub.cleared, levelTaken: run.hub.levelTaken, ...(run.hub.fork ? { fork: true } : {}) };
@@ -220,6 +225,7 @@ export function runFromSave(save: SaveGame, slot: SaveSlot): RunState {
   };
   if (save.help) out.help = save.help;
   if (save.tomePity && save.tomePity > 0) out.tomePity = Math.floor(save.tomePity);
+  if (save.story) out.story = save.story;
   if (save.route) out.route = [...save.route];
   if (save.hub) out.hub = { cleared: save.hub.cleared, levelTaken: save.hub.levelTaken, ...(save.hub.fork ? { fork: true } : {}) };
   if (save.puzzleSkill) out.puzzleSkill = JSON.parse(JSON.stringify(save.puzzleSkill)) as PlayerSkill;

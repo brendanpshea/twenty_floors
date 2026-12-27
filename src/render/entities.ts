@@ -1568,7 +1568,7 @@ export class EntityManager {
       const g = cv.getContext('2d');
       if (g) {
         const [kind, text = ''] = badge.split(':');
-        const colour = kind === 'hatch' ? ['#ffb23a', '#5a2a00'] : kind === 'anchor' ? ['#6ff0d0', '#0a3a34'] : ['#c8d0e0', '#2a3040'];
+        const colour = kind === 'hatch' ? ['#ffb23a', '#5a2a00'] : kind === 'anchor' ? ['#6ff0d0', '#0a3a34'] : kind === 'quest' ? ['#ffd84a', '#4a3200'] : kind === 'talk' ? ['#9fd0ff', '#123049'] : ['#c8d0e0', '#2a3040'];
         g.beginPath();
         g.arc(64, 64, 52, 0, Math.PI * 2);
         g.fillStyle = 'rgba(20,16,12,0.82)';
@@ -1586,6 +1586,18 @@ export class EntityManager {
           g.textBaseline = 'middle';
           g.lineWidth = 6;
           g.fillText(text, 64, 68);
+        } else if (kind === 'quest') {
+          g.font = 'bold 82px system-ui, sans-serif';
+          g.textAlign = 'center';
+          g.textBaseline = 'middle';
+          g.fillText('!', 64, 68);
+        } else if (kind === 'talk') {
+          // Three dots: somebody has something to say.
+          for (const x of [42, 64, 86]) {
+            g.beginPath();
+            g.arc(x, 64, 8, 0, Math.PI * 2);
+            g.fill();
+          }
         } else if (kind === 'anchor') {
           g.beginPath();
           g.moveTo(64, 30);

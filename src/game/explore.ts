@@ -54,6 +54,7 @@ import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { allyFollows } from './parley';
 import { CAGE_TIP, cageAtPick, runCage } from './cage';
+import { debtDue, landlordAtStairs, npcAtPick, npcHere, npcStory, npcTip, questWaiting, runNpc, settleQuest } from './npc';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
@@ -89,6 +90,8 @@ interface Goal {
   gate?: boolean;
   /** Try this locked cage on arrival (src/game/cage.ts). */
   cageId?: string;
+  /** Speak to the floor's character on arrival (src/game/npc.ts). */
+  npc?: boolean;
 }
 
 export interface ExploreHooks {
@@ -236,7 +239,7 @@ export class Explore {
     const found = cacheAtPick(state, pick);
     const cageTip = !targetId && cageAtPick(state, pick) && isEntityVisible(state, (cageAtPick(state, pick) as { creature: { id: string } }).creature.id) ? CAGE_TIP : null;
     const door = pick.cell && !targetId && gateAt(state, pick.cell) && seenGateCell(state, (p) => isSeen(state, p)) ? gateText(state) : null;
-    const info = cageTip ?? door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
+    const info = (!targetId && npcAtPick(state, pick) ? npcTip(state) : null) ?? cageTip ?? door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -282,6 +285,10 @@ export class Explore {
       (pick.cell ? state.restSites.find((r) => samePos(r.pos, pick.cell as GridPos)) : undefined);
     if (site) {
       if (isSeen(state, site.pos)) await this.approachRest(site.id);
+      return;
+    }
+    if (npcAtPick(state, pick)) {
+      await this.approachNpc();
       return;
     }
     const cage = cageAtPick(state, pick);
@@ -342,6 +349,7 @@ export class Explore {
       state.chests.some((c) => samePos(c.pos, to)) ||
       state.restSites.some((r) => samePos(r.pos, to)) ||
       gateAt(state, to) ||
+      npcAtPick(state, { entityId: null, cell: to }) ||
       state.objects.some((o) => o.cage && !o.creature.dead && samePos(o.creature.pos, to)) ||
       livingMonsters(state).some((m) => samePos(m.creature.pos, to));
     if (special) {
@@ -371,6 +379,7 @@ export class Explore {
     if (chest) return this.openChest(chest.id);
     const site = state.restSites.find((r) => !r.used && cellDistance(here, r.pos) <= 1);
     if (site) return this.approachRest(site.id);
+    if (npcHere(state) && cellDistance(here, (state.npc as { pos: GridPos }).pos) <= 1) return this.talk();
     if (nearGate(state)) return this.useDoor();
     const near = state.caches.find((c) => searchable(c) && cellDistance(here, c.pos) <= 1);
     if (near) return this.searchHere(near.id);
@@ -424,7 +433,7 @@ export class Explore {
     if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
     if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
     if (gateAt(state, cell) && seenGateCell(state, (p) => isSeen(state, p))) return 'pointer';
-    if (cacheAtPick(state, pick) || cageAtPick(state, pick)) return 'pointer';
+    if (cacheAtPick(state, pick) || cageAtPick(state, pick) || npcAtPick(state, pick)) return 'pointer';
     if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
     const trap = spottedTrapAt(state, cell);
     if (trap && !trap.spent) return 'pointer';
@@ -495,6 +504,30 @@ export class Explore {
       return;
     }
     await this.walk({ cell: best.cell, cageId });
+  }
+
+  /** Walk up to the floor's character and speak to it (src/game/npc.ts). */
+  async approachNpc(): Promise<void> {
+    const { state } = this.ctx;
+    if (!npcHere(state) || !state.npc || state.mode !== 'explore') return;
+    if (cellDistance(state.player.pos, state.npc.pos) <= 1) return this.talk();
+    const best = this.approachCell(state.npc.pos);
+    if (!best) {
+      this.ctx.prompt("Can't get there.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, npc: true });
+  }
+
+  /** The conversation card, with the character next to the hero. */
+  async talk(): Promise<void> {
+    if (this.occupied || this.ctx.state.mode !== 'explore') return;
+    this.puzzleOpen = true;
+    try {
+      await runNpc(this.ctx);
+    } finally {
+      this.puzzleOpen = false;
+    }
   }
 
   /** The card at a cage next to the hero. */
@@ -709,6 +742,7 @@ export class Explore {
     if (arrived?.cacheId) await this.searchHere(arrived.cacheId);
     if (arrived?.gate) await this.useDoor();
     if (arrived?.cageId) await this.tryCage(arrived.cageId);
+    if (arrived?.npc) await this.talk();
     this.ctx.hud();
   }
 
@@ -792,19 +826,30 @@ export class Explore {
       this.ctx.prompt('Stairs sealed. Defeat the boss.', 3500);
       return false;
     }
-    // Chests the hero has seen and not opened: leaving them is allowed, but asked about. The bot never asks.
+    if (debtDue(state)) {
+      this.puzzleOpen = true;
+      try {
+        if ((await landlordAtStairs(this.ctx, { beginCombat: (m) => this.hooks.beginCombat(m), ...(this.hooks.alert ? { alert: this.hooks.alert } : {}) })) !== 'passed') return false;
+      } finally {
+        this.puzzleOpen = false;
+      }
+    }
+    // Chests the hero has seen and not opened, and a character still waiting: leaving them is allowed, but asked about. The bot never asks.
     const left = state.chests.filter((c) => !c.opened && isSeen(state, c.pos));
-    if (left.length > 0 && !deps.options.autoplay) {
+    const waiting = questWaiting(state);
+    if ((left.length > 0 || waiting) && !deps.options.autoplay) {
       const boss = left.some((c) => c.boss);
-      const lines = [`${left.length} unopened chest${left.length === 1 ? '' : 's'} left.`];
+      const lines = left.length > 0 ? [`${left.length} unopened chest${left.length === 1 ? '' : 's'} left.`] : [];
       if (boss) lines.unshift("The boss's chest is unopened.");
-      const answer = await deps.ui.confirm({ title: 'Leave treasure behind?', lines, confirmLabel: 'Leave', cancelLabel: 'Go back' });
+      if (waiting) lines.push(waiting);
+      const answer = await deps.ui.confirm({ title: left.length > 0 ? 'Leave treasure behind?' : 'Leave already?', lines, confirmLabel: 'Leave', cancelLabel: 'Go back' });
       if (!answer.ok) return false;
     }
     deps.audio.play('descend');
     // The floor's key does not leave it.
     const pc = withoutKey(state.pc);
-    this.ctx.finish(state.companion ? { type: 'cleared', pc, companion: state.companion.state, tomePity: state.tomePity } : { type: 'cleared', pc, tomePity: state.tomePity });
+    const story = npcStory(state, this.ctx.story?.());
+    this.ctx.finish({ type: 'cleared', pc, ...(state.companion ? { companion: state.companion.state } : {}), tomePity: state.tomePity, ...(story ? { story } : {}) });
     return true;
   }
 
@@ -818,7 +863,13 @@ export class Explore {
     // the boss's hoard is the rules' boss chest (about two and a half ordinary chests, and a chance of magic gear).
     if (chest.vault) return this.openVault(chest);
     if (chest.key) return this.openKeyChest(chest);
-    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss && !c.vault && !c.key).length);
+    if (chest.quest) {
+      deps.audio.play('chestOpen');
+      await this.openLid(chest);
+      settleQuest(this.ctx);
+      return;
+    }
+    const ordinary = Math.max(1, state.chests.filter((c) => !c.boss && !c.vault && !c.key && !c.quest).length);
     const lootRng = (): Rng => state.floorRng.fork(`chest:${chestId}`);
     const boss = chest.boss === true;
     // Magic finds lean toward what this hero can use. One judgement serves the lock's promised rewards and the payout, so they agree.
@@ -827,7 +878,7 @@ export class Explore {
     const tome = boss ? { pity: state.tomePity, ability: neededTomeAbility(syncFromCreature(state.pc, state.player)) } : undefined;
     // Caches and bodies hold a share of the floor's gold and one consumable (src/rules/search.ts): the chests pay that much less.
     const hasCaches = (state.plan.caches?.length ?? 0) > 0;
-    const first = !boss && state.chests.filter((c) => !c.boss && !c.vault && !c.key)[0]?.id === chestId;
+    const first = !boss && state.chests.filter((c) => !c.boss && !c.vault && !c.key && !c.quest)[0]?.id === chestId;
     // A locked side room pays its gold from the same pool: the other chests give up a little more (src/rules/vault.ts).
     const share = (hasCaches ? CACHE_RULE.goldShare : 0) + (state.plan.lock?.kind === 'vault' ? VAULT_RULE.goldShare : 0);
     const cache = share > 0 ? { cacheShare: share, ...(first && hasCaches ? { noConsumable: true } : {}) } : undefined;
@@ -836,7 +887,7 @@ export class Explore {
     const loot = lootFor(state.depth, lootRng, grade, boss, ordinary, fit, tome, cache);
     // HOUSE RULE (Arrow of Slaying): one ordinary chest of the floor also holds an arrow for the boss's creature type (src/rules/arrows.ts).
     if (!boss) {
-      const index = state.chests.filter((c) => !c.boss && !c.vault && !c.key).findIndex((c) => c.id === chestId);
+      const index = state.chests.filter((c) => !c.boss && !c.vault && !c.key && !c.quest).findIndex((c) => c.id === chestId);
       const bossMonster = state.monsters.find((m) => m.boss);
       const type = bossMonster ? monsterDef(bossMonster.creature.defId)?.type : undefined;
       const arrow = arrowFor(floorArrow(state.depth, state.floorRng, { bossType: type, chests: ordinary, bow: usesBow(state.pc) }), index);

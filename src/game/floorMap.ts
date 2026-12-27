@@ -2,6 +2,7 @@ import type { FloorMapModel, GridPos } from '../core/types';
 import { CellKind } from '../core/types';
 import type { FloorState } from './floorState';
 import { isSeen, samePos } from './floorState';
+import { questGoal, questMark } from './npc';
 
 const CODE: Record<number, number> = { [CellKind.Void]: 2, [CellKind.Wall]: 2, [CellKind.Floor]: 1, [CellKind.Door]: 1, [CellKind.Water]: 3, [CellKind.Chasm]: 4 };
 
@@ -10,7 +11,9 @@ export function floorMapModel(state: FloorState, yaw = 0): FloorMapModel {
   const { plan } = state;
   const { width, height, kinds } = plan;
   const cells = new Uint8Array(width * height);
-  for (let i = 0; i < cells.length; i++) if (state.revealAll || state.seen[i]) cells[i] = CODE[kinds[i] as number] ?? 0;
+  // The room of a quest in hand is drawn from what its giver said, seen or not.
+  const told = questMark(state);
+  for (let i = 0; i < cells.length; i++) if (state.revealAll || state.seen[i] || (told !== null && plan.roomIds[i] === told.roomId)) cells[i] = CODE[kinds[i] as number] ?? 0;
   // Solid rock with no open ground beside it is not worth drawing.
   const beside = (i: number): boolean => {
     for (let dy = -1; dy <= 1; dy++) {
@@ -35,8 +38,14 @@ export function floorMapModel(state: FloorState, yaw = 0): FloorMapModel {
   for (const m of state.monsters) if (!m.creature.dead && m.creature.hp > 0 && state.entityVisible.get(m.creature.id) === true) add('foe', m.creature.pos);
   const ally = state.companion;
   if (ally && !ally.dispersed) add('companion', ally.creature.pos);
+  const npc = state.npc;
+  if (npc?.told && !isSeen(state, plan.exit) && npc.told === 'stairs') add(state.stairsOpen ? 'stairs' : 'stairsShut', plan.exit);
+  for (const c of state.chests) if (npc?.told === c.id && !c.opened && !isSeen(state, c.pos)) add('chest', c.pos);
+  if (npc && !npc.gone && isSeen(state, npc.pos)) add('npc', npc.pos);
+  if (told) add('quest', told.pos);
   add('hero', state.player.pos);
-  return { title: `Floor ${state.depth}: ${state.themeName}`, width, height, cells, yaw, marks };
+  const goal = questGoal(state);
+  return { title: `Floor ${state.depth}: ${state.themeName}`, width, height, cells, yaw, marks, ...(goal ? { goal: goal.text } : {}) };
 }
 
 /** Where seen ground runs on into the dark: one cell for each stretch of it. The far side of a shut lock does not count (it has its own mark). */

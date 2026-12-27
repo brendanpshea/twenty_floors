@@ -2,6 +2,7 @@ import './parley.css';
 import type { CageChoice, CageOfferInfo } from '../core/types';
 import { h } from './dom';
 import { ensureMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
+import { portraitEl } from './portraits';
 
 /**
  * The locked cage card (src/game/cage.ts): what the hero may try at a cage between fights, each with its odds. Reuses the disguise talk card's
@@ -23,7 +24,8 @@ export class CageCard {
     const head = h('div', 'tf-bi-head');
     const port = h('div', 'tf-bi-port');
     const mp = h('div', 'tf-mport');
-    if (setMonsterPortrait(mp, info.defId, info.key, info.depth, 'target')) port.append(mp);
+    if (info.face) port.append(portraitEl(info.face, 72));
+    else if (setMonsterPortrait(mp, info.defId, info.key, info.depth, 'target')) port.append(mp);
     else port.append(h('div', 'tf-bi-letter', info.typeLabel.charAt(0).toUpperCase()));
     const names = h('div', 'tf-bi-names');
     names.append(h('div', 'tf-bi-name', info.name), h('div', 'tf-bi-type', info.typeLabel));

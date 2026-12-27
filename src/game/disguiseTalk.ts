@@ -237,6 +237,8 @@ export async function leaveLevel(ctx: SessionCtx, foes: MonsterState[]): Promise
     const c = m.creature;
     c.hp = 0;
     c.dead = true;
+    // Gone, not fallen: no body lies where it was last seen.
+    c.resources['_fled'] = flagPool('fled');
     deps.renderer.setEntityState(c.id, { dead: true, visible: false, hpFraction: 0 });
     state.entityVisible.set(c.id, false);
   }

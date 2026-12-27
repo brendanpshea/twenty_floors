@@ -51,6 +51,8 @@ export interface ChestState {
   vault?: boolean;
   /** The floor's key chest (a guard room's, src/game/lock.ts): small, iron, no puzzle; opening it gives the key. */
   key?: boolean;
+  /** Holds only the thing a character asked for (src/game/npc.ts): no puzzle, no loot. */
+  quest?: boolean;
 }
 
 /** The floor's locked side room in play (from plan.lock, src/game/lock.ts). Saved in the resume snapshot. */
@@ -146,6 +148,8 @@ export interface FloorState {
   escape: EscapeState | null;
   /** The floor's parley, when its key-carrier offers a game (src/game/parley.ts). */
   parley: ParleyState | null;
+  /** The character met on this floor, with its quest (src/game/npc.ts). Saved in the resume snapshot. */
+  npc?: import('./npcPlan').NpcState | null;
   /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
   summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
@@ -220,6 +224,8 @@ export interface SessionCtx {
   prompt(text: string | undefined, ttlMs?: number): void;
   /** Recompute fog from the player's cell and push it to the renderer. */
   reveal(): void;
+  /** What the run remembers of the characters met before this floor. Absent in tests that build a bare context. */
+  story?(): import('../core/types').StoryProgress | undefined;
   /** The player's puzzle rating, and a way to store the updated one. */
   puzzleSkill(): PlayerSkill;
   setPuzzleSkill(skill: PlayerSkill): void;
@@ -314,6 +320,7 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean; cross
     state.objects.some((o) => !o.creature.dead && o.creature.hp > 0 && o.creature.pos.x === p.x && o.creature.pos.y === p.y) ||
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
+    (state.npc != null && !state.npc.gone && state.npc.pos.x === p.x && state.npc.pos.y === p.y) ||
     (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y)) ||
     spottedHazardAt(state, p, opts.crossSlime === true);
 }

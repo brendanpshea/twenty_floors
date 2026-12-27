@@ -24,7 +24,7 @@ import type {
   PuzzleResult,
   VisualEffect,
 } from '../../core/types';
-import type { CageChoice, CageOfferInfo, TalkChoice, TalkOfferInfo, ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
+import type { CageChoice, CageOfferInfo, NpcTalkInfo, TalkChoice, TalkOfferInfo, ParleyOfferInfo, ParleyRequest, ParleyResult, SaveSlotView, TitleChoice, VictorySummary } from '../../core/types';
 import type { GameDeps, GameOptions, StorageLike } from '../deps';
 import { quickBuild } from '../quickBuild';
 
@@ -213,6 +213,8 @@ export interface FakeUiScript {
   talk?: { choice?: TalkChoice[] };
   /** Locked cage card: the choices, in order (absent: the fake never offers it). */
   cage?: { choice?: CageChoice[] };
+  /** Conversation cards: the option ids chosen, in order, then 'leave' (absent: no character turns up). */
+  npc?: string[];
 }
 
 export class FakeUi implements GameUi {
@@ -241,12 +243,21 @@ export class FakeUi implements GameUi {
   /** Every locked cage card put to the player (set only when the script has `cage`). */
   cageOffers: CageOfferInfo[] = [];
   cageOffer?: GameUi['cageOffer'];
+  /** Every conversation card shown (set only when the script has `npc`). */
+  npcCards: NpcTalkInfo[] = [];
+  npcTalk?: GameUi['npcTalk'];
   playParley?: GameUi['playParley'];
 
   constructor(
     public script: FakeUiScript = {},
     private build: () => CharacterBuild = quickBuild,
   ) {
+    if (script.npc) {
+      this.npcTalk = async (info) => {
+        this.npcCards.push(info);
+        return this.script.npc?.shift() ?? 'leave';
+      };
+    }
     if (script.cage) {
       this.cageOffer = async (info) => {
         this.cageOffers.push(info);

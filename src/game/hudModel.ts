@@ -12,6 +12,7 @@ import type { FloorState, RestSiteState } from './floorState';
 import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
 import { carrierShown, hasKey } from './lock';
+import { questGoal } from './npc';
 import { SHOVE_ID } from './combatController';
 import { creatureLine } from './bossIntro';
 import { creatureById, isEntityVisible, livingMonsters, monsterDef } from './floorState';
@@ -311,6 +312,8 @@ export function buildHudModel(inp: HudInputs): HudModel {
       hint: block === null ? `Costs ${recallCostText(synced)}. ${model.companion.name} returns at full health.` : block,
     };
   }
+  const goal = questGoal(state);
+  if (goal) model.quest = goal;
   const blocked = shortRestBlock(state);
   if (blocked !== undefined && state.mode === 'explore') model.shortRestBlockedReason = blocked;
   if (state.prompt !== undefined) model.prompt = state.prompt;

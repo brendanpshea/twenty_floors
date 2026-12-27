@@ -1,0 +1,93 @@
+/* The conversation card (src/ui/npc.ts). */
+.tf-npc-said {
+  margin-top: 10px;
+}
+.tf-npc-asked {
+  font-size: 0.82rem;
+  color: var(--tf-dim);
+}
+.tf-npc-line {
+  margin: 4px 0 0;
+  min-height: 4.2em;
+  font-family: var(--tf-serif);
+  font-size: 1.05rem;
+  line-height: 1.4;
+  color: var(--tf-text);
+}
+.tf-npc-ghost .tf-portrait {
+  filter: grayscale(0.85) sepia(0.35) hue-rotate(170deg) brightness(1.15);
+  opacity: 0.82;
+}
+.tf-npc-asks {
+  max-height: min(46vh, 400px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.tf-npc-opt .tf-icon {
+  width: 1.1em;
+  height: 1.1em;
+  fill: none;
+  stroke: var(--tf-teal-hi);
+  stroke-width: 2.4;
+}
+.tf-npc-opt.is-asked .tf-talk-label {
+  font-weight: 400;
+  color: var(--tf-dim);
+}
+.tf-npc-opt--act {
+  border-color: var(--tf-gold);
+}
+.tf-npc-opt--act .tf-talk-label {
+  color: var(--tf-gold-hi);
+}
+.tf-npc-opt--warn {
+  border-color: #a8474a;
+}
+.tf-npc-opt--warn .tf-talk-label,
+.tf-npc-opt--warn .tf-talk-hint {
+  color: #f1a3a6;
+}
+.tf-npc-opt--more .tf-talk-label {
+  color: var(--tf-teal-hi);
+}
+.tf-npc-opt.is-off {
+  opacity: 0.55;
+}
+.tf-npc .tf-bi-btns .tf-btn {
+  min-height: 44px;
+}
+.tf-map-goal {
+  margin: 0;
+  text-align: center;
+  color: var(--tf-gold-hi);
+}
+
+/* The quest in hand, by the floor label (src/ui/hud.ts). */
+.tf-questslot {
+  cursor: pointer;
+  pointer-events: auto;
+  padding: 0;
+  font: inherit;
+}
+@media (max-width: 500px) {
+  .tf-hud .tf-questslot {
+    display: none;
+  }
+  .tf-mapbtn[data-quest] {
+    border-color: var(--tf-gold);
+  }
+  .tf-mapbtn[data-quest]::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    border: 2px solid var(--tf-panel-solid);
+    background: var(--tf-gold-hi);
+  }
+  .tf-mapbtn[data-quest='met']::before {
+    background: var(--tf-teal-hi);
+  }
+}

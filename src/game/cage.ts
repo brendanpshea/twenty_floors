@@ -14,6 +14,8 @@ import { abilityMod, flagPool } from '../rules/util';
 import { cellDistance } from './fog';
 import { leaveLevel } from './disguiseTalk';
 import { allySpot } from './parley';
+import { settleQuest } from './npc';
+import { BOY } from './npcPlan';
 import { blockedAt, isSeen, livingMonsters, samePos, setEntityVisible, type MonsterState, type ObjectState, type SessionCtx } from './floorState';
 
 /**
@@ -71,6 +73,10 @@ export function cageInfo(ctx: SessionCtx, o: ObjectState): CageOfferInfo {
   const words = beastWords(o);
   const options: CageOfferInfo['options'] = [];
   const jammed = c.status === 'jammed';
+  if (c.quest) {
+    const guards = livingMonsters(state).some((m) => m.roomId === o.roomId);
+    options.push({ id: 'key', label: 'Use their key', hint: 'It hangs where they left it.', enabled: !guards, ...(guards ? { why: 'The guards have it.' } : {}) });
+  }
   options.push({
     id: 'pick', label: 'Pick the lock', hint: c.picks > 0 ? 'Second try, at Disadvantage. A miss jams it.' : 'Dexterity. A big miss jams it.', chance: pickOdds(pc, c), enabled: !jammed, ...(jammed ? { why: 'Jammed. Force it, break it or Knock.' } : {}),
   });
@@ -103,9 +109,9 @@ export function cageInfo(ctx: SessionCtx, o: ObjectState): CageOfferInfo {
   }
   const mood = c.mood === 'friend' ? ' It is your friend.' : c.mood === 'calm' ? ' It is calm.' : '';
   const line = captive
-    ? `Someone is locked in.${jammed ? ' The lock is jammed.' : ''}`
+    ? `${c.quest ? 'A boy sits inside, sorting pebbles by size.' : 'Someone is locked in.'}${jammed ? ' The lock is jammed.' : ''}`
     : `${words.label === words.one ? `A ${words.one}` : `${words.label[0]?.toUpperCase()}${words.label.slice(1)}`} ${words.label === words.one ? 'growls' : 'growl'} inside.${jammed ? ' The lock is jammed.' : ''}${mood}`;
-  return { defId: def?.id ?? 'wolf', key: o.creature.id, depth: state.depth, name: 'Locked cage', typeLabel: captive ? def?.name ?? 'Prisoner' : `${def?.name ?? 'Beast'}${holds.length > 1 ? ` x${holds.length}` : ''}`, line, options };
+  return { defId: def?.id ?? 'wolf', key: o.creature.id, depth: state.depth, name: 'Locked cage', ...(c.quest ? { face: BOY.face } : {}), typeLabel: c.quest ? 'Prisoner' : captive ? def?.name ?? 'Prisoner' : `${def?.name ?? 'Beast'}${holds.length > 1 ? ` x${holds.length}` : ''}`, line, options };
 }
 
 // ------------------------------------------------------------------ the flow
@@ -161,6 +167,10 @@ async function apply(ctx: SessionCtx, o: ObjectState, id: CageOptionId, tools: C
   const holds = holdsOf(o);
   const words = beastWords(o);
   switch (id) {
+    case 'key':
+      if (!c.quest || livingMonsters(state).some((m) => m.roomId === o.roomId)) return false;
+      await openCage(ctx, o, 'pick', tools);
+      return true;
     case 'pick': {
       if (c.status === 'jammed') return false;
       const r = rollPick(rngFor(ctx, o), pc(), c);
@@ -252,7 +262,7 @@ async function apply(ctx: SessionCtx, o: ObjectState, id: CageOptionId, tools: C
 // ------------------------------------------------------------------ opening it
 
 /** Free cells around a point, nearest first (not walls, bodies, chests, fire pits, the hero or the stairs). */
-function spotsAround(ctx: SessionCtx, at: GridPos, n: number): GridPos[] {
+export function spotsAround(ctx: SessionCtx, at: GridPos, n: number): GridPos[] {
   const { state } = ctx;
   const blocked = blockedAt(state, { crossTraps: true });
   const out: GridPos[] = [];
@@ -370,11 +380,26 @@ function joinHero(ctx: SessionCtx, m: MonsterState): void {
   setEntityVisible(ctx, c.id, true);
 }
 
+/** The boy of a character's quest: he goes home by himself, and what he has to say goes to the one who sent the hero (src/game/npc.ts). */
+async function freeBoy(ctx: SessionCtx, o: ObjectState): Promise<void> {
+  const { state, deps } = ctx;
+  const id = `${o.creature.id}_captive`;
+  const spot = spotsAround(ctx, o.creature.pos, 1)[0] ?? o.creature.pos;
+  deps.renderer.spawnEntity(id, BOY.visual, spot, { faction: 'ally', size: 'small' });
+  deps.renderer.setEntityState(id, { visible: true, hpFraction: 1 });
+  ctx.say('The boy climbs out and pockets his pebbles. "Thanks! I have to go, or there\'ll be no supper."');
+  settleQuest(ctx);
+  const path = state.nav.findPath(spot, state.plan.entrance);
+  if (path && path.length > 0) await ctx.guard(deps.renderer.moveEntity(id, path.slice(0, 16)), 2500);
+  deps.renderer.removeEntity(id);
+}
+
 /** The prisoner steps out, thanks the hero, pays a reward and walks to the way out. Never in a fight. */
 async function freePrisoner(ctx: SessionCtx, o: ObjectState): Promise<void> {
   const { state, deps } = ctx;
   const def = MONSTERS.find((m) => m.id === (o.cage as CageRuntime).captive);
   if (!def) return;
+  if (o.cage?.quest) return freeBoy(ctx, o);
   const id = `${o.creature.id}_captive`;
   const spot = spotsAround(ctx, o.creature.pos, 1)[0] ?? o.creature.pos;
   const body = instantiateMonster(def, id, { ...spot });

@@ -67,6 +67,8 @@ export interface CageRuntime {
   rolls: number;
   /** The prisoner's monster id, when this cage holds one instead of a beast. */
   captive?: string;
+  /** The prisoner of a character's quest (src/game/npc.ts): a person of its own, and the guards' key opens the cage once they are gone. */
+  quest?: boolean;
 }
 
 export const newCage = (captive?: string): CageRuntime => ({
