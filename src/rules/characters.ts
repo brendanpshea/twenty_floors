@@ -62,7 +62,29 @@ export function rememberMeeting(p: StoryProgress | undefined, id: string, talked
   return { ...(p ?? {}), [id]: next };
 }
 
-const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed', 'crossed'];
+/** What the hero did with foes that begged for their lives (src/game/mercy.ts): let go for nothing, or for their purse. Asking them questions is neither. */
+export interface Deeds {
+  free: number;
+  sold: number;
+}
+const HERO_PAGE = 'hero';
+export const deedsOf = (p: StoryProgress | undefined): Deeds => ({ free: p?.[HERO_PAGE]?.free ?? 0, sold: p?.[HERO_PAGE]?.sold ?? 0 });
+
+export function rememberDeeds(p: StoryProgress | undefined, more: Deeds): StoryProgress | undefined {
+  if (more.free + more.sold === 0) return p;
+  const d = deedsOf(p);
+  return { ...(p ?? {}), [HERO_PAGE]: { ...newStory(), free: d.free + more.free, sold: d.sold + more.sold } };
+}
+
+/**
+ * Quill's report. Against the hero: it kept her stamp; or it took gold for mercy more often than it gave it, and did not do both her quests. For it otherwise.
+ */
+export function verdictOf(ends: readonly QuestEnd[], deeds: Deeds): 'favour' | 'against' {
+  if (ends.includes('kept')) return 'against';
+  return deeds.sold > deeds.free && ends.filter((e) => e === 'done').length < 2 ? 'against' : 'favour';
+}
+
+const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed', 'crossed', 'kept'];
 
 /** The story of a save, or undefined when it is absent or damaged (the characters then start afresh). */
 export function validStory(v: unknown): StoryProgress | undefined {
@@ -72,7 +94,7 @@ export function validStory(v: unknown): StoryProgress | undefined {
   for (const [id, s] of Object.entries(v as Record<string, unknown>)) {
     const c = s as Partial<CharacterStory> | null;
     if (!c || !count(c.met) || !count(c.shown) || !Array.isArray(c.ends) || !c.ends.every((e) => ENDS.includes(e))) return undefined;
-    out[id] = { met: c.met, shown: c.shown, ends: [...c.ends] };
+    out[id] = { met: c.met, shown: c.shown, ends: [...c.ends], ...(count(c.free) ? { free: c.free } : {}), ...(count(c.sold) ? { sold: c.sold } : {}) };
   }
   return Object.keys(out).length > 0 ? out : undefined;
 }

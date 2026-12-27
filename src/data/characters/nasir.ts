@@ -97,6 +97,7 @@ export const NASIR: CharacterDef = {
       before: {
         done: { q: 'Did the order book help?', a: "I've paid three of them back. One cried. I had to give him a cushion, and now I'm short a cushion." },
         failed: { q: 'Did you get your order book back?', a: "In the post, with the spelling corrected and a bill for the reading. I've entered it under losses." },
+        kept: { q: 'About your order book...', a: "I see. You've still got it. Well, you'll find it's mostly apologies." },
         refused: { q: 'Did you get your order book back?', a: 'Somebody handed it in. They wanted a reward, so I wrote that in the book as well.' },
       },
       quest: {

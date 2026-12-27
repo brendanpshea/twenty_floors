@@ -7,7 +7,7 @@
  * resumed floor show the same face.
  */
 import { MONSTER_ATLASES, MONSTER_BANDS, MONSTER_CELL, MONSTER_CELLS } from './monsterPortraitManifest';
-import { whenIdle } from './portraits';
+import { portraitEl, whenIdle } from './portraits';
 
 export interface MonsterCell {
   atlas: number;
@@ -123,6 +123,25 @@ export function ensureMonsterAtlas(depth: number): void {
  * Returns false (and hides the box) when the monster has none. The box keeps one fixed size either way.
  */
 export function setMonsterPortrait(el: HTMLElement, defId: string | undefined, key: string, depth: number, kind: 'target' | 'tile'): boolean {
+  // A character with a hero's face (src/data/characters) fights under it: the painted portrait fills the same box.
+  const hero = defId?.startsWith('hero_') ? defId : undefined;
+  if (el.dataset['mhero'] !== hero) {
+    if (hero) {
+      el.dataset['mhero'] = hero;
+      delete el.dataset['mkey'];
+      delete el.dataset['matlas'];
+      el.className = `tf-mport tf-mport--${kind}`;
+      el.setAttribute('aria-hidden', 'true');
+      el.replaceChildren(portraitEl(hero, kind === 'tile' ? 28 : 76));
+    } else {
+      delete el.dataset['mhero'];
+      el.replaceChildren();
+    }
+  }
+  if (hero) {
+    el.hidden = false;
+    return true;
+  }
   const cell = defId ? pickMonsterCell(defId, key, depth) : null;
   if (!cell) {
     el.hidden = true;

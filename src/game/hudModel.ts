@@ -13,7 +13,7 @@ import { cellDistance } from './fog';
 import { companionWantsLongRest, companionWantsShortRest } from './party';
 import { carrierShown, hasKey } from './lock';
 import { questGoal } from './npc';
-import { characterOf } from './npcPlan';
+import { characterFace, characterOf } from './npcPlan';
 import { SHOVE_ID } from './combatController';
 import { creatureLine } from './bossIntro';
 import { creatureById, isEntityVisible, livingMonsters, monsterDef } from './floorState';
@@ -344,7 +344,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
             id,
             name: c.name,
             faction: c.faction,
-            ...(c.faction === 'enemy' && !isSummon(c) ? { defId: characterOf(c)?.portrait ?? c.defId } : {}),
+            ...(c.faction === 'enemy' && !isSummon(c) ? { defId: characterFace(c) ?? c.defId } : {}),
             ...(carrierShown(state, id) ? { key: true } : {}),
             hpFraction: c.maxHp > 0 ? Math.max(0, Math.min(1, shownHp(c) / c.maxHp)) : 0,
             active: id === activeId && !dead,
@@ -534,7 +534,7 @@ export function buildHudModel(inp: HudInputs): HudModel {
     if (wornCollar) t.description = `${t.description ? `${t.description} ` : ''}Wears ${wornCollar.name}.`;
     const enemy = target.faction === 'enemy';
     if (enemy) {
-      t.defId = characterOf(target)?.portrait ?? target.defId;
+      t.defId = characterFace(target) ?? target.defId;
       t.instanceId = target.id;
       if (carrierShown(state, target.id)) t.key = true;
     }

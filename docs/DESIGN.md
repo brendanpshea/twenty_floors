@@ -440,7 +440,7 @@ or red (foe) ring and a letter badge so who is who is never in doubt. The win an
   ('auto', 'on', 'off') forces it for tests; `parleyFloors.test.ts` (`PARLEYFLOORS=1`) compares parley floors with the same floors under a bane.
 
 ### Characters (floors 2-19, HOUSE RULE)
-Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and every line it says is data (`src/data/characters`): Philon, Nasir and Vaf. A run draws two of them from its seed.
+Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and every line it says is data (`src/data/characters`): Philon, Nasir, Vaf and Quill. A run draws two of them from its seed.
 
 - **When.** Each character's three meetings fall on floors drawn from the run's seed (`src/rules/characters.ts`), never on a parley floor. The run (and its save) remembers which
   meetings were had and how each quest ended; the next meeting has a question about it. A character walked past turns up again as if for the first time.
@@ -458,6 +458,12 @@ Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and ever
   (2) Pip in a cage; the same again. (3) Auntie Cudgel, one of the floor's own under that name; the reward is a magic item that suits the hero.
 - **Vaf** (1) wants the last page of his book; the reward is his bookmark, the strongest Spell Scroll of the depth. (2) Shirin in a cage; the reward is one more Short Rest on the floor.
   (3) The Critic, a named foe; freed, he comes along until the stairs.
+- **Quill** audits wickedness. (1) Dreadful Norman, a named foe; the reward is a purse. (2) Her stamp; the reward is that one group of up to four, out of sight, leaves the floor.
+  (3) No quest: her report on the hero (`verdictOf`). It goes against a hero who found her stamp and kept it, or who took gold from begging foes more often than it let them go for nothing
+  and did not do both her quests. For the hero, the reward is the bane of the floor's boss (a consumable where it has none). Against, there is a fine of 0.6 of a chest's gold, payable on the
+  spot or at the stairs, or a fight with her and two devils.
+- **The hero's page.** What was done with foes that begged (src/game/mercy.ts) is counted over the run in `StoryProgress` under `hero`, whichever characters it has. Asking where the others
+  are counts as neither. Death and a retry of the floor do not count twice: it is written as the floor is cleared.
 - **Crossing one.** Nasir's cashbox and a page of Vaf's books can be taken, after one plain warning whose button says he will fight. The hero keeps the thing; he fights at once (Nasir with two
   of the floor's own creatures), and the run sees no more of him.
 - The bot meets nobody, so the balance tables are without characters.

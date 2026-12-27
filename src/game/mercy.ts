@@ -15,6 +15,9 @@ export const MERCY = {
 
 /** Remembered with the floor's other one-time notes, so a reload does not ask again. */
 const ASKED = 'mercy';
+/** What the hero did about it: somebody keeps a record (src/rules/characters.ts `Deeds`). */
+export const MERCY_FREE = 'mercy:free';
+export const MERCY_SOLD = 'mercy:sold';
 
 export async function offerMercy(ctx: SessionCtx, fought: readonly string[]): Promise<void> {
   const { state, deps } = ctx;
@@ -33,7 +36,7 @@ export async function offerMercy(ctx: SessionCtx, fought: readonly string[]): Pr
     ? { ok: true }
     : await deps.ui.confirm({
         title: 'Mercy!',
-        lines: [`${who} drops its weapon and begs for its life.`],
+        lines: [`${who} gives up the fight and begs for its life.`],
         confirmLabel: `Take its purse (${gold} gold)`,
         cancelLabel: 'Let it go',
         ...(talk ? { altLabel: 'Ask where the others are' } : {}),
@@ -41,11 +44,15 @@ export async function offerMercy(ctx: SessionCtx, fought: readonly string[]): Pr
   if (answer.ok) {
     state.pc = { ...state.pc, gold: state.pc.gold + gold };
     deps.renderer.floatText('player', `+${gold} gold`, 'info');
+    if (!deps.options.autoplay) state.noticed.add(MERCY_SOLD);
     ctx.say(`You take ${gold} gold and let it run.`);
   } else if ('alt' in answer && answer.alt) {
     for (const m of unseen) state.scouted.add(m.roomId);
     ctx.say('It tells you where every group on this floor waits. They are on your map.');
     ctx.reveal();
-  } else ctx.say('You let it go.');
+  } else {
+    state.noticed.add(MERCY_FREE);
+    ctx.say('You let it go.');
+  }
   ctx.hud();
 }

@@ -70,6 +70,11 @@ export const QUEST_CHEST_ID = 'chest_quest';
 export const QUEST_CAGE_ID = 'cage_quest';
 /** The character a creature on the floor is (it fights the hero, or walks along), or undefined. */
 export const characterOf = (c: { id: string }): CharacterDef | undefined => (c.id.startsWith('npc_') ? characterDef(c.id.slice(4)) : undefined);
+/** The picture it fights under: a creature's, or a hero's face. */
+export const characterFace = (c: { id: string }): string | undefined => {
+  const d = characterOf(c);
+  return d?.portrait ?? d?.face;
+};
 
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
@@ -188,6 +193,7 @@ function setQuest(state: FloorState, kind: QuestKind, foe: NamedFoe | undefined,
   const plain = guarded.filter((id) => !state.objectives.has(id) && plan.lock?.key.room !== id);
   const pool = rng.shuffle([...(plain.length > 0 ? plain : guarded)]);
 
+  if (kind === 'audit') return made(npcRoom, npc, '');
   if (kind === 'kill') {
     if (!foe) return null;
     // One of the floor's own takes the name: somebody with hands, where there is such a group; else (and for a dead man) an undead stands in.

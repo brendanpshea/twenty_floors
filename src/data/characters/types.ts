@@ -5,17 +5,19 @@ import type { VisualSpec } from '../../core/types';
  * src/rules/characters.ts and what happens on the floor in src/game/npc.ts.
  *
  * Lines are at most 30 words. Placeholders: {room} the quest's room ("the room to the north"), {gold} a price, {chest} and {trap} a room,
- * {dir} a direction, {n} a number, {bane} the thing the floor's boss is weak to ("a Potion of Speed"). A line never names a kind of monster outright: {foes} ("the goblins"), {with} (", with the goblins"), {holder} and
+ * {dir} a direction, {n} a number, {count} and {licensed} foes, {bane} the thing the floor's boss is weak to ("a Potion of Speed"). A line never names a kind of monster outright: {foes} ("the goblins"), {with} (", with the goblins"), {holder} and
  * {kicker} ("One of the goblins"), {boss} and {bailiffs} ("goblins") are filled in with what really lives on the floor.
  */
-export type QuestKind = 'kill' | 'fetch' | 'rescue';
-/** How a meeting ended, for the next one: 'none' = never spoken of; 'crossed' = the hero robbed it, and there is no next one. */
-export type QuestEnd = 'none' | 'done' | 'refused' | 'failed' | 'crossed';
+/** 'audit': no quest at all; the character has made up its mind about the hero (Meeting.audit). */
+export type QuestKind = 'kill' | 'fetch' | 'rescue' | 'audit';
+/** How a meeting ended, for the next one: 'none' = never spoken of; 'crossed' = the hero robbed it, and there is no next one;
+ * 'kept' = the thing was found and never handed over (where a character has no line for that, its line for 'failed'). */
+export type QuestEnd = 'none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept';
 /**
  * What the hero gets, once told: 'ally' it can come along until the stairs; 'purse' gold; 'traps' every trap shown, a consumable, and it leaves the floor;
- * 'table' one of its wares free; 'heirloom' a magic item; 'scroll' the page it kept its place with; 'rest' a Short Rest more.
+ * 'table' one of its wares free; 'heirloom' a magic item; 'scroll' the page it kept its place with; 'rest' a Short Rest more; 'suspend' one group leaves the floor; 'bane' the thing the floor's boss is weak to.
  */
-export type Reward = 'ally' | 'purse' | 'traps' | 'table' | 'heirloom' | 'scroll' | 'rest';
+export type Reward = 'ally' | 'purse' | 'traps' | 'table' | 'heirloom' | 'scroll' | 'rest' | 'suspend' | 'bane';
 /** What it knows of the floor: 'finds' an unseen chest and a trap, 'stairs' the way and its guard, 'foes' where every group is, 'bane' the boss's weakness. */
 export type Knows = 'finds' | 'stairs' | 'foes' | 'bane';
 
@@ -39,6 +41,9 @@ export interface Captive {
 export interface Answer {
   q: string;
   a: string;
+  /** Said instead when the hero has more often taken gold for its mercy than given it, or has never been begged for any. */
+  sold?: string;
+  none?: string;
 }
 
 /** One optional question of "Talk a while". `after`: only once that other question has been asked (in any run). */
@@ -52,6 +57,8 @@ export interface QuestLines {
   foe?: NamedFoe;
   captive?: Captive;
   reward: Reward;
+  /** The log's line for a reward of gold or a thing ({gold}, {item}, {suspended}). */
+  given?: string;
   /** The log's line when the goal is met. A fetch: only the thing ("It was carrying ...", "Inside lies ..."). */
   met: string;
   /** What the hero says to hand it in. */
@@ -80,25 +87,49 @@ export interface Meeting {
   /** A story question about the meeting before, by how it ended. */
   before?: Partial<Record<QuestEnd, Answer>>;
   quest: QuestLines;
+  audit?: Audit;
   chats: Chat[];
 }
 
+/** A fight with the character itself. */
+export interface OwnFight {
+  attack: string;
+  /** Whose statistics it fights with, by floor: the last entry whose floor is reached. */
+  fights: { from: number; defId: string }[];
+  /** How many come out to help: the floor's own creatures, or its colleagues (`guardId`). */
+  guards: number;
+  guardId?: string;
+}
+
+/** The character has judged the hero (src/rules/characters.ts `verdictOf`): for it, and there is a reward; or against, and there is a fine to pay or a fight. */
+export interface Audit {
+  question: string;
+  favour: string;
+  /** By what the hero did: sold its mercy, or kept the character's own thing. */
+  against: string;
+  kept: string;
+  /** Said when the hero comes back without having paid, and at the stairs ({gold}). */
+  due: string;
+  stairs: string;
+  paid: string;
+  /** The button that starts the fight. */
+  defy: string;
+  /** The HUD's line while the fine is owing. */
+  goal: string;
+  fight: OwnFight;
+}
+
 /** Something of its own the hero can take, after one plain warning. It fights for it, and the run has no more of it. */
-export interface Crossing {
+export interface Crossing extends OwnFight {
   label: string;
   hint: string;
   warning: string;
   /** The button after the warning, and the one that thinks better of it. */
   sure: string;
   never: string;
-  /** What the character says as it attacks, and if the hero leaves the thing alone. */
-  attack: string;
+  /** What the character says if the hero leaves the thing alone. */
   spared: string;
   loot: 'gold' | 'scroll';
-  /** Whose statistics it fights with, by floor: the last entry whose floor is reached. */
-  fights: { from: number; defId: string }[];
-  /** How many of the floor's own creatures come out to help. */
-  guards: number;
 }
 
 /** A list of its own on the card, beside the questions: a table of wares, a shelf. */

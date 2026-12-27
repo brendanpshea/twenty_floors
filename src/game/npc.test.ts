@@ -5,7 +5,7 @@ import { THEMES } from '../core/themes';
 import type { PlayerCharacter, StoryProgress, ThemeId } from '../core/types';
 import { applyLevelUp, createCharacter, getItem, suggestedLevelChoices } from '../rules';
 import { rangerBuild } from '../balance/builds';
-import { castOf, characterFor, dueFloors, rememberMeeting, validStory } from '../rules/characters';
+import { castOf, characterFor, deedsOf, dueFloors, rememberDeeds, rememberMeeting, validStory, verdictOf } from '../rules/characters';
 import { pluralName } from '../rules/foeWords';
 import { isParleyAlly } from '../rules/parley';
 import { floodReach } from '../gen/nav';
@@ -15,6 +15,7 @@ import { ASKED_KEY } from './deps';
 import { FloorSession } from './floorSession';
 import { floorMapModel } from './floorMap';
 import { NPC_ENTITY, npcStory, questGoal, settleQuest } from './npc';
+import { MERCY_FREE, MERCY_SOLD } from './mercy';
 import { QUEST_CAGE_ID, QUEST_CHEST_ID, type NpcState } from './npcPlan';
 import { parseSave, runFromSave, writeSave } from './save';
 import { makeHarness, type FakeUiScript } from './testing/fakes';
@@ -54,7 +55,8 @@ function linesOf(d: CharacterDef): string[] {
   if (d.side) out.push(d.side.line);
   if (d.side?.cross) out.push(d.side.cross.warning, d.side.cross.attack, d.side.cross.spared);
   for (const m of d.meetings) {
-    out.push(m.greeting, ...Object.values(m.floor), ...m.story.map((s) => s.a), ...Object.values(m.before ?? {}).map((s) => s.a), ...m.chats.map((c) => c.a));
+    out.push(m.greeting, ...Object.values(m.floor), ...m.story.flatMap((s) => [s.a, ...(s.sold ? [s.sold] : []), ...(s.none ? [s.none] : [])]),
+      ...(m.audit ? [m.audit.favour, m.audit.against, m.audit.kept, m.audit.due, m.audit.stairs, m.audit.paid, m.audit.fight.attack] : []), ...Object.values(m.before ?? {}).map((s) => s.a), ...m.chats.map((c) => c.a));
     const { ask, askCarried, accept, notYet, refused, done, already } = m.quest;
     out.push(...[ask, askCarried, accept, notYet, refused, done, already].filter((x): x is string => x !== undefined));
   }
@@ -135,6 +137,8 @@ describe('who turns up', () => {
     const raw = h.deps.storage.get('twenty-floors.save.1');
     const save = parseSave(raw);
     expect(save && runFromSave(save, 1).story).toEqual(story);
+    const page = rememberDeeds(rememberDeeds(story, { free: 1, sold: 0 }), { free: 0, sold: 1 });
+    expect(deedsOf(validStory(JSON.parse(JSON.stringify(page))))).toEqual({ free: 1, sold: 1 });
     expect(validStory({ philon: { met: 'x', shown: 1, ends: [] } })).toBeUndefined();
   });
 });
@@ -146,7 +150,7 @@ describe('the floor plan', () => {
     let tried = 0;
     const kinds = new Set<string>();
     for (const theme of themes) {
-      for (let k = 0; k < 9; k++) {
+      for (let k = 0; k < 11; k++) {
         const meeting = (k % 3) + 1;
         const f = await enter(meeting, [], { id: CHARACTERS[Math.floor(k / 3)]?.id ?? 'philon', seed: 100 + k * 7, depth: [3, 9, 15][k % 3] as number, theme });
         tried++;
@@ -292,7 +296,7 @@ describe('the third meeting: the lamp', () => {
     expect(npcStory(f.st, undefined)?.['philon']?.ends).toEqual(['none']);
     await f.talk('help', 'yes');
     f.npc.quest.settled = true;
-    expect(npcStory(f.st, undefined)?.['philon']?.ends).toEqual(['failed']);
+    expect(npcStory(f.st, undefined)?.['philon']?.ends).toEqual(['kept']);
   });
 });
 
@@ -398,6 +402,99 @@ describe('Vaf', () => {
     await g.talk('side', 'taking', 'cross');
     expect(g.combat.combat?.creatures().filter((c) => c.name === 'Vaf')).toHaveLength(1);
     expect(g.h.renderer.errors).toEqual([]);
+  });
+});
+
+describe('Quill', () => {
+  const past = (a: 'done' | 'refused' | 'kept', b: 'done' | 'refused' | 'kept', deeds = { free: 0, sold: 0 }): StoryProgress =>
+    rememberDeeds(rememberMeeting(rememberMeeting(undefined, 'quill', true, a), 'quill', true, b), deeds) as StoryProgress;
+
+  it('judges by the stamp, by what the hero took for mercy, and by her quests', () => {
+    expect(verdictOf(['done', 'kept'], { free: 9, sold: 0 })).toBe('against');
+    expect(verdictOf(['refused', 'refused'], { free: 0, sold: 1 })).toBe('against');
+    expect(verdictOf(['done', 'done'], { free: 0, sold: 5 })).toBe('favour');
+    expect(verdictOf(['refused', 'refused'], { free: 1, sold: 1 })).toBe('favour');
+    expect(verdictOf([], { free: 0, sold: 0 })).toBe('favour');
+  });
+
+  it('what was done with beggars is on the run\'s record, whether or not anybody was met', async () => {
+    const f = await enter(1, [], { id: 'quill' });
+    f.st.noticed.add(MERCY_SOLD);
+    expect(deedsOf(npcStory(f.st, undefined))).toEqual({ free: 0, sold: 1 });
+    f.st.npc = null;
+    expect(deedsOf(npcStory(f.st, rememberDeeds(undefined, { free: 2, sold: 0 })))).toEqual({ free: 2, sold: 1 });
+  });
+
+  it('her folder says what the hero did, this floor included', async () => {
+    const said = async (note: string | null): Promise<string | undefined> => {
+      const f = await enter(2, [], { id: 'quill', depth: 9 });
+      if (note) f.st.noticed.add(note);
+      return (await f.talk('story:0'))[1];
+    };
+    const own = CHARACTERS.find((c) => c.id === 'quill')?.meetings[1]?.story[0];
+    expect(await said(null)).toBe(own?.none);
+    expect(await said(MERCY_FREE)).toBe(own?.a);
+    expect(await said(MERCY_SOLD)).toBe(own?.sold);
+  });
+
+  it('her stamp back: a group is sent home, with no fight and no bodies; kept, it is remembered', async () => {
+    const f = await enter(2, [], { id: 'quill', depth: 9, seed: 12 });
+    await f.talk('help', 'yes');
+    f.npc.quest.settled = true;
+    expect(npcStory(f.st, undefined)?.['quill']?.ends).toEqual(['kept']);
+    const alive = (): number => f.st.monsters.filter((m) => !m.creature.dead).length;
+    const was = alive();
+    // The harness reveals the floor: nobody in plain view is sent off.
+    expect([...f.st.entityVisible.values()].some((v) => v)).toBe(true);
+    for (const m of f.st.monsters) f.st.entityVisible.set(m.creature.id, false);
+    await f.talk('help');
+    expect(alive()).toBeLessThan(was);
+    expect(f.st.monsters.filter((m) => m.creature.dead).every((m) => m.creature.resources['_fled'] && !m.boss)).toBe(true);
+    expect(was - alive()).toBeLessThanOrEqual(4);
+    expect(f.combat.combat).toBeNull();
+  });
+
+  it('in favour: a thing for the boss, once', async () => {
+    const f = await enter(3, [], { id: 'quill', depth: 15, story: past('done', 'done') });
+    const had = count(f.st.pc);
+    await f.talk('help', 'help');
+    expect(count(f.st.pc)).toBe(had + 1);
+    expect(f.npc.quest.debt).toBe('none');
+  });
+
+  it('against: pay the fine, there or at the stairs, or fight her and two colleagues', async () => {
+    const story = past('done', 'kept');
+    const f = await enter(3, [], { id: 'quill', depth: 15, story });
+    const gold = f.st.pc.gold;
+    await f.talk('help', 'fine');
+    expect(f.st.pc.gold).toBeLessThan(gold);
+    expect(f.npc.quest.debt).toBe('closed');
+
+    for (const how of ['pay', 'defy'] as const) {
+      const g = await enter(3, [], { id: 'quill', depth: 15, story });
+      await g.talk('help');
+      expect(questGoal(g.st)?.text).toContain('fine');
+      g.st.stairsOpen = true;
+      g.st.player.pos = { ...g.st.plan.exit };
+      const stairs = (): Promise<boolean> => (g.explore as unknown as { takeStairs(): Promise<boolean> }).takeStairs();
+      g.h.ui.script.npc = ['leave'];
+      expect(await stairs()).toBe(false);
+      g.h.ui.script.npc = [how];
+      if (how === 'pay') {
+        void stairs();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(g.npc.quest.debt).toBe('closed');
+      } else {
+        expect(await stairs()).toBe(false);
+        expect(g.combat.combat?.creatures().filter((c) => c.id.startsWith('npc_'))).toHaveLength(3);
+      }
+      expect(g.h.renderer.errors).toEqual([]);
+    }
+    const poor = await enter(3, [], { id: 'quill', depth: 15, story, gold: 0 });
+    await poor.talk('help', 'defy');
+    expect(poor.h.ui.npcCards[1]?.options.find((o) => o.id === 'fine')?.off).toBeTruthy();
+    expect(poor.combat.combat?.creatures().some((c) => c.name === 'Quill')).toBe(true);
   });
 });
 

@@ -97,6 +97,7 @@ export const VAF: CharacterDef = {
       before: {
         done: { q: 'What are you reading now?', a: "I started the murder again, from the beginning. It's a different book when you're watching the gardener. He's so sad, and nobody asks." },
         failed: { q: 'Did you find out who did it?', a: "No. I wrote an ending myself. They all apologize, and the dead man gets up. It isn't very good, but I felt better." },
+        kept: { q: 'About that last page...', a: "You found it. I can see it in your face. Don't say anything. I'm going to go on not knowing, very bravely." },
         refused: { q: 'Did you find out who did it?', a: "I've settled on the horse. It's the only one who never says where it was." },
       },
       quest: {

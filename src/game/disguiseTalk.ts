@@ -228,11 +228,11 @@ async function walkTo(ctx: SessionCtx, m: MonsterState, goal: GridPos, stopShort
 }
 
 /** The group walks for the way in and is gone: out of the floor like a foe that fled (dead, hidden, no body). */
-export async function leaveLevel(ctx: SessionCtx, foes: MonsterState[]): Promise<void> {
+export async function leaveLevel(ctx: SessionCtx, foes: MonsterState[], walk = true): Promise<void> {
   const { state, deps } = ctx;
   const exit = state.plan.entrance;
   const taken = new Set<string>();
-  await Promise.all(foes.map((m) => walkTo(ctx, m, exit, 0, taken)));
+  if (walk) await Promise.all(foes.map((m) => walkTo(ctx, m, exit, 0, taken)));
   for (const m of foes) {
     const c = m.creature;
     c.hp = 0;

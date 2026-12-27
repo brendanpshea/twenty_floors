@@ -1684,7 +1684,10 @@ export interface VictorySummary {
 export interface CharacterStory {
   met: number;
   shown: number;
-  ends: ('none' | 'done' | 'refused' | 'failed' | 'crossed')[];
+  ends: ('none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept')[];
+  /** The hero's own page (key 'hero'): foes that begged and were let go for nothing, and those that paid with their purse. */
+  free?: number;
+  sold?: number;
 }
 /** By character id (src/data/characters). */
 export type StoryProgress = Record<string, CharacterStory>;

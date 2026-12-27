@@ -1,7 +1,7 @@
 # Characters in the dungeon: fifth draft
 
-Built so far: the conversation card, the three quests, Philon, Nasir and Vaf (docs/DESIGN.md, "Characters"). Their lines in the game are
-the ones in `src/data/characters`, which have moved on a little from these. Quill is text and design only.
+Built so far: the conversation card, the three quests, Philon, Nasir, Vaf and Quill (docs/DESIGN.md, "Characters"). Their lines in the game are
+the ones in `src/data/characters`, which have moved on a little from these.
 
 ## The idea
 A character is a break between fights: half a minute, a laugh, and a decision about where to go next on this floor.
@@ -284,7 +284,7 @@ If she has decided against you, her third-meeting questions are closed.
 1. **The conversation card (with Talk a while) and the three quests,** with a marker on the map and a line in the floor's goals.
 2. **Philon,** all three meetings. He covers kill, rescue and fetch, and he is the safest because he never attacks.
 3. **Nasir and Vaf,** which adds characters who fight back.
-4. **Quill,** last: she needs the game to remember how you have treated others.
+4. **Quill,** last (built): she needs the game to remember how you have treated others.
 
 Already in the game: cages with prisoners, locks and bars; foes who visibly carry something; chests off the main path; foes who beg for mercy;
 wares for sale; an ally until the stairs. New: named quest foes, quest tracking, the card, remembering a character from one floor to the next, and which questions a player has asked.

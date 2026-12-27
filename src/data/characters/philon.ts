@@ -92,6 +92,7 @@ export const PHILON: CharacterDef = {
           out: 'The boy climbs out and pockets his pebbles. "Thanks! I have to go, or there\'ll be no supper."',
         },
         reward: 'purse',
+        given: 'Behind the brick is a purse: {gold} gold.',
         met: 'The boy runs for the way out, and is very quiet about it.',
         tell: 'The boy is out.',
         goal: 'Free the boy in the cage',
