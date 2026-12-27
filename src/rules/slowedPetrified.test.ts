@@ -128,9 +128,10 @@ describe('petrified', () => {
     expect(dealt(true)).toBe(5);
   });
 
-  it('two-stage: first failure restrains, a second failure at the end of its turn petrifies, and the hero loses the fight', () => {
+  it('two-stage: first failure restrains, a second failure at the end of its turn petrifies, and a hero with no Last Stand left loses the fight', () => {
     const b = instantiateMonster(brute(), 'b', { x: 6, y: 4 });
     const h = heroCreature();
+    delete h.resources['lastStand'];
     const { combat, rng } = fight([h, b], 'b');
     rng.queue = [1];
     combat.execute({ type: 'action', actionId: 'gaze', targetId: 'player' });
@@ -145,6 +146,24 @@ describe('petrified', () => {
     expect(combat.isOver).toBe(true);
     expect(combat.winner).toBe('enemy');
     expect(ev.some((e) => e.type === 'combatEnd')).toBe(true);
+  });
+
+  it.each(['rescue', 'lastStand'])('two-stage: %s answers the stone, once, and the fight goes on (HOUSE RULE)', (key) => {
+    const b = instantiateMonster(brute(), 'b', { x: 6, y: 4 });
+    const h = heroCreature();
+    h.resources['lastStand'] = { name: 'Last Stand', current: 1, max: 1, refresh: 'floor' };
+    if (key === 'rescue') h.resources['rescue'] = { name: 'Divine Intervention', current: 1, max: 1, refresh: 'longRest' };
+    const { combat, rng } = fight([h, b], 'b');
+    rng.queue = [1];
+    combat.execute({ type: 'action', actionId: 'gaze', targetId: 'player' });
+    for (let i = 0; i < 10 && combat.activeId !== 'player'; i++) combat.execute({ type: 'endTurn' });
+    rng.queue = [1];
+    combat.execute({ type: 'endTurn' });
+    expect(h.conditions.some((c) => c.condition === 'petrified' || c.condition === 'restrained')).toBe(false);
+    expect(combat.isOver).toBe(false);
+    expect(h.resources[key]?.current).toBe(0);
+    // The caster's own rescue goes first and leaves Last Stand for later.
+    if (key === 'rescue') expect(h.resources['lastStand']?.current).toBe(1);
   });
 
   it('two-stage: a success at the end of the turn ends the Restrained effect and nothing follows', () => {

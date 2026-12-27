@@ -52,6 +52,10 @@ First-try clears by the expert bot, mean of floors 1 to 19, 12 runs a floor (abo
 Second pass the same day (Ranger, floor 19, the Fiend's first floor; 16 runs a floor): the late-boss ramp `LATE_BOSS.steps` was cut on floors 10 (12 to 8), 11 (12 to 8.5), 13 (15 to 12)
 and 19 (11 to 7), and floor 19's `depthScale` from 1.08 to 0.76 (lighter escorts for its boss). Ranger 68 (was 47). All builds together: floors 11 and 13 about 57 and 64, floor 19 about 61
 (was 26; Fighter and Bound Blade 87, Cleric and Paladin 31). Fiend on floor 1: 52 over 60 runs (was 25). Floor 10 measured 56 with the Fiend at 25 to 31; its other weak floor is 16.
+Third pass (weak spots; 27 December 2026; 16 runs a floor, `FIT_SKILLS=1`): much of the gap was the bot. It now weighs a wand or staff against every beam of its own Eldritch Blast, drinks a
+stronger potion before Healing Word, does not turn foes that will probably resist, and swings from inside a grapple. In the rules: Last Stand and the casters' rescue answer petrification (it had ended runs at full
+health), and `LATE_BOSS.steps` floor 10 went 8 to 6 and floor 16 10.5 to 9. Means over floors 1 to 19: Fiend 78, Fighter 77, Ranger 76, Bound Blade 75, Cleric 71, Paladin 70, Wizard Knight 67; all 73.
+Lowest cells (16 runs, about plus or minus 12): Cleric on 18, Paladin on 17, Ranger on 11 and 13, Fiend on 1, Wizard Knight on 15.
 `GR_STEPS` (JSON) tries other late-boss steps in `grind.test.ts`.
 
 Other switches: `COMPOSE_OFF` (set dressing off for a comparison), `TACTIC_REPORT`, `SWEEP`, `SPELL_N`, `TEMP` (where shards write).

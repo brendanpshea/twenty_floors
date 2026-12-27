@@ -41,7 +41,8 @@ Clearing a floor grants a level, so clearing floor 20 means reaching level 20.
 - **Last Stand.** Once per floor, when damage would reduce the hero to 0 HP,
   the hero drops to 1 HP instead. This replaces death saves. It is a visible
   resource that refreshes on entering a floor, not on a short rest. Monsters
-  do not have it. Last Stand, Relentless Endurance and Death Ward come first.
+  do not have it. It (or a caster's rescue, spent first) also answers petrification,
+  which would end the fight at any health. Last Stand, Relentless Endurance and Death Ward come first.
 - **Downed, not dead.** With a companion in the fight, a hero at 0 HP (after
   those) falls Unconscious instead of dying and rolls SRD death saves; damage
   while down is a failed save, a critical hit two. Monsters turn on the
