@@ -6,6 +6,9 @@ import { createIcon } from './icons';
 import { ensureMonsterAtlas, loadMonsterAtlas, setMonsterPortrait } from './monsterPortraits';
 import { portraitEl } from './portraits';
 
+/** Typographic quotes: one that opens a word faces the other way from an apostrophe. */
+export const curly = (s: string): string => s.replace(/(^|[\s(])'(?=\S)/g, '$1‘').replace(/'/g, '’');
+
 /**
  * The conversation card (src/game/npc.ts): who is speaking, what was asked, the answer, and what the hero may say next. It stays up from line to line (the
  * list keeps its place), until close(). Escape says goodbye. Textual content only (textContent), no innerHTML.
@@ -40,8 +43,9 @@ export class NpcCard {
     head.append(port, names);
     const said = h('div', 'tf-npc-said');
     said.setAttribute('aria-live', 'polite');
-    if (info.asked) said.append(h('div', 'tf-npc-asked', info.asked));
-    said.append(h('p', 'tf-npc-line', `“${info.line.replace(/'/g, '’')}”`));
+    if (info.asked) said.append(h('div', 'tf-npc-asked', curly(info.asked)));
+    said.append(h('p', 'tf-npc-line', `“${curly(info.line)}”`));
+    if (info.got) said.append(h('p', 'tf-npc-got', curly(info.got)));
     const list = h('div', 'tf-talk-asks tf-npc-asks');
     const finish = (id: string): void => {
       const d = this.done;
@@ -53,7 +57,7 @@ export class NpcCard {
       const b = h('button', `tf-btn tf-btn--small tf-talk-ask tf-npc-opt tf-npc-opt--${o.kind}${o.asked ? ' is-asked' : ''}`) as HTMLButtonElement;
       b.type = 'button';
       b.dataset['id'] = o.id;
-      b.append(h('span', 'tf-talk-label', o.label.replace(/'/g, '’')));
+      b.append(h('span', 'tf-talk-label', curly(o.label)));
       if (o.asked) b.append(createIcon('check'));
       const hint = o.off ?? o.hint;
       if (hint) b.append(h('span', 'tf-talk-hint', hint));

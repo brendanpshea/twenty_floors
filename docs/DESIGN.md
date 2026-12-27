@@ -456,9 +456,11 @@ Text and intent: `docs/writing/CHARACTERS_DRAFT.md`. Who a character is and ever
   again. Freed, Philon can come along until the stairs. (2) A boy in a cage; the reward is a purse. (3) His lamp; the reward is every trap on the floor shown and a consumable, and he leaves.
 - **Nasir** sells three things from his table at the apothecary's prices (a curio among them from the second meeting). (1) His order book; the reward is one thing from the table.
   (2) Pip in a cage; the same again. (3) Auntie Cudgel, one of the floor's own under that name; the reward is a magic item that suits the hero.
-- **Vaf** (1) wants the last page of his book; the reward is his bookmark, the strongest Spell Scroll of the depth. (2) Shirin in a cage; the reward is one more Short Rest on the floor.
+- **Vaf** (1) wants the last page of his book; the reward is his bookmark, the strongest Spell Scroll of the depth. (2) Shirin in a cage; the reward is full health and one more Short Rest on the floor.
   (3) The Critic, a named foe; freed, he comes along until the stairs.
-- **Quill** audits wickedness. (1) Dreadful Norman, a named foe; the reward is a purse. (2) Her stamp; the reward is that one group of up to four, out of sight, leaves the floor.
+- **Rewards are said beforehand,** on the button that takes the quest on, and what was given (and what it does) is on the card in gold. Greetings differ by meeting and by how the quest stands.
+- **Quill** audits wickedness. (1) Dreadful Norman, a named foe; the reward is a purse. He speaks before the fight: a check with the hero's best word (odds on the button) or a fee of 0.2 of
+  a chest's gold sends him and his group away, and the run remembers he was spared. (2) Her stamp; it can be kept, for a chest's gold now and a bad report later. Handed over, the reward is that one group of up to four, out of sight, leaves the floor.
   (3) No quest: her report on the hero (`verdictOf`). It goes against a hero who found her stamp and kept it, or who took gold from begging foes more often than it let them go for nothing
   and did not do both her quests. For the hero, the reward is the bane of the floor's boss (a consumable where it has none). Against, there is a fine of 0.6 of a chest's gold, payable on the
   spot or at the stairs, or a fight with her and two devils.

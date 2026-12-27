@@ -1,10 +1,12 @@
 import { Rng, hashSeed } from '../core/rng';
 import type { GridPos, ItemDef, ItemStack, MonsterDef, NpcOption, NpcTalkInfo, Renderer3D, StoryProgress, VisualSpec } from '../core/types';
-import { LANDLORD, type Answer, type Audit, type Crossing, type OwnFight } from '../data/characters';
+import { LANDLORD, type Answer, type Audit, type Crossing, type NamedFoe, type OwnFight } from '../data/characters';
 import { MONSTERS } from '../data/monsters';
 import { SCROLLS, scrollId } from '../data/wares';
 import { chestLoot, curioFor, drawConsumable, getItem, itemEffectLines, lootFitFor, meanChestGold, shopPrice, shopStock, syncFromCreature } from '../rules';
+import { theName } from '../rules/bossNames';
 import { compass } from '../rules/cage';
+import { checkChance, talkDc, talkSkill } from '../rules/disguise';
 import { baneForFloor, kitOf } from '../rules/bossKits';
 import { CHARACTER_RULE, deedsOf, rememberDeeds, rememberMeeting, verdictOf, type Deeds } from '../rules/characters';
 import { instantiateMonster } from '../rules/monster';
@@ -30,6 +32,8 @@ export const NPC_ENTITY = 'npc';
 /** How solid a ghost is drawn. Above 0.6: a fainter figure writes no depth, and the floor would be drawn over it (entities.ts setFlashOpacity). */
 const GHOST_VEIL = 0.64;
 const LANDLORD_ID = 'npc_landlord';
+
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 const fill = (line: string, words: Record<string, string>): string => {
   const s = line.replace(/\{(\w+)\}/g, (_, k: string) => words[k] ?? '');
@@ -78,7 +82,7 @@ export function settleQuest(ctx: SessionCtx, aloud = true): void {
   const down = foe !== undefined && (foe.creature.dead || foe.creature.hp <= 0);
   let line: string | null = null;
   const met = n.lines.quest.met;
-  if (q.kind === 'kill' && down) line = met;
+  if (q.kind === 'kill' && down) line = n.deal === 'talked' ? (n.lines.quest.peace?.met ?? met) : met;
   else if (q.kind === 'fetch' && (down || state.chests.some((c) => c.id === QUEST_CHEST_ID && c.opened))) line = `${down ? 'It was carrying' : 'Inside lies'} ${met}. You take it along.`;
   else if (q.kind === 'rescue' && state.objects.some((o) => o.creature.id === QUEST_CAGE_ID && o.cage?.status === 'open')) line = met;
   if (!line) return;
@@ -98,7 +102,7 @@ function marks(ctx: SessionCtx): void {
   const n = state.npc;
   if (!n) return;
   const q = n.quest;
-  if (!n.gone) deps.renderer.setEntityState(NPC_ENTITY, { badge: !n.talked || (q.settled && q.status !== 'done') ? 'talk' : null });
+  if (!n.gone) deps.renderer.setEntityState(NPC_ENTITY, { badge: !n.talked || (q.settled && q.status !== 'done' && !n.kept) ? 'talk' : null });
   if (state.monsters.some((m) => m.creature.id === q.targetId && !m.creature.dead)) deps.renderer.setEntityState(q.targetId, { badge: q.status === 'active' && !q.settled ? 'quest' : null });
 }
 
@@ -121,8 +125,9 @@ export function npcStory(state: FloorState, past: StoryProgress | undefined): St
   if (n.crossed) return rememberMeeting(before, n.def.id, true, 'crossed');
   // A foe that fell and a prisoner that went home are done, told or not; a thing still in the hero's pocket is not.
   const done = q.status === 'done' || (q.settled && q.kind !== 'fetch');
-  const kept = q.kind === 'fetch' && q.settled && q.status === 'active';
-  return rememberMeeting(before, n.def.id, n.talked, kept ? 'kept' : done ? 'done' : q.status === 'active' ? 'failed' : q.status === 'refused' ? 'refused' : 'none');
+  const kept = n.kept === true || (q.kind === 'fetch' && q.settled && q.status === 'active');
+  const spared = q.settled && n.deal === 'talked';
+  return rememberMeeting(before, n.def.id, n.talked, kept ? 'kept' : spared ? 'spared' : done ? 'done' : q.status === 'active' ? 'failed' : q.status === 'refused' ? 'refused' : 'none');
 }
 
 // -------------------------------------------------------------------- on the floor
@@ -232,6 +237,18 @@ function give(ctx: SessionCtx, gold: number, items: ItemStack[]): void {
 
 const nameOf = (itemId: string): string => getItem(itemId)?.name ?? 'something';
 
+/** What a thing does, in a line: its first two effects, without how long they last. */
+function whatItDoes(item: ItemDef): string {
+  // A scroll's own words say what its spell does; its effect line only that it casts it.
+  if (item.id.startsWith('scroll_')) return (item.description.split(/\. (?=[A-Z])/)[0] ?? item.description).replace(/\.$/, '');
+  const lines = itemEffectLines(item).filter((l) => !/^Lasts/.test(l));
+  return (lines.length > 0 ? lines.slice(0, 2).join('. ') : item.description).replace(/\.$/, '');
+}
+const gotItem = (itemId: string): string => {
+  const item = getItem(itemId);
+  return item ? `You get: ${item.name}. ${whatItDoes(item)}.` : '';
+};
+
 /** The strongest Spell Scroll of the depth: Vaf's bookmark, and the page that can be torn out. */
 function pageOf(state: FloorState): string {
   const open = SCROLLS.filter((x) => state.depth >= x.from);
@@ -269,8 +286,8 @@ function idleGroup(state: FloorState, n: NpcState): MonsterState[] {
   return groups.filter((l) => l.length <= 4).sort((a, b) => b.length - a.length || way(a) - way(b))[0] ?? groups.sort((a, b) => a.length - b.length)[0] ?? [];
 }
 
-/** The quest is done and told: the reward. Returns nothing to say; the character's own line is the thanks. ('ally' is offered on the card.) */
-function reward(ctx: SessionCtx, n: NpcState): void {
+/** The quest is done and told: the reward. Returns what the hero got, in plain words, for the card. ('ally' is offered on the card.) */
+function reward(ctx: SessionCtx, n: NpcState): string {
   const { state } = ctx;
   const given = n.lines.quest.given ?? '';
   switch (n.lines.quest.reward) {
@@ -278,19 +295,19 @@ function reward(ctx: SessionCtx, n: NpcState): void {
       const gold = Math.max(1, Math.round(meanChestGold(state.depth) * CHARACTER_RULE.purseShare));
       give(ctx, gold, []);
       ctx.say(fill(given, { gold: String(gold) }));
-      break;
+      return `You get: ${gold} gold.`;
     }
     case 'suspend': {
       const group = idleGroup(state, n);
       if (group.length > 0) {
         ctx.say(fill(given, { suspended: groupName(group) }));
         void leaveLevel(ctx, group, false);
-        break;
+        return group.length > 1 ? `${group.length} foes have left this floor.` : 'One foe has left this floor.';
       }
       const gold = Math.max(1, Math.round(meanChestGold(state.depth) * CHARACTER_RULE.purseShare));
       give(ctx, gold, []);
       ctx.say(`There is nobody left to suspend. She pays you ${gold} gold instead, and stamps the receipt.`);
-      break;
+      return `You get: ${gold} gold.`;
     }
     case 'bane': {
       const boss = state.monsters.find((m) => m.boss && !m.creature.dead);
@@ -299,7 +316,7 @@ function reward(ctx: SessionCtx, n: NpcState): void {
       if (!item) break;
       give(ctx, 0, [item]);
       ctx.say(fill(given, { item: nameOf(item.itemId) }));
-      break;
+      return `${gotItem(item.itemId)}${boss && kit ? ` Good against ${theName(boss.creature)}.` : ''}`;
     }
     case 'traps': {
       for (const t of state.traps) {
@@ -313,31 +330,33 @@ function reward(ctx: SessionCtx, n: NpcState): void {
         ctx.say(`Every trap on this floor is lit up. ${n.def.name} also gives you a find of his: ${nameOf(item.itemId)}. He called out to ask whose it was, and nobody answered.`);
       }
       ctx.reveal();
-      break;
+      return `Every trap on this floor is on your map.${item ? ` ${gotItem(item.itemId)}` : ''}`;
     }
     case 'table':
       n.picks = 1;
-      break;
+      return 'Choose one thing from the table, free.';
     case 'heirloom': {
       const item = heirloom(state);
       if (!item) break;
       give(ctx, 0, [item]);
       ctx.say(`${n.def.name} gives you ${nameOf(item.itemId)}, wrapped in a clean cloth.`);
-      break;
+      return gotItem(item.itemId);
     }
     case 'scroll': {
       const id = pageOf(state);
       give(ctx, 0, [{ itemId: id, quantity: 1 }]);
       ctx.say(`The bookmark is a ${nameOf(id)}.`);
-      break;
+      return gotItem(id);
     }
     case 'rest':
       state.shortRestsLeft += 1;
-      ctx.say('An hour goes by in the storm. You can take one more Short Rest on this floor.');
-      break;
+      state.player.hp = state.player.maxHp;
+      ctx.say('You sit for an hour and listen to the story. You are fully healed, and can take one more Short Rest on this floor.');
+      return 'You are fully healed, and can take one more Short Rest on this floor.';
     case 'ally':
       break;
   }
+  return '';
 }
 
 /** The character comes along until the stairs: an ally like one won at parley (src/game/parley.ts), in its own shape. */
@@ -362,8 +381,14 @@ function comeAlong(ctx: SessionCtx, n: NpcState): void {
 /** The hero has taken what was not for sale: it is the hero's, and its owner (with help, if it has any) wants it back. */
 async function cross(ctx: SessionCtx, n: NpcState, by: Crossing, tools: CageTools): Promise<void> {
   const { state } = ctx;
-  if (by.loot === 'gold') give(ctx, Math.max(1, Math.round(meanChestGold(state.depth) * CHARACTER_RULE.cashShare)), []);
-  else give(ctx, 0, [{ itemId: pageOf(state), quantity: 1 }]);
+  if (by.loot === 'gold') {
+    const gold = Math.max(1, Math.round(meanChestGold(state.depth) * CHARACTER_RULE.cashShare));
+    give(ctx, gold, []);
+    ctx.say(`There are ${gold} gold in the cashbox.`);
+  } else {
+    give(ctx, 0, [{ itemId: pageOf(state), quantity: 1 }]);
+    ctx.say(`The page is a ${nameOf(pageOf(state))}.`);
+  }
   await ownFight(ctx, n, by, tools);
 }
 
@@ -376,7 +401,7 @@ async function ownFight(ctx: SessionCtx, n: NpcState, by: OwnFight, tools: CageT
   if (n.quest.status === 'active') n.quest.status = 'refused';
   ctx.say(`${n.def.name}: "${by.attack}"`);
   const own = MONSTERS.find((m) => m.id === by.fights.filter((f) => state.depth >= f.from).at(-1)?.defId);
-  const help = by.guardId ? MONSTERS.find((m) => m.id === by.guardId) : guardKind(state);
+  const help = by.guardId ? MONSTERS.find((m) => m.id === by.guardId) : (guardKind(state) ?? MONSTERS.find((m) => m.id === by.fights[0]?.defId));
   goAway(ctx);
   ctx.hud();
   if (!own) return;
@@ -441,7 +466,9 @@ export async function runNpc(ctx: SessionCtx, tools: CageTools): Promise<void> {
   const deeds = deedsNow(ctx);
   const fine = price(state);
   let view: 'main' | 'chat' | 'offer' | 'side' | 'warned' = 'main';
-  let line = fill(quest.debt === 'owed' && audit ? audit.due : n.talked ? def.again : lines.greeting, n.words);
+  const back = n.kept && q.keep ? q.keep.again : quest.status === 'done' ? lines.after : quest.settled && lines.ready ? lines.ready : lines.again;
+  let line = fill(quest.debt === 'owed' && audit ? audit.due : n.talked ? back : lines.greeting, n.words);
+  let got = '';
   let asked: string | undefined;
   n.talked = true;
   marks(ctx);
@@ -451,16 +478,16 @@ export async function runNpc(ctx: SessionCtx, tools: CageTools): Promise<void> {
       const fresh = chats().filter((c) => !known.has(`${def.id}:${c.id}`)).length;
       const options: NpcOption[] = [];
       if (view === 'offer') {
-        options.push({ id: 'yes', kind: 'act', label: "I'll see to it", hint: `${q.goal}. Marked on your map.` }, { id: 'no', kind: 'ask', label: 'Not today' });
+        options.push({ id: 'yes', kind: 'act', label: "Yes, I'll do it", hint: `${q.goal}. Reward: ${q.pays.replace('{pay}', n.words['pay'] ?? '')}.` }, { id: 'no', kind: 'ask', label: 'Not today' });
       } else if (view === 'warned' && side?.cross) {
         options.push({ id: 'cross', kind: 'warn', label: side.cross.sure, hint: `${def.name} will fight you${side.cross.guards > 0 ? ', and not alone' : ''}.` }, { id: 'spare', kind: 'ask', label: side.cross.never });
       } else if (view === 'side' && side) {
         for (const item of stock) {
           if (n.sold.includes(item.id)) continue;
           const price = shopPrice(state.pc, item);
-          const what = itemEffectLines(item).find((l) => !/^Lasts/.test(l)) ?? item.description;
+          const what = whatItDoes(item);
           const poor = n.picks === 0 && state.pc.gold < price;
-          options.push({ id: `ware:${item.id}`, kind: 'act', label: `${item.name}${n.picks > 0 ? '' : `, ${price} gold`}`, hint: what, ...(poor ? { off: `${what.replace(/\.$/, '')}. You have ${Math.floor(state.pc.gold)} gold.` } : {}) });
+          options.push({ id: `ware:${item.id}`, kind: 'act', label: `${item.name}${n.picks > 0 ? '' : `, ${price} gold`}`, hint: what, ...(poor ? { off: `${what}. You have ${Math.floor(state.pc.gold)} gold.` } : {}) });
         }
         if (side.cross && n.picks === 0) options.push({ id: 'taking', kind: 'warn', label: side.cross.label, hint: side.cross.hint });
         options.push({ id: 'main', kind: 'more', label: 'Back' });
@@ -474,28 +501,35 @@ export async function runNpc(ctx: SessionCtx, tools: CageTools): Promise<void> {
           options.push({ id: 'defy', kind: 'warn', label: audit.defy, hint: `${def.name} will fight you, and not alone.` });
         } else if (audit) {
           if (quest.status !== 'done') options.push({ id: 'help', kind: 'act', label: audit.question });
-        } else if (quest.settled && quest.status !== 'done') options.push({ id: 'help', kind: 'act', label: q.tell });
+        } else if (n.kept) {
+          // Kept: there is nothing more to say about it.
+        } else if (quest.settled && quest.status !== 'done') {
+          options.push({ id: 'help', kind: 'act', label: n.deal === 'talked' && q.peace ? q.peace.tell : q.tell });
+          if (q.keep && !n.kept) options.push({ id: 'keep', kind: 'warn', label: q.keep.label, hint: fill(q.keep.hint, n.words) });
+        }
         else if (quest.status !== 'done') options.push({ id: 'help', kind: 'ask', label: 'Can I help?', asked: quest.status === 'active' });
         else if (q.reward === 'ally') options.push({ id: 'join', kind: 'act', label: 'Come along, then', hint: 'He goes with you, and into your fights, until the stairs.' });
         options.push({ id: 'who', kind: 'ask', label: 'Who are you?', asked: n.asked.has('who') });
         options.push({ id: 'floor', kind: 'ask', label: 'What do you know about this floor?', asked: n.asked.has('floor') });
         story.forEach((s, k) => options.push({ id: `story:${k}`, kind: 'ask', label: s.q, asked: n.asked.has(`story:${k}`) }));
         if (side) options.push(n.picks > 0 ? { id: 'side', kind: 'act', label: 'Choose from the table', hint: 'One thing, free.' } : { id: 'side', kind: 'more', label: side.label });
-        if (chats().length > 0 && !owing) options.push({ id: 'chat', kind: 'more', label: 'Talk a while', ...(fresh > 0 ? { hint: `${fresh} new question${fresh === 1 ? '' : 's'}` } : {}) });
+        if (chats().some((c) => !n.asked.has(`chat:${c.id}`)) && !owing) options.push({ id: 'chat', kind: 'more', label: 'Talk a while', ...(fresh > 0 ? { hint: `${fresh} new question${fresh === 1 ? '' : 's'}` } : {}) });
       }
-      const info: NpcTalkInfo = { ...(def.face ? { face: def.face } : {}), ...(def.portrait ? { defId: def.portrait } : {}), ...(def.ghost ? { ghost: true } : {}), key: NPC_ENTITY, depth: state.depth, name: def.name, role: def.role, ...(asked ? { asked } : {}), line, options, leave: 'Goodbye' };
+      const info: NpcTalkInfo = { ...(def.face ? { face: def.face } : {}), ...(def.portrait ? { defId: def.portrait } : {}), ...(def.ghost ? { ghost: true } : {}), key: NPC_ENTITY, depth: state.depth, name: def.name, role: def.role, ...(asked ? { asked } : {}), line, ...(got ? { got } : {}), options, leave: 'Goodbye' };
       const id = await show.call(deps.ui, info);
       if (id === 'leave') break;
       const chosen = options.find((o) => o.id === id);
       if (!chosen) continue;
       asked = chosen.kind === 'more' ? undefined : chosen.label;
+      got = '';
       if (id === 'main' || id === 'chat') {
         view = id;
+        line = id === 'main' ? def.more : def.chat;
         continue;
       }
       if (id === 'side' && side) {
         view = 'side';
-        line = side.line;
+        line = (n.picks > 0 ? side.free : undefined) ?? side.line;
         continue;
       }
       if (id === 'taking' && side?.cross) {
@@ -531,19 +565,34 @@ export async function runNpc(ctx: SessionCtx, tools: CageTools): Promise<void> {
         if (n.picks > 0) {
           n.picks--;
           view = 'main';
+          line = side?.taken ?? line;
         } else {
           const price = shopPrice(state.pc, item);
           if (state.pc.gold < price) continue;
           pay(ctx, price);
+          line = side?.sold ?? line;
         }
         n.sold.push(item.id);
         give(ctx, 0, [{ itemId: item.id, quantity: 1 }]);
+        got = gotItem(item.id);
         ctx.say(`${def.name} hands you ${item.name}.`);
         ctx.hud();
         continue;
       }
+      if (id === 'keep' && q.keep) {
+        n.kept = true;
+        quest.status = 'refused';
+        const gold = Number(n.words['pay']);
+        give(ctx, gold, []);
+        line = q.keep.line;
+        got = `You get: ${gold} gold.`;
+        ctx.say(fill(q.keep.got, n.words));
+        marks(ctx);
+        ctx.hud();
+        continue;
+      }
       n.asked.add(id);
-      if (id === 'who') line = def.who;
+      if (id === 'who') line = lines.who ?? def.who;
       else if (id === 'floor') line = n.floorLine ??= floorFacts(ctx, n);
       else if (id.startsWith('story:')) line = answerBy(story[Number(id.slice(6))], deeds) ?? line;
       else if (id.startsWith('chat:')) {
@@ -554,16 +603,17 @@ export async function runNpc(ctx: SessionCtx, tools: CageTools): Promise<void> {
         if (verdictOf(past ?? [], deeds) === 'favour') {
           line = audit.favour;
           quest.status = 'done';
-          reward(ctx, n);
+          got = reward(ctx, n);
         } else {
           line = past?.includes('kept') ? audit.kept : audit.against;
           quest.debt = 'owed';
         }
       } else if (id === 'help') {
         if (quest.settled) {
-          line = fill(quest.status === 'active' ? q.done : (q.already ?? q.done), n.words);
+          const how = n.deal === 'talked' ? q.peace?.done : n.deal === 'paid' ? q.donePaid : undefined;
+          line = fill(how ?? (quest.status === 'active' ? q.done : (q.already ?? q.done)), n.words);
           quest.status = 'done';
-          reward(ctx, n);
+          got = reward(ctx, n);
         } else if (quest.status === 'active') line = fill(q.notYet, n.words);
         else {
           line = fill(quest.kind === 'fetch' && quest.targetId !== QUEST_CHEST_ID && q.askCarried ? q.askCarried : q.ask, n.words);
@@ -610,10 +660,10 @@ function landlordCard(ctx: SessionCtx, m: MonsterState | undefined, line: string
   return show.call(ctx.deps.ui, { defId: m?.creature.defId ?? 'skeleton', key: LANDLORD_ID, depth: ctx.state.depth, name: LANDLORD.name, role: LANDLORD.role, line, options, leave });
 }
 
-/** Whether the landlord is among these foes, still to be dealt with, and there is a card to say it on. */
+/** Whether a named foe with something to say before the fight (the landlord, Norman) is among these, still to be dealt with, and there is a card to say it on. */
 export function landlordAmong(ctx: SessionCtx, foes: MonsterState[]): boolean {
   const q = ctx.state.npc?.quest;
-  return !!q && ctx.state.npc?.lines.quest.foe?.bargains === true && !q.settled && !!ctx.deps.ui.npcTalk && ctx.state.player.hp > 0 && foes.some((m) => m.creature.id === q.targetId);
+  return !!q && (ctx.state.npc?.lines.quest.foe?.bargains === true || !!ctx.state.npc?.lines.quest.foe?.talk) && !q.settled && !!ctx.deps.ui.npcTalk && ctx.state.player.hp > 0 && foes.some((m) => m.creature.id === q.targetId);
 }
 
 /**
@@ -626,6 +676,8 @@ export async function landlordOffer(ctx: SessionCtx, foes: MonsterState[]): Prom
   if (!n || !landlordAmong(ctx, foes)) return null;
   const him = foes.find((m) => m.creature.id === n.quest.targetId);
   if (!him) return null;
+  const talk = n.lines.quest.foe?.talk;
+  if (talk) return talkRound(ctx, n, him, foes, talk);
   const gold = price(state);
   const group = foes.filter((m) => m.roomId === him.roomId);
   deps.renderer.focusCamera(him.creature.pos);
@@ -637,7 +689,7 @@ export async function landlordOffer(ctx: SessionCtx, foes: MonsterState[]): Prom
       LANDLORD.greeting,
       [
         { id: 'pay', kind: 'act', label: `Pay ${gold} gold`, hint: 'He hands over the key, and they all leave.', ...(state.pc.gold < gold ? { off: `You have ${state.pc.gold} gold.` } : {}) },
-        { id: 'promise', kind: 'warn', label: "Say you'll pay later", hint: `He leaves now, and waits at the stairs with company. ${price(state, true)} gold by then.` },
+        { id: 'promise', kind: 'warn', label: "Say you'll pay later", hint: `He leaves now, and waits at the stairs with two guards. It will be ${price(state, true)} gold.` },
       ],
       'Fight',
     );
@@ -647,6 +699,7 @@ export async function landlordOffer(ctx: SessionCtx, foes: MonsterState[]): Prom
   if (id !== 'pay' && id !== 'promise') return foes;
   if (id === 'pay') pay(ctx, gold);
   n.quest.debt = id === 'pay' ? 'closed' : 'owed';
+  n.deal = id === 'pay' ? 'paid' : 'promised';
   n.quest.settled = true;
   ctx.say(`The Landlord: "${fill(id === 'pay' ? LANDLORD.paid : LANDLORD.promise, n.words)}"`);
   marks(ctx);
@@ -654,6 +707,68 @@ export async function landlordOffer(ctx: SessionCtx, foes: MonsterState[]): Prom
   ctx.prompt(n.quest.status === 'active' ? `${n.lines.quest.back}.` : 'You have a small key.', 4000);
   ctx.hud();
   return foes.filter((m) => !group.includes(m));
+}
+
+/** Dreadful Norman: he can be sent to get his permit (a check, by the hero's best word), or his fee paid; else, or if the check fails, he and his group fight. */
+async function talkRound(ctx: SessionCtx, n: NpcState, him: MonsterState, foes: MonsterState[], say: NonNullable<NamedFoe['talk']>): Promise<MonsterState[]> {
+  const { state, deps } = ctx;
+  const group = foes.filter((m) => m.roomId === him.roomId);
+  const fee = Math.max(1, Math.round(meanChestGold(state.depth) * CHARACTER_RULE.feeShare));
+  const skill = talkSkill(state.pc, [him.creature]);
+  const dc = talkDc([him.creature], 'leave', 0, 'plain');
+  const all = group.length > 1 ? 'they all leave' : 'he leaves';
+  deps.renderer.focusCamera(him.creature.pos);
+  let id: string | undefined;
+  try {
+    id = await deps.ui.npcTalk?.({
+      defId: him.creature.defId,
+      key: him.creature.id,
+      depth: state.depth,
+      name: him.creature.name,
+      role: say.role,
+      line: say.greeting,
+      options: [
+        { id: 'urge', kind: 'act', label: say.urge, hint: `${skill.name}, ${Math.round(checkChance(skill.bonus, dc) * 100)}% chance: ${all}. If it fails, you fight.` },
+        { id: 'fee', kind: 'act', label: `${say.fee}, ${fee} gold`, hint: `${cap(all)}, for certain.`, ...(state.pc.gold < fee ? { off: `You have ${Math.floor(state.pc.gold)} gold.` } : {}) },
+      ],
+      leave: 'Fight',
+    });
+  } finally {
+    deps.ui.npcTalkEnd?.();
+  }
+  if (id !== 'urge' && id !== 'fee') return foes;
+  if (id === 'fee') pay(ctx, fee);
+  else {
+    const d20 = state.floorRng.fork('npc:talkround').int(1, 20);
+    const won = d20 + skill.bonus >= dc;
+    ctx.say(`${skill.name}: ${d20} + ${skill.bonus} = ${d20 + skill.bonus} against ${dc}. ${won ? 'Success.' : 'Failure.'}`);
+    if (!won) {
+      ctx.say(`${him.creature.name}: "${say.lost}"`);
+      return foes;
+    }
+  }
+  ctx.say(`${him.creature.name}: "${id === 'fee' ? say.paid : say.won}"`);
+  n.deal = 'talked';
+  await leaveLevel(ctx, group);
+  settleQuest(ctx);
+  return foes.filter((m) => !group.includes(m));
+}
+
+/** One that came along says goodbye at the stairs. Null when nobody did (the stairs then work in the same tick). */
+export function farewell(ctx: SessionCtx): Promise<void> | null {
+  const { state, deps } = ctx;
+  const n = state.npc;
+  const line = n?.lines.quest.farewell;
+  if (!n || !line || !deps.ui.npcTalk || !state.monsters.some((m) => m.creature.id === `npc_${n.def.id}` && !m.creature.dead && m.creature.hp > 0 && m.creature.faction === 'ally')) return null;
+  return sayFarewell(ctx, n, line);
+}
+async function sayFarewell(ctx: SessionCtx, n: NpcState, line: string): Promise<void> {
+  const { state, deps } = ctx;
+  try {
+    await deps.ui.npcTalk?.({ ...(n.def.face ? { face: n.def.face } : {}), ...(n.def.portrait ? { defId: n.def.portrait } : {}), ...(n.def.ghost ? { ghost: true } : {}), key: NPC_ENTITY, depth: state.depth, name: n.def.name, role: n.def.role, line, options: [], leave: 'Goodbye' });
+  } finally {
+    deps.ui.npcTalkEnd?.();
+  }
 }
 
 export const debtDue = (state: FloorState): boolean => state.npc?.quest.debt === 'owed';
@@ -761,10 +876,12 @@ export interface NpcBits {
   picks?: number;
   sold?: string[];
   crossed?: boolean;
+  deal?: 'paid' | 'promised' | 'talked';
+  kept?: boolean;
 }
 
 export function npcBits(n: NpcState): NpcBits {
-  return { id: n.def.id, meeting: n.meeting, talked: n.talked, gone: n.gone, asked: [...n.asked], told: n.told, ...(n.floorLine ? { line: n.floorLine } : {}), status: n.quest.status, settled: n.quest.settled, debt: n.quest.debt, ...(n.picks > 0 ? { picks: n.picks } : {}), ...(n.sold.length > 0 ? { sold: [...n.sold] } : {}), ...(n.crossed ? { crossed: true } : {}) };
+  return { id: n.def.id, meeting: n.meeting, talked: n.talked, gone: n.gone, asked: [...n.asked], told: n.told, ...(n.floorLine ? { line: n.floorLine } : {}), status: n.quest.status, settled: n.quest.settled, debt: n.quest.debt, ...(n.picks > 0 ? { picks: n.picks } : {}), ...(n.sold.length > 0 ? { sold: [...n.sold] } : {}), ...(n.crossed ? { crossed: true } : {}), ...(n.deal ? { deal: n.deal } : {}), ...(n.kept ? { kept: true } : {}) };
 }
 
 export function applyNpcBits(n: NpcState, b: NpcBits | undefined): void {
@@ -777,6 +894,9 @@ export function applyNpcBits(n: NpcState, b: NpcBits | undefined): void {
   n.picks = b.picks === 1 ? 1 : 0;
   n.sold = Array.isArray(b.sold) ? b.sold.filter((x) => typeof x === 'string') : [];
   n.crossed = b.crossed === true;
+  const deal = (['paid', 'promised', 'talked'] as const).find((d) => d === b.deal);
+  if (deal) n.deal = deal;
+  if (b.kept === true) n.kept = true;
   n.quest.status = (['new', 'active', 'refused', 'done'] as const).find((s) => s === b.status) ?? 'new';
   n.quest.settled = b.settled === true;
   n.quest.debt = (['none', 'owed', 'closed'] as const).find((s) => s === b.debt) ?? 'none';

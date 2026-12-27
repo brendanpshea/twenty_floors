@@ -14,6 +14,7 @@ import type { Explore } from './explore';
 import { ASKED_KEY } from './deps';
 import { FloorSession } from './floorSession';
 import { floorMapModel } from './floorMap';
+import { curly } from '../ui/npc';
 import { NPC_ENTITY, npcStory, questGoal, settleQuest } from './npc';
 import { MERCY_FREE, MERCY_SOLD } from './mercy';
 import { QUEST_CAGE_ID, QUEST_CHEST_ID, type NpcState } from './npcPlan';
@@ -51,14 +52,15 @@ async function enter(meeting: number, script: string[] = [], o: { seed?: number;
 
 /** Every line a character can say, with the longest words this game could put in it. */
 function linesOf(d: CharacterDef): string[] {
-  const out = [d.who, d.again];
-  if (d.side) out.push(d.side.line);
+  const out = [d.who, d.chat, d.more];
+  if (d.side) out.push(...[d.side.line, d.side.free, d.side.taken, d.side.sold].filter((x): x is string => x !== undefined));
   if (d.side?.cross) out.push(d.side.cross.warning, d.side.cross.attack, d.side.cross.spared);
   for (const m of d.meetings) {
-    out.push(m.greeting, ...Object.values(m.floor), ...m.story.flatMap((s) => [s.a, ...(s.sold ? [s.sold] : []), ...(s.none ? [s.none] : [])]),
+    out.push(m.greeting, m.again, m.after, ...[m.ready, m.who].filter((x): x is string => x !== undefined), ...Object.values(m.floor), ...m.story.flatMap((s) => [s.a, ...(s.sold ? [s.sold] : []), ...(s.none ? [s.none] : [])]),
       ...(m.audit ? [m.audit.favour, m.audit.against, m.audit.kept, m.audit.due, m.audit.stairs, m.audit.paid, m.audit.fight.attack] : []), ...Object.values(m.before ?? {}).map((s) => s.a), ...m.chats.map((c) => c.a));
-    const { ask, askCarried, accept, notYet, refused, done, already } = m.quest;
-    out.push(...[ask, askCarried, accept, notYet, refused, done, already].filter((x): x is string => x !== undefined));
+    const { ask, askCarried, accept, notYet, refused, done, already, donePaid, peace, keep, farewell, foe } = m.quest;
+    const t = foe?.talk;
+    out.push(...[ask, askCarried, accept, notYet, refused, done, already, donePaid, peace?.done, keep?.line, keep?.again, farewell, t?.greeting, t?.won, t?.lost, t?.paid].filter((x): x is string => x !== undefined));
   }
   return out;
 }
@@ -72,9 +74,21 @@ describe('the lines', () => {
 
   it('name no kind of monster outright: those come from the floor', () => {
     const kinds = new Set(MONSTERS.flatMap((m) => [m.name.toLowerCase(), pluralName(m.name), ...m.name.toLowerCase().split(' ')]));
-    for (const w of ['giant', 'guard', 'guards', 'mage', 'of', 'the', 'boss', 'adult', 'young', 'fire', 'stone', 'ice', 'water', 'earth', 'air', 'lord', 'king', 'swarm', 'tough', 'flying', 'black', 'white', 'green', 'red', 'lore', 'dire', 'brown', 'ghost', 'ghosts', 'night', 'sea', 'sword', 'cloud', 'bone', 'horse', 'armor', 'dragon', 'storm']) kinds.delete(w);
+    for (const w of ['giant', 'guard', 'guards', 'mage', 'of', 'the', 'boss', 'adult', 'young', 'fire', 'stone', 'ice', 'water', 'earth', 'air', 'lord', 'king', 'swarm', 'tough', 'flying', 'black', 'white', 'green', 'red', 'lore', 'dire', 'brown', 'ghost', 'ghosts', 'night', 'sea', 'sword', 'cloud', 'bone', 'horse', 'armor', 'dragon', 'storm', 'chain', 'clay', 'brass']) kinds.delete(w);
     for (const k of ['rats', 'ogres', 'goblins', 'spiders', 'trolls', 'wolves', 'skeletons', 'zombies']) kinds.add(k);
-    for (const l of all) for (const w of l.replace(/\{\w+\}/g, '').toLowerCase().match(/[a-z'-]+/g) ?? []) expect(kinds.has(w), `"${w}" in: ${l}`).toBe(false);
+    // All at once, so that one run shows every word to look at.
+    const found = all.flatMap((l) => (l.replace(/\{\w+\}/g, '').toLowerCase().match(/[a-z'-]+/g) ?? []).filter((w) => kinds.has(w)).map((w) => `"${w}" in: ${l}`));
+    expect(found).toEqual([]);
+  });
+
+  it('no greeting is used twice, and every quest says what it pays', () => {
+    const hello = CHARACTERS.flatMap((c) => c.meetings.flatMap((m) => [m.greeting, m.again, m.after, ...(m.ready ? [m.ready] : [])]));
+    expect(new Set(hello).size).toBe(hello.length);
+    for (const c of CHARACTERS) for (const m of c.meetings) if (m.quest.kind !== 'audit') expect([m.quest.pays.length > 5, !!m.ready], c.id).toEqual([true, true]);
+  });
+
+  it('quotes face the right way', () => {
+    expect(curly("I said, 'Stop that!' It's 'here'.")).toBe('I said, ‘Stop that!’ It’s ‘here’.');
   });
 
   it('plurals', () => {
@@ -405,7 +419,90 @@ describe('Vaf', () => {
   });
 });
 
+describe('coming along, and being robbed', () => {
+  it('one that came along says goodbye at the stairs, once', async () => {
+    const f = await enter(1);
+    await f.talk('help', 'yes');
+    fell(f);
+    await f.talk('help', 'join');
+    f.st.stairsOpen = true;
+    f.st.player.pos = { ...f.st.plan.exit };
+    for (const c of f.st.chests) c.opened = true;
+    void (f.explore as unknown as { takeStairs(): Promise<boolean> }).takeStairs();
+    for (let i = 0; i < 20; i++) await Promise.resolve();
+    expect(f.h.ui.npcCards.filter((c) => c.line === f.npc.lines.quest.farewell)).toHaveLength(1);
+    expect(f.st.finished).toBeTruthy();
+  });
+
+  it("Nasir's helpers are never the kind that holds Pip", async () => {
+    for (let seed = 11; seed < 19; seed++) {
+      const f = await enter(2, [], { id: 'nasir', depth: 9, seed });
+      const theirs = new Set(f.st.monsters.filter((m) => m.roomId === f.npc.quest.roomId).map((m) => m.def?.id));
+      await f.talk('side', 'taking', 'cross');
+      const help = f.st.monsters.filter((m) => m.creature.id.startsWith('npc_guard_'));
+      expect(help.length).toBeGreaterThan(0);
+      for (const m of help) expect(theirs.has(m.def?.id)).toBe(false);
+    }
+  });
+});
+
+describe('Dreadful Norman', () => {
+  const meet = async (answer: string, o: { gold?: number; seed?: number } = {}) => {
+    const f = await enter(1, [], { id: 'quill', ...o });
+    await f.talk('help', 'yes');
+    (f.h.ui.script.npc as string[]).push(answer);
+    await f.combat.begin(f.st.monsters.filter((m) => m.roomId === f.npc.quest.roomId));
+    return f;
+  };
+
+  it('his fee paid: they all leave, Quill hears of it, and the run remembers he was spared', async () => {
+    const f = await meet('fee');
+    expect(f.combat.combat).toBeNull();
+    expect(f.npc.quest.settled).toBe(true);
+    expect((await f.talk('help'))[1]).toBe(f.npc.lines.quest.peace?.done);
+    expect(f.h.ui.npcCards.at(-1)?.got).toMatch(/^You get: \d+ gold\.$/);
+    const story = npcStory(f.st, undefined) as StoryProgress;
+    expect(story['quill']?.ends).toEqual(['spared']);
+    expect(validStory(JSON.parse(JSON.stringify(story)))).toEqual(story);
+    const next = await enter(2, [], { id: 'quill', depth: 9, story });
+    expect((await next.talk('story:0'))[1]).toBe(next.npc.lines.before?.spared?.a);
+  });
+
+  it('asked to get a permit: sometimes he goes, sometimes he fights, and the odds are on the button', async () => {
+    const ends = new Set<string>();
+    for (let seed = 11; seed < 40 && ends.size < 2; seed++) {
+      const f = await meet('urge', { seed });
+      expect(f.h.ui.npcCards.at(-1)?.options.find((o) => o.id === 'urge')?.hint).toMatch(/\d+% chance/);
+      ends.add(f.combat.combat ? 'fights' : 'goes');
+      expect(f.npc.quest.settled).toBe(!f.combat.combat);
+      expect(f.h.renderer.errors).toEqual([]);
+    }
+    expect(ends).toEqual(new Set(['fights', 'goes']));
+  });
+
+  it('or fought, as anybody', async () => {
+    const f = await meet('leave', { gold: 0 });
+    expect(f.h.ui.npcCards.at(-1)?.options.find((o) => o.id === 'fee')?.off).toBeTruthy();
+    expect(f.combat.combat).not.toBeNull();
+  });
+});
+
 describe('Quill', () => {
+  it('her stamp can be kept, for gold now and her bad opinion later', async () => {
+    const f = await enter(2, [], { id: 'quill', depth: 9 });
+    await f.talk('help', 'yes');
+    f.npc.quest.settled = true;
+    const gold = f.st.pc.gold;
+    const lines = await f.talk('keep');
+    expect(lines[1]).toBe(f.npc.lines.quest.keep?.line);
+    expect(f.st.pc.gold).toBeGreaterThan(gold);
+    expect((await f.talk())[0]).toBe(f.npc.lines.quest.keep?.again);
+    expect(f.h.ui.npcCards.at(-1)?.options.some((o) => o.id === 'help' || o.id === 'keep')).toBe(false);
+    const ends = npcStory(f.st, undefined)?.['quill']?.ends ?? [];
+    expect(ends).toEqual(['kept']);
+    expect(verdictOf(ends, { free: 3, sold: 0 })).toBe('against');
+  });
+
   const past = (a: 'done' | 'refused' | 'kept', b: 'done' | 'refused' | 'kept', deeds = { free: 0, sold: 0 }): StoryProgress =>
     rememberDeeds(rememberMeeting(rememberMeeting(undefined, 'quill', true, a), 'quill', true, b), deeds) as StoryProgress;
 

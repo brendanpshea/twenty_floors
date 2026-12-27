@@ -39,6 +39,7 @@ export async function offerMercy(ctx: SessionCtx, fought: readonly string[]): Pr
         lines: [`${who} gives up the fight and begs for its life.`],
         confirmLabel: `Take its purse (${gold} gold)`,
         cancelLabel: 'Let it go',
+        even: true,
         ...(talk ? { altLabel: 'Ask where the others are' } : {}),
       });
   if (answer.ok) {

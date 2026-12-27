@@ -54,7 +54,7 @@ import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { allyFollows } from './parley';
 import { CAGE_TIP, cageAtPick, runCage } from './cage';
-import { debtDue, landlordAtStairs, npcAtPick, npcHere, npcStory, npcTip, questWaiting, runNpc, settleQuest } from './npc';
+import { debtDue, farewell, landlordAtStairs, npcAtPick, npcHere, npcStory, npcTip, questWaiting, runNpc, settleQuest } from './npc';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
@@ -845,6 +845,8 @@ export class Explore {
       const answer = await deps.ui.confirm({ title: left.length > 0 ? 'Leave treasure behind?' : 'Leave already?', lines, confirmLabel: 'Leave', cancelLabel: 'Go back' });
       if (!answer.ok) return false;
     }
+    const goodbye = farewell(this.ctx);
+    if (goodbye) await goodbye;
     deps.audio.play('descend');
     // The floor's key does not leave it.
     const pc = withoutKey(state.pc);

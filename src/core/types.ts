@@ -1684,7 +1684,7 @@ export interface VictorySummary {
 export interface CharacterStory {
   met: number;
   shown: number;
-  ends: ('none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept')[];
+  ends: ('none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept' | 'spared')[];
   /** The hero's own page (key 'hero'): foes that begged and were let go for nothing, and those that paid with their purse. */
   free?: number;
   sold?: number;
@@ -3029,6 +3029,8 @@ export interface GameUi {
     danger?: boolean;
     /** Cancel has the focus and Enter on the dialog cancels: only an explicit pick confirms. */
     defaultCancel?: boolean;
+    /** No answer is the expected one: the buttons all look alike. */
+    even?: boolean;
   }): Promise<{ ok: boolean; remember: boolean; alt?: boolean }>;
   /** Show a hint (replacing any hint on screen); the callback fires when the player dismisses it or turns tips off. */
   showHint(hint: HintRequest, onClose?: (result: 'dismissed' | 'tipsOff') => void): void;
@@ -3137,6 +3139,8 @@ export interface NpcTalkInfo {
   /** The hero's question this line answers. */
   asked?: string;
   line: string;
+  /** What the hero has just been given, in plain words, and what it does. */
+  got?: string;
   options: NpcOption[];
   /** The last button: leaves the card. */
   leave: string;

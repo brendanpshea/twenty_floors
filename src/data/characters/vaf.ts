@@ -7,9 +7,10 @@ import type { CharacterDef } from './types';
 export const VAF: CharacterDef = {
   id: 'vaf',
   name: 'Vaf',
-  role: 'Came in to read',
+  role: 'A giant, reading',
   who: "Vaf. I'm a giant, though I was only a boy when I sat down here with a book. When I looked up, I'd stopped fitting the door.",
-  again: "You came back! I'd put a ribbon in to keep our place.",
+  chat: "Oh, good. Let me find something to mark my place with.",
+  more: 'Is there more? I like it when there turns out to be more.',
   seen: 'What you took for the far wall turns a page.',
   portrait: 'stone_giant',
   visual: {
@@ -50,6 +51,9 @@ export const VAF: CharacterDef = {
   meetings: [
     {
       greeting: "Come in! Mind my foot. And the other one, it's behind the door.",
+      again: "You came back! I'd put a ribbon in to keep our place.",
+      ready: "You've got paper on you. I can smell it. Is it mine?",
+      after: "Shh. I'm at the beans.",
       knows: 'stairs',
       floor: {
         all: "I hear it all through the wall. {boss} is by the stairs, {dir} of here, and sings when nobody's about. I'd say baritone.",
@@ -64,8 +68,9 @@ export const VAF: CharacterDef = {
       quest: {
         kind: 'fetch',
         reward: 'scroll',
+        pays: 'a strong spell scroll',
         met: 'the last page of a book, folded small, with a butter stain',
-        tell: 'Is this your last page?',
+        tell: "Here's your last page.",
         goal: "Find the last page of Vaf's book",
         back: 'Take Vaf the last page',
         ask: "This is a murder story, and the last page is gone. Somebody shut it in a chest in {room}, out of spite. I've suspected the butler for ninety years.",
@@ -77,12 +82,16 @@ export const VAF: CharacterDef = {
       },
       chats: [
         { id: 'best', q: "What's the best book you've read?", a: "A manual on drains. The man who wrote it was so worried about everybody. You could tell he'd lie awake if you got the slope wrong." },
-        { id: 'lonely', q: 'Do you get lonely?', a: "I don't think so. I know eleven hundred people very well. None of them has met me, but you can't have everything." },
+        { id: 'lonely', q: 'Do you get lonely?', a: "I don't think so. I know eleven hundred people very well. There's a ship's cook I'm particularly worried about." },
         { id: 'family', q: 'What did your family think?', a: "My mother used to shout down that supper was ready. I'd say, 'When I've finished the chapter.' I've been thinking about that lately." },
       ],
     },
     {
       greeting: "Hello again! The floor gave way. I'd just got to a good part, so I didn't notice until the ceiling was different.",
+      again: "Hello. I've been trying to work out from the footsteps which one was you. I had you down as two people.",
+      ready: "The knocking's stopped! And I can hear somebody on the stairs who isn't in boots.",
+      after: "We've got to the part with the lighthouse. Sit anywhere that isn't me.",
+      who: "Vaf. I'm a giant, and I read. I've started putting it that way round.",
       knows: 'foes',
       floor: {
         all: "I've been counting footsteps. There are {n} lots of them on this floor, and I've put them on your map. One has a limp. I've called him Gregory.",
@@ -109,11 +118,12 @@ export const VAF: CharacterDef = {
           out: '"I\'d run out of sailors. I was going to have to bring back the fish. Who\'s been knocking on the wall whenever I stopped?"',
         },
         reward: 'rest',
+        pays: 'full health, and one more Short Rest on this floor',
         met: 'Shirin puts her ear to the wall, knocks twice, and goes to see who it is.',
         tell: 'Shirin is out.',
         goal: 'Free Shirin from the cage',
         back: 'Tell Vaf that Shirin is free',
-        ask: "Shirin's in {room}, with {foes}. She stopped last night in the middle of a shipwreck. I don't think she's finished. I think they've finished listening.",
+        ask: "She's in a cage in {room}, guarded by {foes}. She stopped last night in the middle of a shipwreck. I don't think she's finished. I think they've finished listening.",
         accept: "Oh, good. I'd have gone, but I'd have had to take the wall with me. If she's mid-sentence, do let her get to the end.",
         notYet: "I knocked, to say somebody was coming. She knocked back. I think it was a semicolon.",
         refused: "I see. I'll knock on the wall, so she knows somebody's still up.",
@@ -126,15 +136,19 @@ export const VAF: CharacterDef = {
     },
     {
       greeting: "Mind the shavings. I've borrowed a saw. I'm making the door bigger. It turns out you can just do that.",
+      again: "You can hold the other end of the saw, if you like. No? That's all right. I've read how to do it alone.",
+      ready: "The smoke's stopped. I've been sitting with my sleeve over the poetry.",
+      after: "Look at that. My whole arm's outside.",
+      who: "Vaf. I'm a giant, I read, and since this morning I'm also a carpenter. I've got the thumb to prove it.",
       knows: 'bane',
       floor: {
-        all: "I looked {boss} up. It's page forty. It says to bring {bane}, and somebody's underlined it twice, in a hurry.",
+        all: "I looked up {boss}, who guards the stairs. The book says to bring {bane}, underlined twice, in a hurry. There's often one hidden about the place.",
         none: "I looked up who's by the stairs, and then I listened, and there's nobody. I've written 'out of date' in the margin.",
       },
       story: [
         {
           q: 'Why now?',
-          a: "A book stays where you put it. I liked that about them. But somebody asked what I'd do next, and nobody had asked me since I was small.",
+          a: "A neighbor asked what I was doing on Thursday. I'd never had a Thursday before. I looked it up, and it seems that people go out.",
         },
       ],
       before: {
@@ -146,6 +160,7 @@ export const VAF: CharacterDef = {
         kind: 'kill',
         foe: { name: 'The Critic' },
         reward: 'ally',
+        pays: 'he comes with you to the stairs, and helps you fight',
         met: 'The Critic falls among warm ashes. One book is only singed. Somebody has given it two out of ten.',
         tell: 'No more books will burn.',
         goal: 'Defeat the Critic',
@@ -154,11 +169,12 @@ export const VAF: CharacterDef = {
         accept: "Thank you. If any can be saved, start with the thin ones. They've got the least to say for themselves.",
         notYet: "I can smell it from here. I think that was a cookery book. There's a little rosemary in it.",
         refused: "No, quite. I'll saw faster.",
+        farewell: "The stairs are too small for me, so I'll go round by the outside. There's an outside! Thank you. I'll write and tell you how it ends.",
         done: "I'm through! It's enormous out here. May I come along, just to the stairs? I've read how it's done.",
       },
       chats: [
         { id: 'afraid', q: 'What are you afraid of, outside?', a: "That it won't be as well written. Also geese. I've read some very strong accounts of geese." },
-        { id: 'asgood', after: 'afraid', q: "And if it isn't as good as the books?", a: "Then I'll write to the authors. But I'm told you're supposed to be in it, and that it reads differently from there." },
+        { id: 'asgood', after: 'afraid', q: "And if it isn't as good as the books?", a: "Then I'll come back in and put the kettle on. But I've made a list of things to look at first. It starts with cows." },
         { id: 'first', q: 'What will you do first?', a: "I'd like to be late for supper and say sorry. She was a giant, and we live a long time. There's a fair chance she's kept it warm." },
       ],
     },

@@ -11,8 +11,8 @@ import type { VisualSpec } from '../../core/types';
 /** 'audit': no quest at all; the character has made up its mind about the hero (Meeting.audit). */
 export type QuestKind = 'kill' | 'fetch' | 'rescue' | 'audit';
 /** How a meeting ended, for the next one: 'none' = never spoken of; 'crossed' = the hero robbed it, and there is no next one;
- * 'kept' = the thing was found and never handed over (where a character has no line for that, its line for 'failed'). */
-export type QuestEnd = 'none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept';
+ * 'spared' = the named foe was talked round; 'kept' = the thing was found and never handed over (where a character has no line for that, its line for 'failed'). */
+export type QuestEnd = 'none' | 'done' | 'refused' | 'failed' | 'crossed' | 'kept' | 'spared';
 /**
  * What the hero gets, once told: 'ally' it can come along until the stairs; 'purse' gold; 'traps' every trap shown, a consumable, and it leaves the floor;
  * 'table' one of its wares free; 'heirloom' a magic item; 'scroll' the page it kept its place with; 'rest' a Short Rest more; 'suspend' one group leaves the floor; 'bane' the thing the floor's boss is weak to.
@@ -27,6 +27,8 @@ export interface NamedFoe {
   undead?: boolean;
   /** It names a price before the fight (the landlord; src/game/npc.ts). */
   bargains?: boolean;
+  /** It can be talked round before the fight, by a check or for a fee. */
+  talk?: { role: string; greeting: string; urge: string; won: string; lost: string; fee: string; paid: string };
 }
 
 /** The prisoner of a rescue quest. */
@@ -57,6 +59,8 @@ export interface QuestLines {
   foe?: NamedFoe;
   captive?: Captive;
   reward: Reward;
+  /** The reward, in plain words, on the button that takes the quest on ({pay} gold). */
+  pays: string;
   /** The log's line for a reward of gold or a thing ({gold}, {item}, {suspended}). */
   given?: string;
   /** The log's line when the goal is met. A fetch: only the thing ("It was carrying ...", "Inside lies ..."). */
@@ -75,10 +79,23 @@ export interface QuestLines {
   done: string;
   /** Said when the goal was already met before the hero was asked. Absent: `done`. */
   already?: string;
+  /** Said instead of `done` when the foe was bought off, and when it was talked round (`met` and `tell` with it). */
+  donePaid?: string;
+  peace?: { met: string; tell: string; done: string };
+  /** The thing can be kept, for gold: the button, its hint, and what the character says to it then and later. */
+  keep?: { label: string; hint: string; line: string; got: string; again: string };
+  /** Said at the stairs by one that came along. */
+  farewell?: string;
 }
 
 export interface Meeting {
   greeting: string;
+  /** Said when the hero comes back: with nothing new, with the quest's goal met, and once all is done. */
+  again: string;
+  ready?: string;
+  after: string;
+  /** Its answer to "Who are you?" this time, where that has changed. */
+  who?: string;
   /** What it says of the floor, by which facts there are to tell. */
   knows: Knows;
   floor: { all: string; some?: string; none: string };
@@ -136,6 +153,10 @@ export interface Crossing extends OwnFight {
 export interface Side {
   label: string;
   line: string;
+  /** Said while something on it is free to take, once that is taken, and after a sale. */
+  free?: string;
+  taken?: string;
+  sold?: string;
   /** It sells: three things, at the apothecary's prices. */
   wares?: boolean;
   cross?: Crossing;
@@ -146,8 +167,9 @@ export interface CharacterDef {
   name: string;
   role: string;
   who: string;
-  /** Said when the hero comes back to it. */
-  again: string;
+  /** Said as the hero opens "Talk a while", and on coming back from there or from its wares. */
+  chat: string;
+  more: string;
   /** First sight of it, in the log. */
   seen: string;
   /** Its picture (a painted face) and whether it is drawn as a ghost. */

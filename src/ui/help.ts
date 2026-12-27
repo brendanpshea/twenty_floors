@@ -44,6 +44,7 @@ export interface ConfirmQ {
   lines: string[];
   warning?: string;
   confirmLabel: string;
+  even?: boolean;
   cancelLabel?: string;
   rememberKey?: string;
   /** A third choice (between cancel and confirm); it resolves with `alt: true`. */
@@ -82,7 +83,7 @@ export function buildConfirm(q: ConfirmQ, done: (r: { ok: boolean; remember: boo
   const row = h('div', 'tf-confirm-row');
   const cancel = button('tf-btn', q.cancelLabel ?? 'Cancel', () => finish(false));
   cancel.dataset['key'] = 'cancel';
-  const ok = button(q.danger ? 'tf-btn tf-btn--danger' : 'tf-btn tf-btn--primary', q.confirmLabel, () => finish(true));
+  const ok = button(q.danger ? 'tf-btn tf-btn--danger' : q.even ? 'tf-btn' : 'tf-btn tf-btn--primary', q.confirmLabel, () => finish(true));
   ok.dataset['key'] = 'confirm';
   if (q.altLabel) {
     const alt = button('tf-btn', q.altLabel, () => done({ ok: false, remember: false, alt: true }));

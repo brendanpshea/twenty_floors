@@ -21,7 +21,9 @@ export const CHARACTER_RULE = {
   purseShare: 0.4,
   /** A named foe's hit points over the creature it stands in for. */
   foeHp: 1.25,
-  /** Nasir's cashbox, as a share of the floor's chest gold. */
+  /** What it costs to buy off a named foe that can be talked round (Dreadful Norman), as a share of the floor's chest gold. */
+  feeShare: 0.2,
+  /** Nasir's cashbox, and what Quill's stamp can approve, as a share of the floor's chest gold. */
   cashShare: 1,
 };
 
@@ -81,10 +83,10 @@ export function rememberDeeds(p: StoryProgress | undefined, more: Deeds): StoryP
  */
 export function verdictOf(ends: readonly QuestEnd[], deeds: Deeds): 'favour' | 'against' {
   if (ends.includes('kept')) return 'against';
-  return deeds.sold > deeds.free && ends.filter((e) => e === 'done').length < 2 ? 'against' : 'favour';
+  return deeds.sold > deeds.free && ends.filter((e) => e === 'done' || e === 'spared').length < 2 ? 'against' : 'favour';
 }
 
-const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed', 'crossed', 'kept'];
+const ENDS: readonly string[] = ['none', 'done', 'refused', 'failed', 'crossed', 'kept', 'spared'];
 
 /** The story of a save, or undefined when it is absent or damaged (the characters then start afresh). */
 export function validStory(v: unknown): StoryProgress | undefined {

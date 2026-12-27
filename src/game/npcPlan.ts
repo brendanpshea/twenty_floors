@@ -5,6 +5,7 @@ import { MONSTERS } from '../data/monsters';
 import { stillConnected } from '../gen/hazards';
 import { floodReach } from '../gen/nav';
 import { compass } from '../rules/cage';
+import { meanChestGold } from '../rules/search';
 import { CHARACTER_RULE, characterFor } from '../rules/characters';
 import { HANDED_TYPES, pluralName } from '../rules/foeWords';
 import { baneForFloor, kitOf } from '../rules/bossKits';
@@ -51,6 +52,9 @@ export interface NpcState {
   sold: string[];
   /** The hero robbed it: it fights, and the run sees no more of it. */
   crossed: boolean;
+  /** How the named foe was dealt with without a fight, and whether the thing it asked for was kept. */
+  deal?: 'paid' | 'promised' | 'talked';
+  kept?: boolean;
   quest: {
     kind: QuestKind;
     status: QuestStatus;
@@ -170,7 +174,9 @@ export function planNpc(state: FloorState, story: StoryProgress | undefined, for
   const target = state.monsters.find((m) => m.creature.id === quest.targetId);
   const kit = boss ? kitOf(boss.creature) : undefined;
   const bane = boss && kit ? getItem(baneForFloor(plan.seed, kit, boss.creature.defId))?.name : undefined;
+  const paid = lines.quest.keep ? CHARACTER_RULE.cashShare : CHARACTER_RULE.purseShare;
   const words: Record<string, string> = {
+    pay: String(Math.max(1, Math.round(meanChestGold(plan.depth) * paid))),
     room: roomWords(quest.pos),
     foes: groupName(inQuest),
     with: others.length > 0 ? `, with ${groupName(others)}` : '',
@@ -258,9 +264,11 @@ function detour(state: FloorState, id: number, len: (a: GridPos, b: GridPos) => 
   return c ? len(state.plan.entrance, c) + len(c, state.plan.exit) : 0;
 }
 
-/** The kind of creature that comes to a robbed character's help: the strongest of the floor's own with hands, else of any (never the boss, nor a named foe). */
+/** The kind of creature that comes to a robbed character's help: the strongest of the floor's own with hands, else of any (never the boss, a named foe, nor the kind it has its quarrel with). */
 export function guardKind(state: FloorState): MonsterState['def'] {
-  const own = state.monsters.filter((m) => !m.boss && !m.creature.epithet && !isParleyAlly(m.creature) && m.def && !/swarm/i.test(m.def.name));
+  const n = state.npc;
+  const against = new Set(n ? state.monsters.filter((m) => m.roomId === n.quest.roomId).map((m) => m.def?.id) : []);
+  const own = state.monsters.filter((m) => !m.boss && !against.has(m.def?.id) && !m.creature.epithet && !isParleyAlly(m.creature) && m.def && !/swarm/i.test(m.def.name));
   const pool = own.some(handed) ? own.filter(handed) : own;
   return pool.reduce<MonsterState | undefined>((b, m) => (!b || strength(m) > strength(b) ? m : b), undefined)?.def;
 }

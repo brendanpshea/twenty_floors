@@ -9,8 +9,9 @@ export const NASIR: CharacterDef = {
   name: 'Nasir',
   role: 'Previously owned swords',
   who: "Nasir. There aren't any sons, between ourselves. But people trust a sword more if they think it comes from a family.",
-  again: "Back again! I knew you were a person of taste. I say that to everyone, but I've never said it twice.",
-  seen: 'Someone small in a saucepan helmet is unfolding a table and straightening a row of swords.',
+  chat: "Go on, then. Talking's free.",
+  more: 'Anything else? Boots?',
+  seen: 'Someone small in a saucepan helmet is unfolding a table and straightening a row of bottles.',
   portrait: 'goblin_warrior',
   visual: {
     model: 'hero_mage',
@@ -23,7 +24,10 @@ export const NASIR: CharacterDef = {
   },
   side: {
     label: "What's on the table?",
-    line: "All previously owned, all wiped down. The cashbox isn't for sale. People do ask.",
+    line: "The swords went this morning, so it's bottles and oddments today. The cashbox isn't for sale, though people do ask.",
+    free: "Go on, any one of them. Not the table. I've been caught that way before.",
+    taken: 'Good choice. I was hoping nobody would ask me what it did.',
+    sold: "Sold! It's yours now, and so is the smell.",
     wares: true,
     cross: {
       label: 'Take the cashbox',
@@ -50,9 +54,12 @@ export const NASIR: CharacterDef = {
   meetings: [
     {
       greeting: "Evening! Nasir and Sons, previously owned swords. The previous owners don't need them any more. One or two were quite surprised about it.",
+      again: "Back so soon? I haven't had time to raise the prices.",
+      ready: "Is that a book under your arm? Say it's a book. It's got the right number of corners.",
+      after: "I've been reading my own handwriting. It turns out I owe money to somebody called 'Smudge'.",
       knows: 'bane',
       floor: {
-        all: "I sold {boss} a very good suit of armor. I did mention that anybody with {bane} gets the better of it, but customers never listen while they're counting change.",
+        all: "I sold {boss}, who guards the stairs, a suit of armor. It's no use against {bane}. I did say so. There's often one hidden about the place.",
         none: "There used to be somebody very important by the stairs. Best customer I had. I don't suppose you'd know anything about that?",
       },
       story: [
@@ -64,8 +71,9 @@ export const NASIR: CharacterDef = {
       quest: {
         kind: 'fetch',
         reward: 'table',
+        pays: 'one thing from his table, free',
         met: 'an order book, much crossed out, with "SORRY" written at the top of most pages',
-        tell: 'Is this your order book?',
+        tell: "Here's your order book.",
         goal: "Find Nasir's order book",
         back: 'Take Nasir his order book',
         ask: "My order book's in a chest in {room}. I hid it there myself, and then I couldn't get back to it. It lists everyone I owe money to.",
@@ -83,6 +91,10 @@ export const NASIR: CharacterDef = {
     },
     {
       greeting: "Oh, it's you! Good. I'm not open. I mean I am, I'm always open, but I'm upset.",
+      again: "I thought that was him coming back. He walks more like a, well, he's shorter.",
+      ready: "You've got the look of someone with news. I'm sitting down. Go on.",
+      after: "He's reorganizing the table. By price! I've had it by how much I like them.",
+      who: "Nasir. Previously owned swords. I used to say 'and Sons' and not think about it, and now I say it and I look at the stool.",
       knows: 'foes',
       floor: {
         all: "I've sold to nearly everybody here. There are {n} lots of them, and I've marked them on your map. Two still owe me, so do ask if it comes up.",
@@ -95,7 +107,7 @@ export const NASIR: CharacterDef = {
         },
       ],
       before: {
-        done: { q: 'Did the order book help?', a: "I've paid three of them back. One cried. I had to give him a cushion, and now I'm short a cushion." },
+        done: { q: 'Did the order book help?', a: "I've paid three of them back. One gave me a receipt, and found he'd overcharged me. Now he owes me, so I've had to buy another book." },
         failed: { q: 'Did you get your order book back?', a: "In the post, with the spelling corrected and a bill for the reading. I've entered it under losses." },
         kept: { q: 'About your order book...', a: "I see. You've still got it. Well, you'll find it's mostly apologies." },
         refused: { q: 'Did you get your order book back?', a: 'Somebody handed it in. They wanted a reward, so I wrote that in the book as well.' },
@@ -109,11 +121,12 @@ export const NASIR: CharacterDef = {
           out: '"Did Mr. Nasir send you? Did he pay? He offered? Out loud? Are you sure it was him?"',
         },
         reward: 'table',
+        pays: 'one thing from his table, free',
         met: 'Pip goes off to find his hat a peg, counting the bars as he passes.',
         tell: 'Pip is out.',
         goal: 'Free Pip from the cage',
         back: 'Tell Nasir that Pip is safe',
-        ask: "{foes} have him in a cage in {room}. I offered them money. I offered them the right money. I've never done that before, and they laughed.",
+        ask: "He's in a cage in {room}, guarded by {foes}. I offered them money. I offered them the right money. I've never done that before, and they laughed.",
         accept: "Tell him the shop's still here. No. Tell him I haven't sold his stool. He'll know what that means.",
         notYet: "I've dusted the stool. I'm not worried. I've dusted it four times.",
         refused: "Of course. It's a lot to ask. I'll think of something. I've got a very good ladle here somewhere.",
@@ -126,16 +139,20 @@ export const NASIR: CharacterDef = {
     },
     {
       greeting: "Nasir and Son! We've had the sign done. We only had to paint out one letter.",
+      again: "Pip says I'm to ask what you're looking for, and then listen. It's a new system.",
+      ready: "I heard a tin rolling. I've been standing here with my eyes shut. Is it over?",
+      after: "Pip's crossed 'Auntie, weekly' out of the accounts. He pressed so hard it's gone through to June.",
+      who: "Nasir, of Nasir and Son. There's a son. He isn't mine by any paperwork, but he's told everybody, so it's too late now.",
       knows: 'finds',
       floor: {
         all: "There's a chest nobody's opened in {chest}. I'd normally charge for that, but Pip says it's advertising. Mind the floor in {trap}.",
         some: "There's a chest nobody's opened in {chest}. I'd normally charge for that, but Pip says it's advertising.",
-        none: "It's been picked clean. I'm not saying by whom. I'm only saying I admire the work.",
+        none: "It's been picked clean. Even the candle ends have gone. Pip wants to put up a sign that says 'Closed for Stocktaking'.",
       },
       story: [
         {
-          q: 'What have you learned from it all?',
-          a: "I always said never sell a thing you'd miss. Then the boy asked what I'd miss, and I had to shut early.",
+          q: 'How is it, having a partner?',
+          a: "He makes them tea. Nobody haggles while they're holding a hot cup. Thirty years I've been at this, and I never once thought of tea.",
         },
       ],
       before: {
@@ -147,12 +164,13 @@ export const NASIR: CharacterDef = {
         kind: 'kill',
         foe: { name: 'Auntie Cudgel' },
         reward: 'heirloom',
+        pays: 'a magic item that suits you',
         met: "Auntie Cudgel's collecting tin rolls away across the floor. It is mostly buttons.",
         tell: "Auntie Cudgel won't be calling again.",
         goal: 'Defeat Auntie Cudgel',
         back: 'Tell Nasir about Auntie Cudgel',
         ask: "Auntie Cudgel in {room} wants protection money. I've paid it for years. But Pip's watching now, and I'd hate him to think that's how it's done.",
-        accept: "Good. I'd come with you, but somebody has to stand near the exit and be ready to be pleased.",
+        accept: "Good. I'd come with you, but I was an adventurer once, and you'd spend the whole time rescuing me.",
         notYet: "She's due at six. I've told Pip she's from the tax office, and now he's asked to see the receipts.",
         refused: "No, that's fair. It's only money. I'll tell him it's a subscription.",
         done: "Here, this one isn't from the table. It was mine. I used to be an adventurer. I was dreadful, and I'd like it to go to someone who isn't.",
@@ -160,7 +178,7 @@ export const NASIR: CharacterDef = {
       chats: [
         { id: 'adventurer', q: 'What sort of adventurer were you?', a: 'I was the one who held the lantern. There were four of us. I came back up to fetch more oil, and I took too long over it.' },
         { id: 'stayed', after: 'adventurer', q: 'Is that why you stayed?', a: "I came down to look for them. I found the swords. I thought, I'll just mind these until somebody comes. That was thirty years ago." },
-        { id: 'teach', q: 'What will you teach Pip?', a: "To count, and to say what's wrong with a thing before they've paid. I know. I don't know where I got it from. Turnips, probably." },
+        { id: 'teach', q: 'What will you teach Pip?', a: "To count, and to say what's wrong with a thing before they've paid. He's made a card for it already. It says 'Small dent. Ask.'" },
       ],
     },
   ],
