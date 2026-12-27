@@ -1,4 +1,4 @@
-# Characters in the dungeon: fourth draft
+# Characters in the dungeon: fifth draft
 
 Text and design only; nothing here is built.
 
@@ -28,6 +28,11 @@ A meeting offers one quest at most, and it is always on this floor.
 ## The conversation
 Three questions are always there: **Who are you? What do you know about this floor? Can I help?**
 Up to two more appear with the character's story, so there are never more than five and a way out. Replies stay within 30 words.
+
+**Talk a while** is a separate button that opens a short list of questions about the character's life and opinions.
+- It is always optional. It never holds a quest, a reward or a warning, so a player who skips it misses only the company.
+- Two or three questions are open at each meeting. Some open only after another has been asked (marked ↳).
+- Questions asked are ticked off, and remembered in later runs, so a returning player sees the new ones first.
 
 The giver's lines also follow the quest: *offered, not done yet, done, refused, failed.*
 
@@ -82,6 +87,18 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 
 **Done.** "Here, this one isn't from the table. It was mine. I used to be an adventurer. I was dreadful, and I'd like it to go to someone who isn't."
 
+### Talk a while
+| Meeting | You ask | Answer |
+|---|---|---|
+| 1 | How do you set a price? | "I look at the boots. Good boots, full price. If they've been mended by the person wearing them, I say it's the last day of the sale." |
+| 1 | Do you ever feel sorry for them? | "I keep a list of the names, if there's a name on the thing. I read it through at the end of the year. It takes most of an evening." |
+| 1 ↳ | Why do you read the list? | "Well, they were customers. They'd have been customers. Somebody ought to know they had a sword called Gerald." |
+| 2 | Why did you say he was the eldest? | "He'd asked so carefully. He had his hat off. I had 'there aren't any sons' all ready to say, and something else came out." |
+| 2 | What was your own father like? | "He sold turnips. He told every customer which ones had worms. We were extremely poor, and forty people came to the funeral." |
+| 3 | What sort of adventurer were you? | "I was the one who held the lantern. There were four of us. I came back up to fetch more oil, and I took too long over it." |
+| 3 ↳ | Is that why you stayed? | "I came down to look for them. I found the swords. I thought, I'll just mind these until somebody comes. That was thirty years ago." |
+| 3 | What will you teach Pip? | "To count, and to say what's wrong with a thing before they've paid. I know. I don't know where I got it from. Turnips, probably." |
+
 ### If you rob him
 **Take the cashbox.** *Warning:* "I'd put that down. I've been robbed by professionals, and I'm still here. Have you wondered why?" *Then he and two ogres under the tablecloth fight you.*
 
@@ -129,6 +146,18 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 **Can I help?** "{Name} in {room} is burning books to keep warm. I'd speak to him myself, only I'm still stuck as far as the elbows."
 
 **Done.** "I'm through! It's enormous out here. May I come along, just to the stairs? I've read how it's done." *(He joins you for the rest of the floor.)*
+
+### Talk a while
+| Meeting | You ask | Answer |
+|---|---|---|
+| 1 | What's the best book you've read? | "A manual on drains. The man who wrote it was so worried about everybody. You could tell he'd lie awake if you got the slope wrong." |
+| 1 | Do you get lonely? | "I don't think so. I know eleven hundred people very well. None of them has met me, but you can't have everything." |
+| 1 | What did your family think? | "My mother used to shout down that supper was ready. I'd say, 'When I've finished the chapter.' I've been thinking about that lately." |
+| 2 | Does a story need an ending? | "I used to say so. But I've read four thousand endings, and mostly people get married or fall off something. I like the middles, where they're having lunch." |
+| 2 | What's it like to hear a story, not read it? | "She does the voices! And she stops if I laugh. A book just carries on without you. I've had to start being careful when I laugh." |
+| 3 | What are you afraid of, outside? | "That it won't be as well written. Also geese. I've read some very strong accounts of geese." |
+| 3 ↳ | And if it isn't as good as the books? | "Then I'll write to the authors. But Shirin says you're supposed to be in it, and that it reads differently from there." |
+| 3 | What will you do first? | "I'd like to be late for supper and say sorry. She was a giant, and we live a long time. I think there's a fair chance she's kept it warm." |
 
 ### If you harm the books
 **Tear out a page for kindling.** *Warning:* "Please put that back. I've never hit anyone. I've read about it a great deal, though, and I believe I'd be good at it." *Then he fights you.*
@@ -178,6 +207,18 @@ The giver's lines also follow the quest: *offered, not done yet, done, refused, 
 
 **Done.** "Look, it still takes a flame. There's a dark patch on those stairs, by the way. I'll see to that before I go. Mind how you go."
 
+### Talk a while
+| Meeting | You ask | Answer |
+|---|---|---|
+| 1 | What was it like, mending lamps? | "People bring you a lamp when it's dark, so they're always pleased to see you. I don't believe a tax collector ever gets that." |
+| 1 | Are you angry with the landlord? | "I was, for about forty years. But he never comes to shout at me any more, and I found I was having to do both sides of it." |
+| 1 | Why didn't you ask anyone for the rent? | "I had a brother with money. I wrote him a letter. Then I thought it sounded like begging, so I kept it back to improve the wording." |
+| 2 ↳ | Did your brother ever find out? | "He came to the house that spring. He stood in my room and said, 'He only had to ask.' I was in the corner. I did say sorry." |
+| 2 | Do ghosts sleep? | "No, but I lie down at night. It seems polite to the people who are trying to. I go over the day, and think of what I should have said." |
+| 2 | Is there anything you miss? | "Being in somebody's way. You're in a doorway, and a person says 'Excuse me' and puts a hand on your arm. I used to apologize for that." |
+| 3 | What have you learned, being dead? | "That people would nearly always rather be asked. I've listened to them through walls for two hundred years. They lie there hoping somebody will need something." |
+| 3 | Are you frightened of the door? | "A little. I keep thinking they'll look at the list and there'll have been a mistake. But I've decided that if they say so, I shall argue." |
+
 ### He never attacks
 Hit him, and he says, "Yes, I expect that was my fault." His landlord does the fighting: refuse to pay after agreeing a price, and he follows you to the next room with two bailiffs.
 
@@ -219,13 +260,27 @@ She has the folder open. What she does depends on what is in it.
 - **You have spared foes, or done both her quests.** "My report says you are a menace to this whole establishment. I've recommended that nobody get in your way. It's the nicest thing I've written." *(She tells you the next boss's bane, and leaves.)*
 - **You took her stamp, or killed someone who begged.** "You're worse than most of our staff, and you're not on the payroll. That's unfair competition. Kindly put your weapon where I can see it." **Pay the fine** or **fight her** with two licensed devils.
 
+### Talk a while
+| Meeting | You ask | Answer |
+|---|---|---|
+| 1 | How did you get this job? | "My mother was a temptress and my father was a plague. I was good at spelling. It was a great disappointment to them both." |
+| 1 | What's wrong with how it's done now? | "Shouting. Any fool can shout. My grandmother ruined a duke with one well-placed compliment. Nobody has the patience for that these days." |
+| 1 | What do you do on your day off? | "I go up and watch a market. All those people, and hardly any of them steal, and nobody is making them. I've never found out who's responsible." |
+| 2 | Have you ever broken a rule? | "Once. There was an old man due for torment at nine, and he was asleep. I wrote down that I couldn't find him. It was a very small room." |
+| 2 ↳ | Did anyone notice? | "No. That's what bothers me. I filled in the form wrongly, and the sky stayed up. I've checked the other forms since, in case it's true of them." |
+| 2 | What do you think of heroes? | "Untrained, mostly. You come in with no plan and no paperwork, and you'll walk into a fire for somebody you met that morning. I can't cost it." |
+| 3 | Do you believe people can change? | "The rules say they can't. It's on page two. But I've had to start a second folder for you, and the rules don't say what a second folder is for." |
+| 3 | What would you do if you weren't a devil? | "Keep the register in a school. You call out the names and they say 'Here.' I'd like to see it done where they're glad to be." |
+
+If she has decided against you, her third-meeting questions are closed.
+
 ---
 
 ## What to build, in order
-1. **The conversation card and the three quests,** with a marker on the map and a line in the floor's goals.
+1. **The conversation card (with Talk a while) and the three quests,** with a marker on the map and a line in the floor's goals.
 2. **Philon,** all three meetings. He covers kill, rescue and fetch, and he is the safest because he never attacks.
 3. **Nasir and Vaf,** which adds characters who fight back.
 4. **Quill,** last: she needs the game to remember how you have treated others.
 
 Already in the game: cages with prisoners, locks and bars; foes who visibly carry something; chests off the main path; foes who beg for mercy;
-wares for sale; an ally until the stairs. New: named quest foes, quest tracking, the card, and remembering a character from one floor to the next.
+wares for sale; an ally until the stairs. New: named quest foes, quest tracking, the card, remembering a character from one floor to the next, and which questions a player has asked.
