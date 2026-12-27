@@ -213,11 +213,12 @@ describe('Fly spell and Winged Boots (warlock level 5)', () => {
     up(combat);
     expect(hero.resources['_aloft']).toBeDefined();
     delete hero.resources['_hover'];
-    const hp = hero.hp;
+    expect(hero.tempHp).toBeGreaterThan(0); // Fiendish Vigor, which takes the fall first
+    const hp = hero.hp + hero.tempHp;
     combat.execute({ type: 'endTurn' });
     expect(hero.resources['_aloft']).toBeUndefined();
     expect(hasCondition(hero, 'prone')).toBe(true);
-    expect(hero.hp).toBeLessThan(hp);
+    expect(hero.hp + hero.tempHp).toBeLessThan(hp);
   });
 
   it('the warlock bot goes aloft against melee-only foes', async () => {
