@@ -42,6 +42,7 @@ export function floorMapModel(state: FloorState, yaw = 0): FloorMapModel {
   if (npc?.told && !isSeen(state, plan.exit) && npc.told === 'stairs') add(state.stairsOpen ? 'stairs' : 'stairsShut', plan.exit);
   for (const c of state.chests) if (npc?.told === c.id && !c.opened && !isSeen(state, c.pos)) add('chest', c.pos);
   if (npc && !npc.gone && isSeen(state, npc.pos)) add('npc', npc.pos);
+  if (state.shrine && !state.shrine.taken && isSeen(state, state.shrine.pos)) add('shrine', state.shrine.pos);
   if (told) add('quest', told.pos);
   add('hero', state.player.pos);
   const goal = questGoal(state);

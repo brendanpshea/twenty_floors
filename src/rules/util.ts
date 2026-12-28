@@ -66,10 +66,7 @@ export function isHiddenResource(key: string): boolean {
   return key.startsWith('_');
 }
 
-/** Blessed Strikes (Cleric 7, HOUSE RULE dice): 1d8, 2d8 from level 11, 3d8 from 16, on weapon hits (combat.ts) and cantrips (clericActions.ts). */
-export const blessedDice = (has: (flag: string) => boolean): string => (has('dawnStrike3') ? '3d8' : has('dawnStrike2') ? '2d8' : '1d8');
-
-/** The pool of the casters' rescue (Divine Intervention, Dark One's Own Luck): dropping to 0 hit points, the hero rises with half instead. */
+/** The pool of Asclepius's blessing (src/rules/blessings.ts): dropping to 0 hit points, the hero rises with half instead. */
 export const RESCUE_POOL = 'rescue';
 
 /** The hidden flag a parley ally carries (src/rules/parley.ts): a talker that won over by the hero's game and fights for it for the rest of the floor. Not a summon. */

@@ -71,6 +71,8 @@ export interface FloorBase {
   parley?: [number, number];
   /** The floor's character (src/game/npc.ts `npcBits`). Absent when the floor has none (and in older snapshots: such a floor then has none either). */
   npc?: NpcBits;
+  /** The shrine: what it offered and what was taken ('' for nothing yet). Absent when the floor has none (and in older snapshots: such a floor then has none either). */
+  shrine?: { offers: string[]; taken: string };
   /** Attackable objects: hit points left by index in placement order (0 = broken). Absent in older snapshots. */
   objects?: number[];
   /** Locked cages by object index (src/rules/cage.ts `cageBits`): [status, mood, tries, picks, forces, rolls]. Absent in older snapshots. */

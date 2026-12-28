@@ -10,6 +10,7 @@ import {
   createTrap,
   detectTrap,
   foundBy,
+  searchMargin,
   getItem,
   heroNoticeScore,
   heroTrapSense,
@@ -227,7 +228,7 @@ export async function searchCache(ctx: SessionCtx, hooks: SearchHooks, c: CacheS
   }
 
   const roll = rollSearch(syncFromCreature(state.pc, state.player), c.dc, state.floorRng.fork(`search:${c.id}`));
-  const find = foundBy(findOf(state, c), roll.success, { margin: roll.total - roll.dc, depth: state.depth, rng: state.floorRng.fork(`searchmore:${c.id}`) });
+  const find = foundBy(findOf(state, c), roll.success, { margin: searchMargin(state.pc, roll), depth: state.depth, rng: state.floorRng.fork(`searchmore:${c.id}`) });
   const skill = searchSkill(state.pc).skill;
   // Boss kit: the bane is always found (the plan made the cache plain to see), and its note says what it is for.
   if (c.bane) find.items = [...find.items, { itemId: c.bane.item, quantity: 1 }];

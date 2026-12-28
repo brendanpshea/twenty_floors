@@ -165,7 +165,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['shove', 'cover'],
     title: 'Terrain and traps',
-    text: 'Shove enemies off edges (a bonus action). Flank with your companion for +2 to hit. Fell the leader and the rest soon run. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand. Magic glyphs yield to Arcana, Religion or a spellcaster.',
+    text: 'Shove enemies off edges, in place of an attack. A shrine offers a lasting blessing on some floors. Fell the leader and the rest soon run. Cover makes you harder to hit. Spot traps with Perception, disarm with Sleight of Hand. Magic glyphs yield to Arcana, Religion or a spellcaster.',
   },
   {
     icons: ['fire', 'shove'],

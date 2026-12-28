@@ -16,7 +16,6 @@ export const VARIANTS: Record<string, Partial<typeof TERRAIN_TUNING>> = {
   fallTurn: { fallsTakeTurn: true },
   heavy: { fallDicePerDepth: 2, slamDicePerDepth: 1 },
   help: { shoveHelpAdvantage: true },
-  bonus: { shoveBonusAction: true },
   minions: { minionsDieInFall: true },
   cover: { coverHalf: 3, coverThreeQuarters: 6, heightBonus: 2 },
   flank: { flankBonus: 2 },

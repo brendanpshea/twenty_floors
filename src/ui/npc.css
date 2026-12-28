@@ -97,3 +97,11 @@
     background: var(--tf-teal-hi);
   }
 }
+
+/* A shrine speaks: its mark in place of a face. */
+.tf-npc-icon {
+  width: 44px;
+  height: 44px;
+  margin: auto;
+  color: #ffe9a8;
+}

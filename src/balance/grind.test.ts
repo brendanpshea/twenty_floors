@@ -19,7 +19,7 @@ const env = (globalThis as { process?: { env: Record<string, string | undefined>
  */
 it.skipIf(!env['GRIND'])('REPORT grind', () => {
   const RUNS = Number(env['GR_RUNS'] ?? 12);
-  if (env['GR_OLD']) { PACE.enabled = false; MORALE.enabled = false; TERRAIN_TUNING.flankBonus = 0; TERRAIN_TUNING.shoveBonusAction = false; }
+  if (env['GR_OLD']) { PACE.enabled = false; MORALE.enabled = false; TERRAIN_TUNING.flankBonus = 0; }
   if (env['GR_PACE']) Object.assign(PACE, JSON.parse(env['GR_PACE']));
   // Encounter shapes under test: JSON over ENCOUNTER_TUNING, crowds (swarms and caster screens) off, a budget multiplier.
   if (env['GR_TUNE']) Object.assign(ENCOUNTER_TUNING, JSON.parse(env['GR_TUNE']));

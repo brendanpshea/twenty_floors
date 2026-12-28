@@ -15,7 +15,9 @@ import { searchEdge } from './search';
 import { getSpell } from './spells';
 import { ScriptedRng, mon, startCombat } from './testing/fixtures';
 import { createOpenRoomNav } from './testing/openRoomNav';
-import { RESCUE_POOL } from './util';
+import { INTERVENTION_POOL } from '../data/cleric';
+import { LUCK_POOL } from '../data/warlock';
+import { grantBlessing } from './blessings';
 
 const at = { x: 1, y: 1 };
 const grown = (pc: PlayerCharacter, level: number): PlayerCharacter => {
@@ -137,15 +139,14 @@ describe('casters on their own', () => {
     expect(magicalCunning(fighter()).slots).toBe(0);
   });
 
-  it('the rescue lifts the Fiend (6) and the Cleric (10) up with half their hit points, once', () => {
-    expect(warlock(5).resources[RESCUE_POOL]).toBeUndefined();
-    expect(warlock(6).resources[RESCUE_POOL]?.name).toBe("Dark One's Own Luck");
-    expect(cleric(9).resources[RESCUE_POOL]).toBeUndefined();
-    expect(cleric(10).resources[RESCUE_POOL]?.name).toBe('Divine Intervention');
-    expect(fighter(10).resources[RESCUE_POOL]).toBeUndefined();
+  it("the Fiend's Luck and the Cleric's Intervention are pools of their own; Asclepius lifts any hero up once", () => {
+    expect(warlock(5).resources[LUCK_POOL]).toBeUndefined();
+    expect(warlock(6).resources[LUCK_POOL]?.max).toBe(4);
+    expect(cleric(9).resources[INTERVENTION_POOL]).toBeUndefined();
+    expect(toCreature(cleric(10), { x: 3, y: 4 }).actions.filter((a) => a.uses?.resource === INTERVENTION_POOL).map((a) => a.id)).toEqual(['intervene_flame_strike', 'intervene_mass_cure_wounds']);
 
     const smash = { id: 'smash', name: 'Smash', description: '', cost: 'action' as const, targeting: { kind: 'creature' as const, melee: true, range: 1 }, attack: { bonus: 99 }, damage: [{ dice: '500', type: 'bludgeoning' as const }] };
-    const h = toCreature(cleric(10), { x: 3, y: 4 });
+    const h = toCreature(grantBlessing(fighter(10), 'asclepius'), { x: 3, y: 4 });
     const ogre = instantiateMonster(mon({ id: 'ogre', name: 'ogre', hp: 200, ac: 5, actions: [smash] }), 'ogre', { x: 4, y: 4 });
     const combat = startCombat([h, ogre], createOpenRoomNav(14, 9), new ScriptedRng(5), 'ogre');
     const first = combat.execute({ type: 'action', actionId: 'smash', targetId: 'player' });

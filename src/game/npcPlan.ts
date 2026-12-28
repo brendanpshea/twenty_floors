@@ -131,6 +131,22 @@ function freeCell(state: FloorState, roomId: number, taken: readonly GridPos[]):
   return cells.find((c) => stillConnected(plan, [...solid, c.p], base))?.p ?? cells.find((c) => stillConnected(plan, [c.p], base))?.p ?? null;
 }
 
+/** A free cell in a quiet room (no foes, not the boss's, the exit's or a locked one): a room meant for a shrine first, then the nearest to the way in. */
+export function quietCell(state: FloorState, taken: readonly GridPos[], not: readonly number[]): GridPos | null {
+  const { plan, nav } = state;
+  const exitRoom = plan.roomIds[plan.exit.y * plan.width + plan.exit.x];
+  const way = (to: GridPos): number => nav.findPath(plan.entrance, to)?.length ?? Infinity;
+  const rank = (r: (typeof plan.rooms)[number]): number => (not.includes(r.id) ? 1000 : 0) + (r.role === 'entrance' ? 500 : 0) - (r.purpose === 'shrine' ? 200 : 0) + way(r.center);
+  const rooms = plan.rooms
+    .filter((r) => r.role !== 'boss' && r.id !== exitRoom && r.id !== plan.lock?.room && Number.isFinite(way(r.center)) && !state.monsters.some((m) => m.roomId === r.id))
+    .sort((a, b) => rank(a) - rank(b));
+  for (const r of rooms) {
+    const pos = freeCell(state, r.id, taken);
+    if (pos) return pos;
+  }
+  return null;
+}
+
 /** The character of this floor, placed, with its quest set up; null when there is none or no room for one. Mutates `state` (the named foe, the quest's chest or cage). */
 export function planNpc(state: FloorState, story: StoryProgress | undefined, force?: { id: string; meeting: number }): NpcState | null {
   const { plan, nav } = state;

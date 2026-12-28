@@ -5,7 +5,7 @@ import { BRAWL_FLAG, IGNORED_FLAG, botTalk, recruitOf, talkMode, talkSkill, grou
 import { CHEST_RULE, drawConsumable, effectiveAbilities, setQuickSlot } from '../rules/character';
 import { socialSkill } from '../rules/perks';
 import { CAGE, befriendDc, botCageStep, cageSaveDc, cageSpell, captiveFor, friendshipOdds, handlingBonus, handlingMode, heldDefs, newCage, prisonerReward, rollCheck, rollPick, forceBonus } from '../rules/cage';
-import { foundBy, heroNoticeScore, rollSearch } from '../rules/search';
+import { foundBy, heroNoticeScore, rollSearch, searchMargin } from '../rules/search';
 import { spendSlot } from '../rules/slots';
 import { instantiateMonster } from '../rules/monster';
 import { abilityMod, isParleyAlly } from '../rules/util';
@@ -747,7 +747,7 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       const r = new Rng(hashSeed(floorSeed(runSeed, depth), `cachesim:${i}:${opts.attempt ?? 0}`));
       const roll = rollSearch(cur, c.dc, r);
       tally(!roll.success ? 'cachePoor' : roll.total - roll.dc >= 5 ? 'cacheGreat' : 'cacheGood');
-      const find = foundBy(cacheFind(depth, r, { kind: 'cache', caches: nCaches }), roll.success, { margin: roll.total - roll.dc, depth, rng: r });
+      const find = foundBy(cacheFind(depth, r, { kind: 'cache', caches: nCaches }), roll.success, { margin: searchMargin(pc, roll), depth, rng: r });
       result.chestGold += find.gold;
       cur = { ...cur, gold: cur.gold + find.gold };
       for (const s of find.items) takeItem(s);

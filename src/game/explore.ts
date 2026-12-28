@@ -54,6 +54,7 @@ import { Prefs } from './prefs';
 import { companionSpot, companionWantsLongRest, longRested, rebuildCompanion } from './party';
 import { allyFollows } from './parley';
 import { CAGE_TIP, cageAtPick, runCage } from './cage';
+import { runShrine, shrineAtPick, shrineHere, shrineTip, shrineWaiting } from './shrine';
 import { debtDue, farewell, landlordAtStairs, npcAtPick, npcHere, npcStory, npcTip, questWaiting, runNpc, settleQuest } from './npc';
 import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hudModel';
 import { trapDef } from '../data/traps';
@@ -92,6 +93,8 @@ interface Goal {
   cageId?: string;
   /** Speak to the floor's character on arrival (src/game/npc.ts). */
   npc?: boolean;
+  /** See what the shrine offers on arrival (src/game/shrine.ts). */
+  shrine?: boolean;
 }
 
 export interface ExploreHooks {
@@ -239,7 +242,7 @@ export class Explore {
     const found = cacheAtPick(state, pick);
     const cageTip = !targetId && cageAtPick(state, pick) && isEntityVisible(state, (cageAtPick(state, pick) as { creature: { id: string } }).creature.id) ? CAGE_TIP : null;
     const door = pick.cell && !targetId && gateAt(state, pick.cell) && seenGateCell(state, (p) => isSeen(state, p)) ? gateText(state) : null;
-    const info = (!targetId && npcAtPick(state, pick) ? npcTip(state) : null) ?? cageTip ?? door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
+    const info = (!targetId && npcAtPick(state, pick) ? npcTip(state) : !targetId && shrineAtPick(state, pick) ? shrineTip(state) : null) ?? cageTip ?? door ?? (pick.cell && !targetId ? (trapInfoAt(state, pick.cell) ?? hazardInfoAt(state, pick.cell) ?? (found ? cacheInfo(found) : null)) : found ? cacheInfo(found) : null);
     if (info) {
       this.trapPrompt = true;
       this.ctx.prompt(info);
@@ -289,6 +292,10 @@ export class Explore {
     }
     if (npcAtPick(state, pick)) {
       await this.approachNpc();
+      return;
+    }
+    if (shrineAtPick(state, pick)) {
+      await this.approachShrine();
       return;
     }
     const cage = cageAtPick(state, pick);
@@ -350,6 +357,7 @@ export class Explore {
       state.restSites.some((r) => samePos(r.pos, to)) ||
       gateAt(state, to) ||
       npcAtPick(state, { entityId: null, cell: to }) ||
+      shrineAtPick(state, { entityId: null, cell: to }) ||
       state.objects.some((o) => o.cage && !o.creature.dead && samePos(o.creature.pos, to)) ||
       livingMonsters(state).some((m) => samePos(m.creature.pos, to));
     if (special) {
@@ -380,6 +388,7 @@ export class Explore {
     const site = state.restSites.find((r) => !r.used && cellDistance(here, r.pos) <= 1);
     if (site) return this.approachRest(site.id);
     if (npcHere(state) && cellDistance(here, (state.npc as { pos: GridPos }).pos) <= 1) return this.talk();
+    if (shrineHere(state) && state.shrine && !state.shrine.taken && cellDistance(here, state.shrine.pos) <= 1) return this.pray();
     if (nearGate(state)) return this.useDoor();
     const near = state.caches.find((c) => searchable(c) && cellDistance(here, c.pos) <= 1);
     if (near) return this.searchHere(near.id);
@@ -433,7 +442,7 @@ export class Explore {
     if (state.chests.some((c) => !c.opened && samePos(c.pos, cell))) return 'pointer';
     if (state.restSites.some((r) => samePos(r.pos, cell))) return 'pointer';
     if (gateAt(state, cell) && seenGateCell(state, (p) => isSeen(state, p))) return 'pointer';
-    if (cacheAtPick(state, pick) || cageAtPick(state, pick) || npcAtPick(state, pick)) return 'pointer';
+    if (cacheAtPick(state, pick) || cageAtPick(state, pick) || npcAtPick(state, pick) || shrineAtPick(state, pick)) return 'pointer';
     if (livingMonsters(state).some((m) => samePos(m.creature.pos, cell) && isEntityVisible(state, m.creature.id))) return 'pointer';
     const trap = spottedTrapAt(state, cell);
     if (trap && !trap.spent) return 'pointer';
@@ -525,6 +534,30 @@ export class Explore {
     this.puzzleOpen = true;
     try {
       await runNpc(this.ctx, { beginCombat: (m) => this.hooks.beginCombat(m), ...(this.hooks.alert ? { alert: this.hooks.alert } : {}) });
+    } finally {
+      this.puzzleOpen = false;
+    }
+  }
+
+  /** Walk up to the shrine and see what it offers (src/game/shrine.ts). */
+  async approachShrine(): Promise<void> {
+    const { state } = this.ctx;
+    if (!shrineHere(state) || !state.shrine || state.mode !== 'explore') return;
+    if (cellDistance(state.player.pos, state.shrine.pos) <= 1) return this.pray();
+    const best = this.approachCell(state.shrine.pos);
+    if (!best) {
+      this.ctx.prompt("Can't get there.", 1800);
+      return;
+    }
+    await this.walk({ cell: best.cell, shrine: true });
+  }
+
+  /** The shrine's card, with the hero next to it. */
+  async pray(): Promise<void> {
+    if (this.occupied || this.ctx.state.mode !== 'explore') return;
+    this.puzzleOpen = true;
+    try {
+      await runShrine(this.ctx);
     } finally {
       this.puzzleOpen = false;
     }
@@ -743,6 +776,7 @@ export class Explore {
     if (arrived?.gate) await this.useDoor();
     if (arrived?.cageId) await this.tryCage(arrived.cageId);
     if (arrived?.npc) await this.talk();
+    if (arrived?.shrine) await this.pray();
     this.ctx.hud();
   }
 
@@ -836,7 +870,7 @@ export class Explore {
     }
     // Chests the hero has seen and not opened, and a character still waiting: leaving them is allowed, but asked about. The bot never asks.
     const left = state.chests.filter((c) => !c.opened && isSeen(state, c.pos));
-    const waiting = questWaiting(state);
+    const waiting = [questWaiting(state), shrineWaiting(state)].filter((x) => x !== null).join(' ');
     if ((left.length > 0 || waiting) && !deps.options.autoplay) {
       const boss = left.some((c) => c.boss);
       const lines = left.length > 0 ? [`${left.length} unopened chest${left.length === 1 ? '' : 's'} left.`] : [];

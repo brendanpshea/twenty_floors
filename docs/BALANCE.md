@@ -56,6 +56,9 @@ Third pass (weak spots; 27 December 2026; 16 runs a floor, `FIT_SKILLS=1`): much
 stronger potion before Healing Word, does not turn foes that will probably resist, and swings from inside a grapple. In the rules: Last Stand and the casters' rescue answer petrification (it had ended runs at full
 health), and `LATE_BOSS.steps` floor 10 went 8 to 6 and floor 16 10.5 to 9. Means over floors 1 to 19: Fiend 78, Fighter 77, Ranger 76, Bound Blade 75, Cleric 71, Paladin 70, Wizard Knight 67; all 73.
 Lowest cells (16 runs, about plus or minus 12): Cleric on 18, Paladin on 17, Ranger on 11 and 13, Fiend on 1, Wizard Knight on 15.
+
+**Blessings (28 December 2026).** Quick check only: floors 4, 8, 12, 15 and 18, 24 runs each (a class mean is about plus or minus 4, a single floor plus or minus 9), `FIT_SMITH=1 FIT_SKILLS=1`. Mean before / written rules
+without blessings / with them: Fiend 81 / 72 / 88, Cleric 67 / 61 / 75, Ranger 83 / 62 / 88, Fighter 81 / 73 / 88, Paladin 73 / 68 / 79, Wizard Knight 74 / 73 / 80. The Cleric on 18 stays weak (12 before, 25 after).
 `GR_STEPS` (JSON) tries other late-boss steps in `grind.test.ts`.
 
 Other switches: `COMPOSE_OFF` (set dressing off for a comparison), `TACTIC_REPORT`, `SWEEP`, `SPELL_N`, `TEMP` (where shards write).

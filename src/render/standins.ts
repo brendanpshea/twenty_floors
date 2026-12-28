@@ -352,7 +352,7 @@ function buildProc(key: Parameters<typeof buildProcBody>[0], tint?: number, seed
 }
 
 /** How much of its tint each attackable object's stand-in gives off (0..1); absent = none. */
-const OBJECT_GLOW: Record<string, number> = { obj_keg: 0.25, obj_jar: 0.4, obj_frost_urn: 0.35, obj_coil: 0.45, obj_pod: 0.4, obj_egg: 0.5, obj_idol: 0.3, obj_sarcophagus: 0.15, obj_cage: 0.1, obj_soul_jar: 0.5, obj_canopic: 0.3 };
+const OBJECT_GLOW: Record<string, number> = { obj_keg: 0.25, obj_jar: 0.4, obj_frost_urn: 0.35, obj_coil: 0.45, obj_pod: 0.4, obj_egg: 0.5, obj_idol: 0.3, obj_sarcophagus: 0.15, obj_cage: 0.1, obj_soul_jar: 0.5, obj_canopic: 0.3, obj_shrine: 0.18 };
 
 /**
  * An attackable object (src/core/objects.ts): a keg, a jar, an urn, a coil, a pod, an egg sac, an idol, a sarcophagus, a cage, a crate, a web bundle,
@@ -407,6 +407,11 @@ function buildObject(key: string, tint: number): Figure {
     case 'obj_egg':
       g.ico(0.36, 1, tint, { y: 0.4, sy: 1.25 }).ico(0.2, 0, mulHex(tint, 0.85), { x: 0.3, y: 0.2, z: 0.15 }).ico(0.16, 0, mulHex(tint, 0.9), { x: -0.28, y: 0.25, z: -0.1 });
       height = 1.0;
+      break;
+    case 'obj_shrine':
+      g.box(0.8, 0.16, 0.8, dark, { y: 0.08 }).box(0.6, 0.12, 0.6, dark, { y: 0.22 }).box(0.42, 0.95, 0.3, 0xb8b0a0, { y: 0.75 }).box(0.56, 0.12, 0.42, 0xd0c8b4, { y: 1.28 }).ico(0.13, 0, light, { y: 1.5, shade: 1.3 });
+      g.ico(0.07, 0, 0xff8aa0, { x: -0.2, y: 0.34, z: 0.26 }).ico(0.07, 0, 0xfff0b0, { x: 0, y: 0.35, z: 0.28 }).ico(0.07, 0, 0xa0b8ff, { x: 0.2, y: 0.34, z: 0.26 });
+      height = 1.7;
       break;
     case 'obj_idol':
       g.box(0.5, 0.15, 0.5, dark, { y: 0.08 }).box(0.34, 0.6, 0.3, tint, { y: 0.45 }).ico(0.2, 0, tint, { y: 0.9, shade: 1.1 }).cone(0.05, 0.2, 5, 0xffa030, { x: -0.1, y: 1.1 }).cone(0.05, 0.2, 5, 0xffa030, { x: 0.1, y: 1.1 });

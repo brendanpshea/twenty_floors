@@ -31,7 +31,8 @@ export class NpcCard {
     const head = h('div', 'tf-bi-head');
     const port = h('div', `tf-bi-port${info.ghost ? ' tf-npc-ghost' : ''}`);
     const mp = h('div', 'tf-mport');
-    if (info.face) port.append(portraitEl(info.face, 72));
+    if (info.icon) port.append(createIcon(info.icon as Parameters<typeof createIcon>[0], 'tf-icon tf-npc-icon'));
+    else if (info.face) port.append(portraitEl(info.face, 72));
     else if (info.defId && setMonsterPortrait(mp, info.defId, info.key, info.depth, 'target')) {
       // It may be a creature of another depth: its own sheet, not only this floor's.
       void loadMonsterAtlas(Number(mp.dataset['matlas']));
@@ -44,7 +45,7 @@ export class NpcCard {
     const said = h('div', 'tf-npc-said');
     said.setAttribute('aria-live', 'polite');
     if (info.asked) said.append(h('div', 'tf-npc-asked', curly(info.asked)));
-    said.append(h('p', 'tf-npc-line', `“${curly(info.line)}”`));
+    said.append(h('p', 'tf-npc-line', info.told ? curly(info.line) : `“${curly(info.line)}”`));
     if (info.got) said.append(h('p', 'tf-npc-got', curly(info.got)));
     const list = h('div', 'tf-talk-asks tf-npc-asks');
     const finish = (id: string): void => {

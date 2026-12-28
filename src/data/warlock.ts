@@ -16,13 +16,12 @@
  *    unless the fight is easy; it moves to a new target when its target dies (bonus action). No ability-check disadvantage.
  *  - Mystic Arcanum: only the 9th-level spell (Shapechange, with a list of fiendish forms) is played, from level 17; the 6th to 8th-level ones are not.
  *  - Magical Cunning plays itself (character.ts `magicalCunning`). Infernal Mantle (HOUSE RULE): see `hasInfernalMantle`.
- *  - Dark One's Own Luck is a HOUSE RULE rescue (RESCUE_POOL).
+ *  - Dark One's Own Luck plays itself on a failed save that matters (combat.ts `darkLuck`). Class pools do not know the Charisma, so its uses follow the score a Warlock usually has.
  *  - Not played: Hurl Through Hell, Eldritch Master, the Pact
  *    boons (Blade, Chain, Tome), and most invocations.
  */
 import type { AbilityScores, ChoiceOption, ChoiceSlot, ResourcePool, RiderDef, Skill } from '../core/types';
 import type { ClassDef, ClassFeature, PreparedSpell, StartingKit } from '../rules/classes';
-import { RESCUE_POOL } from '../rules/util';
 import { WARLOCK_FORMS } from './shapeForms';
 import { BLADE_TUNING, BLADE_ABILITIES, BLADE_FEATURES, BLADE_KIT, BOUND_BLADE, bladeFlags, bladeOrder, bladePrepared, bladeResources } from './boundBlade';
 
@@ -33,6 +32,7 @@ export const PACT_BLADE = 'pact_of_the_blade';
 export const ARCANUM_9 = 'arcanum9';
 /** The pool of the 8th-level Mystic Arcanum (Dominate Monster; one use per long rest, class level 15). */
 export const ARCANUM_8 = 'arcanum8';
+export const LUCK_POOL = 'darkLuck';
 /** The pool of the 6th-level Mystic Arcanum (Mass Suggestion; one use per long rest, class level 11). */
 export const ARCANUM_6 = 'arcanum6';
 const ASI_LEVELS_WARLOCK: readonly number[] = [4, 8, 12, 16];
@@ -261,7 +261,7 @@ const FEATURES: ClassFeature[] = [
   { level: 1, name: "Dark One's Blessing", summary: 'When you reduce a hostile creature to 0 hit points, you gain temporary hit points: your Charisma modifier + your Warlock level.', subclass: 'fiend' },
   { level: 4, ...ASI_FEATURE },
   { level: 5, name: 'Second Beam', summary: 'Eldritch Blast fires two beams.' },
-  { level: 6, name: "Dark One's Own Luck", summary: 'HOUSE RULE: once per long rest, when a fight would drop you to 0 hit points, your patron lifts you up with half your hit points instead. It breaks petrification too.', subclass: 'fiend' },
+  { level: 6, name: "Dark One's Own Luck", summary: 'When you fail a saving throw that matters, add 1d10 to it. Uses equal to your Charisma modifier per long rest (4, or 5 from level 8).', subclass: 'fiend' },
   { level: 8, ...ASI_FEATURE },
   { level: 10, name: 'Fiendish Resilience', summary: 'Choose a damage type: you resist it for good.', subclass: 'fiend' },
   { level: 11, name: 'Third Beam', summary: 'Eldritch Blast fires three beams.' },
@@ -395,7 +395,7 @@ export function buildWarlock(h: WarlockHelpers): ClassDef {
     shortRestRecovery: {},
     subclassResources: {
       [BOUND_BLADE]: bladeResources,
-      fiend: (level) => (level >= 6 ? { [RESCUE_POOL]: { name: "Dark One's Own Luck", current: 1, max: 1, refresh: 'longRest' } } : ({} as Record<string, ResourcePool>)),
+      fiend: (level) => (level >= 6 ? { [LUCK_POOL]: { name: "Dark One's Own Luck", current: level >= 8 ? 5 : 4, max: level >= 8 ? 5 : 4, refresh: 'longRest' } } : ({} as Record<string, ResourcePool>)),
     },
     subclassCasting: { [BOUND_BLADE]: { castingAbility: 'cha', spellSlots: PACT_SLOTS, preparedSpells: bladePrepared(WARLOCK_PREPARED) } },
     flagsAt: (level, subclass = 'fiend') => (subclass === BOUND_BLADE ? bladeFlags(level) : ['pointBlank', 'darkOnesBlessing']),

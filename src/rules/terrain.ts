@@ -44,8 +44,6 @@ export const TERRAIN_TUNING = {
   chasmDoubleFrom: 4,
   /** The target of a shove has disadvantage on its save when an ally of the shover is next to it or it is Prone. */
   shoveHelpAdvantage: false,
-  /** HOUSE RULE: the hero's Shove (Push) is a bonus action (once per turn) instead of replacing an attack. Trip still replaces one. */
-  shoveBonusAction: true,
   /** A minion (role 'minion' or CR below a quarter of the depth) pushed into a fall or lava is simply removed. */
   minionsDieInFall: false,
   /** Cover bonuses to AC and Dexterity saves (2 and 5 in the SRD) and the bonus to hit from 2+ elevation steps above (1 today). */
@@ -362,6 +360,10 @@ export function flightPath(nav: NavGrid, from: GridPos, to: GridPos, maxCost: nu
   }
   return null;
 }
+
+/** The blessing of Castor and Pollux: the flanking bonus, for the hero that has it and those who fight beside it. */
+export const flankHelps = (att: Creature, tgt: Creature, all: readonly Creature[]): boolean =>
+  all.some((o) => o.faction === 'player' && o.resources['_twins'] !== undefined && (o === att || areAllies(o, att))) && isFlanking(att, tgt, all);
 
 /** An able ally of `att` stands directly opposite `tgt` (both next to it). */
 export function isFlanking(att: Creature, tgt: Creature, all: readonly Creature[]): boolean {

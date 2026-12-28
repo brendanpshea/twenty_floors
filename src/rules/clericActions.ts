@@ -1,8 +1,8 @@
 import type { Ability, AbilityScores, ActionDef, PlayerCharacter, ResourcePool } from '../core/types';
-import { sparkDice } from '../data/cleric';
+import { INTERVENTION_POOL, sparkDice } from '../data/cleric';
 import { withModifier } from './dice';
 import { casterFor, getSpell, isSpellAction, spellToAction } from './spells';
-import { abilityMod, blessedDice } from './util';
+import { abilityMod } from './util';
 
 /**
  * Cleric class actions (src/data/cleric.ts): the Channel Divinity options Divine Spark (heal or harm), Turn Undead (with Sear Undead) and,
@@ -29,11 +29,16 @@ export function addClericActions(pc: PlayerCharacter, abilities: AbilityScores, 
       if (!isSpellAction(a) || !a.damage || a.damage.length === 0 || a.uses !== undefined || a.slot !== undefined) continue;
       a.damage = a.damage.map((d, i) => (i === 0 ? { ...d, dice: withModifier(d.dice, wis) } : d));
       a.description += ` HOUSE RULE: +${wis} damage from your Wisdom.`;
-      if (flags.includes('dawnStrike')) {
-        const extra = blessedDice((f) => flags.includes(f));
-        a.damage.push({ dice: extra, type: 'fire' });
-        a.description += ` Blessed Strikes: +${extra} fire.`;
-      }
+    }
+  }
+  // Divine Intervention (SRD, level 10): a Cleric spell of level 5 or lower with no slot, once per long rest. Two of them have a button.
+  if (resources[INTERVENTION_POOL]) {
+    for (const id of ['flame_strike', 'mass_cure_wounds']) {
+      const spell = getSpell(id);
+      const a = spell && actions.some((x) => x.id === `spell_${id}`) ? spellToAction(spell, caster) : null;
+      if (!spell || !a) continue;
+      delete a.slot;
+      actions.push({ ...a, id: `intervene_${id}`, name: `Intervention: ${spell.name}`, description: `Divine Intervention, once per long rest, no spell slot. ${a.description.replace(' Uses a spell slot.', '')}`, uses: { resource: INTERVENTION_POOL, amount: 1 }, menu: 'more' });
     }
   }
   if (!resources['channelDivinity']) return;

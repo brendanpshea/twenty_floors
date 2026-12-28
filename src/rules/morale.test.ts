@@ -7,9 +7,9 @@ import { createCombat } from './combat';
 import { averageDice } from './dice';
 import { PACE, breaking, canPlead, isFearless, quicken } from './morale';
 import { instantiateMonster } from './monster';
-import { TERRAIN_TUNING, isFlanking } from './terrain';
-import { createOpenRoomNav } from './testing/openRoomNav';
+import { TERRAIN_TUNING, flankHelps, isFlanking } from './terrain';
 import { flagPool } from './util';
+import { createOpenRoomNav } from './testing/openRoomNav';
 
 const nav = createOpenRoomNav(30, 14);
 const mob = (id: string, name: string, x = 5, y = 5): Creature => instantiateMonster(MONSTERS.find((m) => m.id === id)!, name, { x, y });
@@ -92,6 +92,7 @@ describe('pace', () => {
 describe('flanking and the bonus-action push', () => {
   it('an ally directly opposite gives a bonus to hit; beside or beyond reach gives none', () => {
     const h = hero(4, 5);
+    h.resources['_twins'] = flagPool('twins');
     const e = mob('bandit', 'e', 5, 5);
     const ally = mob('wolf', 'ally', 6, 5);
     ally.faction = 'ally';
@@ -104,12 +105,17 @@ describe('flanking and the bonus-action push', () => {
     expect(chance(6, 5) - chance(5, 6)).toBeCloseTo(TERRAIN_TUNING.flankBonus * 0.05, 5);
     ally.pos = { x: 6, y: 5 };
     expect(isFlanking(h, e, [h, e, ally])).toBe(true);
+    // The foe gets nothing from it, and neither does a hero without the blessing.
+    expect(flankHelps(ally, e, [h, e, ally])).toBe(true);
+    delete h.resources['_twins'];
+    expect(flankHelps(h, e, [h, e, ally])).toBe(false);
     fall(ally);
     expect(isFlanking(h, e, [h, e, ally])).toBe(false);
   });
 
-  it('the hero pushes as a bonus action and trips as an action; a monster does both as an action', () => {
+  it('with the blessing of Heracles the hero pushes as a bonus action and trips as an action; a monster does both as an action', () => {
     const h = hero(4, 5);
+    h.resources['_heracles'] = flagPool('heracles');
     const c = createCombat([h, mob('bandit', 'e', 5, 5)], nav, new Rng(1));
     c.begin();
     const cost = (id: string): string | undefined => c.availableActions().find((a) => a.id === id)?.cost;

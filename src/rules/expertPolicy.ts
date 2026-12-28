@@ -13,7 +13,7 @@ import { isArcher, rangedWeapon } from './archer';
 import { concentratingOn } from './spells';
 import { TERRAIN_TUNING, exposedToPush, planPush, pushValue, type PushPlan } from './terrain';
 import { objectCommand } from './objectPolicy';
-import { areAllies, areHostile, chebyshev, isAlive } from './util';
+import { areAllies, areHostile, chebyshev, hasFlag, isAlive } from './util';
 
 /**
  * The EXPERT scripted hero: the specification of what "good play" means in this game, and the yardstick the balance
@@ -582,7 +582,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
     const outnumbered = enemies.filter((e) => !isRangedEnemy(e)).length >= 3;
 
     // The bonus-action Shove is made on top of the attacks, and flanking is worth a step.
-    if (TERRAIN_TUNING.shoveBonusAction && o.shoveAction && !turn.bonusUsed && combat.canUse(SHOVE_PUSH_ID).ok) {
+    if (hasFlag(c, 'heracles') && o.shoveAction && !turn.bonusUsed && combat.canUse(SHOVE_PUSH_ID).ok) {
       let pick: { id: string; v: number } | undefined;
       for (const id of combat.validTargets(SHOVE_PUSH_ID)) {
         const e = combat.creature(id) as Creature;
@@ -592,7 +592,7 @@ export function makeExpertPolicy(options: ExpertOptions = {}): (combat: CombatAp
       }
       if (pick) return { type: 'action', actionId: SHOVE_PUSH_ID, targetId: pick.id };
     }
-    if (TERRAIN_TUNING.flankBonus > 0 && !turn.actionUsed && turn.movementLeft > 0) {
+    if (hasFlag(c, 'twins') && !turn.actionUsed && turn.movementLeft > 0) {
       const flank = flankStep(ctx);
       if (flank) return flank;
     }

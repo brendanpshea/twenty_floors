@@ -8,6 +8,7 @@ import { scheduleGear, simulateFloor } from './index';
 import { fitSmith } from './run';
 import { arrivalPotions, fitSkills, withBoughtWare, withSmithGear } from './smithEconomy';
 import { ATTUNEMENT_LIMIT } from '../core/types';
+import { withScheduledBlessings } from '../rules/blessings';
 import { GEAR_SCHEDULE } from '../rules/gearSchedule';
 import { getItem } from '../rules/items';
 import { SKILL_SIM } from './floor';
@@ -86,6 +87,8 @@ export function arriveAt(depth: number, kit = 'a', companionId = 'blink_dog'): {
   // Stat tomes at the expected pace of real runs (src/rules/tomes.ts expectedTomesAt: 1 from floor 10, 2 from 15, 3 on 20), each of the ability the hero needs most.
   // FIT_NO_TOMES=1 measures without them.
   if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_TOMES']) pc = withReadTomes(pc, expectedTomesAt(depth));
+  // One gift from each shrine on the way (src/rules/blessings.ts). FIT_NO_BLESSINGS=1 measures without them.
+  if (!(globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_NO_BLESSINGS']) pc = withScheduledBlessings(pc, depth);
   pc = enterFloor(pc);
   // FIT_WL_AC=B|C|D (experiment, Warlock only): B a shield; C scheduled medium armor and shield (+N on the martial schedule); D is C plus +2 hit points a level.
   const wlAc = (globalThis as { process?: { env: Record<string, string | undefined> } }).process?.env?.['FIT_WL_AC'];

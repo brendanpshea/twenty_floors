@@ -144,6 +144,17 @@ export class GearView {
       into.append(line);
     }
 
+    // Gifts of the shrines (src/rules/blessings.ts).
+    if (sum.blessings && sum.blessings.length > 0) {
+      into.append(h('h3', 'tf-sub-title', 'Blessings'));
+      const bl = h('ul', 'tf-feat-list');
+      for (const b of sum.blessings) {
+        const li = h('li');
+        li.append(h('strong', undefined, `${b.name}.`), document.createTextNode(` ${b.summary}`));
+        bl.append(li);
+      }
+      into.append(bl);
+    }
     // Feats taken at level-up: one short line each.
     if (sum.feats && sum.feats.length > 0) {
       into.append(h('h3', 'tf-sub-title', 'Feats'));

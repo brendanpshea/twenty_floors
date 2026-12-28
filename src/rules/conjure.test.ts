@@ -160,8 +160,9 @@ describe("Hunter's Mark and the conjurations", () => {
     return run(f, { type: 'action', actionId: (a as { id: string }).id, targetId: 'f0' });
   };
 
-  it('Second Nature (9): the mark needs no concentration and stands beside Conjure Animals', () => {
+  it("Skadi's blessing: the mark needs no concentration and stands beside Conjure Animals", () => {
     const f = setup(9, [{ x: 4, y: 4 }]);
+    f.h.resources['_markFree'] = { name: 'markFree', current: 0, max: 0, refresh: 'longRest' };
     cast(f, 'spell_conjure_animals', { x: 3, y: 3 });
     run(f, { type: 'endTurn' });
     until(f, 'player');

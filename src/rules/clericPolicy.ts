@@ -77,6 +77,19 @@ export function clericCommand(combat: CombatApi, c: Creature): Command | null {
     }
   }
 
+  // Divine Intervention: a free Flame Strike on a group, or on the foe that matters most, clear of friends.
+  const strike = !turn.actionUsed && worth ? get('intervene_flame_strike') : undefined;
+  if (strike && strike.targeting.kind === 'point') {
+    const range = strike.targeting.range;
+    const hits = hostiles
+      .filter((h) => chebyshev(c.pos, h.pos) <= range)
+      .map((h) => ({ at: h.pos, cells: combat.areaCells(strike.id, h.pos) }))
+      .filter(({ cells }) => !combat.creatures().some((o) => isAlive(o) && (o === c || areAllies(c, o)) && cells.some((q) => q.x === o.pos.x && q.y === o.pos.y)))
+      .map(({ at, cells }) => ({ at, n: hostiles.filter((h) => cells.some((q) => q.x === h.pos.x && q.y === h.pos.y)).length }))
+      .sort((a, b) => b.n - a.n);
+    if (hits[0] && (hits[0].n >= 2 || isHardFight(hostiles))) return cmd(strike, { point: hits[0].at });
+  }
+
   // Channel Divinity.
   if (channel >= 1 && !turn.actionUsed) {
     const burst = get('dawn_burst');

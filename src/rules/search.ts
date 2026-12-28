@@ -2,6 +2,7 @@ import type { Rng } from '../core/rng';
 import type { CachePlacement, ItemStack, MonsterDef, PlayerCharacter } from '../core/types';
 import { trapsForDepth, type TrapId } from '../data/traps';
 import { CHEST_RULE, drawConsumable, effectiveAbilities } from './character';
+import { BLESSING_RULE, hasBlessing } from './blessings';
 import { skillProficiency } from './expertise';
 import { heroTrapSense } from './stealth';
 import { trapEffectText, type TrapInstance } from './traps';
@@ -126,6 +127,9 @@ export const SEARCH_EDGE: readonly { by: number; gold: number; item: number }[] 
   { by: 5, gold: 1.5, item: 0.25 },
   { by: 10, gold: 2, item: 0.5 },
 ];
+
+/** By how much a search beat its DC, with Hermes's luck where the hero has it. */
+export const searchMargin = (pc: PlayerCharacter, roll: Pick<SearchRoll, 'total' | 'dc'>): number => roll.total - roll.dc + (hasBlessing(pc, 'hermes') ? BLESSING_RULE.searchEdge : 0);
 
 /** What a search by this margin adds (the gold factor and the chance of one more consumable). */
 export const searchEdge = (margin: number): { gold: number; item: number } => SEARCH_EDGE.reduce<{ gold: number; item: number }>((v, e) => (margin >= e.by ? e : v), { gold: 1, item: 0 });

@@ -1,3 +1,4 @@
+import { blessingRows } from '../rules/blessings';
 import { headgearOf } from './heroGear';
 import type { CompanionState, GearIntent, GearModel, ItemDef, PlayerCharacter } from '../core/types';
 import {
@@ -66,6 +67,7 @@ export function gearModel(pc: PlayerCharacter, companion?: CompanionState, opts:
       speciesName: speciesNames.get(pc.build.speciesId) ?? pc.build.speciesId,
       ac: computeAc(pc),
       feats: featSummaries(pc.build),
+      blessings: blessingRows(pc),
     },
     tomes: tomesRead(pc),
     ...helmModel(pc),

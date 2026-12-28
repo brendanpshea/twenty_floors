@@ -2,6 +2,7 @@ import type { AbilityScores, Creature, PlayerCharacter, Skill } from '../core/ty
 import { getBackground } from './backgrounds';
 import { speciesSkills } from './species';
 import { abilityMod, proficiencyForLevel } from './util';
+import { BLESSING_RULE, hasBlessing } from './blessings';
 import { skillProficiency } from './expertise';
 
 /**
@@ -84,7 +85,7 @@ export interface HeroPerks {
   intMod: number;
   lock: ReturnType<typeof lockBonus>;
   /** `chaMod` is the modifier of the ability used (Wisdom when `skill` is Insight); `early`: levels early the merchants open an upgrade. */
-  haggle: { percent: number; chaMod: number; proficiency: number; trained: boolean; discount: number; skill: Skill; early: number };
+  haggle: { percent: number; chaMod: number; proficiency: number; trained: boolean; discount: number; skill: Skill; early: number; blessed?: boolean };
   social: SocialSkill;
   intimidationDc: number;
 }
@@ -96,11 +97,12 @@ export function heroPerks(pc: PlayerCharacter, abilities: AbilityScores): HeroPe
   const chaMod = abilityMod(abilities.cha);
   const intMod = abilityMod(abilities.int);
   const social = socialSkill(pc, abilities);
-  const discount = haggleDiscount(social.abilityMod, social.proficiency, social.trained);
+  const blessed = hasBlessing(pc, 'hermes');
+  const discount = Math.round((haggleDiscount(social.abilityMod, social.proficiency, social.trained) + (blessed ? BLESSING_RULE.discount : 0)) * 1000) / 1000;
   return {
     intMod,
     lock: lockBonus(intMod),
-    haggle: { percent: Math.round(discount * 1000) / 10, chaMod: social.abilityMod, proficiency: social.proficiency || pb, trained: social.trained, discount, skill: social.skill, early: tradeLevels(social.bonus) },
+    haggle: { percent: Math.round(discount * 1000) / 10, chaMod: social.abilityMod, proficiency: social.proficiency || pb, trained: social.trained, discount, skill: social.skill, early: tradeLevels(social.bonus), ...(blessed ? { blessed: true } : {}) },
     social,
     intimidationDc: intimidationDc(chaMod, skillProficiency(pc, 'intimidation'), skills.has('intimidation')),
   };
@@ -110,7 +112,7 @@ export function heroPerks(pc: PlayerCharacter, abilities: AbilityScores): HeroPe
 export function haggleTooltip(h: HeroPerks['haggle']): string {
   const prof = h.trained ? ` + ${h.proficiency} (trained)` : '';
   const early = h.early > 0 ? ` Upgrades open ${h.early} level${h.early === 1 ? '' : 's'} early.` : '';
-  return `3% per ${h.skill === 'insight' ? 'Wisdom (Insight)' : 'Charisma'} modifier point (${h.chaMod >= 0 ? '+' : ''}${h.chaMod})${prof}. Max 35%.${early}`;
+  return `3% per ${h.skill === 'insight' ? 'Wisdom (Insight)' : 'Charisma'} modifier point (${h.chaMod >= 0 ? '+' : ''}${h.chaMod})${prof}. Max 35%.${h.blessed ? ` Hermes takes off another ${BLESSING_RULE.discount * 100}%.` : ''}${early}`;
 }
 
 /** Intimidation does not work on the mindless: Int below 4. */

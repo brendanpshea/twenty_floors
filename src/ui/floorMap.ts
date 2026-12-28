@@ -5,10 +5,10 @@ import { actionFor } from '../input/keymap';
 import { button, h } from './dom';
 
 const LABEL: Record<MapMarkKind, string> = {
-  npc: 'Someone to talk to', quest: 'Your quest', hero: 'You', companion: 'Companion', stairs: 'Stairs', stairsShut: 'Sealed stairs', chest: 'Chest', campfire: 'Campfire', lock: 'Locked door', cache: 'To search', trap: 'Trap', foe: 'Foe', unexplored: 'Unexplored',
+  npc: 'Someone to talk to', shrine: 'Shrine', quest: 'Your quest', hero: 'You', companion: 'Companion', stairs: 'Stairs', stairsShut: 'Sealed stairs', chest: 'Chest', campfire: 'Campfire', lock: 'Locked door', cache: 'To search', trap: 'Trap', foe: 'Foe', unexplored: 'Unexplored',
 };
 const COLOUR: Record<MapMarkKind, string> = {
-  npc: '#9fd0ff', quest: '#ffd84a', hero: '#fff3d0', companion: '#66cfc1', stairs: '#8fd46a', stairsShut: '#8c8674', chest: '#efc25a', campfire: '#ff8a3c', lock: '#d9b45a', cache: '#c9a0ff', trap: '#ff6a5a', foe: '#e24a50', unexplored: '#9fc4ff',
+  npc: '#9fd0ff', shrine: '#ffe9a8', quest: '#ffd84a', hero: '#fff3d0', companion: '#66cfc1', stairs: '#8fd46a', stairsShut: '#8c8674', chest: '#efc25a', campfire: '#ff8a3c', lock: '#d9b45a', cache: '#c9a0ff', trap: '#ff6a5a', foe: '#e24a50', unexplored: '#9fc4ff',
 };
 const CELL_COLOUR = ['', '#5b5344', '#2b2633', '#2f5a72', '#0d0b12'];
 
@@ -49,6 +49,10 @@ function drawMark(g: CanvasRenderingContext2D, kind: MapMarkKind, x: number, y: 
     case 'npc':
       // A speech bubble.
       poly([[-1, -0.9], [1, -0.9], [1, 0.4], [0, 0.4], [-0.5, 1.1], [-0.5, 0.4], [-1, 0.4]]);
+      break;
+    case 'shrine':
+      // A four-pointed star.
+      poly([[0, -1.3], [0.3, -0.3], [1.2, 0], [0.3, 0.3], [0, 1.3], [-0.3, 0.3], [-1.2, 0], [-0.3, -0.3]]);
       break;
     case 'quest':
       // A flag.

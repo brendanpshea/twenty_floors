@@ -50,7 +50,7 @@ import {
 import { averageDice, formatDice, parseDice, rollDice } from './dice';
 import { SPRING_AWAY_CELLS } from './species';
 import { kitOf } from './bossKits';
-import { DOMINATED_FLAG, RESCUE_POOL, blessedDice, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
+import { DOMINATED_FLAG, RESCUE_POOL, abilityMod, areAllies, areHostile, chebyshev, flagPool, hasFlag, isAlive, isDominated, isFriendlySide, isObject, isParleyAlly } from './util';
 import { FLIGHT, atHeight, isAloft, meleeBlocked } from './flight';
 import { chromaticOrbType, fxVal, getSpell, isSpellAction, upcastAction } from './spells';
 import { PULL_OUT_ID, SHOVE_PUSH_ID, SHOVE_TRIP_ID, isShove, pullOutAction, shovePushAction, shoveTripAction } from './actions';
@@ -70,7 +70,8 @@ import { ESCAPES, type EscapeSpec } from './escape';
 import { OBJECTIVES, RING_ID, RITUAL_ELEMENT, RITUAL_SPIRITS, TOPPLE_ID, type ObjectiveSpec, type ObjectiveView } from './objectives';
 import { OBJECT_TUNING, objectKind } from '../core/objects';
 import { anchorBoon, burstSpec, releasedCreature } from './objects';
-import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, isFlanking, fallDice, planPush, slamDice } from './terrain';
+import { brigidDice } from './blessings';
+import { TERRAIN_TUNING, isDeadly, pushValue, canShoveSize, climbOutCell, coverBonusFor, flankHelps, fallDice, planPush, slamDice } from './terrain';
 
 /** Per-combat readers that the CombatApi surface has no room for (see `attacksLeft`). */
 const attackReaders = new WeakMap<CombatApi, () => number>();
@@ -256,9 +257,9 @@ function canBreakFree(c: Creature): boolean {
 }
 
 /** The creature's action with this id, including the generated Break Free while it is restrained. */
-/** HOUSE RULE: the hero's Shove (Push) is a bonus action (TERRAIN_TUNING.shoveBonusAction). */
+/** Heracles's blessing: the hero's Shove (Push) is a bonus action. */
 function shoveFor(c: Creature, a: ActionDef): ActionDef {
-  if (!TERRAIN_TUNING.shoveBonusAction || c.faction !== 'player' || a.id !== SHOVE_PUSH_ID) return a;
+  if (!hasFlag(c, 'heracles') || c.faction !== 'player' || a.id !== SHOVE_PUSH_ID) return a;
   return { ...a, cost: 'bonus', description: a.description.replace('Replace one attack: the', 'Bonus action: the') };
 }
 
@@ -513,6 +514,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
   const sneakUsed = new Map<string, string>();
   const cleaveUsed = new Map<string, string>();
   /** Ranger: Colossus Slayer and Superior Hunter's Prey (turn key of the last use), Multiattack Defense (attacker>target -> turn key of the hit), Nature's Veil (turn ends left, flags it added). */
+  /** The turn Brigid's fire was last used in (only the hero has it). */
+  let brigidUsed = '';
   const colossusUsed = new Map<string, string>();
   const lifedrinkerUsed = new Map<string, string>();
   const preyUsed = new Map<string, string>();
@@ -1635,8 +1638,8 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       } else if (isWeaponAttack(a) && isAlive(byId.get(swornId) as Creature)) dis = true;
     }
     if (packTacticsActive(att, tgt)) adv = true;
-    // HOUSE RULE (flanking, TERRAIN_TUNING.flankBonus).
-    if (melee && !isObject(tgt) && isFlanking(att, tgt, all)) bonus += TERRAIN_TUNING.flankBonus;
+    // The blessing of Castor and Pollux.
+    if (melee && !isObject(tgt) && flankHelps(att, tgt, all)) bonus += TERRAIN_TUNING.flankBonus;
     if (vexed.get(att.id)?.targetId === tgt.id) adv = true;
     // Reckless Attack: advantage on its own melee weapon attacks, and attacks against it have advantage, until its next turn.
     if (recklessOn.has(att.id) && melee && isWeaponLike(a)) adv = true;
@@ -1989,6 +1992,15 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     const first = total >= dc;
     emit({ type: 'saveRoll', creatureId: c.id, ability, d20: r.d20, bonus: total - r.d20, total, dc, success: first });
     if (first) return true;
+    // Dark One's Own Luck (Fiend Warlock 6): 1d10 on a failed save that matters, when it can still make the difference.
+    const luck = c.resources['darkLuck'];
+    if (luck && luck.current > 0 && dc - total <= 8 && (applies !== undefined || (opts.heavy ?? 0) >= Math.max(8, c.maxHp * 0.1))) {
+      luck.current -= 1;
+      const add = rollDice(rng, '1d10').total;
+      feature(c, 'darkLuck', "Dark One's Own Luck", { amount: add });
+      log(`Dark One's Own Luck adds ${add} to ${c.name}'s save.`);
+      if (total + add >= dc) return true;
+    }
     // Luck Blade: once a long rest, a failed save that matters is rerolled (the second roll is used).
     const bl = c.resources['charge:bladeLuck'];
     if (bl && bl.current > 0 && (applies !== undefined || (opts.heavy ?? 0) >= Math.max(10, c.maxHp * 0.1))) {
@@ -2164,7 +2176,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       feature(target, 'relentlessEndurance', 'Relentless Endurance');
       log(`Relentless Endurance! ${target.name} survives at 1 HP.`);
     }
-    // HOUSE RULE: Divine Intervention (Cleric 10) and Dark One's Own Luck (Fiend Warlock 6): once per long rest, back up with half its hit points.
+    // Asclepius's blessing: once per long rest, back up with half its hit points.
     const rescue = target.resources[RESCUE_POOL];
     if (target.hp === 0 && !survived && target.faction === 'player' && rescue && rescue.current > 0) {
       rescue.current -= 1;
@@ -2863,7 +2875,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
     });
     if (!cast) return;
     payRider(att, rs, cast);
-    // Second Nature (Ranger 9): the mark needs no concentration, so it stands beside a conjuration.
+    // Skadi's blessing: the mark needs no concentration, so it stands beside a conjuration.
     if (!hasFlag(att, 'markFree')) beginConcentration(
       att,
       undefined,
@@ -4644,8 +4656,14 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       if (big && isWeaponAttack(a) && parts[0]) parts.push({ type: parts[0].type, amount: rollDice(rng, big.name, { crit }).total });
       // Radiant Strikes (Paladin 11): +1d8 radiant on a melee weapon or unarmed hit.
       if (hasFlag(att, 'radiantStrikes') && isWeaponAttack(a) && a.targeting.kind === 'creature' && a.targeting.melee) parts.push({ type: 'radiant', amount: rollDice(rng, '1d8', { crit }).total });
-      // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE): +1d8 fire on a weapon hit (2d8 from level 11, 3d8 from 16).
-      if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, blessedDice((f) => hasFlag(att, f)), { crit }).total });
+      // Brigid's blessing: once on each of its own turns, fire on a weapon hit or a cantrip's.
+      if (hasFlag(att, 'brigid') && att.id === turn.creatureId && !reaction && brigidUsed !== turnKey() && (isWeaponLike(a) || (isSpellAction(a) && !a.slot && !a.uses))) {
+        brigidUsed = turnKey();
+        parts.push({ type: 'fire', amount: rollDice(rng, brigidDice(att.level), { crit }).total });
+        feature(att, 'brigid', 'Brigid', { targetId: tgt.id });
+      }
+      // Blessed Strikes (Cleric 7, Dawnfire HOUSE RULE: fire): +1d8 on a weapon hit (2d8 from level 14).
+      if (hasFlag(att, 'dawnStrike') && isWeaponAttack(a) && !isSpellAction(a)) parts.push({ type: 'fire', amount: rollDice(rng, hasFlag(att, 'dawnStrike2') ? '2d8' : '1d8', { crit }).total });
       // Hunter's Mark: extra damage on a weapon hit against the marked creature.
       const marked = markRides(att, a) || (markDice.has(att.id) && isWeaponLike(a)) ? markBonus(att, tgt, crit) : null;
       if (marked) parts.push(marked);
@@ -4668,7 +4686,7 @@ export function createCombat(creatures: Creature[], nav: NavGrid, rng: Rng, opti
       // Colossus Slayer (Hunter 3): once per turn, +1d8 on a weapon hit against a creature that is missing hit points.
       if (hasFlag(att, 'colossusSlayer') && isWeaponAttack(a) && tgt.hp < tgt.maxHp && colossusUsed.get(att.id) !== turnKey()) {
         colossusUsed.set(att.id, turnKey());
-        parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, hasFlag(att, 'colossusSlayer2') ? '2d8' : '1d8', { crit }).total });
+        parts.push({ type: parts[0]?.type ?? 'piercing', amount: rollDice(rng, '1d8', { crit }).total });
         feature(att, 'colossusSlayer', 'Colossus Slayer', { targetId: tgt.id });
       }
       // Guarded Mind: a creature hit with a weapon has disadvantage on its next concentration save (the one this hit may cause too),

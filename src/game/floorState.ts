@@ -150,6 +150,8 @@ export interface FloorState {
   parley: ParleyState | null;
   /** The character met on this floor, with its quest (src/game/npc.ts). Saved in the resume snapshot. */
   npc?: import('./npcPlan').NpcState | null;
+  /** The floor's shrine (src/game/shrine.ts). Saved in the resume snapshot. */
+  shrine?: import('./shrine').ShrineState | null;
   /** Creatures summoned into the fight in play (src/rules/summon.ts): not monsters of the floor, gone when the fight ends. Rebuilt by the fight's replay on a reload. */
   summons: Creature[];
   /** The travelling companion, once the hero is level 4 or more and has picked one. */
@@ -321,6 +323,7 @@ export function blockedAt(state: FloorState, opts: { crossTraps?: boolean; cross
     state.chests.some((c) => !c.opened && c.pos.x === p.x && c.pos.y === p.y) ||
     state.restSites.some((r) => r.pos.x === p.x && r.pos.y === p.y) ||
     (state.npc != null && !state.npc.gone && state.npc.pos.x === p.x && state.npc.pos.y === p.y) ||
+    (state.shrine != null && state.shrine.pos.x === p.x && state.shrine.pos.y === p.y) ||
     (opts.crossTraps !== true && state.traps.some((t) => t.spotted && !t.spent && t.pos.x === p.x && t.pos.y === p.y)) ||
     spottedHazardAt(state, p, opts.crossSlime === true);
 }

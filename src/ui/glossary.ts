@@ -34,8 +34,8 @@ export const GLOSSARY: Record<string, string> = {
   vex: 'Weapon mastery: a hit gives you advantage on your next attack against that target.',
   'sneak attack': 'Extra damage when you hit a target you have advantage against, or one beside your ally.',
   'opportunity attack': 'A free strike against a creature that moves away from you. Disengage avoids it.',
-  flanking: 'With an ally directly opposite the target, both of you get +2 to hit it in melee. Enemies can do it to you: keep a wall or a doorway at your back.',
-  shove: 'Push a creature 5 feet as a bonus action, or trip it in place of an attack. Shove one off an edge and it takes falling damage.',
+  flanking: 'With the blessing of Castor and Pollux, you and an ally on opposite sides of a foe both get +2 to hit it in melee.',
+  shove: 'Push a creature 5 feet or trip it, in place of an attack. Shove one off an edge and it takes falling damage.',
 };
 
 const ALIASES: Record<string, string> = {

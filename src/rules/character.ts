@@ -60,13 +60,14 @@ import { getItem, itemCatalog, requireItem } from './items';
 import { TOME_RULE, tomeChance, tomeItemId } from './tomes';
 import { describePassive } from './describe';
 import { SUMMON_SPECS } from './summon';
+import { blessingFlags, brigidDice, hasBlessing, rescuePool } from './blessings';
 import { discountedPrice, heroPerks, type HeroPerks } from './perks';
 import { ARROW_RULE, usesBow } from './arrows';
 import { plainGearOf } from './plainGear';
 import { FLIGHT } from './flight';
 import { PASSIVE_FLAGS, canAttuneTo, hovers, activePassives, applyAbilityPassives, attunedIds, creaturePassives, tickTimedEffects, addTimedEffect, hasPassive, passiveAcBonus, passiveMaxHp, weaponPassives } from './passives';
 import { ADRENALINE_KEY, ANCESTRY_KEY, BREATH_KEY, DRACONIC_ANCESTRY, SPECIES, getSpecies, speciesCantrip, speciesChoice, speciesHasFlag, speciesResistances, speciesResources, speciesSlots, speciesFlagPools, speciesSize, POUNCE_CELLS, POUNCE_KEY, type SpeciesDef } from './species';
-import { ABILITIES, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
+import { ABILITIES, RESCUE_POOL, abilityMod, clone, flagPool, proficiencyForLevel } from './util';
 
 
 export const STARTING_GOLD = 10;
@@ -1045,7 +1046,10 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const actions: ActionDef[] = [...weaponActions(pc, abilities, pb)];
 
   const resources: Record<string, ResourcePool> = clone(pc.resources);
-  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build), ...warlockChoiceFlags(pc.build.choices)]) resources['_' + f] = flagPool(f);
+  for (const f of [...sp.flags, ...cls.flagsAt(pc.level), ...featFlags(buildOriginFeat(pc.build)?.id), ...featFlagsOf(pc.build), ...warlockChoiceFlags(pc.build.choices), ...blessingFlags(pc)]) resources['_' + f] = flagPool(f);
+  // Asclepius's pool goes with his blessing (an older save may hold one from a class feature that is gone).
+  if (!hasBlessing(pc, 'asclepius')) delete resources[RESCUE_POOL];
+  else resources[RESCUE_POOL] ??= rescuePool();
   // Ironclad: in heavy armor, weapon damage taken drops by the proficiency bonus (the flag's value).
   if (hasFeat(pc.build, 'ironclad') && (pc.equipped.armor ? getItem(pc.equipped.armor)?.armor?.category : undefined) === 'heavy') resources['_ironclad'] = { name: 'Ironclad', current: pb, max: 0, refresh: 'longRest' };
   // Bulwark: the shove after a melee hit needs a shield on the arm (the Dexterity save half works without one).
@@ -1095,15 +1099,15 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
       effects: ['brand'],
     });
   }
-  // Tireless (Ranger 10; HOUSE RULE: a bonus action, and the Ranger's level on top):  temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
+  // Tireless (Ranger 10): a Magic action for temporary hit points. Nature's Veil (Ranger 14): a bonus action to turn Invisible.
   if (resources['tireless']) {
-    const dice = `1d8+${Math.max(1, abilityMod(abilities.wis) + pc.level)}`;
+    const dice = `1d8+${Math.max(1, abilityMod(abilities.wis))}`;
     actions.push({
       id: 'tireless',
       name: 'Tireless',
-      description: `Bonus action: gain ${dice} temporary hit points.`,
+      description: `Action: gain ${dice} temporary hit points.`,
       icon: 'heal',
-      cost: 'bonus',
+      cost: 'action',
       targeting: { kind: 'self' },
       uses: { resource: 'tireless', amount: 1 },
       effects: ['falseLife', `tempHp:${dice}`],
@@ -1274,6 +1278,10 @@ export function toCreature(pc: PlayerCharacter, pos: { x: number; y: number }): 
   const legacySpell = legacyCantrip && !known.some((k) => k.id === legacyCantrip) ? getSpell(legacyCantrip) : undefined;
   if (legacySpell) actions.push(spellToAction(legacySpell, casterFor('cha', abilities, pc.level)));
   addClericActions(pc, abilities, cls.flagsAt(pc.level), resources, actions);
+  // Brigid's blessing on a cantrip with a saving throw (one that rolls to hit takes the fire as it lands, combat.ts).
+  if (hasBlessing(pc, 'brigid')) {
+    for (const x of actions) if (isSpellAction(x) && x.save && !x.attack && x.damage?.length && !x.uses && !x.slot && x.cost === 'action') x.damage = [...x.damage, { dice: brigidDice(pc.level), type: 'fire' }];
+  }
   // Wizard Knight, Battle Magic (7): a cantrip stands in for one attack of the Attack action. Greater Battle Magic (18): a level 1 or 2
   // spell stands in for two. The combat engine reads these tags (combat.ts, `poolWeight`).
   const flagsNow = cls.flagsAt(pc.level);

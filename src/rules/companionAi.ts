@@ -368,8 +368,8 @@ function positionScore(ctx: Ctx, p: GridPos, cost: number, range: number): numbe
       else s -= d * 0.5;
     } else if (canStrike) s += 7;
   }
-  // Opposite the hero across an enemy: both have the flanking bonus.
-  if (stance !== 'back' && hero && enemies.some((e) => chebyshev(p, e.pos) === 1 && hero.pos.x === 2 * e.pos.x - p.x && hero.pos.y === 2 * e.pos.y - p.y)) s += 3;
+  // Opposite the hero across an enemy: both have the bonus of the Twins' blessing.
+  if (stance !== 'back' && hero && hero.resources['_twins'] !== undefined && enemies.some((e) => chebyshev(p, e.pos) === 1 && hero.pos.x === 2 * e.pos.x - p.x && hero.pos.y === 2 * e.pos.y - p.y)) s += 3;
   // Not stepping on a cell next to a drop or in a doorway matters most beside the hero.
   return s;
 }

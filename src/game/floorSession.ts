@@ -50,6 +50,7 @@ import { savePuzzleProfile, validCharacter, writeSave } from './save';
 import { KEY_CHEST_ID, VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, pickCarrier, settleKey, showCarrier, showGate } from './lock';
 import { NPC_ENTITY, applyNpcBits, noticeNpc, npcBits, settleQuest, showNpc } from './npc';
 import { planNpc } from './npcPlan';
+import { SHRINE_ENTITY, applyShrineBits, noticeShrine, planShrine, showShrine, shrineBits } from './shrine';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapEffects, trapRngFor } from './traps';
 import { lairSpec, lairTitle } from '../core/lair';
@@ -360,6 +361,7 @@ export class FloorSession {
       const named = state.npc ? state.monsters.findIndex((m) => m.creature.id === state.npc?.quest.targetId) : -1;
       if (named >= 0) this.pristine[named] = JSON.parse(JSON.stringify((state.monsters[named] as MonsterState).creature)) as Creature;
     }
+    if (typeof deps.ui.npcTalk === 'function' && !deps.options.autoplay && (!snap || snap.base.shrine)) state.shrine = planShrine(state);
     if (snap) {
       if (snap.plan !== this.planHash) throw new Error('The snapshot is of another floor (the floor generates differently now)');
       this.applyBase(snap.base);
@@ -449,6 +451,7 @@ export class FloorSession {
     showGate(this.ctx);
     showCarrier(this.ctx);
     showNpc(this.ctx, (id, visual, pos, opts) => this.spawn(id, visual, pos, opts));
+    showShrine(this.ctx, (id, visual, pos, opts) => this.spawn(id, visual, pos, opts));
     this.ctx.reveal();
     // A guard room with no foe in it shows its chest from the start; nothing appears out of thin air on a floor being entered.
     settleKey(this.ctx, false);
@@ -506,6 +509,7 @@ export class FloorSession {
       ...(st.escape ? { escape: escapeBits(st.escape) } : {}),
       ...(st.parley ? { parley: parleyBits(st.parley) } : {}),
       ...(st.npc ? { npc: npcBits(st.npc) } : {}),
+      ...(st.shrine ? { shrine: shrineBits(st.shrine) } : {}),
       bodies: st.caches.filter((c) => c.kind === 'body').map((c) => [c.monsterId as string, c.searched ? 1 : 0] as [string, number]),
       hazards: st.nav.hazards?.snapshot() ?? [],
       objects: st.objects.map((o) => (o.creature.dead ? 0 : Math.max(1, o.creature.hp))),
@@ -579,6 +583,7 @@ export class FloorSession {
     applyEscapeBits(st, base.escape);
     if (st.parley) applyParleyBits(st.parley, base.parley);
     if (st.npc) applyNpcBits(st.npc, base.npc);
+    if (st.shrine && base.shrine) applyShrineBits(st.shrine, base.shrine);
     for (const id of base.opened) {
       const c = st.chests.find((x) => x.id === id);
       if (!c) throw new Error(`The snapshot has a chest ${id} the floor does not`);
@@ -980,6 +985,7 @@ export class FloorSession {
     for (const c of state.chests) setEntityVisible(this.ctx, c.id, isSeen(state, c.pos));
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
     noticeNpc(this.ctx);
+    noticeShrine(this.ctx);
     detectTraps(this.ctx);
     lookForCaches(this.ctx);
     detectHazards(this.ctx);
@@ -1050,6 +1056,7 @@ export class FloorSession {
     for (const c of this.state.chests) r.removeEntity(c.id);
     for (const rs of this.state.restSites) r.removeEntity(rs.id);
     if (this.state.npc) r.removeEntity(NPC_ENTITY);
+    if (this.state.shrine) r.removeEntity(SHRINE_ENTITY);
     for (const t of this.state.traps) showTrap(this.ctx, t, true);
     for (const c of this.state.caches) r.removeSearchMark?.(c.id);
     r.setGate?.(null);

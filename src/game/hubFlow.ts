@@ -1,3 +1,4 @@
+import { blessingRows } from '../rules/blessings';
 import type { GameAudio } from '../audio';
 import { THEMES, forkThemes } from '../core/themes';
 import { COMPANION_JOIN_LEVEL } from '../core/types';
@@ -157,6 +158,7 @@ export class HubFlow {
         speciesName: this.speciesNames.get(pc.build.speciesId) ?? pc.build.speciesId,
         ac: computeAc(pc),
         feats: featSummaries(pc.build),
+      blessings: blessingRows(pc),
       },
       shop: shopStock(this.nextDepth, pc, this.runSeed).map((item) => {
         const price = shopPrice(pc, item);

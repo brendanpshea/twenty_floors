@@ -380,8 +380,7 @@ Measured before (26 December 2026, bot hero): 7 to 11 rounds a fight, over two t
 - An earlier version (75% hit points and 135% damage for everyone) measured the same length and clears with 3.3 enemies a fight against 2.0; it was dropped because it changed the stat blocks.
 - **Morale** (`MORALE`, `breaking`). A group runs when it is down to a quarter of its hit points, or to half once its leader has fallen (a creature with the leader tactic). Undead, constructs, oozes and plants do not run. Nobody runs while the floor's boss stands; when it falls everyone else scatters, the fearless included. Whoever runs counts as defeated (a key is dropped) but leaves no body to search. Switched on by the game with `CombatOptions.morale`; a bare engine fight is to the last.
 - **Mercy** (`src/game/mercy.ts`). The first time on a floor that foes who can speak run, the last one begs (never after the boss fight): take its purse, or ask where the others are (every group shows on the map, as if scouted).
-- **Flanking** (`TERRAIN_TUNING.flankBonus`): +2 to hit in melee with an ally directly opposite the target, for both sides. The companion looks for the far side.
-- **Push is a bonus action** for the hero (`shoveBonusAction`); Trip still replaces an attack.
+- Flanking and the bonus-action Push are no longer rules for everybody: they are gifts of a shrine ("Blessings").
 
 ### Fight objectives (floors 3+, HOUSE RULES)
 
@@ -728,6 +727,14 @@ The fighter wins with armor and three swings a turn. Every other hero gets some 
 - **Parley and cages.** A high social check brings a gift with a win and takes away the surprise round after a loss; the ally has more hit points. Any hero may calm a caged beast.
 - **Mind traps** (`src/data/traps.ts`). Dread (Wisdom), maze (Intelligence) and soul (Charisma) glyphs. Disarmed with Arcana, Religion or a casting class.
 
+### Blessings (HOUSE RULE)
+
+The classes keep to the written rules, and what used to bend them is a named gift instead, after the tabletop game's supernatural gifts (names, texts and numbers are our own). `src/data/blessings.ts` (who and what), `src/rules/blessings.ts` (pure rules), `src/game/shrine.ts` (the shrine).
+
+- **Shrines** stand on floors 2, 6, 11 and 16 (`BLESSING_RULE.floors`), in a quiet room, a shrine room first. Each offers three gifts and gives one, for the rest of the run. No attunement. The best fit for the class (`SUITS`) is always among them. An unused one waits until the hero leaves the floor, which asks first.
+- **Asclepius**: once per long rest, up again with half the hit points instead of falling (was Divine Intervention and Dark One's Own Luck). **Skadi** (Rangers): Hunter's Mark needs no concentration (was Second Nature). **Brigid**: 1d8 fire once on each of the hero's turns, on a weapon hit or cantrip, 2d8 from 11, 3d8 from 17 (was the bigger Blessed Strikes). **Castor and Pollux**: +2 to hit with an ally opposite, for the hero's side only (was flanking for all). **Heracles**: Push as a bonus action. **Hermes**: 15% off prices, and searches count as 5 better; the hero's own skills still count as before.
+- The hero keeps them in `PlayerCharacter.blessings`; they reach a fight as flags. The bot finds no shrines; the balance harness hands out one gift per shrine passed, best fit first (`withScheduledBlessings`; `FIT_NO_BLESSINGS=1` for none).
+
 ### Wares for sale (HOUSE RULE)
 
 `src/data/wares.ts`, always on the apothecary's shelf from floor 2 (`staplesAt`), beside the rotating potions:
@@ -739,7 +746,6 @@ The fighter wins with armor and three swings a turn. Every other hero gets some 
 
 ### Casters on their own (HOUSE RULES)
 
-- Fiend Warlock: **Infernal Mantle** (level 1: Armor Class 13 + Charisma in no or light armor, plus the armor's magic bonus), **Magical Cunning** (level 2, plays itself after a fight that leaves no Pact slots; both patrons), **Dark One's Own Luck** (level 6: once per long rest, up again with half its hit points instead of falling).
+- Fiend Warlock: **Infernal Mantle** (level 1: Armor Class 13 + Charisma in no or light armor, plus the armor's magic bonus), **Magical Cunning** (level 2, plays itself after a fight that leaves no Pact slots; both patrons). Dark One's Own Luck (level 6) is the SRD's: 1d10 on a failed save that matters, Charisma modifier uses a long rest, played by itself.
 - Fiend, first floor: **Dark One's Blessing** from level 1 (SRD: 3), and Agonizing Blast can be taken at level 1 (SRD: 2; the default pick, Hardy comes at 2).
-- Ranger: **Second Nature** (level 9: Hunter's Mark needs no concentration, so it stands beside a conjuration), **Tireless** (10) is a bonus action and adds the Ranger's level, Colossus Slayer deals 2d8 from 13, and **Master Hunter** (18) is a third attack.
-- Cleric: Blessed Strikes also on damaging cantrips, 1d8 at 7, 2d8 at 11, 3d8 at 16; **Divine Intervention** (level 10) is the same rescue as Dark One's Own Luck (`RESCUE_POOL`).
+- Cleric: Blessed Strikes and Divine Intervention are the SRD's, the latter with two spells to choose from (Flame Strike, Mass Cure Wounds).

@@ -1508,6 +1508,9 @@ export interface ItemStack {
 }
 
 /** The persistent player character. Plain JSON; stored in the save game. */
+/** A lasting gift from a shrine (HOUSE RULE, src/data/blessings.ts). */
+export type BlessingId = 'asclepius' | 'skadi' | 'brigid' | 'twins' | 'heracles' | 'hermes';
+
 export interface PlayerCharacter {
   build: CharacterBuild;
   /** HOUSE RULE (summon spells last 3 fights, src/rules/summon.ts `carryOver`): the hero's spirits that stand between fights on this floor. */
@@ -1541,6 +1544,8 @@ export interface PlayerCharacter {
   /** Policy per automatic rider id (see RiderDef). Missing means 'smart'. Saved with the hero. */
   riderPolicy?: Record<string, RiderPolicy>;
   gold: number;
+  /** Gifts taken at shrines, in order. */
+  blessings?: BlessingId[];
 }
 
 /** What the level-up screen shows and asks for. Produced by the rules engine. */
@@ -2800,7 +2805,7 @@ export interface HubModel {
   character: PlayerCharacter;
   /** Definitions for every item id in the character's inventory and equipment. */
   items: Record<string, ItemDef>;
-  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[] };
+  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[]; blessings?: { name: string; summary: string }[] };
   /** Present when the character has a level to take. */
   levelUp?: LevelUpPreview;
   shop: HubShopEntry[];
@@ -2838,7 +2843,7 @@ export interface HubModel {
 export interface GearModel {
   character: PlayerCharacter;
   items: Record<string, ItemDef>;
-  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[] };
+  characterSummary: { name: string; className: string; speciesName: string; ac: number; feats?: { name: string; summary: string }[]; blessings?: { name: string; summary: string }[] };
   itemNotes?: Record<string, HubItemNote>;
   attunement?: { used: number; limit: number };
   quickSlots?: ({ itemId: string; count: number } | null)[];
@@ -3079,7 +3084,7 @@ export interface GameUi {
   showInnResult?(view: InnResultView): Promise<InnAfter>;
 }
 
-export type MapMarkKind = 'hero' | 'companion' | 'stairs' | 'stairsShut' | 'chest' | 'campfire' | 'lock' | 'cache' | 'trap' | 'foe' | 'unexplored' | 'npc' | 'quest';
+export type MapMarkKind = 'hero' | 'companion' | 'stairs' | 'stairsShut' | 'chest' | 'campfire' | 'lock' | 'cache' | 'trap' | 'foe' | 'unexplored' | 'npc' | 'shrine' | 'quest';
 
 /** The floor map: only what the hero has seen (src/game/floorMap.ts builds it, src/ui/floorMap.ts draws it). */
 export interface FloorMapModel {
@@ -3128,6 +3133,8 @@ export interface NpcOption {
   off?: string;
 }
 export interface NpcTalkInfo {
+  /** An icon in place of a face (a shrine). */
+  icon?: string;
   /** A painted face, or a monster's portrait. */
   face?: string;
   ghost?: boolean;
@@ -3139,6 +3146,8 @@ export interface NpcTalkInfo {
   /** The hero's question this line answers. */
   asked?: string;
   line: string;
+  /** The line is told, not spoken: no quotation marks. */
+  told?: boolean;
   /** What the hero has just been given, in plain words, and what it does. */
   got?: string;
   options: NpcOption[];
