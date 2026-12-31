@@ -2,18 +2,20 @@ import type { Rng } from '../core/rng';
 import type { GridPos, TalkChoice, TalkOfferInfo } from '../core/types';
 import { plural } from '../rules/stealth';
 import { flagPool } from '../rules/util';
-import {
-  ASK_LABEL, BRAWL_FLAG, FOUND_FLAG, IGNORED_FLAG, TALKED_FLAG, TALK_LINES, askChance, asksOffered, botAsk, talkMode, foundOutChance, groupTalkable, hasTalkFlag,
-  nearestOtherGroup, RECRUIT_FLAG, isBeastGroup, recruitOf, rollTalk, talkSkill, talkDc, wakesFor, type TalkAsk, type TalkMode,
-} from '../rules/disguise';
+import { BRAWL_FLAG, FOUND_FLAG, IGNORED_FLAG, TALKED_FLAG, TALK_LINES, groupTalkable, hasTalkFlag, isBeastGroup, nearestOtherGroup, RECRUIT_FLAG, recruitOf, talkSkill, wakesFor, type TalkAsk } from '../rules/disguise';
+import { OPEN_FLAG, WARY_CELLS, angerChance, botPick, payFor, rollOption, talkPlan, type TalkPlan } from '../rules/talk';
+import { syncFromCreature } from '../rules/character';
+import { canDisguise } from '../rules/disguise';
+import { floorHint } from './cage';
 import { giveKey, settleKey } from './lock';
 import { joinHero, openCarrier } from './parley';
 import { livingMonsters, samePos, setEntityVisible, type MonsterState, type SessionCtx } from './floorState';
 
 /**
- * The talk before a fight (HOUSE RULE: the Warlock's disguise talk, and plain talk for every other hero; rules and numbers in src/rules/disguise.ts). It runs as a fight is about to begin (CombatController.begin):
- * a group that has not noticed the disguised hero is offered a talk. Ends in one of: 'fight' (the fight as it was, perhaps with the foes' surprise round
- * when the hero was found out), 'done' (no fight: the group was talked round, or the hero backed off), 'brawl' (the group went to fight the other one).
+ * The talk before a fight (HOUSE RULE; who may try what is src/rules/talk.ts). It runs as a fight is about to begin (CombatController.begin). A hero
+ * with nothing to try never sees it: the fight starts. Otherwise a small bar offers it beside Fight (src/ui/talk.ts). Ends in one of: 'fight' (the
+ * fight as it was, perhaps with the foes' surprise round), 'done' (no fight: the group was talked round, or the hero backed off), 'brawl' (the group
+ * went to fight the other one).
  */
 
 export interface TalkOutcome {
@@ -28,32 +30,62 @@ export interface TalkTools {
   retreat?: (ids: string[]) => Promise<boolean>;
 }
 
+/** A group of beasts that stays put unless the hero comes right up to it. */
+export const WARY_FLAG = '_wary';
+
 /** Most steps of a walk that is drawn (the rest of the way is taken as read). */
 const WALK_STEPS = 16;
 
-const groupWords = (ms: readonly MonsterState[]): { lead: MonsterState; label: string; the: string } => {
+/** Who they are, for the card and the log: "3 goblins", "a guard and 2 mages", and the subject of a sentence ("The goblins", "The group"; `one`: it takes a singular verb). */
+export const groupWords = (ms: readonly MonsterState[]): { lead: MonsterState; label: string; the: string; one: boolean } => {
   const counts = new Map<string, number>();
   for (const m of ms) counts.set(m.creature.name, (counts.get(m.creature.name) ?? 0) + 1);
-  let best = '';
-  let n = 0;
-  for (const [k, v] of counts) if (v > n) [best, n] = [k, v];
+  const kinds = [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  const best = kinds[0]?.[0] ?? '';
   const lower = best.toLowerCase();
-  const label = ms.length === 1 ? `${/^[aeiou]/.test(lower) ? 'an' : 'a'} ${lower}` : `${ms.length} ${plural(lower)}`;
-  return { lead: ms.find((m) => m.creature.name === best) ?? (ms[0] as MonsterState), label, the: ms.length === 1 ? `The ${lower}` : `The ${plural(lower)}` };
+  const parts = kinds.map(([k, n]) => (n === 1 ? `${/^[aeiou]/i.test(k) ? 'an' : 'a'} ${k.toLowerCase()}` : `${n} ${plural(k.toLowerCase())}`));
+  const label = parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+  const mixed = kinds.length > 1;
+  return { lead: ms.find((m) => m.creature.name === best) ?? (ms[0] as MonsterState), label, the: mixed ? 'The group' : `The ${ms.length === 1 ? lower : plural(lower)}`, one: mixed || ms.length === 1 };
 };
 
-/** Whether this group may be talked to now. */
+/** What the hero may try with this group now, or null. */
+function planFor(ctx: SessionCtx, foes: readonly MonsterState[], fails: number, haveTarget: boolean): TalkPlan | null {
+  const { state } = ctx;
+  return talkPlan(syncFromCreature(state.pc, state.player), foes.map((m) => m.creature), { seed: state.plan.seed, depth: state.depth, fails, haveTarget, canJoin: canRecruit(ctx) });
+}
+
+/** Whether this group may be talked to now, and there is something to try. */
 export function talkEligible(ctx: SessionCtx, foes: readonly MonsterState[], alerted: (id: string) => boolean): boolean {
   const { state, deps } = ctx;
-  const mode = talkMode(state.pc, foes.map((m) => m.creature));
-  if (deps.options.peace || mode === null || foes.length === 0) return false;
+  if (deps.options.peace || foes.length === 0) return false;
+  const mode = isBeastGroup(foes.map((m) => m.creature)) ? 'beast' : canDisguise(state.pc) ? 'disguise' : 'plain';
   // Plain talk leaves the floor's talker to its own offer, a game (src/game/parley.ts).
   if (mode !== 'disguise' && openCarrier(ctx, [...foes])) return false;
   if (state.player.dead || state.player.hp <= 0) return false;
   // A big companion breaks cover (a small one is kept out of sight).
   const comp = state.companion && !state.companion.dispersed ? state.companion.creature : null;
   if (mode === 'disguise' && comp && (comp.size === 'large' || comp.size === 'huge')) return false;
-  return groupTalkable(foes, (c) => alerted(c.id));
+  return groupTalkable(foes, (c) => alerted(c.id)) && planFor(ctx, foes, 0, false) !== null;
+}
+
+/** The floor's group that is willing to talk, while it is there and the hero has something to say to it (the map's speech bubble). A disguise needs no willing group. */
+export function willingGroup(ctx: Pick<SessionCtx, 'state'>): MonsterState[] {
+  const { state } = ctx;
+  const group = livingMonsters(state).filter((m) => m.creature.faction === 'enemy' && hasTalkFlag(m.creature, OPEN_FLAG));
+  if (group.length === 0 || canDisguise(state.pc) || !groupTalkable(group, () => false)) return [];
+  return planFor(ctx as SessionCtx, group, 0, false) ? group : [];
+}
+
+/** Say so once, when the hero first sees them. */
+export function noticeTalkers(ctx: SessionCtx): void {
+  const { state } = ctx;
+  if (state.noticed.has('talkers')) return;
+  const group = willingGroup(ctx);
+  if (!group.some((m) => state.entityVisible.get(m.creature.id) === true)) return;
+  state.noticed.add('talkers');
+  const { the, one } = groupWords(group);
+  ctx.prompt(`${the} ${one ? 'looks' : 'look'} willing to talk.`, 4000);
 }
 
 /** The other groups the talked-to one could be sent against: living, not the boss's, within reach by walking. Keyed by room id. */
@@ -87,35 +119,25 @@ export function brawlTarget(ctx: SessionCtx, foes: readonly MonsterState[]): { m
   return groups.find((g) => g.key === key) ?? null;
 }
 
-const ASK_HINT: Record<TalkAsk, string> = {
-  ignore: 'They let you pass. They may turn on you later.',
-  leave: 'They leave this floor.',
-  join: 'The strongest fights beside you on this floor. The rest leave.',
-  attack: 'They go and fight the other group.',
-};
-
-function cardInfo(ctx: SessionCtx, foes: readonly MonsterState[], fails: number, haveTarget: boolean): TalkOfferInfo {
+function cardInfo(ctx: SessionCtx, foes: readonly MonsterState[], fails: number, plan: TalkPlan): TalkOfferInfo {
   const { state } = ctx;
   const cs = foes.map((m) => m.creature);
-  const { lead, label } = groupWords(foes);
-  const mode = talkMode(state.pc, cs) ?? 'disguise';
-  const asks = asksOffered(haveTarget, mode, canRecruit(ctx));
+  const { lead, label, the, one } = groupWords(foes);
+  const bar = plan.mode === 'beast' ? `${the} ${one ? 'looks' : 'look'} ${plan.line.replace(/^They look /, '')}` : plan.mode === 'disguise' ? `${the} ${one ? 'has' : 'have'} not noticed you.` : `${the} ${one ? 'looks' : 'look'} willing to talk.`;
   return {
     defId: lead.creature.defId,
     key: lead.creature.id,
     depth: state.depth,
     name: label,
     typeLabel: lead.def?.name ?? lead.creature.name,
-    line: mode === 'beast' ? 'Calm the beasts? You get one try.' : mode === 'plain' ? 'Talk to them? You get one try.' : 'Talk to them? You look like one of them.',
-    ...(mode !== 'disguise' ? { plain: true } : {}),
-    asks: asks.map((ask) => ({ ask, label: askLabel(ask, mode), hint: ASK_HINT[ask], chance: askChance(state.pc, cs, ask, fails), dc: talkDc(cs, ask, fails, mode) })),
-    risk: Math.max(...asks.map((ask) => foundOutChance(state.pc, cs, ask))),
+    mode: plan.mode,
+    bar,
+    line: `${plan.line}${plan.tries - fails === 1 ? ' You get one try.' : ''}`,
+    asks: plan.options.map((o) => ({ id: o.id, ask: o.ask, label: o.label, hint: `${o.skill ? `${o.skill}. ` : ''}${o.hint}`, chance: o.chance, dc: o.dc })),
+    risk: Math.max(...plan.options.map((o) => angerChance(state.pc, cs, plan, o))),
     fails,
   };
 }
-
-const askLabel = (ask: TalkAsk, mode: TalkMode): string =>
-  mode === 'disguise' ? ASK_LABEL[ask] : { ignore: 'Let me pass', leave: mode === 'beast' ? 'Shoo' : 'Clear out', join: mode === 'beast' ? 'Come along' : 'Join me', attack: ASK_LABEL.attack }[ask];
 
 /** One recruit a floor (the one that fell counts). */
 const canRecruit = (ctx: SessionCtx): boolean => !ctx.state.monsters.some((m) => hasTalkFlag(m.creature, RECRUIT_FLAG));
@@ -132,42 +154,61 @@ export async function runDisguiseTalk(ctx: SessionCtx, foes: MonsterState[], too
   const cs = foes.map((m) => m.creature);
   const target = brawlTarget(ctx, foes);
   const who = groupWords(foes);
-  let fails = 0;
   if (!bot) deps.renderer.focusCamera(foes[0]?.creature.pos ?? state.player.pos);
   try {
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let fails = 0; ; fails++) {
+      const plan = planFor(ctx, foes, fails, target !== null);
+      if (!plan) break;
       let choice: TalkChoice;
       if (bot) {
-        const ask = botAsk(state.pc, cs, target !== null, fails, canRecruit(ctx));
-        choice = ask ? { kind: 'ask', ask } : { kind: 'fight' };
-      } else choice = await (deps.ui.talkOffer as NonNullable<typeof deps.ui.talkOffer>)(cardInfo(ctx, foes, fails, target !== null));
+        const pick = botPick(state.pc, cs, plan);
+        choice = pick ? { kind: 'ask', id: pick.id } : { kind: 'fight' };
+      } else choice = await (deps.ui.talkOffer as NonNullable<typeof deps.ui.talkOffer>)(cardInfo(ctx, foes, fails, plan));
       deps.ui.talkOfferEnd?.();
-      if (choice.kind === 'fight') {
+      if (choice.kind === 'back') break;
+      const opt = choice.kind === 'ask' ? plan.options.find((o) => o.id === (choice as { kind: 'ask'; id: string }).id) : undefined;
+      if (!opt) {
         flagAll(foes, TALKED_FLAG);
         return { kind: 'fight', monsters: foes };
       }
-      if (choice.kind === 'back') break;
-      const roll = rollTalk(tools.rng.fork(`talk:${attempt}`), state.pc, cs, choice.ask, fails);
-      ctx.say(`${askLabel(roll.ask, talkMode(state.pc, cs) ?? 'disguise')}: ${roll.skill} ${roll.total} vs DC ${roll.dc}${roll.success ? '.' : ': no.'}`);
+      const roll = rollOption(tools.rng.fork(`talk:${fails}`), state.pc, cs, plan, opt);
+      ctx.say(opt.save ? `${opt.label}: ${roll.success ? 'they are charmed.' : 'they shake it off.'}` : `${opt.label}: ${opt.skill} ${roll.total} vs DC ${opt.dc}${roll.success ? '.' : ': no.'}`);
+      if (opt.price?.slot || (roll.success && opt.price)) {
+        state.pc = payFor(syncFromCreature(state.pc, state.player), opt, roll.success);
+        ctx.rebuildPlayer();
+        if (opt.price.slot) deps.audio.play('spellCast');
+        else ctx.say(opt.price.gold ? `You pay ${opt.price.gold} gold.` : `It costs you ${opt.price.hp} hit points.`);
+        ctx.hud();
+      }
       if (roll.success) {
         flagAll(foes, TALKED_FLAG);
-        return await applyAsk(ctx, foes, choice.ask, who.the, target);
+        if (opt.advantage) {
+          const hint = floorHint(ctx, foes[0]?.creature.pos ?? state.player.pos, tools.rng.fork('news'));
+          if (hint) ctx.say(`Speak with Animals. To the ${hint.dir}: ${hint.text}`);
+        }
+        const out = await applyAsk(ctx, foes, opt.ask, who, target);
+        if (plan.mood === 'wary' && opt.ask === 'ignore') {
+          // It stays where it is; right beside it is too close (explore.ts combatTrigger).
+          if (!bot) await tools.retreat?.(foes.map((m) => m.creature.id));
+          const p = state.player.pos;
+          if (foes.every((m) => Math.max(Math.abs(m.creature.pos.x - p.x), Math.abs(m.creature.pos.y - p.y)) > WARY_CELLS)) flagAll(foes, WARY_FLAG);
+        }
+        return out;
       }
-      if (roll.angered !== undefined) {
-        // Plain talk: one try. A bad miss and they strike first.
-        ctx.say(roll.angered ? 'They take it badly and strike first!' : isBeastGroup(cs) ? 'They bare their teeth.' : 'They reach for their weapons.');
-        flagAll(foes, TALKED_FLAG);
-        if (roll.angered) (foes[0] as MonsterState).creature.resources[FOUND_FLAG] = flagPool('foundout');
-        return { kind: 'fight', monsters: foes };
-      }
-      if (roll.seen?.found) {
-        ctx.say(`Investigation ${roll.seen.total} vs DC ${roll.seen.dc}. ${TALK_LINES.seen}`);
+      if (roll.angered) {
+        ctx.say(roll.seen ? `Investigation ${roll.seen.total} vs DC ${roll.seen.dc}. ${TALK_LINES.seen}` : 'They take it badly and strike first!');
         flagAll(foes, TALKED_FLAG);
         (foes[0] as MonsterState).creature.resources[FOUND_FLAG] = flagPool('foundout');
         return { kind: 'fight', monsters: foes };
       }
+      if (fails + 1 >= plan.tries) {
+        ctx.say(plan.mode === 'beast' ? 'They bare their teeth.' : plan.mode === 'disguise' ? 'They are not sure about you.' : 'They reach for their weapons.');
+        flagAll(foes, TALKED_FLAG);
+        // Out of tries behind a false face: the hero may still step back unseen, as before.
+        if (plan.mode === 'disguise') break;
+        return { kind: 'fight', monsters: foes };
+      }
       ctx.say('They are not sure about you.');
-      fails++;
     }
   } finally {
     deps.ui.talkOfferEnd?.();
@@ -181,11 +222,11 @@ export async function runDisguiseTalk(ctx: SessionCtx, foes: MonsterState[], too
   return { kind: 'fight', monsters: foes };
 }
 
-async function applyAsk(ctx: SessionCtx, foes: MonsterState[], ask: TalkAsk, the: string, target: { members: MonsterState[]; centre: GridPos } | null): Promise<TalkOutcome> {
+async function applyAsk(ctx: SessionCtx, foes: MonsterState[], ask: TalkAsk, { the, one }: { the: string; one: boolean }, target: { members: MonsterState[]; centre: GridPos } | null): Promise<TalkOutcome> {
   const { state } = ctx;
   if (ask === 'ignore') {
     flagAll(foes, IGNORED_FLAG);
-    ctx.say(TALK_LINES.ignore(the));
+    ctx.say(TALK_LINES.ignore(the, one));
     ctx.hud();
     return { kind: 'done', monsters: [] };
   }
@@ -204,11 +245,11 @@ async function applyAsk(ctx: SessionCtx, foes: MonsterState[], ask: TalkAsk, the
     return { kind: 'done', monsters: [] };
   }
   if (ask === 'leave' || !target) {
-    ctx.say(TALK_LINES.leave(the));
+    ctx.say(TALK_LINES.leave(the, one));
     await leaveLevel(ctx, foes);
     return { kind: 'done', monsters: [] };
   }
-  ctx.say(TALK_LINES.attack(the, groupWords(target.members).the.replace(/^The /, 'the ')));
+  ctx.say(TALK_LINES.attack(the, groupWords(target.members).the.replace(/^The /, 'the '), one));
   await marchToBrawl(ctx, foes, target.members);
   return { kind: 'brawl', monsters: target.members };
 }
@@ -277,7 +318,7 @@ export function wakeIgnored(ctx: SessionCtx, monsters: MonsterState[], at: GridP
   const rooms = new Set(ignored.filter((m) => wakesFor(m.creature.pos, at)).map((m) => m.roomId));
   const woke = ignored.filter((m) => rooms.has(m.roomId));
   for (const m of woke) delete m.creature.resources[IGNORED_FLAG];
-  for (const m of monsters) delete m.creature.resources[IGNORED_FLAG];
+  for (const m of [...monsters, ...woke]) for (const f of [IGNORED_FLAG, WARY_FLAG, OPEN_FLAG]) delete m.creature.resources[f];
   return { monsters: [...monsters, ...woke], woke };
 }
 

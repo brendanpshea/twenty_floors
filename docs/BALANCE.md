@@ -57,6 +57,9 @@ stronger potion before Healing Word, does not turn foes that will probably resis
 health), and `LATE_BOSS.steps` floor 10 went 8 to 6 and floor 16 10.5 to 9. Means over floors 1 to 19: Fiend 78, Fighter 77, Ranger 76, Bound Blade 75, Cleric 71, Paladin 70, Wizard Knight 67; all 73.
 Lowest cells (16 runs, about plus or minus 12): Cleric on 18, Paladin on 17, Ranger on 11 and 13, Fiend on 1, Wizard Knight on 15.
 
+**Talk behind skill gates (31 December 2026).** Same quick check as the blessings below. Mean before / after: Warlock 88 / 91, Cleric 75 / 75, Ranger 88 / 88, Fighter 88 / 88, Paladin 79 / 84, Wizard Knight 80 / 80. Groups a
+hero is offered a talk with, a floor (of about 8): 3.4 for everybody before; now Warlock 3.0, Paladin 0.7, Fighter 0.5, Cleric 0.4, Ranger 0.4 (0.3 of it beasts), Wizard Knight 0.1. (Measured before `BEASTLIKE` was added.)
+
 **Blessings (28 December 2026).** Quick check only: floors 4, 8, 12, 15 and 18, 24 runs each (a class mean is about plus or minus 4, a single floor plus or minus 9), `FIT_SMITH=1 FIT_SKILLS=1`. Mean before / written rules
 without blessings / with them: Fiend 81 / 72 / 88, Cleric 67 / 61 / 75, Ranger 83 / 62 / 88, Fighter 81 / 73 / 88, Paladin 73 / 68 / 79, Wizard Knight 74 / 73 / 80. The Cleric on 18 stays weak (12 before, 25 after).
 `GR_STEPS` (JSON) tries other late-boss steps in `grind.test.ts`.

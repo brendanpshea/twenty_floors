@@ -9,7 +9,7 @@ import { warlockBuild } from '../balance/builds';
 import { quickCharacter } from '../game/quickBuild';
 import { instantiateMonster } from './monster';
 import {
-  DISGUISE_CONTROL, DISGUISE_TUNING, TALKED_FLAG, askChance, botAsk, botTalk, canDisguise, checkChance, disguiseSaveDc, groupTalkable, nearestOtherGroup, noTalkReason, rollTalk, talkDc, wakesFor,
+  DISGUISE_CONTROL, DISGUISE_TUNING, TALKED_FLAG, canDisguise, checkChance, disguiseSaveDc, groupTalkable, nearestOtherGroup, noTalkReason, talkDc, wakesFor,
 } from './disguise';
 
 const mk = (id: string, int?: number): Creature => {
@@ -95,41 +95,10 @@ describe('disguise parley rules', () => {
     expect(groupTalkable([], () => false)).toBe(false);
   });
 
-  it('odds fall as the ask gets harder; a plain check has no automatic hit', () => {
-    const pc = warlock();
-    const g = [mk('goblin_warrior', 10)];
-    const p = (['ignore', 'leave', 'attack'] as const).map((a) => askChance(pc, g, a, 0));
-    expect(p[0]).toBeGreaterThanOrEqual(p[1] as number);
-    expect(p[1]).toBeGreaterThanOrEqual(p[2] as number);
-    expect(askChance(pc, g, 'ignore', 1)).toBeLessThanOrEqual(p[0] as number);
+  it('a plain check has no automatic hit', () => {
     expect(checkChance(0, 25)).toBe(0);
     expect(checkChance(10, 5)).toBe(1);
     expect(checkChance(0, 11)).toBeCloseTo(0.5);
-  });
-
-  it('a failed ask is answered by an Investigation check against the spell save DC', () => {
-    const pc = warlock();
-    const g = [mk('goblin_warrior', 14)]; // +2
-    const dc = disguiseSaveDc(pc);
-    const fail = rollTalk(stub(1, dc - 2), pc, g, 'ignore', 0);
-    expect(fail.success).toBe(false);
-    expect(fail.seen).toMatchObject({ found: true, dc });
-    const safe = rollTalk(stub(1, dc - 3), pc, g, 'ignore', 0);
-    expect(safe.seen?.found).toBe(false);
-    expect(rollTalk(stub(20), pc, g, 'ignore', 0).seen).toBeUndefined();
-  });
-
-  it('one more try only: the bot stops after two failures, and when found out', () => {
-    const pc = warlock();
-    const g = [mk('goblin_warrior', 10)];
-    const t = botTalk(stub(1, 1, 1, 1), pc, g, true);
-    expect(t.rolls.length).toBeLessThanOrEqual(2);
-    expect(['fight', 'found']).toContain(t.outcome);
-  });
-
-  it('the bot declines when the odds are hopeless', () => {
-    const pc = warlock();
-    expect(botAsk(pc, [mk('goblin_warrior', 30)], true, 1)).toBeNull();
   });
 
   it('nearest group and noise range (8 cells)', () => {

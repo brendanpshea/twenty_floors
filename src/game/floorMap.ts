@@ -1,3 +1,4 @@
+import { willingGroup } from './disguiseTalk';
 import type { FloorMapModel, GridPos } from '../core/types';
 import { CellKind } from '../core/types';
 import type { FloorState } from './floorState';
@@ -35,7 +36,8 @@ export function floorMapModel(state: FloorState, yaw = 0): FloorMapModel {
   for (const c of state.chests) if (!c.opened && isSeen(state, c.pos)) add('chest', c.pos);
   const gate = plan.lock?.gate.filter((g) => isSeen(state, g)) ?? [];
   if (gate.length > 0 && !state.lock?.opened) add('lock', gate[gate.length >> 1] as GridPos);
-  for (const m of state.monsters) if (!m.creature.dead && m.creature.hp > 0 && state.entityVisible.get(m.creature.id) === true) add('foe', m.creature.pos);
+  const willing = willingGroup({ state }).find((m) => state.entityVisible.get(m.creature.id) === true);
+  for (const m of state.monsters) if (!m.creature.dead && m.creature.hp > 0 && state.entityVisible.get(m.creature.id) === true) add(m === willing ? 'npc' : 'foe', m.creature.pos);
   const ally = state.companion;
   if (ally && !ally.dispersed) add('companion', ally.creature.pos);
   const npc = state.npc;

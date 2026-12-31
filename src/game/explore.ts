@@ -60,6 +60,8 @@ import { adjacentRestSite, canLongRest, enemyInView, shortRestBlock } from './hu
 import { trapDef } from '../data/traps';
 import { cellDistance } from './fog';
 import { IGNORED_FLAG } from '../rules/disguise';
+import { WARY_CELLS } from '../rules/talk';
+import { WARY_FLAG } from './disguiseTalk';
 import { clearTrapEffects, liveTrap, showTrap, spottedTrapAt, springOnWalker, trapInfoAt } from './traps';
 import { hazardInfoAt, iceUnderfoot } from './hazards';
 import type { ChestState, MonsterState, SessionCtx } from './floorState';
@@ -175,7 +177,9 @@ export class Explore {
     const here = state.plan.roomIds[p.y * state.plan.width + p.x] ?? -1;
     const inEntrance = here >= 0 && state.plan.rooms.find((r) => r.id === here)?.role === 'entrance';
     // Groups the hero talked round ("Ignore me", src/game/disguiseTalk.ts) pull no fight; nor do the ones it is backing away from.
-    const alive = livingMonsters(state).filter((m) => m.creature.resources[IGNORED_FLAG] === undefined && !this.quiet.has(m.creature.id));
+    // Wary beasts stay put until the hero is right beside one.
+    const tooClose = new Set(livingMonsters(state).filter((m) => m.creature.resources[WARY_FLAG] !== undefined && cellDistance(p, m.creature.pos) <= WARY_CELLS).map((m) => m.roomId));
+    const alive = livingMonsters(state).filter((m) => (m.creature.resources[IGNORED_FLAG] === undefined || tooClose.has(m.roomId)) && !this.quiet.has(m.creature.id));
     const rooms = new Set<number>();
     for (const m of alive) {
       const mp = m.creature.pos;

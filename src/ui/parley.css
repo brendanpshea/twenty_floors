@@ -218,6 +218,24 @@
   color: var(--tf-amber);
 }
 
+/* The small bar before a fight: one line, Fight and Talk (src/ui/talk.ts). */
+.tf-talk-bar .tf-bi-card {
+  padding: 8px 10px;
+}
+.tf-talk-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tf-talk-say {
+  flex: 1;
+  font-size: 0.95rem;
+}
+.tf-talk-row .tf-btn {
+  min-height: 44px;
+  min-width: 64px;
+}
+
 /* The locked cage card (src/ui/cage.ts): same look as the talk card; many options, so the list scrolls on a short screen. */
 .tf-cage-asks {
   max-height: min(52vh, 420px);

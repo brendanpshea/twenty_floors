@@ -3110,11 +3110,12 @@ export interface TalkOfferInfo {
   name: string;
   typeLabel: string;
   line: string;
-  asks: { ask: 'ignore' | 'leave' | 'join' | 'attack'; label: string; /** What it does, one short line. */ hint: string; /** Chance of success, 0..1. */ chance: number; dc: number }[];
+  mode: 'disguise' | 'plain' | 'beast';
+  /** The one line of the small bar that comes first. */
+  bar: string;
+  asks: { id: string; ask: 'ignore' | 'leave' | 'join' | 'attack'; label: string; /** What it does, one short line. */ hint: string; /** Chance of success, 0..1. */ chance: number; dc: number }[];
   /** Chance a failed ask is seen through, 0..1. */
   risk: number;
-  /** Plain talk (no disguise): one try, and a bad miss lets them strike first. */
-  plain?: boolean;
   /** Failed asks so far on this group. */
   fails: number;
   companion?: { id: string; name: string };
@@ -3182,7 +3183,8 @@ export interface CageOfferInfo {
   }[];
 }
 export type CageChoice = { kind: 'do'; id: CageOptionId } | { kind: 'leave' };
-export type TalkChoice = { kind: 'ask'; ask: 'ignore' | 'leave' | 'join' | 'attack' } | { kind: 'fight' } | { kind: 'back' };
+/** `id` is the option's (TalkOfferInfo.asks). */
+export type TalkChoice = { kind: 'ask'; id: string } | { kind: 'fight' } | { kind: 'back' };
 
 /** What the parley offer card shows (src/game/parley.ts builds it, src/ui/parley.ts draws it). */
 export interface ParleyOfferInfo {

@@ -36,11 +36,11 @@ if (view0 === 'talk') {
   const fails = Number(q.get('fails') ?? 0);
   const odds = [0.55, 0.3, 0.05].map((p) => Math.max(0, p - fails * 0.25));
   void new TalkOfferCard(layer).show({
-    defId: q.get('def') ?? 'goblin', key: `pv_${seed}`, depth, name: '3 goblins', typeLabel: 'Goblin', line: 'Talk to them? You look like one of them.', fails, risk: 0.3,
+    defId: q.get('def') ?? 'goblin', key: `pv_${seed}`, depth, name: '3 goblins', typeLabel: 'Goblin', line: 'You look like one of them.', fails, risk: 0.3, mode: 'disguise', bar: 'The goblins have not noticed you.',
     asks: [
-      { ask: 'ignore', label: 'Ignore me', hint: 'They let you pass. They may turn on you later.', chance: odds[0] as number, dc: 15 + fails * 5 },
-      { ask: 'leave', label: 'Leave the level', hint: 'They leave this floor.', chance: odds[1] as number, dc: 20 + fails * 5 },
-      { ask: 'attack', label: 'Attack the other group', hint: 'They go and fight the other group.', chance: odds[2] as number, dc: 25 + fails * 5 },
+      { id: 'ignore', ask: 'ignore', label: 'Pass as one of them', hint: 'They let you pass. They may turn on you later.', chance: odds[0] as number, dc: 15 + fails * 5 },
+      { id: 'leave', ask: 'leave', label: 'Order them to leave', hint: 'They leave this floor.', chance: odds[1] as number, dc: 20 + fails * 5 },
+      { id: 'attack', ask: 'attack', label: 'Send them against the others', hint: 'They go and fight the other group.', chance: odds[2] as number, dc: 25 + fails * 5 },
     ],
   });
 } else if (view0 === 'cage') {

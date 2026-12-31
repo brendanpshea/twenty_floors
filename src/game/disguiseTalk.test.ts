@@ -6,6 +6,9 @@ import type { CombatController } from './combatController';
 import { applyLevelUp, createCharacter, suggestedLevelChoices } from '../rules';
 import { warlockBuild } from '../balance/builds';
 import { quickCharacter } from './quickBuild';
+import { WARY_FLAG, groupWords } from './disguiseTalk';
+import { OPEN_FLAG } from '../rules/talk';
+import { flagPool } from '../rules/util';
 import { samePos, type MonsterState } from './floorState';
 import { makeHarness, type FakeUiScript } from './testing/fakes';
 import type { PlayerCharacter } from '../core/types';
@@ -67,13 +70,13 @@ function groups(st: Awaited<ReturnType<typeof enter>>['st']): { a: MonsterState[
 describe('disguise talk flow', () => {
   it('Ignore me: the group lets the hero pass, pulls no fight, and wakes for a fight near it', async () => {
     always();
-    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', ask: 'ignore' }] } });
+    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', id: 'ignore' }] } });
     const { a, b } = groups(f.st);
     await f.combat.begin(a);
     expect(f.h.ui.talkOffers).toHaveLength(1);
     expect(f.combat.combat).toBeNull();
     expect(a.every((m) => m.creature.resources[IGNORED_FLAG] !== undefined && !m.creature.dead)).toBe(true);
-    expect(f.st.log.some((l) => /wave you through/.test(l))).toBe(true);
+    expect(f.st.log.some((l) => /lets? you pass/.test(l))).toBe(true);
     // A fight that starts near them wakes them: they join as alerted foes.
     for (const m of a) m.creature.pos = { ...f.st.player.pos };
     await f.combat.begin(b);
@@ -85,17 +88,17 @@ describe('disguise talk flow', () => {
 
   it('Leave the level: the group walks out and is gone', async () => {
     always();
-    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', ask: 'leave' }] } });
+    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', id: 'leave' }] } });
     const { a } = groups(f.st);
     await f.combat.begin(a);
     expect(f.combat.combat).toBeNull();
     expect(a.every((m) => m.creature.dead && m.creature.hp === 0)).toBe(true);
-    expect(f.st.log.some((l) => /head for the way out/.test(l))).toBe(true);
+    expect(f.st.log.some((l) => /heads? for the way out/.test(l))).toBe(true);
   });
 
   it('Attack the other group: the group fights the other one on the hero side; survivors are foes again after', async () => {
     always();
-    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', ask: 'attack' }] } });
+    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', id: 'attack' }] } });
     const { a, b } = groups(f.st);
     await f.combat.begin(a);
     expect(f.combat.combat).not.toBeNull();
@@ -114,7 +117,7 @@ describe('disguise talk flow', () => {
 
   it('a failed ask can be seen through: the hero is found out and the group strikes first', async () => {
     never();
-    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', ask: 'ignore' }, { kind: 'ask', ask: 'ignore' }] } });
+    const f = await enter(warlock(), { talk: { choice: [{ kind: 'ask', id: 'ignore' }, { kind: 'ask', id: 'ignore' }] } });
     const { a } = groups(f.st);
     for (const m of a) m.creature.abilities.int = 30; // Investigation +10: it sees through the disguise
     await f.combat.begin(a);
@@ -142,15 +145,56 @@ describe('disguise talk flow', () => {
     expect(f.combat.combat === null || samePos(f.st.player.pos, from)).toBe(true);
   });
 
-  it('every hero is offered a talk, the plain one without the mask; mindless and boss groups are not', async () => {
-    const fighter = await enter(quickCharacter(5), { talk: { choice: [] } });
-    await fighter.combat.begin(groups(fighter.st).a);
-    expect(fighter.h.ui.talkOffers).toHaveLength(1);
-    expect(fighter.h.ui.talkOffers[0]?.plain).toBe(true);
-    expect(fighter.h.ui.talkOffers[0]?.asks.map((x) => x.ask)).toEqual(['ignore', 'leave', 'join']);
-    const plain = await enter(warlock(false), { talk: { choice: [] } });
-    await plain.combat.begin(groups(plain.st).a);
-    expect(plain.h.ui.talkOffers).toHaveLength(0);
+  it('only the willing group talks to a hero with no disguise, and only to one with the skill; a disguise needs neither', async () => {
+    const talker = (skills: PlayerCharacter['build']['skills'], cha: number): PlayerCharacter => {
+      const pc = quickCharacter(5);
+      return { ...pc, gold: 500, build: { ...pc.build, backgroundId: 'sage', skills, baseAbilities: { ...pc.build.baseAbilities, cha } } };
+    };
+    const meet = async (pc: PlayerCharacter, open: boolean) => {
+      const f = await enter(pc, { talk: { choice: [] } });
+      const { a } = groups(f.st);
+      for (const m of f.st.monsters) delete m.creature.resources[OPEN_FLAG];
+      if (open) for (const m of a) m.creature.resources[OPEN_FLAG] = flagPool('open');
+      await f.combat.begin(a);
+      expect(f.combat.combat).not.toBeNull();
+      return f.h.ui.talkOffers;
+    };
+    expect(await meet(talker(['athletics'], 18), true)).toHaveLength(0);
+    expect(await meet(talker(['persuasion'], 18), false)).toHaveLength(0);
+    const offers = await meet(talker(['persuasion'], 18), true);
+    expect(offers).toHaveLength(1);
+    expect(offers[0]).toMatchObject({ mode: 'plain', bar: expect.stringMatching(/looks? willing to talk\.$/) });
+    expect(offers[0]?.asks.map((x) => x.ask)).toEqual(['ignore', 'leave']);
+    expect(await meet(warlock(), false)).toHaveLength(1);
+  });
+
+  it('a mixed group is named by who is in it', async () => {
+    const f = await enter(quickCharacter(5), {});
+    const as = (...names: string[]) => names.map((name, i) => ({ ...(f.st.monsters[0] as MonsterState), creature: { ...(f.st.monsters[0] as MonsterState).creature, id: `x${i}`, name } }));
+    expect(groupWords(as('Goblin', 'Goblin'))).toMatchObject({ label: '2 goblins', the: 'The goblins', one: false });
+    expect(groupWords(as('Wererat', 'Ogre'))).toMatchObject({ label: 'a wererat and an ogre', the: 'The group', one: true });
+  });
+
+  it('wary beasts stay put until the hero is right beside them', async () => {
+    const f = await enter(quickCharacter(5), {});
+    const { explore } = f.s as unknown as { explore: { combatTrigger: (p?: { x: number; y: number }) => MonsterState[] | null } };
+    const { a } = groups(f.st);
+    const at = (a[0] as MonsterState).creature.pos;
+    for (const m of a) m.creature.resources[IGNORED_FLAG] = flagPool('ignored');
+    const has = (): boolean => (explore.combatTrigger({ x: at.x, y: at.y }) ?? []).some((m) => a.includes(m));
+    expect(has()).toBe(false);
+    for (const m of a) m.creature.resources[WARY_FLAG] = flagPool('wary');
+    expect(has()).toBe(true);
+  });
+
+  it('a floor has at most one willing group, the same one every time', async () => {
+    const open = async () => (await enter(quickCharacter(5), {})).st.monsters.filter((m) => m.creature.resources[OPEN_FLAG] !== undefined);
+    const [one, two] = [await open(), await open()];
+    expect(new Set(one.map((m) => m.roomId)).size).toBeLessThanOrEqual(1);
+    expect(two.map((m) => m.creature.id)).toEqual(one.map((m) => m.creature.id));
+  });
+
+  it('mindless and boss groups are never offered a talk', async () => {
     const mindless = await enter(warlock(), { talk: { choice: [] } });
     const g = groups(mindless.st).a;
     (g[0] as MonsterState).creature.abilities.int = 2;

@@ -1,7 +1,8 @@
 import { KIT_CONTROL, KIT_TUNING } from '../rules/bossKits';
 import { PARLEY_CONTROL, PARLEY_TUNING, allyLeaves, botWinChance, makeParleyAlly, parleyCheck, planParleyCarrier } from '../rules/parley';
 import { newSkill, nextDifficulty } from '../puzzles/skill';
-import { BRAWL_FLAG, IGNORED_FLAG, botTalk, recruitOf, talkMode, talkSkill, groupTalkable, nearestOtherGroup, wakesFor } from '../rules/disguise';
+import { BRAWL_FLAG, IGNORED_FLAG, recruitOf, talkSkill, groupTalkable, nearestOtherGroup, wakesFor } from '../rules/disguise';
+import { botTalk, markOpenGroup } from '../rules/talk';
 import { CHEST_RULE, drawConsumable, effectiveAbilities, setQuickSlot } from '../rules/character';
 import { socialSkill } from '../rules/perks';
 import { CAGE, befriendDc, botCageStep, cageSaveDc, cageSpell, captiveFor, friendshipOdds, handlingBonus, handlingMode, heldDefs, newCage, prisonerReward, rollCheck, rollPick, forceBonus } from '../rules/cage';
@@ -387,6 +388,8 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
   const careless = opts.careless === true;
   const parleyCarrier = plan.parley ? planParleyCarrier(plan, placed, MONSTERS) : null;
   let parleyDone = false;
+  // The one group willing to talk (src/rules/talk.ts), marked as the game marks it.
+  markOpenGroup(placed, plan.seed, parleyCarrier);
   /** Everyone who joined the hero on this floor: the talker of a won parley, befriended beasts. */
   let joined: Creature[] = [];
   let recruited = false;
@@ -606,9 +609,9 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
       // Talk (src/rules/disguise.ts: the Warlock's false face, everyone else's plain talk): a group that has not noticed the hero may be talked round before the fight.
       let brawl: PlacedMonster[] | undefined;
       let found = false;
-      const mode = talkMode(cur, group.map((m) => m.creature));
       // Plain talk leaves the floor's talker to its game, as in the game (src/game/disguiseTalk.ts).
-      if (mode !== null && !(mode !== 'disguise' && parleyCarrier && !parleyDone && group.some((m) => m.creature.id === parleyCarrier)) && group.every((m) => !fought.has(m.creature.id)) && groupTalkable(group.map((m) => ({ creature: m.creature, def: MONSTERS.find((d) => d.id === m.creature.defId) })), (c) => fought.has(c.id))) {
+      const gameFirst = parleyCarrier !== null && !parleyDone && cur.build.classId !== 'warlock' && group.some((m) => m.creature.id === parleyCarrier);
+      if (!gameFirst && group.every((m) => !fought.has(m.creature.id)) && groupTalkable(group.map((m) => ({ creature: m.creature, def: MONSTERS.find((d) => d.id === m.creature.defId) })), (c) => fought.has(c.id))) {
         const mine = new Set(group.map((m) => m.creature.id));
         const others = new Map<number, PlacedMonster[]>();
         for (const m of placed) {
@@ -621,9 +624,12 @@ export function simulateFloor(pc: PlayerCharacter, opts: FloorOptions): FloorRes
         const gc = { x: Math.round(group.reduce((a, m) => a + m.creature.pos.x, 0) / group.length), y: Math.round(group.reduce((a, m) => a + m.creature.pos.y, 0) / group.length) };
         const tkey = nearestOtherGroup(gc, cand);
         const target = cand.find((c) => c.key === tkey);
-        const talk = botTalk(rng.fork(`disguise:${talkNo++}`), cur, group.map((m) => m.creature), target !== undefined, !recruited);
-        TALK_STATS['talks'] = (TALK_STATS['talks'] ?? 0) + 1;
-        TALK_STATS[talk.outcome] = (TALK_STATS[talk.outcome] ?? 0) + 1;
+        const talk = botTalk(rng.fork(`disguise:${talkNo++}`), cur, group.map((m) => m.creature), { seed: plan.seed, depth, haveTarget: target !== undefined, canJoin: !recruited });
+        cur = talk.pc;
+        if (talk.outcome) {
+          TALK_STATS['talks'] = (TALK_STATS['talks'] ?? 0) + 1;
+          TALK_STATS[talk.outcome] = (TALK_STATS[talk.outcome] ?? 0) + 1;
+        }
         for (const m of group) m.creature.resources['_talked'] = { name: 'talked', current: 0, max: 0, refresh: 'longRest' };
         if (talk.outcome === 'ignore') {
           for (const m of group) m.creature.resources[IGNORED_FLAG] = { name: 'ignored', current: 0, max: 0, refresh: 'longRest' };

@@ -195,7 +195,7 @@ const SECTIONS: Section[] = [
   {
     icons: ['eye'],
     title: 'Skills pay',
-    text: 'Foes who have not seen you can be talked to, once: pass, send them off, or recruit one. Persuasion, Deception or Intimidation does it, Animal Handling for beasts, and also lowers prices. Investigation and Perception find more. Int gives more time on locks.',
+    text: 'One group a floor may be willing to talk (a speech bubble on the map), if you are trained in Persuasion, Deception or Intimidation: a +5 bonus gets you past, +7 sends them off, +9 wins one over. Animal Handling does the same with beasts. A disguised Warlock can try any group that speaks. A good bonus also lowers prices. Investigation and Perception find more. Int gives more time on locks.',
   },
 ];
 

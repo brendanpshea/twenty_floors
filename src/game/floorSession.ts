@@ -1,4 +1,4 @@
-import { hasFlag } from '../rules/util';
+import { hasFlag, flagPool } from '../rules/util';
 import { Rng, floorSeed } from '../core/rng';
 import { floorEpitaph } from '../data/monsterLore';
 import { isSummon } from '../rules/summon';
@@ -50,6 +50,8 @@ import { savePuzzleProfile, validCharacter, writeSave } from './save';
 import { KEY_CHEST_ID, VAULT_CHEST_ID, applyLockBits, lockBits, makeLock, pickCarrier, settleKey, showCarrier, showGate } from './lock';
 import { NPC_ENTITY, applyNpcBits, noticeNpc, npcBits, settleQuest, showNpc } from './npc';
 import { planNpc } from './npcPlan';
+import { noticeTalkers } from './disguiseTalk';
+import { OPEN_FLAG, markOpenGroup } from '../rules/talk';
 import { SHRINE_ENTITY, applyShrineBits, noticeShrine, planShrine, showShrine, shrineBits } from './shrine';
 import { applyCacheBits, cacheBits, lookForCaches, makeBody, makeCaches, showCache, showCaches } from './search';
 import { detectTraps, makeTraps, showTrap, trapEffects, trapRngFor } from './traps';
@@ -362,6 +364,12 @@ export class FloorSession {
       if (named >= 0) this.pristine[named] = JSON.parse(JSON.stringify((state.monsters[named] as MonsterState).creature)) as Creature;
     }
     if (typeof deps.ui.npcTalk === 'function' && !deps.options.autoplay && (!snap || snap.base.shrine)) state.shrine = planShrine(state);
+    // The one group willing to talk (src/rules/talk.ts), after the hash for the same reason.
+    for (const id of markOpenGroup(state.monsters, plan.seed, state.parley?.carrierId ?? null)) {
+      const i = state.monsters.findIndex((m) => m.creature.id === id);
+      const p = this.pristine[i];
+      if (p) p.resources[OPEN_FLAG] = flagPool('open');
+    }
     if (snap) {
       if (snap.plan !== this.planHash) throw new Error('The snapshot is of another floor (the floor generates differently now)');
       this.applyBase(snap.base);
@@ -986,6 +994,7 @@ export class FloorSession {
     for (const r of state.restSites) setEntityVisible(this.ctx, r.id, isSeen(state, r.pos));
     noticeNpc(this.ctx);
     noticeShrine(this.ctx);
+    noticeTalkers(this.ctx);
     detectTraps(this.ctx);
     lookForCaches(this.ctx);
     detectHazards(this.ctx);

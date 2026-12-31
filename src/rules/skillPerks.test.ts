@@ -7,7 +7,7 @@ import { SCROLLS, WARES, scrollId } from '../data/wares';
 import {
   applyLevelUp, casterWare, createCharacter, longRest, magicalCunning, quickSlotIds, setQuickSlot, shopStock, staplesAt, suggestedLevelChoices, syncFromCreature, takeShortRest, toCreature, useConsumable,
 } from './character';
-import { PLAIN_TALK, asksOffered, botTalk, isBeastGroup, recruitOf, rollTalk, talkMode, talkSkill } from './disguise';
+import { recruitOf } from './disguise';
 import { getItem } from './items';
 import { instantiateMonster } from './monster';
 import { heroPerks, tradeLevels } from './perks';
@@ -32,27 +32,8 @@ const mk = (id: string, n = 0): Creature => instantiateMonster(MONSTERS.find((m)
 const stub = (...rolls: number[]): Rng => ({ die: () => rolls.shift() ?? 10, fork: () => stub(...rolls) }) as unknown as Rng;
 const give = (pc: PlayerCharacter, id: string, quantity = 1): PlayerCharacter => ({ ...pc, inventory: [...pc.inventory, { itemId: id, quantity }] });
 
-describe('plain talk', () => {
-  it('every hero talks: plainly, with a face (Warlock), or as one handles beasts', () => {
-    const wolves = [mk('wolf'), mk('wolf', 1)];
-    expect(talkMode(fighter(), [mk('bandit')])).toBe('plain');
-    expect(talkMode(warlock(), [mk('bandit')])).toBe('disguise');
-    expect(isBeastGroup(wolves)).toBe(true);
-    expect(talkMode(warlock(), wolves)).toBe('beast');
-    expect(talkSkill(fighter(), wolves).name).toBe('Animal Handling');
-  });
-
-  it('a bad miss makes them strike first; a near miss is a plain fight; the bot tries once', () => {
-    const g = [mk('bandit')];
-    const r = rollTalk(stub(1), fighter(), g, 'leave', 0);
-    expect(r.success).toBe(false);
-    expect(r.angered).toBe(r.total <= r.dc - PLAIN_TALK.angerBy);
-    expect(botTalk(stub(1, 1, 1), warlock(), [mk('wolf')], false, true).rolls.length).toBeLessThanOrEqual(1);
-  });
-
-  it('joining needs a hero without a recruit, and the strongest is the one who comes', () => {
-    expect(asksOffered(true, 'plain', false)).toEqual(['ignore', 'leave']);
-    expect(asksOffered(true, 'plain', true)).toEqual(['ignore', 'leave', 'join']);
+describe('recruits', () => {
+  it('the strongest of a group is the one who comes', () => {
     const g = [{ creature: mk('bandit') }, { creature: mk('bandit_captain') }];
     expect(recruitOf(g)?.creature.defId).toBe('bandit_captain');
   });
